@@ -8,7 +8,7 @@
 use oag_core::TickClock;
 
 use crate::render::Renderer;
-use crate::{boot, loading, movie, prefetch, records, settings};
+use crate::{boot, loading, movie, prefetch, settings};
 use oag_gameplay::ControlScheme;
 use oag_input::Controls;
 use oag_mesh_render::mesh_render::Anisotropy;
@@ -599,8 +599,8 @@ pub(crate) struct Session {
     /// loaded once at [`Session`] construction and rewritten whenever a race
     /// finishes or is left. See `crate::records`'s own module doc for why
     /// this exists at all, and `Session::frame`/`Session::escape` for the two
-    /// places that ever call [`records::Store::record`].
-    pub(crate) records: records::Store,
+    /// places that ever call [`oag_records::Store::record`].
+    pub(crate) records: oag_records::Store,
     /// The `started` count of the race song last counted ([`Self::count_heard_song`]).
     pub(crate) heard_song: u32,
     /// The footer ticker's messages and what they were drawn from (the title and the lifetime
@@ -750,7 +750,7 @@ pub(crate) struct Session {
     /// last shown: what the unlock cards are the difference from. On Pure, the profile as the
     /// last race was set up: what the `Show Unlocks` reveal is the difference from
     /// (`Session::open_pure_reveal`).
-    pub(crate) unlock_before: Option<Box<crate::records::Store>>,
+    pub(crate) unlock_before: Option<Box<oag_records::Store>>,
     /// The speed class of the last race set up, as its launch resolved it: the class whose
     /// successor the `Show Unlocks` reveal may name.
     pub(crate) raced_class: Option<String>,

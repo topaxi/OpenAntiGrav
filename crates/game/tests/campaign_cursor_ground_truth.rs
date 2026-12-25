@@ -314,11 +314,11 @@ fn the_2048_map_reopens_on_the_event_last_started() {
     };
     let profile = Profile::fresh("map2048");
     // Event 1 passed, so Event 2 is open; a fresh profile locks every event but the first.
-    let mut store = oag_game::records::Store::default();
+    let mut store = oag_records::Store::default();
     store.record_campaign(
         "wipeout 2048",
         "2048 - Event 1",
-        Some(oag_game::records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         None,
     );
     let records = profile.0.join("config/oag/records.toml");

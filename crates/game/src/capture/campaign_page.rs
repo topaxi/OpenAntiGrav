@@ -210,7 +210,7 @@ pub(super) struct CampaignPageArgs<'a> {
     /// reading `GridSummary::from_grid`/`CellSelection::new` give on their
     /// own. A capture with no file, or a title/cell this machine has never
     /// raced under, draws exactly the fresh-profile numbers either way.
-    pub(super) records: &'a crate::records::Store,
+    pub(super) records: &'a oag_records::Store,
     /// `--menu-picker-seconds`: how long after the screen opened `Selector`'s
     /// pulse is drawn at (`SelectorPulse`); `None` draws it at clock 0.
     pub(super) pulse_seconds: Option<f32>,
@@ -352,7 +352,7 @@ pub(super) fn campaign_page(
     // A cell's own best saved medal, by `name` - see `records`' own doc
     // above for why this reads the real file rather than always `None`.
     let campaign_title = custom.as_ref().map_or_else(
-        || crate::records::campaign_title(title, platform),
+        || oag_records::campaign_title(title, platform),
         |custom| custom.records_title.clone(),
     );
     // A mod campaign's `open`/`requires` locks and hidden cells, as

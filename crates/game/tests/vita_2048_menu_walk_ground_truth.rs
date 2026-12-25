@@ -525,7 +525,7 @@ fn the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it() {
         &mut walk.frontend,
         &reads,
         title,
-        &oag_game::records::Store::default(),
+        &oag_records::Store::default(),
         "2048",
     );
     walk.idle(180);
@@ -589,7 +589,7 @@ fn a_speed_lap_with_a_recorded_run_turns_green_on_the_map() {
     // The speed laps sit in a later season than the map opens on: select one, so it is shown.
     assert!(walk.frontend.select_campaign_event(&speed_laps[0].0));
     walk.idle(180);
-    let mut greens = |records: &oag_game::records::Store| {
+    let mut greens = |records: &oag_records::Store| {
         boot::reveals2048::refresh(&mut walk.frontend, &reads, title, records, "2048");
         walk.idle(2);
         walk.frontend
@@ -598,7 +598,7 @@ fn a_speed_lap_with_a_recorded_run_turns_green_on_the_map() {
             .filter(|draw| matches!(draw, Draw::Sprite { color, .. } if *color == green))
             .count()
     };
-    let mut records = oag_game::records::Store::default();
+    let mut records = oag_records::Store::default();
     let before = greens(&records);
     for (name, _) in &speed_laps {
         records.record_campaign("2048", name, None, None);
@@ -624,7 +624,7 @@ fn the_profile_screen_shows_the_profiles_own_numbers() {
         oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
             .expect("the title")
             .title;
-    let mut records = oag_game::records::Store::default();
+    let mut records = oag_records::Store::default();
     records.bank_xp(75_000);
     walk.frontend.set_player_name("nova");
     walk.reach_mode_grid();

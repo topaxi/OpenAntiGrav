@@ -183,8 +183,8 @@ returning `node + 0x64`: five entries of `0x2c` bytes. Read live on the state of
 direction** (`18_Track` is the reverse), not per speed class, and starts at `0`. Confidence **85**
 (one live match; the string's source object is not identified).
 
-Ours keeps one best score on the records row (`oag_game::records::Record::best_score`) and takes the
-highest of every class of the title, circuit and mode (`oag_game::records::Store::judge_score`,
+Ours keeps one best score on the records row (`oag_records::Record::best_score`) and takes the
+highest of every class of the title, circuit and mode (`oag_records::Store::judge_score`,
 judged where the race is saved, before it is folded in). Not kept: the other four entries and the
 `PLAYER` name. An unofficial run (a mod) sets no record and shows the standing best, **chosen**.
 

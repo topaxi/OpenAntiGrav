@@ -158,15 +158,15 @@ fn records_draws_builds_one_row_per_class_below_the_pages_own_rows() {
     // `reversed` entirely, since the key and the lookup would agree by
     // construction either way. Spelling it out is what actually pins
     // the `Reversed="True"` branch this track exists to exercise.
-    let mut store = crate::records::Store::default();
+    let mut store = oag_records::Store::default();
     store.record(
-        crate::records::Key::new(
+        oag_records::Key::new(
             oag_pulse::TITLE.name,
             Some(r"Data\Environments\01_Track\track_reversed.vex"),
             "single_race",
             "venom",
         ),
-        crate::records::Observation {
+        oag_records::Observation {
             finished: true,
             place: Some(1),
             laps_completed: 3,

@@ -48,6 +48,8 @@ GAMEPLAY_CRATES = {
     "oag-pulse",
     "oag-pure",
     "oag-race",
+    # The records file every build keeps; a port links it beside the simulation.
+    "oag-records",
     # A replay is what the simulation consumed and what it arrived at, so it
     # sits on the simulation's side of the line; the ghost it carries is poses,
     # drawn by the composition root. ADR-0055.

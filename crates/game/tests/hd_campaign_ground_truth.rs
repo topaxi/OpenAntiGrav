@@ -8,13 +8,13 @@
 //!     -E 'test(/^hd_campaign_ground_truth::/)'
 //! ```
 //!
-//! Omega shares `Cell`, `plan_cell`, `records::Store` and `grid_points_met`
+//! Omega shares `Cell`, `plan_cell`, `oag_records::Store` and `grid_points_met`
 //! with this file's subject, so each fix covered here lands on it too; its own
 //! disc is `omega_campaign_launch_ground_truth.rs`.
 
 use oag_game::campaign::launch::{self, Refusal};
-use oag_game::records::{self, Store};
 use oag_game::unlock::campaign_medal_of;
+use oag_records::Store;
 use oag_tables::race_campaign::{self, Cell, Difficulty, Grid, Medal, Mode};
 
 const TITLE: &str = "wipeout hd";
@@ -63,19 +63,19 @@ fn cell<'a>(grids: &'a [Grid], name: &str) -> &'a Cell {
         .unwrap_or_else(|| panic!("no cell {name}"))
 }
 
-fn to_record(medal: Medal) -> records::Medal {
+fn to_record(medal: Medal) -> oag_records::Medal {
     match medal {
-        Medal::Gold => records::Medal::Gold,
-        Medal::Silver => records::Medal::Silver,
-        _ => records::Medal::Bronze,
+        Medal::Gold => oag_records::Medal::Gold,
+        Medal::Silver => oag_records::Medal::Silver,
+        _ => oag_records::Medal::Bronze,
     }
 }
 
-fn to_record_difficulty(difficulty: Difficulty) -> records::Difficulty {
+fn to_record_difficulty(difficulty: Difficulty) -> oag_records::Difficulty {
     match difficulty {
-        Difficulty::Easy => records::Difficulty::Easy,
-        Difficulty::Medium => records::Difficulty::Medium,
-        Difficulty::Hard => records::Difficulty::Hard,
+        Difficulty::Easy => oag_records::Difficulty::Easy,
+        Difficulty::Medium => oag_records::Difficulty::Medium,
+        Difficulty::Hard => oag_records::Difficulty::Hard,
     }
 }
 
@@ -324,13 +324,13 @@ fn a_medal_persists_and_the_points_it_earns_open_the_next_grid() {
         Some(to_record_difficulty(Difficulty::Easy)),
     );
     let text = toml::to_string_pretty(&store).expect("serialises");
-    let (reloaded, notes) = records::parse(&text).expect("parses back");
+    let (reloaded, notes) = oag_records::parse(&text).expect("parses back");
     assert!(notes.is_empty(), "{notes:?}");
     let row = reloaded
         .campaign_medal(TITLE, &time_trial.name)
         .expect("the row survives");
-    assert_eq!(row.best_medal, Some(records::Medal::Gold));
-    assert_eq!(row.best_difficulty, Some(records::Difficulty::Easy));
+    assert_eq!(row.best_medal, Some(oag_records::Medal::Gold));
+    assert_eq!(row.best_difficulty, Some(oag_records::Difficulty::Easy));
     assert!(
         reloaded
             .campaign_medal("wipeout pulse", &time_trial.name)
@@ -360,7 +360,7 @@ fn a_medal_persists_and_the_points_it_earns_open_the_next_grid() {
             ),
         );
         assert_eq!(met(&store), earned >= grid0.required_points);
-        store.record_campaign(TITLE, &cell.name, Some(records::Medal::Gold), None);
+        store.record_campaign(TITLE, &cell.name, Some(oag_records::Medal::Gold), None);
     }
     assert_eq!(
         grid0.points_earned(

@@ -198,7 +198,7 @@ copy is `DATA04`'s `1024x768` atlas (three per-difficulty blocks), not
 Cell Selection target row) - two different widget-name shelvings of the
 same file, both needed the fix (`oag_game::campaign::read_hd_texture`).
 `oag_ui_screens::campaign::hd::hd_medal_frame` now crops the block matching a
-difficulty, not always block 0. `oag_game::records::CampaignRecord` gained
+difficulty, not always block 0. `oag_records::CampaignRecord` gained
 `best_difficulty`/`last_difficulty` (backward compatible, `#[serde(default)]`);
 `Store::record_campaign` tie-breaks a harder rung over a better medal at an
 easier one - **chosen, not measured**, see that function's own doc for the
@@ -208,7 +208,7 @@ the bare `u8` difficulty-index convention across the tables/ui crates
 `evaluate_medal_for_difficulty`, `CellSelection::difficulty`) - a
 same-session refactor, not a separate pass, since it was small and the
 codebase already has the identical duplicated-enum idiom for `Medal`
-(`oag_tables::race_campaign::Medal` vs `oag_game::records::Medal`) to
+(`oag_tables::race_campaign::Medal` vs `oag_records::Medal`) to
 follow for the new persisted field.
 
 **What is measured versus chosen, stated once here so it does not drift

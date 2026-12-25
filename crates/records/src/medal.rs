@@ -1,17 +1,9 @@
-//! [`Medal`]/[`Difficulty`] - split out of `records.rs` under the
-//! 1,000-line rule (`scripts/check-file-size.py`), a self-contained cluster
-//! (two small enums, no dependency on anything else in this module bar each
-//! other's doc links) with no change to either type's own path
-//! (`oag_game::records::Medal`/`Difficulty` still resolve, via the `pub use`
-//! in `records.rs`).
+//! [`Medal`] and [`Difficulty`], a race result's campaign tier and rung.
 
 use serde::{Deserialize, Serialize};
 
-// Every doc comment below cites `CampaignRecord`/`Store`/`laps_completed`/
-// `Observation` by name to resolve its own intra-doc links - the import is
-// what makes those resolve, there is no code here that reads any of them.
-#[allow(unused_imports)]
-use super::{CampaignRecord, Observation, Store, laps_completed};
+#[cfg(doc)]
+use super::{CampaignRecord, Observation, Store};
 
 /// A campaign medal tier, [`oag_tables::race_campaign::Cell::evaluate_medal`]'s
 /// own three-value law restated here rather than imported - see that
@@ -19,13 +11,8 @@ use super::{CampaignRecord, Observation, Store, laps_completed};
 /// [`oag_tables::race_campaign::Medal::points`] for `Cell_MedalPoints`
 /// (`0x088bf530`), gold 3 / silver 2 / bronze 1.
 ///
-/// **Duplicated, not imported, on purpose.** [`Observation`]'s own doc
-/// already keeps this module free of `oag-race`/`oag-gameplay`/`crate::race`
-/// so [`Store::record`] and [`laps_completed`] stay testable with no disc, no
-/// GPU and no simulation step; pulling in `oag-formats` here for one enum
-/// would trade that guarantee for a single shared type. [`laps_completed`]
-/// already makes the identical trade for `oag_raceplay::scoreboard::build`'s
-/// arithmetic - see its own doc.
+/// **Its own type, not an import of that one**: this is the file's spelling of a medal, and a
+/// caller converts at the boundary.
 ///
 /// Serialized as a lowercase word (`medal = "gold"`), never the bare
 /// ordinal: the in-race HUD carries a *different* medal-tier ordinal running
@@ -37,7 +24,7 @@ use super::{CampaignRecord, Observation, Store, laps_completed};
 #[serde(rename_all = "lowercase")]
 pub enum Medal {
     /// The best tier. Declared first so `Ord`'s derived order makes `Gold`
-    /// the smallest value - [`Medal::better`] relies on this to pick the
+    /// the smallest value - `Medal::better` relies on this to pick the
     /// better of two medals with a plain `min`.
     Gold,
     /// The middle tier.
@@ -79,10 +66,7 @@ impl Medal {
 
 /// **Wipeout HD/Fury only.** The rung a [`CampaignRecord::best_medal`] was
 /// earned at - `oag_tables::race_campaign::Cell::targets_for_difficulty`'s
-/// own three rungs, restated here for the same reason [`Medal`] is: this
-/// module stays free of `oag-tables`, and a caller converts at the boundary
-/// (`crate::unlock::to_campaign_difficulty` and
-/// `to_record_difficulty`), the same shape `to_campaign_medal` already gives [`Medal`].
+/// own three rungs, as the file's own type for the same reason [`Medal`] is.
 ///
 /// **Serialized as a lowercase word for the identical reason [`Medal`]'s
 /// own doc gives, not merely by analogy**: `Cell::targets_for_difficulty`'s
@@ -120,7 +104,7 @@ impl Difficulty {
     /// the inverse of [`Self::from_index`]. Declared in ascending
     /// easy-to-hard order, so `Ord`'s derived direction already makes
     /// `Hard` the greatest [`Difficulty`] with no inversion trick - unlike
-    /// [`Medal::better`], which needs one.
+    /// `Medal::better`, which needs one.
     #[must_use]
     pub fn index(self) -> u8 {
         match self {

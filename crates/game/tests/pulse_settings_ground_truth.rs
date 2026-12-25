@@ -180,11 +180,14 @@ fn the_title_and_small_roles_are_one_seventeen_pixel_face_in_the_third_slot() {
             (shell.font.line_height - 13.0).abs() < f32::EPSILON,
             "{label}: the Default face is 13 px"
         );
-        let (face, face_role) =
-            boot::fonts::face_atlas_slot(shell.menu_skin, &shell.font, shell.title_font.clone());
+        let (face, face_role) = oag_ui_screens::shell::fonts::face_atlas_slot(
+            shell.menu_skin,
+            &shell.font,
+            shell.title_font.clone(),
+        );
         assert_eq!(face_role, Some("Default"), "{label}");
         assert!(face.is_some_and(|a| (a.line_height - 13.0).abs() < f32::EPSILON));
-        let (third, role) = boot::fonts::third_atlas_slot(
+        let (third, role) = oag_ui_screens::shell::fonts::third_atlas_slot(
             shell.menu_skin,
             shell.title_font.clone(),
             shell.buttons_font.clone(),

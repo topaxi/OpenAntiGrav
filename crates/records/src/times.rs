@@ -101,7 +101,7 @@ mod tests {
         let text = "[[records]]\ntitle = \"pulse\"\ntrack = \"16_track\"\nmode = \"eliminator\"\n\
                     class = \"venom\"\nbest_lap_ticks = 1500\nbest_total_ticks = 9000\n\
                     last_best_lap_ticks = 1500\n";
-        let (store, _) = crate::records::parse(text).expect("parses");
+        let (store, _) = crate::parse(text).expect("parses");
         let held = row(&store, &key("eliminator"));
         assert_eq!(held.best_lap_ticks, None);
         assert_eq!(held.best_total_ticks, None);

@@ -946,7 +946,7 @@ fn the_model_row_follows_the_discs_unlock_rows(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
 ) {
-    use oag_game::records::{Medal, Store};
+    use oag_records::{Medal, Store};
     let gate = &shell.model_gate;
     assert!(gate.gates(), "{}: the model rows are evaluated", title.name);
     let feisar = shell
@@ -1023,7 +1023,7 @@ fn the_model_row_follows_the_discs_unlock_rows(
         title.campaign.grid_archive,
     )
     .expect("the campaign grids read");
-    let campaign = oag_game::records::campaign_title(title, archives.layout.platform);
+    let campaign = oag_records::campaign_title(title, archives.layout.platform);
     let golds = |which: &str| {
         let mut records = Store::default();
         let mut cells = 0;

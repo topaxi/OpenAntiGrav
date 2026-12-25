@@ -20,7 +20,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::{records, unlock};
+use crate::unlock;
 use log::{debug, warn};
 use oag_gameplay::input::Button;
 use oag_raceplay::catalogue;
@@ -125,7 +125,7 @@ impl Session {
             layout.override_labels(front_end.track_zone_labels, &shell.strings);
         }
         let offered: Vec<_> = shell.tracks_for(mode).to_vec();
-        let campaign_title = records::campaign_title(title, shell.platform);
+        let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = self.pending_race().class;
         let raced = crate::unlock::Raced {
             mode,
@@ -290,7 +290,7 @@ impl Session {
         let records = if self.shows_loyalty(seat) {
             self.records.clone()
         } else {
-            records::Store::default()
+            oag_records::Store::default()
         };
         let Some(screen) = self.ship_screen(seat, &locked_teams, &records) else {
             return false;
@@ -359,7 +359,7 @@ impl Session {
         &self,
         seat: usize,
         locked_teams: &[String],
-        records: &records::Store,
+        records: &oag_records::Store,
     ) -> Option<ShipScreen> {
         let shell = self.shell.as_ref()?;
         let layout = self.ship_layout(seat)?;
@@ -539,7 +539,7 @@ impl Session {
         track: &catalogue::Track,
         mode: oag_race::Mode,
     ) -> [String; 3] {
-        let key = crate::records::Key::new(
+        let key = oag_records::Key::new(
             title,
             Some(&track.entry_name()),
             mode.name(),

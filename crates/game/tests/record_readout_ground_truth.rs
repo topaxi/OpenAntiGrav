@@ -18,9 +18,9 @@
 //! puts `Venom` on the 117, not the attribute order: a reader that took the
 //! order the way the page reads would show 138 s.
 
-use oag_game::records::Record;
 use oag_gameplay::PlayerInputs;
 use oag_hud::{RecordTarget, pace_for};
+use oag_records::Record;
 use oag_ui::frontend::Draw;
 
 fn image() -> Option<std::path::PathBuf> {

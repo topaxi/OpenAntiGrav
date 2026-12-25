@@ -3367,6 +3367,7 @@ dependencies = [
  "oag-race",
  "oag-raceplay",
  "oag-rcs",
+ "oag-records",
  "oag-render",
  "oag-replay",
  "oag-schema",
@@ -3861,6 +3862,7 @@ dependencies = [
  "oag-race",
  "oag-raceplay",
  "oag-rcs",
+ "oag-records",
  "oag-render",
  "oag-replay",
  "oag-schema",
@@ -3901,6 +3903,25 @@ dependencies = [
  "oag-formats",
  "oag-tables",
  "oag-vex",
+]
+
+[[package]]
+name = "oag-records"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "oag-2048",
+ "oag-core",
+ "oag-disc",
+ "oag-hd",
+ "oag-omega",
+ "oag-pulse",
+ "oag-pure",
+ "oag-race",
+ "oag-tables",
+ "oag-title",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -4185,6 +4206,7 @@ dependencies = [
  "oag-pulse",
  "oag-pure",
  "oag-race",
+ "oag-records",
  "oag-schema",
  "oag-tables",
  "oag-testdata",

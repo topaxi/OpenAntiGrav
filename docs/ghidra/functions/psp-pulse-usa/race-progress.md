@@ -270,7 +270,7 @@ past the two rows below was not chased). It takes the profile object
   same store; the HUD never asks for those.
 
 `profile+0x460` selects the row, so the store is **per team**, which
-`oag_game::records::Key` (circuit, mode, class) has no field for. This build
+`oag_records::Key` (circuit, mode, class) has no field for. This build
 maps the two rows to `Record::best_total_ticks` and `Record::best_lap_ticks`
 and says so: **chosen, not measured**.
 

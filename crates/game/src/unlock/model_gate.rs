@@ -20,7 +20,7 @@
 use oag_raceplay::catalogue::{ModelUnlock, TeamModel};
 use oag_tables::race_campaign::{self, Grid, MedalTiers};
 
-use crate::records::Store;
+use oag_records::Store;
 
 /// The campaign data a title's model rows are evaluated against. [`ModelGate::none`] gates
 /// nothing: a title whose models carry no rows this build reads.
@@ -29,7 +29,7 @@ pub struct ModelGate {
     /// `Some` on a title whose models gate ([`oag_title::Campaign::model_unlocks`]), holding its
     /// campaign grids (empty when they would not read: every medal and grid row then fails).
     grids: Option<Vec<Grid>>,
-    /// The records' key for this title's campaign medals ([`crate::records::campaign_title`]).
+    /// The records' key for this title's campaign medals ([`oag_records::campaign_title`]).
     campaign_title: String,
 }
 
@@ -57,7 +57,7 @@ impl ModelGate {
         let Some(entry) = title.campaign.model_unlocks else {
             return Self::none();
         };
-        let campaign_title = crate::records::campaign_title(title, archives.layout.platform);
+        let campaign_title = oag_records::campaign_title(title, archives.layout.platform);
         match crate::campaign::read_grids(archives, entry, title.campaign.grid_archive) {
             Ok(grids) => Self::on_grids(grids, campaign_title),
             Err(error) => {

@@ -13,9 +13,9 @@
 //! `grid0`'s own cells earn the points `grid_points_met` compares. Nothing here writes a
 //! circuit or grid name down: the expectations are read off the same definition.
 
-use oag_game::records::{Medal, Store};
 use oag_game::unlock::{self, Gate};
 use oag_raceplay::catalogue::{self, Track};
+use oag_records::{Medal, Store};
 
 const DEFINITION: &str = r"Data\Plugins\PI001\Definition.xml";
 

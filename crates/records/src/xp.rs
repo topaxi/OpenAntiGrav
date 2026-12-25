@@ -8,8 +8,7 @@
 
 use oag_tables::xp::Ranks;
 
-use super::{Medal, Store};
-use oag_raceplay::xp_tally::{Completion, XpTally};
+use super::Store;
 
 impl Store {
     /// The profile's XP total.
@@ -36,30 +35,5 @@ impl Store {
     #[must_use]
     pub fn rank_reveals(&self, ranks: &Ranks, rank_required: Option<i32>) -> bool {
         ranks.meets(self.xp, rank_required)
-    }
-
-    /// Banks a finished 2048 event: the race's `tally` (its in-race awards and chain bonuses)
-    /// plus the race-end awards, which go through the same tally so they chain like any other:
-    /// the completion awards when `medal` beats `prior`, the best before the race (Gold is
-    /// Elite, any other medal Pass; see [`Completion::on_improvement`]), and `Finished Nth` for
-    /// `place`. Read `prior` before the race's medal is recorded. Returns what was added.
-    ///
-    /// **Chosen, not measured**: `Finished Nth` pays on every finish, and the mode column is by
-    /// event kind (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`, "Wired").
-    pub fn bank_event_xp(
-        &mut self,
-        tally: &mut XpTally,
-        prior: Option<Medal>,
-        medal: Option<Medal>,
-        place: Option<u8>,
-    ) -> u32 {
-        let elite = |m: Medal| m == Medal::Gold;
-        tally.finish(
-            Completion::on_improvement(prior.map(elite), medal.map(elite)),
-            place,
-        );
-        let award = tally.take();
-        self.bank_xp(award);
-        award
     }
 }

@@ -599,7 +599,7 @@ pub fn choose(
     chain: &mut Chain,
     tag: usize,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> Chosen {
     let medal_of = crate::unlock::campaign_medal_of(
         records,
@@ -624,7 +624,7 @@ pub fn present(
     chain: &Chain,
     strings: &oag_ui::language::StringTable,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> View {
     present_with(strings, title, records, |profile, names| {
         chain.view(profile, names)
@@ -638,7 +638,7 @@ pub fn present_main(
     chain: &Chain,
     strings: &oag_ui::language::StringTable,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> View {
     present_with(strings, title, records, |_, names| chain.main_view(names))
 }
@@ -646,7 +646,7 @@ pub fn present_main(
 fn present_with(
     strings: &oag_ui::language::StringTable,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     build: impl FnOnce(&Profile<'_>, &Names<'_>) -> View,
 ) -> View {
     let say = |name: &str| strings.get(name).unwrap_or(name).to_uppercase();
