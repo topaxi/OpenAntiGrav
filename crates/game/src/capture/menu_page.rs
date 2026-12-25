@@ -696,7 +696,16 @@ pub(super) fn menu_page(
             ));
         }
         list.extend(records_draws(
-            &model, skin, title, tracks, records, &mods, strings,
+            &model,
+            Look {
+                skin,
+                frame_ink: frame.ink,
+            },
+            title,
+            tracks,
+            records,
+            &mods,
+            strings,
         ));
         list.extend(nav_legend_draws);
         list.extend(ticker_draws);
@@ -724,7 +733,16 @@ pub(super) fn menu_page(
             ));
         }
         list.extend(records_draws(
-            &model, skin, title, tracks, records, &mods, strings,
+            &model,
+            Look {
+                skin,
+                frame_ink: frame.ink,
+            },
+            title,
+            tracks,
+            records,
+            &mods,
+            strings,
         ));
         list.extend(nav_legend_draws);
         list.extend(ticker_draws);
@@ -747,51 +765,6 @@ pub(super) fn menu_page(
         None,
         None,
     ))
-}
-
-/// The RECORDS page's own live per-class table, as draws - empty off any
-/// page but RECORDS, or while `model`'s own MODE/TRACK rows have not
-/// resolved a track this capture's `tracks` list carries.
-///
-/// `crate::scoreboard::records_table` is the one function the live session
-/// draws this same table through - see its own doc for why the track lookup
-/// here (this capture's own boot-survey `tracks`, with no distinct Zone
-/// list) can differ from `Shell::tracks_for(mode)` without the two pages
-/// ever disagreeing about anything they both can answer. `oag_ui_screens::prompt::
-/// record_row_draw` is the same drawing half `crate::menu_stage::MenuStage::
-/// render` calls for the live session, so a row's position here matches a
-/// live one for the same `model` state (`Menu::visible_rows`, `Menu::scroll`).
-fn records_draws(
-    model: &oag_ui::menu::Menu,
-    skin: &oag_ui::menu::Skin,
-    title: &'static oag_title::Title,
-    tracks: &[oag_raceplay::catalogue::Track],
-    records: &oag_records::Store,
-    mods: &[crate::mods::Listing],
-    strings: &oag_ui::language::StringTable,
-) -> Vec<oag_ui::frontend::Draw> {
-    let entry = |_mode, track_id: &str| {
-        tracks
-            .iter()
-            .find(|track| track.id == track_id)
-            .map(oag_raceplay::catalogue::Track::entry_name)
-    };
-    let Some(rows) = crate::scoreboard::records_table(model, title, records, strings, entry)
-        .or_else(|| crate::mods::table_for(model, mods, strings))
-    else {
-        return Vec::new();
-    };
-    rows.iter()
-        .enumerate()
-        .flat_map(|(index, (label, value))| {
-            let back = crate::scoreboard::lines_are_banded(&model.page().id)
-                .then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
-            back.into_iter()
-                .chain(oag_ui_screens::prompt::record_row_draw(
-                    model, skin, index, label, value,
-                ))
-        })
-        .collect()
 }
 
 /// One prompt's draws, for `--menu-prompt`.
@@ -1486,6 +1459,8 @@ pub(super) fn picker_stills(
 // itself, and moving the tests out is the same fix either cap asks for.
 mod query_sources;
 mod race_sources;
+mod records_draws;
+use records_draws::{Look, records_draws};
 mod track_entries;
 
 #[cfg(test)]

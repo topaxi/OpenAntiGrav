@@ -431,6 +431,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // never be borrowed for it - see `oag_title::MenuSkin::help_text`.
     help_text: None,
     glow: None,
+    detail_in_title_ink: false,
 };
 
 /// Pure's boot sequence, cold-boot measured on both pressings.

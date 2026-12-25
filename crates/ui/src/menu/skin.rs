@@ -568,6 +568,19 @@ impl Skin {
         }
     }
 
+    /// The ink of the plain lines a page prints under its rows: the row text's, or the
+    /// title's off `frame_ink` where the title says so
+    /// ([`oag_title::MenuSkin::detail_in_title_ink`]). A line on a `banded` dark backing
+    /// keeps the row text's.
+    #[must_use]
+    pub fn detail_color(&self, frame_ink: Option<[f32; 4]>, banded: bool) -> [f32; 4] {
+        if self.skin.detail_in_title_ink && !banded {
+            self.title_color(frame_ink)
+        } else {
+            self.normal()
+        }
+    }
+
     /// The gap between two strip entries, in the grid being drawn in. Ours; see
     /// [`STRIP_GAP`].
     #[must_use]
@@ -1096,6 +1109,7 @@ mod tests {
         settings: None,
         help_text: None,
         glow: None,
+        detail_in_title_ink: false,
     };
 
     fn skin() -> Skin {

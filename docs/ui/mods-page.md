@@ -83,5 +83,9 @@ The ORDER row's hint (`OAG_MODS_ORDER_HINT`) is its row subtitle. A page with de
 its rows draws the subtitle under the last of them (`Menu::set_lines_below`): one line, shrunk to
 fit the lines' columns. Pulse draws it while ORDER is selected, in its measured help line's size and
 colour; the other titles, which author no help line, draw it at all times; the others three quarters of a row's, and HD and Omega put it in a box of
-their row art. The placement under the lines is chosen, not measured. 2048's front end has no tile
+their row art. The placement under the lines is chosen, not measured. Omega's row text
+is white for its black bars and its backdrop is light too, so the plain lines there take the page
+title's ink (`MenuSkin::detail_in_title_ink`); the lines of RECORDS and REPLAYS keep the row
+text's on their dark backing. The amber notes (AI PILOTS' axis line, a row's `!` note) are weak on
+that backdrop and are unchanged. 2048's front end has no tile
 that reaches the MODS page.
