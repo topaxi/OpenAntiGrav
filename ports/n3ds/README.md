@@ -90,8 +90,30 @@ zero. It writes to the top screen, `sdmc:/oag-n3ds/soundtest.txt` and the PC lin
 with `DONE`. It reads the banks from `disc/`, so build it with `ROMFS=` as `race.3dsx`.
 `drive/src/soundtest.rs` decides the voices, rates and levels; `app/src/soundtest.rs` mixes.
 
-The DSP's channels lack what the engine's mixer does: more than 24 voices, the limiter, the
-fade a stopped voice ends with and the rear low-pass.
+### Why the engine's mixer and not the DSP's
+
+Decided 2026-12-25: the engine mixes, and the DSP only plays the finished stereo mix. Measured
+on a New 3DS with `soundtest.3dsx`, ms a 60 Hz tick:
+
+| | 8 voices | 16 voices | 24 voices | paid by |
+| --- | --- | --- | --- | --- |
+| engine's mixer, mean (worst) | 0.90 (1.28) | 1.47 (2.02) | 2.05 (2.57) | core 2 |
+| DSP channels, our calls | 0.008 | 0.014 | 0.020 | the calling core |
+| DSP channels, feeding the DSP | 0.099 | 0.100 | 0.100 | the calling core |
+
+- Core 2 has no other work here, so the DSP's channels would not make a race or a picture faster.
+- The DSP being open costs the calling core 0.097 ms a tick with nothing playing, so either way
+  pays it.
+- The DSP's channels lack what the engine's mixer does: more than 24 voices, the limiter, the
+  fade a stopped voice ends with and the rear low-pass. With the engine's mixer a race sounds as
+  on the desktop.
+
+A race on the console agrees (Single Race, `16_Track`, eight craft, weapons on): 1.2 ms a tick
+on core 2, worst buffer 3.6 ms, no underruns, and 0.51 ms a tick on the race's own thread for
+deciding what plays.
+
+Look at it again if core 2 is needed for something else, or for a console without that core
+(the older 3DS), which was not measured.
 
 ## Picture for speed
 
