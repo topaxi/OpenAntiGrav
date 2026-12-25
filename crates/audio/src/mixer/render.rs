@@ -1,6 +1,6 @@
 //! The per-voice loop of one render, and the advance that only moves the voices.
 
-use super::playhead::{Closing, Step};
+use super::playhead::{Closing, Playhead, Step};
 use super::*;
 
 impl Mixer {
@@ -119,7 +119,34 @@ impl Mixer {
                 Some(index) => &mut groups[usize::from(index)].sum,
                 None => &mut *out,
             };
-            'frames: for (at, chunk) in into.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
+            // A voice at no gain only moves: nothing of it is read or mixed, and the output is
+            // what mixing zeroes would give. Not with a filter or a convolver on it, whose
+            // state follows the samples.
+            let quiet = gain == 0.0
+                && voice.hrtf.is_none()
+                && rear_coeff >= 1.0
+                && !(bus == Bus::Music && voice.gain != 0.0);
+            let mixed = if quiet {
+                let count = into.len() / CHANNELS;
+                let (ended, last) = walk(
+                    &mut voice.position,
+                    &mut delay,
+                    &mut release,
+                    step,
+                    frames,
+                    voice.looping,
+                    count,
+                );
+                finished = ended;
+                if let Some(last) = last {
+                    voice.rear_state = read(&sound, last, voice.looping);
+                    heard_rear |= spatial != SpatialMode::Original && pan.is_some();
+                }
+                &mut [][..]
+            } else {
+                into
+            };
+            'frames: for (at, chunk) in mixed.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
                 let mut ended = false;
                 'frame: {
                     let fade = match voice_gate(
@@ -137,14 +164,7 @@ impl Mixer {
                         Gate::Sounding { fade } => fade,
                     };
 
-                    let index = voice.position.index();
-                    let frac = voice.position.frac();
-                    let a = sound.frame(index);
-                    let b = if voice.looping && index + 1 >= frames {
-                        sound.frame(0)
-                    } else {
-                        sound.frame(index + 1)
-                    };
+                    let now = read(&sound, voice.position, voice.looping);
                     // **The closing fade, on the waveform rather than after it.** A
                     // one-shot that stops mid-signal is cut at whatever value it
                     // reached, and on Wipeout HD that is routinely most of full
@@ -162,7 +182,7 @@ impl Mixer {
                     let mut raw = [0.0; CHANNELS];
                     let mut heard = [0.0; CHANNELS];
                     for c in 0..CHANNELS {
-                        let x = a[c] + (b[c] - a[c]) * frac;
+                        let x = now[c];
                         raw[c] = x;
                         heard[c] = if rear_coeff < 1.0 {
                             let state = &mut voice.rear_state[c];
@@ -287,35 +307,16 @@ impl Mixer {
                     * f64::from(voice.pitch * self.modulators.now(voice.modulator).rate),
             );
             let source_frames = sound.frames();
-            // A sounding voice that cannot reach its end or its wrap within this tick only
-            // moves: the same additions, none of the checks.
-            if voice.delay == 0
-                && voice.release.is_none()
-                && voice.position.stays_within(step, frames + 1, source_frames)
-            {
-                for _ in 0..frames {
-                    voice.position.advance(step);
-                }
-                continue;
-            }
             let (mut delay, mut release) = (voice.delay, voice.release);
-            let mut finished = false;
-            for _ in 0..frames {
-                match voice_gate(
-                    &mut delay,
-                    &mut release,
-                    &mut voice.position,
-                    source_frames,
-                    voice.looping,
-                ) {
-                    Gate::Waiting => {}
-                    Gate::Ended => {
-                        finished = true;
-                        break;
-                    }
-                    Gate::Sounding { .. } => voice.position.advance(step),
-                }
-            }
+            let (finished, _) = walk(
+                &mut voice.position,
+                &mut delay,
+                &mut release,
+                step,
+                source_frames,
+                voice.looping,
+                frames,
+            );
             if finished {
                 *voice = Voice::default();
             } else {
@@ -325,3 +326,59 @@ impl Mixer {
         }
     }
 }
+
+/// The source at `position`, between its two frames; a loop's last frame runs into its first.
+fn read(sound: &Sound, position: Playhead, looping: bool) -> [f32; CHANNELS] {
+    let index = position.index();
+    let frac = position.frac();
+    let a = sound.frame(index);
+    let b = if looping && index + 1 >= sound.frames() {
+        sound.frame(0)
+    } else {
+        sound.frame(index + 1)
+    };
+    std::array::from_fn(|c| a[c] + (b[c] - a[c]) * frac)
+}
+
+/// Moves one voice on by `count` output frames without reading it: the delay, release, loop and
+/// end bookkeeping of the mix (one [`voice_gate`]). Returns whether it ended, and where it last
+/// sounded.
+fn walk(
+    position: &mut Playhead,
+    delay: &mut u32,
+    release: &mut Option<u32>,
+    step: Step,
+    frames: usize,
+    looping: bool,
+    count: usize,
+) -> (bool, Option<Playhead>) {
+    // A sounding voice that cannot reach its end or its wrap within these frames only moves:
+    // the same additions, none of the checks.
+    if count > 0
+        && *delay == 0
+        && release.is_none()
+        && position.stays_within(step, count + 1, frames)
+    {
+        for _ in 1..count {
+            position.advance(step);
+        }
+        let last = *position;
+        position.advance(step);
+        return (false, Some(last));
+    }
+    let mut last = None;
+    for _ in 0..count {
+        match voice_gate(delay, release, position, frames, looping) {
+            Gate::Waiting => {}
+            Gate::Ended => return (true, last),
+            Gate::Sounding { .. } => {
+                last = Some(*position);
+                position.advance(step);
+            }
+        }
+    }
+    (false, last)
+}
+
+#[cfg(test)]
+mod tests;
