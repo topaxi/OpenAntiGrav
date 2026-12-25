@@ -14,7 +14,8 @@ fn the_psp_list_decides_every_row() {
 
 #[test]
 fn the_psp_would_show_these_rows() {
-    let tree = n3ds_drive::menu::tree(PSP, &StringTable::default()).expect("the tree");
+    let tree =
+        n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE).expect("the tree");
     assert_eq!(
         rows(&tree),
         [
