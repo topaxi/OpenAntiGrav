@@ -15,8 +15,7 @@ use crate::pause::Pausing;
 use crate::power::Power;
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
-    hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight,
-    weapons,
+    hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -89,7 +88,13 @@ pub(crate) fn menu(report: &mut Report) {
         let next = asked.next().map(|track| {
             idle = u32::MAX;
             let track = format!(r"Data\Environments\{track}\track.vex");
-            (Choice { track, ..Choice::default() }, Power::Performance)
+            (
+                Choice {
+                    track,
+                    ..Choice::default()
+                },
+                Power::Performance,
+            )
         });
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
             return;

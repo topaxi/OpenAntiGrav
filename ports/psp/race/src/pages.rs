@@ -107,10 +107,15 @@ pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, S
 /// `sheet` outlives the bands and its pixels are not changed while they are drawn.
 pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
     if sheet.width % 4 != 0 || sheet.width as usize > 2 * painter::MOST {
-        return Err(format!("a sheet {} wide cannot be read in place", sheet.width));
+        return Err(format!(
+            "a sheet {} wide cannot be read in place",
+            sheet.width
+        ));
     }
     // SAFETY: the pixels are written and are the GE's from here.
-    unsafe { sys::sceKernelDcacheWritebackRange(sheet.rgba.as_ptr().cast(), sheet.rgba.len() as u32) };
+    unsafe {
+        sys::sceKernelDcacheWritebackRange(sheet.rgba.as_ptr().cast(), sheet.rgba.len() as u32)
+    };
     cuts(sheet)
         .into_iter()
         .map(|(top, end)| {
@@ -120,7 +125,11 @@ pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<B
             let first = (top * sheet.width) as usize * 4;
             // SAFETY: inside the sheet, 16-byte aligned as its rows are of 16-byte runs.
             let page = unsafe {
-                Page::linear(sheet.rgba.as_ptr().add(first), sheet.width as usize, end - top)
+                Page::linear(
+                    sheet.rgba.as_ptr().add(first),
+                    sheet.width as usize,
+                    end - top,
+                )
             };
             Ok(Band {
                 top: top as f32,
@@ -260,4 +269,3 @@ impl Key<'_> {
         }
     }
 }
-

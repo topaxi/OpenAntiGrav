@@ -7,6 +7,9 @@ use alloc::vec::Vec;
 use std::format;
 use std::string::String;
 
+use crate::pages::{self, Band, glyph_bands, sheet_bands};
+use crate::power::Power;
+use crate::settings::Settings;
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::choice;
 use n3ds_drive::results;
@@ -22,9 +25,6 @@ use oag_ui::menu::{Definition, Frame, Menu, MenuEvent, Skin, Value};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
-use crate::pages::{self, Band, glyph_bands, sheet_bands};
-use crate::power::Power;
-use crate::settings::Settings;
 
 /// The first page of the menu with the picks on their rows.
 fn front_menu(
@@ -326,4 +326,3 @@ impl Front {
         );
     }
 }
-

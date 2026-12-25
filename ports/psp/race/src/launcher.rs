@@ -20,11 +20,10 @@ use oag_ui_screens::shell::launcher::{Candidate, Chooser, State, art, cards::Wor
 
 use crate::iso::Game;
 use crate::pages::{self, Band, glyph_bands, sheet_views};
-use crate::{Report, free, gu, mark_free, lowest_free, now, pad, recorded, script};
+use crate::{Report, free, gu, lowest_free, mark_free, now, pad, recorded, script};
 
 /// A grid unit of the launcher is a pixel of the console's screen.
 const PIXELS: f32 = 1.0;
-
 
 /// Pictures a run that opens the chooser and picks by itself leaves it up (`quick.txt`,
 /// `launcher`).
