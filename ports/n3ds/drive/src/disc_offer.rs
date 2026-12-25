@@ -1,4 +1,4 @@
-//! What a disc's race page offers, read off the disc: the text [`crate::menu::Offer::parse`]
+//! What a disc's race page offers, read off the disc: the text [`oag_raceplay::front::Offer::parse`]
 //! takes, as the converter writes it for a data folder.
 
 use oag_race::Mode;

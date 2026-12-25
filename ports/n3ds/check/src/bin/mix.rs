@@ -7,7 +7,7 @@ use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::sound::{RATE, Sound, Tape};
-use n3ds_drive::tuning::Tuning;
+use oag_raceplay::front::tuning::Tuning;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_tables::handling;
 

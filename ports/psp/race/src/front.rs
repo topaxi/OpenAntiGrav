@@ -8,16 +8,17 @@ use std::format;
 use std::string::String;
 
 use n3ds_drive::field::Choice;
-use n3ds_drive::menu::{Item, Offer, Pick};
+use n3ds_drive::menu::choice;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
-use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
+use oag_raceplay::front::tuning::{self, Tuning};
+use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
-use oag_ui::menu::{Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource};
+use oag_ui::menu::{Definition, Frame, Menu, MenuEvent, Skin, Value};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::triangles::{Texture, Vertex};
 use oag_ui::quads::{Faces, HudStretch};
@@ -45,7 +46,7 @@ fn front_menu(
     strings: &StringTable,
 ) -> Menu {
     let mut menu = Menu::new(definition.clone());
-    supply(&mut menu, offer, pick, strings);
+    pick.supply(&mut menu, offer, strings);
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
     menu.settle();
@@ -130,7 +131,12 @@ impl Front {
             offer.tuning.0.len()
         ));
         let settings = Settings::kept();
-        let pick = picked(&offer, &settings);
+        // Our driver learns a speed plan first, minutes of work here, so a settings file
+        // that names it still races the original's and keeps its own word.
+        let pick = Pick {
+            driver: String::new(),
+            ..Pick::kept(&offer, &settings.race, &settings.ai)
+        };
         let menu = front_menu(&definition, &offer, &pick, &settings, &strings);
         Ok(Self {
             sheet,
@@ -187,24 +193,21 @@ impl Front {
                 MenuEvent::Changed {
                     setting,
                     value: Value::Text(value),
-                } => match setting.as_str() {
-                    "race.mode" => self.pick.mode = value,
-                    "race.class" => self.pick.class = value,
-                    "race.kill_target" => self.pick.kills = value,
-                    "ai.difficulty" => self.pick.difficulty = value,
-                    "race.team" => self.pick.team = value,
-                    "race.weapons" => self.pick.weapons = value,
-                    "race.track" => self.pick.circuit = value,
-                    "power.mode" => self.settings.set_power(if value == Power::Battery.short() {
-                        Power::Battery
+                } => {
+                    if setting == "power.mode" {
+                        self.settings.set_power(if value == Power::Battery.short() {
+                            Power::Battery
+                        } else {
+                            Power::Performance
+                        });
                     } else {
-                        Power::Performance
-                    }),
-                    _ => {}
-                },
+                        self.pick
+                            .change(&mut self.menu, self.offer.title(), &setting, value);
+                    }
+                }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
                     self.keep();
-                    return Some((self.pick.choice(&self.offer), self.settings.power()));
+                    return Some((choice(&self.pick, &self.offer), self.settings.power()));
                 }
                 _ => {}
             }
@@ -213,15 +216,8 @@ impl Front {
     }
 
     fn keep(&mut self) {
-        let pick = &self.pick;
-        let race = &mut self.settings.race;
-        race.mode.clone_from(&pick.mode);
-        race.class = pick.class.to_lowercase();
-        race.team.clone_from(&pick.team);
-        race.track.clone_from(&pick.circuit);
-        race.kill_target.clone_from(&pick.kills);
-        race.weapons.clone_from(&pick.weapons);
-        self.settings.ai.difficulty.clone_from(&pick.difficulty);
+        self.pick
+            .store(&mut self.settings.race, &mut self.settings.ai);
         let power = self.settings.power();
         self.settings.set_power(power);
         self.settings.keep();
@@ -445,70 +441,6 @@ impl Key<'_> {
                 count,
             );
         }
-    }
-}
-
-/// What the card says was picked last, where the disc still offers it.
-fn picked(offer: &Offer, settings: &Settings) -> Pick {
-    let kept = |items: &[Item], wanted: &str, or: String| {
-        items
-            .iter()
-            .find(|item| item.id.eq_ignore_ascii_case(wanted))
-            .map_or(or, |item| item.id.clone())
-    };
-    let first = offer.first();
-    let race = &settings.race;
-    let mode = offer
-        .modes
-        .iter()
-        .find(|mode| mode.name() == race.mode)
-        .map_or_else(|| first.mode.clone(), |mode| mode.name().into());
-    let weapons = if race.weapons.is_empty() {
-        "On"
-    } else {
-        &race.weapons
-    };
-    Pick {
-        mode,
-        kills: kept(&offer.kills, &race.kill_target, first.kills.clone()),
-        circuit: kept(&offer.circuits, &race.track, first.circuit.clone()),
-        team: kept(&offer.teams, &race.team, first.team.clone()),
-        class: kept(&offer.classes, &race.class, first.class.clone()),
-        weapons: kept(&offer.weapons, weapons, first.weapons.clone()),
-        // Our driver learns a speed plan first, minutes of work here, so a settings file
-        // that names it still races the original's and keeps its own word.
-        driver: String::new(),
-        difficulty: settings.ai.difficulty.clone(),
-    }
-}
-
-/// The rows' values and picks.
-fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &StringTable) {
-    let rows = |items: &[Item]| -> Vec<Row> {
-        items
-            .iter()
-            .map(|item| Row::labelled(&item.id, item.label.clone()))
-            .collect()
-    };
-    menu.supply(
-        ValueSource::RaceModes,
-        &oag_ui::menu::mode_choices(strings, &offer.modes),
-    );
-    menu.supply(ValueSource::KillTargets, &rows(&offer.kills));
-    menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
-    menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
-    menu.supply(ValueSource::Teams, &rows(&offer.teams));
-    menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-    for (setting, value) in [
-        ("race.mode", &pick.mode),
-        ("race.kill_target", &pick.kills),
-        ("race.class", &pick.class),
-        ("race.weapons", &pick.weapons),
-        ("race.team", &pick.team),
-        ("race.track", &pick.circuit),
-        ("ai.difficulty", &pick.difficulty),
-    ] {
-        menu.seed(setting, &Value::Text(value.clone()));
     }
 }
 

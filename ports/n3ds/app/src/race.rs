@@ -8,12 +8,14 @@
 //! times every part of the tick. With a `serial` file the GPU draws after the CPU, as citro3d
 //! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt` and the speed plans
 //! learned here to `sdmc:/oag-n3ds/learned/`; a finished race adds its figures to
-//! `sdmc:/oag-n3ds/races.txt` ([`figures`]). Nothing else is written.
+//! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
+//! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
-use n3ds_drive::tuning::{self, Tuning};
-use n3ds_drive::menu::{Front, Offer, Pick};
+use oag_raceplay::front::tuning::{self, Tuning};
+use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
+use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
 use n3ds_drive::results::Board;
@@ -49,6 +51,7 @@ mod machine;
 mod menu_gpu;
 mod meter;
 mod moving;
+mod picks;
 mod scene;
 mod shadow;
 mod sound;
@@ -129,12 +132,12 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
         return None;
     }
     // The converter's: missing or stale ones are learned.
-    if let Some(baked) = plans::read_capped(Path::new(&pick.plans_file()))
+    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick)))
         && field.take_plans(&baked).is_ok()
     {
         return None;
     }
-    let path = plans::path(Path::new(LEARNED), pick.plans_parts());
+    let path = plans::path(Path::new(LEARNED), plans_parts(pick));
     // Without a key nothing is saved, and the race goes on.
     let key = field.plans_key("disc", choice).ok()?;
     (!field.take_saved(&path, key)).then_some((path, key))
@@ -173,7 +176,7 @@ impl Session {
         // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
         // loader.
         let loading = now();
-        let choice = pick.choice(offer);
+        let choice = choice(pick, offer);
         let mut field = Field::load("disc", &choice)?;
         let (effects, points) = field.load_effects("disc", &choice)?;
         for (slot, nozzle) in points.nozzles.into_iter().enumerate() {
@@ -857,7 +860,15 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         }
         Err(_) => Vec::new(),
     };
-    let mut session = Session::new(&offer, &offer.first())?;
+    // A test build: one that carries its data, unless a `play` file says it is for playing.
+    // It opens on the data's first entries, whatever the card kept.
+    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
+    let opening = if testing {
+        offer.first()
+    } else {
+        picks::opening(&offer)
+    };
+    let mut session = Session::new(&offer, &opening)?;
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
@@ -886,8 +897,6 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
-    // A test build: one that carries its data, unless a `play` file says it is for playing.
-    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
     let sound = audio.line().to_owned();
     println!("{sound}");
     println!("\n{}", menu_help(testing));
@@ -1120,6 +1129,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let fresh = started || restart;
         if let Some(pick) = start {
             menu = None;
+            if !testing {
+                picks::keep(&pick);
+            }
             let other = pick != session.pick;
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other || session.field.race.core.sim.world.tick > 0;

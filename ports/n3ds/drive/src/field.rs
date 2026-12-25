@@ -31,7 +31,7 @@ pub struct Choice {
     /// The AI DIFFICULTY row.
     pub difficulty: oag_ai::Difficulty,
     /// What the data folder's mods set on the weapon tables.
-    pub tuning: crate::tuning::Tuning,
+    pub tuning: oag_raceplay::front::tuning::Tuning,
 }
 
 impl Default for Choice {
@@ -45,7 +45,7 @@ impl Default for Choice {
             kill_target: None,
             ai_ours: false,
             difficulty: oag_ai::Difficulty::default(),
-            tuning: crate::tuning::Tuning::default(),
+            tuning: oag_raceplay::front::tuning::Tuning::default(),
         }
     }
 }

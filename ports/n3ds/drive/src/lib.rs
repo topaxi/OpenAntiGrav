@@ -30,8 +30,8 @@ pub mod glow;
 pub mod menu;
 pub mod painter;
 pub mod plans;
-pub mod results;
 pub mod replay;
+pub mod results;
 pub mod screens;
 pub mod shell;
 #[cfg(feature = "sound")]
@@ -39,7 +39,6 @@ pub mod sound;
 #[cfg(feature = "sound")]
 pub mod soundtest;
 mod spline;
-pub mod tuning;
 pub mod ui;
 // The files themselves, so there is one of each.
 #[path = "../../../../crates/raceplay/src/breadcrumbs.rs"]

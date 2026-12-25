@@ -1,7 +1,8 @@
 //! The console's menu, driven by presses: RACEBOX, AI DRIVER, AI DIFFICULTY, START.
 
-use n3ds_drive::menu::{Front, Offer};
+use n3ds_drive::menu::{Front, choice};
 use n3ds_drive::{Button, Input};
+use oag_raceplay::front::{Offer, Pick};
 use oag_ui::language::StringTable;
 
 const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
@@ -14,7 +15,7 @@ const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
                        weapons\tOn\tON\n\
                        weapons\tOff\tOFF\n";
 
-fn press(front: &mut Front, button: Button) -> Option<n3ds_drive::menu::Pick> {
+fn press(front: &mut Front, button: Button) -> Option<Pick> {
     let mut input = Input::new();
     input.begin_frame(1 << button.index());
     front.update(&mut input)
@@ -44,7 +45,7 @@ fn start_takes_the_picked_driver() {
     press(&mut front, Button::Down);
     let pick = press(&mut front, Button::Cross).expect("START is taken");
     assert_eq!(pick.driver, "openantigrav");
-    let choice = pick.choice(&offer);
+    let choice = choice(&pick, &offer);
     assert!(choice.ai_ours);
     assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
 }

@@ -6,8 +6,8 @@
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
-use n3ds_drive::tuning::Tuning;
 use n3ds_drive::{Button, Input};
+use oag_raceplay::front::tuning::Tuning;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();

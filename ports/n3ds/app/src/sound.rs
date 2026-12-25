@@ -121,7 +121,7 @@ impl Audio {
         };
         self.voices = Voices::Stopped;
         let (began, used) = (crate::now(), machine::used_heap());
-        let choice = session.pick.choice(offer);
+        let choice = n3ds_drive::menu::choice(&session.pick, offer);
         let loaded = sound.load("disc", &choice, &mut session.field);
         let took = crate::ms((crate::now() - began) as f64);
         let grown = machine::used_heap().saturating_sub(used) as f64 / 1_048_576.0;
