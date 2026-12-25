@@ -212,8 +212,10 @@ released from that hull's muzzle. A replay recorded before opponents took paint,
 player, still opens (the muzzle is not in the state hash), and once such an opponent fires Plasma
 the viewer says it stops matching the recording.
 
-A LAN or online race is not affected. A replay shows the same disc paints; it
-has none of your pictures.
+A LAN or online race is not affected.
+
+**Known limit:** a replay keeps no id of a player's skin, your own craft's
+included. It shows the disc's paints and none of your pictures.
 
 ## The picture
 
