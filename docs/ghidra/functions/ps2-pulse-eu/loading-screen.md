@@ -181,6 +181,16 @@ PSP-space and maps them onto whatever the PS2 framebuffer is. The wave's own Y
 constants are hard-coded and get no such treatment. That inconsistency is in
 the shipped code, not in this reading.
 
+## The tip screen on screen
+
+A PCSX2 frame (Racebox Single Race, Talon's Junction White, tip `Plasma`) shows
+the picture (`.pct`) full screen, the wave, the title, the body and
+`MSC_LOADING`, and no help line although the tip's `ShowHelp` is 1. Positions
+are the PSP's scaled to the 640x448 grid (title at (300, 45) in the PSP's, 400
+of 640 on the frame); glyphs, the 1.2 title scale and the 15-pixel line gap are
+the PS2's native pixels, and the wrap width scales with x. Confidence **85**: one
+frame, matched line for line by the reimplementation.
+
 ## The disc side
 
 | Asset | PSP `Data.wad` | PS2 `WADS2.WAD` |

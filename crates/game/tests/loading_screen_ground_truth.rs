@@ -564,6 +564,244 @@ fn pulse_still_gets_its_tips_and_its_own_strip() {
     );
 }
 
+/// Every tip of the disc's list opens and decodes its picture, the race load draws it, and
+/// the mode rules leave out what the original leaves out.
+/// The two tips that point at a gone web site show this build's words and no other tip does.
+/// The PS2 ships neither.
+fn own_words(
+    name: &str,
+    set: &oag_game::loading::tip_card::TipSet,
+    table: &oag_ui::language::StringTable,
+    psp: bool,
+) {
+    let ours = oag_ui::strings::project_table(None);
+    let own = |id: &str| ours.get(id).expect("our words");
+    let changed: Vec<&str> = set
+        .tips
+        .iter()
+        .filter(|tip| {
+            let disc = |id: &str| table.get(id).map(str::to_string);
+            tip.body != disc(&tip.body_id)
+        })
+        .map(|tip| tip.name.as_str())
+        .collect();
+    if !psp {
+        assert!(changed.is_empty(), "{name}: {changed:?}");
+        return;
+    }
+    assert_eq!(changed, ["Download", "Ship Skin"], "{name}");
+    let tip = |named: &str| set.tips.iter().find(|tip| tip.name == named).expect(named);
+    assert_eq!(
+        tip("Ship Skin").body.as_deref(),
+        Some(own("OAG_TIP_SHIP_SKIN_BODY"))
+    );
+    assert_eq!(
+        tip("Download").body.as_deref(),
+        Some(own("OAG_TIP_MODS_BODY"))
+    );
+    assert_eq!(tip("Download").title.as_deref(), Some("MODS"));
+}
+
+fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
+    use oag_game::loading::tip_card::ShownTip;
+    use oag_game::loading::{GameKind, Phase, Screen, TipRace};
+    use oag_ui::frontend::Draw;
+
+    let Some(image) = image(name) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let (table, entries) = table_and_entries(&image);
+    let assets = Assets::load(&source, &table, entries.as_deref(), None);
+    let set = assets.tip_card.as_ref().expect("Pulse draws tip cards");
+    assert_eq!(set.tips.len(), count);
+    set.pictures.wait();
+    let race = |weaponless, game, class: &str| TipRace {
+        weaponless,
+        game,
+        class: class.to_string(),
+    };
+    let face = oag_ui::font::Atlas::build();
+    let single = race(false, GameKind::Racebox, "Venom");
+    for (at, tip) in set.tips.iter().enumerate() {
+        assert!(
+            tip.title.is_some() && tip.body.is_some(),
+            "{name}: {} has its words",
+            tip.name
+        );
+        let (shown, sheet) =
+            ShownTip::of(set, at, &single, &face, &face).expect("the tip can be shown");
+        assert!(sheet.is_some(), "{name}: {} has a picture", tip.name);
+        let list = shown.draw_list(1.0);
+        assert!(
+            list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })),
+            "{name}: {} draws its picture",
+            tip.name
+        );
+    }
+    assert_eq!(set.help.is_some(), help, "{name}: the help line");
+    own_words(name, set, &table, help);
+
+    let shown = |race: &TipRace| -> Vec<&str> {
+        set.tips
+            .iter()
+            .filter(|tip| set.eligible(tip, race))
+            .map(|tip| tip.name.as_str())
+            .collect()
+    };
+    let racebox = shown(&single);
+    assert!(racebox.contains(&"Venom") && racebox.contains(&"Weapon Pads"));
+    assert!(!racebox.contains(&"Flash") && !racebox.contains(&"Online"));
+    let trial = shown(&race(true, GameKind::Racebox, "Flash"));
+    assert!(trial.contains(&"Turbo") && !trial.contains(&"Rocket"));
+    assert!(!trial.contains(&"Weapon Pads"), "{name}: {trial:?}");
+
+    // Photo Mode and the help line are refused in a network race; only the PSP ships either.
+    let lan = race(false, GameKind::Lan, "Venom");
+    assert_eq!(racebox.contains(&"Photo Mode"), help, "{name}");
+    assert!(!shown(&lan).contains(&"Photo Mode"), "{name}");
+    let at = set
+        .tips
+        .iter()
+        .position(|tip| tip.help && tip.body.is_some());
+    if let Some(at) = at.filter(|_| help) {
+        let lines = |race: &TipRace| {
+            let (tip, _) = ShownTip::of(set, at, race, &face, &face).expect("the tip");
+            tip.draw_list(1.0).len()
+        };
+        assert!(lines(&single) > lines(&lan), "{name}: the help line");
+    }
+
+    let mut screen = Screen::for_mode(&assets, face.line_height, 0, None, None);
+    let sheet = screen.show_tip(&assets, &single, 10, &face, &face);
+    assert!(sheet.is_some() && screen.tip_name().is_some());
+    let list = screen.draw_list(Phase::Race, &Default::default(), &face);
+    assert!(list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })));
+
+    // Another shape carries the card to all four edges. The words do not move on a 16:9
+    // window.
+    let at = |width: f32, height: f32| {
+        screen.draw_list_in(
+            (0.0, 0.0, width, height),
+            Phase::Race,
+            &Default::default(),
+            &face,
+        )
+    };
+    let words = |drawn: &[Draw]| -> Vec<Draw> {
+        drawn
+            .iter()
+            .skip(1)
+            .filter(|draw| !matches!(draw, Draw::Sprite { .. }))
+            .cloned()
+            .collect()
+    };
+    let picture_of = |drawn: &[Draw]| match drawn.get(1) {
+        Some(Draw::Sprite { rect, uv, .. }) => (*rect, *uv),
+        other => panic!("{name}: the picture is drawn second, not {other:?}"),
+    };
+    let covered = |drawn: &[Draw]| {
+        drawn
+            .iter()
+            .filter_map(|draw| match draw {
+                Draw::Sprite { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |all, rect| {
+                [
+                    all[0].min(rect[0]),
+                    all[1].min(rect[1]),
+                    all[2].max(rect[0] + rect[2]),
+                    all[3].max(rect[1] + rect[3]),
+                ]
+            })
+    };
+    // A window of the grid's own shape draws what the screen draws without one.
+    let grid = screen.space();
+    let own = (grid.size.0, grid.size.0 / grid.display_aspect);
+    assert_eq!(at(own.0, own.1)[1..], list[1..], "{name}: {own:?}");
+    let (rect, uv) = picture_of(&list);
+    for (width, height) in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+        let drawn = at(width, height);
+        assert_eq!(words(&drawn), words(&list), "{name}: {width}");
+        // Inside the card the picture's texels sit where they did, less any column left to
+        // the carried edge.
+        let (at_rect, at_uv) = picture_of(&drawn);
+        let per_unit = uv[2] / rect[2];
+        assert!(
+            (at_uv[0] - (uv[0] + (at_rect[0] - rect[0]) * per_unit)).abs() < 0.01
+                && (at_uv[2] - at_rect[2] * per_unit).abs() < 0.01,
+            "{name}: {width}: {at_rect:?} {at_uv:?}"
+        );
+        let side = oag_ui::bands::extra_columns(screen.space(), (0.0, 0.0, width, height));
+        let [_, _, right, _] = covered(&drawn);
+        assert!(
+            right >= screen.space().size.0 + side - 0.05,
+            "{name}: {width} {right}"
+        );
+    }
+    let grid = screen.space().size;
+    for (width, height) in [(1680.0, 720.0), (2560.0, 720.0)] {
+        let view = (0.0, 0.0, width, height);
+        let side = oag_ui::bands::extra_columns(screen.space(), view);
+        let [left, _, right, _] = covered(&at(width, height));
+        assert!(
+            left < 0.0 && right >= grid.0 + side - 0.01,
+            "{name}: {width}"
+        );
+    }
+    for (width, height) in [(1080.0, 1080.0), (960.0, 720.0), (1152.0, 720.0)] {
+        let view = (0.0, 0.0, width, height);
+        let extra = oag_ui::bands::extra_rows(screen.space(), view);
+        let [_, top, _, foot] = covered(&at(width, height));
+        assert!(
+            (top + extra).abs() < 0.01 && foot >= grid.1 + extra - 0.01,
+            "{name}: {width}x{height} {top} {foot} {extra}"
+        );
+    }
+    // The fades leave the picture's texture coordinates dividing out as they did.
+    let picture = sheet
+        .as_ref()
+        .and_then(|sheet| sheet.get("loading tip picture"));
+    let (picture, sheet) = (picture.expect("placed"), sheet.as_ref().expect("a sheet"));
+    assert!(
+        sheet.height % 4 == 0 && sheet.height / 4 - picture.height <= 8,
+        "{name}: {} for {}",
+        sheet.height,
+        picture.height
+    );
+
+    // Stereo draws this list once for each eye, so both show the same tip at screen depth.
+    use oag_raceplay::stereo::Side;
+    let eye = |screen: &mut Screen, side| {
+        let _ = screen.eye_quads(Some((side, 1.0)));
+        format!(
+            "{:?}",
+            screen.draw_list(Phase::Race, &Default::default(), &face)
+        )
+    };
+    let left = eye(&mut screen, Side::Left);
+    assert_eq!(left, eye(&mut screen, Side::Right), "{name}");
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_psp_usa_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-psp-usa.chd", 26, true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_psp_eu_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-psp-eu.chd", 26, true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_ps2_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-ps2-eu.chd", 22, false);
+}
+
 /// Pure authors no loading screen, and the loader says which of the two that is.
 ///
 /// "This title has none" and "this title's assets would not read" are different

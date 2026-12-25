@@ -666,7 +666,8 @@ no sorting.
 - **The edges.** Each line is stretched about the middle by twice its move, the
   same in both eyes, so it still reaches both edges and the eyes differ by twice
   the move everywhere (`oag_render::loading::offset_bands`).
-- **Text** and the counts stay at screen depth.
+- **Text**, the tip's picture and the counts stay at screen depth: both eyes draw the same
+  list, so both show the same tip.
 - **The boot's loading screen** is not packed (no title is known yet), so it stays
   one picture.
 - **Checked** (2026-12-23, Pulse PSP EU): `drive_ground_truth::stereo_menus`

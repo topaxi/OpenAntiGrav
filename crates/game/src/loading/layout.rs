@@ -196,6 +196,9 @@ impl Screen {
     /// the screen is drawn from one (HD's 1920x1080, shown as itself), the PSP's otherwise.
     #[must_use]
     pub fn space(&self) -> Space {
+        if let Some(tip) = &self.tip_card {
+            return tip.space();
+        }
         match self.layout().filter(|_| self.is_laid_out()) {
             Some(layout) => Space {
                 size: (layout.grid[0], layout.grid[1]),

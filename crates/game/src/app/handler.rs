@@ -652,6 +652,7 @@ impl App {
             player_asked: false,
             soft_keyboard: false,
             races_launched: 0,
+            tip_seed: crate::race_seed::for_launch(None),
             menu_source: Default::default(),
             opening_reads: Default::default(),
             settings: self.settings.clone(),

@@ -237,6 +237,12 @@ instead of `Loading_Show`. Confidence **92**: a direct breakpoint capture, two
 hits, the type and ordering matching the static table exactly, on one binary
 and one emulator version.
 
+**That screen carries no tip.** The `loading` plugin is not loaded yet, so
+`Loading_Show` finds no records, clears `g_loading_tip` and draws neither a
+picture nor words: PPSSPP frames from a cold boot (2026-12-25) show the wave
+alone over black for about 3.5 s, between the publisher line and the intro
+movie. Confidence **85**: one boot, timed by the host clock.
+
 ### Confirmed at runtime: the recurrence matches exactly
 
 Whether `local_70`'s own state evolution - not yet whether that state
@@ -383,11 +389,32 @@ nothing else:
 not one `.PMF`, `.pmf` or movie reference in the file**, which is the
 disc-side half of the "no video" conclusion.
 
-`Loading_Show` filters the 26 by game mode (a `switch` on each widget's
-`+0xa0`, comparing the widget's own name against `"Campaign"`, `"Racebox"`,
-`"adhoc"`, `"online"`, `"Photo Mode"`, `"Turbo"`, `"Control Type"`,
-`"Weapon Pads"`), then picks one at random with `FUN_089731c4() % count`,
-retrying while the chosen widget refuses. It copies the chosen entry into
+`Loading_Show` filters the 26 by the widget's `LoadingGroup` (`+0xa0`, a
+table at `0x08ab06a4`: 0 Pickup, 1 Gameplay, 2 Gamemode, 3 Features, 4
+Speedclass, 5 Promotion, 6 Controls) and its `name`. Game mode is `g_game_mode`,
+game type `DAT_08b30fb4` is 0 campaign, 1 racebox, 2 adhoc, 3 online:
+
+| Group | Refused |
+| --- | --- |
+| Pickup | in modes 5, 6, 10 unless the name is `Turbo` |
+| Gameplay | in modes 5, 6, 10 if the name is `Weapon Pads` |
+| Gamemode | `Campaign`, `Racebox`, `adhoc`, `online` outside their own game type |
+| Features | in modes 14 and up, `Photo Mode` |
+| Speedclass | unless the name is the race's speed class |
+| Controls | unless the name is the `Control Type` option's value (no such tip ships) |
+| Promotion | never |
+
+It then picks `rand() % count` and walks forward, wrapping, while the chosen
+widget refuses (so the draw is biased towards a record that follows many
+refused ones). The reimplementation seeds its draw once per launch, outside the simulation,
+and holds it fixed for a replay watch and a `--loading-screen` capture.
+
+The reimplementation writes its own words for two of these records, `Download`
+and `Ship Skin` (both point at wipeout-game.com), matched by their `StringSrc`
+and listed in `oag_pulse::loading::TIP_CARD`. Both PSP discs ship the two; the
+PS2 (EU) disc has neither among its 22.
+
+The original copies the chosen entry into
 `g_loading_tip` (`0x08af25c0`, a 0x80-byte name buffer with the rest of the
 record following):
 
@@ -398,6 +425,7 @@ record following):
 | `+0x80` | widget `+0x144` | `Title TitleSrc` |
 | `+0xc0`, `+0xc4` | widget `+0x174`, `+0x178` | `TitleX`, `TitleY` |
 | `+0xc8`, `+0xcc` | widget `+0x164`, `+0x168` | `StringX`, `StringY` |
+| `+0xd0`, `+0xd4` | widget `+0x16c`, `+0x170` | `StringLimit`, `StringGap` |
 | `+0xd8` | literal 1 | tip is valid |
 | `+0xd9` | widget `+0x17c` | `ShowHelp` |
 
@@ -407,11 +435,39 @@ The mapping is confirmed from the other end: `Loading_DrawText`
 `ShowHelp="true"` attribute. Confidence **85** for the whole table, which is
 two independent readings agreeing.
 
-Four text runs are drawn, in this order: the tip body (`Text StringSrc`),
-`MSC_LOAD_HELP` at (240,160) if `ShowHelp`, the tip title (`Title TitleSrc`)
-at 1.2x scale in `0xfffbf67a`, and `MSC_LOADING` at x=50. Their buffers are
-sized by `strlen` in `Loading_ThreadMain` before the thread's 80,000-byte
-display list is allocated.
+`ShowHelp` is forced to 0 in modes 14, 15, 16 and 18.
+
+Modes 14 to 18 are the five `Multiplayer *` races
+([state-machine.md](state-machine.md), "The game-mode enum"), so the Photo Mode
+and help-line rules are network-race rules, and the reimplementation keys both
+on the venue (it leaves the help line off a Multiplayer Time Trial too, where
+the original keeps it). PS2 split screen may run these modes; no PS2 tip
+differs, since its list has no `Photo Mode` and it draws no help line.
+
+The frame is the picture full screen, the wave, then four text runs in this
+order (`Loading_DrawText`, confidence **90**):
+
+| Run | Position | Face, scale, colour | Wrap |
+| --- | --- | --- | --- |
+| body (`Text StringSrc`) | `StringX`, `StringY` | Default, 1.0, white | `StringLimit`, line pitch `StringGap` |
+| `MSC_LOAD_HELP`, if `ShowHelp` | (240, 160) | `Stats`, 1.0, white | 220, pitch 15 |
+| `Title TitleSrc` | `TitleX`, `TitleY` | `Stats`, 1.2, `0xfffbf67a` | none |
+| `MSC_LOADING` | (50, 0) | `Stats`, 1.2 (the scale is not reset), black | none |
+
+The parser's defaults, read off a live record with no attributes:
+`TitleX` 240, `TitleY` 55, `StringX` 240, `StringY` 80, `StringLimit` 220,
+`StringGap` 15. The white tab behind `MSC_LOADING` is part of the picture.
+
+**Line break** (`FUN_08919cf8`, confidence 90): at the start of each word the
+widths of the word's glyphs **and the space after it** are added to the cursor;
+past `param_3` the word moves to the next line. Live, this breaks
+`...helpful items / during` where a word-only test would not.
+
+Verified against a PPSSPP software-renderer frame (Racebox Single Race, Talon's
+Junction, tip `Weapon Pads`): positions, wrap and the tab match.
+
+The buffers are sized by `strlen` in `Loading_ThreadMain` before the thread's
+80,000-byte display list is allocated.
 
 ## The caustics are not this
 

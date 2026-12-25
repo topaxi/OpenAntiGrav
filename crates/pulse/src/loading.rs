@@ -18,22 +18,15 @@
 //! [ADR-0004]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0004-asset-pipeline.md
 //! [ADR-0022]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0022-title-packages.md
 
-/// Pulse's loading screen: the wave, and no backdrop.
-///
-/// **No backdrop is a measurement, not a gap.** The original's screen draws the
-/// wave over a cleared frame - `Loading_DrawWave` (`0x0890a8e4`) is the whole of
-/// what it puts on screen besides the tips - and the only asset it touches is
-/// [`GLOW_STRIP_ENTRY`], which is what makes it drawable before the thing being
-/// loaded exists. Nothing on the disc is a full-screen loading still.
-///
-/// No caption either: the word over the wave is this build's own heading, and
-/// no `<Text idstring=...>` on the original's screen has been located to
-/// replace it with. See [`oag_title::Loading::caption`].
+/// Pulse's loading screen: the tip's picture, the wave over it, then the tip's title, body,
+/// help line and `MSC_LOADING` (`docs/ghidra/functions/psp-pulse-usa/loading-screen.md`,
+/// "The tip screen"). [`TIP_CARD`] is the layout.
 pub static LOADING: oag_title::Loading = oag_title::Loading {
     wave: Some(oag_title::loading::Wave {
         tips: TIPS_ENTRY,
         glow_strip: GLOW_STRIP_ENTRY,
         depth: WAVE_DEPTH,
+        card: Some(TIP_CARD),
     }),
     // Pulse has no illustrated features and no caption id: its screen is the
     // wave with a tip over it, and the word above them is this build's own
@@ -48,6 +41,55 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     layout: None,
     game_tips: None,
     demo_still: None,
+};
+
+/// The tip's layout, from `Loading_DrawText` (`0x0890a4ec`), `Loading_Show` (`0x0890aed8`) and
+/// the `PI_LoadingScreen` parser (`0x088c0aa0`). Positions and wrap defaults read off the live
+/// `g_loading_tip` record.
+pub const TIP_CARD: oag_title::loading::TipCard = oag_title::loading::TipCard {
+    picture: [480.0, 272.0],
+    title_at: [240.0, 55.0],
+    body_at: [240.0, 80.0],
+    wrap: 220.0,
+    line_gap: 15.0,
+    title_scale: 1.2,
+    // `0xfffbf67a`, the PSP's `ABGR` word.
+    title_colour: [122.0 / 255.0, 246.0 / 255.0, 251.0 / 255.0, 1.0],
+    help: ("MSC_LOAD_HELP", [240.0, 160.0]),
+    help_on: &[oag_title::Platform::Psp],
+    loading: ("MSC_LOADING", [50.0, 0.0]),
+    groups: &[
+        (
+            "Pickup",
+            oag_title::loading::TipRule::WeaponlessOnly("Turbo"),
+        ),
+        (
+            "Gameplay",
+            oag_title::loading::TipRule::WeaponlessRefuses("Weapon Pads"),
+        ),
+        (
+            "Gamemode",
+            oag_title::loading::TipRule::GameType(["Campaign", "Racebox", "adhoc", "online"]),
+        ),
+        (
+            "Features",
+            oag_title::loading::TipRule::NetworkRefuses("Photo Mode"),
+        ),
+        ("Speedclass", oag_title::loading::TipRule::SpeedClass),
+    ],
+    // Both point at wipeout-game.com, which is gone.
+    own: &[
+        oag_title::loading::OwnTip {
+            replaces: "MSC_LOAD_SHIPSKIN",
+            title: None,
+            body: "OAG_TIP_SHIP_SKIN_BODY",
+        },
+        oag_title::loading::OwnTip {
+            replaces: "MSC_LOAD_DOWNLOAD",
+            title: Some("OAG_TIP_MODS_TITLE"),
+            body: "OAG_TIP_MODS_BODY",
+        },
+    ],
 };
 
 /// Where the wave's three lines stand in stereo 3D: the fast oscillator nearest, the slow one
