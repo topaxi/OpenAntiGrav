@@ -10,7 +10,7 @@
 //! tick nothing asks for it.
 //!
 //! Only where the title authors the spark looping: a burst title (Pulse, Pure) throws its
-//! opponents' sparks from the hull locators instead ([`crate::stage::Stage::throw_contact_spark`]) and this
+//! opponents' sparks from the hull locators instead ([`crate::contact_gates`]) and this
 //! plays nothing.
 //!
 //! **Nothing here is simulation state.**

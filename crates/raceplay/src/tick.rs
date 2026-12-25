@@ -307,12 +307,8 @@ impl Race {
         self.core.xp_weapon_hits(&hits, &by);
         // A hit that got through throws the struck hull's own sparks - the
         // victim's `Ship_Damage`, not the weapon. See `race::hit_sparks`.
-        #[cfg(feature = "view")]
-        if self.draws() {
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, false)
-            });
-        }
+        #[cfg(feature = "fx")]
+        self.hit_sparks(&hits, false, self.draws());
         // After `projectile::step`, so a flare rides where its rocket
         // actually ended the tick rather than a tick behind it.
         #[cfg(feature = "view")]
@@ -494,6 +490,8 @@ impl Race {
                 _ => {}
             }
         }
+        #[cfg(feature = "fx")]
+        self.core.sim.advance_contact_gates();
         // After the craft have moved, so a flare sits on this tick's nozzle
         // rather than the last one's.
         #[cfg(feature = "view")]
