@@ -79,6 +79,7 @@ impl SimSetup {
             start_boost: None,
             pilot_assist: Default::default(),
             wall_restitution: None,
+            shares_hull_contacts: false,
             ai_kill_floor: None,
             // The cameras, all zeroed. Nothing here draws, and a camera whose
             // numbers were invented to look reasonable is the failure

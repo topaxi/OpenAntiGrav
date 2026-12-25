@@ -37,6 +37,7 @@ mod omega_eliminator_ground_truth;
 mod omega_hud_ground_truth;
 mod omega_lightmap_ground_truth;
 mod omega_original_ai_ground_truth;
+mod omega_pose_walk;
 mod omega_race_ground_truth;
 mod omega_ripples_ground_truth;
 mod omega_sky_brightness_ground_truth;

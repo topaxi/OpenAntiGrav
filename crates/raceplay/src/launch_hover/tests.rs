@@ -53,6 +53,7 @@ const RIG: HoverRig = HoverRig {
     downforce_unscaled: Sourced::measured(false),
     snap: Sourced::measured(None),
     brakes_off: Sourced::measured(false),
+    grid_damped: Sourced::measured(false),
 };
 
 #[test]
@@ -114,6 +115,7 @@ fn a_titles_code_pitch_carries_its_grid_damping_into_the_laws() {
         body_linear_damping: Sourced::chosen(0.0),
         body_angular_damping: Sourced::chosen(0.0),
         integrator_steps: Sourced::chosen(3),
+        update: oag_title::craft_laws::UpdateLaws::PULSE,
         cage_from_track_header: Sourced::chosen(true),
         chase_view_sheared: Sourced::chosen(false),
         shield_by_skill: Sourced::chosen(true),
@@ -152,6 +154,60 @@ fn omega_and_2048_build_hds_tensor_not_pulses() {
         assert_eq!(laws.inertia_mass, Sourced::measured(1.0));
         assert_eq!(craft_inertia(Some(laws)), hd);
         assert_ne!(craft_inertia(Some(laws)), craft_inertia(None));
+    }
+}
+
+/// The laws read off Omega's own craft update reach its physics, and no other title's: the four
+/// probes, the ramp that stops at the stick, no bank-to-yaw, and the six terms its update adds or
+/// orders its own way (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+#[test]
+fn omegas_own_craft_laws_reach_its_physics_alone() {
+    let omega = physics_laws(Some(&oag_omega::race::CRAFT_LAWS));
+    assert_eq!((omega.bank_to_yaw, omega.bank_to_yaw_zone), (0.0, 0.0));
+    assert_eq!(omega.air.roll_level, 5.0);
+    assert!(omega.air.bias_needs_upright && omega.airbrake_never_pushes && omega.brakes_level);
+    assert!(omega.local_forces_after_turn && omega.rolling_resistance_fades);
+    assert_eq!(omega.integrator_steps, 1);
+    assert!(omega.momentum_rides_body && omega.vertical_damping_needs_air);
+    assert!(omega.stun_waits_for_slowdown);
+    assert_eq!(omega.opening_clip, oag_physics::wall::OpeningClip::Slowing);
+    assert_eq!(
+        omega.hull_contacts,
+        oag_physics::wall::HullContacts::Nearest { shared: false }
+    );
+    assert_eq!(omega.floor_restitution, Some(1.0));
+    assert_eq!(
+        inertia_frame(Some(&oag_omega::race::CRAFT_LAWS)),
+        oag_physics::InertiaFrame::World
+    );
+    let clamped = oag_omega::race::CRAFT_LAWS.steer_ramp_clamped;
+    assert_eq!(clamped, Sourced::measured(true));
+    let rig = physics_rig(oag_omega::race::DEFAULTS.hover_rig);
+    // HD's four probes, and Omega's own damping on the grid.
+    let hd = physics_rig(oag_hd::race::DEFAULTS.hover_rig);
+    assert!(rig.grid_damped && !hd.grid_damped);
+    let undamped = oag_physics::hover::Rig {
+        grid_damped: false,
+        ..rig
+    };
+    assert_eq!(undamped, hd);
+    assert_eq!(rig.offsets().len(), 4);
+
+    let pulse = physics_laws(None);
+    for other in [
+        &oag_hd::race::CRAFT_LAWS,
+        &oag_2048::race::CRAFT_LAWS,
+        &oag_pure::race::CRAFT_LAWS,
+    ] {
+        let laws = physics_laws(Some(other));
+        assert_eq!(laws.air, pulse.air);
+        assert!(!laws.airbrake_never_pushes && !laws.brakes_level);
+        assert!(!laws.local_forces_after_turn && !laws.rolling_resistance_fades);
+        assert!(!laws.momentum_rides_body && !laws.vertical_damping_needs_air);
+        assert!(!laws.stun_waits_for_slowdown);
+        assert_eq!(laws.opening_clip, pulse.opening_clip);
+        assert_eq!(laws.hull_contacts, pulse.hull_contacts);
+        assert_eq!(laws.floor_restitution, None);
     }
 }
 
@@ -202,7 +258,7 @@ fn the_one_sided_wall_contact_follows_the_title() {
 #[test]
 fn the_blast_drain_axis_follows_the_title() {
     assert!(physics_laws(Some(&oag_hd::race::CRAFT_LAWS)).pending_impulse_on_side);
-    assert!(!physics_laws(Some(&oag_omega::race::CRAFT_LAWS)).pending_impulse_on_side);
+    assert!(physics_laws(Some(&oag_omega::race::CRAFT_LAWS)).pending_impulse_on_side);
     assert!(!physics_laws(Some(&oag_2048::race::CRAFT_LAWS)).pending_impulse_on_side);
     assert!(physics_laws(Some(&oag_pure::race::CRAFT_LAWS)).pending_impulse_on_side);
     assert!(physics_laws(None).pending_impulse_on_side);

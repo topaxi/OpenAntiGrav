@@ -907,6 +907,15 @@ impl RaceSim {
     pub fn collision(&self) -> &CollisionWorld {
         &self.collision
     }
+
+    /// The force-law constants every craft of this race flies, the title's.
+    ///
+    /// For stepping `oag_physics` outside a race under the same laws, as a pose walk against a
+    /// capture of the original does.
+    #[must_use]
+    pub fn physics_laws(&self) -> oag_physics::laws::Laws {
+        self.physics_laws
+    }
 }
 
 impl RaceSim {

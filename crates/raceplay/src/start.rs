@@ -115,6 +115,7 @@ impl Race {
             start_boost,
             pilot_assist,
             wall_restitution,
+            shares_hull_contacts,
             ai_kill_floor,
             pose_override,
             field_poses,
@@ -271,6 +272,14 @@ impl Race {
         // (Wipeout HD, 2048, Omega): data, so no title is named here.
         if let Some(restitution) = wall_restitution {
             physics_laws.wall_restitution = restitution;
+        }
+        if let oag_physics::wall::HullContacts::Nearest { shared } = &mut physics_laws.hull_contacts
+        {
+            *shared = shares_hull_contacts;
+        }
+        if mode.on_zone_mask() {
+            physics_laws.wall_friction =
+                craft_laws.and_then(|laws| laws.update.zone_wall_friction.value);
         }
         // A title whose engine reads the launch multiplier for the player's craft alone (Pure)
         // launches its field unboosted.
