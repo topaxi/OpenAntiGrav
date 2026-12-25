@@ -159,6 +159,16 @@ Wired as `OpponentFire::OMEGA` (`eliminator_without_row: Unscaled`) in `oag_race
 4. Open: the game-mode object's `+0x290 / +0x294 / +0x550` (what writes them; campaign), the PS4 `rand()` width,
    and the dead-code 2048 branch (`mode > 0x16`).
 
+## The game-mode object (v1.07, 2026-12-24)
+
+**A 2048 mode's Eliminator fires unscaled: the file's row is not applied to it (confidence 90, static).** The object (`0x01ea7bc0` in v1.07) is the 2048-lineage mode and is
+null in every HD mode. In the decision (`0x0134a720`) its `+0x290` and `+0x294` multiply the use and absorb odds (`0x0134b6f4`), and where it is present the
+Eliminator scales of the file are jumped over (`0x0134b71f`). Its constructor sets both to `1.0` (`0x015c6205`), and the Race Box's
+`Arcade 2048` and `Elimination 2048` author neither (`racebox.xml`, `m_aiUseMultiplier` and `m_aiAbsorbMultiplier`, blank). What a blank leaves was not traced; the constructor's `1.0` is the reading.
+So a race on a 2048 circuit uses the weapon rows alone, which `WeaponAIStats2048.xml` and the unsuffixed file author alike, and
+`OpponentFire::OMEGA` on the unsuffixed file is already that. Reading the 2048 file would apply its `10.5` to `15.5`, which the original does not.
+The kinds `1` and `4` of `+0x21c` are `GameMode_EliminatorRace` and `GameMode_ZombieRace` ([weapon-tables.md](weapon-tables.md)).
+
 ## 2048 cross-check
 
 `checked, differs from HD, same shape as Omega's loader; decision not read`. 2048's loader
