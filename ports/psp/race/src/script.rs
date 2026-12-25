@@ -2,9 +2,22 @@
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty), as `oag-game --race` takes them.
 
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use n3ds_drive::Button;
 use n3ds_drive::replay::Pad;
 use oag_tables::weapons::Weapon;
+
+/// The circuits of the `race=<circuit folder>` words, in their order: a run nobody attends.
+/// Each is an eight-craft Single Race on the autopilot that draws everything on every lap and
+/// ends by itself.
+pub fn races() -> Vec<String> {
+    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+    text.split_whitespace()
+        .filter_map(|word| word.strip_prefix("race=").map(Into::into))
+        .collect()
+}
 
 #[derive(Default)]
 pub struct Script {

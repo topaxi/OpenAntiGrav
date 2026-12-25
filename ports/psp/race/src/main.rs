@@ -92,7 +92,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 21: sound";
+const NAME: &str = "OpenAntiGrav test 22: drives itself";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -1068,6 +1068,7 @@ fn race(
         power::set_clock(course.power.mhz())
     ));
     let nofx = has_word("nofx");
+    let unattended = !script::races().is_empty();
     screen.flush();
     if let Some(circuit) = &mut picture.circuit {
         circuit.record(&mut screen);
@@ -1196,7 +1197,7 @@ fn race(
         running.ticks += ticks;
 
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
-        let shown = parts::Parts::of(lap, manual);
+        let shown = parts::Parts::of(lap, manual || unattended);
         let mut here = Spent::default();
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
@@ -1339,8 +1340,14 @@ fn race(
             session.field.race.core.sim.set_autopilot(false);
             lines.push(format!("CROSS: by hand from second {}", seconds.len()));
         }
-        if (finished_for >= AFTER_FINISH_TICKS && !pausing.board()) || stopped
-            || (seconds.len() == MOST_SECONDS && !pausing.board()) {
+        if unattended {
+            // Nobody presses anything, and the console would go to sleep.
+            // SAFETY: resets the idle timers.
+            unsafe { sys::scePowerTick(sys::PowerTick::All) };
+        }
+        let waits = pausing.board() && !unattended;
+        if (finished_for >= AFTER_FINISH_TICKS && !waits) || stopped
+            || (seconds.len() == MOST_SECONDS && !waits) {
             break;
         }
     }

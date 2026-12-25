@@ -103,6 +103,10 @@ For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/sc
 it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
 PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 
+`front race=07_Track race=03_Track` in `quick.txt` is a run nobody attends: each named circuit
+in turn, eight craft on the autopilot, everything drawn on every lap, figures in
+`result-menu.txt`, then the menu.
+
 A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the
 banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
 chip"). No announcer and no music. Holding L as a race starts, or `nosound` in `quick.txt`,
