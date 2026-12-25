@@ -38,12 +38,12 @@
 //! the caller renders. That is what lets `--dump-audio` reproduce a real-time
 //! run rather than approximate it.
 
+mod adpcm;
 #[cfg(feature = "binaural")]
 pub mod binaural;
 #[cfg(not(feature = "binaural"))]
 #[path = "binaural_absent.rs"]
 pub mod binaural;
-mod adpcm;
 pub mod limiter;
 pub mod mixer;
 pub mod output;

@@ -2,8 +2,8 @@
 //! sound of a race needs that a drawing would otherwise work out.
 
 use oag_core::math::Vec3;
-use oag_race::sight;
 use oag_race::Course;
+use oag_race::sight;
 
 use crate::SimRace;
 
