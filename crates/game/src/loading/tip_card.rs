@@ -14,8 +14,17 @@ use oag_ui::language::StringTable;
 
 use oag_display::space::{SCREEN, Space};
 
+mod edges;
+
 /// The sheet entry the picked tip's picture is stored under.
 const PICTURE: &str = "loading tip picture";
+/// The entries its two fades are stored under ([`edges`]).
+const BELOW: &str = "loading tip below";
+const LEFT: &str = "loading tip left";
+
+/// The shape a window has to differ from the grid's by before the card is carried to its
+/// edges, so a 16:9 window is left alone on the PSP's 480x272.
+const SAME_SHAPE: f32 = 0.01;
 
 /// The picture and words of one `<PI_LoadingScreen>`, the words resolved.
 #[derive(Debug, Clone)]
@@ -44,12 +53,28 @@ pub struct Tip {
 
 /// Each tip's picture bytes, in the records' order, filled by the thread that reads them.
 #[derive(Debug, Clone, Default)]
-pub struct Pictures(Arc<OnceLock<Vec<Option<Vec<u8>>>>>);
+pub struct Pictures(Arc<OnceLock<Read>>);
+
+#[derive(Debug)]
+struct Read {
+    blobs: Vec<Option<Vec<u8>>>,
+    /// [`edges::ground`] of the pictures.
+    ground: Vec<[u8; 4]>,
+}
 
 impl Pictures {
     /// Puts the read bytes in; a second call changes nothing.
-    pub(super) fn fill(&self, read: Vec<Option<Vec<u8>>>) {
-        let _ = self.0.set(read);
+    pub(super) fn fill(&self, blobs: Vec<Option<Vec<u8>>>) {
+        let rows: Vec<_> = blobs
+            .iter()
+            .flatten()
+            .filter_map(|blob| {
+                let sheet = picture_sheet(blob, Vec::new(), &mut Vec::new());
+                Some(edges::Texels::of(&sheet, PICTURE)?.last_row())
+            })
+            .collect();
+        let ground = edges::ground(&rows);
+        let _ = self.0.set(Read { blobs, ground });
     }
 
     /// Waits for the reads. For a capture or a test, never a frame.
@@ -59,7 +84,11 @@ impl Pictures {
 
     /// The bytes of the tip at `at`, `None` while unread or when it did not open.
     fn get(&self, at: usize) -> Option<&Vec<u8>> {
-        self.0.get()?.get(at)?.as_ref()
+        self.0.get()?.blobs.get(at)?.as_ref()
+    }
+
+    fn ground(&self) -> &[[u8; 4]] {
+        self.0.get().map_or(&[], |read| &read.ground)
     }
 
     fn pending(&self) -> bool {
@@ -249,8 +278,7 @@ pub struct ShownTip {
     help: Vec<String>,
     loading: Option<String>,
     line_gap: f32,
-    /// The picture's rectangle in the sheet.
-    picture: Option<[f32; 4]>,
+    picture: Option<edges::Placed>,
 }
 
 impl ShownTip {
@@ -287,28 +315,11 @@ impl ShownTip {
                 tip.name
             );
         }
-        let sheet = set.pictures.get(at).and_then(|blob| {
-            let mut report = Vec::new();
-            let sheet = Sheet::build_replaced(
-                &[(PICTURE.to_string(), blob.clone())],
-                Vec::new(),
-                &mut report,
-            );
-            for line in report {
-                log::debug!("loading tip {}: {line}", tip.name);
-            }
-            if sheet.get(PICTURE).is_none() {
-                log::warn!(
-                    "loading tip {}: its picture does not decode; none drawn",
-                    tip.name
-                );
-            }
-            sheet.get(PICTURE).map(|_| sheet)
-        });
-        let picture = sheet
-            .as_ref()
-            .and_then(|sheet| sheet.get(PICTURE))
-            .map(|placed| placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]));
+        let (sheet, picture) = set
+            .pictures
+            .get(at)
+            .and_then(|blob| placed(blob, set.pictures.ground(), &tip.name))
+            .unzip();
         let (sx, sy) = factor(set.grid);
         let place = |[x, y]: [f32; 2]| [x * sx, y * sy];
         let at = |own: [Option<f32>; 2], default: [f32; 2]| {
@@ -346,6 +357,32 @@ impl ShownTip {
         &self.name
     }
 
+    /// Carries `list`, [`Self::draw_list`]'s, to the edges of a `viewport` of another shape:
+    /// see [`edges`].
+    pub fn fit(&self, list: &mut Vec<Draw>, viewport: (f32, f32, f32, f32)) {
+        let aspect = viewport.2.max(1.0) / viewport.3.max(1.0);
+        let wide = aspect > self.grid.display_aspect * (1.0 + SAME_SHAPE);
+        let side = if wide {
+            oag_ui::bands::extra_columns(self.grid, viewport)
+        } else {
+            0.0
+        };
+        let extra = oag_ui::bands::extra_rows(self.grid, viewport);
+        if side <= 0.0 && extra <= 0.0 {
+            return;
+        }
+        // The fill behind everything is the window's to grow; the card hangs from its top.
+        for draw in list.iter_mut().skip(1) {
+            draw.shift_y(-extra);
+        }
+        if let Some(picture) = self.picture
+            && let Some(sprite) = list.get_mut(1)
+        {
+            let carried = picture.carry(sprite, side, 2.0 * extra);
+            list.splice(2..2, carried);
+        }
+    }
+
     /// The grid [`Self::draw_list`] is laid out in.
     #[must_use]
     pub fn space(&self) -> Space {
@@ -363,7 +400,7 @@ impl ShownTip {
             rect: [0.0, 0.0, width, height],
             color: [0.0, 0.0, 0.0, 1.0],
         }];
-        if let Some(uv) = self.picture {
+        if let Some(picture) = self.picture {
             out.push(Draw::Sprite {
                 rect: [
                     0.0,
@@ -371,7 +408,7 @@ impl ShownTip {
                     self.card.picture[0] * sx,
                     self.card.picture[1] * sy,
                 ],
-                uv,
+                uv: picture.picture,
                 color: dim([1.0; 4]),
             });
         }
@@ -427,6 +464,70 @@ impl ShownTip {
         }
         out
     }
+}
+
+fn picture_sheet(
+    blob: &[u8],
+    extra: Vec<oag_hud::sprite::DecodedImage>,
+    report: &mut Vec<String>,
+) -> Sheet {
+    Sheet::build_replaced(&[(PICTURE.to_string(), blob.to_vec())], extra, report)
+}
+
+/// The sheet of one tip's picture and its two fades, `None` when it does not decode.
+fn placed(blob: &[u8], ground: &[[u8; 4]], name: &str) -> Option<(Sheet, edges::Placed)> {
+    let mut report = Vec::new();
+    let sheet = picture_sheet(blob, Vec::new(), &mut report);
+    for line in report.drain(..) {
+        log::debug!("loading tip {name}: {line}");
+    }
+    let Some(texels) = edges::Texels::of(&sheet, PICTURE) else {
+        log::warn!("loading tip {name}: its picture does not decode; none drawn");
+        return None;
+    };
+    let image = |src: &str, width: usize, height: usize, rgba| oag_hud::sprite::DecodedImage {
+        src: src.to_string(),
+        width: width as u32,
+        height: height as u32,
+        rgba,
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    };
+    let mut fades = vec![image(
+        LEFT,
+        texels.left_columns(),
+        texels.height,
+        edges::left(&texels),
+    )];
+    if ground.len() == texels.width {
+        fades.push(image(
+            BELOW,
+            texels.width,
+            texels.below_rows(),
+            edges::below(&texels, ground),
+        ));
+    }
+    // The sheet grows to exactly four times the height the picture alone takes, so a
+    // texture coordinate divides out to the same value as without the fades.
+    let gutter = (sheet.height as usize).saturating_sub(texels.height);
+    let taken: usize = fades.iter().map(|fade| fade.height as usize + gutter).sum();
+    if let Some(rows) = (3 * sheet.height as usize).checked_sub(taken + gutter) {
+        fades.push(image("loading tip padding", 1, rows, vec![0; rows * 4]));
+    }
+    let sheet = picture_sheet(blob, fades, &mut report);
+    let whole = |name: &str| {
+        sheet
+            .get(name)
+            .map(|at| at.sheet_rect([0.0, 0.0, at.width as f32, at.height as f32]))
+    };
+    let placed = edges::Placed {
+        size: [texels.width as f32, texels.height as f32],
+        picture: whole(PICTURE)?,
+        below: whole(BELOW),
+        left: whole(LEFT)?,
+    };
+    Some((sheet, placed))
 }
 
 /// How a PSP-screen position scales onto `grid`.

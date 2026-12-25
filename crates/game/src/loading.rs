@@ -428,16 +428,10 @@ impl Screen {
     }
 
     /// The rectangle of `viewport` the wave is drawn across: flush with the bottom of a
-    /// window taller than the screen (`oag_ui::bands`), or with the bottom of the picture
-    /// where a tip card keeps its shape.
+    /// window taller than the screen (`oag_ui::bands`).
     #[must_use]
     pub fn wave_viewport(&self, viewport: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
-        let space = oag_display::space::Space::PSP;
-        let (x, y, width, height) = oag_ui::bands::bottom_viewport(space, viewport);
-        if self.tip_card.is_none() || height >= viewport.3 {
-            return (x, y, width, height);
-        }
-        (x, viewport.1 + (viewport.3 - height) * 0.5, width, height)
+        oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport)
     }
 
     /// Whether the fade has run out and the window can be handed on.
@@ -561,15 +555,19 @@ impl Screen {
     ) -> Vec<Draw> {
         let reach = oag_ui::bands::Reach::unframed(self.space(), viewport);
         let mut list = self.list(phase, progress, atlas, reach.extra);
-        // A tip card keeps its own shape: its words sit on marks in the picture, so only the
-        // ground under it grows over the window.
-        let grown = if phase == Phase::Race && self.tip_card.is_some() {
-            1
+        // A tip card keeps its own shape: its words sit on marks in the picture, so the ground
+        // grows over the window and the card carries itself to the edges.
+        if phase == Phase::Race
+            && let Some(tip) = &self.tip_card
+        {
+            if let Some(ground) = list.first_mut() {
+                reach.content(ground);
+            }
+            tip.fit(&mut list, viewport);
         } else {
-            list.len()
-        };
-        for draw in list.iter_mut().take(grown) {
-            reach.content(draw);
+            for draw in &mut list {
+                reach.content(draw);
+            }
         }
         list
     }

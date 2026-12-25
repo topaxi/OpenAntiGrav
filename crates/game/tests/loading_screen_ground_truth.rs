@@ -641,6 +641,73 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     let list = screen.draw_list(Phase::Race, &Default::default(), &face);
     assert!(list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })));
 
+    // Above the black behind it, a 16:9 window is drawn as if the card had no edges to reach, at both sizes; another
+    // shape carries it to all four.
+    let at = |width: f32, height: f32| {
+        screen.draw_list_in(
+            (0.0, 0.0, width, height),
+            Phase::Race,
+            &Default::default(),
+            &face,
+        )
+    };
+    assert_eq!(
+        at(1280.0, 720.0)[1..],
+        list[1..],
+        "{name}: 16:9 is untouched"
+    );
+    assert_eq!(
+        at(1920.0, 1080.0)[1..],
+        list[1..],
+        "{name}: 16:9 is untouched"
+    );
+    let grid = screen.space().size;
+    let covered = |drawn: &[Draw]| {
+        drawn
+            .iter()
+            .filter_map(|draw| match draw {
+                Draw::Sprite { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |all, rect| {
+                [
+                    all[0].min(rect[0]),
+                    all[1].min(rect[1]),
+                    all[2].max(rect[0] + rect[2]),
+                    all[3].max(rect[1] + rect[3]),
+                ]
+            })
+    };
+    for (width, height) in [(1680.0, 720.0), (2560.0, 720.0)] {
+        let view = (0.0, 0.0, width, height);
+        let side = oag_ui::bands::extra_columns(screen.space(), view);
+        let [left, _, right, _] = covered(&at(width, height));
+        assert!(
+            left < 0.0 && right >= grid.0 + side - 0.01,
+            "{name}: {width}"
+        );
+    }
+    for (width, height) in [(1080.0, 1080.0), (960.0, 720.0), (1152.0, 720.0)] {
+        let view = (0.0, 0.0, width, height);
+        let extra = oag_ui::bands::extra_rows(screen.space(), view);
+        let [_, top, _, foot] = covered(&at(width, height));
+        assert!(
+            (top + extra).abs() < 0.01 && foot >= grid.1 + extra - 0.01,
+            "{name}: {width}x{height} {top} {foot} {extra}"
+        );
+    }
+    // The fades leave the picture's texture coordinates dividing out as they did.
+    let picture = sheet
+        .as_ref()
+        .and_then(|sheet| sheet.get("loading tip picture"));
+    let (picture, sheet) = (picture.expect("placed"), sheet.as_ref().expect("a sheet"));
+    assert!(
+        sheet.height % 4 == 0 && sheet.height / 4 - picture.height <= 8,
+        "{name}: {} for {}",
+        sheet.height,
+        picture.height
+    );
+
     // Stereo draws this list once for each eye, so both show the same tip at screen depth.
     use oag_raceplay::stereo::Side;
     let eye = |screen: &mut Screen, side| {
