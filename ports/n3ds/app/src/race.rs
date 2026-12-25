@@ -551,7 +551,12 @@ fn hud(
     let places = session.field.race.core.places();
     let mut lines = vec![
         status,
-        format!("  POSITION {}/{}", places[slot], world.ship_count),
+        // A field of one has no place, as on the race's own HUD.
+        if world.ship_count > 1 {
+            format!("  POSITION {}/{}", places[slot], world.ship_count)
+        } else {
+            String::new()
+        },
         format!("  SPEED    {speed:4.0} km/h"),
         format!("  LAP      {}{laps}", race.lap.max(1)),
         format!("  TIME     {}", clock(race.lap_ticks(tick))),
