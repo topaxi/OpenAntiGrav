@@ -2914,15 +2914,19 @@ dependencies = [
 name = "oag-ui-screens"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
+ "oag-assets",
  "oag-core",
  "oag-display",
  "oag-gameplay",
  "oag-hd",
+ "oag-hud",
  "oag-pulse",
  "oag-pure",
  "oag-race",
  "oag-schema",
  "oag-tables",
+ "oag-texture",
  "oag-title",
  "oag-ui",
  "serde",
