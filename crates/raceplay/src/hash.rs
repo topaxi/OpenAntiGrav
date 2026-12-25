@@ -200,6 +200,9 @@ impl RaceSim {
         for crumbs in &self.breadcrumbs {
             crumbs.hash_into(&mut hasher);
         }
+        for falls in &self.repeat_falls {
+            falls.hash_into(&mut hasher);
+        }
         // Not a dwell but the same argument: this is *where* the player's next
         // recovery puts them, so two machines that disagree on it produce
         // different races the moment one is needed. See [`RaceSim::last_on_track`].

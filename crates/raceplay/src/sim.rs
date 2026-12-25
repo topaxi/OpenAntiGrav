@@ -241,6 +241,8 @@ pub struct RaceSim {
     /// reset state reads to put a craft back ([`crate::breadcrumbs`]). Seeded
     /// with the grid pose at [`Race::start`] and laid after every step.
     pub(super) breadcrumbs: [crate::breadcrumbs::Breadcrumbs; oag_gameplay::MAX_SHIPS],
+    /// How often each craft has just fallen at one place ([`crate::repeat_falls`]).
+    pub(super) repeat_falls: [crate::repeat_falls::RepeatFalls; oag_gameplay::MAX_SHIPS],
     /// Whether this race runs with weapons - [`SimSetup::weapons_on`], resolved.
     /// Read through [`Self::damage_rules`] so contact and weapon damage agree
     /// with the pads the load kept.

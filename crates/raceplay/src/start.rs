@@ -853,6 +853,7 @@ impl Race {
                     last_respawn_cause: [None; oag_gameplay::MAX_SHIPS],
                     cage_reset: [false; oag_gameplay::MAX_SHIPS],
                     breadcrumbs,
+                    repeat_falls: Default::default(),
                     weapons_on,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),

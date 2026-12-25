@@ -510,3 +510,23 @@ fn a_slow_turning_hull_clears_manor_tops_short_gap() {
         },
     );
 }
+
+/// 2048's `sol`: a craft that keeps falling into the gap at line sample 3556 is put down past it
+/// the third time (`docs/gameplay/ai.md`, "The third fall at one place"), under either driver.
+#[test]
+#[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
+fn a_craft_falls_into_sols_gap_at_most_three_times() {
+    for original in [true, false] {
+        no_craft_gets_stuck(
+            races(
+                "2048",
+                "sol",
+                "PHANTOM",
+                oag_ai::Difficulty::Elite,
+                original,
+                1..=1,
+            ),
+            Limits::default(),
+        );
+    }
+}

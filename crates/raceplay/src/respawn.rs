@@ -388,6 +388,9 @@ impl Race {
     /// A reset from the crumb the last one took is staggered within the tick
     /// ([`crate::breadcrumbs::stagger`]), so it does not replay that reset's miss.
     ///
+    /// An AI craft's third fall at one place puts it down past the place instead
+    /// ([`crate::repeat_falls`]).
+    ///
     /// Falls back to [`Self::respawn`] at `sample_index` on a track with no
     /// samples to locate on.
     pub(super) fn reset(&mut self, slot: usize, sample_index: Option<usize>) {
@@ -396,6 +399,9 @@ impl Race {
         let speed = crumbs.launch_speed();
         let crumb = crumbs.take_oldest();
         let repeats = crumbs.repeats();
+        if self.reset_past_the_fall(slot, crumb, speed) {
+            return;
+        }
         let dt = self.core.sim.dt;
         match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
             Some(placed) => {
@@ -410,6 +416,28 @@ impl Race {
             }
             None => self.respawn(slot, sample_index),
         }
+    }
+
+    /// Counts AI craft `slot`'s fall, whose reset would take `crumb`, and on one too many at
+    /// one place puts it down past the place ([`crate::repeat_falls`]), at the reset's own
+    /// height and launch `speed`. Returns whether it did. Its crumbs start again from there,
+    /// so its next reset does not carry it back over the fall.
+    fn reset_past_the_fall(&mut self, slot: usize, crumb: Vec3, speed: f32) -> bool {
+        let sim = &mut self.core.sim;
+        let lap = sim.world.ships[slot].standing.lap;
+        if sim.world.person_flown(slot) || !sim.repeat_falls[slot].fell(crumb, lap) {
+            return false;
+        }
+        let Some(placed) = sim
+            .past_the_fall(slot)
+            .and_then(|past| crate::breadcrumbs::relocate(&sim.spline, past, speed))
+        else {
+            return false;
+        };
+        sim.repeat_falls[slot].forget();
+        sim.breadcrumbs[slot].start_from(placed.pose.position);
+        self.put_back(slot, placed.pose, placed.velocity);
+        true
     }
 
     /// Whether the straight move `from` to `to` meets any track surface, `Reset` included: a
