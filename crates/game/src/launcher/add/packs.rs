@@ -100,7 +100,7 @@ pub fn placed_names(placed: &[PathBuf]) -> Option<String> {
         .filter_map(|file| recognise::mods_in(file))
         .filter_map(|extra| match extra {
             recognise::Extra::Mod { name, .. } => Some(name),
-            recognise::Extra::Dlc { .. } => None,
+            recognise::Extra::Dlc { .. } | recognise::Extra::Skin { .. } => None,
         })
         .collect();
     (!names.is_empty()).then(|| names.join(", "))

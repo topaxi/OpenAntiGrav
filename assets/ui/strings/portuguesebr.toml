@@ -725,6 +725,10 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} foi adicionado. Não foi possível re
 OAG_ADD_ALREADY_PLACED = { text = "Este arquivo já está na pasta dele.", human = false }
 OAG_ADD_MIXED = { text = "Estes arquivos não são todos do mesmo tipo. Adicione um jogo, DLC e mods um de cada vez.", human = false }
 OAG_ADD_MOD_UNREADABLE = { text = "Este não é um mod que o OpenAntiGrav consiga ler.", human = false }
+OAG_ADD_KIND_SKIN = { text = "Esta é uma pintura para {team}.", human = false }
+OAG_ADD_KIND_SKINS = { text = "Este é um pacote de pinturas.", human = false }
+OAG_ADD_DONE_SKIN = { text = "{name} foi adicionado. Procure na Seleção de Nave.", human = false }
+OAG_ADD_ONE_TEAM = { text = "Adicione as pinturas de uma equipe por vez.", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 

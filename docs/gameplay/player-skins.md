@@ -100,6 +100,12 @@ The picture and team limits count the unpacked size, as it is read. A zip is
 looked at up to 256 files; names that climb out of it, links and zips inside
 zips are ignored.
 
+## Adding one from the game
+
+ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
+team's folder, with its info file, and a `.zip` of skins whole into the title's folder
+([launcher](../ui/launcher.md), "Adding a game").
+
 ## Modes
 
 | Race | Offered |

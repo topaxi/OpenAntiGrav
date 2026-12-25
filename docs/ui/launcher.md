@@ -118,9 +118,10 @@ name, because a `.zip` can be a Pulse DLC pack, a mod, a texture pack or a zippe
 | --- | --- | --- | --- |
 | Game | the launcher's own `examine` (a disc image, a `.vpk`, an Omega `.pkg` with its update) | `<data dir>/oag/images` | the chooser's scan |
 | DLC pack (Pulse, Pure) | `oag_source::dlc::probe`: a zip whose members are WAD archives; `pi.wad` marks Pure | the DLC folder | `oag_source::dlc::packs_from_defaults`, on the next title open |
+| Player skin | `oag_livery::user_skin::add::addable`, the checks Ship Select's own scan makes: a picture whose info names a team, or a zip with such pictures or team folders | `<data dir>/oag/skins/wipeout-pulse/<team>`, a zip beside the team folders | the next Ship Select |
 | Mod, texture pack | `oag_mod::Mod::open` (an `oag-mod.toml`, or a pack's `textures.ini`), else each entry of `oag_mod::candidates` (a download of several packs) | the mods folder | `oag_mod::search`; its fallback entries are mounted at once (`register_mods`) |
 
-The order is mod, then DLC, then game, so a `.zip` is judged on its contents. Several files may be
+The order is mod, then skin, then DLC, then game, so a `.zip` is judged on its contents. Several files may be
 added together when they are one kind (and, for DLC, for one game). A file that is none of them is
 refused with its name. An encrypted Pure DLC pack is refused with the sentence the boot NOTICE gives
 and nothing is read past its header; nothing decrypts it. A DLC pack whose game is not installed is
@@ -136,6 +137,14 @@ games folder's `.oag-adding/` first and renamed into place (`oag_install::add_in
 folder is never inside a folder a scan reads, and the DLC, mod and asset scans skip a dot-named
 folder as well. A mod **folder** is not added (the file window returns files, and the copy is one file
 at a time): zip it first, and the screen says the file is not usable.
+
+### Player skins
+
+The team comes from the picture's info ([player skins](../gameplay/player-skins.md), "The info
+file"), never from the folder it was picked from. An info file of the same name beside the picture
+is added with it, and a taken name is given ` (2)` on both, the name cut to stay within a skin's 32
+characters. Pictures of two teams cannot be added at once. A picture anywhere under the skins folder
+is already placed.
 
 ### Texture packs
 

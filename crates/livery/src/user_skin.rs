@@ -15,6 +15,7 @@ use oag_texture::replacer::Image;
 use oag_texture::skin_picture::{self, MAX_BYTES, Picture};
 use oag_title::player_skin::{PREFIX, PlayerSkins};
 
+pub mod add;
 pub mod info;
 pub mod pack;
 pub mod place;

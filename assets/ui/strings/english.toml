@@ -917,6 +917,10 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} is added. The original could not be r
 OAG_ADD_ALREADY_PLACED = { text = "This file is already in its folder.", human = true }
 OAG_ADD_MIXED = { text = "These files are not all one kind. Add a game, DLC and mods one at a time.", human = true }
 OAG_ADD_MOD_UNREADABLE = { text = "This is not a mod OpenAntiGrav can read.", human = true }
+OAG_ADD_KIND_SKIN = { text = "This is a skin for {team}.", human = true }
+OAG_ADD_KIND_SKINS = { text = "This is a skin pack.", human = true }
+OAG_ADD_DONE_SKIN = { text = "{name} is added. Find it in Ship Select.", human = true }
+OAG_ADD_ONE_TEAM = { text = "Add one team's skins at a time.", human = true }
 
 # The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }

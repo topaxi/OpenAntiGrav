@@ -25,9 +25,11 @@ use oag_ui_screens::shell::launcher::{
 
 mod packs;
 mod recognise;
+mod skin;
 mod update;
 pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
+pub use skin::{settle as settle_skins, with_info};
 pub use update::{Update, updates_beside};
 
 /// What a file added from the chooser is.
@@ -39,6 +41,8 @@ pub enum Kind {
     Dlc,
     /// A mod or a texture pack.
     Mod,
+    /// A player skin, or a zip of them.
+    Skin,
 }
 
 /// What a file is, judged before anything is copied.
@@ -69,6 +73,15 @@ pub enum Verdict {
         /// Whether it carries code the extension host runs.
         code: bool,
     },
+    /// A player skin, or a zip of them.
+    Skin {
+        /// What the skin is called, or the zip's file name.
+        name: String,
+        /// The team one picture is for, as Ship Select shows it. `None` for a zip.
+        team: Option<String>,
+        /// Where it goes, under the skins folder.
+        folder: PathBuf,
+    },
     /// Not one, and the reason in the launcher's own words.
     Refused(Vec<String>),
 }
@@ -81,6 +94,7 @@ impl Verdict {
             Self::Game { .. } => Some(Kind::Game),
             Self::Dlc { in_games, .. } => Some(if *in_games { Kind::Game } else { Kind::Dlc }),
             Self::Mod { .. } => Some(Kind::Mod),
+            Self::Skin { .. } => Some(Kind::Skin),
             Self::Refused(_) => None,
         }
     }
@@ -99,6 +113,10 @@ impl Verdict {
                 }
                 lines
             }
+            Self::Skin { team, .. } => vec![match team {
+                Some(team) => words.say("OAG_ADD_KIND_SKIN").replace("{team}", team),
+                None => words.say("OAG_ADD_KIND_SKINS"),
+            }],
             Self::Mod {
                 texture_pack, code, ..
             } => vec![words.say(if *texture_pack {
@@ -115,7 +133,10 @@ impl Verdict {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Game { name } | Self::Dlc { name, .. } | Self::Mod { name, .. } => name,
+            Self::Game { name }
+            | Self::Dlc { name, .. }
+            | Self::Mod { name, .. }
+            | Self::Skin { name, .. } => name,
             Self::Refused(_) => "",
         }
     }
@@ -125,17 +146,23 @@ impl Verdict {
 /// mod's own.
 const KINDS: [&str; 6] = ["chd", "iso", "vpk", "zip", "pkg", "oagmod"];
 
+/// A picture is no game, but a skin may be picked as a document.
+const PICTURE: &str = "png";
+
 /// Refuses by name alone: the reason when one of `names` is not a kind of file a game comes in.
 /// For a document, whose bytes cannot be read before a copy; the copy is judged whole afterwards.
 #[must_use]
 pub fn name_verdict(names: &[String], words: &super::package::Words) -> Option<Vec<String>> {
     names.iter().find_map(|name| {
         let kind = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-        (!kind.as_deref().is_some_and(|k| KINDS.contains(&k))).then(|| not_a_game(name, words))
+        (!kind
+            .as_deref()
+            .is_some_and(|k| KINDS.contains(&k) || k == PICTURE))
+        .then(|| not_a_game(name, words))
     })
 }
 
-/// Judges `files` as one batch: a DLC pack or a mod by its content, else a game, where an Omega
+/// Judges `files` as one batch: a mod, a skin or a DLC pack by its content, else a game, where an Omega
 /// update `.pkg` is fine beside its game or when the games folder `target` already holds it.
 /// `installed` names the games the chooser lists.
 ///
@@ -148,6 +175,12 @@ pub fn verdict(
     words: &super::package::Words,
 ) -> Verdict {
     let mut found = Vec::new();
+    // A skin's info file is judged with its picture.
+    let files: Vec<PathBuf> = files
+        .iter()
+        .filter(|f| !skin::is_info_of(f, files))
+        .cloned()
+        .collect();
     // A Vita package is a zip too: the game reader names it first.
     for file in files.iter().filter(|f| !oag_disc::vpk::is_package(f)) {
         match recognise::extra(file, words) {
@@ -157,9 +190,9 @@ pub fn verdict(
         }
     }
     if !found.is_empty() {
-        return recognise::batch(files, found, installed, words);
+        return recognise::batch(&files, found, installed, words);
     }
-    game_verdict(files, target, installed, words)
+    game_verdict(&files, target, installed, words)
 }
 
 fn game_verdict(
@@ -840,7 +873,8 @@ impl Launcher {
                     (Kind::Game, false) => "OAG_ADD_DONE_LEFT",
                     (Kind::Dlc, true) => "OAG_ADD_DONE_DLC",
                     (Kind::Mod, true) => "OAG_ADD_DONE_MOD",
-                    (Kind::Dlc | Kind::Mod, false) => "OAG_ADD_DONE_EXTRA_LEFT",
+                    (Kind::Skin, true) => "OAG_ADD_DONE_SKIN",
+                    (Kind::Dlc | Kind::Mod | Kind::Skin, false) => "OAG_ADD_DONE_EXTRA_LEFT",
                 };
                 let line = self
                     .words()

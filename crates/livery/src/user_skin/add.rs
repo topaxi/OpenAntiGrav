@@ -1,0 +1,129 @@
+//! What a file added to the game is to the skins folder, judged by the same checks Ship Select's
+//! scan makes, so that a file accepted is a file listed (`docs/gameplay/player-skins.md`).
+
+use std::path::{Path, PathBuf};
+
+use oag_title::player_skin::PlayerSkins;
+
+use super::{NAME_MAX, info_file, name_of, place, team_of, usable};
+
+/// A file the skins folder takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Addable {
+    /// A picture whose info names `team`: it goes in that team's folder.
+    Picture {
+        /// The team's id.
+        team: String,
+        /// The info's name, else the file's.
+        label: String,
+    },
+    /// A zip with pictures in it: it goes whole beside the team folders.
+    Pack,
+}
+
+/// What `file` adds for a game whose teams are `teams`, `None` when it adds no skin.
+///
+/// Reads the file: a worker.
+#[must_use]
+pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Addable> {
+    let named = |team: Option<String>| Some(team_of(skins, teams, &team?)?.to_string());
+    if place::is_zip(file) {
+        return place::members(file)
+            .iter()
+            .any(|member| {
+                matches!(name_of(member), Some(Ok(_)))
+                    && usable(member).is_some_and(|(_, info)| {
+                        named(place::folder_in_zip(member))
+                            .or_else(|| named(info.team))
+                            .is_some()
+                    })
+            })
+            .then_some(Addable::Pack);
+    }
+    let name = name_of(file)?.ok()?;
+    let (_, info) = usable(file)?;
+    Some(Addable::Picture {
+        team: named(info.team)?,
+        label: info.name.unwrap_or(name),
+    })
+}
+
+/// Makes each added picture of `placed` and its info file share a name, and that name one a skin
+/// can have: the copy renames a taken name file by file. A file that cannot be renamed stays.
+#[must_use]
+pub fn settle(placed: Vec<PathBuf>) -> Vec<PathBuf> {
+    let is = |path: &Path, wanted: &str| {
+        path.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(wanted))
+    };
+    let (mut infos, rest): (Vec<PathBuf>, Vec<PathBuf>) =
+        placed.into_iter().partition(|path| is(path, "toml"));
+    let mut out = Vec::new();
+    for mut path in rest {
+        if is(&path, "png") {
+            let info = infos
+                .iter()
+                .position(|info| unnumbered(info) == unnumbered(&path))
+                .map(|at| infos.remove(at));
+            path = shortened(path);
+            if let Some(info) = info {
+                out.push(rename(info, &info_file(&path)));
+            }
+        }
+        out.push(path);
+    }
+    out.append(&mut infos);
+    out
+}
+
+/// The stem of `path` without the ` (2)` a taken name was given.
+fn unnumbered(path: &Path) -> String {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    stem.rsplit_once(" (")
+        .filter(|(_, tail)| {
+            tail.strip_suffix(')')
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        })
+        .map_or_else(|| stem.to_string(), |(head, _)| head.to_string())
+}
+
+/// `path` under a name no longer than a skin's, its ` (2)` kept.
+fn shortened(path: PathBuf) -> PathBuf {
+    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+        return path;
+    };
+    if stem.chars().count() <= NAME_MAX {
+        return path;
+    }
+    let base = unnumbered(&path);
+    let number = &stem[base.len()..];
+    for n in 1.. {
+        let suffix = if n == 1 {
+            number.to_string()
+        } else {
+            format!(" ({n})")
+        };
+        let kept: String = base
+            .chars()
+            .take(NAME_MAX - suffix.chars().count())
+            .collect();
+        let to = path.with_file_name(format!("{kept}{suffix}.png"));
+        if !to.exists() {
+            return rename(path, &to);
+        }
+    }
+    path
+}
+
+fn rename(from: PathBuf, to: &Path) -> PathBuf {
+    if from == to || to.exists() {
+        return from;
+    }
+    match std::fs::rename(&from, to) {
+        Ok(()) => to.to_path_buf(),
+        Err(why) => {
+            log::warn!("{}: not renamed: {why}", from.display());
+            from
+        }
+    }
+}

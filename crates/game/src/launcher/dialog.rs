@@ -34,7 +34,7 @@ pub fn pick_files(title: &str) -> Picked {
             .set_title(title)
             .add_filter(
                 "Game, DLC or mod files",
-                &["chd", "iso", "vpk", "zip", "pkg", "oagmod"],
+                &["chd", "iso", "vpk", "zip", "pkg", "oagmod", "png"],
             )
             .pick_files(),
     );

@@ -524,6 +524,10 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} a été ajouté. L'original n'a pas p
 OAG_ADD_ALREADY_PLACED = { text = "Ce fichier est déjà dans son dossier.", human = false }
 OAG_ADD_MIXED = { text = "Ces fichiers ne sont pas tous du même type. Ajoutez les jeux, les DLC et les mods un par un.", human = false }
 OAG_ADD_MOD_UNREADABLE = { text = "Ce n'est pas un mod qu'OpenAntiGrav peut lire.", human = false }
+OAG_ADD_KIND_SKIN = { text = "C'est un skin pour {team}.", human = false }
+OAG_ADD_KIND_SKINS = { text = "C'est un pack de skins.", human = false }
+OAG_ADD_DONE_SKIN = { text = "{name} a été ajouté. Retrouvez-le dans le choix du vaisseau.", human = false }
+OAG_ADD_ONE_TEAM = { text = "Ajoutez les skins d'une équipe à la fois.", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }
