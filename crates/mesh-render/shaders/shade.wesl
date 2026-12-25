@@ -1443,11 +1443,15 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // and so does the output alpha (`MOV H0.w, H6.x`).
     let ramp_linear = decode(first.rgb);
     let grid_linear = decode(vec3<f32>(sheen_grid)).r;
-    let sheen_sky = probe_tint(textureSampleLevel(
-        sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-view_dir, n)), 0.0,
-    ).rgb);
-    let sheen_gate = select(1.0, grid_linear, glow_tint_offset.y > 0.5);
-    let sheen_reflection = sheen_sky * (glow_tint_offset.x * sheen_gate);
+    // Sampled only on a glass chunk: every other fragment of the pipeline would pay the fetch.
+    var sheen_reflection = vec3<f32>(0.0);
+    if ramp_sheen {
+        let sky = probe_tint(textureSampleLevel(
+            sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-view_dir, n)), 0.0,
+        ).rgb);
+        let gate = select(1.0, grid_linear, glow_tint_offset.y > 0.5);
+        sheen_reflection = sky * (glow_tint_offset.x * gate);
+    }
     // **Times the program's output scale**, as the authored path above is: block #7 ends on
     // `ADD /2 H0.xyz, R0, H2` (read live on Tech de Ra, fragment `0x76fac0`), so the scene holds
     // half of the sum. The output alpha, `MOV H0.w, H6.x`, is not scaled.
