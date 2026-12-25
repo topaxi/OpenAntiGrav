@@ -187,7 +187,6 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
             max: 8,
             track: String::new(),
             circuit: String::new(),
-            ship: String::new(),
             people: 1,
         };
         let local = Local {

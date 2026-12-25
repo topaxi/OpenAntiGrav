@@ -42,6 +42,7 @@ impl Session {
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
+            player_hosted_race: false,
             offer: None,
             rejoined: false,
             host_wanted: false,

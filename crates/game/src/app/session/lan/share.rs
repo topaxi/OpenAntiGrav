@@ -161,7 +161,7 @@ impl Session {
     ) {
         let connected = match ended {
             Some(Ok(Ok(connected))) => connected,
-            Some(Ok(Err(e))) => return self.lan_dial_failed(browser, &e),
+            Some(Ok(Err(e))) => return self.lan_join_failed(browser, &e),
             _ => return self.back_to_browse(browser, oag_net::sentences::THREAD_STOPPED),
         };
         // A build without the module host would race without the host's module: refused before
