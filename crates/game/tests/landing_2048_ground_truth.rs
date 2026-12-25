@@ -101,8 +101,7 @@ fn lap() -> Option<Lap> {
             buttons,
             ..InputSnapshot::EMPTY
         }));
-        let frame =
-            oag_game::sound::frame_of(&race, Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let frame = oag_game::sound::frame_of(&race, Default::default());
         let (position, speed) = frame.craft[slot].expect("the player is on the grid");
         let actions = craft.tick(
             &mut mixer,

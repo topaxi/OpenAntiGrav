@@ -99,6 +99,12 @@ pub(crate) fn own_craft_probe_for(
 }
 
 impl RaceSim {
+    /// How many craft are in play, the player included.
+    #[must_use]
+    pub fn ship_count(&self) -> u8 {
+        self.world.ship_count
+    }
+
     /// Chooses which control scheme maps the pilot's buttons.
     ///
     /// A setter for the same reason `set_boost_fov_kick` is one: it is a
@@ -820,6 +826,66 @@ impl SimRace {
     #[must_use]
     pub fn ship_pickup(&self) -> Option<oag_tables::weapons::Weapon> {
         self.ship().pickup.weapon
+    }
+
+    /// Whether the player's craft is mid-explosion.
+    ///
+    /// A *level*, like [`Self::shield_is_up`] and for the same reason:
+    /// `Ship_SetState`'s case 4 opens `~BLOWUP` with a handle and keeps it at
+    /// `craft+0xcac`, so it is a held voice rather than a one-shot. See
+    /// [zone-mode.md](../../../docs/ghidra/functions/psp-pulse-usa/zone-mode.md).
+    ///
+    /// **Where the original releases that handle is unread**, so this port ties
+    /// the voice to the state's own recovered `0.5 s` - the shortest lifetime
+    /// the evidence supports, and stated rather than assumed. If the original
+    /// turns out to hold it through state 5 as well, this predicate is the one
+    /// line that changes.
+    #[must_use]
+    pub fn craft_is_exploding(&self) -> bool {
+        // HD's destruction is `EXPLBIG_PC` and `~SHIP_DESTROYED`, never `~BLOWUP`
+        // (`destroyed_cues`).
+        // A Zone end plays `shipdestroy` and no other cue (`zone-destroy.md`, row Z5).
+        matches!(
+            self.sim.destroyed.sound,
+            oag_title::destroyed::DestroyedSound::Blowup
+                | oag_title::destroyed::DestroyedSound::BlowupAndBlasts
+                | oag_title::destroyed::DestroyedSound::BlowupAndPlayerBlasts
+        ) && self.sim.zone_end().is_none()
+            && self.ship().physics.craft_state == oag_physics::CraftState::Destroyed
+    }
+
+    /// Whether an Autopilot pickup is currently active under a person this
+    /// machine's speakers are for ([`Self::heard_here`]).
+    ///
+    /// A *level*, the same shape [`Self::shield_is_up`] already is:
+    /// `Ship_FireHeldWeapon`'s case 6 opens `~AUTOPILOT` with a handle at
+    /// `entity+0x58`, so the voice's lifetime is this timer's, not an edge's.
+    /// See [`oag_gameplay::cue::Cue::Autopilot`] and
+    /// `docs/ghidra/functions/psp-pulse-usa/autopilot.md`'s
+    /// "`Ship_FireHeldWeapon` opens both cues" section.
+    #[must_use]
+    pub fn autopilot_is_active(&self) -> bool {
+        (0..oag_gameplay::MAX_PLAYERS).any(|slot| {
+            self.sim.world.person_flown(slot)
+                && self.heard_here(slot)
+                && self.sim.world.ships[slot].autopilot_timer > 0.0
+        })
+    }
+
+    /// Whether `slot`'s shield pickup is currently up.
+    ///
+    /// A *level*, not an edge, and that is what `~SHIELD` wants:
+    /// `Shield_Activate` opens a looping voice with a handle and the shield's
+    /// own expiry releases it, so the voice's lifetime is exactly this
+    /// predicate's. The same timer gates the collision sparks - see
+    /// [`Race::tick`] - so "the shell is up" is one fact read in two places.
+    #[must_use]
+    pub fn shield_is_up(&self, slot: usize) -> bool {
+        self.sim
+            .world
+            .ships
+            .get(slot)
+            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0)
     }
 }
 

@@ -8,7 +8,7 @@ summary: "Measure the draw-call cost of splitting batches by section; models wit
 # PVS culling: splitting batches by section is unmeasured
 
 Placement is the authored section (ADR-0014); moving circuit meshes are culled by section mask and
-section box (`crates/render/src/pvs.rs`).
+section box (`crates/mesh/src/pvs.rs`).
 
 ## Open
 

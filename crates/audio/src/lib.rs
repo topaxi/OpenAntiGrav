@@ -38,6 +38,10 @@
 //! the caller renders. That is what lets `--dump-audio` reproduce a real-time
 //! run rather than approximate it.
 
+#[cfg(feature = "binaural")]
+pub mod binaural;
+#[cfg(not(feature = "binaural"))]
+#[path = "binaural_absent.rs"]
 pub mod binaural;
 pub mod limiter;
 pub mod mixer;
@@ -50,7 +54,9 @@ pub mod wav;
 pub use mixer::{
     Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, Play, Sound, VoiceId,
 };
-pub use output::{MIN_BUFFER, Output, Tap, TapSpec};
+#[cfg(feature = "device")]
+pub use output::Tap;
+pub use output::{MIN_BUFFER, Output, TapSpec};
 pub use route::{Route, RouteKind, RouteWatcher};
 pub use spatial::{
     Cone, Doppler, Emitter, LISTENER_JUMP, Listener, Placed, SpatialChoice, SpatialMode,

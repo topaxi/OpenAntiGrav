@@ -316,9 +316,12 @@ impl Race {
             &dimensions,
             dimensions.shield * LAP_REFILL_FRACTION,
         );
+        self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+            oag_gameplay::cue::Cue::Absorb,
+            slot,
+        ));
         #[cfg(feature = "view")]
-        self.core
-            .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, false));
+        self.view.play_absorb_feedback(slot, false);
     }
 
     /// An absorb in the Eliminator: the held weapon is spent on a Shield, and

@@ -78,12 +78,6 @@ impl Race {
 }
 
 impl RaceSim {
-    /// How many craft are in play, the player included.
-    #[must_use]
-    pub fn ship_count(&self) -> u8 {
-        self.world.ship_count
-    }
-
     /// Whether the craft in this slot is still racing.
     ///
     /// The slot-indexed counterpart to [`crate::RaceView::ship_model_matrix_of`], for the
