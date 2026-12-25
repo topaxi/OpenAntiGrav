@@ -51,6 +51,7 @@ mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod pads;
+mod pause;
 mod painter;
 mod parts;
 mod platform;
@@ -939,6 +940,7 @@ fn race(
     picture: &mut Picture,
     mut manual: bool,
     course: &Course,
+    pausing: &mut pause::Pausing<'_>,
 ) -> bool {
     mark_free();
     let mut choice = course.choice.clone();
@@ -1005,7 +1007,6 @@ fn race(
     let mut last = now();
     let mut second = now();
     let (mut laps, mut finished_for) = (1, 0);
-    let mut paused: Option<usize> = None;
     // RACE AGAIN was pressed on the result table.
     let mut again = false;
     let mut lines: Vec<String> = Vec::new();
@@ -1023,42 +1024,28 @@ fn race(
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
         let mut confirmed = false;
-        // START opens and closes the pause list; on the result table it ends the race.
-        if down.contains(CtrlButtons::START) {
-            if finished {
-                stopped = true;
-            }
-            paused = match paused {
-                None if !finished => Some(0),
-                _ => None,
-            };
-        } else if let Some(picked) = paused {
-            let rows = screens::PAUSE_ROWS.len();
-            if down.contains(CtrlButtons::UP) {
-                paused = Some((picked + rows - 1) % rows);
-            } else if down.contains(CtrlButtons::DOWN) {
-                paused = Some((picked + 1) % rows);
-            } else if down.contains(CtrlButtons::CIRCLE) {
-                paused = None;
-            } else if down.contains(CtrlButtons::CROSS) {
-                confirmed = true;
-                match screens::PAUSE_ROWS[picked] {
-                    Pause::Continue => paused = None,
-                    Pause::Restart => restart = true,
-                    Pause::Quit => stopped = true,
-                }
-            }
-        } else if finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
+        let press = pausing.press(
+            down,
+            &data,
+            finished,
+            session.field.race.core.sim.world.mode().name(),
+            &mut |error| report.say(format!("no pause screen: {error}")),
+        );
+        restart |= press.restart;
+        stopped |= press.stopped;
+        confirmed |= press.confirmed;
+        if !pausing.paused() && finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
             again = true;
             stopped = true;
         }
         before_buttons = data.buttons;
         if restart {
+            pausing.close();
             screen.reset_buffers();
             return true;
         }
         let at = now();
-        let ticks = if paused.is_some() {
+        let ticks = if pausing.paused() {
             pace.rest();
             0
         } else if quick > 0 {
@@ -1144,9 +1131,10 @@ fn race(
         }
         here[8] = lap_of(&mut from);
         let mut from = now();
-        let overlay = overlay(&session.field, paused);
+        let overlay = overlay(&session.field, pausing.text_row());
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay);
+        pausing.draw();
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {
@@ -1165,7 +1153,7 @@ fn race(
         let took = times.build + times.wait;
         said = ticked + times.build;
         pace.took(ticks, ticked, times.build);
-        if lap <= 1 && paused.is_none() {
+        if lap <= 1 && !pausing.paused() {
             for (sum, part) in spent.iter_mut().zip(here) {
                 *sum += part;
             }
@@ -1181,7 +1169,7 @@ fn race(
 
         let work = ticked + took;
         // The figures are the race's: a paused frame is not one of them.
-        if paused.is_some() {
+        if pausing.paused() {
             running = Running::default();
         }
         running.frames.push(whole);
@@ -1193,7 +1181,7 @@ fn race(
         running.vertices += weight.vertices;
         running.build += times.build;
         running.wait += times.wait;
-        if paused.is_none() && !session.field.race.core.sim.world.race[session.slot].finished {
+        if !pausing.paused() && !session.field.race.core.sim.world.race[session.slot].finished {
             by_lap.picture(lap, ticked, &times, &weight);
             on_screen.picture(times.shown);
         }
@@ -1222,7 +1210,7 @@ fn race(
             finished_for += ticks;
         }
         // A person who takes the wheel after the lights is not asked again.
-        let takes_over = paused.is_none() && !confirmed && !finished && quick == 0;
+        let takes_over = !pausing.paused() && !confirmed && !finished && quick == 0;
         if !manual && takes_over && data.buttons.contains(CtrlButtons::CROSS) {
             manual = true;
             session.field.race.core.sim.set_autopilot(false);
@@ -1438,7 +1426,8 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         choice: choice(true),
         power,
     };
-    while race(&mut report, camera, picture, false, &course) {}
+    let pausing = &mut pause::Pausing::text();
+    while race(&mut report, camera, picture, false, &course, pausing) {}
 }
 
 /// Writes what went wrong where the person can read it.
@@ -1615,7 +1604,17 @@ fn run() {
         power,
     };
     // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
-    while !has_word("iso") && race(&mut report, camera.bytes(), &mut picture, manual, &course) {
+    let pausing = &mut pause::Pausing::text();
+    while !has_word("iso")
+        && race(
+            &mut report,
+            camera.bytes(),
+            &mut picture,
+            manual,
+            &course,
+            pausing,
+        )
+    {
         report.say("SELECT: again".into());
     }
     // The race from the ISO lets the first one's pictures go, and the console has no room to

@@ -10,6 +10,7 @@ use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
 use psp::sys::CtrlButtons;
 
+use crate::pause::Pausing;
 use crate::power::Power;
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, disc, free, front, gu, hulls_of,
@@ -23,50 +24,43 @@ pub(crate) fn menu(report: &mut Report) {
         report.say("no Wipeout Pulse ISO: no menu.".into());
         return;
     };
-    let mut note = None;
     // Only a folder with the converted race has something to run when the menu is left.
     let mut idle = if std::fs::metadata("field.bin").is_ok() {
         WAIT_FRAMES
     } else {
         u32::MAX
     };
+    let mut lines = Vec::new();
+    let began = now();
+    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
+        Ok(front) => front,
+        Err(error) => {
+            report.say(format!("no menu: {error}"));
+            return;
+        }
+    };
+    for line in lines {
+        report.say(line);
+    }
+    let after = free();
+    report.say(format!(
+        "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
+        now().wrapping_sub(began) / 1000,
+        front.bytes(),
+        after.0,
+        after.1
+    ));
+    report.save();
     loop {
-        let picked = {
-            let mut lines = Vec::new();
-            let began = now();
-            let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
-                Ok(front) => front,
-                Err(error) => {
-                    report.say(format!("no menu: {error}"));
-                    return;
-                }
-            };
-            for line in lines {
-                report.say(line);
-            }
-            let after = free();
-            report.say(format!(
-                "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
-                now().wrapping_sub(began) / 1000,
-                front.bytes(),
-                after.0,
-                after.1
-            ));
-            report.save();
-            if let Some(note) = note.take() {
-                front.say(note);
-            }
-            let picked = show(&mut front, &mut idle);
-            drop(front);
-            picked
-        };
-        let Some((choice, power)) = picked else {
+        let Some((choice, power)) = show(&mut front, &mut idle) else {
             return;
         };
-        if let Err(error) = run(report, &source, &choice, power) {
+        if let Err(error) = run(report, &mut front, &source, &choice, power) {
             report.say(format!("race not started: {error}"));
             report.save();
-            note = Some(error);
+            front.say(error);
+        } else {
+            front.home();
         }
     }
 }
@@ -103,7 +97,13 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
 }
 
 /// One race of `choice` from the ISO, until the person leaves it.
-fn run(report: &mut Report, source: &str, choice: &Choice, power: Power) -> Result<(), String> {
+fn run(
+    report: &mut Report,
+    front: &mut front::Front,
+    source: &str,
+    choice: &Choice,
+    power: Power,
+) -> Result<(), String> {
     let mut report_race = Report {
         lines: Vec::new(),
         file: c"result-menu.txt",
@@ -131,7 +131,15 @@ fn run(report: &mut Report, source: &str, choice: &Choice, power: Power) -> Resu
         label: "",
         power,
     };
-    while race(&mut report_race, &camera, &mut picture, true, &course) {}
+    let pausing = &mut Pausing::disc(front);
+    while race(
+        &mut report_race,
+        &camera,
+        &mut picture,
+        true,
+        &course,
+        pausing,
+    ) {}
     // A press that left the race is not one on the menu.
     while pad()
         .buttons
@@ -146,6 +154,14 @@ impl Picture {
     /// The pictures of a race of `choice`, all from the ISO at `source`.
     fn from_disc(report: &mut Report, source: &str, choice: &Choice) -> Result<Self, String> {
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
+        // Learning them takes many minutes on this machine, and the race would halt without.
+        if !loaded.race.core.speed_plans_built() {
+            return Err(if choice.ai_ours {
+                "OUR DRIVER NEEDS SPEED PLANS, NOT ON THE PSP YET".into()
+            } else {
+                "THIS CIRCUIT NEEDS SPEED PLANS, NOT ON THE PSP YET".into()
+            });
+        }
         let teams = loaded.teams.clone();
         drop(loaded);
         let mut names: Vec<String> = Vec::new();

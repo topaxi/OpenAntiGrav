@@ -1,7 +1,7 @@
 //! The disc's main and RACE pages, off the ISO through `oag_ui_screens::shell` and drawn from
 //! `oag_ui::menu`'s own list, as the desktop draws them
-//! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages live only while the menu is
-//! up; [`Front`] is dropped whole before a race loads.
+//! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
+//! for its pause screen.
 
 use alloc::vec::Vec;
 use std::format;
@@ -9,12 +9,15 @@ use std::string::String;
 
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::{Item, Offer, Pick};
+use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw};
+use oag_ui::language::StringTable;
 use oag_ui::menu::{
-    Choice as Row, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list, read_frame,
+    Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list,
+    read_frame,
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::triangles::{Texture, Vertex};
@@ -35,6 +38,27 @@ struct Band {
     picture: Picture,
 }
 
+/// How many rows `menu` shows at once.
+fn visible(skin: &Skin, frame: &Frame, menu: &Menu) -> usize {
+    oag_ui::menu::visible_rows(skin, frame, menu.reserves_unavailable_note())
+}
+
+/// The first page of the menu with the picks on their rows.
+fn front_menu(
+    definition: &Definition,
+    offer: &Offer,
+    pick: &Pick,
+    settings: &Settings,
+    strings: &StringTable,
+) -> Menu {
+    let mut menu = Menu::new(definition.clone());
+    supply(&mut menu, offer, pick, strings);
+    let power = settings.power().short();
+    menu.seed("power.mode", &Value::Text(power.into()));
+    menu.settle();
+    menu
+}
+
 /// The rows one band of a glyph page shares with the next: a glyph is far lower.
 const OVERLAP: u32 = 96;
 
@@ -53,6 +77,9 @@ pub struct Front {
     skin: Skin,
     pens: oag_ui::font::Pens,
     menu: Menu,
+    definition: Definition,
+    strings: StringTable,
+    support: String,
     offer: Offer,
     pick: Pick,
     settings: Settings,
@@ -130,22 +157,35 @@ impl Front {
         let skin = Skin::new(menu_skin, space, line_height);
         let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
         let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
-        let atlases = [Some(menu_font.unwrap_or(font)), body, third];
+        let mut atlases = [Some(menu_font.unwrap_or(font)), body, third];
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
             if let Some(atlas) = atlas {
                 *into = glyph_bands(atlas)?;
             }
         }
+        // The bands hold the pixels now; the layout only reads the glyphs' sizes.
+        for atlas in atlases.iter_mut().flatten() {
+            atlas.coverage = Vec::new();
+            atlas.luma = Vec::new();
+        }
         let sheet = sheet_bands(&sheet)?;
-        let offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
+        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
+        // The official mods' weapon values, as the converter writes them for this folder.
+        match std::fs::read_to_string(tuning::FILE) {
+            Ok(mods) => offer.tuning = Tuning::parse(&mods)?,
+            Err(_) => report.push(format!(
+                "no {}: the disc's own weapon numbers",
+                tuning::FILE
+            )),
+        }
+        report.push(format!(
+            "weapon values from the mods: {}",
+            offer.tuning.0.len()
+        ));
         let settings = Settings::kept();
         let pick = picked(&offer, &settings);
-        let mut menu = Menu::new(definition);
-        supply(&mut menu, &offer, &pick, &strings);
-        let power = settings.power().short();
-        menu.seed("power.mode", &Value::Text(power.into()));
-        menu.settle();
+        let menu = front_menu(&definition, &offer, &pick, &settings, &strings);
         Ok(Self {
             sheet,
             atlases,
@@ -156,6 +196,9 @@ impl Front {
             skin,
             pens: fonts::pens_of(menu_skin),
             menu,
+            definition,
+            strings,
+            support: support.into(),
             offer,
             pick,
             settings,
@@ -163,6 +206,27 @@ impl Front {
             legend,
             screen: Screen::default(),
         })
+    }
+
+    /// Back on the first page, the picks as they were left, as the desktop returns from a race.
+    pub fn home(&mut self) {
+        self.menu = front_menu(
+            &self.definition,
+            &self.offer,
+            &self.pick,
+            &self.settings,
+            &self.strings,
+        );
+    }
+
+    /// The disc's pause screen for a race in `mode`.
+    pub fn pause_menu(&self, mode: &str) -> Result<Menu, String> {
+        let title = oag_pulse::TITLE;
+        let tree = n3ds_drive::menu::pause_tree(&self.support, &self.strings, title, mode)?;
+        let mut menu = Menu::new(tree);
+        menu.set_pause_screen(true);
+        menu.settle();
+        Ok(menu)
     }
 
     /// A line drawn over the page until the next press.
@@ -239,44 +303,9 @@ impl Front {
     /// Draws the page into the frame being built.
     #[inline(never)]
     pub fn draw(&mut self) {
-        let Some(rows) = self.atlases[ROWS].as_ref() else {
-            return;
-        };
-        let pens = self.pens;
-        let measure = |text: &str| oag_ui::font::run_width(rows, text, 1.0, pens);
-        self.menu.set_visible_rows(oag_ui::menu::visible_rows(
-            &self.skin,
-            &self.frame,
-            self.menu.reserves_unavailable_note(),
-        ));
-        let mut list = draw_list(
-            &self.menu,
-            &self.skin,
-            &|_| Vec::new(),
-            &measure,
-            None,
-            &self.frame,
-            false,
-        )
-        .flatten();
-        if let Some(legend) = &self.legend {
-            let scales = FaceScales {
-                small_role: self.skin.small_font(),
-                ..FaceScales::default()
-            };
-            list.extend(legend.draw_gated(&scales, self.menu.depth() > 1));
-        }
-        let none = Substitution::none();
-        let faces = Faces {
-            atlas: rows,
-            face_atlas: self.atlases[BODY].as_ref(),
-            face_role: self.body_role,
-            buttons_atlas: self.atlases[TITLE].as_ref(),
-            buttons_role: self.title_role,
-            substitution: &none,
-            hud: HudStretch::default(),
-        };
-        self.screen.clear();
+        let rows = visible(&self.skin, &self.frame, &self.menu);
+        self.menu.set_visible_rows(rows);
+        let mut list = self.list(&self.menu, &self.frame, false);
         if let Some(note) = &self.note {
             list.push(Draw::Text {
                 x: 240.0,
@@ -289,7 +318,73 @@ impl Front {
                 text: note.clone(),
             });
         }
-        self.screen.set(&list, &faces, 0);
+        self.paint(&list);
+    }
+
+    /// Draws `menu`, a pause screen, over the race in the frame being built.
+    #[inline(never)]
+    pub fn draw_pause(&mut self, menu: &mut Menu) {
+        self.skin.tick_pulse(1.0 / 60.0);
+        let (wide, high) = self.skin.space().size;
+        let frame = self.frame.without_footer(high);
+        menu.set_visible_rows(visible(&self.skin, &frame, menu));
+        let scrim = oag_pulse::TITLE
+            .pause_menu
+            .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
+        let mut list: Vec<Draw> = scrim
+            .map(|color| Draw::Fill {
+                rect: [0.0, 0.0, wide, high],
+                color,
+            })
+            .into_iter()
+            .collect();
+        list.extend(self.list(menu, &frame, true));
+        self.paint(&list);
+    }
+
+    /// `menu` as the desktop lists it, with the footer's prompts.
+    fn list(&self, menu: &Menu, frame: &Frame, race_behind: bool) -> Vec<Draw> {
+        let Some(rows) = self.atlases[ROWS].as_ref() else {
+            return Vec::new();
+        };
+        let pens = self.pens;
+        let measure = |text: &str| oag_ui::font::run_width(rows, text, 1.0, pens);
+        let mut list = draw_list(
+            menu,
+            &self.skin,
+            &|_| Vec::new(),
+            &measure,
+            None,
+            frame,
+            race_behind,
+        )
+        .flatten();
+        if let Some(legend) = &self.legend {
+            let scales = FaceScales {
+                small_role: self.skin.small_font(),
+                ..FaceScales::default()
+            };
+            list.extend(legend.draw_gated(&scales, menu.depth() > 1));
+        }
+        list
+    }
+
+    fn paint(&mut self, list: &[Draw]) {
+        let Some(rows) = self.atlases[ROWS].as_ref() else {
+            return;
+        };
+        let none = Substitution::none();
+        let faces = Faces {
+            atlas: rows,
+            face_atlas: self.atlases[BODY].as_ref(),
+            face_role: self.body_role,
+            buttons_atlas: self.atlases[TITLE].as_ref(),
+            buttons_role: self.title_role,
+            substitution: &none,
+            hud: HudStretch::default(),
+        };
+        self.screen.clear();
+        self.screen.set(list, &faces, 0);
         self.submit();
     }
 
@@ -459,7 +554,7 @@ fn supply_drivers(menu: &mut Menu, offer: &Offer, pick: &Pick) {
 }
 
 /// The rows' values and picks.
-fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &oag_ui::language::StringTable) {
+fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &StringTable) {
     let rows = |items: &[Item]| -> Vec<Row> {
         items
             .iter()
