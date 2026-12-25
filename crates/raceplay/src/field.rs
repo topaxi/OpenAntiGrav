@@ -986,11 +986,11 @@ impl Race {
                 eliminator_route,
             );
             self.core.sim.cage_reset[slot] = cage.reset;
-            #[cfg(feature = "view")]
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).throw_cage_sparks(core, cues, slot, &cage);
-                crate::stage::stage!(self).throw_floor_sparks(core, cues, slot, &evaluated.wall)
-            });
+            #[cfg(feature = "fx")]
+            {
+                self.cage_sparks(slot, &cage, self.draws());
+                self.floor_sparks(slot, &evaluated.wall, self.draws());
+            }
             self.core.sim.lay_crumb(
                 slot,
                 self.core
@@ -1281,19 +1281,12 @@ impl Race {
                 if let Some(contact) = touched_pair {
                     // Both bodies' rings get the record (`Body_RecordPairContact`), so each
                     // hull throws from its own nearest locator.
-                    #[cfg(feature = "view")]
-                    if self.draws() {
-                        for slot in [a, b] {
-                            self.core.lending_cues(|core, cues| {
-                                crate::stage::stage!(self).throw_contact_spark(
-                                    core,
-                                    cues,
-                                    slot,
-                                    contact.point,
-                                    contact.impulse,
-                                    true,
-                                )
-                            });
+                    #[cfg(feature = "fx")]
+                    for slot in [a, b] {
+                        let draw = self.draws();
+                        self.contact_spark(slot, contact.point, contact.impulse, true, draw);
+                        #[cfg(feature = "view")]
+                        if draw {
                             self.view
                                 .note_pair_contact(slot, contact.point, contact.impulse);
                         }

@@ -95,7 +95,6 @@ mod text_rules;
 pub mod time_gap;
 mod time_trial_pace;
 mod widget;
-pub mod wrong_way;
 pub mod xp_popup;
 pub mod zone_battle;
 pub mod zone_medal;
@@ -719,7 +718,7 @@ pub struct Readout {
     /// Whether the ship is pointing back down the track, this tick.
     pub wrong_way: bool,
     /// Whether the `WrongWay` warning shows: [`Self::wrong_way`] held and blinked
-    /// ([`wrong_way`]).
+    /// ([`oag_race::wrong_way`]).
     pub wrong_way_lit: bool,
     /// The zone number, Zone mode only.
     ///

@@ -35,9 +35,7 @@ fn hit_leaving(race: &mut Race, shield: f32, leach: bool) {
     race.core.sim.world.ships[0].physics.shield = shield;
     let mut hits = [WeaponHit::default(); MAX_SHIPS];
     hits[0].landed = true;
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &hits, leach)
-    });
+    race.hit_sparks(&hits, leach, true);
 }
 
 #[test]

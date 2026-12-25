@@ -40,6 +40,7 @@ pub mod sight;
 pub mod standing;
 pub mod state;
 pub mod tournament;
+pub mod wrong_way;
 pub mod zone;
 pub mod zone_battle;
 

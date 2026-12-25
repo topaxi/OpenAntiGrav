@@ -210,6 +210,8 @@ mod ammo_gauge;
 mod cockpit_hit;
 #[cfg(feature = "view")]
 mod contact_fx;
+#[cfg(feature = "fx")]
+mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;
@@ -309,6 +311,8 @@ pub mod launch_hover;
 mod leach_balls;
 #[cfg(feature = "view")]
 mod leach_bursts;
+#[cfg(feature = "fx")]
+mod leach_pulses;
 #[cfg(feature = "view")]
 pub mod leach_strip;
 #[cfg(feature = "view")]
@@ -979,6 +983,17 @@ pub struct Race {
     quiet: bool,
     /// The previous tick's side of each cue edge ([`sound_edges`]).
     edges: sound_edges::CueEdges,
+    /// Each craft's `WrongWay` warning, moved on by drawn ticks: its cue, the HUD widget and the
+    /// pad follow it. Which craft has one depends on who is watched, so it is not in [`RaceSim`].
+    #[cfg(feature = "sound")]
+    wrong_way: [oag_race::wrong_way::Warning; oag_gameplay::MAX_SHIPS],
+    /// Each locked LeachBeam's cursor along its chain, by pool entry, moved on by drawn ticks
+    /// (`leach_pulses`).
+    #[cfg(feature = "fx")]
+    leach_chains: [Option<oag_fx::beam::Chain>; leach_pulses::POOL],
+    /// Where the title's warning departs from the law ([`oag_title::hud::WrongWayArt`]).
+    #[cfg(feature = "sound")]
+    wrong_way_art: oag_title::hud::WrongWayArt,
     /// Which of the cues only some titles have this race raises ([`Race::hear`]).
     #[cfg(not(feature = "view"))]
     heard: sound_edges::Heard,

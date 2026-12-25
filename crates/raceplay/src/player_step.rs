@@ -359,11 +359,11 @@ impl Race {
             eliminator_route,
         );
         self.core.sim.cage_reset[slot] = cage.reset;
-        #[cfg(feature = "view")]
-        self.core.lending_cues(|core, cues| {
-            crate::stage::stage!(self).throw_cage_sparks(core, cues, slot, &cage);
-            crate::stage::stage!(self).throw_floor_sparks(core, cues, slot, &evaluated.wall)
-        });
+        #[cfg(feature = "fx")]
+        {
+            self.cage_sparks(slot, &cage, self.draws());
+            self.floor_sparks(slot, &evaluated.wall, self.draws());
+        }
         self.core.sim.lay_crumb(slot, crumb_flags);
         self.core
             .sim

@@ -2650,8 +2650,8 @@ beam sound plays there before or after.
 call "read and discarded". `oag_fx::beam::Ribbon::advance` (see the
 2026-09-23 ribbon re-read just below) returns a `bool` for the cursor's own
 wrap to zero - the pulse block - and
-`crate::race::weapons::visuals::RaceView::advance_leach_beam_ribbon` now pushes a
-`Cue::LeachEnergy` `CueEvent::at_point` on that same edge, at the ribbon's own
+`Race::advance_leach_pulses` (`oag_raceplay`, with or without a picture) steps the
+cursor (`oag_fx::beam::Chain`) and pushes a `Cue::LeachEnergy` `CueEvent::at_point` on that same edge, at the chain's own
 `energy_point` (the pulse block's `WO_LEACHBEAM_ENERGY` re-spawn target, not
 `LeachAttach`'s owner/target midpoint). Verified against a real disc rather
 than assumed: `LEACHENERGY` resolves on both `pulse-psp-usa.chd`'s own
@@ -3747,7 +3747,7 @@ Per struck craft the `Sound_Play` log over a Quake's whole life shows, at the hi
 which `Ship_Damage` calls once per locator it picks (`Psys_RandIntRange` twice, the second skipped
 when the same). The cue is gated by the same `instance + 100` 0.8 s cooldown as the spark, so a
 craft hit again inside 0.8 s hears neither. Ours raises `Cue::Collision` from a wall contact
-(`RaceSim::raise_contact_cue`) and nothing from `throw_hit_spark`.
+(`RaceSim::raise_contact_cue`) and nothing from the hit sparks.
 
 ### Not a gap, now settled
 
@@ -3785,12 +3785,12 @@ the same `Ship_Damage` shape by the shared engine, **checked, applies, not captu
 
 Rows 1 and 2 of the table above are closed in ours; row 3 (the slowdown) stays open.
 
-**`.COLLISIONS` on a weapon hit.** `Stage::throw_hit_spark` (`oag_raceplay::hit_sparks`) raises
-`Cue::Collision` on the struck craft with each spark it throws, behind the same per-locator 0.8 s
+**`.COLLISIONS` on a weapon hit.** `RaceSim::fire_hit_locators` (`oag_raceplay`, `contact_gates`) raises
+`Cue::Collision` on the struck craft with each locator it fires, behind the same per-locator 0.8 s
 gate, for every weapon that reaches `Ship_Damage`'s `source == 2` block (the LeachBeam's kind 1
 included: `ShipCollisionFx_Trigger` plays it for each surviving kind-0/1 call). It is raised
-whether or not the spark's particle file loaded, and only on a drawn tick (a reconcile replay
-makes no sound). **Chosen, not measured:** the cue is placed on the craft's centre, where the
+whether or not the spark's particle file loaded; a reconcile replay drops its cues and draws no
+second spark. **Chosen, not measured:** the cue is placed on the craft's centre, where the
 original plays it at the locator, and a wall contact keeps its own per-craft gate
 (`RaceSim::raise_contact_cue`), so a contact and a hit inside 0.8 s of each other can both sound.
 Evidence on the disc: Pulse USA, `--force-quake`'s wave reaching the player raises one `QUAKEHIT`
