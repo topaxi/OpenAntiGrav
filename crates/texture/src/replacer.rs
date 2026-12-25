@@ -320,7 +320,8 @@ impl Replacements {
             }
             Some(bytes) if bytes.len() > MAX_NAMED_BYTES => {
                 log::warn!(
-                    "{}: {path}: {} MiB, past the {} MiB a picture may be",
+                    "{}: {path}: {} MiB, past the {} MiB a picture may be; the disc's own picture is \
+                     drawn",
                     self.name,
                     bytes.len() >> 20,
                     MAX_NAMED_BYTES >> 20
@@ -337,7 +338,8 @@ impl Replacements {
                 }
                 Some(image) if image.width.max(image.height) > MAX_NAMED_SIDE => {
                     log::warn!(
-                        "{}: {path}: {}x{}, past {MAX_NAMED_SIDE} a side; make it smaller",
+                        "{}: {path}: {}x{}, past {MAX_NAMED_SIDE} a side, so the disc's own picture is \
+                         drawn; save it at {MAX_NAMED_SIDE} or less",
                         self.name,
                         image.width,
                         image.height

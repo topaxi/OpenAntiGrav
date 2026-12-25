@@ -152,7 +152,9 @@ unpacked folder or a package, with the DLC on the search path. The page holds ga
 
 It opens the source as the game does and uses the game's own name matching. On HD/Fury, 2048 and
 the Omega Collection it builds every model and lists under "3D models" what the loaders ask the
-packs for; what they read as data (normal and light maps) is left out. On the WAD titles the names
+packs for; what they read as data (normal and light maps) is left out. Menu and HUD pictures are those in
+the `fe`, `hud`, `loading` and `books` folders; effect, particle and canvas pictures are not
+offered, and `--check` notes a line that names one. On the WAD titles the names
 come from the disc's own files and its program; the rest are `#` numbers. A run takes under a
 minute, and over five on Omega.
 

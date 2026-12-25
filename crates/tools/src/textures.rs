@@ -87,6 +87,9 @@ pub struct Listing {
     pub pictures: Vec<Listed>,
     /// Names the game reads as data (normal and light maps and the like): not listed.
     pub data: Vec<String>,
+    /// Names the game is not known to take a file for (effect, particle and canvas pictures,
+    /// and what no model or menu here names): not listed.
+    pub unhooked: Vec<String>,
     /// Pictures no name can be written for, or that would not read: not listed.
     pub left_out: usize,
 }
@@ -115,12 +118,25 @@ pub fn list(source: &str, cache: &std::path::Path, thumbnails: Thumbnails<'_>) -
         platform: table_of(platform),
         pictures: Vec::new(),
         data: Vec::new(),
+        unhooked: Vec::new(),
         left_out: 0,
     };
     let mut archives = opened.archives;
     let mut thumbnails = thumbnails;
     if matches!(archives.data, Container::Psarc(_)) {
-        models::list(&mut archives, &mut listing, &mut thumbnails)?;
+        // The canvas atlases, which the front end cuts up, and the `.gnf` it turns over itself.
+        let mut past: Vec<String> = opened
+            .title
+            .archives
+            .add_ons
+            .iter()
+            .map(|add_on| stem(add_on.label_atlas))
+            .collect();
+        if let Some(front_end) = opened.title.front_end {
+            past.extend(front_end.touch.map(|touch| stem(touch.canvas_texture)));
+            past.extend(front_end.bottom_up_gnf.iter().map(|name| stem(name)));
+        }
+        models::list(&mut archives, &past, &mut listing, &mut thumbnails)?;
     } else {
         let spellings = executables(source);
         wad::list(
@@ -135,6 +151,13 @@ pub fn list(source: &str, cache: &std::path::Path, thumbnails: Thumbnails<'_>) -
         .pictures
         .sort_by(|a, b| (a.section, &a.line).cmp(&(b.section, &b.line)));
     Ok(listing)
+}
+
+/// Whether a name lies where only effects and particles read it, past the packs. The engine
+/// flares are the one such folder a pack reaches.
+fn effect_picture(name: &str) -> bool {
+    name.starts_with("data/psys/")
+        || name.starts_with("data/tex/") && !name.starts_with("data/tex/engineflare/")
 }
 
 /// The paths the disc's programs spell, which name entries no archive file does. Empty for a

@@ -210,6 +210,7 @@ pub(super) fn list(
     // name that means two.
     let mut embedded: BTreeMap<String, BTreeMap<u64, Embedded>> = BTreeMap::new();
     let mut left_out = 0;
+    let mut listing_unhooked = Vec::new();
     walk(archives, &mut |hash, blob| {
         if vex::has_magic(blob) {
             // A PS2 model's pictures are in the texture sets beside it, listed as entries.
@@ -245,6 +246,10 @@ pub(super) fn list(
             return Ok(());
         };
         let name = named.get(&hash).map(|path| written(path));
+        if let Some(name) = name.as_ref().filter(|name| super::effect_picture(name)) {
+            listing_unhooked.push(name.clone());
+            return Ok(());
+        }
         let line = name.clone().unwrap_or_else(|| format!("#{hash:08X}"));
         let asked = Asked {
             path: None,
@@ -254,17 +259,12 @@ pub(super) fn list(
         };
         match kind {
             Kind::Sheet => {
-                // A check asks only which names exist: no pixel is read for it.
-                let picture = if thumbnails.is_none() {
-                    Some((0, 0, Vec::new()))
-                } else {
-                    oag_texture::decode::decode_sniffed(blob)
-                        .ok()
-                        .map(|picture| {
-                            let (width, height) = (picture.width, picture.height);
-                            (width, height, picture.into_top_down_rgba())
-                        })
-                };
+                let picture = oag_texture::decode::decode_sniffed(blob)
+                    .ok()
+                    .map(|picture| {
+                        let (width, height) = (picture.width, picture.height);
+                        (width, height, picture.into_top_down_rgba())
+                    });
                 let Some((width, height, rgba)) = picture else {
                     left_out += 1;
                     return Ok(());
@@ -342,6 +342,7 @@ pub(super) fn list(
         Ok(())
     })?;
     listing.left_out += left_out;
+    listing.unhooked.append(&mut listing_unhooked);
 
     for (_, pictures) in embedded {
         let ambiguous = pictures.len() > 1;

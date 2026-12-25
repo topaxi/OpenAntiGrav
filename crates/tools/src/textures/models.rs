@@ -38,6 +38,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub(super) fn list(
     archives: &mut Archives,
+    past: &[String],
     listing: &mut Listing,
     thumbnails: &mut Thumbnails<'_>,
 ) -> Result<()> {
@@ -76,11 +77,16 @@ pub(super) fn list(
             listing.data.push(key.clone());
             continue;
         }
+        // Only a model's picture and a menu or HUD one is known to reach the packs.
+        if !model && !path.to_ascii_lowercase().ends_with(".fnt") && !on_a_menu(key, past) {
+            listing.unhooked.push(key.clone());
+            continue;
+        }
         let Some(index) = archive.index_of_path(path) else {
             continue;
         };
-        let Some(blob) = thumbnails
-            .is_none()
+        let fnt = path.to_ascii_lowercase().ends_with(".fnt");
+        let Some(blob) = (thumbnails.is_none() && (model || fnt))
             .then(Vec::new)
             .or_else(|| archive.read(index).ok())
         else {
@@ -88,8 +94,9 @@ pub(super) fn list(
             continue;
         };
         let font = path.to_ascii_lowercase().ends_with(".fnt");
-        // A check asks only which names exist: no pixel is read for it.
-        let picture = if thumbnails.is_none() {
+        // A check asks a menu picture's size; of a model's only that the name exists.
+        let unread = thumbnails.is_none() && (model || font);
+        let picture = if unread {
             Some((0, 0, Vec::new()))
         } else if font {
             oag_texture::fnt::Font::parse(&blob).ok().map(|face| {
@@ -135,6 +142,21 @@ pub(super) fn list(
         push(listing, thumbnails, found, &rgba)?;
     }
     Ok(())
+}
+
+/// Whether the menus or the HUD draw the picture at `key` from its file.
+fn on_a_menu(key: &str, past: &[String]) -> bool {
+    let folders = [
+        "/fe/",
+        "/hud/",
+        "/loading",
+        "data/books/",
+        "data/tex/engineflare/",
+    ];
+    folders.iter().any(|folder| key.contains(folder))
+        && !past
+            .iter()
+            .any(|name| key == name || key.rsplit('/').next() == Some(name))
 }
 
 /// The names the models' loaders ask the packs for, and the ones they read from the disc.

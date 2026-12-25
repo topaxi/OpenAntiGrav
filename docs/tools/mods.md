@@ -267,7 +267,12 @@ offered, and it works with or without `[texture-pack]`. The MODS page switches i
 3. **Check them:** `oag-unpack textures <disc> --check <mod>` reports the lines that do nothing on
    that disc (a typo, a name of another title) and the PNGs the game refuses, and fails.
 
-- A PNG keeps the disc picture's shape, at most 4096 a side and 16 MiB. Alpha means what the
+- A PNG keeps the disc picture's shape, at most 4096 a side and 16 MiB. A few of Omega's pictures
+  are 8192 on the disc: give 4096 or less, which is drawn in their place, less sharp. A larger PNG
+  is refused with a line in the log, and the disc's picture is drawn.
+- Menu and HUD pictures are kept whole in video memory, several on one sheet: a 2048-wide logo
+  took HD's menu sheet from 34 to 92 MB. Twice the disc's size is enough on HD, 2048 and Omega, up
+  to four times on PSP and PS2 art. `--check` notes a larger one (the factors are chosen). Alpha means what the
   disc's alpha meant (on a 2048 hull it is glow, so an opaque picture there glows).
 - Menu and HUD pictures read as on screen. A model's picture has the rows the model reads, which is
   how the listing shows it.
@@ -275,8 +280,10 @@ offered, and it works with or without `[texture-pack]`. The MODS page switches i
 - `name@model` (PSP and Pure) picks the picture one model draws; `name:1` to `name:4` picks a skin
   block; `[wipeout-pulse.ps2]` beats `[wipeout-pulse]` on a PS2 disc.
 - Of two mods that replace one picture the higher one wins ([mod order](#mod-order)).
-- Still drawn from the disc: the effect modules' own pictures (billboards among them), particle
-  sprites, atlas crops, normal and light maps, Pure's menu fonts.
+- Still drawn from the disc: effect pictures (noise, shadow, sun flare, caustics and the like),
+  particle sprites, the canvas atlases 2048's and Omega's menus cut pictures from, a few menu
+  pictures Omega turns over itself, normal and light maps, and Pure's menu fonts. The listing
+  offers none of them.
 - It changes drawing only: no replay, record or LAN room compares it.
 
 ## Campaigns, pilots and tracks: `campaigns/`, `pilots/`, `tracks/`

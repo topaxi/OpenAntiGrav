@@ -56,7 +56,8 @@ fn check(listing: &Listing, lines: &[String]) -> Vec<String> {
     textures::check(&module, listing)
         .expect("the file reads")
         .into_iter()
-        .map(|finding| finding.0)
+        .filter(|finding| !finding.advice)
+        .map(|finding| finding.text)
         .collect()
 }
 

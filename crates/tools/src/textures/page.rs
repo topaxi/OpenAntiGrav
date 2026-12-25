@@ -36,10 +36,7 @@ pub fn write_page(listing: &Listing) -> String {
                 Section::Model => "Drawn by 3D models (rows as the model reads them)",
                 Section::Skin => "Ship paint",
                 Section::Font => "Fonts (a whole multiple of the size)",
-                Section::Other => {
-                    "Menu, HUD and other pictures (the game does not read every one of them from \
-                     a file yet, so a line may do nothing)"
-                }
+                Section::Other => "Menu and HUD pictures",
             };
             let _ = writeln!(out, "<h2>{heading}</h2>");
         }
@@ -56,7 +53,8 @@ pub fn write_page(listing: &Listing) -> String {
             format!("<img loading=\"lazy\" src=\"{name}\" alt=\"\">")
         });
         let large = if picture.width.max(picture.height) > oag_texture::replacer::MAX_NAMED_SIDE {
-            " (larger than a PNG may be: give a smaller one of the same shape)"
+            " (give a PNG of the same shape at up to 4096; it is drawn in this one's place, \
+             less sharp)"
         } else {
             ""
         };

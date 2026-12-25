@@ -210,8 +210,10 @@ fn textures(disc: &str, folder: Option<&Path>, check: Option<&Path>) -> Result<(
             page.display()
         );
         println!(
-            "left out: {} read as data (the game keeps the disc's), {} with no name to write",
+            "left out: {} read as data, {} the game is not known to take a file for, {} with no \
+             name to write",
             listing.data.len(),
+            listing.unhooked.len(),
             listing.left_out
         );
         return Ok(());
@@ -220,14 +222,13 @@ fn textures(disc: &str, folder: Option<&Path>, check: Option<&Path>) -> Result<(
     let listing = oag_tools::textures::list(disc, &cache, None)?;
     let findings =
         oag_tools::textures::check(&module, &listing).map_err(|e| anyhow::anyhow!("{e}"))?;
-    for oag_tools::textures::Finding(text) in &findings {
-        println!("{text}");
+    for finding in &findings {
+        let advice = if finding.advice { "note: " } else { "" };
+        println!("{advice}{}", finding.text);
     }
-    anyhow::ensure!(findings.is_empty(), "{} finding(s)", findings.len());
-    println!(
-        "every line for {} names a picture of this disc",
-        listing.title
-    );
+    let faults = findings.iter().filter(|finding| !finding.advice).count();
+    anyhow::ensure!(faults == 0, "{faults} finding(s)");
+    println!("nothing wrong with the lines for {}", listing.title);
     Ok(())
 }
 

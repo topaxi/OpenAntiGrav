@@ -111,13 +111,16 @@ Hooked: a model's colour pictures (albedo, the colour of a tinted or alpha-produ
 every front-end and HUD sheet picture and font (a marked atlas checked in each title's menus; on
 Omega the title face `helvb` wants a 2048 x 1024 multiple, and a wrong one is refused with a line). Model pictures are kept from the disc where a
 slot may hold data: the second slot, lightmaps and normal maps. **Not hooked** and drawn from the
-disc: the effect modules that decode their own pictures (billboards among them), particle
-sprites and canvas atlas crops.
+disc: the effect pictures the race reads by its own names (noise, shadow, sun flare, caustics
+and the like), particle sprites, the canvas atlases 2048's and Omega's front ends cut pictures
+from, and the few `.gnf` Omega's front end turns over itself. The listing tool offers none of
+them, and `--check` says so of a line naming one.
 
 - A menu picture can exist twice under one name. HD's Ship Select thumbnail has a 256 x 64 copy
   and a later 126 x 64 one; the grid draws the later, so the replacement is its shape.
 - Some disc pictures are larger than 4096 a side: Omega's Assegai hull pictures and
-  `track_de_ra` are 8192 square. A replacement is at most half that, and a 4096 picture can pass
+  `track_de_ra` are 8192 square. The 4096 limit holds: such a picture is replaced at up to 4096,
+  drawn in its place and less sharp than the disc's. A replacement is at most half that, and a 4096 picture can pass
   the 16 MiB file limit (a hull picture was 18 and 22 MiB as PNG; 2048 square fits).
 - A replaced menu picture moves others on the sheet. A 2048-wide logo widened HD's sheet from
   1026 to 2818 texels (about 34 to 92 MB). A sheet past 4096 texels with pack pictures is rebuilt
