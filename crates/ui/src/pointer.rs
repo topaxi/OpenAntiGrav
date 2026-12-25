@@ -142,9 +142,10 @@ impl Pointer {
 /// where the ink is answers what the player sees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowInk {
-    /// First row of the cell with any coverage, over `A`..=`Z`.
+    /// First row of the cell with any coverage, over `A`..=`Z`, in layout
+    /// units below the pen at scale 1.
     pub top: f32,
-    /// One past the last such row.
+    /// One past the last such row, in the same units.
     pub bottom: f32,
 }
 
