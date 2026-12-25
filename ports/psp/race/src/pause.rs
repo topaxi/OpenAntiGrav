@@ -3,7 +3,7 @@
 
 use n3ds_drive::Input;
 use n3ds_drive::field::Field;
-use n3ds_drive::screens::{self, Pause};
+use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
 use oag_ui::menu::{Action, Menu, MenuEvent};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
@@ -17,51 +17,51 @@ pub(crate) struct Press {
     pub restart: bool,
     /// The race is left.
     pub stopped: bool,
-    /// CROSS was taken by the list, so it is not thrust.
+    /// CROSS was taken by a list, so it is not thrust.
     pub confirmed: bool,
     /// RACE AGAIN, on the finished race's menu.
     pub again: bool,
 }
 
 pub(crate) struct Pausing<'a> {
+    /// Where the player is: the steps are shared with the other port.
+    pub flow: &'a mut Flow,
     front: Option<&'a mut Front>,
     disc: Option<Menu>,
-    row: Option<usize>,
     /// The finished race's screens, once it has finished.
     board: Option<Board>,
     input: Input,
 }
 
 impl<'a> Pausing<'a> {
-    pub fn text() -> Self {
+    pub fn text(flow: &'a mut Flow) -> Self {
         Self {
+            flow,
             front: None,
             disc: None,
-            row: None,
             board: None,
             input: Input::default(),
         }
     }
 
-    pub fn disc(front: &'a mut Front) -> Self {
+    pub fn disc(flow: &'a mut Flow, front: &'a mut Front) -> Self {
         Self {
             front: Some(front),
-            ..Self::text()
+            ..Self::text(flow)
         }
     }
 
     pub fn paused(&self) -> bool {
-        self.disc.is_some() || self.row.is_some()
+        self.flow.paused()
     }
 
     /// The row of the text list, when that is what is open.
     pub fn text_row(&self) -> Option<usize> {
-        self.row
+        (self.paused() && self.disc.is_none()).then(|| self.flow.row())
     }
 
     pub fn close(&mut self) {
         self.disc = None;
-        self.row = None;
         self.board = None;
     }
 
@@ -81,73 +81,97 @@ impl<'a> Pausing<'a> {
         let up = self.board.is_none() && self.has_results();
         if up {
             self.disc = None;
-            self.row = None;
             self.board = Some(Board::of(field));
         }
         up
     }
 
-    /// START opens and closes the list; on the result table it ends the race.
+    /// START opens and closes the pause list; the finished race's screens take their own.
     pub fn press(
         &mut self,
         down: CtrlButtons,
         data: &SceCtrlData,
-        finished: bool,
         mode: &str,
         note: &mut impl FnMut(&str),
     ) -> Press {
         let mut press = Press::default();
         recorded(data).snapshot(&mut self.input);
+        let start = down.contains(CtrlButtons::START);
         if let Some(board) = &mut self.board {
-            let chosen = board.press(&mut self.input);
-            press.again = chosen.again;
-            press.stopped = chosen.again || chosen.leave;
+            let chosen = board.press(&mut self.input, start);
             press.confirmed = true;
-            return press;
+            let command = if chosen.again {
+                Some(self.flow.again())
+            } else {
+                chosen.leave.then(|| self.flow.leave())
+            };
+            return self.run(command, press);
         }
-        if down.contains(CtrlButtons::START) && !self.paused() {
-            if finished {
-                press.stopped = true;
-            } else if let Some(front) = self.front.as_deref() {
+        let command = if self.flow.step() == Step::Results {
+            if start {
+                self.flow.press(Key::Start)
+            } else {
+                down.contains(CtrlButtons::CROSS)
+                    .then(|| self.flow.press(Key::Confirm))
+                    .flatten()
+            }
+        } else if start {
+            let command = self.flow.press(Key::Start);
+            if command == Some(Command::Pause)
+                && let Some(front) = self.front.as_deref()
+            {
                 match front.pause_menu(mode) {
                     Ok(menu) => self.disc = Some(menu),
-                    Err(error) => {
-                        note(&error);
-                        self.row = Some(0);
-                    }
+                    Err(error) => note(&error),
                 }
-            } else {
-                self.row = Some(0);
             }
-            return press;
-        }
-        if let Some(menu) = &mut self.disc {
+            command
+        } else if let Some(menu) = &mut self.disc {
             press.confirmed = down.contains(CtrlButtons::CROSS);
+            let mut command = None;
             for event in menu.update(&mut self.input) {
-                match event {
-                    MenuEvent::Fired(Action::RestartRace) => press.restart = true,
-                    MenuEvent::Fired(Action::QuitRace) => press.stopped = true,
-                    MenuEvent::Closed => self.disc = None,
-                    _ => {}
-                }
+                command = match event {
+                    MenuEvent::Fired(Action::RestartRace) => self.flow.choose(flow::Pause::Restart),
+                    MenuEvent::Fired(Action::QuitRace) => self.flow.choose(flow::Pause::Quit),
+                    MenuEvent::Closed => self.flow.press(Key::Back),
+                    _ => continue,
+                };
             }
-        } else if let Some(picked) = self.row {
-            let rows = screens::PAUSE_ROWS.len();
-            if down.contains(CtrlButtons::START) || down.contains(CtrlButtons::CIRCLE) {
-                press.stopped = finished && down.contains(CtrlButtons::START);
-                self.row = None;
-            } else if down.contains(CtrlButtons::UP) {
-                self.row = Some((picked + rows - 1) % rows);
-            } else if down.contains(CtrlButtons::DOWN) {
-                self.row = Some((picked + 1) % rows);
-            } else if down.contains(CtrlButtons::CROSS) {
-                press.confirmed = true;
-                match screens::PAUSE_ROWS[picked] {
-                    Pause::Continue => self.row = None,
-                    Pause::Restart => press.restart = true,
-                    Pause::Quit => press.stopped = true,
-                }
+            command
+        } else if self.flow.paused() {
+            press.confirmed = down.contains(CtrlButtons::CROSS);
+            [
+                (CtrlButtons::UP, Key::Up),
+                (CtrlButtons::DOWN, Key::Down),
+                (CtrlButtons::CIRCLE, Key::Back),
+                (CtrlButtons::CROSS, Key::Confirm),
+            ]
+            .into_iter()
+            .find(|&(button, _)| down.contains(button))
+            .and_then(|(_, key)| self.flow.press(key))
+        } else {
+            None
+        };
+        self.run(command, press)
+    }
+
+    /// SELECT: the race starts again.
+    pub fn restart(&mut self) -> bool {
+        self.flow.press(Key::Restart) == Some(Command::Restart)
+    }
+
+    fn run(&mut self, command: Option<Command>, mut press: Press) -> Press {
+        match command {
+            Some(Command::Restart) if self.board.is_some() => {
+                press.again = true;
+                press.stopped = true;
             }
+            Some(Command::Restart) => press.restart = true,
+            Some(Command::Leave) => press.stopped = true,
+            _ => {}
+        }
+        if !self.flow.paused() {
+            self.disc = None;
         }
         press
     }

@@ -58,6 +58,7 @@ lacks page:replays no replays are recorded
 lacks page:touch_controls the buttons are fixed
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
 lacks setting:ai.prototypes the console races without prototypes
+lacks setting:display.opponent_paint fixed hardware: no display or graphics settings
 lacks setting:audio.master_volume no audio settings yet
 lacks setting:audio.music_order no audio settings yet
 lacks setting:audio.music_pool no audio settings yet

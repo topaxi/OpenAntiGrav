@@ -4,6 +4,7 @@
 //! Stand-ins until a port draws the disc's own screens: the layout and colours here are
 //! chosen, not measured. The wording is the disc's wherever it has the string.
 
+use oag_raceplay::flow::{PAUSE_ROWS, Pause};
 use oag_raceplay::scoreboard::Board;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::language::StringTable;
@@ -44,16 +45,6 @@ fn dim() -> Draw {
     }
 }
 
-/// The pause list's rows, in order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pause {
-    Continue,
-    Restart,
-    Quit,
-}
-
-pub const PAUSE_ROWS: [Pause; 3] = [Pause::Continue, Pause::Restart, Pause::Quit];
-
 #[must_use]
 pub fn pause(strings: &StringTable, picked: usize) -> Overlay {
     let mut rows = vec![dim()];
@@ -82,13 +73,13 @@ pub fn pause(strings: &StringTable, picked: usize) -> Overlay {
 
 /// Over the grid while this project's driver learns the circuit.
 #[must_use]
-pub fn learning() -> Overlay {
+pub fn learning(strings: &StringTable) -> Overlay {
     Overlay {
         // The rows' face: the large one draws capitals as small letters.
         rows: vec![
             dim(),
             say(
-                "LEARNING THE TRACK",
+                word(strings, "OAG_RACE_LEARNING", "LEARNING THE TRACK"),
                 240.0,
                 124.0,
                 1.5,
@@ -121,7 +112,7 @@ pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay
     if board.shows_place() {
         rows.push(head("POS", 16.0, Align::Left));
     }
-    rows.push(head("TEAM", 62.0, Align::Left));
+    rows.push(head("CRAFT", 62.0, Align::Left));
     rows.push(head("LAPS", 248.0, Align::Right));
     rows.push(head("BEST", 356.0, Align::Right));
     let last = if board.scored() { "POINTS" } else { "TIME" };

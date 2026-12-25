@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the game prototype (`pulse/`): the stand-in `std`, `sqrt.s` in a patched `libm`, and
-# this folder's allocator in a patched `psp`. Both copies stay under `target/`.
+# Builds the race prototype (`race/`): `sqrt.s` in a patched `libm`, and this folder's
+# allocator in a patched `psp`. The copies stay under `target/`.
 set -e
 cd "$(dirname "$0")"
 registry() {

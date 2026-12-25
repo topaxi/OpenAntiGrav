@@ -47,8 +47,8 @@ fn stand(field: &Field, file: &str, name: &str) -> Result<Option<Stood>, String>
 
 impl Countdown {
     /// The title's countdown, or `None` where it has none of digits.
-    pub fn load(field: &Field) -> Result<Option<Self>, String> {
-        let Some(art @ StartCountdown::Digits(_)) = oag_pulse::TITLE.hud_art.start_countdown else {
+    pub fn load(title: &oag_title::Title, field: &Field) -> Result<Option<Self>, String> {
+        let Some(art @ StartCountdown::Digits(_)) = title.hud_art.start_countdown else {
             return Ok(None);
         };
         let grid = field.hud.space.size;
@@ -64,8 +64,7 @@ impl Countdown {
 
     /// Places the models at race tick `tick`: once a frame, before [`Self::draw`].
     pub fn prepare(&mut self, tick: u64) {
-        let seconds = tick as f32 * n3ds_drive::TICK_SECONDS as f32;
-        self.shown = start_countdown::shown(Some(self.art), tick, seconds, false);
+        self.shown = start_countdown::shown_at(Some(self.art), tick);
         let Some(shown) = self.shown else {
             return;
         };

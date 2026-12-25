@@ -17,7 +17,7 @@ oag-mesh = { path = "../../../crates/mesh" }
 oag-ui = { path = "../../../crates/ui" }
 oag-vex = { path = "../../../crates/vex" }
 oag-race = { path = "../../../crates/race" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx", "gantry-clock"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx", "gantry-clock", "front"] }
 oag-fx = { path = "../../../crates/fx" }
 oag-hud = { path = "../../../crates/hud" }
 oag-gameplay = { path = "../../../crates/gameplay" }
@@ -51,6 +51,3 @@ path = "src/sim.rs"
 name = "circuit"
 path = "src/circuit.rs"
 
-[[bin]]
-name = "drive"
-path = "src/drive.rs"

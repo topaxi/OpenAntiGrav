@@ -29,11 +29,8 @@ desktop's.
 visibility sets, START quits. A `bench` file beside the pack (a number: units a frame) makes
 it fly four laps first and show their figures. A `.3dsx` with a pack inside is game content.
 
-`drive/` is one craft's Time Trial tick on the engine's own crates, `check/`
-(`n3ds-check <image> <folder>`) holds it against the desktop race and records
-the replay the console flies, and `drive.3dsx` is the program: its RomFS takes
-`circuit.pack`, `ship.pack` (`n3ds-packer ... --hull`), `track.vex`,
-`handling.xml`, `global.xml` and `replay.bin`, all from your own disc.
+`drive/` is what both console ports keep around the engine's own race (load, menu, HUD,
+results, sounds), and `check/` (`n3ds-check`'s tools) holds it against the desktop race.
 
 `race.3dsx` is the game: a race behind a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
 Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. The
@@ -47,7 +44,13 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. The picks of the last race started from
+the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]` and `[ai]`
+sections; a test build neither reads nor writes it.
+
+The steps of the walk (menu, loading, race, pause, results) and what each press does in them
+are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
+START there advances them like A, and START closes the pause page.
 
 A race with our own driver needs speed plans; one the original's driver flies needs none, on a
 forked circuit either, and the converter writes none for it. They are learned on the console

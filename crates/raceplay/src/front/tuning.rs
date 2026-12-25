@@ -82,3 +82,6 @@ impl Tuning {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

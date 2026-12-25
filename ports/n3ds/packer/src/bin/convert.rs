@@ -15,8 +15,8 @@ use anyhow::{Context as _, Result, anyhow, ensure};
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
 use n3ds_drive::sound::{self, Sound};
-use n3ds_drive::tuning::{self, Tuning};
 use oag_console_pack::DATA_VERSION;
+use oag_raceplay::front::tuning::{self, Tuning};
 use oag_source::extract;
 
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";

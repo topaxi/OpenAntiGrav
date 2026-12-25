@@ -1,6 +1,6 @@
 //! The weapon values the data folder carries reach a race through the desktop's patch code.
 
-use n3ds_drive::tuning::Tuning;
+use super::Tuning;
 use oag_tables::weapons::patch::Table;
 
 #[test]

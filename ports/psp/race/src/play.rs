@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use glam::Mat4;
 use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
+use oag_raceplay::flow::{Flow, Press};
 use psp::sys::CtrlButtons;
 
 use crate::pause::Pausing;
@@ -52,17 +53,27 @@ pub(crate) fn menu(report: &mut Report) {
         after.1
     ));
     report.save();
+    // Where the player is: the steps are shared with the other port.
+    let mut flow = Flow::default();
     loop {
         let Some((choice, power)) = show(&mut front, &mut idle) else {
             return;
         };
-        if let Err(error) = run(report, &mut front, &source, &choice, power) {
+        flow.press(Press::Start);
+        if let Err(error) = run(report, &mut flow, &mut front, &source, &choice, power) {
+            flow.failed();
             report.say(format!("race not started: {error}"));
             report.save();
             front.say(error);
         } else {
+            // The race may end by its own clock, with no press.
+            flow.leave();
             front.home();
         }
+        for step in flow.take_log() {
+            report.say(format!("flow {step:?}"));
+        }
+        report.save();
     }
 }
 
@@ -91,7 +102,7 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     };
     if picked.is_some() {
         // The load takes seconds and draws nothing: the page stays up with this on it.
-        front.say("LOADING".into());
+        front.say_loading();
         present(&mut screen, front);
     }
     // The GE is done with the menu's pages before they are let go.
@@ -109,6 +120,7 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
 /// One race of `choice` from the ISO, until the person leaves it.
 fn run(
     report: &mut Report,
+    flow: &mut Flow,
     front: &mut front::Front,
     source: &str,
     choice: &Choice,
@@ -139,7 +151,7 @@ fn run(
         label: "",
         power,
     };
-    let pausing = &mut Pausing::disc(front);
+    let pausing = &mut Pausing::disc(flow, front);
     while race(
         &mut report_race,
         &camera,

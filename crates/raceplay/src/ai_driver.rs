@@ -21,7 +21,7 @@ pub fn drivers_to_choose(title: &oag_title::Title, mode: oag_race::Mode, class: 
 
 /// The AI DRIVER row's values, the `[ai] driver` token and what the row draws for it: none where
 /// there is nothing to choose, which leaves the row out.
-#[cfg(any(feature = "hud", feature = "view"))]
+#[cfg(any(feature = "hud", feature = "view", feature = "front"))]
 #[must_use]
 pub fn driver_choices(
     title: &oag_title::Title,
