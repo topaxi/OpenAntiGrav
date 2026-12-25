@@ -204,7 +204,7 @@ update this page.
 |---|---|---|---|---|---|
 | `nokey:fc06_lambert_simple` | unread:no-file | 1 | fc06_lambert_simple | startanim 1 | `?:data/startanim/materials/fc06_lambert_simple.rcsmaterial` |
 
-## 2048: generic, reading more than the standard inputs (292 programs, top 30)
+## 2048: generic, reading more than the standard inputs (291 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
@@ -223,7 +223,6 @@ update this page.
 | `9d35c5c6421f7fd7` | generic | 678 | glass_2uv_rgb_reflect_glow | metropia 678 | `dlc1.psarc:data/art/published/dlc1/environments/metropia/materials/glass_2uv_rgb_reflect_glow.rcsmaterial` | Glow_colour_strength2, Texture2_alpha_for_glow, paraboloidReflectionTex, texture1_alpha_for_reflect |
 | `89800f7e0b722605` | generic | 641 | dc_constantglow, fc01_colour_emissive | amphiseum 178, moa_therma 167, ubermall 162, +1 | `dlc2.psarc:data/art/published/dlc1/environments/amphiseum/materials/fc01_colour_emissive.rcsmaterial` | Colour |
 | `d720f7caa22a1370` | generic | 631 | fc16_phong_alpha_normal_specpow | tower 215, mall 121, bridge 109, +2 | `data2.psarc:data/art/published/environments/shared/objectlibrary/materials/fc16_phong_alpha_normal_specpow.rcsmaterial` | NormalMap, SpecPower |
-| `f2d5a69f404c9b12` | generic | 594 | diffuse_normal_specular, diffuse_normal_specularnew | chenghou_project 313, vineta_k 278, anulpha_pass 3 | `data1.psarc:data/art/published/dlc1/environments/anulpha_pass/materials/diffuse_normal_specular.rcsmaterial` | Texture2 |
 | `28d84f8cee90f020` | generic | 517 | 2048_engine_additive | craft 517 | `data2.psarc:data/art/published/ships/materials/2048_engine_additive.rcsmaterial` | Flame_Texture, Speed, facing_gradient, rgb_Scale, time |
 | `e0e4d7d0a2b916da` | generic | 505 | 01_normal_diffuse_specularonalpha, diffuse_normal_specular | sol_2 349, sebenco_climb 54, metropia 52, +2 | `dlc2.psarc:data/art/published/dlc1/environments/amphiseum/materials/01_normal_diffuse_specularonalpha.rcsmaterial` | Texture2 |
 | `fc2f5ff58082c9d2` | generic | 472 | j_alphascalar | modesto_heights 472 | `dlc2.psarc:data/art/published/dlc1/environments/modesto_heights/materials/j_alphascalar.rcsmaterial` | Emissive, Scaler |
