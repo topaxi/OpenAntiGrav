@@ -64,6 +64,8 @@ pub struct Folders {
     pub games: PathBuf,
     /// DLC packs.
     pub dlc: PathBuf,
+    /// Where a pack's zip is unpacked to be read.
+    pub dlc_cache: PathBuf,
     /// Mods and texture packs.
     pub mods: PathBuf,
     /// Player skins.
@@ -79,6 +81,7 @@ impl Folders {
         Self {
             games: oag_source::source::games_folder(),
             dlc: folder_in(dlc_roots, user("dlc")),
+            dlc_cache: oag_source::cache::default_dlc_cache_dir(),
             mods: folder_in(mod_bases, oag_mod::user_mods_dir()),
             skins: skins_folder(user("skins")),
         }

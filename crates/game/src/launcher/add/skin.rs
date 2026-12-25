@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::Folders;
 use log::debug;
 use oag_livery::user_skin::{self, add::Addable};
 use oag_title::player_skin::PlayerSkins;
@@ -118,7 +119,7 @@ pub(super) fn recognised(file: &Path, installed: &[String]) -> Option<Result<Ext
 /// Adds to each title's team buttons the downloadable teams whose pack is in `dlc`.
 ///
 /// Unzips and reads the packs: a worker.
-pub fn offer_downloadable(pictures: &mut [Unteamed], dlc: &Path) {
+pub fn offer_downloadable(pictures: &mut [Unteamed], folders: &Folders) {
     let asks = |game: &SkinGame| downloadable(game.folder).is_some_and(|_| game.teams.len() > 1);
     if !pictures
         .iter()
@@ -126,10 +127,8 @@ pub fn offer_downloadable(pictures: &mut [Unteamed], dlc: &Path) {
     {
         return;
     }
-    let (packs, problems) = oag_source::dlc::pure_packs(
-        &[dlc.to_path_buf()],
-        &oag_source::cache::default_dlc_cache_dir(),
-    );
+    let (packs, problems) =
+        oag_source::dlc::pure_packs(std::slice::from_ref(&folders.dlc), &folders.dlc_cache);
     for problem in problems {
         debug!("{problem}");
     }

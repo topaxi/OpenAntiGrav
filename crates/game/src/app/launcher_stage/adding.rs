@@ -303,7 +303,7 @@ fn check(
         return if listed {
             Checked::Placed
         } else {
-            launcher::offer_downloadable(&mut pictures, &folders.dlc);
+            launcher::offer_downloadable(&mut pictures, folders);
             Checked::Teams {
                 files: files.to_vec(),
                 pictures,
@@ -581,7 +581,7 @@ fn add_sources(
         if let launcher::Verdict::Unteamed(pictures) = &verdict {
             asked = true;
             let mut asked_of = pictures.clone();
-            launcher::offer_downloadable(&mut asked_of, &folders.dlc);
+            launcher::offer_downloadable(&mut asked_of, folders);
             let answers = choose(asked_of);
             let mut known = known;
             let mut left_out = Vec::new();
