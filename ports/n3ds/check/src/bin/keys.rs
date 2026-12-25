@@ -1,4 +1,4 @@
-//! `keys <image> <ticks> [track.vex] [team] [class]`: the PSP's race with the autopilot
+//! `keys <image> <ticks> [track.vex team class [single_race|time_trial|zone]]`: the PSP's race with the autopilot
 //! flying, its cues and the voices it tells its sound chip printed a line each, for a
 //! comparison with the console's. The listener is the console's own chase camera. Prints the
 //! state hash at tick 1800 and at the end.
@@ -26,15 +26,23 @@ mod view;
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [image, ticks, rest @ ..] = args.as_slice() else {
-        return Err(anyhow!("usage: keys <image> <ticks> [track.vex] [team] [class]"));
+        return Err(anyhow!(
+            "usage: keys <image> <ticks> [track.vex team class [mode]]"
+        ));
     };
     let mut choice = Choice {
         ai_ours: false,
         weapons: true,
         ..Choice::default()
     };
-    if let [track, team, class] = rest {
+    if let [track, team, class, mode @ ..] = rest {
         (choice.track, choice.team, choice.class) = (track.clone(), team.clone(), class.clone());
+        choice.mode = match mode.first().map(String::as_str) {
+            None | Some("single_race") => oag_race::Mode::SingleRace,
+            Some("time_trial") => oag_race::Mode::TimeTrial,
+            Some("zone") => oag_race::Mode::Zone,
+            Some(other) => return Err(anyhow!("unknown mode {other}")),
+        };
     }
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
     let none = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
