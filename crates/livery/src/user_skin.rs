@@ -280,6 +280,19 @@ pub fn scan(roots: &[PathBuf], skins: &PlayerSkins, teams: &[String]) -> Listing
     .run(roots)
 }
 
+/// [`scan`] for a `teams` that is not every team of the game, such as a race's grid: a folder of
+/// another team is no mistake and is not warned about.
+#[must_use]
+pub fn scan_among(roots: &[PathBuf], skins: &PlayerSkins, teams: &[String]) -> Listing {
+    Scan {
+        skins,
+        teams,
+        strays: false,
+        listing: Listing::new(),
+    }
+    .run(roots)
+}
+
 /// One look through the folders.
 struct Scan<'a> {
     skins: &'a PlayerSkins,

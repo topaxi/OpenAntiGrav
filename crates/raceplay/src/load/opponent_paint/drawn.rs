@@ -68,7 +68,7 @@ pub(in crate::load) fn field(
     // A replay names none of this machine's pictures, so it draws none.
     let own = match title.race.player_skins {
         Some(skins) if picks.choice == OpponentPaint::Random && options.recorded_mods.is_none() => {
-            oag_livery::user_skin::scan(&oag_livery::user_skin::roots(), skins, slot_teams)
+            oag_livery::user_skin::scan_among(&oag_livery::user_skin::roots(), skins, slot_teams)
         }
         _ => Default::default(),
     };
