@@ -115,13 +115,7 @@ pub const TITLE: &Title = &Title {
     plugin_definition: names::GAME_PLUGIN_DEFINITION,
     track_plugin_definition: None,
     pack_string_table: Some("stringtable.xml"),
-    // **`None`, and it is a measurement.** Neither
-    // `Data\Plugins\loading\Definition.xml` nor
-    // `Data\Defaults\Loading\LoadingPulseOverlay.mip` is in any of Pure's
-    // three archives, checked 2026-08-12 - so this title authors no loading
-    // screen of its own and the screen draws this build's own counts over a
-    // cleared frame. See `oag_title::Loading`.
-    loading: None,
+    loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     launcher_card: None,
     cursor: include_str!("../../../assets/cursors/pure.svg"),
@@ -566,6 +560,7 @@ pub mod effects;
 mod emitter_ranges;
 pub mod frontend;
 pub mod hud;
+pub mod loading;
 pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;

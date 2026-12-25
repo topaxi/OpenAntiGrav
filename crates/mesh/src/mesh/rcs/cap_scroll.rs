@@ -31,8 +31,9 @@ use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
 use super::{Report, Textures};
 
-/// The shader admitted.
-const FAMILY: &str = "cf_laserrail_cap";
+/// The shaders admitted: the laser-rail cap, and a lamp file that compiles its programs
+/// (`docs/rendering/shader-census.md`, "One program under two file names").
+const FAMILIES: [&str; 2] = ["cf_laserrail_cap", "jd_landinglights"];
 /// Amphiseum's hex boards.
 const HEX: &str = "animhexlights";
 /// Their glow, unit 1.
@@ -167,7 +168,7 @@ pub(super) fn cap_scroll(
             }
             continue;
         }
-        if family != FAMILY && !sign {
+        if !FAMILIES.contains(&family) && !sign {
             continue;
         }
         let rate = variants.get(slot).copied().flatten().and_then(|variant| {

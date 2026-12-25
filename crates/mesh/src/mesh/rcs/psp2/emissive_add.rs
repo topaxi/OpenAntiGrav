@@ -27,9 +27,11 @@
 //! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`; so does
 //! `fc06_effects_vscroll_emissive_alpha`, the scrolled waterfalls, with `Constant1`),
 //! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
-//! by the picture's alpha (`AddKind::PictureByAlpha`).
-//! Of the four, `fc06_lambert_emissive` is also read on Omega (`docs/formats/rcsmaterial.md`,
-//! "Omega's `fc06_lambert_emissive`") and applies there.
+//! by the picture's alpha (`AddKind::PictureByAlpha`), which `cf_alpha4glow` compiles too
+//! (`docs/rendering/shader-census.md`, "One program under two file names").
+//! `fc06_lambert_emissive` is also read on Omega (`docs/formats/rcsmaterial.md`,
+//! "Omega's `fc06_lambert_emissive`"), and `fc06_lambert_emmissive_alpha` shares Omega's pixel
+//! programs with `diffuse_emissive_alpha` (the census page), so both apply there.
 //!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
 //! glow-table entry of `AddKind::EmissiveAdd`, and `shade.wesl` joins the term to the pad glow
@@ -240,6 +242,19 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             });
         }
     }
+    // Its own two samplers on one coordinate pair, `E^2 * D.a` added after the light: the programs of
+    // `jd_landinglights` with the second sampler left still
+    // (`docs/rendering/shader-census.md`, "One program under two file names").
+    if !ps4 && stem.eq_ignore_ascii_case("fc07_diffuse_glow_asemissive") {
+        return Some(Kind {
+            mask: Some("glowTexture"),
+            kind: AddKind::MaskByBaseAlpha,
+            colour: None,
+            tint: None,
+            ps4: false,
+            scroll: None,
+        });
+    }
     let names_alpha_sampler = material.sampler(name_hash("Texture2Alpha")).is_some();
     if (ps4 || !names_alpha_sampler)
         && stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive_alpha")
@@ -310,10 +325,17 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: true,
             scroll: None,
         })
-    } else if stem.eq_ignore_ascii_case("fc10_lambert_2uv_emissive") {
+    } else if stem.eq_ignore_ascii_case("fc10_lambert_2uv_emissive")
+        || stem.eq_ignore_ascii_case("windowsdiffusespecular_emissivenormal_mirror_brown_temp")
+    {
         // Moa Therma's glass facades; the file ships in the base circuits' packages too.
+        // Subway's window file compiles the same programs and spells the sampler `REFECT`.
         Some(Kind {
-            mask: Some("ReflectMap"),
+            mask: Some(if stem.eq_ignore_ascii_case("fc10_lambert_2uv_emissive") {
+                "ReflectMap"
+            } else {
+                "REFECT_TEXTURE"
+            }),
             kind: AddKind::ReflectMap,
             colour: None,
             tint: None,
@@ -347,7 +369,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             kind: AddKind::PictureAlpha,
             colour: None,
             tint: Some("Tint"),
-            ps4: false,
+            ps4: true,
             scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("fc06_effects_vscroll_emissive_alpha") {
@@ -373,7 +395,9 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: true,
             scroll: None,
         })
-    } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha") {
+    } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha")
+        || stem.eq_ignore_ascii_case("cf_alpha4glow")
+    {
         Some(Kind {
             mask: None,
             kind: AddKind::PictureByAlpha,
@@ -395,6 +419,11 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else {
         None
     }
+}
+
+/// The key of the programs `material`'s file compiles (`oag_rcs::program_key`).
+pub(super) fn program_of(material: &Material, textures: Textures<'_>) -> Option<u64> {
+    textures(&material.name).and_then(|file| oag_rcs::program_key::gxp_fragments(&file))
 }
 
 /// Admits each family material that names `Texture2Alpha` and carries `Constant1` and whose
@@ -641,6 +670,7 @@ mod tests {
                 None,
                 AddKind::PictureByAlpha,
             ),
+            ("cf_alpha4glow", None, None, AddKind::PictureByAlpha),
         ] {
             let name = named(&format!("x/materials/{file}.rcsmaterial"));
             let wall = kind_of(&name, false).expect("admitted");
@@ -650,9 +680,12 @@ mod tests {
                 "{file}"
             );
             assert_eq!(kind.reads_vertex_tint(), tint.is_some(), "{file}");
-            // Of these, Omega's programs are read for the plain own-picture file alone.
             let omega = kind_of(&name, true).is_some_and(|k| k.ps4);
-            assert_eq!(omega, kind == AddKind::OwnPicture, "{file}");
+            let read_on_omega = matches!(
+                file,
+                "fc06_lambert_emissive" | "fc06_lambert_emmissive_alpha"
+            );
+            assert_eq!(omega, read_on_omega, "{file}");
         }
     }
 

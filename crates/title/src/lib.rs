@@ -113,7 +113,7 @@ pub use hud::{
 };
 pub use language::LanguageManifest;
 pub use loading::Loading;
-pub use main_menu::{Attached, MainMenu, OriginalRow};
+pub use main_menu::{Attached, MainMenu, OriginalRow, ScreenTile};
 pub use menu::{
     HelpText, ListBlocks, MenuBlocks, MenuGlow, MenuList, MenuSettings, MenuSkin, MenuStrip,
     PageZoom, StripBlocks,

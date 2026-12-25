@@ -155,8 +155,10 @@ centred on the translation of `CannonBullet_GetMuzzleMatrix`, not on the
 round. Its half-size is `+0x248 * 3.0` (`0x008aa6f0`), it is rotated by
 `+0x24c`, and it uses the `+0x1f8` texture.
 
-**Not read:** the blend state and depth state `0x002c4ad0` binds. The engine
-reuses Pulse's measured additive pipeline for both quads. `cannon_muzzle_flash.gtf`
+Both quads' states bind `psys_simplegeom` and are additive (`0x302`/`0x10001`, read
+live), so their colour is halved
+([particle-render.md](particle-render.md), "Which program each particle draw binds"). The engine
+draws both with Pulse's additive pipeline, depth write off ("The quads' GPU state"). `cannon_muzzle_flash.gtf`
 decodes to opaque alpha with a mean red of `15/255`: a dim additive sprite
 with a bright core. Much of that core sits inside the boom at the locator.
 
@@ -190,11 +192,47 @@ why. Confidence **80** that the retail EBOOT never plays them. An on-device
 check (the psys loader at `"Data\Psys\%s.POB"`, `0x007a10b0`, never
 receiving either name during a Cannon shot) would settle it.
 
+## The quads' GPU state
+
+Read off a live frame in RPCS3 (2026-12-25, Feisar Fury on Talon's Junction, the
+19 Cannon draws of one frame), confidence 90. Each bolt is two crossed triangle
+strips and each flash one.
+
+| State | Original | Ours |
+|---|---|---|
+| quads per bolt | 2, crossed, width 0.71 | the same |
+| texture | `Cannon_bolt` 32x32, decoded on fetch | the same |
+| vertex colour | `ffffffff` | white |
+| blend | `SRC_ALPHA`, `ONE` | the same |
+| colour scale | 0.5 (`psys_simplegeom`) | the same |
+| depth test | `LEQUAL`, **write off** | `Less`, write off (`quad_depth_write`) |
+| cull | off | off |
+| `u` along the bolt | 0 at the rear end, 1 at the front | the same (`bolt_u_from_rear`) |
+| bolt length | 6.3 to 7 units | one update at the launch speed, 6.25 from a parked craft |
+| vertex attribute 3 (stride 36) | present, unread | none |
+
+With the depth write on, the first quad of a crossed pair cuts away part of the
+second: a short blob with a dark diagonal stripe. Matched frames, summed
+luminance over the background in a 60x70 box around one bolt:
+
+| bolt | original | full colour, depth write | half, depth write | half, no write | full, no write | ours: half, no write, `u` from the rear |
+|---|---|---|---|---|---|---|
+| A | 40530 | 50790 | 27751 | 39156 | 66094 | 37950 |
+| B | 95244 | 175542 | 111221 | 132295 | 181571 | 120546 |
+
+The first five columns run `u` from the front. Bolt B stays 1.3x the original, and why is not established: the frames are
+matched in race clock by eye and attribute 3 is unread. The two lengths follow
+one law, the launch speed (`0.75 x (craft km/h + 500)`) over one update at
+60 Hz. The original's 6.27 to 6.99 is a craft between 2 and 59 km/h at each
+shot, and the posed craft in our frames is at rest.
+
 ## What the engine draws from this
 
 `oag_hd::race::CANNON_LOOK` carries the reading above. The draw side is
 `oag_raceplay` (`weapons/visuals/cannon.rs`), with the locators from
-`oag_livery::cannon_flash`. Two things are **chosen, not measured**:
+`oag_livery::cannon_flash`. The quads carry `quad_rgb_scale` 0.5. The muzzle flash **model**
+still reads brighter than the original's (same hull and pose, 2026-12-25); its material is not
+compared. Two things are **chosen, not measured**:
 
 - **Which side flashes.** The engine's round is spawned by
   `oag_weapons::projectile::cannon::launch` a quarter-hull left or right of

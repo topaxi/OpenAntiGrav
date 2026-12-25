@@ -43,20 +43,27 @@ line; no number moved.
 ## `screen = "loading"`
 
 Places the **primitives** a loading screen is made of, drawn in array order (the first is furthest back).
-`grid` is required. The renderer is given the layout's own grid, so a draw's coordinates are the file's,
+`grid` is required. A layout may also set `race_only` (drawn over a race load only, not the boot's or
+a prefetch's wait), `ground` (the role the frame is cleared to, `ground` when absent) and
+`fade_out` (`false` ends the screen with the load, with no fade), and `keep_shape` (on a window of
+another shape only the ground grows; the elements keep their places on the grid). The renderer is given the layout's own grid, so a draw's coordinates are the file's,
 and the player's Safe Area scales the whole grid about its centre (the original does the same: the pair's
 frame is every number under `x' = 960 + (x - 960) * 0.96` at the save's 96 %).
 
 | `draw` | Needs | Draws |
 | --- | --- | --- |
-| `image` | `asset`, `at`, `size`; `uv` `[u0, v0, u1, v1]` in fractions, `colour` | one textured quad. A texture drawn more than 1.5 times its size on an axis is sampled half a texel in on that axis (the original clamps at the texture's own edge; this sheet has neighbours) |
+| `image` | `asset`, `at`; `size` (without one, a title's own picture is drawn at its own), `uv` `[u0, v0, u1, v1]` in fractions, `colour` | one textured quad. A texture drawn more than 1.5 times its size on an axis is sampled half a texel in on that axis (the original clamps at the texture's own edge; this sheet has neighbours) |
 | `text` | `at`, one of `source` and `text`; `font`, `scale`, `colour`, `align`, `wrap`, `pitch` | a run. `font` is a front-end role (`Default` = the primary face, `Title`); `scale` 1.0 is the face at its own pixels. With `wrap` and `pitch` it is a paragraph; with `wrap` alone it is elided from the left to that width |
 | `label` | `at`, `asset`, `size`, `gap`, one of `string_id` and `text`; `font`, `scale`, `colour` | a bullet of `size` at `at` and the text `gap` to its right |
 | `corners` | `rect` `[x0, y0, x1, y1]`, `asset`, `size`, `back`; `colour` | four brackets. The art is an `L`; a bracket on the right edge is drawn mirrored across and one on the top edge mirrored down, and a bracket on the right or bottom edge is pulled `back` from its edge (RPCS3 frame; `LoadingScreen_DrawCorner`) |
 | `dots` | `asset`, `at`, `columns`, `rows`, `tile`; `fill = "progress"`, `colour`, `unlit` | a grid of tiles, the left `floor(fraction * columns)` columns in `colour` and the rest in `unlit` |
 | `clip` | `source = "mode-icon"`, `at`, `size` | the mode's video clip, once it has a picture; not while the screen fades |
 | `fill` | `at`, `size`; `colour` | a solid rectangle |
+| `bars` | `at` (the top bar's left edge), `size` `[longest, 0]`, `heights`, `gap`, `after`; `colour` | activity bars: each, one step in eight, picks a new length below the longest and closes 30 % of the way to it, 30 times a second, from frame `after` (`docs/ghidra/functions/psp-pure-eu/loading-screen.md`) |
 | `meter` | `at`, `size` `[outer, inner]`, `tile`, `gap`; `fill = "progress"`, `colour` | Wipeout 2048's row of seven breathing triangles (`oag_ui::loading_meter`): `at` is the right-most centre, `tile` the pitch to the next one leftwards, `size` the outer and inner circumradius, `gap` how much lower an odd one sits. Hollow at the start, filling from the left with the exact fraction of the bar's law |
+
+**`fade = [from, to]`** (optional, any element) takes it from unseen to opaque between those frames,
+60 a second.
 
 **`edge = "top" | "bottom"`** (optional, any element) holds the element to that edge of a surface
 taller than `grid`: it moves by the rows the surface shows beyond the grid, after the Safe Area, so
@@ -66,11 +73,13 @@ the top and the lower rule and wait lines at the bottom, 2048's the box and capt
 the meter at the bottom: chosen, not measured ([taller-windows.md](../ui/taller-windows.md)).
 
 **Roles, not paths.** `asset` is a role the title's art table names (`rule`, `corner`, `dot`, `square`,
-`title-arrow`, `subtitle-arrow`), `@feature`, the feature's picture, `@mode-icon`, the still of the race's mode
+`title-arrow`, `subtitle-arrow`), a picture of the title's `Loading::pictures` (Pure: `frame`, `league`,
+`word`), `@feature`, the feature's picture, `@mode-icon`, the still of the race's mode
 (Omega), or `@demo-still`, the picture of the attract demo's race load (2048; only that load resolves it, so the
 element draws on no other). `@feature` and `@demo-still` draw in their own colours, the rest in `colour`. `colour` is `ink`, `accent`,
 `trough` or `ground`, the four `FEGlobals` the original's constructor reads
-(`HD_Grey`, `HD_Blue`, `HD_LightGrey`, `HD_BG`). `source` is what the screen supplies this frame:
+(`HD_Grey`, `HD_Blue`, `HD_LightGrey`, `HD_BG`). `@Name` is the source's `FEGlobals` colour `Name`;
+one the front end does not declare draws nothing. `source` is what the screen supplies this frame:
 `caption`, `caption-word` (the caption alone, without the circuit), `feature.title`, `feature.heading`,
 `feature.text`, `counts`, `percentage`, `current`, `step` (the last four only while something is counted),
 `load-percent` (`(int)(shown / columns * 100)` of a stage-driven bar, 100 once the load is over), `mode-icon`.
@@ -151,7 +160,7 @@ pairs: HD/Fury and Omega".
 
 ## Cross-title check (CLAUDE.md: 2048 and Omega)
 
-**HD and Omega carry a loading layout.** 2048, Pure name no `Loading` at all, and Pulse's names no layout (`oag_title::Loading::layout` is `None`), so their screens are still the code's. The HD law is **checked, not applicable yet**:
+**HD, Omega, 2048 and Pure carry a loading layout.** Pulse's names none (`oag_title::Loading::layout` is `None`), so its screen is still the code's. The HD law is **checked, not applicable yet**:
 Omega's front end is HD's, but no Omega loading frame exists and shadPS4 race shots are untrusted
 (`docs/formats/omega-status.md`); 2048's loading screen is unbuilt ([2048-loading.md](2048-loading.md): its race load is a different kind from HD's feature screen). The split-HUD half is unchanged on all
 four titles (`SplitHud_*.toml` each carry `screen = "split-hud"`).

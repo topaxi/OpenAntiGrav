@@ -318,6 +318,9 @@ This is **not fixed here**, by decision (this project presents the PS2 widescree
 PSP-shape fit; never a 640/448 fit or an anamorphic mode): the number is the cost of that decision on a pixel
 comparison, `edge_ncc` `0.11` against `0.59`, and the compare page's PS2 scores carry it.
 
+Since 2026-12-25 the compare page shows the original's race pictures widened by 15/14 to take this out of the comparison
+([compare-page.md](../../../tools/compare-page.md#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)); the game and our renders are unchanged.
+
 Other differences seen in the pair, none chased: the original's track surfaces carry more neon edge and shadow
 contrast; its HUD draws `pos 8/8` and a second line (`(UT EDIT)`, a known artifact), ours draws neither; the engine
 flare's spike at rest (the known open lead). The original's grab is of the VM running a moment after the load

@@ -73,6 +73,30 @@ const FAMILIES: &[Family] = &[
         fourth: None,
     },
     Family {
+        file: "01_normal_diffuse_specularonalpha",
+        colour: "Texture1",
+        normal: "Texture2",
+        exponent: None,
+        tint: None,
+        fourth: None,
+    },
+    Family {
+        file: "dc_diffusenormalspecular",
+        colour: "Diffuse_SpecularInAlpha",
+        normal: "NormalTexture",
+        exponent: Some("Constant1"),
+        tint: None,
+        fourth: None,
+    },
+    Family {
+        file: "diffuse_normal_specularnew",
+        colour: "diff_SpcFromAlpha",
+        normal: "norm",
+        exponent: None,
+        tint: None,
+        fourth: None,
+    },
+    Family {
         file: "track_surface",
         colour: "DiffuseTexture",
         normal: "NormalTexture",
@@ -295,6 +319,19 @@ mod tests {
             &[],
         );
         assert_eq!(colour(&wall), Some("Texture1.gxt"));
+    }
+
+    #[test]
+    fn chenghous_road_takes_the_law_with_the_literal_exponent() {
+        let road = material(
+            "diffuse_normal_specularNEW",
+            &["diff_SpcFromAlpha", "lightmap", "norm"],
+            &[],
+        );
+        assert_eq!(normal_sampler(&road), Some(name_hash("norm")));
+        assert_eq!(colour(&road), Some("diff_SpcFromAlpha.gxt"));
+        let (exponent, _, fourth) = reading(&road).unwrap();
+        assert_eq!((exponent, fourth), (32.0, None));
     }
 
     #[test]

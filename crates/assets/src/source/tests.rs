@@ -235,6 +235,7 @@ const TITLE: &Title = &Title {
         multiplayer: None,
         updated_rows: None,
         added_rows: &[],
+        screen_tiles: &[],
         attached: oag_title::Attached::Inline,
         origin: oag_title::Origin::Chosen,
     },

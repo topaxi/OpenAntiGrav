@@ -28,6 +28,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
     // Pulse, whose disc has `FE_EXTRAS` (`docs/architecture/menus.md`, "The vanilla top level
     // is each title's own").
     added_rows: &["extras"],
+    screen_tiles: &[],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };

@@ -1368,6 +1368,10 @@ race box offers 2048's ten circuits and five teams at their default craft
 slot, and REMIX degrades to an ordinary race when 2048 is the only title on
 the search path. A mod turned off is no tile.
 
+MODS is reached from the disc's `2048extras` screen instead: a tile after the disc's own
+(`oag_title::ScreenTile`), and BACK off the page returns to that screen
+([2048-frontend.md](../formats/2048-frontend.md), "A MODS tile on `2048extras`").
+
 ## A mouse and a finger
 
 **Ours, on every title, and nothing on any disc is being reproduced.** The

@@ -41,6 +41,7 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     layout: None,
     game_tips: None,
     demo_still: None,
+    pictures: &[],
 };
 
 /// The tip's layout, from `Loading_DrawText` (`0x0890a4ec`), `Loading_Show` (`0x0890aed8`) and

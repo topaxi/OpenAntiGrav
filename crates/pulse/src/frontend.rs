@@ -264,6 +264,8 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
         color: 0xFFFF_FFFF,
     }),
     glow: Some(MENU_GLOW),
+    detail_in_title_ink: false,
+    off_row_percent: (50, 75),
 };
 
 /// What `Main Menu`'s texts stamp into the glow mask, read out of EDRAM on the PSP
@@ -381,6 +383,8 @@ pub const PS2_MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // Measured on the PS2 (`docs/ui/campaign-screens.md`, "The front end's only alpha writer on the
     // PS2 is the Selector's sprite"): no text stamps the glow mask, so no row, help line or title does.
     glow: None,
+    detail_in_title_ink: false,
+    off_row_percent: (50, 75),
 };
 
 #[cfg(test)]

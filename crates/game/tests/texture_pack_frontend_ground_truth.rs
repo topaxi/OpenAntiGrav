@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use oag_game::boot;
 use oag_game::campaign::pure_art::{Fills, Key, Player};
+use oag_game::loading::Assets;
 use oag_raceplay::texture_pack::Finder;
 use oag_texture::replacer::{Files, Replacements};
 
@@ -421,6 +422,38 @@ fn pures_class_graph_draws_a_packs_pictures_at_the_discs_place_and_size() {
         disc.len(),
         "a picture still samples the disc's: {disc:?} against {pack:?}"
     );
+}
+
+/// Pure's race load draws the pack's pictures: the sheet asks for them, and a replaced one
+/// takes more texels than the disc's size says.
+#[test]
+#[ignore = "needs pure-psp-eu.chd and the Pure pack"]
+fn pures_loading_screen_draws_a_packs_pictures() {
+    let Some(dir) = pack_dir("WipEout-Pure-HD-Texture-Pack") else {
+        return;
+    };
+    // The boot's shell switches the pack on for the session.
+    if shell("data/images/pure-psp-eu.chd", Some(&dir)).is_none() {
+        return;
+    }
+    let image = oag_testdata::image("data/images/pure-psp-eu.chd").expect("the shell opened it");
+    let assets = Assets::load(
+        &image.display().to_string(),
+        &Default::default(),
+        None,
+        None,
+    );
+    let art = assets.art.as_ref().expect("Pure's pictures reach a sheet");
+    assert_eq!(art.pictures.len(), 3, "{:?}", assets.notes);
+    for picture in &art.pictures {
+        assert!(
+            picture.rect[2] > picture.size[0] && picture.rect[3] > picture.size[1],
+            "{} still samples the disc's: {:?} for {:?}",
+            picture.asset,
+            picture.rect,
+            picture.size
+        );
+    }
 }
 
 /// The checked-out packs are known by the title their `[games]` serials name, and the Pure

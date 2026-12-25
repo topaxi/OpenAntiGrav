@@ -40,6 +40,13 @@ pub const FIRST_SAMPLER: &str = "DiffuseMap";
 /// The sampler shown where the weight is 1.
 pub const SECOND_SAMPLER: &str = "DiffuseMap01";
 
+/// `(file, sampler at weight 0, sampler at weight 1)`. Sebenco Climb's snow file compiles the
+/// same fragment programs (`docs/rendering/shader-census.md`, "One program under two file names").
+const FILES: [(&str, &str, &str); 2] = [
+    (FAMILY, FIRST_SAMPLER, SECOND_SAMPLER),
+    ("fc07_snowblendvertcolour", "snow", "rock"),
+];
+
 /// Which lane of `VertexColour1` is the weight: its red.
 pub const WEIGHT_LANE: usize = 0;
 
@@ -55,14 +62,13 @@ pub struct VertexBlend<'m> {
 /// The instance's two pictures, when it is a family member that binds both.
 #[must_use]
 pub fn of(material: &Material) -> Option<VertexBlend<'_>> {
-    if lighting_only::family(material) != FAMILY {
-        return None;
-    }
+    let family = lighting_only::family(material);
+    let &(_, first, second) = FILES.iter().find(|(file, ..)| *file == family)?;
     let first = material
-        .sampler(name_hash(FIRST_SAMPLER))
+        .sampler(name_hash(first))
         .filter(|p| !p.is_empty())?;
     let second = material
-        .sampler(name_hash(SECOND_SAMPLER))
+        .sampler(name_hash(second))
         .filter(|p| !p.is_empty())?;
     Some(VertexBlend { first, second })
 }

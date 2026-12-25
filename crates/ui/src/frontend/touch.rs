@@ -208,6 +208,9 @@ pub struct ExtraTile {
     pub replaces: Option<&'static str>,
     /// Our own drawing in place of the replaced tile's glyph.
     pub icon: Option<oag_title::main_menu::TileIcon>,
+    /// The disc screen whose row of tiles this one follows
+    /// (`oag_title::ScreenTile`); `None` is `GameModeChoice`.
+    pub screen: Option<&'static str>,
 }
 
 /// The sizes an [`ExtraTile::icon`] is rasterised at, as pixels per layout unit:
@@ -402,7 +405,10 @@ impl Frontend {
     /// At most [`EXTRA_TILES`]`.len()` rows that replace no tile are placed;
     /// the rest are dropped with a note rather than drawn on top of each other.
     pub fn set_extra_tiles(&mut self, tiles: Vec<ExtraTile>) {
-        let column = tiles.iter().filter(|tile| tile.replaces.is_none()).count();
+        let column = tiles
+            .iter()
+            .filter(|tile| tile.screen.is_none() && tile.replaces.is_none())
+            .count();
         if column > EXTRA_TILES.len() {
             self.notes.push(format!(
                 "{column} extra tiles offered for the column, {} placed: only that many \
@@ -411,6 +417,43 @@ impl Frontend {
             ));
         }
         self.touch.extra = tiles;
+    }
+
+    /// Puts each of `ours` after the last labelled tile of the screen, at the pitch of the
+    /// last two, and before the unlabelled tick the pad leaves by. One that would leave the
+    /// screen, or a row of fewer than two tiles to read a pitch from, is not drawn.
+    fn follow_the_row<'a>(&self, tiles: &mut Vec<Tile>, ours: impl Iterator<Item = &'a ExtraTile>) {
+        for extra in ours {
+            let row: Vec<usize> = (0..tiles.len())
+                .filter(|&at| tiles[at].label.is_some())
+                .collect();
+            let [.., before, last] = row[..] else {
+                continue;
+            };
+            let [x, y, width, height] = tiles[last].rect;
+            let next = x + (x - tiles[before].rect[0]);
+            if next <= x || next + width > self.space().size.0 {
+                continue;
+            }
+            tiles.insert(
+                last + 1,
+                Tile {
+                    rect: [next, y, width, height],
+                    src: None,
+                    icon: extra.icon.map(|icon| icon.key),
+                    label: Some(extra.label.clone()),
+                    wrap: tiles[last].wrap,
+                    label_inside: false,
+                    color: [1.0; 4],
+                    bare: None,
+                    mirrored: false,
+                    action: Action::Launch(extra.launch.clone()),
+                    name: extra.label.clone(),
+                    disabled: false,
+                    column: false,
+                },
+            );
+        }
     }
 
     /// Window pixels per layout unit, for the raster of an icon of our own.
@@ -424,11 +467,15 @@ impl Frontend {
         let Some(screen) = self.screens.by_name(name) else {
             return Vec::new();
         };
-        let extra: &[ExtraTile] = if name == w2048::GAME_MODE_CHOICE {
-            &self.touch.extra
-        } else {
-            &[]
-        };
+        let extra: Vec<&ExtraTile> = self
+            .touch
+            .extra
+            .iter()
+            .filter(|tile| {
+                tile.screen
+                    .map_or(name == w2048::GAME_MODE_CHOICE, |screen| name == screen)
+            })
+            .collect();
         let mut placed = vec![false; extra.len()];
         let shell = shell_of(name).and_then(|shell| self.screens.by_name(shell));
         let mut tiles: Vec<Tile> = screen
@@ -454,10 +501,14 @@ impl Frontend {
                 })
             })
             .collect();
+        self.follow_the_row(
+            &mut tiles,
+            extra.iter().filter(|tile| tile.screen.is_some()).copied(),
+        );
         let column = extra
             .iter()
             .zip(&placed)
-            .filter_map(|(extra, placed)| (!placed).then_some(extra));
+            .filter_map(|(extra, placed)| (!placed && extra.screen.is_none()).then_some(*extra));
         for (extra, rect) in column.zip(EXTRA_TILES) {
             tiles.push(Tile {
                 rect,
@@ -746,6 +797,11 @@ impl Frontend {
             }
             Action::Redirect(target) => self.redirect_touch(current, &label, &target),
             Action::Launch(launch) => {
+                // A page opened off a screen other than the mode grid comes back to it.
+                if current != w2048::GAME_MODE_CHOICE {
+                    self.touch.page_return =
+                        Some((current.to_string(), self.touch.history.clone()));
+                }
                 self.notes.push(format!(
                     "{current}: {label} tapped, firing {} for {launch:?}",
                     w2048::LAUNCH_2048

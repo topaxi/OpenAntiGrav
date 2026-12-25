@@ -651,6 +651,34 @@ def check_pure_presented_lag(root):
         assert ce.pure_lag_flags(other, ["--ticks", "9"], go) == ["--ticks", "9"], other
 
 
+def check_ps2_widened(root):
+    """A stored PS2 race pair rebuilt from its grab: `theirs.png` at the output size, the note once, and the manifest
+    takes the pair's metrics and the sentence without losing its own note."""
+    import tomllib
+    spec = importlib.util.spec_from_file_location("pcsx2_pairs_widen", Path(__file__).with_name("pcsx2-pairs-widen.py"))
+    widen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(widen)
+    ce.selftest_ps2_race_picture()
+    pair = root / "a"
+    pair.mkdir()
+    subprocess.run(["magick", "-size", "1820x1024", "plasma:", str(pair / "theirs-gs.png")], check=True)
+    subprocess.run(["magick", "-size", "1280x720", "plasma:", str(pair / "ours.png")], check=True)
+    (pair / "pair.json").write_text(json.dumps({
+        "profile": "pulse-ps2", "output": [1280, 720], "meta": {"note": "Kept."},
+        "original": {"camera": {"aspect": ce.PS2_WIDE_PROJECTION}}, "ours": {}}))
+    widen.rebuild(pair)
+    widen.rebuild(pair)
+    assert ce.image_size(pair / "theirs.png") == [1280, 720]
+    rec = json.loads((pair / "pair.json").read_text())
+    assert rec["meta"]["note"].count(ce.PS2_WIDENED_NOTE) == 1
+    (root / "m.toml").write_text('[page]\ntitle = "t"\n\n[[entry]]\noriginal = "a/theirs.png"\nnote = "Curated."\nrmse = "9"\n')
+    widen.patch_manifest(root / "m.toml")
+    widen.patch_manifest(root / "m.toml")
+    entry = tomllib.loads((root / "m.toml").read_text())["entry"][0]
+    assert entry["note"] == ce.PS2_WIDENED_NOTE + " Curated.", entry["note"]
+    assert entry["rmse"] == "%.3f" % rec["overlap"]["rmse"], entry["rmse"]
+
+
 def main():
     import tomllib
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
@@ -691,6 +719,8 @@ def main():
         check_safe_area(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_ps2_world_clock(Path(t))
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
+        check_ps2_widened(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_loading_bar(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:

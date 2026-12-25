@@ -224,12 +224,16 @@ def backfill_meta(root):
     for pj in root.rglob("pair.json"):
         rec = json.loads(pj.read_text())
         e = entries.get(pj.parent.resolve())
-        if rec.get("meta") or e is None:
+        if (rec.get("meta") or {}).get("id") or e is None:
             continue
         meta = {k: e[k] for k in ("id", "title", "track", "craft", "state") if e.get(k)}
         note = e.get("note", "").split(" Not matched: ")[0].strip()
         if note:
             meta["note"] = note
+        # a meta without an id holds only a note a script added (`compare_env.ps2_widened_note`): keep it first
+        added = (rec.get("meta") or {}).get("note", "")
+        if added and added not in meta.get("note", ""):
+            meta["note"] = " ".join(filter(None, [added, meta.get("note", "")]))
         rec["meta"] = meta
         if rec.get("argv") and "--meta" not in rec["argv"]:
             rec["argv"] += ["--meta", json.dumps(meta)]
