@@ -91,7 +91,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 20: menu";
+const NAME: &str = "OpenAntiGrav test 21: sound";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
