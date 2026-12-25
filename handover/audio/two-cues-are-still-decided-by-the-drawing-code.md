@@ -1,5 +1,5 @@
 ---
-status: ready
+status: ready-to-wire
 titles: [pulse, pure, hd, omega, 2048]
 updated: 2026-12-25
 summary: "Weapon-hit Collision and LeachEnergy are raised by raceplay's view, so a console build is silent on both"
