@@ -41,7 +41,7 @@ pub fn tree(
     strings: &StringTable,
     title: &'static oag_title::Title,
 ) -> Result<Definition, String> {
-    let support = Support::parse(support).map_err(|e| format!("menu support: {e}"))?;
+    let support = parsed(support)?;
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
@@ -51,6 +51,35 @@ pub fn tree(
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
     Ok(definition)
+}
+
+/// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
+/// the port serves, as the desktop opens it over a parked race.
+///
+/// # Errors
+///
+/// A title with no pause screen, or a disc that words no way back to the race.
+pub fn pause_tree(
+    support: &str,
+    strings: &StringTable,
+    title: &'static oag_title::Title,
+    mode: &str,
+) -> Result<Definition, String> {
+    let pause = title.pause_menu.ok_or("the title has no pause screen")?;
+    let mut definition = tree(support, strings, title)?;
+    definition.open_on_pause_screen(pause, mode, strings);
+    definition.adapt_to_host(title, &parsed(support)?);
+    let resumes = definition
+        .page(oag_ui::menu::PAUSE_PAGE)
+        .is_some_and(|page| page.row_with_id("pause_resume").is_some());
+    if !resumes {
+        return Err("the disc's words for the pause rows did not resolve".into());
+    }
+    Ok(definition)
+}
+
+fn parsed(support: &str) -> Result<Support, String> {
+    Support::parse(support).map_err(|e| format!("menu support: {e}"))
 }
 
 /// One entry of `choices.txt`.

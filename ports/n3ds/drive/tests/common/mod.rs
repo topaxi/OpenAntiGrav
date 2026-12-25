@@ -15,9 +15,32 @@ fn full() -> Definition {
     Definition::built_in_for(&StringTable::default(), Some(target)).expect("the tree")
 }
 
-/// Every key of the menu is in `list`, and `list` names no other.
+/// The words of every row of Pulse's pause screens, each saying its own id.
+pub fn pause_words() -> StringTable {
+    let pause = oag_pulse::TITLE.pause_menu.expect("Pulse's pause screen");
+    let words = std::iter::once(pause.heading)
+        .chain(pause.screens.iter().flat_map(|screen| screen.rows).map(|row| row.word));
+    let entries: String = words
+        .map(|word| format!(r#"<Entry ID="{word}" String="{word}"/>"#))
+        .collect();
+    StringTable::from_xml(&format!("<Strings>{entries}</Strings>"))
+}
+
+/// Every key of the menu and of the pause screens is in `list`, and `list` names no other.
 pub fn decides_every_row(list: &str) {
-    let full = full();
+    let mut full = full();
+    let pause = oag_pulse::TITLE.pause_menu.expect("Pulse's pause screen");
+    for screen in pause.screens {
+        let mut paused = self::full();
+        let mode = pause
+            .by_mode
+            .iter()
+            .find(|(_, name)| *name == screen.name)
+            .map_or("single_race", |(mode, _)| mode);
+        paused.open_on_pause_screen(pause, mode, &pause_words());
+        let page = paused.page(oag_ui::menu::PAUSE_PAGE).expect("a pause page").clone();
+        full.pages.push(page);
+    }
     let support = Support::parse(list).expect("the list reads");
     let keys: BTreeSet<String> = full
         .pages

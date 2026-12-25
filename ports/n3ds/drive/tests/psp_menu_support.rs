@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{decides_every_row, rows};
+use common::{decides_every_row, pause_words, rows};
 use oag_ui::language::StringTable;
 
 const PSP: &str = include_str!("../../../psp/race/menu-support.txt");
@@ -33,4 +33,15 @@ fn the_psp_would_show_these_rows() {
             "race: BACK",
         ]
     );
+}
+
+#[test]
+fn the_psp_pause_screen_has_the_rows_it_can_serve() {
+    let tree = n3ds_drive::menu::pause_tree(PSP, &pause_words(), oag_pulse::TITLE, "time_trial")
+        .expect("the tree");
+    let pause: Vec<String> = rows(&tree)
+        .into_iter()
+        .filter_map(|row| row.strip_prefix("pause: ").map(str::to_string))
+        .collect();
+    assert_eq!(pause, ["IG_PAUSE_CONT", "IG_PAUSE_REST", "IG_PAUSE_QUIT"]);
 }

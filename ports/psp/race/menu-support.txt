@@ -3,6 +3,8 @@
 no-selection-screens
 
 serves action:launch_race
+serves action:quit_race
+serves action:restart_race
 serves page:race
 serves setting:ai.difficulty
 serves setting:ai.driver
