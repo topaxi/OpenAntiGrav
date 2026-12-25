@@ -23,6 +23,17 @@ impl Session {
         self.net.as_ref().and_then(|_| Early::read(reason, hosted))
     }
 
+    /// [`Self::race_ended_early`] for a race still waiting to start.
+    pub(crate) fn race_ended_before_start(&self, reason: &str) -> Option<Early> {
+        let players = self
+            .online
+            .as_ref()
+            .is_none_or(|online| online.player_hosted_race);
+        self.net
+            .as_ref()
+            .and_then(|_| Early::read_before_start(reason, players))
+    }
+
     /// Says it once the menus are up: in the room the player is back in, else over the menus.
     pub(crate) fn say_race_ended(&mut self, early: Option<Early>) {
         let Some((id, english)) = early.map(words) else {

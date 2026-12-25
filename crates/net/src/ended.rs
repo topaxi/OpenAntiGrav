@@ -82,9 +82,31 @@ impl Early {
     }
 }
 
+impl Early {
+    /// [`Self::read`] for a race that has not started. `players` is a race another player's
+    /// machine runs, which is then the only peer a joiner waits on: a link lost there, timed out
+    /// or closed, is that host gone.
+    #[must_use]
+    pub fn read_before_start(reason: &str, players: bool) -> Option<Self> {
+        match Self::read(reason, players) {
+            Some(Self::Ended) if players && host_gone(reason) => Some(Self::HostLeft),
+            early => early,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_lost_before_the_start_is_the_host_gone() {
+        let dead = format!("{LINK_CLOSED}: connection error: timed out");
+        assert_eq!(Early::read(&dead, true), Some(Early::Ended));
+        assert_eq!(Early::read_before_start(&dead, true), Some(Early::HostLeft));
+        assert_eq!(Early::read_before_start(&dead, false), Some(Early::Ended));
+        assert_eq!(Early::read_before_start(IDLE, true), Some(Early::Ended));
+    }
 
     #[test]
     fn a_reason_is_read_as_what_the_player_is_told() {
