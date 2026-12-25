@@ -173,6 +173,13 @@ pub enum Surface {
     HexLights { tint: [f32; 3], speed: f32 },
     /// The second: the glow's `tint`.
     HexGlow { tint: [f32; 3] },
+    /// HD's `clouds` plate (`rcs::layered_ground`): the picture scrolling `rate` a second along
+    /// `u`, its alpha the mask on the second coordinate set, its specular colour `specular`
+    /// times the picture.
+    CloudPlate { specular: [f32; 3], rate: f32 },
+    /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
+    /// coordinate, plus `tint`.
+    GrassGround { tint: [f32; 3], scale: f32 },
     /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
     /// moving `first` a second, the third binding `second`. `sum` adds the two
     /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha

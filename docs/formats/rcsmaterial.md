@@ -655,8 +655,9 @@ the opaque sheet described above; a sanity sweep of Wipeout Pulse and three
 further HD circuits (Vineta K, Sol 2, Talon's Junction) at one tick each
 showed no corruption from the change.
 
-**The alpha did not come from a second UV set - it is sampled at the first
-texture's own coordinate instead**, which `mesh.wgsl` states plainly as an
+**Superseded on 2026-12-25** ("What shows through the glass floors"): the mask
+is read on a second coordinate set. The 2026-08-20 wiring sampled it at the first
+texture's own coordinate instead, which `mesh.wgsl` states plainly as an
 approximation, not a reading: the cloud plate's own program builds both
 units' coordinates from the same interpolator and a chunk in this role
 declares no second coordinate set to use instead, but a material that tiles
@@ -5537,10 +5538,6 @@ already 1 to 4 levels brighter than the original and gain up to 1 more. So this 
 its opposite; the reading rests on the instructions. Its large error is the open item below, seen bigger: under the
 glass the original shows green ground and ours shows white-grey.
 
-**Open, seen on floor A and not this term:** a white blob on the left lane under the glass that the original lacks.
-It is there before this change and stays with slot 417 skipped (`OAG_SKIP_SLOT=417`), so it is geometry under the
-floor. Not identified.
-
 **Not done:** a Zone race draws the Zone glass program instead, whose own reflection is read above and still not
 drawn (`det-zone-glass-reflection`). Frame cost: one more texture sample per glass fragment; not measured (the
 machine was loaded).
@@ -5554,3 +5551,65 @@ machine was loaded).
 - **Omega: checked, differs.** `Etched_Glass*.rcsmaterial` (Modesto Heights, Tech de Ra, The Amphiseum) carry the
   ramp, `c` and the weight, but declare `cubeReflectionTex` with `reflectiveBlurCoeffs` and no
   `paraboloidReflectionTex`: a blurred cube map, not this map. Its programs were not decoded.
+
+## What shows through the glass floors (2026-12-25, `talons-glass`)
+
+Under two HD glass floors ours drew white where the original draws the scenery: two causes, both a
+two-picture material read by the generic path. Found with `OAG_SKIP_SLOT` on RPCS3 pairs at two
+teleport poses, programs read with `scripts/ps3-microcode.py fp-file`.
+
+### `clouds` (Talon's Junction, slots 398 and 437), confidence 90
+
+```text
+light = v + ambient + sat(N.sun) sunColour
+spec  = sat(8 N.L) sat(N.H)^32 sunColour
+rgb   = fog(C(uv1 + (t r, 0)) (light + spec k)) / 2
+a     = M(uv2).r
+```
+
+`C` is `clouds_new.gtf` (`0xfd669142`, unit 1), `M` is `cloud mask.gtf` (`0x515e298e`, unit 0), `k`
+is `0x05fec07d` (0.654, 0.774, 0.8 on slot 398; 0.619, 1, 1 on 437), `r` is `0x549310b8` (0.08).
+`uv2` is the second half of attribute `0x1aefe524`, 0..1 across a plate, where `uv1` tiles. Ours
+read the mask at `uv1`, did not scroll, left the specular white and unweighted, and added the
+mask on top of the lit picture. The mask is decoded from sRGB, as the colour taps are: **inferred,
+confidence 75**, from the gamma nibble on the glass floor's draws and the pictures, not read off
+this draw. The scroll's phase was not matched to the original.
+
+### `wes_grassvariant` (The Amphiseum, slot 96), confidence 90
+
+```text
+rgb = fog(G(uv) (S(uv s) + c) light) / 2      plus sun specular
+```
+
+`G` is `pb_grass_01d.gtf` (`0x515e298e`, unit 0), `S` is `smoke.gtf` (`0x6bc21771`), `s` is
+`0xe3cddfe2` (0.11), `c` is `0xc53c27ce` (0.554, 0.336, 0.218). Ours drew the smoke map as the
+surface. Its specular stays the generic path's.
+
+### Measured
+
+`mesh::rcs::layered_ground`, glow program codes 52 (cloud) and 38 (grass). The Amphiseum box
+`(850,900)-(1050,1060)`: original `(61,64,38)`, before `(127,128,125)`, after `(61,64,38)`.
+Talon's floor A: box `(300,650)-(800,950)` RMSE `0.176` to `0.101`, mean `(164,175,172)` to
+`(166,178,164)` against `(165,180,166)`; whole frame `0.093` to `0.077`.
+
+**Still different on floor A:** the traffic under the plate reads as bright lozenges where the
+original shows faint small cars. That is `animating_traffic`'s specular, and its program is read
+but not wired (below).
+
+### `animating_traffic` (Talon's Junction, slots 399 to 401), read, not wired
+
+Fragment block #3 multiplies the colour picture (`0xfd669142`) by `0x1ead5c60` (1, 0.648, 0.3 per
+slot), weights the specular by `trafficspec_atoc` (`0x576c4bf3`) with exponent `0x05fec07d` (30,
+10, 50), and adds `traffic_emmisive_atoc` (`0x3bdc0403`, which ours does not bind) times
+`0x7611a2d8` (up to 100, 98, 57). The vertex block scrolls `u` by the clock. A throwaway build with
+the specular off matches the original's faint cars.
+
+### Other titles
+
+- **2048: checked, applies to the grass, not wired.** `dlc2.psarc` ships
+  `DLC1/environments/amphiseum/materials/wes_grassvariant.rcsmaterial`; its GXP was not decoded.
+  No `clouds` material ships, and Talon's Junction has `animating_traffic_cheaper`.
+- **Omega: checked, applies, not wired.** It ships `clouds`, `wes_grassvariant` and
+  `animating_traffic` materials for the same circuits; its programs were not decoded.
+
+Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).

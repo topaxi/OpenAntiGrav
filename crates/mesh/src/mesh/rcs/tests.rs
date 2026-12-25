@@ -161,6 +161,8 @@ fn the_report_names_both_kinds_of_absence() {
         pair_signs: 0,
         pair_signs_unread: 0,
         cap_scroll_bound: 0,
+        layered_ground_bound: 0,
+        layered_ground_unread: 0,
         cap_scroll_unread: 0,
         crowd_bustle_bound: 0,
         crowd_bustle_unread: 0,

@@ -146,3 +146,52 @@ fn modesto_heights_road_carries_its_authored_tangent() {
         "only {with_tangent} vertices carry a tangent: the road's chunks are not read for one"
     );
 }
+
+/// The two-picture surfaces under the glass floors (`docs/formats/rcsmaterial.md`, "What shows
+/// through the glass floors"): Talon's cloud plate keeps its second coordinate set for the mask,
+/// and The Amphiseum's grass has its smoke map bound third.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn the_surfaces_under_the_glass_floors_carry_their_own_law() {
+    use oag_mesh::mesh::material::Surface;
+    let surfaces = |model: &mesh::Model, slot: usize| {
+        let word = model.material_slots[slot];
+        let index = slots::material_index(word) as usize;
+        assert!(index > 0, "slot {slot}: no entry");
+        model.materials[index - 1].surface
+    };
+    let Some(talons) = build(
+        "DATA00.PSARC",
+        "/data/environments/talons_junction/track.vex",
+    ) else {
+        return;
+    };
+    for slot in [398, 437] {
+        assert!(
+            matches!(surfaces(&talons, slot), Surface::CloudPlate { rate, .. } if rate == 0.08),
+            "Talon's slot {slot} is not the cloud plate"
+        );
+        let word = talons.material_slots[slot];
+        let mask: Vec<[f32; 2]> = talons
+            .vertices
+            .iter()
+            .filter(|v| v.slots == word)
+            .map(|v| v.texcoord2)
+            .collect();
+        assert!(
+            mask.iter().any(|uv| *uv != [0.0, 0.0]),
+            "Talon's slot {slot}: the mask's coordinates are not routed"
+        );
+    }
+    let Some(amphiseum) = build("DATA00.PSARC", "/data/environments/amphiseum/track.vex") else {
+        return;
+    };
+    assert!(matches!(
+        surfaces(&amphiseum, 96),
+        Surface::GrassGround { .. }
+    ));
+    assert!(
+        amphiseum.pad_masks.get(96).is_some_and(Option::is_some),
+        "the grass's smoke map is not bound third"
+    );
+}

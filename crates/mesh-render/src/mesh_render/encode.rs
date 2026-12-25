@@ -25,9 +25,10 @@ use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
 use programs::{
     PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BUBBLE_FALL, PROGRAM_BULLET_GAUGE,
-    PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD,
-    PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
-    PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
+    PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON,
+    PROGRAM_CLOUD_PLATE, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY,
+    PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK,
+    PROGRAM_GRASS_GROUND, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
     PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
     PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL,
     PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
@@ -65,6 +66,8 @@ pub enum Program {
     ShieldLightning,
     PictureAlphaEmissive,
     HexLights,
+    CloudPlate,
+    GrassGround,
     TwoScroll,
     BubbleFall,
     UvDistort,
@@ -129,6 +132,8 @@ impl Program {
             Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
             Self::HexLights => PROGRAM_HEX_LIGHTS,
+            Self::CloudPlate => PROGRAM_CLOUD_PLATE,
+            Self::GrassGround => PROGRAM_GRASS_GROUND,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
             Self::BubbleFall => PROGRAM_BUBBLE_FALL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
@@ -513,6 +518,12 @@ fn surface_row(surface: &Surface) -> Emissive {
         ),
         Surface::HexLights { tint, speed } => program(tint, speed, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
         Surface::HexGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
+        Surface::CloudPlate { specular, rate } => {
+            program(specular, rate, 0.0, [PROGRAM_CLOUD_PLATE, 0.0])
+        }
+        Surface::GrassGround { tint, scale } => {
+            program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])
+        }
         Surface::TwoScroll { first, second, sum } => program(
             [first[0], first[1], second[0]],
             second[1],

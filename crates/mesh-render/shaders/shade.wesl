@@ -972,6 +972,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let plasma_ring = weapon_program == 32768u;
     let plasma_halo = weapon_program == 65536u;
     let plasma_sphere = weapon_program == 69632u;
+    // **HD's cloud plate** (mode 52) and **grass** (mode 38), `mesh::rcs::layered_ground`. The
+    // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
+    let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
+    let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
+    let base_uv = first_uv + select(vec2<f32>(0.0), vec2<f32>(row_tint.w * scene.time.x, 0.0), cloud_plate);
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -991,7 +996,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // reads the interpolated tangent, which is not constant across a primitive, so a fetch
         // that only the other side of it runs would have derivatives in non-uniform flow. A
         // panel pixel pays the extra fetch; every other pixel runs the one it always ran.
-        first = material_sample(MATERIAL_ALBEDO, first_uv);
+        first = material_sample(MATERIAL_ALBEDO, base_uv);
         if panel {
             first = material_sample_grad(MATERIAL_ALBEDO, panel_uv, uv_grad[0], uv_grad[1]);
         }
@@ -1007,7 +1012,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if second_read != 0.0 {
         second = material_sample(
             MATERIAL_LIGHTMAP,
-            select(in.texcoord, vec2<f32>(overlay_facing), overlay_hull),
+            select(
+                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate),
+                vec2<f32>(overlay_facing),
+                overlay_hull,
+            ),
         );
     }
     var picture = select(first, second, (in.slots & 2u) != 0u);
@@ -1306,6 +1315,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // the colour sum, halved by the program's closing `/2` (`scene.light.output_scale`), is put
     // back in the domain `picture` is decoded from below.
     var coverage = select(first, second, (in.slots & 4u) != 0u);
+    // The plate's mask is decoded, as its colour taps are. The grass is opaque, and its picture
+    // is `G (S + tint)`.
+    if cloud_plate {
+        coverage = vec4<f32>(decode(coverage.rgb), coverage.a);
+    }
+    if grass {
+        let smoke = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w);
+        picture = vec4<f32>(encode(decode(first.rgb) * (decode(smoke.rgb) + row_tint.rgb)), picture.a);
+        coverage = vec4<f32>(1.0);
+    }
     if twin_entry != 0u && program_in(row_scale.z, 7u, 7u) {
         let holo = row_tint;
         let advert = material_sample(MATERIAL_LIGHTMAP, vec2<f32>(in.texcoord.x + holo.x * scene.time.x, in.texcoord.y));
@@ -1865,6 +1884,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var albedo_linear = decode(texel.rgb);
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
+        // **The cloud plate's specular** is coloured by the material's own colour times its
+        // picture, with no gloss mask.
+        if cloud_plate {
+            specular_mask = 1.0;
+            specular_tint = albedo_linear * row_tint.rgb;
+        }
         // **Sebenco's snow-capped rock**: the snow shaded toward `pale` by `N.V` (the bumped
         // normal), the rock mixed in by the mask, and the exponent and the alpha-weighted
         // specular colour each mixed the same way - the program's `@0x29`..`@0x43`. `pale` is
