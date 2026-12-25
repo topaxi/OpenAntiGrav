@@ -62,6 +62,9 @@ struct Craft {
     worst_dwell: u64,
     worst_dwell_index: u32,
     causes: Vec<(&'static str, u32)>,
+    lap: u32,
+    /// The shield at each lap's end.
+    lap_shields: Vec<f32>,
     still_racing: bool,
 }
 
@@ -218,6 +221,8 @@ fn fly(job: &Job, events: bool) -> Flown {
             worst_dwell: 0,
             worst_dwell_index: 0,
             causes: Vec::new(),
+            lap: 0,
+            lap_shields: Vec::new(),
             still_racing: true,
         })
         .collect();
@@ -242,6 +247,12 @@ fn fly(job: &Job, events: bool) -> Flown {
             let live = ship.physics.craft_state == oag_physics::CraftState::Racing
                 && !ship.standing.finished();
             racing |= live;
+            if ship.standing.lap != craft.lap {
+                if craft.lap > 0 {
+                    craft.lap_shields.push(ship.physics.shield);
+                }
+                craft.lap = ship.standing.lap;
+            }
             if respawns != craft.respawns {
                 craft.respawns = respawns;
                 let cause = sim
@@ -303,13 +314,15 @@ fn fly(job: &Job, events: bool) -> Flown {
             "destroyed".to_string()
         };
         out.push(format!(
-            "CRAFT\t{head}\ts{slot}\t{}\t{}\t{}\t{}\t{}\t{end}\t{:?}",
+            "CRAFT\t{head}\ts{slot}\t{}\t{}\t{}\t{}\t{}\t{end}\t{:?}\tper-lap shield {:.0?}\tend-of-run shield {:.0}",
             craft.respawns,
             craft.worst_run,
             craft.worst_run_index,
             craft.worst_dwell,
             craft.worst_dwell_index,
             craft.causes,
+            craft.lap_shields,
+            ship.physics.shield,
         ));
     }
     Flown {
