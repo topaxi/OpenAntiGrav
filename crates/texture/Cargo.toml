@@ -19,6 +19,8 @@ png.workspace = true
 # A `.zim` picture's zlib and zstd compression (`zim`).
 flate2.workspace = true
 ruzstd.workspace = true
+# A refused picture of a mod's texture file is said in the log.
+log.workspace = true
 
 # Ground-truth tests read real textures out of a disc image. Tests only: the
 # decoders themselves know nothing about discs. See `crates/tables/Cargo.toml`

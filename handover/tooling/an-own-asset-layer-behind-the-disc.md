@@ -13,6 +13,13 @@ Both layers exist: [asset-layers.md](../../docs/architecture/asset-layers.md), A
 
 ## Open
 
+- **What a texture file does not reach yet**
+  ([ADR-0135](../../docs/architecture/adr/0135-a-texture-file-names-pictures-as-the-disc-does.md),
+  `docs/tools/mods.md`, "A texture file"): effect pictures, particle sprites, the canvas
+  atlases, Omega's self-reversed `.gnf`, Pure's menu fonts. The listing offers a menu picture by
+  its folder (`fe`, `hud`, `loading`, `books`), so one kept elsewhere is missing from it. Disc pictures past
+  4096 a side (Omega's 8192 hulls) take a smaller PNG only. Web and Android sheet limits with a
+  large texture mod are untried. The Omega listing has no disc test (5 minutes a run).
 - **Records and ghosts of a modded race (maintainer's call).** Replay and ghost headers list the
   active mods (`docs/formats/replay-file.md`, "Active mods"); `records.toml` does not, and a ghost
   set with a data mod on replaces the vanilla one. Options: (a) tag only, add the list to the

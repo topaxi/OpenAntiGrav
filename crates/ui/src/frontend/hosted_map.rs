@@ -51,6 +51,12 @@ impl Frontend {
         frontend
     }
 
+    /// Takes the rectangles of the sheet the host now draws with: a sheet read again, as after a
+    /// mod is switched, packs a replaced picture of another size elsewhere.
+    pub fn use_sheet(&mut self, placements: Vec<(String, Placed)>) {
+        self.placements = placements;
+    }
+
     /// Puts a front end that finished by launching an event back on the map it launched
     /// from, as it stood: the same screen, tier map and cursor. The launch request is
     /// dropped, and so are the option screens' choices, which were taken when it launched

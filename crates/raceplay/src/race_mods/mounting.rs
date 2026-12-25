@@ -514,3 +514,29 @@ pub fn race_layering<'a>(
     )
     .map(|mount| mount.layering)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mod of pictures alone is never one a room lists, a ghost is kept apart by or a race's
+    /// rules read (ADR-0135).
+    #[test]
+    fn a_texture_file_changes_no_race() {
+        let dir = oag_testdata::scratch::dir("mounting-texture-file");
+        std::fs::write(
+            dir.join("oag-mod.toml"),
+            "[toml-schema]\nlocation = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\"\nversion = \"1.0.0\"\n\
+             [mod]\nid = \"test.pictures\"\nname = \"Pictures\"\nversion = \"1.0.0\"\nauthors = [\"test\"]\nlicense = \"MIT\"\ndescription = \"pictures\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("oag-textures.toml"),
+            "[toml-schema]\nlocation = \"https://openantigrav.pages.dev/mods/schemas/v1/textures.tosd\"\nversion = \"1.0.0\"\n[wipeout-pulse]\n\"data/fe/images/pulse_logo\" = \"logo.png\"\n",
+        )
+        .unwrap();
+        let module = oag_mod::Mod::open(&dir).expect("a mod");
+        assert!(module.has_texture_file());
+        assert!(!changes_a_sim(&module) && !changes_a_race(&module));
+    }
+}

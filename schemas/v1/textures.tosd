@@ -1,0 +1,56 @@
+# oag-textures.toml: a mod's pictures for the disc's, named as the disc does (ADR-0135,
+# docs/tools/mods.md, "A texture file"). One table per title; a platform table under it beats
+# it. Each line is a picture's name against a .png inside the mod. The loader checks the names,
+# that each file is there, and the picture's size.
+
+[toml-schema]
+version = "1.0.0"
+
+[types.toml-schema-reference]
+type = "table"
+
+[types.toml-schema-reference.location]
+type = "string"
+pattern = "/v1/textures[.]tosd$"
+
+[types.toml-schema-reference.version]
+type = "string"
+allowedvalues = ["1.0.0"]
+
+[types.pictures]
+type = "collection"
+itemtype = "string"
+keypattern = "^.+$"
+
+[types.line]
+oneof = ["string", "types.pictures"]
+
+[types.title]
+type = "collection"
+itemtype = "types.line"
+keypattern = "^.+$"
+
+[elements]
+
+[elements.toml-schema]
+type = "types.toml-schema-reference"
+
+[elements.wipeout-pulse]
+type = "types.title"
+optional = true
+
+[elements.wipeout-pure]
+type = "types.title"
+optional = true
+
+[elements.wipeout-hd]
+type = "types.title"
+optional = true
+
+[elements.wipeout-2048]
+type = "types.title"
+optional = true
+
+[elements.wipeout-omega-collection]
+type = "types.title"
+optional = true

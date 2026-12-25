@@ -338,7 +338,7 @@ fn the_loading_glow_strip_decodes_off_both_discs() {
                     pulse::loading::GLOW_STRIP_ENTRY
                 )
             });
-        let strip = oag_render::loading::GlowStrip::decode(&blob).unwrap_or_else(|e| {
+        let strip = oag_render::loading::GlowStrip::decode("strip", &blob).unwrap_or_else(|e| {
             panic!(
                 "{source}: {} does not decode ({e:#})",
                 pulse::loading::GLOW_STRIP_ENTRY

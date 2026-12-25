@@ -26,6 +26,7 @@ pub mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod share;
 mod shipped;
+pub mod texture_file;
 pub mod texture_pack;
 
 pub use container::{Container, Origin, Stamp};
@@ -170,6 +171,12 @@ impl Mod {
         Ok(self
             .read(name)?
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+    }
+
+    /// Whether the mod holds its own texture file ([`texture_file::FILE`]).
+    #[must_use]
+    pub fn has_texture_file(&self) -> bool {
+        self.container.contains(texture_file::FILE)
     }
 
     /// The file `name` on disk, for a mod that is a folder; `None` otherwise.

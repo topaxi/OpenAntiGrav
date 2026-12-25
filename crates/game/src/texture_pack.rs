@@ -27,9 +27,10 @@ pub fn finder(switches: &crate::settings::Mods) -> oag_raceplay::texture_pack::F
     ))
 }
 
-/// The pack each of `mods` that is on and made for `title` on `platform` is, other mods and
-/// packs for other titles or platforms left out. Each is opened again from its path, so the
-/// load thread owns its readers.
+/// What each of `mods` that is on and made for `title` on `platform` gives in place of the
+/// disc's pictures: its own texture file, the texture pack it is, or both. Other mods and packs
+/// for other titles or platforms are left out. Each is opened again from its path, so the load
+/// thread owns its readers.
 #[must_use]
 pub fn packs_for(
     mods: &crate::mods::Mods,
@@ -50,16 +51,39 @@ pub fn packs_for(
                 .map_or("", |pack| pack.format.emulator())
         );
     }
-    // The load asks the packs in this order and the first with a picture wins: the load order
-    // of the mods (`crate::mods::order`).
+    let slug = title.slug();
+    let disc = oag_mod::texture_file::For {
+        title: &slug,
+        platform: table_of(platform),
+    };
+    // The load asks them in this order and the first with a picture wins: the load order of the
+    // mods (`crate::mods::order`).
     mods.player_on(title, platform)
-        .filter(|module| module.manifest.texture_pack.is_some())
-        .map(|module| {
+        .filter(|module| crate::mods::changes_pictures(module))
+        .filter_map(|module| {
             let label = module.label();
-            oag_mod::Mod::open(Path::new(&label))
+            let keyed = crate::mods::pack_is_for(module, platform);
+            let pack = oag_mod::Mod::open(Path::new(&label))
                 .map_err(|why| format!("{label}: {why}"))
-                .and_then(oag_mod::texture_pack::replacements)
-                .map(Arc::new)
+                .and_then(|module| oag_mod::texture_pack::replacements(module, disc, keyed));
+            match pack {
+                // A texture file with no table for this disc.
+                Ok(pack) if !keyed && !pack.has_names() && pack.notes().is_empty() => None,
+                other => Some(other.map(Arc::new)),
+            }
         })
         .collect()
+}
+
+/// The table of a texture file that is `platform`'s alone.
+fn table_of(platform: oag_assets::Platform) -> Option<&'static str> {
+    use oag_assets::Platform;
+    match platform {
+        Platform::Psp => Some("psp"),
+        Platform::Ps2 => Some("ps2"),
+        Platform::Ps3 => Some("ps3"),
+        Platform::Vita => Some("vita"),
+        Platform::Ps4 => Some("ps4"),
+        Platform::Unknown => None,
+    }
 }
