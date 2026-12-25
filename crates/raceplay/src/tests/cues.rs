@@ -1164,3 +1164,16 @@ fn a_2048_zone_race_opens_with_the_wave_cue_and_absorbs_the_first_pulse() {
 fn a_zone_race_with_no_wave_law_raises_neither_cue() {
     assert_eq!(wave_cues_heard(zone_race()), Vec::new());
 }
+
+#[test]
+fn a_zone_battle_absorb_raises_its_cue_once() {
+    let mut race = grid_on_a_speed_pad();
+    let spend = oag_race::zone_battle::ai::Spend::Absorb;
+    let tick = race.core.sim.world.tick;
+    race.core.sim.zone_spends[0][spend as usize] = Some(tick);
+    let _ = race.core.sim.drain_cues();
+    race.advance_zone_absorbs();
+    race.advance_zone_absorbs();
+    let raised: Vec<Cue> = race.core.sim.pending_cues().iter().map(|e| e.cue).collect();
+    assert_eq!(raised, [Cue::Absorb]);
+}
