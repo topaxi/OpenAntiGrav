@@ -383,7 +383,7 @@ fn shake_of(
                </WeaponStats>"#
     ))
     .expect("the fixture table must parse");
-    crate::assets::keep_the_titles_hit_shakes(title, &mut table);
+    crate::assets::keep_the_titles_hit_shakes(title, None, &mut table);
     setup.weapons = Some(table);
     setup.hit_shake.leach_shakes = title.weapons.leach_hit_shakes.value;
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());

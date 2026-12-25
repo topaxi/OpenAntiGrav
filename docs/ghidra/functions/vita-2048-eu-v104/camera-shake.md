@@ -21,8 +21,10 @@ struck kind's `screen_shake_amount` and `screen_shake_time` out of the race's ta
 | `3` | the 2048 modes' shared set-up (`0x812af46c`) | 90 |
 | `4` | the 2048 Eliminator, over the `3` (`0x812bf4a8`) | 90 |
 
-So an HD or Fury event reads HD's unsuffixed pair, and 2048's modes read the `_2048` pair. The 2048 title's HD and Fury add-on events wire the first
-(`oag_title::AddOn::weapon_tables`); a race outside an event runs 2048's modes, pack circuit or not (**chosen, not measured**: the original has no such race).
+So the program picks HD's unsuffixed pair on HD's managers and the `_2048` pair on 2048's modes.
+
+**Ours, open:** 2048's HD and Fury add-on events still read the `_2048` pair. Their shake is right all the same, because the HD-lineage branch of `Ship_ApplyDamage` reads no table
+for it: they arm `0.6`, `0.6` and no LeachBeam. A race outside an event runs 2048's modes, pack circuit or not (**chosen, not measured**: the original has no such race).
 
 ## The arm: `Camera_ArmShake`
 

@@ -257,8 +257,19 @@ fn a_real_beam_shakes_the_target(leach_shakes: bool) -> bool {
 
 #[test]
 fn a_real_leach_beam_shakes_only_where_the_title_shakes_for_one() {
-    assert!(a_real_beam_shakes_the_target(true));
-    assert!(!a_real_beam_shakes_the_target(false));
+    for (title, shakes) in [
+        (oag_pulse::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_2048::TITLE, false),
+        (oag_omega::TITLE, false),
+    ] {
+        assert_eq!(
+            a_real_beam_shakes_the_target(title.weapons.leach_hit_shakes.value),
+            shakes,
+            "{}",
+            title.name
+        );
+    }
 }
 
 /// `LeachBeam_Drain` returns on the owner's own Shield, so nothing is posted to the target.

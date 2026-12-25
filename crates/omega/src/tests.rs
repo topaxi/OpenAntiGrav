@@ -221,7 +221,7 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
 /// A 2048 circuit reads the `_2048` pair, and an HD one the unsuffixed.
 #[test]
 fn each_circuit_family_reads_its_own_weapon_tables() {
-    let tables = |circuit| TITLE.weapon_tables(circuit, None);
+    let tables = |circuit| TITLE.weapon_tables(circuit);
     for hd in [
         r"Data\environments\modesto_heights\track.vex",
         r"Data\Environments\01_Vineta_K\track.vex",

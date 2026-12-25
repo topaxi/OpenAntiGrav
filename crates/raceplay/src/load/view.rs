@@ -1231,10 +1231,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             craft_title,
             options.add_on_campaign.as_deref(),
         ),
-        cannon_ports: if crate::plasma_launch::hd_lineage(
-            craft_title,
-            options.add_on_campaign.as_deref(),
-        ) {
+        cannon_ports: if craft_title.hd_lineage_event(options.add_on_campaign.as_deref()) {
             Vec::new()
         } else {
             liveries.iter().map(|livery| livery.cannon_flash).collect()
