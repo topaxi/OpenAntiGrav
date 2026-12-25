@@ -165,6 +165,17 @@ pub const PULSE_PRE_LAP_WINDOW: ReleaseWindow = ReleaseWindow {
     extra_tick: true,
 };
 
+/// Pulse PS2's window before the first line crossing: `[3.41667, 5.5)` s.
+///
+/// **Read from `SCES_547.48`, confidence 85.** The PS2 race manager update
+/// (`0x00126f20`) holds the same four windows as the PSP's but this one starts
+/// at `0x405aaab9`; the other bounds are equal. `extra_tick` is the PSP's,
+/// unread on PS2 (`docs/rendering/start-gantry.md`, "PS2's lap-0 window").
+pub const PULSE_PS2_PRE_LAP_WINDOW: ReleaseWindow = ReleaseWindow {
+    from: f32::from_bits(0x405a_aab9),
+    ..PULSE_PRE_LAP_WINDOW
+};
+
 /// A 60 Hz step landing within this many seconds of a window's end counts as
 /// outside it. The original steps at the display's 59.94 Hz, so a step that
 /// lands on the bound at 60 Hz overshoots it there; without this the
@@ -264,6 +275,12 @@ impl Clock {
         hold: None,
         window: Some(PULSE_PRE_LAP_WINDOW),
         laps: Some(PULSE_LAP_WINDOWS),
+    };
+
+    /// [`Clock::PULSE`] as the PS2 executable has it: [`PULSE_PS2_PRE_LAP_WINDOW`].
+    pub const PULSE_PS2: Self = Self {
+        window: Some(PULSE_PS2_PRE_LAP_WINDOW),
+        ..Self::PULSE
     };
 
     /// Pulse's rule on a title's own asset: `edge`'s `GO` frame lands on the

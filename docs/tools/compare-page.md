@@ -2770,6 +2770,16 @@ python3 scripts/tour_rerender.py --circuit sol-2     # needs XDG_CONFIG_HOME und
 
 **The ranking** scores a toured place with the HUD's four corners blacked out on both pictures.
 
+**Score colours** on the front page and the places: under 0.05 green, under 0.1 yellow, under 0.15 orange, 0.15
+and up red. The limits are chosen, not measured (`RMSE_BANDS` in `scripts/compare-page.html`).
+
+**"Also in"** links the same circuit in the other titles with their platforms. Pulse sells a circuit as a White
+and a Black entry; both link to the titles with one entry, and a link to the opposite layout says "(other
+direction)". Which colour is the forward layout differs per circuit ([track.md](../formats/track.md#white-and-black)).
+The forward layout is the one HD races: its start and lap line are Pulse's forward ones on all five shared
+circuits (Moa Therma, Talon's Junction, Tech de Ra: White; Metropia, The Amphiseum: Black), and Omega's on the
+three compared (Talon's Junction, Tech de Ra, The Amphiseum). 2048's line was not compared.
+
 **What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
 differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
 HUD does not draw even with `--hud-pickup Turbo`; and a campaign event prints its medal target (`GOLD`) where
@@ -2864,6 +2874,10 @@ resolve into the reference pairs: both workstations pull one list, and no image 
 the set was a 1.7 GB directory, `data/compare-curated/`, copied between hosts by hand, and the two
 copies drifted (one host published pairs the other lacked). `[page] images` works in any manifest: a
 path relative to the manifest's directory, `.` when absent.
+
+**Circuit pages are picked by circuit.** `[page] tours = ["2048/altima", "2048/sol"]` in a curated
+manifest publishes those circuits' tours from `<images>/tours/`; a tour nobody listed stays off the
+public page, and a name with no finished pair refuses the build.
 
 The curated set picks the pairs and may reword them; `just compare-rerender-all` writes only into
 `data/reference/compare-page/`. So with no argument, publishing first carries newer re-renders across.

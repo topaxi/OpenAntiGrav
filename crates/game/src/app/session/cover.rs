@@ -1,5 +1,5 @@
 //! The picked game's picture, held over the screen from the chooser to the boot sequence
-//! ([`crate::launcher::route`]): over the load and its screen, then faded out over the intro.
+//! ([`oag_ui_screens::shell::launcher::route`]): over the load and its screen, then faded out over the intro.
 
 use oag_ui::frontend::Draw;
 

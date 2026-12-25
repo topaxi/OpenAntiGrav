@@ -73,7 +73,7 @@ pub fn medal_cue(medal: Medal) -> Cue {
 /// on its last round and the campaign medal's. The medal is posted first, as its shorter wait
 /// would drop it behind the tournament line; the order is chosen.
 #[must_use]
-pub fn lineage_result_cues(last_round: bool, medal: Option<crate::records::Medal>) -> Vec<Cue> {
+pub fn lineage_result_cues(last_round: bool, medal: Option<oag_records::Medal>) -> Vec<Cue> {
     medal
         .map(|m| medal_cue(crate::unlock::to_campaign_medal(m)))
         .into_iter()
@@ -169,7 +169,7 @@ mod tests {
         use super::*;
         assert_eq!(lineage_result_cues(false, None), []);
         assert_eq!(
-            lineage_result_cues(true, Some(crate::records::Medal::Silver)),
+            lineage_result_cues(true, Some(oag_records::Medal::Silver)),
             [
                 Cue::MedalSilver,
                 Cue::RaceVoice(RaceVoice::TournamentComplete)

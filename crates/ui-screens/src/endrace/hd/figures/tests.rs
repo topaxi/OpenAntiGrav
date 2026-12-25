@@ -1,6 +1,8 @@
 use super::FigureGrid;
+use oag_records::ScoreRecord;
+
 use crate::endrace::hd::hd_results_draw_list;
-use crate::endrace::{DetonatorResults, FieldResults, Headline, ScoreRecord, ZoneResults, ZoneRun};
+use crate::endrace::{DetonatorResults, FieldResults, Headline, ZoneResults, ZoneRun};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::Frame;

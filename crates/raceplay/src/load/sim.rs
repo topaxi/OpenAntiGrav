@@ -538,7 +538,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let weapons = assets::load_weapons(
         craft_of(&mut craft, &mut archives),
         craft_title,
-        options.mode,
+        (options.mode, &track),
         &options.layering(),
         &mut report,
     );

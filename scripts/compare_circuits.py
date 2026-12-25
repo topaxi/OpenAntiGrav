@@ -36,6 +36,23 @@ def circuit_key(name: str) -> str:
     return re.sub(r"^the-", "", slug(name))
 
 
+#: Circuits whose White entry loads the reversed layout; on every other circuit the Black one does
+#: (`docs/formats/track.md`, "White and Black"; the PS2-only two in `docs/tools/compare-page.md`).
+WHITE_IS_REVERSED = {"metropia", "de-konstruct", "amphiseum", "fort-gale", "basilico", "vostok-reef", "gemini-dam"}
+
+
+def layout_of(name: str) -> dict:
+    """The circuit behind a name and the way round it is raced: Pulse sells one circuit as a White and a Black
+    entry, and every other title races the forward layout alone. `variant` is the colour, or None."""
+    key = circuit_key(name)
+    match = re.fullmatch(r"(.+)-(white|black)", key)
+    if match is None:
+        return {"family": key, "variant": None, "reversed": False}
+    family, colour = match.groups()
+    return {"family": family, "variant": colour.capitalize(),
+            "reversed": (colour == "white") == (family in WHITE_IS_REVERSED)}
+
+
 def section_of(entry: dict) -> str | None:
     """The section a manifest entry belongs to, or None when it is a circuit's grid pair."""
     ident, title = entry["id"], entry["title"]
@@ -140,6 +157,10 @@ def write_lines(title: str, image: Path, tours: Path, binary: Path) -> None:
 def selftest() -> None:
     assert circuit_key("The Amphiseum") == circuit_key("Amphiseum (DLC1 circuit)") == "amphiseum"
     assert circuit_key("Talon's Junction") == circuit_key("Talons Junction")
+    assert layout_of("Moa Therma White") == {"family": "moa-therma", "variant": "White", "reversed": False}
+    assert layout_of("Moa Therma Black")["reversed"] and layout_of("The Amphiseum White")["reversed"]
+    assert not layout_of("The Amphiseum Black")["reversed"]
+    assert layout_of("Amphiseum") == {"family": "amphiseum", "variant": None, "reversed": False}
     assert grid_circuit({"title": "Vineta K (2048 DLC, HD Campaign), grid before GO"}) == "Vineta K"
     grid = {"id": "2048-mall-grid", "title": "Queens Mall, grid before GO", "track": "Queens Mall"}
     assert section_of(grid) is None and grid_circuit(grid) == "Queens Mall"

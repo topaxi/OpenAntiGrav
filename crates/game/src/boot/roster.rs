@@ -26,7 +26,7 @@ use super::expand;
 ///
 /// `name` is [`oag_title::Title::plugin_definition`], not Pulse's constant: HD
 /// does not carry that path. See [`load_teams`] for what reaching for it cost.
-pub(super) fn definitions(
+pub(crate) fn definitions(
     archives: &mut oag_assets::Archives,
     names: &[&str],
     report: &mut Vec<String>,

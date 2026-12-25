@@ -427,7 +427,8 @@ base circuits keep their texture dimensions; the DLC textures are half the width
 Every one of the ten native circuits draws its large ad screens (`videoscreen_*`,
 `fc01_video_emissive`) with a stub texture, `videobillboardN.gxt` (32x16, UBC1: a number and a
 two-letter tag, "5 Q"): 12 to 97 draws a circuit. Park's start-grid panel is one of these screens
-(`videobillboard8`), which is why Park stands no countdown card: it authors no `billboard8` quad.
+(`videobillboard8`). The track load binds that one to the start gantry's surface, not to a movie cell, so it
+shows the countdown card ([start-gantry.md](../rendering/start-gantry.md), "2048's Park board is its screen quad").
 
 **The original plays a video on them (confidence 92 that it is the screens' picture).** The
 executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens

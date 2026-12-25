@@ -156,7 +156,7 @@ before it starts (above).
 | Check | Result |
 | --- | --- |
 | Hand-built ZIPs (stored, deflate, siblings by `TITLE_ID`, each refusal kind) and the index (every checkpoint resumes, mid-byte ones included; a wrong window, a damaged or stale index, a flipped byte, full disk, cancel, the old copies swept) | unit tests in `crates/disc/src/vpk/tests.rs` and `vpk/tests/indexing.rs` |
-| Chooser: refusal words in four languages, a refused row never picked, a lone one shows the chooser, the `PCSA00015` encrypted shape | `crates/game/src/launcher/package/tests.rs` |
+| Chooser: refusal words in four languages, a refused row never picked, a lone one shows the chooser, the `PCSA00015` encrypted shape | `crates/game/src/launcher/tests/package_screen.rs` |
 | A deflated set is indexed once, races, draws the stored set's frame, and writes under 80 MB of cache | `crates/game/tests/vpk_deflated_ground_truth.rs` |
 | `a_vpk_opens_as_2048_...` | the set mounts `data2, data1, data, dlc1, dlc2`, in the folder's order, with the same entry count as the folder |
 | `every_archive_of_the_set_reads_byte_identical_...` | 525,861 bytes read from every mounted archive, identical to the folder source |

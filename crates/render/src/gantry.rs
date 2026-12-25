@@ -253,9 +253,16 @@ pub fn exempt_served_placeholders_from_zone(model: &mut Model, served: &[u32]) -
 /// The slot number a billboard placeholder texture names: `billboard7.tga` is
 /// 7, on any platform's spelling. `None` for any other label, `billboard9` and
 /// `billboard10` included.
+///
+/// `videobillboard8` is 8 too: the 2048 executable's walk matches `billboard8`
+/// inside the name and binds the gantry's surface to it, which is Park's board
+/// (`docs/rendering/start-gantry.md`, "2048's Park board is its screen quad").
 #[must_use]
 pub fn slot_number(label: &str) -> Option<u32> {
     let stem = oag_assets::texture_name::stem(label);
+    if screen_number(stem) == Some(8) {
+        return Some(8);
+    }
     let digits = stem
         .get(..9)
         .filter(|head| head.eq_ignore_ascii_case("billboard"))?;
@@ -291,6 +298,11 @@ fn screen_number(label: &str) -> Option<u32> {
     stem[14..].parse().ok()
 }
 
+/// The `N` of a screen stub a movie plays on: [`screen_number`] but for the gantry's 8.
+fn movie_screen_number(label: &str) -> Option<u32> {
+    screen_number(label).filter(|&number| number != 8)
+}
+
 /// The `N` of a `billboardN` stub that a title with a screen movie plays as cell `N`
 /// (`docs/formats/2048-status.md`, "Video screens"): every `N` but the gantry's 8.
 fn billboard_screen_number(label: &str) -> Option<u32> {
@@ -323,7 +335,7 @@ fn slots_named(model: &Model, number: fn(&str) -> Option<u32>) -> Vec<(usize, u3
 /// label names, in texture-slot order.
 #[must_use]
 pub fn video_screen_slots(model: &Model) -> Vec<(usize, u32)> {
-    slots_named(model, screen_number)
+    slots_named(model, movie_screen_number)
 }
 
 /// The draws of `model` bound to any of `screen`'s texture slots: a screen the original plays a
@@ -555,8 +567,10 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
         .iter()
         .enumerate()
         .filter(|(_, t)| {
-            t.as_ref()
-                .is_some_and(|t| oag_assets::texture_name::has_stem(&t.label, stem))
+            t.as_ref().is_some_and(|t| {
+                oag_assets::texture_name::has_stem(&t.label, stem)
+                    || (stem == SLOT8_STEM && slot_number(&t.label) == Some(8))
+            })
         })
         .map(|(slot, _)| slot)
         .collect();

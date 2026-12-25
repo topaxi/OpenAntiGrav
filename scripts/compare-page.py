@@ -241,11 +241,23 @@ def trimmed_geometry(p: Path) -> str | None:
 
 def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
     """The circuit tours beside the manifests, `<manifest dir>/tours/<title>/<circuit>/<place>/pair.json`,
-    as manifest entries: each pair's own record names it, so no manifest lists them."""
+    as manifest entries: each pair's own record names it, so no manifest lists them. A manifest whose
+    images lie elsewhere (the curated set) picks its circuits by name: `[page] tours = ["2048/sol"]`."""
     docs = compare_circuits.tour_docs()
     entries = []
-    for i, root in enumerate(sorted({m.parent / "tours" for m in manifests})):
+    roots = {m.parent / "tours": None for m in manifests}
+    for m in manifests:
+        page = tomllib.loads(m.read_text()).get("page", {})
+        if "tours" in page:
+            root = (image_root(m, page) / "tours").resolve()
+            roots[root] = {*(roots.get(root) or ()), *page["tours"]}
+    for i, (root, picked) in enumerate(sorted(roots.items())):
         pairs = compare_circuits.tour_pairs(root, docs)
+        if picked is not None:
+            found = {f"{w['title']}/{w['circuit_id']}" for _, w in pairs}
+            if picked - found:
+                refuse(f"[page] tours names circuits with no finished pair under {root}: {sorted(picked - found)}")
+            pairs = [(pj, w) for pj, w in pairs if f"{w['title']}/{w['circuit_id']}" in picked]
         if not pairs:
             continue
         listing = out / f"tours-{i}.toml"
@@ -269,13 +281,13 @@ def group_of(entry: dict) -> dict:
     if tour:
         name = tour["circuit"]
         short = "Start grid" if tour["share"] is None else f"{round(tour['share'] * 100)} % of the lap"
-        return {"circuit": compare_circuits.circuit_key(name), "name": name, "place": short, "ship": tour["ship"],
+        return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": short, "ship": tour["ship"],
                 "at": tour["place"], "line": tour["line"]}
     section = compare_circuits.section_of(entry)
     if section:
         return {"section": section}
     name = compare_circuits.grid_circuit(entry)
-    return {"circuit": compare_circuits.circuit_key(name), "name": name, "place": "Grid pair"}
+    return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": "Grid pair"}
 
 
 def thumbnail(entry_id: str, src: Path, img: Path) -> str:

@@ -297,7 +297,7 @@ nor `GameState+0xdc`'s own two readers led to a badge-draw or
 whoever picks this up with more Ghidra time.
 
 **Consequence for this project's own implementation, stated plainly**:
-`oag_game::records::CampaignRecord::best_difficulty` (a per-cell stored
+`oag_records::CampaignRecord::best_difficulty` (a per-cell stored
 rung, never downgraded, tie-breaking a harder rung over a better medal at
 an easier one) and `oag_ui_screens::campaign::hd::hd_medal_frame`'s own
 earned-difficulty keying for `Medal_{x}_{y}` are this project's own

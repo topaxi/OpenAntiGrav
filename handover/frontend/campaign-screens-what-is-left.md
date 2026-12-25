@@ -20,7 +20,7 @@ and confidence, is on `docs/ui/campaign-screens.md` (start at its "Open" section
   comment in `crates/ui-screens/src/endrace/hd.rs`. Ready to wire: route the widget through
   `campaign::footer::face_role` and `Renderer::set_buttons_atlas`. Omega draws HD's end-of-race screens, so it follows.
 - **`Line8` and the `Elimination` saved record.** `Line8` authors the same `OffsetX="260" OffsetY="180"` as `Target0`
-  and nothing traced says what the original shows there. `oag_game::records::Record` keeps no kill count, so
+  and nothing traced says what the original shows there. `oag_records::Record` keeps no kill count, so
   `Line5` answers `None` for Elimination. `docs/ui/campaign-screens.md`, "The tip ticker, the Confirm/Back legend, `Cell Help` and a podium".
 - **What `Grid1` is for** (the second, `startenabled="false"` `GridController` on `Grid Selection`). Confidence 50. Four bursts
   from 50 ms after a page turn show no crossfade, which leans to a pre-settled buffer swapped at once. Skipping it is safe
@@ -30,7 +30,7 @@ and confidence, is on `docs/ui/campaign-screens.md` (start at its "Open" section
 - **`Cell Help`'s `Viewport`/`Animation` scroll timeline** (`LimitVerticalScroll="10"`) is not scripted, on purpose. The static
   overlay was seen on PPSSPP and matches.
 - **A new difficulty-tagged medal, played end to end.** `Race_RecordResult`'s `record+8`/`record+9` write is unit-tested
-  against the decompile (`crates/game/src/records/tests.rs`, `crates/ui-screens/src/campaign/draw/tests.rs`); a full Confirm,
+  against the decompile (`crates/records/src/tests.rs`, `crates/ui-screens/src/campaign/draw/tests.rs`); a full Confirm,
   race, finish, re-entry loop producing a fresh `Gold (Medium)` line was not driven live.
 - **Pulse PS2** on these screens is audited for the hex textures, the selector offset and the ticker clip only.
 - **A fresh save's empty hex fill** was never reached on PPSSPP (the profile stayed at zero medals).

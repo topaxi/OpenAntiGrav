@@ -653,7 +653,15 @@ last holds for a launch over ssh with a bare environment, which is how it was fi
 does not ask whether the machine is a Deck. Under gamescope the window size is requested as
 physical pixels (`window::request_size`), held to the monitor's size, and the position uses scale 1
 (`window::effective_scale`). The same function sizes a window changed from the settings menu.
-A desktop is unchanged (a logical size at the reported scale).
+A desktop takes a logical size at the reported scale, with one exception:
+
+**On a desktop: a scale that cannot be right (measured, KDE on X11, 2026-12-23).**
+`xrandr` gives one panel as 1280x800 pixels and `60mm x 60mm`; winit reads that as scale 4.5, so the
+1440x816 window opened at 6480x3672 (`xwininfo`) and a Modesto race logged about 105 frames over
+40 ms every 5 s. With the scale forced to 1 (`WINIT_X11_SCALE_FACTOR=1`) the window is 1440x816 and
+an eight-ship race logged two such frames in about a minute, both early on. `window::window_scale` refuses a reported scale that
+makes the window more than twice its monitor on either axis and uses the setting's own pixels (the
+bound is chosen, not measured: Wayland rounds a fractional scale up here, so a fitting window can look slightly too large).
 
 **Borderless was affected too, through the surface (measured on the Deck, 2026-10-14).** The
 request was fine (`window: requested 3840x2160 logical` was only a label), but winit's X11 backend

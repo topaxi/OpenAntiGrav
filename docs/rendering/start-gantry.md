@@ -1325,6 +1325,12 @@ piece shows 178 ticks before the release (180 is what ours runs), the loop is **
 ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
 before the release, and it too stays after GO (wired, see below). Omega and 2048: not measured live (HD only).
 
+**Compared by picture (2026-12-25).** Talon's Junction, `--mode zone --no-hud`, 1920x1080, Feisar, ticks 123, 219
+and 273 against RPCS3 frames 43, 44 and 45 of the 2026-12-21 capture: the first pieces, the assembling loop and
+the whole loop at the release match in shape and place. After GO (frame 46, 14 game s on) the craft has left the
+grid in a headless run, so ours was rendered at the release with `--gantry-seconds 4.5`: the centre panel matches.
+The side boards in frame 46 carry equaliser bars, which are not slot 8.
+
 **Per title (2026-10-12).** **2048:** checked, applies, not wired - its `base/PSP2/data.psarc` ships a
 `321Go_Zone.vex` (8,448 bytes, not HD's 8,368) but 2048 draws no card and no manifest names it. **Omega:** checked,
 applies, not wired (corrected 2026-10-13: this said "not checkable, no extracted copy of its archives",
@@ -2687,6 +2693,31 @@ on `02_track`'s `cf_vex_billboard` is not bound~~: closed. `billboard_glass::cla
 slot carries `ADD_SECOND` and `Emissive::program` mode 1 (`picture * (glow.a + glow.rgb * light)`, `docs/formats/rcsmaterial.md`, "The gantry boards on Metropia"); pinned by
 `hd_program_glow_ground_truth::metropia_carries_its_programs_glow_masks`. Omega and 2048: **checked, applies, not wired** (same page).
 
+## Pulse: FINAL LAP and the flag on a second circuit, PSP and PS2 (2026-12-25)
+
+**Both show the boards Talon's Junction did, and ours draws them.** Moa Therma White (`03_Track`).
+
+- **PSP** (PPSSPP software renderer, `pulse-psp-usa.chd`, Time Trial, two boots): `scripts/psp-gantry-clock.py
+  --force-n LAPS-1,LAPS` on the grid. `FINAL LAP` strobing at a crossing count of 2 of 3, the chequered flag at 3.
+  Ours: `--track Data/Environments/03_Track/track.vex --anim-seconds 10.4|10.9|12.65`.
+- **PS2** (PCSX2, `pulse-ps2-eu.chd`, Single Race from the campaign grid, one boot, two runs): there is no PS2
+  lap-count poke that the board reads, so the one instruction that loads it, `0x001272f0` (`lw v1, 0xb90(v0)`), was
+  overwritten over PINE with `addiu v1, zero, N` from a grid save state and restored afterwards. `FINAL LAP`
+  strobing at 2, the flag steady at 3.
+
+The count is forced, so this is each build's window selection on screen, not a flown race. PSP against PS2 and both
+against ours were judged by eye on the panel.
+
+## PS2's lap-0 window starts at 3.41667 s (2026-12-25)
+
+**Read from `SCES_547.48`, confidence 85; not measured live.** The PS2 counterpart of `RaceManager_Update`'s window
+block is inside `FUN_00126f20`: it reads the gantry time, then the count at `+0xb90` of the player against the
+laps global `0x002dab14`. Its windows are `[3.41667, 5.5)` for a count of 0, `[9.5, 12.0)` at laps minus 1,
+`[12.4, 13.3)` at laps, `[6.0, 9.0)` otherwise. Only the first bound differs from the PSP's 3.2
+(reset value `0x405aaab9`). Ours plays it on a PS2 disc (`Clock::PULSE_PS2`, test
+`pulse_ps2_loads_slot_8_as_a_clocked_card`, red at 3.2 before). The effect is the phase of the `GO` strobe after
+the release. Whether the PSP's extra loop tick also holds on PS2 is unread.
+
 ## Pulse's gantry card against the original: sampler read, ten circuits laid (2026-10-18, `pulse-card-verify`)
 
 Follow-up to "Pulse: the gantry is a card too". **Method:** PPSSPP v1.20.4, software renderer,
@@ -2910,6 +2941,24 @@ reading, not a capture; a real finish on RPCS3 (three laps, about 7,760 ticks of
 magic constants and the lineage is HD's, so the same unlit cards are expected once a card route exists; not checkable on a
 sampler (no PS4 capture path). **2048: checked, differs** - no `billboard8`/`321backplate` surface on its default circuit, so there
 is no card to light. **Pulse:** `unlit` stays `false` (not measured), `gantry-pulse` / `pulse-card-verify` own it.
+
+## HD: FINAL LAP and the flag over a real three-lap race (2026-12-25)
+
+**Ours shows the original's board on all three approaches to the line.** RPCS3, Talon's Junction, Racebox single race,
+Venom, three laps flown by the Autopilot from a grid save state (two runs, 55 and 64 frames around the line, board clock
+read with each frame; the Autopilot only gets the craft there, nothing about handling is read). Ours: `--mode
+single_race --autopilot`, 1668x938, at the ticks that put the craft on the same stretch before each crossing (crossings
+near ticks 2573, 4787 and 7000).
+
+| approach | original | ours |
+| --- | --- | --- |
+| end of lap 1 | the `fx350` logo card, teal | the same (tick 2535) |
+| end of lap 2 | `FINAL LAP`, strobing between dark, dim and cream | the same, cream at tick 4726 (ticks 4700 to 4766) |
+| end of lap 3 | the chequered flag, steady | the same (tick 6965) |
+
+The board shows what the next crossing starts: `FINAL LAP` is up all through the approach to the last lap, and the flag
+all through the approach to the finish. **This closes the finish capture** left open below ("After the finish"). Not
+captured: the board after the finish has been crossed (the Results screen covers it).
 
 ## Pulse: circuit 11's mount, the second `billboard8` quads, and the adverts' lighting (2026-10-18, `pulse-mount-11`)
 
@@ -3309,6 +3358,28 @@ records author only `uvOffset` and `uvScale`. Whether their logo fades by anothe
 read. The gate (shader `cf_fx350`, a `Constant1` channel) matches nothing on either.
 
 
+## 2048's Park board is its screen quad (2026-12-25)
+
+**Park's start-grid panel drew black; it is the gantry's board.** Park authors no `billboard8` quad. Its panel is
+`videobillboard8` on `fc01_video_emissive`, which ours handed to the movie as cell 8. The executable's walk over the
+track's textures (`FUN_81015006`, read, confidence 80; no capture of Park) tests the name for `billboard` and then
+`billboard<N>` for `N` = 12 down to 1, so `videobillboard8` matches `billboard8` and takes the branch that stores the
+gantry's surface pointer (`0x81519384`). It binds the same texture every other circuit's `billboard8` quad gets, so
+the panel shows the countdown card that `TrackStartup.xml` names in slot 8. `oag_render::gantry::slot_number` now
+reads `videobillboard8` as slot 8 and the video screens skip it. Red test first:
+`wipeout_2048_park_plays_its_own_board`. All ten native 2048 circuits show a board at tick 100.
+
+**The six native `trackZone` models bind it too** (`altima`, `bridge`, `cathedral`, `park`, `sol`, `subway`; a
+census of the Vita archives' track models). Among the racing `track` models only Park does. So a Zone race on those
+six now shows the Zone board on that quad where it played the Zone movie. That follows the load-time bind. The
+executable's Zone, Zone Battle and Detonator updates (`FUN_812c4408`, `ZoneBattle_UpdateRacing`, `FUN_8117e9c2`)
+later rebind the same pointer to the Zone texture, or to none on a native circuit, once a state at `+0x6e50` reads 1;
+that state is unread, so ours keeps the board for the whole race.
+
+**Omega: checked, applies.** Its executable has the same walk (`FUN_013bc180`,
+[2048-status.md](../formats/2048-status.md), "Video screens"); its Park copy ships `billboard8.gnf`, and all 22
+circuits show a board. **HD: not applicable**, it ships no `videobillboard` stub.
+
 ## 2048's black gantry boards were the quad, not the card (2026-12-13)
 
 On Tower, Cathedral and Chenghou Project the card target held the right picture (`2`, `GO`, the
@@ -3317,5 +3388,6 @@ Chenghou's black `NOVAColor` and by the other two's lightmaps. The quad's materi
 `sign_emissive_glow`, reads neither
 ([rcsmaterial.md](../formats/rcsmaterial.md), "2048's `sign_emissive_glow`"). The same census:
 16 HD-lineage circuits and nine native ones show a board; Park authors no `billboard8` quad (its
-start-grid panel is a video screen, [2048-status.md](../formats/2048-status.md), "Video
-screens"). Omega's Tower board is on `fc06_lambert_emissive` and stays black, unread.
+panel is the screen quad, above). Omega's Tower board is on `fc06_lambert_emissive`: it drew black until 2026-12-25, when
+its GCN programs were read and the add they end on was applied
+([rcsmaterial.md](../formats/rcsmaterial.md), "Omega's `fc06_lambert_emissive`").

@@ -46,12 +46,12 @@ pub struct DifficultyTargets {
 /// in `docs/ghidra/functions/ps3-hdfury-eu/race-campaign.md`'s "`HARD` ≡
 /// `ELITE`" section. Replaces a bare `u8` index across this crate and
 /// `oag-ui`'s own HD campaign draw code - the same "a bare ordinal is a
-/// standing invitation to misread it" reasoning `oag_game::records::Medal`'s
+/// standing invitation to misread it" reasoning `oag_records::Medal`'s
 /// own doc already gives, applied here rather than left as a convention
 /// three call sites each restate in a doc comment (`0` easy .. `2` hard).
 ///
-/// **A third, separate type from [`oag_game::records::Difficulty`]**, not
-/// reused - the same duplication `oag_game::records::Medal` already carries
+/// **A third, separate type from [`oag_records::Difficulty`]**, not
+/// reused - the same duplication `oag_records::Medal` already carries
 /// against this module's own [`Medal`], and for the identical reason:
 /// `oag_game::records` stays free of this crate so its own store logic
 /// keeps testing with no disc, no GPU and no simulation step. A caller

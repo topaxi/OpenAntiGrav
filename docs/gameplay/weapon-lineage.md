@@ -93,10 +93,10 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 
 | Axis | Pulse (PSP, PS2) | Pure | HD / Fury | 2048 | Omega |
 | --- | --- | --- | --- | --- | --- |
-| `weapons.race` | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats.xml` - measured | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats_Race_2048.xml` - chosen | `Data\XML\WeaponStats_Race.xml` - chosen |
-| `weapons.elimination` | `Data\XML\WeaponStats_Elimination.xml` - measured | `none` - measured | `Data\XML\WeaponStats_Elimination.xml` - measured | `Data\XML\weaponstats_Elimination_2048.xml` - chosen | `Data\XML\WeaponStats_Elimination.xml` - chosen |
+| `weapons.race` | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats.xml` - measured | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats_Race_2048.xml` - chosen | `Data\XML\WeaponStats_Race.xml` - measured |
+| `weapons.elimination` | `Data\XML\WeaponStats_Elimination.xml` - measured | `none` - measured | `Data\XML\WeaponStats_Elimination.xml` - measured | `Data\XML\weaponstats_Elimination_2048.xml` - chosen | `Data\XML\WeaponStats_Elimination.xml` - measured |
 | `weapons.gift_cannon_table` | `none` - absent | `none` - absent | `none` - absent | `none` - measured | `Data\XML\WeaponStats_Race_2048.xml` - chosen |
-| `weapons.detonator` | `Data\XML\DetonatorLayouts_Pulse\WeaponStats_Detonator.xml` - chosen | `none` - measured | `Data\XML\WeaponStats_Detonator.xml` - measured | `Data\XML\weaponstats_Detonator.xml` - chosen | `Data\XML\WeaponStats_Detonator.xml` - chosen |
+| `weapons.detonator` | `Data\XML\DetonatorLayouts_Pulse\WeaponStats_Detonator.xml` - chosen | `none` - measured | `Data\XML\WeaponStats_Detonator.xml` - measured | `Data\XML\weaponstats_Detonator.xml` - chosen | `Data\XML\WeaponStats_Detonator.xml` - measured |
 | `weapons.ai` | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIStats2048.xml` - chosen | `Data\XML\WeaponAIstats.xml` - chosen |
 | `weapons.leach_drain` | `PerTick` - measured | `PerTick` - absent | `PerTrip` - measured | `PerTrip` - inherited | `PerTrip` - inherited |
 | `weapons.blast_push` | `Posted` - measured | `Posted` - inherited | `Posted` - measured | `Immediate` - chosen | `Immediate` - chosen |
@@ -118,6 +118,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.plasma_fall` | `AlongCarriedNormal` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured |
 | `weapons.missile_endings` | `PULSE` - measured | `PURE` - measured | `HD` - measured | `VITA_2048` - measured | `VITA_2048` - measured |
 | `weapons.opponent_fire` | `PULSE` - measured | `PULSE` - measured | `HD` - measured | `OMEGA` - measured | `OMEGA` - measured |
+| `weapons.hit_shakes_from_table` | `none` - measured | `none` - inherited | `none` - inherited | `none` - chosen | `set` - measured |
 | `weapon_models.rocket` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.mine` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.bomb` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
@@ -162,10 +163,11 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 
 Notes on the cells the code does not explain by itself:
 
-- **`weapons.race` on 2048 and Omega is chosen.** 2048 ships HD's three tables
-  and two suffixed `_2048` ones; the suffix is the only evidence the race reads
-  the latter, and no executable read says which file the race opens. Omega
-  names HD's unsuffixed file for the same reason in reverse. Both decode
+- **`weapons.race` on 2048 is chosen, on Omega measured.** 2048 ships HD's three tables
+  and two suffixed `_2048` ones, and the suffix is its evidence. Omega's executable picks HD's
+  files for HD's modes and the `_2048` pair for 2048's, so a race on one of its 2048 circuits
+  reads the pair through `CircuitLineage::weapon_tables`
+  ([weapon-tables.md](../ghidra/functions/ps4-omega-eu/weapon-tables.md)). Both decode
   (`docs/formats/weapon-stats.md`, "Omega checks against HD").
 - **`weapons.elimination` is read.** `Weapons::elimination`'s own doc comment,
   and the HD and Pure comments in their `lib.rs`, still say nothing opens it;

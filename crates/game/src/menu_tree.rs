@@ -64,7 +64,7 @@ pub fn disc_probe() -> impl Fn(&str) -> bool {
                 ))
                 .iter()
                 .filter_map(|candidate| match &candidate.state {
-                    crate::launcher::State::Playable(title) => Some(title.slug()),
+                    oag_ui_screens::shell::launcher::State::Playable(title) => Some(title.slug()),
                     _ => None,
                 })
                 .collect::<Vec<_>>()

@@ -69,9 +69,12 @@ impl Session {
         let monitors: Vec<_> = event_loop.available_monitors().collect();
         let size = self.settings.display.window_size;
         let origin = self.gpu.output.window.outer_position().ok();
-        let scale = crate::app::window::effective_scale(
+        let current = self.gpu.output.window.current_monitor();
+        let scale = crate::app::window::window_scale(
             self.gpu.output.window.scale_factor(),
-            crate::app::window::under_gamescope(self.gpu.output.window.current_monitor().as_ref()),
+            crate::app::window::under_gamescope(current.as_ref()),
+            size,
+            current.map(|m| (m.size().width, m.size().height)),
         );
         let mode = self.seat_mode();
         // `--windows-fullscreen` (the profile's own WINDOW MODE already did this for window 1):
@@ -105,6 +108,7 @@ impl Session {
                         title: &title,
                         size,
                         mode,
+                        sized_for: monitor.clone(),
                         monitor,
                         position,
                     },

@@ -41,7 +41,7 @@ pub(super) fn settle(stored: &mut String, offered: &[menu::Choice]) {
 /// A free function over `titles` rather than a method reading `self.titles`
 /// directly so it is unit-testable against hand-built candidates - see
 /// `tests` below - without a live `Session`, which needs a window.
-fn craft_title_choices(titles: &[crate::launcher::Candidate]) -> Vec<menu::Choice> {
+fn craft_title_choices(titles: &[oag_ui_screens::shell::launcher::Candidate]) -> Vec<menu::Choice> {
     let mut choices: Vec<menu::Choice> = titles
         .iter()
         .map(|candidate| menu::Choice::plain(candidate.title()))
@@ -81,10 +81,10 @@ fn craft_title_choices(titles: &[crate::launcher::Candidate]) -> Vec<menu::Choic
 /// A free function for the same testability reason [`craft_title_choices`]
 /// is.
 pub(super) fn resolve_craft_backing<'a>(
-    titles: &'a [crate::launcher::Candidate],
+    titles: &'a [oag_ui_screens::shell::launcher::Candidate],
     craft_title: &str,
-) -> Option<&'a crate::launcher::Candidate> {
-    let alongside = |candidate: &&crate::launcher::Candidate| {
+) -> Option<&'a oag_ui_screens::shell::launcher::Candidate> {
+    let alongside = |candidate: &&oag_ui_screens::shell::launcher::Candidate| {
         candidate
             .playable()
             .and_then(|title| title.race.guest_roster)
@@ -116,7 +116,7 @@ pub(super) fn resolve_craft_backing<'a>(
 /// row holds: that one belongs to the title picked before, and a launch would not race what it
 /// shows. An empty row keeps its saved pick (`title_lists::settle_queries`).
 fn query_lists(
-    titles: &[crate::launcher::Candidate],
+    titles: &[oag_ui_screens::shell::launcher::Candidate],
     custom: &crate::custom_tracks::Scan,
     strings: &oag_ui::language::StringTable,
     modes: &mut ModeList<'_>,
@@ -129,7 +129,7 @@ fn query_lists(
             let craft = args
                 .companion
                 .and_then(|craft| resolve_craft_backing(titles, craft))
-                .and_then(crate::launcher::Candidate::playable);
+                .and_then(oag_ui_screens::shell::launcher::Candidate::playable);
             Some(custom_track_choices(titles, custom, strings, craft))
         }
         menu::Query::TeamsOf => {
@@ -189,7 +189,7 @@ pub(super) struct ModeList<'a> {
 /// While the craft's disc is still being read, a mode that may need it stays listed, dimmed, so
 /// a saved pick is not overwritten. `None` when this machine has no such craft title.
 fn two_title_modes(
-    titles: &[crate::launcher::Candidate],
+    titles: &[oag_ui_screens::shell::launcher::Candidate],
     modes: &mut ModeList<'_>,
     strings: &oag_ui::language::StringTable,
     args: title_lists::QueryArgs<'_>,
@@ -215,7 +215,7 @@ fn two_title_modes(
     let track = args
         .companion
         .and_then(|name| titles.iter().find(|candidate| candidate.title() == name))
-        .and_then(crate::launcher::Candidate::playable);
+        .and_then(oag_ui_screens::shell::launcher::Candidate::playable);
     let offered = |choice: &menu::Choice| {
         let Some(mode) = oag_race::Mode::from_name(&choice.value) else {
             return Some(choice.clone());
@@ -245,7 +245,7 @@ fn two_title_modes(
 /// The custom tracks as TRACK offers them under CUSTOM: the scan's files, each unavailable
 /// with the reason when its host disc is not here or `craft` cannot race it.
 fn custom_track_choices(
-    titles: &[crate::launcher::Candidate],
+    titles: &[oag_ui_screens::shell::launcher::Candidate],
     custom: &crate::custom_tracks::Scan,
     strings: &oag_ui::language::StringTable,
     craft: Option<&'static oag_title::Title>,
@@ -388,7 +388,7 @@ impl Session {
 /// roster folded in or out by which name was picked, and narrowed to the teams that author
 /// `class` (none when `class` is empty).
 pub(super) fn craft_catalogue(
-    titles: &[crate::launcher::Candidate],
+    titles: &[oag_ui_screens::shell::launcher::Candidate],
     data: &mut DiscData,
     requested: &str,
     class: &str,

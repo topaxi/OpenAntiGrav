@@ -26,5 +26,6 @@ pub mod extract;
 pub mod layers;
 pub mod pair;
 pub mod source;
+pub mod survey;
 pub mod title;
 pub mod tracks;

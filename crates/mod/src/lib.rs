@@ -30,8 +30,8 @@ pub mod texture_pack;
 
 pub use container::{Container, Origin, Stamp};
 pub use discover::{
-    EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, load, mods_search_path,
-    register_packaged, search, user_mods_dir,
+    EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, candidates, load,
+    mods_search_path, register_packaged, search, user_mods_dir,
 };
 pub use manifest::{
     CampaignMedals, Channels, Error as ManifestError, Extension, License, MANIFEST, MAX_CHANNELS,

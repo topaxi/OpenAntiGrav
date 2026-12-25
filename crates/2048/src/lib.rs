@@ -411,6 +411,8 @@ const NATIVE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),
+        // Its `_2048` tables author the pairs; what its program does with them is unread.
+        hit_shakes_from_table: oag_title::pre_race::Sourced::chosen(false),
     },
     // Each weapon's own body, off 2048's own constructors and root: see [`weapons`].
     weapon_models: weapons::WEAPON_MODELS,

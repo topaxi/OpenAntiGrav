@@ -531,6 +531,10 @@ impl Gpu {
             title: &hints::title(&title_strings),
             size,
             mode: settings.window_mode,
+            sized_for: monitor
+                .clone()
+                .or_else(|| event_loop.primary_monitor())
+                .or_else(|| event_loop.available_monitors().next()),
             monitor,
             position: None,
         });

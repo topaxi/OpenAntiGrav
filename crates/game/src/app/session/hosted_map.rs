@@ -18,7 +18,6 @@ use log::{debug, warn};
 use oag_physics::pilot_assist::Level;
 
 use crate::boot;
-use crate::records;
 use oag_display::display;
 use oag_ui::frontend::{EarnedTier, Frontend, Launch};
 
@@ -52,7 +51,7 @@ impl Session {
         let Some(seed) = shell.map.as_ref() else {
             return;
         };
-        let title_name = records::campaign_title(shell.title, shell.platform);
+        let title_name = oag_records::campaign_title(shell.title, shell.platform);
         let craft = combine_variant(
             shell.title,
             &self.settings.race.team,
@@ -187,7 +186,7 @@ impl Session {
                 title,
                 &before,
                 &self.records,
-                &records::campaign_title(title, platform),
+                &oag_records::campaign_title(title, platform),
             );
         }
         // A front end that is the player's whole one (2048's) takes SCREEN SIZE and the
@@ -236,14 +235,14 @@ impl Session {
         title: &'static oag_title::Title,
         platform: oag_disc::Platform,
     ) {
-        let title_name = records::campaign_title(title, platform);
+        let title_name = oag_records::campaign_title(title, platform);
         frontend.refresh_campaign_progress(|name| {
             self.records
                 .campaign_medal(&title_name, name)
                 .and_then(|row| row.best_medal)
                 .map(|medal| match medal {
-                    records::Medal::Gold => EarnedTier::Elite,
-                    records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                    oag_records::Medal::Gold => EarnedTier::Elite,
+                    oag_records::Medal::Silver | oag_records::Medal::Bronze => EarnedTier::Pass,
                 })
         });
         // The map opens on the event last started, as the other campaigns reopen where they

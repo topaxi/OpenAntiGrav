@@ -241,7 +241,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // `menu` role's own 22px atlas, the only one the menu stage's renderer
     // loaded. `oag-game`'s menu stage now gives that renderer a second,
     // `Default`-role atlas beside the unchanged `menu`-role primary (see
-    // `crates/game/src/boot/fonts.rs`'s `face_atlas_slot`), and routes this
+    // `crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`), and routes this
     // widget's own `Draw::Text` to it (`oag_ui::menu::rows::draw_text_rows`).
     // `1.0` is that face's own native size, which is the 13px
     // `docs/ui/menus-original.md` already measured - so this needs no

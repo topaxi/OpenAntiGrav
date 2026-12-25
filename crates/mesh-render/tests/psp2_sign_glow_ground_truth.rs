@@ -10,6 +10,7 @@ use std::path::Path;
 
 use crate::lowered::psp2;
 use oag_mesh::mesh::slots;
+use oag_mesh_render::mesh_render::encode::{self, Program};
 
 /// The `billboard7` and `billboard8` quads of the model at `entry`, as `(vertex colour, lit,
 /// slots)`.
@@ -95,4 +96,42 @@ fn omegas_chenghou_quads_draw_their_picture_alone() {
     };
     let entry = "Data/environments/04_chenghou_project/track.final.rcsmodel";
     assert_picture_alone("Omega Chenghou", quads(&mut archive, entry));
+}
+
+/// Omega Tower's gantry quad is on `fc06_lambert_emissive`, whose every pixel program ends
+/// `picture * (light + 1)` (`docs/formats/rcsmaterial.md`, "Omega's `fc06_lambert_emissive`").
+/// Its lightmap is near black, so without the add the board is black.
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn omegas_tower_gantry_quad_adds_its_own_picture() {
+    let Some(mut archive) = archive("data/extracted/ps4/omega-eu-merged/data00.psarc") else {
+        return;
+    };
+    let entry = "Data/environments2048/tower/track.final.rcsmodel";
+    let blob = archive.read_path(entry).expect("model");
+    let (model, _) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    let rows = encode::rows(&model.materials);
+    let mut seen = 0;
+    for draw in model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+    {
+        let Some(texture) = draw.texture.and_then(|t| model.textures.get(t)?.as_ref()) else {
+            continue;
+        };
+        if !texture.label.to_ascii_lowercase().contains("/billboard8.") {
+            continue;
+        }
+        let first = &model.vertices[model.indices[draw.range.start as usize] as usize];
+        let row = (slots::material_index(first.slots) as usize)
+            .checked_sub(1)
+            .and_then(|i| rows.get(i))
+            .expect("the gantry quad has a glow-table row");
+        assert_eq!(row.program, [Program::PictureAdd.lane(), 3.0]);
+        seen += 1;
+    }
+    assert!(seen > 0, "no billboard8 quad found");
 }

@@ -124,8 +124,14 @@ no heavy shot, not a reading of what the original plays there.
 `WeaponStats_Race_2048.xml` and `WeaponStats_Elimination_2048.xml` and in neither HD-named
 table.
 
-The original reads the `_2048` tables only under its 2048-lineage modes (`>= 0x17`), and every
-mode this project launches on Omega is an HD one. So ours takes the block from Omega's own
+**The absorb share in v1.07, for each game's ship (confidence 95).** Both pay `absorb * rounds left / rounds`, in floats with
+no truncation: HD's ship at `0x01317de0` (`slot+0x164` over the table's `+0xa8`, times `+0xac`), and 2048's at `0x017bcaa6`
+with the same three numbers, or at `0x017bd51c` with `+0xd0` and `+0xd4` for a gifted craft. HD's ship has no gifted arm. In an Eliminator HD's pays
+nothing: the held weapon becomes a Shield (`0x01317acf`). 2048's ship has no such arm.
+
+Which table a race reads is on [weapon-tables.md](../ps4-omega-eu/weapon-tables.md).
+
+The original reads the `_2048` tables only under its 2048-lineage modes (`>= 0x17`). So ours takes the block from Omega's own
 `_2048` race table (`oag_title::weapons::Weapons::gift_cannon_table`): **chosen**, so that the
 prototype is not left unarmed.
 

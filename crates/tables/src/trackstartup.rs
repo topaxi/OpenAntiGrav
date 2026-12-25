@@ -202,6 +202,15 @@ pub struct TrackStartup {
 }
 
 impl TrackStartup {
+    /// Puts `location` (a disc path as authored) in slot `num`, where the manifest has that slot.
+    /// HD's campaign grid replaces slot 7's model this way
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/billboards.md`, "Slot 7 is not `fx350`").
+    pub fn replace_model(&mut self, num: u32, location: &str) {
+        for billboard in self.billboards.iter_mut().filter(|b| b.num == num) {
+            billboard.fill = Fill::Model(entry_name(location));
+        }
+    }
+
     /// Reads a whole `trackstartup.xml`, HD's plain form or Pulse's shortened one.
     ///
     /// **Forgiving on purpose**: an unknown element is ignored and a

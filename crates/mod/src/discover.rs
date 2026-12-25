@@ -140,8 +140,10 @@ fn is_hidden(path: &Path) -> bool {
         .is_some_and(|name| name.to_string_lossy().starts_with('.'))
 }
 
-/// What a directory entry offers as mods.
-fn candidates(path: &Path) -> Vec<PathBuf> {
+/// What one folder, `.zip` or `.oagmod` offers as mods, the way [`search`] reads it where it
+/// lies in a search folder: itself, each pack of a collection, or nothing for another file.
+#[must_use]
+pub fn candidates(path: &Path) -> Vec<PathBuf> {
     if path.is_dir() {
         return collection::in_folder(path, false);
     }

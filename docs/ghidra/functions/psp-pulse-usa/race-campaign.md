@@ -443,7 +443,7 @@ if stored_medal == 0xff or uVar8 <= stored_medal:   // no downgrade
     record+9 = uVar8
 ```
 
-Two consequences neither this page nor `oag_game::records::Store::record_campaign`
+Two consequences neither this page nor `oag_records::Store::record_campaign`
 previously carried, both confidence **88** (a direct read of the byte
 comparisons, no inference beyond the ordinal convention `Cell_EvaluateMedal`
 already established):
@@ -461,7 +461,7 @@ already established):
   difficulty on a tie") had right; the "unconditional on improvement" branch
   was not read before this pass.
 
-`oag_game::records::Store::record_campaign`'s own `improves` match arm
+`oag_records::Store::record_campaign`'s own `improves` match arm
 previously implemented neither of these - it treated *any* difficulty
 mismatch as difficulty-dominant ("the harder rung wins outright, whatever
 either medal is"), reasoned from HD's `SaveData_MigrateCellMedalsToHardElite`

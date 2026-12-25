@@ -114,6 +114,8 @@ unnamed rather than forced.
   table for 83 of 117 named functions and 15 data anchors, the data anchors checked live.
 - [colorscale.md](colorscale.md) - the 1.07 composite's `ColorScale`: handle, source global, rests at (1,1,1); gate unread.
 - [endrace-loyalty.md](endrace-loyalty.md) - 1 function: the loyalty award, HD's law repeated.
+- [weapon-tables.md](weapon-tables.md) - which of the five weapon tables each mode reads (1.07): 2048's pair on the 2048
+  circuits; no `names.tsv` rows.
 - [weapons.md](weapons.md) - 30 functions: nine weapon-manager constructors
   transferred from `ps3-hdfury-eu/weapons.md` by `.cpp` tag (plus the finding
   that `WeaponExplosions_Construct`, a separate function on `ps3-hdfury-eu`,

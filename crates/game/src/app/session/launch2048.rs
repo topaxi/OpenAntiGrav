@@ -79,7 +79,7 @@ impl Session {
         );
         let cell = cell.clone();
         let difficulty = self.shell.as_ref().map(|shell| {
-            let title = crate::records::campaign_title(shell.title, shell.platform);
+            let title = oag_records::campaign_title(shell.title, shell.platform);
             boot::tiers2048::difficulty(tier.add_on, &self.records, &title)
         });
         self.run_mut().campaign_add_on = Some(tier.add_on);

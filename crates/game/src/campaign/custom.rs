@@ -540,10 +540,10 @@ impl Launch {
     /// records title. `None` records a race that earned nothing, as `Store::record_campaign` does.
     pub fn record_result(
         &self,
-        records: &mut crate::records::Store,
+        records: &mut oag_records::Store,
         cell: &str,
         tier: Option<&str>,
-        difficulty: Option<crate::records::Difficulty>,
+        difficulty: Option<oag_records::Difficulty>,
     ) {
         let order: Vec<&str> = self
             .tiers
@@ -552,7 +552,7 @@ impl Launch {
             .collect();
         let earned = tier.and_then(|name| {
             let medal = self.tiers.find(name)?;
-            Some(crate::records::TierEarned {
+            Some(oag_records::TierEarned {
                 name: &self.tiers.get(medal)?.name,
                 class: crate::unlock::to_records_medal(self.tiers.class(medal)),
                 points: self.tiers.points(medal),

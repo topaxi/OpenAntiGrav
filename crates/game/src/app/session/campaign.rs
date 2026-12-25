@@ -608,6 +608,13 @@ impl Session {
             .and_then(|target| u16::try_from(target).ok())
             .filter(|target| *target > 0);
         race_options.laps_override = plan.laps_override;
+        race_options.campaign_board = self.stack.campaign_mut().and_then(|campaign| {
+            let grid = campaign
+                .grids()
+                .iter()
+                .find(|grid| grid.cells.iter().any(|c| c.name == cell.name))?;
+            grid.billboard_name.clone()
+        });
         let leg_entries = plan.leg_entries;
         let plan_mode = plan.mode;
         // `AI_ResolveSkillScale`'s campaign-cell branch
@@ -853,7 +860,7 @@ impl Session {
                     .find(|candidate| {
                         matches!(
                             &candidate.state,
-                            crate::launcher::State::Playable(title) if title.slug() == *slug
+                            oag_ui_screens::shell::launcher::State::Playable(title) if title.slug() == *slug
                         )
                     })
                     .ok_or_else(|| {
@@ -895,7 +902,7 @@ impl Session {
         let Some(title) = self.campaign_title() else {
             return;
         };
-        let kept = crate::records::CampaignCursor {
+        let kept = oag_records::CampaignCursor {
             grid: Some(name.to_string()),
             slot: None,
         };
@@ -908,7 +915,7 @@ impl Session {
 /// writes the store off the render thread, as the campaign closes or a race
 /// launches from it.
 fn keep_cursor(
-    records: &mut crate::records::Store,
+    records: &mut oag_records::Store,
     phases: &mut oag_ui_screens::campaign::pulse::SelectorPhases,
     campaign: &mut CampaignStage,
 ) {

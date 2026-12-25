@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use oag_game::hud_views::{apply_record_target, arm_event_target, dress_record_target};
-use oag_game::{records, settings::Player};
+use oag_game::settings::Player;
 use oag_hud::{Context, RecordTarget, draw_list};
 use oag_raceplay as race;
 use oag_ui::frontend::Draw;
@@ -73,7 +73,7 @@ fn check_event_3(source: &Path, [pass, elite, best]: [&str; 3], best_seconds: u6
     let hud = loaded.hud;
     let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
 
-    let shown = |row: Option<&records::CampaignRecord>| {
+    let shown = |row: Option<&oag_records::CampaignRecord>| {
         // A track record is what the other titles' HUD would count down to.
         let mut target = RecordTarget::new(mode, "flash", None, None, None);
         target.as_mut().expect("a timed mode").authored_centis = Some(60_000);
@@ -97,12 +97,12 @@ fn check_event_3(source: &Path, [pass, elite, best]: [&str; 3], best_seconds: u6
     };
 
     has(&shown(None), pass);
-    let mut row = records::CampaignRecord {
-        best_medal: Some(records::Medal::Bronze),
-        ..records::CampaignRecord::default()
+    let mut row = oag_records::CampaignRecord {
+        best_medal: Some(oag_records::Medal::Bronze),
+        ..oag_records::CampaignRecord::default()
     };
     has(&shown(Some(&row)), elite);
-    row.best_medal = Some(records::Medal::Gold);
+    row.best_medal = Some(oag_records::Medal::Gold);
     row.best_time_ticks = Some(best_seconds * 60);
     has(&shown(Some(&row)), best);
 

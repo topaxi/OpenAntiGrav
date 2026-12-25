@@ -121,7 +121,7 @@ have:**
 
 - **Speed Lap's shape - one row per class under a single track picker - is
   the one whose data this project actually has**, since
-  `oag_game::records::Record` is already one row per `(track, mode, class)`.
+  `oag_records::Record` is already one row per `(track, mode, class)`.
   Time Trial/Race's own richer shape - a *chosen* class and six ranked rows
   - implies either several attempts per key or a multi-entrant board; this
   project's schema keeps exactly one best lap and one best total per key, no
@@ -132,7 +132,7 @@ have:**
   records_page.rs`.
 - **TAG, TEAM and the boost/perfect-lap icons are left off entirely**, since
   nothing in this project's persisted schema carries a pilot identity, a
-  per-lap breakdown or a boost/perfect-lap flag - `oag_game::records::Record`
+  per-lap breakdown or a boost/perfect-lap flag - `oag_records::Record`
   and its own module doc say so directly. Drawing invented values in those
   columns would be exactly the "plausible-looking stand-in" `CLAUDE.md`'s own
   rule forbids; the honest choice is the column not appearing at all.
@@ -140,7 +140,7 @@ have:**
 `Stats_Definition.xml` was extracted the same way and is a `screen type=
 "FE_Default" name="stats holder"` with a `PRO_STATS` title - not read past
 that title, since nothing in this project's schema yet has anything to put
-on a stats screen (`oag_game::records::Record` carries no aggregate count a
+on a stats screen (`oag_records::Record` carries no aggregate count a
 "stats" page would show, career or otherwise). Left for whoever grows that
 schema next.
 

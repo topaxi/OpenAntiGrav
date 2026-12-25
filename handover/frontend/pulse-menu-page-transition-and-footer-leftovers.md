@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse]
 updated: 2026-12-25
-summary: "Pulse menus: page transition is invented (30) and absent on picker pages; ticker overdraw and two small footer differences"
+summary: "Pulse menus: Back must run the page zoom in reverse (measured, ready to wire); the curve is invented (30), absent on picker pages; footer leftovers"
 ---
 
 # Pulse menus: the page transition and the footer
@@ -15,6 +15,9 @@ per-widget fade is confirmed linear").
 
 ## Open
 
+- **Back runs the zoom in reverse in the original, ours plays forward for both** (menus-original.md, "The
+  transition"): the page left shrinks and fades, the one arriving shrinks in from larger. Ready to wire:
+  `PageChange` (`crates/game/src/app/menu_stage.rs`) needs to know the change was a step back.
 - **The page transition.** The original zooms the outgoing page up while fading it and the next one
   up from smaller, 14 to 15 presented frames at 30 Hz. Ours draws only the arriving half on menu
   pages, and nothing on the campaign and picker pages.
@@ -33,6 +36,7 @@ per-widget fade is confirmed linear").
 
 ## Next Steps
 
+0. Wire the reversed zoom for a step back (pad, keyboard, pointer), with a test of both directions.
 1. Fit the curve from `scripts/psp-menu-transition-burst.py` (scale and alpha per frame). To settle
    the alpha gap, break on `StateMachine_TransitionTo` (`0x0889123c`) before pressing and read each
    outgoing widget's `+0x64` and `+0xbe` for the first 3 or 4 frames.

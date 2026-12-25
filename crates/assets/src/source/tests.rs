@@ -216,6 +216,7 @@ const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::chosen(
             oag_title::weapons::OpponentFire::PULSE,
         ),
+        hit_shakes_from_table: oag_title::pre_race::Sourced::chosen(false),
     },
     // Unread on the same terms as `weapons` above: this fixture is about
     // archive discovery, not about any weapon's own model.

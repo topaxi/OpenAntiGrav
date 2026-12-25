@@ -136,7 +136,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
         root_screens: None,
     }));
     let title = oag_pure::TITLE;
-    let offered = |store: &crate::records::Store, class| {
+    let offered = |store: &oag_records::Store, class| {
         let raced = Raced {
             mode: oag_race::Mode::SingleRace,
             class,
@@ -146,14 +146,14 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
             .map(|track| track.id)
             .collect::<Vec<_>>()
     };
-    let classes = |store: &crate::records::Store| {
+    let classes = |store: &oag_records::Store| {
         unlock::race_page_classes(title, store)
             .into_iter()
             .map(|choice| choice.label)
             .collect::<Vec<_>>()
     };
 
-    let mut store = crate::records::Store::default();
+    let mut store = oag_records::Store::default();
     assert_eq!(offered(&store, "venom"), ["Vineta K", "Zone 1"]);
     assert_eq!(classes(&store), ["VECTOR", "VENOM"]);
     assert_eq!(unlock::open_class(title, &store, "phantom"), "vector");
@@ -163,7 +163,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
         "tournament/Alpha/Venom",
         "zone/Zone 1",
     ] {
-        store.record_campaign(title.name, cell, Some(crate::records::Medal::Gold), None);
+        store.record_campaign(title.name, cell, Some(oag_records::Medal::Gold), None);
     }
     assert_eq!(
         offered(&store, "venom"),
@@ -182,7 +182,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
     store.record_campaign(
         title.name,
         "tournament/Championship/Venom",
-        Some(crate::records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         None,
     );
     assert_eq!(classes(&store), ["VECTOR", "VENOM", "FLASH"]);
@@ -191,7 +191,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
 /// Only Pure gates classes: every other title's race page lists its whole ladder.
 #[test]
 fn no_other_title_cuts_its_race_page_classes() {
-    let fresh = crate::records::Store::default();
+    let fresh = oag_records::Store::default();
     for title in [
         oag_pulse::TITLE,
         oag_hd::TITLE,

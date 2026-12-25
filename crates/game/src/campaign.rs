@@ -1218,7 +1218,7 @@ pub const ZONE_BATTLE_CELL_MODE: &str = "NitroBattle";
 #[must_use]
 pub fn with_opening_difficulty(
     model: CellSelection,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
     is_hd: bool,
 ) -> CellSelection {
@@ -1304,7 +1304,7 @@ mod tests {
     /// another.
     #[test]
     fn the_cell_screen_opens_on_the_saved_rung_else_the_title_default() {
-        use crate::records::{Difficulty as Stored, Store};
+        use oag_records::{Difficulty as Stored, Store};
         use oag_tables::race_campaign::Difficulty;
         use oag_ui_screens::campaign::CellSelection;
         let open = |records: &Store, title: &str, hd: bool| {

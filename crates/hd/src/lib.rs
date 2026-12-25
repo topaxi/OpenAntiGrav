@@ -374,6 +374,8 @@ pub const TITLE: &Title = &Title {
             oag_title::weapons::MissileEndings::HD,
         ),
         opponent_fire: oag_title::pre_race::Sourced::measured(oag_title::weapons::OpponentFire::HD),
+        // Its tables author no pair.
+        hit_shakes_from_table: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
     },
     weapon_models: race::WEAPON_MODELS,
     effects: effects::EFFECTS,
