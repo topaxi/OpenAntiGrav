@@ -72,9 +72,7 @@ fn main() {
             &mut Vec::new(),
         );
         race.hear(&sounds);
-        for line in race.load_hull_locators(&mut archives, opened.title) {
-            eprintln!("{line}");
-        }
+        hand_hull_locators(&mut race, &mut archives, opened.title);
         race
     };
     let grants = [
@@ -164,9 +162,7 @@ fn autopilot(source: &str, track: &str, team: &str, ticks: u64, mode: oag_race::
         let mut race = race::Race::start(l.setup, view, l.modules);
         let mut opened =
             oag_source::title::open_source(source, Vec::new(), Vec::new()).expect("source");
-        for line in race.load_hull_locators(&mut opened.archives, opened.title) {
-            eprintln!("{line}");
-        }
+        hand_hull_locators(&mut race, &mut opened.archives, opened.title);
         race
     };
     race.core
@@ -190,4 +186,29 @@ fn autopilot(source: &str, track: &str, team: &str, ticks: u64, mode: oag_race::
             println!("hash at tick 1800: {:016x}", race.core.sim.state_hash());
         }
     }
+}
+
+/// Hands a race without a view each slot's hull locators, as a port does.
+#[cfg(not(feature = "view"))]
+fn hand_hull_locators(
+    race: &mut race::Race,
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+) {
+    let mode = race.core.sim.world.mode();
+    let locators = race
+        .core
+        .slot_teams()
+        .iter()
+        .map(|team| {
+            let ships = title.race.ships_for(team);
+            let craft = ships.own_craft(
+                mode == oag_race::Mode::Zone,
+                mode == oag_race::Mode::Detonator,
+            );
+            let hull = archives.read_name(&ships.hull_entry_name(team, craft, None));
+            race::Race::hull_locators(&hull.expect("hull"))
+        })
+        .collect();
+    race.set_hull_locators(title, locators);
 }
