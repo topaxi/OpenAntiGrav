@@ -2,7 +2,7 @@
 
 MODS is this project's own screen: no original has one. It is reached from OPTIONS (the row
 `oag-extras` adds) on every title. The decision is
-[ADR-0098](../architecture/adr/0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md); what a
+[ADR-0098](../architecture/adr/0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md), the order of its rows [ADR-0134](../architecture/adr/0134-the-mods-list-is-in-load-order.md); what a
 switch does to the game is [mods](../tools/mods.md#the-mods-page).
 
 ## The list

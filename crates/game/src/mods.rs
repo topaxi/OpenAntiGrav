@@ -252,9 +252,8 @@ pub fn item_of(setting: &str) -> Option<&str> {
     setting.strip_prefix(ITEM)?.strip_prefix('.')
 }
 
-/// Replaces the list page's template row with one row per mod, in `listing`'s order; the
-/// menus put the ones that are on first when the list is entered. A mod that did not load, or
-/// is left out, has its error under the rows.
+/// Replaces the list page's template row with one row per mod, in `listing`'s order.
+/// A mod that did not load, or is left out, has its error under the rows.
 pub fn expand(
     definition: &mut Definition,
     listing: &[Listing],

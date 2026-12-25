@@ -27,8 +27,8 @@ fn mod_lists(run: &Run) -> Vec<Vec<(String, String)>> {
     seen
 }
 
-/// Square turns Hillside off where it stands, and the next entry of the list puts it after
-/// every mod that is on.
+/// Square turns Hillside off where it stands, and the list keeps the load order the next time
+/// it is entered: the higher mod wins, on or off.
 pub(super) fn check_the_list_order(run: &Run) {
     let lists = mod_lists(run);
     let ids = |list: &[(String, String)]| -> Vec<String> {
@@ -47,15 +47,15 @@ pub(super) fn check_the_list_order(run: &Run) {
         ids(&lists[off_at - 1]),
         "toggled in place"
     );
-    let on_first = |list: &[(String, String)]| {
-        let first_off = list.iter().position(|(_, v)| v == "off");
-        first_off.is_none_or(|at| list[at..].iter().all(|(_, v)| v == "off"))
-    };
-    assert!(on_first(&lists[0]), "{:?}", lists[0]);
+    let later = &lists[off_at + 1..];
     assert!(
-        lists[off_at + 1..]
+        later
             .iter()
-            .any(|list| value(list, "oag.hillside").as_deref() == Some("off") && on_first(list)),
-        "entered again, Hillside is among the mods that are off: {lists:?}"
+            .any(|list| value(list, "oag.hillside").as_deref() == Some("on")),
+        "Hillside is listed on again after it was switched back: {lists:?}"
+    );
+    assert!(
+        later.iter().all(|list| ids(list) == ids(&lists[0])),
+        "a switch moves no row when the list is entered again: {lists:?}"
     );
 }
