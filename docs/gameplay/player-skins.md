@@ -136,8 +136,12 @@ applies from the next race.
 - **RANDOM** is this engine's: each opponent takes one of its own team's normal,
   Alternative and Eliminator paints or your PNGs for that team, never the
   Concept model. The draw is seeded by the race, so a restart keeps it, and it
-  is outside the simulation: no race outcome depends on it. In an Eliminator
+  is outside the simulation: no race outcome depends on the draw. In an Eliminator
   only your `eliminator` pictures are drawn.
+
+With the Concept model picked, the two choices differ in one thing a race can
+feel: under ORIGINAL an opponent flies its Concept hull, so its Plasma bolt is
+released from that hull's muzzle.
 
 A LAN or online race is not affected. A replay shows the same disc paints; it
 has none of your pictures.

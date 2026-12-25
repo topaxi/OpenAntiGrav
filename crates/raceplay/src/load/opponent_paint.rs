@@ -1,8 +1,10 @@
 //! What each opponent wears, on a title that paints its field
 //! ([`oag_title::RaceDefaults::opponent_paint`], `docs/gameplay/player-skins.md`, "Opponents").
 //!
-//! Presentation only: nothing here reads or writes the simulation's generator or state. A
-//! network race is left alone, since nobody else has this machine's choice or files.
+//! Nothing here reads or writes the simulation's generator, and a paint never reaches the
+//! simulation. The hull [`field_hull`] picks does: its `Ship Muzzle` is where that craft's
+//! Plasma bolt is released (`load/muzzle.rs`). A network race is left alone, since nobody else
+//! has this machine's choice or files.
 
 use oag_display::display::OpponentPaint;
 use oag_race::Mode;

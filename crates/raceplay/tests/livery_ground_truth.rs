@@ -362,6 +362,13 @@ fn a_hull_variant_is_flown_by_the_player_and_the_field() {
             baseline.liveries[slot].team
         );
     }
+    // The simulation releases a Plasma bolt from the hull each craft flies.
+    for slot in 0..baseline.liveries.len() {
+        assert_ne!(
+            baseline.setup.muzzles[slot], concept.setup.muzzles[slot],
+            "slot {slot}'s muzzle is its extra.vex's"
+        );
+    }
 }
 
 /// **Wipeout HD keeps its locator nodes in a file of their own.** Pulse and
