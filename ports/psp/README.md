@@ -112,7 +112,7 @@ PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the
 banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
 chip"). No announcer and no music. Holding L as a race starts, or `nosound` in `quick.txt`,
-races it silent; `keylog` writes every cue and voice start into `result-menu.txt`, which
+races it silent; `keylog` writes every cue, voice start, stop and hold into `result-menu.txt`, which
 `ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. A race's block then ends
 with `sound:` lines: voices alive, `sceSas` time, late grains, waveforms held and what did
 not load, and the race thread's time a tick.

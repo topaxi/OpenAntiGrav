@@ -1120,6 +1120,15 @@ fn race(
         }
         before_buttons = data.buttons;
         if restart {
+            if let Some(sound) = &mut picture.sound {
+                sound.silence();
+                report.say(format!(
+                    "restart at tick {}",
+                    session.field.race.core.sim.world.tick
+                ));
+                report.lines.extend(sound.take_keys());
+                report.save();
+            }
             pausing.close();
             screen.reset_buffers();
             return true;

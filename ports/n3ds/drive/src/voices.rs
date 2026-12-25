@@ -177,25 +177,26 @@ pub fn waveform_name(sound: &Sound) -> u32 {
     }
 }
 
-/// One line for a start, the same from every machine.
+/// One line for a start, a stop or a hold, the same from every machine.
 #[must_use]
 pub fn line(tick: u64, command: &Command) -> Option<String> {
-    let Command::Start {
-        voice,
-        sound,
-        pitch,
-        level,
-        looping,
-        delay,
-    } = command
-    else {
-        return None;
-    };
-    Some(format!(
-        "{tick} key {voice} wave {:08x} pitch {pitch} left {} right {} loop {} delay {delay}",
-        waveform_name(sound),
-        level[0],
-        level[1],
-        u8::from(*looping),
-    ))
+    Some(match command {
+        Command::Start {
+            voice,
+            sound,
+            pitch,
+            level,
+            looping,
+            delay,
+        } => format!(
+            "{tick} key {voice} wave {:08x} pitch {pitch} left {} right {} loop {} delay {delay}",
+            waveform_name(sound),
+            level[0],
+            level[1],
+            u8::from(*looping),
+        ),
+        Command::Stop { voice } => format!("{tick} stop {voice}"),
+        Command::Hold { voice, held } => format!("{tick} hold {voice} {}", u8::from(*held)),
+        Command::Set { .. } => return None,
+    })
 }
