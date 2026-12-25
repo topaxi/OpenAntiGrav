@@ -1081,7 +1081,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             restart = other || session.field.race.core.sim.world.tick > 0;
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
-                audio.unload();
+                audio.stop();
                 session = Session::new(&offer, &pick)?;
                 let pages = world.pages.take();
                 world = screen.loading(|| {
@@ -1110,7 +1110,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             paused = None;
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
-            audio.unload();
+            audio.stop();
             session = Session::new(&offer, &session.pick.clone())?;
             for line in audio.load(&offer, &mut session) {
                 link.line(&line);
@@ -1363,7 +1363,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             break;
         }
         println!("\x1b[2J\x1b[Hloading the next pass...");
-        audio.unload();
+        audio.stop();
         session = Session::new(&offer, &session.pick.clone())?;
         for line in audio.load(&offer, &mut session) {
             link.line(&line);

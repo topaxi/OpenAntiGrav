@@ -53,6 +53,7 @@ fn main() -> Result<()> {
     for line in sound
         .load(image, &choice, &mut field)
         .map_err(|e| anyhow!("{e}"))?
+        .unwrap_or_default()
     {
         println!("{line}");
     }

@@ -15,6 +15,17 @@ pub struct Sound {
     audio: Audio,
     /// The banks of the race now loaded.
     race: Option<RaceSounds>,
+    /// What [`Self::race`] was loaded for, so a race restarted does not read it again.
+    held: Option<Held>,
+}
+
+/// What a race's banks and track sounds depend on.
+#[derive(PartialEq)]
+struct Held {
+    source: String,
+    track: String,
+    mode: oag_race::Mode,
+    teams: Vec<String>,
 }
 
 impl Sound {
@@ -24,6 +35,7 @@ impl Sound {
         Self {
             audio: Audio::hosted(&Settings::default(), rate),
             race: None,
+            held: None,
         }
     }
 
@@ -32,15 +44,9 @@ impl Sound {
         self.audio.mixer_handle()
     }
 
-    /// Stops what plays and lets the race's banks go: before another race is loaded, so two
-    /// sets are never held.
-    pub fn unload(&mut self) {
-        self.audio.stop_race_sfx();
-        self.race = None;
-    }
-
     /// Loads the banks of `field`'s race from `source` and has the race keep its cues for
     /// [`Self::tick`]. A cue that cannot be read is a line in the returned report and silence.
+    /// What is already held for the same circuit, mode and teams is kept, and `None` returned.
     ///
     /// # Errors
     ///
@@ -50,8 +56,22 @@ impl Sound {
         source: &str,
         choice: &Choice,
         field: &mut Field,
-    ) -> Result<Vec<String>, String> {
-        self.unload();
+    ) -> Result<Option<Vec<String>>, String> {
+        self.audio.stop_race_sfx();
+        let wanted = Held {
+            source: source.to_owned(),
+            track: choice.track.clone(),
+            mode: choice.mode,
+            teams: field.teams.clone(),
+        };
+        if let Some(sounds) = self.race.as_ref().filter(|_| self.held.as_ref() == Some(&wanted)) {
+            field.race.hear(sounds);
+            field.heard = true;
+            return Ok(None);
+        }
+        // Before the next are read, so two sets are never held.
+        self.race = None;
+        self.held = None;
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let track = disc
@@ -76,7 +96,8 @@ impl Sound {
         field.race.hear(&sounds);
         field.heard = true;
         self.race = Some(sounds);
-        Ok(report)
+        self.held = Some(wanted);
+        Ok(Some(report))
     }
 
     /// Tells the voices what the tick `field` has just run sounds like from `listener`.

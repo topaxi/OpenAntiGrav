@@ -113,7 +113,6 @@ impl Audio {
         let Some(sound) = &mut self.sound else {
             return Vec::new();
         };
-        sound.unload();
         self.voices = Voices::Stopped;
         let (began, used) = (crate::now(), machine::used_heap());
         let choice = session.pick.choice(offer);
@@ -121,7 +120,8 @@ impl Audio {
         let took = crate::ms((crate::now() - began) as f64);
         let grown = machine::used_heap().saturating_sub(used) as f64 / 1_048_576.0;
         match loaded {
-            Ok(report) => {
+            Ok(None) => vec!["sound banks: kept from the race before".to_owned()],
+            Ok(Some(report)) => {
                 let missing = report.iter().filter(|line| line.contains("not loaded")).count();
                 vec![format!(
                     "sound banks: {took:.0} ms, heap {grown:+.1} MB, {missing} cues not loaded"
@@ -131,10 +131,10 @@ impl Audio {
         }
     }
 
-    /// Lets the race's banks go, before another race is loaded.
-    pub fn unload(&mut self) {
+    /// Stops the race's voices, before another race is set up.
+    pub fn stop(&mut self) {
         if let Some(sound) = &mut self.sound {
-            sound.unload();
+            sound.stop();
         }
         self.voices = Voices::Stopped;
     }
