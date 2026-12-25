@@ -1,14 +1,7 @@
-//! The lifetime counters and the ticker they feed, through the pure functions only (no config
-//! directory is touched).
-
-use std::collections::HashMap;
-
-use oag_ui::language::StringTable;
-use oag_ui_screens::campaign::footer::TickerLayout;
-use oag_ui_screens::news::{self, Feed, Statistics};
+//! The lifetime counters, through the pure functions only.
 
 use super::*;
-use crate::records::{Key, Observation, parse, ticker_tips};
+use crate::{Key, Observation, parse};
 
 fn race(store: &mut Store, mode: &str, ticks: u64, laps: u32) {
     store.record(
@@ -122,79 +115,6 @@ fn a_song_or_menu_time_marks_the_counters_unsaved_until_taken() {
     store.count_menu_seconds("pulse", 1.0);
     assert!(store.take_lifetime_unsaved());
     assert!(!store.take_lifetime_unsaved());
-}
-
-fn layout(xml_items: &str) -> TickerLayout {
-    let skin = r#"<Screen><Viewport name="TextInfoIsAlwaysLast" OffsetX="85" OffsetY="235">
-        <Values width="370" height="32"></Values>
-        <TextInfo><Values type="bar" x="0" y="0" scale="1.0"></Values></TextInfo></Viewport></Screen>"#;
-    let mut layout = TickerLayout::read(&oag_ui::screen::parse(skin), &HashMap::new())
-        .expect("the viewport is authored");
-    layout.news = Feed {
-        title: "pulse".to_string(),
-        items: news::parse(xml_items),
-    };
-    layout
-}
-
-/// What the ticker plays is the profile's own counters through the disc's own items: drop the
-/// store from the call and the song name is not in the rotation.
-#[test]
-fn the_ticker_plays_the_profiles_favourite_song() {
-    let items = r#"<Screen>
-        <PI_News><Values NewsID="TKR_FAVMUS" NewsClass="Profile" NewsMember="3" NewsFrequency="0"></Values></PI_News>
-        <PI_News><Values NewsID="TKR_SONGS" NewsFormat="int" NewsClass="GenStats" NewsMember="69" NewsFrequency="0"></Values></PI_News>
-        </Screen>"#;
-    let strings = StringTable::from_xml(
-        r#"<Entry ID="TKR_FAVMUS" String="Your most listened to music track is %s"></Entry>
-           <Entry ID="TKR_SONGS" String="You've listened to a total of %d songs"></Entry>"#,
-    );
-    let layout = layout(items);
-    let mut store = Store::default();
-    assert!(ticker_tips(Some(&layout), &strings, &store, 1).is_empty());
-    for _ in 0..6 {
-        store.count_song("pulse", "Fenix Funk 5 (Wipeout Edit)");
-    }
-    let tips = ticker_tips(Some(&layout), &strings, &store, 1);
-    assert!(
-        tips.iter()
-            .any(|tip| tip == "Your most listened to music track is Fenix Funk 5 (Wipeout Edit)"),
-        "{tips:?}"
-    );
-    assert!(
-        tips.iter()
-            .any(|tip| tip == "You've listened to a total of 6 songs")
-    );
-    assert!(
-        ticker_tips(None, &strings, &store, 1).is_empty(),
-        "no layout, no ticker"
-    );
-}
-
-/// A capture that pins one message gets that one and no other, whatever the rotation would draw.
-#[test]
-fn a_pinned_ticker_plays_only_its_item() {
-    let items = r#"<Screen>
-        <PI_News><Values NewsID="TKR_FAVMUS" NewsClass="Profile" NewsMember="3" NewsFrequency="0"></Values></PI_News>
-        <PI_News><Values NewsID="TKR_SONGS" NewsFormat="int" NewsClass="GenStats" NewsMember="69" NewsFrequency="0"></Values></PI_News>
-        </Screen>"#;
-    let strings = StringTable::from_xml(
-        r#"<Entry ID="TKR_FAVMUS" String="Your most listened to music track is %s"></Entry>
-           <Entry ID="TKR_SONGS" String="%d songs"></Entry>"#,
-    );
-    let mut layout = layout(items);
-    let mut store = Store::default();
-    store.count_song("pulse", "Fenix Funk 5 (Wipeout Edit)");
-    layout.pin = Some(oag_ui_screens::campaign::footer::TickerPin {
-        item: "tkr_songs".to_string(),
-        head_x: 131.0,
-    });
-    assert_eq!(ticker_tips(Some(&layout), &strings, &store, 9), ["1 songs"]);
-    layout.pin = Some(oag_ui_screens::campaign::footer::TickerPin {
-        item: "TKR_NOPE".to_string(),
-        head_x: 0.0,
-    });
-    assert!(ticker_tips(Some(&layout), &strings, &store, 9).is_empty());
 }
 
 #[test]

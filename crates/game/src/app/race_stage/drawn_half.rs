@@ -36,7 +36,7 @@ pub(crate) struct Arm<'a> {
     pub(crate) autopilot_pilot: Option<oag_ai::Pilot>,
     pub(crate) autopilot_skill: Option<oag_ai::Difficulty>,
     pub(crate) campaign_2048_event: Option<&'a race::Campaign2048Progress>,
-    pub(crate) result_key: &'a crate::records::Key,
+    pub(crate) result_key: &'a oag_records::Key,
     pub(crate) mode: oag_race::Mode,
     pub(crate) seed: u64,
     pub(crate) team: &'a str,
@@ -158,7 +158,7 @@ impl RaceStage {
         &mut self,
         queue: &wgpu::Queue,
         settings: &settings::Settings,
-        records: &crate::records::Store,
+        records: &oag_records::Store,
         flags: &Flags,
         next: Next,
     ) -> Option<Box<RaceStage>> {

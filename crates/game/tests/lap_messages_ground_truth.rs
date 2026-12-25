@@ -554,7 +554,7 @@ fn pure_plays_no_lap_voice_and_says_so() {
 /// A Zone run driven past a completed lap, against a profile whose Zone row holds a lap time:
 /// no new-record line, no lap time kept, the zone and score kept.
 fn a_zone_run_keeps_zones_and_score_and_no_lap(loaded: &oag_raceplay::Loaded, title: &str) {
-    use oag_game::records::{Key, parse};
+    use oag_records::{Key, parse};
     let key = Key::new(title, Some("circuit"), oag_race::Mode::Zone.name(), "venom");
     let (mut store, _) = parse(&format!(
         "[[records]]\ntitle = \"{}\"\ntrack = \"circuit\"\nmode = \"zone\"\n\

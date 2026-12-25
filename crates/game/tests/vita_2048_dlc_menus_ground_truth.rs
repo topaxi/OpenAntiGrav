@@ -514,7 +514,7 @@ fn a_node_is_closed_by_an_unearned_grid_and_every_mode_races() {
         return;
     };
     let campaigns = Campaigns::open(&eu);
-    let records = oag_game::records::Store::default();
+    let records = oag_records::Store::default();
     let closed = |unlock_all: bool, name: &str| {
         boot::tiers2048::closed(&campaigns.tiers, &records, "2048", unlock_all, name)
     };
@@ -551,8 +551,8 @@ fn medals_earned_on_one_grid_open_the_next() {
         return;
     };
     let campaigns = Campaigns::open(&eu);
-    let key = oag_game::records::campaign_title(campaigns.title, campaigns.shell.platform);
-    let mut records = oag_game::records::Store::default();
+    let key = oag_records::campaign_title(campaigns.title, campaigns.shell.platform);
+    let mut records = oag_records::Store::default();
     let cells = campaigns.cells();
     let (shut_grid, target) = campaigns
         .tiers
@@ -580,14 +580,14 @@ fn medals_earned_on_one_grid_open_the_next() {
         "{} authors its targets per rung and is judged at Medium",
         timed.name
     );
-    let closed = |records: &oag_game::records::Store| {
+    let closed = |records: &oag_records::Store| {
         boot::tiers2048::closed(&campaigns.tiers, records, &key, false, &behind)
     };
     assert!(closed(&records), "{behind} waits on {target}");
 
     for (_, grid, cell) in &cells {
         if grid.name.eq_ignore_ascii_case(target) {
-            records.record_campaign(&key, &cell.name, Some(oag_game::records::Medal::Gold), None);
+            records.record_campaign(&key, &cell.name, Some(oag_records::Medal::Gold), None);
         }
     }
     assert!(

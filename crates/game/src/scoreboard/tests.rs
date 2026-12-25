@@ -235,10 +235,10 @@ fn no_personal_best_draws_no_extra_line() {
 /// `PersonalBest::compare` has two fields for this rather than one.
 #[test]
 fn a_personal_best_lap_that_was_not_beaten_draws_plainly() {
-    let pb = records::PersonalBest {
+    let pb = oag_records::PersonalBest {
         best_lap_ticks: Some(3_000),
         lap_improved: false,
-        ..records::PersonalBest::default()
+        ..oag_records::PersonalBest::default()
     };
     let texts = texts(&draw_list(&board(), 12.0, Some(&pb)));
     assert!(texts.contains(&"PERSONAL BEST LAP 0.50.00".to_string()));
@@ -248,10 +248,10 @@ fn a_personal_best_lap_that_was_not_beaten_draws_plainly() {
 /// The race that sets the personal best says so, on the same line.
 #[test]
 fn a_personal_best_lap_just_beaten_says_so() {
-    let pb = records::PersonalBest {
+    let pb = oag_records::PersonalBest {
         best_lap_ticks: Some(2_900),
         lap_improved: true,
-        ..records::PersonalBest::default()
+        ..oag_records::PersonalBest::default()
     };
     let texts = texts(&draw_list(&board(), 12.0, Some(&pb)));
     assert!(texts.contains(&"PERSONAL BEST LAP 0.48.33 - NEW!".to_string()));
@@ -261,10 +261,10 @@ fn a_personal_best_lap_just_beaten_says_so() {
 /// without the other, and each is judged on its own `_improved` flag.
 #[test]
 fn a_standing_medal_draws_with_its_own_label_and_no_lap_line() {
-    let pb = records::PersonalBest {
-        best_medal: Some(records::Medal::Silver),
+    let pb = oag_records::PersonalBest {
+        best_medal: Some(oag_records::Medal::Silver),
         medal_improved: false,
-        ..records::PersonalBest::default()
+        ..oag_records::PersonalBest::default()
     };
     let texts = texts(&draw_list(&board(), 12.0, Some(&pb)));
     assert!(texts.contains(&"BEST MEDAL SILVER".to_string()));
@@ -275,10 +275,10 @@ fn a_standing_medal_draws_with_its_own_label_and_no_lap_line() {
 /// is.
 #[test]
 fn a_medal_just_earned_says_so() {
-    let pb = records::PersonalBest {
-        best_medal: Some(records::Medal::Gold),
+    let pb = oag_records::PersonalBest {
+        best_medal: Some(oag_records::Medal::Gold),
         medal_improved: true,
-        ..records::PersonalBest::default()
+        ..oag_records::PersonalBest::default()
     };
     let texts = texts(&draw_list(&board(), 12.0, Some(&pb)));
     assert!(texts.contains(&"BEST MEDAL GOLD - NEW!".to_string()));
@@ -289,12 +289,12 @@ fn a_medal_just_earned_says_so() {
 /// size.
 #[test]
 fn both_lines_together_still_fit_the_screen() {
-    let pb = records::PersonalBest {
+    let pb = oag_records::PersonalBest {
         best_lap_ticks: Some(2_900),
         lap_improved: true,
-        best_medal: Some(records::Medal::Bronze),
+        best_medal: Some(oag_records::Medal::Bronze),
         medal_improved: false,
-        ..records::PersonalBest::default()
+        ..oag_records::PersonalBest::default()
     };
     let list = draw_list(&board(), 12.0, Some(&pb));
     let Some(Draw::Fill { rect, .. }) = list.first() else {
@@ -324,8 +324,8 @@ fn class_table_observation(
     finished: bool,
     tick: u64,
     best_lap_ticks: Option<u32>,
-) -> records::Observation {
-    records::Observation {
+) -> oag_records::Observation {
+    oag_records::Observation {
         finished,
         place: Some(1),
         laps_completed: 3,
@@ -341,9 +341,9 @@ fn class_table_observation(
 /// the class that raced, a dash for the class that never has.
 #[test]
 fn class_table_reads_the_total_for_a_finished_mode() {
-    let mut store = records::Store::default();
+    let mut store = oag_records::Store::default();
     store.record(
-        records::Key::new(
+        oag_records::Key::new(
             "wipeout pulse",
             Some(CLASS_TABLE_TRACK),
             "time_trial",
@@ -378,9 +378,9 @@ fn class_table_reads_the_total_for_a_finished_mode() {
 /// so its column is the best *lap*, not the (permanently absent) total.
 #[test]
 fn class_table_reads_the_lap_for_speed_lap() {
-    let mut store = records::Store::default();
+    let mut store = oag_records::Store::default();
     store.record(
-        records::Key::new(
+        oag_records::Key::new(
             "wipeout pulse",
             Some(CLASS_TABLE_TRACK),
             "speed_lap",
@@ -409,7 +409,7 @@ fn class_table_reads_the_lap_for_speed_lap() {
 /// convention [`draw_list`] already uses for a craft that never crossed.
 #[test]
 fn class_table_draws_a_dash_for_a_class_never_raced() {
-    let store = records::Store::default();
+    let store = oag_records::Store::default();
     let classes = [menu::Choice::labelled("phantom", "PHANTOM")];
     let table = class_table(
         "wipeout pulse",
@@ -488,7 +488,7 @@ mod records_table_tests {
     #[test]
     fn none_off_any_page_but_records() {
         let model = fixture_menu("race");
-        let store = records::Store::default();
+        let store = oag_records::Store::default();
         assert!(
             records_table(
                 &model,
@@ -510,7 +510,7 @@ mod records_table_tests {
             menu::ValueSource::RaceModes,
             &[menu::Choice::labelled("zone", "ZONE")],
         );
-        let (store, _) = records::parse(
+        let (store, _) = oag_records::parse(
             "[[records]]\ntitle = \"wipeout pulse\"\ntrack = 'data\\environments\\16_track\\track.vex'\n\
              mode = \"zone\"\nclass = \"venom\"\nbest_lap_ticks = 1500\nbest_zone = 26\n\
              best_score = 24014\n",
@@ -537,7 +537,7 @@ mod records_table_tests {
             ["26", "24014"]
         );
         assert_eq!(
-            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &records::Store::default()),
+            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &oag_records::Store::default()),
             ["--", "--"]
         );
     }
@@ -548,7 +548,7 @@ mod records_table_tests {
     #[test]
     fn none_when_track_entry_cannot_resolve_the_held_track() {
         let model = fixture_menu("records");
-        let store = records::Store::default();
+        let store = oag_records::Store::default();
         assert!(
             records_table(
                 &model,
@@ -564,9 +564,9 @@ mod records_table_tests {
     #[test]
     fn builds_one_row_per_class_off_the_held_mode_and_track() {
         let model = fixture_menu("records");
-        let mut store = records::Store::default();
+        let mut store = oag_records::Store::default();
         store.record(
-            records::Key::new("wipeout pulse", Some(TRACK), "time_trial", "venom"),
+            oag_records::Key::new("wipeout pulse", Some(TRACK), "time_trial", "venom"),
             class_table_observation(true, 6042, Some(1987)),
         );
         let table = records_table(

@@ -66,6 +66,7 @@ oag-input.workspace = true
 oag-livery.workspace = true
 oag-physics.workspace = true
 oag-race.workspace = true
+oag-records.workspace = true
 oag-raceplay = { workspace = true, features = ["view"] }
 oag-source.workspace = true
 # Non-Steam shortcuts: `crate::steam` (`docs/tools/steam.md`).

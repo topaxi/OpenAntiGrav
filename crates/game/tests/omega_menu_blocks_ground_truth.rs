@@ -245,7 +245,7 @@ fn omegas_detonator_results_draw_the_rows_and_no_stand_in() {
             bombs: 3,
             chains: [2, 1, 0],
             score: 41_250,
-            record: oag_ui_screens::endrace::ScoreRecord::judge(41_250, 0),
+            record: oag_records::ScoreRecord::judge(41_250, 0),
         }),
         zone_run: None,
         lap_table: None,

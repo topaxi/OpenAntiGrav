@@ -965,7 +965,7 @@ impl TickerLayout {
     pub fn tips(
         &self,
         strings: &oag_ui::language::StringTable,
-        stats: &dyn crate::news::Statistics,
+        stats: &dyn oag_records::Statistics,
         seed: u64,
     ) -> Vec<String> {
         if let Some(pin) = &self.pin {

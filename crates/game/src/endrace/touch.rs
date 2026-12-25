@@ -270,7 +270,7 @@ pub struct FinishedEvent {
 /// Races a 2048 campaign event to its end under the autopilot and returns what
 /// it came to - the real result a `--menu-page endrace-summary --event` still
 /// and the disc-backed ground truth are fed from. The race's XP tally is armed
-/// as the session arms it and banked, through [`crate::records::Store::bank_event_xp`], into a
+/// as the session arms it and banked, through [`oag_records::Store::bank_event_xp`], into a
 /// profile that already held `prior_xp`.
 ///
 /// # Errors
@@ -281,7 +281,7 @@ pub fn finished_event(
     name: &str,
     cap: u64,
     prior_xp: u32,
-    prior_medal: Option<crate::records::Medal>,
+    prior_medal: Option<oag_records::Medal>,
 ) -> Result<FinishedEvent> {
     let loaded = oag_raceplay::load_event(options, name)?;
     let progress = loaded
@@ -300,15 +300,15 @@ pub fn finished_event(
     );
     let facts = Facts::from_race(&race, progress.objectives);
     let medal = match facts.tier {
-        Some(Tier::Elite) => Some(crate::records::Medal::Gold),
-        Some(Tier::Pass) => Some(crate::records::Medal::Bronze),
+        Some(Tier::Elite) => Some(oag_records::Medal::Gold),
+        Some(Tier::Pass) => Some(oag_records::Medal::Bronze),
         None => None,
     };
-    let mut profile = crate::records::Store::default();
+    let mut profile = oag_records::Store::default();
     profile.bank_xp(prior_xp);
     let place = Some(event_outcome(&race).place);
     let banked = race.core.sim.xp_tally_mut().map(|tally| {
-        let earned = profile.bank_event_xp(tally, prior_medal, medal, place);
+        let earned = crate::records::bank_event_xp(&mut profile, tally, prior_medal, medal, place);
         XpBanked {
             earned,
             bonus: tally.completion_xp(),

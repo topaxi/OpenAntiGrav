@@ -24,6 +24,7 @@
 //! moves on, which is what the original does for an empty statistic.
 
 use oag_core::Rng;
+use oag_records::Statistics;
 use oag_tables::fexml;
 use oag_ui::language::StringTable;
 
@@ -147,14 +148,6 @@ fn collect(node: &fexml::Node, items: &mut Vec<NewsItem>) {
     for child in &node.children {
         collect(child, items);
     }
-}
-
-/// What the profile has to say: the lifetime statistics the messages quote.
-pub trait Statistics {
-    /// A `GenStats` slot; `0` for one nothing counts.
-    fn general(&self, member: u32) -> f32;
-    /// A `Profile` favourite, `None` for the original's "none".
-    fn favourite(&self, member: u32) -> Option<String>;
 }
 
 /// A value a message template takes.

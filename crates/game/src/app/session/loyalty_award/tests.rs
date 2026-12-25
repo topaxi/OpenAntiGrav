@@ -2,7 +2,7 @@ use oag_race::Mode;
 
 use super::bank;
 use crate::app::race_stage::hd_loyalty::HdRace;
-use crate::records::Store;
+use oag_records::Store;
 
 fn race(kills: u32) -> HdRace {
     HdRace {

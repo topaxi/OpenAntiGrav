@@ -7,7 +7,7 @@
 //! (the finish transition and leaving a race). See ADR-0055, "which lap, and
 //! when it is saved".
 
-use crate::{ghosts, records};
+use crate::ghosts;
 use log::info;
 use oag_raceplay as race;
 use oag_raceplay::Ghost;
@@ -17,7 +17,7 @@ use oag_raceplay::Ghost;
 /// otherwise: a ghost is a single player's Time Trial or Speed Lap.
 pub(crate) fn arm(
     race: &mut race::Race,
-    key: &records::Key,
+    key: &oag_records::Key,
     mode: oag_race::Mode,
     auto_load: bool,
     team: &str,
@@ -41,7 +41,7 @@ pub(crate) fn arm(
 fn arm_in(
     root: Option<&std::path::Path>,
     race: &mut race::Race,
-    key: &records::Key,
+    key: &oag_records::Key,
     mode: oag_race::Mode,
     auto_load: bool,
     team: &str,
@@ -73,7 +73,7 @@ fn arm_in(
 /// The header a recording of the race filed under `key` carries: the key, `team`, `seed` and
 /// the launch settings the race started with.
 pub(crate) fn header_for(
-    key: &records::Key,
+    key: &oag_records::Key,
     team: &str,
     seed: u64,
     options: std::collections::BTreeMap<String, String>,
@@ -86,7 +86,7 @@ pub(crate) fn header_for(
 /// Writes the run's best lap as `key`'s ghost when it set one since the last
 /// call, and it beats the stored file, off the frame thread. Logged, never fatal - the
 /// `records.toml` contract.
-pub(crate) fn save(race: &mut race::Race, key: &records::Key) {
+pub(crate) fn save(race: &mut race::Race, key: &oag_records::Key) {
     // A lap from a race a second person was in, split or in another window, is
     // not a ghost anybody should race against.
     if race.core.sim.people() > 1 {
@@ -129,7 +129,7 @@ mod tests {
         let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
             return;
         };
-        let key = crate::records::Key::new(
+        let key = oag_records::Key::new(
             "Wipeout Pulse",
             Some(r"Data\Environments\16_Track\track.vex"),
             "time_trial",

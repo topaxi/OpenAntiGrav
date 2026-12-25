@@ -16,7 +16,7 @@ targets=(armv7-sony-vita-newlibeabihf armv6k-nintendo-3ds)
 # `oag-hud` is not listed: it reaches `zip` and C zstd through `oag-mod`.
 crates=(
     core
-    physics ai weapons race gameplay vex tables
+    physics ai weapons race records gameplay vex tables
     bytes formats rcs pob texture disc assets
     mesh display fx
 )

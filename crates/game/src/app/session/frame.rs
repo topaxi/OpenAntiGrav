@@ -815,14 +815,14 @@ impl Session {
                     // profile, off the render thread.
                     let found = stage.frontend.take_found_events();
                     if let (false, Some(shell)) = (found.is_empty(), self.shell.as_ref()) {
-                        let title = records::campaign_title(shell.title, shell.platform);
+                        let title = oag_records::campaign_title(shell.title, shell.platform);
                         for name in &found {
                             self.records.record_found(&title, name);
                         }
                         records::save_in_background(&self.records);
                     }
                     if let Some(shell) = self.shell.as_ref() {
-                        let title = records::campaign_title(shell.title, shell.platform);
+                        let title = oag_records::campaign_title(shell.title, shell.platform);
                         if crate::boot::reveals2048::keep_seen(
                             &mut stage.frontend,
                             shell.title,
@@ -837,7 +837,7 @@ impl Session {
                     if let (Some(rung), Some(shell)) =
                         (stage.frontend.take_cell_rung(), self.shell.as_ref())
                     {
-                        let title = records::campaign_title(shell.title, shell.platform);
+                        let title = oag_records::campaign_title(shell.title, shell.platform);
                         let difficulty = crate::boot::tiers2048::difficulty_at(rung);
                         self.records.set_campaign_difficulty(
                             &title,
@@ -1378,7 +1378,8 @@ impl Session {
                     );
                     let place = stage.place_paid(observation.place);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {
-                        let earned = self.records.bank_event_xp(
+                        let earned = crate::records::bank_event_xp(
+                            &mut self.records,
                             tally,
                             prior,
                             observation.campaign_medal,
@@ -1410,7 +1411,7 @@ impl Session {
                     );
                 }
                 // A mod campaign's medal lives only under its own title.
-                let observation = records::Observation {
+                let observation = oag_records::Observation {
                     campaign_medal: observation
                         .campaign_medal
                         .filter(|_| stage.run.campaign_custom.is_none()),
