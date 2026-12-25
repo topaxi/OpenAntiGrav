@@ -35,12 +35,32 @@ enum Look {
     List,
 }
 
+const SOURCES: [&str; 5] = [
+    "data/images/a.chd",
+    "data/images/b.chd",
+    "data/images/c.chd",
+    "data/images/d.chd",
+    "data/images/e.chd",
+];
+
 /// A chooser of two hand-made rows in `look`, settled, and the sheet its cards draw from.
 fn chooser(look: Look) -> (Chooser, Sheet) {
-    let sources = ["data/images/a.chd", "data/images/b.chd"];
-    let rows = [oag_pulse::TITLE, oag_pure::TITLE]
+    chooser_of(look, 2)
+}
+
+/// [`chooser`] with `count` titles.
+fn chooser_of(look: Look, count: usize) -> (Chooser, Sheet) {
+    let titles = [
+        oag_pulse::TITLE,
+        oag_pure::TITLE,
+        oag_hd::TITLE,
+        oag_2048::TITLE,
+        oag_omega::TITLE,
+    ];
+    let sources = &SOURCES[..count];
+    let rows = titles
         .into_iter()
-        .zip(sources)
+        .zip(sources.iter().copied())
         .map(|(title, source)| Candidate {
             source: source.into(),
             name: source.into(),
@@ -49,17 +69,20 @@ fn chooser(look: Look) -> (Chooser, Sheet) {
             state: State::Playable(title),
         })
         .collect();
-    let art = sources.map(|source| Art {
-        source: source.into(),
-        name: "pic1",
-        picture: Image {
-            width: 480,
-            height: 272,
-            rgba: vec![200; 480 * 272 * 4],
-        },
-        logo: None,
-    });
-    let loaded = art::build(art, sources.len(), true, 1.0);
+    let art: Vec<Art> = sources
+        .iter()
+        .map(|source| Art {
+            source: (*source).into(),
+            name: "pic1",
+            picture: Image {
+                width: 480,
+                height: 272,
+                rgba: vec![200; 480 * 272 * 4],
+            },
+            logo: None,
+        })
+        .collect();
+    let loaded = art::build(art, count, true, 1.0);
     let words = cards::Words::from_table(&oag_ui::strings::project_table(None));
     let mut chooser = Chooser::new(rows)
         .with_add_button("OAG_ADD_BUTTON")
@@ -137,6 +160,29 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
         let moved = apart(&mono, &layers, 1.0);
         assert!(moved.iter().any(|&m| m), "{look:?}");
         assert!(apart(&mono, &layers, 0.0).iter().all(|&m| !m), "{look:?}");
+        // The game itself moves, not only a marker of it: its picture or bar, and its words.
+        let of_the_focus: Vec<&Draw> = mono
+            .iter()
+            .zip(&moved)
+            .filter(|&(_, &m)| m)
+            .map(|(draw, _)| draw)
+            .collect();
+        let picture = |draw: &Draw| match look {
+            Look::List => matches!(draw, Draw::Fill { .. }),
+            _ => matches!(draw, Draw::Sprite { .. } | Draw::GradientSprite { .. }),
+        };
+        assert!(
+            of_the_focus
+                .iter()
+                .any(|draw| picture(draw) && span(draw).1 - span(draw).0 > 60.0),
+            "{look:?} picture"
+        );
+        assert!(
+            of_the_focus
+                .iter()
+                .any(|draw| matches!(draw, Draw::Text { .. })),
+            "{look:?} words"
+        );
         let flat: Vec<Draw> = mono
             .iter()
             .zip(&moved)
@@ -159,6 +205,15 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
         assert!(depths[0] > 0.0 && depths[0] < depth, "{look:?} {depths:?}");
 
         ticks(&mut chooser, None, 40);
+        chooser.set_hovering(true);
+        ticks(&mut chooser, None, 30);
+        assert!(
+            chooser.draw_layered(&sheet).1.is_empty(),
+            "{look:?} drop note"
+        );
+        chooser.set_hovering(false);
+        ticks(&mut chooser, None, 30);
+        assert!(!chooser.draw_layered(&sheet).1.is_empty(), "{look:?} back");
         chooser.reach_add_button();
         ticks(&mut chooser, None, 30);
         assert!(chooser.draw_layered(&sheet).1.is_empty(), "{look:?} button");
@@ -185,4 +240,57 @@ fn a_picked_picture_loses_its_depth_as_it_fills_the_screen() {
         last = now;
     }
     assert!(chooser.draw_layered(&sheet).1.is_empty());
+}
+
+/// The leftmost and rightmost place `draw` puts anything; a text answers with its anchor.
+fn span(draw: &Draw) -> (f32, f32) {
+    match draw {
+        Draw::Fill { rect, .. }
+        | Draw::Sprite { rect, .. }
+        | Draw::GradientFill { rect, .. }
+        | Draw::GradientSprite { rect, .. } => (rect[0], rect[0] + rect[2]),
+        Draw::Text { x, .. } => (*x, *x),
+        Draw::Triangles(triangles) => triangles
+            .iter()
+            .flatten()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), c| {
+                (lo.min(c.at[0]), hi.max(c.at[0]))
+            }),
+        Draw::SolidTriangles { triangles, .. } => triangles
+            .iter()
+            .flatten()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), p| {
+                (lo.min(p[0]), hi.max(p[0]))
+            }),
+        other => panic!("a draw the test cannot measure: {other:?}"),
+    }
+}
+
+/// Nothing in front of the screen reaches its edges, which would pull it back.
+#[test]
+fn no_part_in_front_reaches_an_edge_of_the_screen() {
+    for look in [Look::Route, Look::Classic, Look::List] {
+        for count in [2, 5] {
+            let (mut chooser, sheet) = chooser_of(look, count);
+            // From the first game to the last, every tick of the way.
+            for tick in 0..count * 30 {
+                let press = (tick % 30 == 0 && tick / 30 < count - 1).then(|| next(look));
+                ticks(&mut chooser, press, 1);
+                let (mono, layers) = chooser.draw_layered(&sheet);
+                for left in [true, false] {
+                    let mut eye = mono.clone();
+                    shift(&mut eye, &layers, 1.0, 480.0, left);
+                    for layer in &layers {
+                        for draw in &eye[layer.range.clone()] {
+                            let (from, to) = span(draw);
+                            assert!(
+                                from >= 0.0 && to <= 480.0,
+                                "{look:?} of {count} at tick {tick}: {from}..{to}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

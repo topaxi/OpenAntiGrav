@@ -510,7 +510,7 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
         ink.disc(at, 10.5, INK);
         ink.disc(at, 7.0, LINE);
         ink.disc(at, 3.0, PAPER);
-        // In front of both stops it passes between, whose depths add to this.
+        // At full depth, so in front of both stops while their shares cross over.
         depth::push(layers, start..ink.out.len(), lifted(view));
     }
 }
