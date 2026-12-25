@@ -982,7 +982,7 @@ run at all. The table is then printed when the thread ends, with the wall clock
 still stopped at `finish`, so its row can start at or run past the wall. A race
 that learns them on the first tick instead (a `--race` capture) shows the stage
 nested in the phase that ticked, on `main`. A race nothing reads plans in has no
-row: the default original driver on a circuit with no fork learns none.
+row: the default original driver learns none, on a circuit with a fork either.
 
 ```sh
 RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --race \
