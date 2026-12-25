@@ -1,0 +1,77 @@
+# OpenAntiGrav race records - best lap, best total time and the last result,
+# per circuit, mode and speed class.
+#
+# This project's own schema, not the original's save format - see
+# `crates/game/src/records.rs`'s module doc. Rewritten on every change with
+# every row present; a row missing a key this build does not recognise is
+# dropped rather than failing the file, and hand edits are not preserved
+# across a rewrite the way a pilot file's comments are.
+
+xp = 12345
+
+[[records]]
+title = "wipeout pulse"
+track = 'data\track\a.vex'
+mode = "time_trial"
+class = "venom"
+best_lap_ticks = 1800
+best_total_ticks = 5600
+last_finished = true
+last_place = 1
+last_laps_completed = 3
+last_tick = 5600
+last_best_lap_ticks = 1801
+best_score = 900
+best_zone = 12
+best_perfect_zones = 4
+best_medal = "gold"
+best_points = 3
+last_medal = "silver"
+
+[[campaign]]
+title = "wipeout hd"
+cell = "grid0_2_1"
+best_medal = "gold"
+best_points = 3
+best_difficulty = "hard"
+last_medal = "bronze"
+last_difficulty = "easy"
+best_tier = "platinum"
+last_tier = "platinum"
+best_time_ticks = 4000
+
+[[loyalty]]
+team = "feisar"
+total = 500
+
+[[campaign_difficulty]]
+title = "wipeout hd"
+difficulty = "medium"
+
+[[campaign_cursor]]
+title = "wipeout pure"
+grid = "grid1"
+slot = [
+    2,
+    3,
+]
+
+[[campaign_found]]
+title = "wipeout pulse (ps2)"
+event = "secret"
+
+[[craft_seen]]
+title = "wipeout 2048"
+team = "feisar"
+livery = "default"
+
+[[lifetime]]
+title = "wipeout pulse"
+laps = 12
+menu_seconds = 33.5
+
+[lifetime.race_ticks]
+time_trial = 5600
+
+[lifetime.songs]
+"Song One" = 2
