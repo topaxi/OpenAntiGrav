@@ -2412,8 +2412,8 @@ kept the wrong picture.
 | `fc06_lambert_alphaemis_multiply`, `cf_alpha4emissive` (Anulpha's GOTEKI boards, Metropia, Ubermall, Moa, Chenghou) | `D^2 * (light + D.a)` | the picture-by-alpha add |
 | `cf_plasma_glow2`, `cf_plasma_glow3` (Anulpha's arcs) | `D^2` added unlit, plus a rim term and a `time` scroll | not wired |
 
-The arcs stay unwired. The scroll is not read off these lit variants: `glow2`'s final scale and `glow3`'s register roles are open
-(`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). The still part alone (unlit, no scroll, no rim) was scored over
+The arcs stay unwired: the law (scrolled taps and a view-dependent rim, `docs/formats/rcsmaterial.md`, "The Anulpha tower's
+ribbons") needs a shader mode of its own. The still part alone (unlit, no scroll, no rim) was scored over
 the six Anulpha Pass pairs: lap-17 0.06701 to 0.06688, lap-67 0.06264 to 0.06293, lap-83 +0.00003, the others unchanged, a net
 loss of 0.00018, so it is left out.
 
