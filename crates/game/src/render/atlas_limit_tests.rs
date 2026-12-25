@@ -113,8 +113,8 @@ fn a_sheet_over_the_devices_limit_is_uploaded_reduced_and_drawn_at_its_own_size(
     (sheet.width, sheet.height) = (600, 2600);
     sheet.rgba = [255; 4].repeat(600 * 2600);
     let format = wgpu::TextureFormat::Rgba8Unorm;
-    let texture = resources::upload_sheet(&device, &queue, format, &sheet);
-    assert_eq!((texture.width(), texture.height()), (200, 867));
+    let (width, height, rgba) = resources::fitted_sheet(&sheet, limit);
+    assert_eq!((width, height, rgba.len()), (200, 867, 200 * 867 * 4));
     // Both places that upload one: a texture past the limit is a validation error, which panics.
     let mut renderer =
         Renderer::new(&device, &queue, format, None, big_face(1), &sheet).expect("the ui pipeline");
