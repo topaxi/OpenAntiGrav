@@ -42,6 +42,8 @@
 //! and reads progress off the ring span a route stands in for - see
 //! [`Course::locate_on_route`].
 
+use std::ops::Range;
+
 use oag_core::math::Vec3;
 use oag_vex::track::AiTrack;
 
@@ -292,6 +294,14 @@ impl Course {
                 course.start_index = line;
             }
         }
+        let stand_ins: Vec<_> = course
+            .routes
+            .iter()
+            .map(|route| course.stand_ins(route))
+            .collect();
+        for (route, stand_ins) in course.routes.iter_mut().zip(stand_ins) {
+            route.stand_ins = stand_ins;
+        }
         Some(course)
     }
 
@@ -520,17 +530,19 @@ impl Course {
                 .filter(|fix| fix.offset() < on_ring.offset())
                 .unwrap_or(on_ring)
         };
+        let on_ring = ring(self.nearest_within(position, hint));
         let near = nearer(
-            ring(self.nearest_within(position, hint)),
-            self.nearest_on_routes(position, Some(hint)),
+            on_ring,
+            self.nearest_on_routes(position, Some(hint), on_ring.offset()),
         );
         // A craft put back elsewhere is far from both, and is looked for everywhere.
         if near.offset() <= self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
             return Some(near);
         }
+        let on_ring = ring(self.nearest_global(position)?);
         Some(nearer(
-            ring(self.nearest_global(position)?),
-            self.nearest_on_routes(position, None),
+            on_ring,
+            self.nearest_on_routes(position, None, on_ring.offset()),
         ))
     }
 
@@ -541,7 +553,7 @@ impl Course {
         match fix {
             Fix::Ring { index, offset } => Located {
                 index,
-                progress: (self.distance[index] - start).rem_euclid(self.length),
+                progress: self.within_a_lap(self.distance[index] - start),
                 offset,
             },
             Fix::Route {
@@ -552,8 +564,8 @@ impl Course {
                 let route = &self.routes[route];
                 let along = route.fraction(sample) * self.route_ring_span(route);
                 Located {
-                    index: self.advance(route.split, along),
-                    progress: (self.distance[route.split] + along - start).rem_euclid(self.length),
+                    index: route.stand_ins[sample] as usize,
+                    progress: self.within_a_lap(self.distance[route.split] + along - start),
                     offset,
                 }
             }
@@ -621,7 +633,7 @@ impl Course {
         position: Vec3,
         around: Option<usize>,
     ) -> Option<(usize, Located)> {
-        let fix = self.nearest_on_routes(position, around)?;
+        let fix = self.nearest_on_routes(position, around, f32::INFINITY)?;
         let Fix::Route { route, .. } = fix else {
             return None;
         };
@@ -629,20 +641,29 @@ impl Course {
     }
 
     /// The nearest sample on any route, the search behind [`Self::nearest_route_sample`].
-    fn nearest_on_routes(&self, position: Vec3, around: Option<usize>) -> Option<Fix> {
+    ///
+    /// Only an answer nearer than `within` is meant: past it another sample, or none, may stand
+    /// in for the nearest.
+    fn nearest_on_routes(&self, position: Vec3, around: Option<usize>, within: f32) -> Option<Fix> {
         let spacing = self.length / self.positions.len() as f32;
         let reach = Self::ROUTE_WINDOW as f32 * spacing;
         let mut best: Option<(usize, usize, f32)> = None;
         for (r, route) in self.routes.iter().enumerate() {
             let span = self.route_ring_span(route);
             let past = around.map(|around| self.distance[around] - self.distance[route.split]);
-            let samples = route.positions.iter().enumerate().filter(|&(i, _)| {
+            let in_window = |i| {
                 past.is_none_or(|past| {
-                    let apart = (route.fraction(i) * span - past).rem_euclid(self.length);
+                    let apart = self.within_a_lap(route.fraction(i) * span - past);
                     apart.min(self.length - apart) <= reach
                 })
-            });
-            if let Some((i, distance)) = nearest(position, samples)
+            };
+            let within = best.map_or(within, |(_, _, previous)| previous.min(within));
+            let road = Road {
+                points: &route.positions,
+                along: &route.distance,
+            };
+            if let Some((i, distance)) =
+                road.nearest(position, 0..route.positions.len(), within, in_window)
                 && best.is_none_or(|(_, _, previous)| distance < previous)
             {
                 best = Some((r, i, distance));
@@ -653,6 +674,30 @@ impl Course {
             sample,
             offset,
         })
+    }
+
+    /// `along.rem_euclid(self.length)`, without its division where `along` is under a lap
+    /// either way.
+    fn within_a_lap(&self, along: f32) -> f32 {
+        if along.abs() < self.length {
+            if along < 0.0 {
+                along + self.length
+            } else {
+                along
+            }
+        } else {
+            along.rem_euclid(self.length)
+        }
+    }
+
+    /// The ring point each sample of `route` stands in for: [`Self::advance`] from the split by
+    /// the sample's share of the ring's span.
+    fn stand_ins(&self, route: &Route) -> Vec<u32> {
+        let span = self.route_ring_span(route);
+        let mut walk = Walk::from(route.split);
+        (0..route.len())
+            .map(|sample| self.advance_on(&mut walk, route.fraction(sample) * span) as u32)
+            .collect()
     }
 
     /// Where an exit placed at `position` is: the ring point nearest it, and the route (its
@@ -670,7 +715,7 @@ impl Course {
 
     /// The ring distance a route stands in for, from its `split` to its `merge`.
     fn route_ring_span(&self, route: &Route) -> f32 {
-        (self.distance[route.merge] - self.distance[route.split]).rem_euclid(self.length)
+        self.within_a_lap(self.distance[route.merge] - self.distance[route.split])
     }
 
     /// The point of route `route` (its index in [`Self::routes`]) that stands for ring
@@ -789,23 +834,28 @@ impl Course {
         if count == 0 {
             return from;
         }
-        let mut index = from % count;
-        let mut walked = 0.0f32;
-        for _ in 0..count {
-            let next = (index + 1) % count;
-            let step = (self.positions[next] - self.positions[index]).length();
-            if walked + step > by {
+        self.advance_on(&mut Walk::from(from % count), by)
+    }
+
+    /// [`Self::advance`], carried on from where `walk` stopped for a shorter `by`.
+    fn advance_on(&self, walk: &mut Walk, by: f32) -> usize {
+        let count = self.positions.len();
+        while walk.steps < count {
+            let next = (walk.index + 1) % count;
+            let step = (self.positions[next] - self.positions[walk.index]).length();
+            if walk.walked + step > by {
                 // Whichever end of this segment lands nearer the target.
-                return if by - walked < walked + step - by {
-                    index
+                return if by - walk.walked < walk.walked + step - by {
+                    walk.index
                 } else {
                     next
                 };
             }
-            walked += step;
-            index = next;
+            walk.walked += step;
+            walk.index = next;
+            walk.steps += 1;
         }
-        index
+        walk.index
     }
 
     /// The nearest ring point to `position`, on the whole ring.
@@ -841,12 +891,90 @@ impl Course {
     fn nearest_within(&self, position: Vec3, around: usize) -> (usize, f32) {
         let count = self.positions.len();
         let span = Self::WINDOW.min(count / 2);
-        let (before, after) = self.positions.split_at((around + count - span) % count);
-        let first = before.len();
-        let window = (first..).zip(after).chain(before.iter().enumerate());
+        let first = (around + count - span) % count;
         // An even ring no longer than the window comes round to its first point again,
         // which cannot be strictly nearer than itself.
-        nearest(position, window.take(span * 2 + 1)).unwrap_or((around, f32::INFINITY))
+        let end = first + (span * 2 + 1).min(count);
+        let road = Road {
+            points: &self.positions,
+            along: &self.distance,
+        };
+        // The hint is in the window, so nothing further off than it is the nearest.
+        let within = self.positions[around].distance(position);
+        let near = road.nearest(position, first..end.min(count), within, |_| true);
+        let wrapped = road.nearest(position, 0..end.saturating_sub(count), within, |_| true);
+        match (near, wrapped) {
+            (Some(near), Some(wrapped)) if wrapped.1 < near.1 => wrapped,
+            (Some(near), _) => near,
+            (None, wrapped) => wrapped.unwrap_or((around, f32::INFINITY)),
+        }
+    }
+}
+
+/// How far [`Course::advance`] has walked round the ring.
+struct Walk {
+    index: usize,
+    walked: f32,
+    steps: usize,
+}
+
+impl Walk {
+    fn from(index: usize) -> Self {
+        Self {
+            index,
+            walked: 0.0,
+            steps: 0,
+        }
+    }
+}
+
+/// Points in driving order with the distance along them.
+struct Road<'a> {
+    points: &'a [Vec3],
+    along: &'a [f32],
+}
+
+impl Road<'_> {
+    /// What [`nearest`] answers over the points of `run` that `counts` holds for, when that is
+    /// nearer than `within`; else some point no nearer than that, or none.
+    ///
+    /// A point can be no nearer than one before it by more than the way between them, so one
+    /// far off rules out all it would take too long to come back from.
+    fn nearest(
+        &self,
+        position: Vec3,
+        run: Range<usize>,
+        within: f32,
+        counts: impl Fn(usize) -> bool,
+    ) -> Option<(usize, f32)> {
+        /// Points stepped over at once.
+        const STRIDE: usize = 8;
+        /// Far above the few roundings in a distance.
+        const ROOM: f32 = 1e-5;
+        let (points, along) = (&self.points[..run.end], &self.along[..run.end]);
+        // `along` is a running sum, rounded at every point.
+        let rounded = along.last()? * f32::EPSILON * run.len() as f32;
+        let mut best: Option<(usize, f32)> = None;
+        let mut within = within;
+        let mut at = run.start;
+        while at < points.len() {
+            let squared = (points[at] - position).length_squared();
+            let far = squared.sqrt();
+            let nearer = best.is_none_or(|(_, previous)| far < previous);
+            if nearer && counts(at) {
+                best = Some((at, far));
+                within = within.min(far);
+            }
+            let clear = along[at] + (far - within) - far * ROOM - rounded;
+            at += 1;
+            while along.get(at + STRIDE - 1).is_some_and(|&way| way < clear) {
+                at += STRIDE;
+            }
+            while along.get(at).is_some_and(|&way| way < clear) {
+                at += 1;
+            }
+        }
+        best
     }
 }
 
@@ -927,5 +1055,7 @@ fn walk_from(ai: &AiTrack, start: usize) -> Option<Vec<usize>> {
     }
 }
 
+#[cfg(test)]
+mod every_point;
 #[cfg(test)]
 mod tests;
