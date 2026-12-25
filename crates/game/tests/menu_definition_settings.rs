@@ -1116,13 +1116,15 @@ fn every_settings_row_is_one_the_game_seeds() {
             // its ENABLED row is seeded from `[mods] disabled` for that mod
             // (`oag_game::mods::resupply_switch`), not from a key of its own. The MODS list's
             // template row is replaced by one row per mod, each holding that mod's switch
-            // (`oag_game::mods::expand`).
+            // (`oag_game::mods::expand`). The ORDER row is seeded from the load order by the
+            // same `resupply_switch`.
             // BENCHMARK OPTIONS rows are seeded when that page opens, and store nothing; a
             // LICENCES row only opens a text (`oag_ui_screens::licences`).
             if PILOT_EDITOR_ROWS.contains(&setting)
                 || setting.starts_with("benchmark.")
                 || setting == oag_game::mods::SELECTED
                 || setting == oag_game::mods::ENABLED
+                || setting == oag_game::mods::ORDER
                 || [oag_game::mods::ITEM, oag_ui_screens::licences::ITEM].contains(&setting)
                 || setting == oag_game::replays::page::SELECTED
                 || setting == oag_game::music_pool::TEMPLATE

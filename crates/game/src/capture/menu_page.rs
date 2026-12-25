@@ -567,6 +567,7 @@ pub(super) fn menu_page(
     let reserve_note = oag_raceplay::pilots::page_reserves_axis_preview(model.page())
         || model.reserves_unavailable_note();
     model.set_visible_rows(oag_ui::menu::visible_rows(skin, frame, reserve_note));
+    model.set_lines_below(crate::mods::table_for(&model, &mods, strings).map_or(0, |t| t.len()));
     // The file's own table, not the built-in default: a settings file that
     // rebound a key should show that key here too. See
     // `crate::settings::Controls::live_bindings`.

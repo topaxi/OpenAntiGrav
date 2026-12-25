@@ -562,6 +562,7 @@ impl MenuStage {
             viewport,
             &self.frame,
         ));
+        self.menu.set_lines_below(records_table.len());
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
         let depth = self.backdrop.as_ref().and_then(|backdrop| backdrop.depth);

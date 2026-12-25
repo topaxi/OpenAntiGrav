@@ -341,6 +341,9 @@ fn a_flat_list_front_end_with_four_lines_keeps_the_no_one_sends_warning() {
         "{lines:?}"
     );
     assert!(lines.iter().any(|(l, _)| l == "ADDS"), "{lines:?}");
+    let two = ear.table_within(&strings, 2);
+    let labels: Vec<&str> = two.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(labels, ["ADDS", "NO ONE SENDS"]);
 }
 
 /// A mod that starts off (a texture pack) is off until the player turns it on, and the switch

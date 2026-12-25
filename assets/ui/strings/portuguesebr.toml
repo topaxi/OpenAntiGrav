@@ -423,6 +423,9 @@ OAG_MODS_EFFECTS = { text = "EFEITOS", human = false }
 OAG_MODS_WEAPON_TUNING = { text = "AJUSTE DE ARMAS", human = false }
 OAG_MODS_BUILT_IN = { text = "INTEGRADO", human = false }
 OAG_MODS_ENABLED = { text = "ATIVADO", human = false }
+OAG_MODS_ORDER = { text = "ORDEM", human = false }
+OAG_MODS_ORDER_HINT = { text = "Se dois mods mudam a mesma coisa, vale o de cima", human = false }
+OAG_MODS_ORDER_OF = { text = "%s DE %s", human = false }
 OAG_MODS_SETTINGS = { text = "CONFIGURAÇÕES", human = false }
 OAG_MODS_ON = { text = "LIGADO", human = false }
 OAG_MODS_OFF = { text = "DESLIGADO", human = false }
