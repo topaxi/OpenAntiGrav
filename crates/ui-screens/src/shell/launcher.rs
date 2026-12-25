@@ -12,6 +12,7 @@ use oag_ui::hints::{Entry, Hint, Line, Press};
 pub mod art;
 pub mod button;
 pub mod cards;
+pub mod depth;
 pub mod package;
 pub mod route;
 pub mod steam;
@@ -175,6 +176,8 @@ pub struct Chooser {
     on_button: bool,
     /// The add button was pressed, not yet taken by the caller.
     add_pressed: bool,
+    /// The stereo depth's way from one focus to the next.
+    depth: depth::Track,
 }
 
 impl Chooser {
@@ -201,6 +204,7 @@ impl Chooser {
             add_button: None,
             on_button: false,
             add_pressed: false,
+            depth: depth::Track::default(),
         }
     }
 
@@ -319,6 +323,37 @@ impl Chooser {
     pub fn tick_clock(&mut self) {
         if let Some(cards) = &mut self.cards {
             cards.clock.step();
+        }
+        let count = if self.is_cards() {
+            self.card_list().len()
+        } else {
+            self.rows.len()
+        };
+        let focus = self.depth_focus();
+        self.depth.step(focus, count);
+    }
+
+    /// The card or, in the list, the row that stands in front in stereo 3D: none while the
+    /// screen has a button, a note or a pass in front of the games.
+    fn depth_focus(&self) -> Option<usize> {
+        if self.notice.is_some()
+            || self.add_button_focused()
+            || self.indexing().is_some()
+            || self.hovering
+        {
+            return None;
+        }
+        if self.is_cards() {
+            let list = self.card_list();
+            let focus = self.focused_card();
+            list.get(focus)
+                .is_some_and(|card| self.selectable_card(card))
+                .then_some(focus)
+        } else {
+            self.rows
+                .get(self.cursor)
+                .is_some_and(Candidate::is_selectable)
+                .then_some(self.cursor)
         }
     }
 
@@ -466,10 +501,16 @@ impl Chooser {
     /// own default is the PSP's.
     #[must_use]
     pub fn draw_list(&self) -> Vec<Draw> {
-        let mut out = self.list_draw();
+        self.draw_list_layered().0
+    }
+
+    /// [`Self::draw_list`] with the draws that stand in front of the screen.
+    #[must_use]
+    pub fn draw_list_layered(&self) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let (mut out, layers) = self.list_draw();
         self.draw_cancel(&mut out);
         self.draw_add_button(&mut out);
-        self.with_drop_note(out, SCREEN.1 - 34.0)
+        (self.with_drop_note(out, SCREEN.1 - 34.0), layers)
     }
 
     /// What the caller's stage draws: the cards, or [`Self::draw_list`]'s list.
@@ -477,17 +518,23 @@ impl Chooser {
     /// needs none of. The not-found text is the list's either way.
     #[must_use]
     pub fn draw(&self, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
+        self.draw_layered(sheet).0
+    }
+
+    /// [`Self::draw`] with the draws that stand in front of the screen in stereo 3D.
+    #[must_use]
+    pub fn draw_layered(&self, sheet: &oag_hud::sprite::Sheet) -> (Vec<Draw>, Vec<depth::Layer>) {
         if let Some(out) = route::draw(self, sheet) {
             return out;
         }
         if self.is_cards() && self.notice().is_none() {
             // Under the heading: the foot of the screen is the captions'.
-            let mut out = self.draw_cards(sheet);
+            let (mut out, layers) = self.draw_cards(sheet);
             self.draw_cancel(&mut out);
             self.draw_add_button(&mut out);
-            return self.with_drop_note(out, 24.0);
+            return (self.with_drop_note(out, 24.0), layers);
         }
-        self.draw_list()
+        self.draw_list_layered()
     }
 
     /// `out` with the note a file being dragged over the window gets, at `y`.
@@ -509,7 +556,8 @@ impl Chooser {
         out
     }
 
-    fn list_draw(&self) -> Vec<Draw> {
+    fn list_draw(&self) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let mut layers = Vec::new();
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
             color: BACKDROP,
@@ -533,7 +581,7 @@ impl Chooser {
                     line,
                 ));
             }
-            return out;
+            return (out, layers);
         }
         let words = &self.indexes.words;
         out.push(text(
@@ -544,7 +592,9 @@ impl Chooser {
             &words.say("OAG_LAUNCHER_SELECT_IMAGE"),
         ));
 
+        let focus = self.depth_focus();
         for (index, row) in self.rows().iter().enumerate() {
+            let start = out.len();
             let y = FIRST_ROW + index as f32 * ROW;
             let selected =
                 index == self.cursor() && row.is_selectable() && !self.add_button_focused();
@@ -566,6 +616,11 @@ impl Chooser {
             out.push(text(MARGIN, y, 1.0, colour, &self.row_title(row)));
             out.push(text(TITLE_COLUMN, y, 1.0, colour, &row.provenance()));
             out.push(text(NAME_COLUMN, y, 1.0, colour, &row.name));
+            depth::push(
+                &mut layers,
+                start..out.len(),
+                depth::ROW * self.depth.item(index, focus),
+            );
         }
 
         // Why each unlistenable row will not open, under the list rather than on
@@ -619,7 +674,7 @@ impl Chooser {
             wrap_width: None,
         });
 
-        out
+        (out, layers)
     }
 
     /// What the corner says: under the pointer, a release's commit in the version's place.

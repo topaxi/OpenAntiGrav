@@ -28,7 +28,7 @@ use super::package::Refusal;
 use super::route::{self, CardHit};
 use super::{
     BACKDROP, Candidate, Chooser, DIM, HEADING, MARGIN, SELECTED, State, TEXT, UNAVAILABLE_COLOUR,
-    text,
+    depth, text,
 };
 
 /// The sheet key of `source`'s picture `name`.
@@ -414,9 +414,10 @@ impl Chooser {
     }
 
     /// The card chooser's draw list.
-    pub(super) fn draw_cards(&self, sheet: &Sheet) -> Vec<Draw> {
+    pub(super) fn draw_cards(&self, sheet: &Sheet) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let mut layers = Vec::new();
         let Some(cards) = &self.cards else {
-            return Vec::new();
+            return (Vec::new(), layers);
         };
         let list = self.card_list();
         let notes = self.note_lines();
@@ -438,8 +439,10 @@ impl Chooser {
             wrap_width: None,
         });
         self.draw_steam_message(&mut out);
+        let focus = self.depth_focus();
         for (index, (card, rect)) in list.iter().zip(&rects).enumerate() {
             let badge = shares_title(&list, card);
+            let start = out.len();
             self.draw_card(
                 &mut out,
                 sheet,
@@ -447,6 +450,11 @@ impl Chooser {
                 *rect,
                 index == cards.focus && !self.add_button_focused(),
                 badge,
+            );
+            depth::push(
+                &mut layers,
+                start..out.len(),
+                depth::CARD * self.depth.item(index, focus),
             );
         }
         for (index, note) in notes.iter().enumerate() {
@@ -465,7 +473,7 @@ impl Chooser {
             DIM,
             &oag_ui::hints::line_text(&self.card_hints(cards)),
         ));
-        out
+        (out, layers)
     }
 
     fn draw_card(

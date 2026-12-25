@@ -6,6 +6,7 @@
 use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
+use super::super::depth::{self, Layer};
 use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key};
 
@@ -200,11 +201,25 @@ pub(super) fn layout(view: &View) -> Layout {
     }
 }
 
-pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
+/// Card `i`'s share of the stereo depth: it passes from the last focus to this one with the
+/// focus itself, and goes as the picked picture fills the screen.
+fn lift(view: &View, i: usize) -> f32 {
+    let on = |card: usize| f32::from(u8::from(i == card));
+    let from = view.previous.min(view.cards.len().saturating_sub(1));
+    mix(on(from), on(view.focus), ease(view.seconds, TRAVEL)) * lifted(view)
+}
+
+/// How much of the depth is drawn at all.
+fn lifted(view: &View) -> f32 {
+    view.lit * (1.0 - view.leaving.map_or(0.0, |seconds| ease(seconds, GROW))) * depth::CARD
+}
+
+pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> (Vec<Draw>, Vec<Layer>) {
+    let mut layers = Vec::new();
     let mut ink = Ink::new(sheet, view.pixels);
     ink.fill(view.visible(), PAPER);
     if let Some(seconds) = view.ready_seconds {
-        screen(&mut ink, view, layout);
+        screen(&mut ink, view, layout, &mut layers);
         let shown = ease(seconds, APPEAR);
         if shown < 1.0 {
             let [r, g, b, _] = PAPER;
@@ -220,8 +235,10 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
         INK,
         &view.hints,
     );
+    let start = ink.out.len();
     ink.out.extend(cover(view, sheet, 1.0));
-    ink.out
+    depth::push(&mut layers, start..ink.out.len(), lift(view, view.focus));
+    (ink.out, layers)
 }
 
 /// The picked game's picture, on its way from its card to the whole screen.
@@ -248,13 +265,14 @@ pub(super) fn cover(view: &View, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
 }
 
 /// Everything that is drawn from the sheet, which is empty until the art has been read.
-fn screen(ink: &mut Ink, view: &View, layout: &Layout) {
+fn screen(ink: &mut Ink, view: &View, layout: &Layout, layers: &mut Vec<Layer>) {
     let levels = levels(view);
     let stops = stops(view);
     ink.tag([MARGIN, 8.0 - view.extra, 5.5, 5.5], 2.0, INK);
     title(ink, view, &levels);
 
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
+        let start = ink.out.len();
         building(
             ink,
             card,
@@ -263,9 +281,11 @@ fn screen(ink: &mut Ink, view: &View, layout: &Layout) {
             i == view.focus && !view.add_focused,
             (view.image_seconds / FADE).min(1.0),
         );
+        depth::push(layers, start..ink.out.len(), lift(view, i));
     }
-    route(ink, view, &stops, &levels);
+    route(ink, view, &stops, &levels, layers);
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
+        let start = ink.out.len();
         label(
             ink,
             card,
@@ -273,6 +293,7 @@ fn screen(ink: &mut Ink, view: &View, layout: &Layout) {
             &levels,
             i == view.focus && !view.add_focused,
         );
+        depth::push(layers, start..ink.out.len(), lift(view, i));
     }
     for (line, note) in view.notes.iter().enumerate() {
         let y = levels.notes + line as f32 * NOTE;
@@ -450,7 +471,7 @@ fn poster(
 }
 
 /// The line under the stops, its stations, and the signal on its way to the focus.
-fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels) {
+fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &mut Vec<Layer>) {
     let level = |i: usize| levels.ground - outline(i).foot * levels.step + TRACK / 2.0;
     let [left, _, wide, _] = view.visible();
     let mut points = vec![[
@@ -475,16 +496,22 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels) {
     for (i, card) in view.cards.iter().enumerate() {
         let at = [centre(i), level(i)];
         if card.selectable {
+            let start = ink.out.len();
             ink.disc(at, 5.2, INK);
             ink.disc(at, 2.6, PAPER);
+            // It overlaps its stop's foot, so it stands with it.
+            depth::push(layers, start..ink.out.len(), lift(view, i));
         }
     }
     if !view.add_focused && view.focus < stops.len() {
         let x = signal(view, stops);
         let at = [x, along(&points, x)];
+        let start = ink.out.len();
         ink.disc(at, 10.5, INK);
         ink.disc(at, 7.0, LINE);
         ink.disc(at, 3.0, PAPER);
+        // In front of both stops it passes between, whose depths add to this.
+        depth::push(layers, start..ink.out.len(), lifted(view));
     }
 }
 

@@ -22,6 +22,7 @@ use oag_disc::vpk::IndexError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
+use oag_ui_screens::shell::launcher::depth;
 use oag_ui_screens::shell::launcher::steam::Report;
 
 use crate::app::gpu::Gpu;
@@ -58,6 +59,8 @@ pub(crate) struct LauncherStage {
     pub(crate) reloaded: Option<Box<crate::mods::Mods>>,
     /// The player pressed QUIT.
     pub(crate) quit: bool,
+    /// The stereo eye this draw is for and the share of the depth it shows, `None` for mono.
+    pub(crate) eye: Option<(oag_raceplay::stereo::Side, f32)>,
 }
 
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
@@ -98,6 +101,7 @@ impl LauncherStage {
             index: None,
             adding: adding::Jobs::default(),
             quit: false,
+            eye: None,
         }
     }
 
@@ -304,7 +308,12 @@ impl LauncherStage {
                 .set_sprites(&gpu.device, &gpu.queue, &self.sheet);
         }
         self.set_viewport(viewport);
-        let mut list = launcher::draw(&self.launcher, &self.sheet);
+        let (mut list, layers) = launcher::draw_layered(&self.launcher, &self.sheet);
+        if let Some((side, share)) = self.eye {
+            let width = oag_display::space::SCREEN.0 + 2.0 * reach(viewport).side;
+            let left = side == oag_raceplay::stereo::Side::Left;
+            depth::shift(&mut list, &layers, share, width, left);
+        }
         // The chooser's header and footer reach the edges of a window taller than its grid. A
         // route places itself by the view's `extra` and `side`, so it is left where it drew.
         if self.launcher.route_screen().is_none() {

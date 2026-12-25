@@ -48,7 +48,7 @@ use oag_gameplay::input::{Button, Input};
 use oag_ui::frontend::Draw;
 use oag_ui::hints::Hint;
 use oag_ui_screens::shell::launcher::{
-    Build, Candidate, Chooser, State, cards, package, route, steam,
+    Build, Candidate, Chooser, State, cards, depth, package, route, steam,
 };
 
 use oag_display::space::SCREEN;
@@ -417,10 +417,20 @@ pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
 /// `sheet` is the one [`art`] builds, which the list needs none of.
 #[must_use]
 pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
+    draw_layered(launcher, sheet).0
+}
+
+/// [`draw`] with the draws that stand in front of the screen in stereo 3D: none of the add
+/// flow's screen, which lies on it.
+#[must_use]
+pub fn draw_layered(
+    launcher: &Launcher,
+    sheet: &oag_hud::sprite::Sheet,
+) -> (Vec<Draw>, Vec<depth::Layer>) {
     if launcher.add_screen() {
-        return draw_list(launcher);
+        return (draw_list(launcher), Vec::new());
     }
-    launcher.chooser.draw(sheet)
+    launcher.chooser.draw_layered(sheet)
 }
 
 /// The key hints [`draw_list`] puts on screen.

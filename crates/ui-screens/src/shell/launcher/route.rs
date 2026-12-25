@@ -24,6 +24,7 @@ use oag_ui::frontend::{Align, Draw};
 
 use super::Chooser;
 use super::cards::{self, Card};
+use super::depth::Layer;
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -102,6 +103,9 @@ pub struct View {
     pub leaving: Option<f32>,
     /// The add button holds the keys' cursor, so no card is focused.
     pub add_focused: bool,
+    /// How much of the stereo depth is drawn: it goes while the add button, a note or a pass has
+    /// the screen.
+    pub lit: f32,
     /// `OPENANTIGRAV`.
     pub heading: &'static str,
     /// Which build this is ([`Chooser::build_text`]).
@@ -340,6 +344,7 @@ impl Chooser {
             leaving: state.clock.left.map(|tick| state.clock.since(tick)),
             ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
+            lit: self.depth.lit(self.depth_focus()),
             heading: "OPENANTIGRAV",
             build: self.build_text(),
             build_letters: self.build_letters(),
@@ -415,7 +420,7 @@ impl Chooser {
 
 /// The screen's draw list, or `None` when another screen draws.
 #[must_use]
-pub(super) fn draw(launcher: &Chooser, sheet: &Sheet) -> Option<Vec<Draw>> {
+pub(super) fn draw(launcher: &Chooser, sheet: &Sheet) -> Option<(Vec<Draw>, Vec<Layer>)> {
     let (view, layout) = launcher.route_screen()?;
     Some(draw::draw(&view, &layout, sheet))
 }
