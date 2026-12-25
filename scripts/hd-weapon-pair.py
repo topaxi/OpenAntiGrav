@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--out", type=Path)
     ap.add_argument("--fire-clock", type=float, help="lap-clock second the shot left; default: the press window's end")
     ap.add_argument("--button", default="square", help="ours' fire button")
+    ap.add_argument("--hold-ticks", type=int, default=1, help="ticks ours' fire button is held (the Cannon fires while held)")
     ap.add_argument("--image", default=str(MAIN / "data/images/hdfury-ps3-eu-dec.iso"))
     ap.add_argument("--oag-game", default=str(HERE.parent / "target/debug/oag-game"))
     ap.add_argument("--platform", default="hd-fury")
@@ -84,7 +85,7 @@ def main():
         fire_tick = go + round(fire_clock * 60)
         ticks = go + round(ship["race_clock_s"] * 60) - HUD_LAG_TICKS
         script = out / ("fire_%s.inputs" % stem)
-        script.write_text("%d none\n1 %s\n600 none\n" % (fire_tick, args.button))
+        script.write_text("%d none\n%d %s\n600 none\n" % (fire_tick, args.hold_ticks, args.button))
         cam = [camera["eye"], camera["forward"], camera["up"]]
         numbers = ",".join("%.6f" % v for part in cam for v in part)
         flags = ce.ours_flags(plat)

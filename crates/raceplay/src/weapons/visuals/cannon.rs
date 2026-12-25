@@ -118,6 +118,7 @@ impl Race {
         use oag_fx::weapon_quads::{geometry, random};
         let dt = TickRate::DEFAULT.dt();
         let tick = self.core.sim.world.tick as u32;
+        let (bolt_start, flash_start) = (bolt.len(), flash.len());
         for projectile in &self.core.sim.world.projectiles.slots {
             if projectile.kind != Some(oag_tables::weapons::Weapon::Cannon) {
                 continue;
@@ -160,6 +161,10 @@ impl Race {
             flash.extend(geometry::flash_vertices(
                 centre, right, up, half_size, rotation, alpha,
             ));
+        }
+        if let Some(look) = draw.look {
+            geometry::scale_rgb(&mut bolt[bolt_start..], look.quad_rgb_scale);
+            geometry::scale_rgb(&mut flash[flash_start..], look.quad_rgb_scale);
         }
     }
 }

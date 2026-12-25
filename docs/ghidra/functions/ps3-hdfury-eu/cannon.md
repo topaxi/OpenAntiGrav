@@ -155,8 +155,11 @@ centred on the translation of `CannonBullet_GetMuzzleMatrix`, not on the
 round. Its half-size is `+0x248 * 3.0` (`0x008aa6f0`), it is rotated by
 `+0x24c`, and it uses the `+0x1f8` texture.
 
-**Not read:** the blend state and depth state `0x002c4ad0` binds. The engine
-reuses Pulse's measured additive pipeline for both quads. `cannon_muzzle_flash.gtf`
+Both quads' states bind `psys_simplegeom` and are additive (`0x302`/`0x10001`, read
+live), so their colour is halved
+([particle-render.md](particle-render.md), "Which program each particle draw binds"). **Not
+read:** the depth state `0x002c4ad0` binds. The engine draws both with Pulse's additive
+pipeline. `cannon_muzzle_flash.gtf`
 decodes to opaque alpha with a mean red of `15/255`: a dim additive sprite
 with a bright core. Much of that core sits inside the boom at the locator.
 
@@ -194,7 +197,9 @@ receiving either name during a Cannon shot) would settle it.
 
 `oag_hd::race::CANNON_LOOK` carries the reading above. The draw side is
 `oag_raceplay` (`weapons/visuals/cannon.rs`), with the locators from
-`oag_livery::cannon_flash`. Two things are **chosen, not measured**:
+`oag_livery::cannon_flash`. The quads carry `quad_rgb_scale` 0.5. The muzzle flash **model**
+still reads brighter than the original's (same hull and pose, 2026-12-25); its material is not
+compared. Two things are **chosen, not measured**:
 
 - **Which side flashes.** The engine's round is spawned by
   `oag_weapons::projectile::cannon::launch` a quarter-hull left or right of

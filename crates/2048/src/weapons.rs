@@ -160,6 +160,9 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
     flash_size_range: (0.25, 1.0),
     // `0x811ddde4`, the gifted arm (`cannon-casings.md`, "The muzzle flash").
     gift_flash_size_range: Some((1.0, 2.0)),
+    // Which program its quads bind and the constant its `psys_simplegeom` scales by are
+    // unread (`particle-render.md`, "Which program each particle draw binds").
+    quad_rgb_scale: 1.0,
     body: CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

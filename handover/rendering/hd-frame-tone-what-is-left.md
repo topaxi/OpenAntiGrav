@@ -32,8 +32,13 @@ is refused: [hd-track-tone.md](../../docs/rendering/hd-track-tone.md).
 - **Metropia** lamps slightly over (ceiling clipped 0.51 % against 0.03-0.15 % at the grid, 2.72 %
   against 1.02-1.03 % at throttle); one dark Amphiseum interior pose reads 1.21x. Non-road material
   families read 1.1-1.4x (sun, `x8` specular scale, saturation).
-- **Particles and effects** end on the original's `/2` output scale; `oag-fx` does not apply it.
-  Omega's circuit shaders need an `omod` census for the same scale.
+- **Cannon muzzle flash model** (`hd_muzzleflash`) reads brighter than the original's at the same
+  hull and pose: its material is not compared.
+- **The Cannon quads' half** is wired on HD only. Omega's and 2048's `psys_simplegeom` scale too:
+  checked, applies, not wired until their binding draws are read
+  ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "Which
+  program each particle draw binds").
+- Omega's circuit shaders need an `omod` census for the `/2` output scale.
 - **`hd_behind_glass_frame`'s teal window** comes from a capture without the option; re-shoot Vineta K.
 - Fury's own circuits and DLC packs have no original frame at all.
 - **SPU lights:** what arms the flare's `+0x240` transition tint (`(80,10,0)`), and the producer of
@@ -44,4 +49,4 @@ is refused: [hd-track-tone.md](../../docs/rendering/hd-track-tone.md).
 
 1. Re-shoot the `hd/*` originals at scale 100 with `Write Color Buffers` on (and Vineta K's teal
    window).
-2. Apply the `/2` to `oag-fx` behind `Looks::lit_output_halved` and compare a weapon frame.
+2. Compare the `hd_muzzleflash` model's material against the original's draw.

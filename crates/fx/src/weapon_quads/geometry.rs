@@ -82,6 +82,16 @@ pub const FLASH_ALPHA_RANGE: (u8, u8) = (0x96, 0xff);
 /// written once in `Cannon_Construct` and never touched again. Confidence 90.
 pub const BOLT_COLOUR: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
+/// Multiplies each vertex's red, green and blue by `scale`, leaving alpha
+/// (`oag_title::weapons::CannonLook::quad_rgb_scale`).
+pub fn scale_rgb(vertices: &mut [GpuVertex], scale: f32) {
+    for vertex in vertices {
+        for channel in &mut vertex.colour[..3] {
+            *channel *= scale;
+        }
+    }
+}
+
 /// One camera-facing ribbon between `near` and `far`, `width` wide along
 /// `width_vec`, in the same six-vertex triangle-list shape
 /// [`crate::exhaust::sprite::quad`] uses.

@@ -794,6 +794,11 @@ pub struct CannonLook {
     pub flash_size_range: (f32, f32),
     /// [`Self::flash_size_range`] for a gifted magazine's rounds, on a title that has one.
     pub gift_flash_size_range: Option<(f32, f32)>,
+    /// What the title's particle program multiplies the bolt and flash quads' red, green and
+    /// blue by; alpha is untouched
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "Which program each particle
+    /// draw binds").
+    pub quad_rgb_scale: f32,
     /// Where [`WeaponModels::cannon`] is drawn.
     pub body: CannonBody,
 }

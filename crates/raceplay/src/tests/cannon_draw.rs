@@ -159,3 +159,24 @@ fn hd_centres_its_flash_quad_on_the_muzzle_and_draws_none_without_one() {
     );
     assert!(!bolt.is_empty(), "the streak still draws");
 }
+
+#[test]
+fn hd_quads_carry_half_the_colour_and_full_alpha_where_pulse_carries_all() {
+    let race = one_round(0);
+    let quads = |draw: &CannonDraw| {
+        let (mut bolt, mut flash) = (Vec::new(), Vec::new());
+        race.cannon_quad_vertices(draw, Vec3::X, Vec3::Y, &mut bolt, &mut flash);
+        (bolt, flash)
+    };
+    let (bolt, flash) = quads(&hd_draw());
+    assert!(!bolt.is_empty() && !flash.is_empty());
+    for vertex in bolt.iter().chain(&flash) {
+        assert_eq!(vertex.colour[..3], [0.5; 3]);
+    }
+    assert!(bolt.iter().all(|v| v.colour[3] == 1.0));
+    let (bolt, flash) = quads(&CannonDraw::default());
+    assert!(!bolt.is_empty() && !flash.is_empty());
+    for vertex in bolt.iter().chain(&flash) {
+        assert_eq!(vertex.colour[..3], [1.0; 3]);
+    }
+}
