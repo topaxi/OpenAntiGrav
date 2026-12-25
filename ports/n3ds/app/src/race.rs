@@ -1227,8 +1227,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             owed = 0.0;
         }
         audio.follow(flow.paused(), menu.is_some());
-        for step in flow.take_log() {
+        let steps = flow.take_log();
+        for step in &steps {
             link.line(&format!("flow {step:?}"));
+        }
+        if !steps.is_empty() {
+            link.save();
         }
         let before = now();
         let mut ran = 0;
