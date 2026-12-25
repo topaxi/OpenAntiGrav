@@ -47,7 +47,7 @@ fn check(source: &str, track: &str) {
             .and_then(|t| model.textures.get(t))
             .and_then(Option::as_ref)
             .map(|t| t.label.as_str());
-        if label.and_then(oag_render::gantry::slot_number) != Some(8) {
+        if label.and_then(oag_mesh::gantry::slot_number) != Some(8) {
             continue;
         }
         for i in draw.range.clone() {

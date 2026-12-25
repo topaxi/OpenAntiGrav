@@ -11,6 +11,7 @@
 //! - [`stereo`] is the 3D eye law: the offset and image shift of each eye from the game camera.
 
 pub mod craft_shadow;
+pub mod gantry;
 pub mod locators;
 pub mod mesh;
 pub mod orbit;

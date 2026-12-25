@@ -21,10 +21,10 @@
 //! frames at those times; nothing here authors a state.
 
 #[cfg(feature = "view")]
+use oag_mesh::gantry::panel;
+#[cfg(feature = "view")]
 use oag_mesh::mesh::Model;
 use oag_race::Standing;
-#[cfg(feature = "view")]
-use oag_render::gantry::panel;
 
 use super::clock::ReleaseWindow;
 

@@ -41,7 +41,7 @@
 
 use oag_core::math::{Mat3, Mat4, Quat, Vec3};
 
-use oag_mesh::mesh::Model;
+use crate::mesh::Model;
 
 pub mod panel;
 
@@ -184,7 +184,7 @@ pub fn flip_served_placeholder_v(model: &mut Model, served: &[u32]) -> usize {
 /// shows the card on the quad instead of the stage's own surface: how many vertices were switched off, and how many
 /// were left alone.
 ///
-/// Rides a glow-table entry of [`ZoneRole::Exempt`](oag_mesh::mesh::material::ZoneRole::Exempt), named
+/// Rides a glow-table entry of [`ZoneRole::Exempt`](crate::mesh::material::ZoneRole::Exempt), named
 /// by the vertex's material index (`slots::MATERIAL_SHIFT`). **A vertex that
 /// already names an entry is left alone** and counted, and so is every vertex
 /// once the table is full: the caller reports them, since a quad still graded
@@ -192,8 +192,8 @@ pub fn flip_served_placeholder_v(model: &mut Model, served: &[u32]) -> usize {
 ///
 /// Which quads need it: see `oag_mesh_render::mesh_render::encode::ZONE_EXEMPT_RATE`.
 pub fn exempt_served_placeholders_from_zone(model: &mut Model, served: &[u32]) -> (usize, usize) {
-    use oag_mesh::mesh::material::{Material, Surface, ZoneRole};
-    use oag_mesh::mesh::{rcs::EMISSIVE_LIMIT, slots};
+    use crate::mesh::material::{Material, Surface, ZoneRole};
+    use crate::mesh::{rcs::EMISSIVE_LIMIT, slots};
     let slots_of_served: Vec<usize> = model
         .textures
         .iter()
@@ -428,7 +428,7 @@ fn strip_texture(model: &mut Model, matches: impl Fn(&str) -> bool) -> usize {
         return 0;
     }
     let is_match =
-        |draw: &oag_mesh::mesh::DrawCall| draw.texture.is_some_and(|slot| slots.contains(&slot));
+        |draw: &crate::mesh::DrawCall| draw.texture.is_some_and(|slot| slots.contains(&slot));
     let mut removed = 0;
     for draws in [
         &mut model.draws,
@@ -446,7 +446,7 @@ fn strip_texture(model: &mut Model, matches: impl Fn(&str) -> bool) -> usize {
 ///
 /// All of it is measured off the track's own vertices, in track space, after
 /// the mesh build has composed the scene transforms - the same space
-/// [`oag_mesh::mesh::DrawCall::bounds`] is in.
+/// [`crate::mesh::DrawCall::bounds`] is in.
 #[derive(Debug, Clone, Copy)]
 pub struct Mount {
     /// The scene node the surface belongs to, for reporting.
@@ -578,7 +578,7 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
         return None;
     }
 
-    let bound: Vec<&oag_mesh::mesh::DrawCall> = [
+    let bound: Vec<&crate::mesh::DrawCall> = [
         &model.draws,
         &model.alpha_tested_draws,
         &model.transparent_draws,
@@ -659,7 +659,7 @@ pub fn clip_to_panel(model: &mut Model, half_width: f32, seconds: f32) -> usize 
     // towards the crowded side to move a parked board back onto the panel by a
     // unit or two. Which is exactly what it did: one of the `FINAL LAP` board's
     // three draws survived the clip on eleven of twelve circuits.
-    let midpoint = |draw: &oag_mesh::mesh::DrawCall| -> Option<f32> {
+    let midpoint = |draw: &crate::mesh::DrawCall| -> Option<f32> {
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         for i in draw.range.clone() {
             let v = model.vertices[model.indices[i as usize] as usize];
@@ -681,7 +681,7 @@ pub fn clip_to_panel(model: &mut Model, half_width: f32, seconds: f32) -> usize 
     // `gantry_mount_ground_truth`, which measures the glyph node's normal at
     // `(0, 0, 1)` - so "across the panel" is the model's own x.
     let outside =
-        |draw: &oag_mesh::mesh::DrawCall| midpoint(draw).is_some_and(|x| x.abs() > half_width);
+        |draw: &crate::mesh::DrawCall| midpoint(draw).is_some_and(|x| x.abs() > half_width);
     let lists = [
         &model.draws,
         &model.alpha_tested_draws,

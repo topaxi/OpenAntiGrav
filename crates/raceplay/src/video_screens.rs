@@ -109,16 +109,16 @@ pub(super) fn load(
         report.push("video screens: none, a ported circuit's Zone plays no movie".to_string());
         return None;
     }
-    let mut numbered = oag_render::gantry::video_screen_slots(track_model);
+    let mut numbered = oag_mesh::gantry::video_screen_slots(track_model);
     // A title with a movie plays it on its `billboardN` stubs too, which are otherwise
     // placeholders for adverts.
     let billboards = if title.video_screens.is_some() {
-        oag_render::gantry::billboard_screen_slots(track_model)
+        oag_mesh::gantry::billboard_screen_slots(track_model)
     } else {
         Vec::new()
     };
     numbered.extend(&billboards);
-    let draws = oag_render::gantry::screen_draws(track_model, &numbered);
+    let draws = oag_mesh::gantry::screen_draws(track_model, &numbered);
     if draws == 0 {
         return None;
     }
@@ -151,7 +151,7 @@ pub(super) fn load(
             Some(screens)
         }
         Err(why) => {
-            oag_render::gantry::strip_video_screens(track_model);
+            oag_mesh::gantry::strip_video_screens(track_model);
             report.push(format!(
                 "{draws} video-screen draw(s) drawn as nothing: {why}"
             ));

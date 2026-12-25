@@ -39,7 +39,7 @@
 mod alloc_count;
 pub mod camera;
 pub mod collision;
-pub mod gantry;
+
 pub mod ghost;
 pub mod loading;
 pub mod probe_blend;

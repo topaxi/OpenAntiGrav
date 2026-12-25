@@ -13,7 +13,7 @@
 //! transform to find**: the thing the constructor writes as an identity matrix
 //! is the camera's cached view matrix, filled in on the first update. Where the
 //! picture lands is decided by the track, which authors a quad textured
-//! `billboardN.tga` for slot N - the same quad `oag_render::gantry` measures
+//! `billboardN.tga` for slot N - the same quad `oag_mesh::gantry` measures
 //! for slot 8's mount.
 //!
 //! **The target size and the clip planes are the title's**
@@ -120,7 +120,7 @@ pub fn load(
     spec: &oag_title::adverts::Adverts,
     report: &mut Vec<String>,
 ) -> Vec<Card> {
-    let placeholders = oag_render::gantry::placeholder_texture_slots(track_model);
+    let placeholders = oag_mesh::gantry::placeholder_texture_slots(track_model);
     let catalogue = archives
         .read_name(CATALOGUE)
         .map(|blob| oag_tables::billboard_pool::parse(&blob))
@@ -480,7 +480,7 @@ impl Cards {
 
     /// Points every placeholder material of `track` whose slot has a card at
     /// that card's target. `placeholders` is
-    /// [`oag_render::gantry::placeholder_texture_slots`] of the track model.
+    /// [`oag_mesh::gantry::placeholder_texture_slots`] of the track model.
     pub(super) fn bind_into(
         &mut self,
         device: &wgpu::Device,
