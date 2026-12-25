@@ -14,8 +14,15 @@ Place, size and outline of the PS2's race text are wired. Evidence:
 
 - The HUD screen's own position (`+0x3c`/`+0x40`) is (2.90, -6.58) in the Zone state and the picture
   has the HUD about 17 units right and 5 up. Ours holds it still.
-- `Arcade_HUD1.xml` to `HUD4.xml` (top, bottom, left, right) are on the disc. Ours draws
-  `SplitHud_Pulse.toml`.
+- The split screen's layouts are on the disc and unused; ours draws `SplitHud_Pulse.toml`. By their
+  offsets (which seat gets which number is not read, `FUN_00147040` writes it):
+
+  | File | Half | Offset |
+  | --- | --- | --- |
+  | `Arcade_HUD1.xml` | top | `OffsetY` 12 |
+  | `Arcade_HUD2.xml` | bottom | `OffsetY` 239 |
+  | `Arcade_HUD3.xml` | left | `OffsetX` 23 |
+  | `Arcade_HUD4.xml` | right | `OffsetX` 340 |
 - The track panel at a race's start and the demo's text take none of the text laws on the PS2.
 
 ## Next Steps

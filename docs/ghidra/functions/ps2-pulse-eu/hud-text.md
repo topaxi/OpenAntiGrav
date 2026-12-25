@@ -104,6 +104,24 @@ The Zone pair is the 60 Hz check, once its displacement (below) is taken out: th
 0.09 before, 0.77 on the 50 Hz raster, **0.87** on the 60 Hz one; the class name 0.58, 0.65,
 **0.79**.
 
+**The whole frame.** Mean absolute grey at 1280x720 over the 18 race pairs, lower is better:
+
+| Ours against the original's frame | before | after | better |
+| --- | --- | --- | --- |
+| The page's way: the original widened by 15/14, ours as it is | 15.44 | 15.92 | 0 of 18 |
+| The original as grabbed, ours squeezed by 14/15 | 15.38 | 15.86 | 0 of 18 |
+| The original as grabbed, ours as it is | 27.89 | 26.61 | 17 of 18 |
+| The original as grabbed, ours' world squeezed and its four HUD corners not | 16.97 | 15.70 | 17 of 18 |
+
+The original's world is 7 % narrower than ours while its HUD fills the same width, so no single
+stretch lines up both: the first two rows put our HUD beside the original's, the third puts the world
+beside it, and only the fourth, a composite with the same four boxes before and after, models the
+original's frame. The one pair the last two rows do not improve is Zone (37.87 to 38.54 in the
+third), whose whole HUD is displaced in the original's frame (below).
+
+**So the comparison page's whole-frame score cannot judge a HUD change on a PS2 race pair.** Judge it
+on `theirs-gs.png`.
+
 A PCSX2 frame at twice the size sits a quarter of a native pixel right of and below ours,
 because the GS samples at whole coordinates. That holds for the whole frame, so nothing is
 moved for it.
