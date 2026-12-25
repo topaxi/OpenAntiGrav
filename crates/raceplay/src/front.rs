@@ -68,7 +68,7 @@ impl Offer {
                     offer.title = Some(
                         oag_source::title::ALL
                             .into_iter()
-                            .find(|title| title.name == item.id)
+                            .find(|title| item.id == title.name)
                             .ok_or_else(|| format!("choices.txt: {line}"))?,
                     );
                 }
