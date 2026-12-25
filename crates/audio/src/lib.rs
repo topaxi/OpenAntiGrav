@@ -43,6 +43,7 @@ pub mod binaural;
 #[cfg(not(feature = "binaural"))]
 #[path = "binaural_absent.rs"]
 pub mod binaural;
+mod adpcm;
 pub mod limiter;
 pub mod mixer;
 pub mod output;
@@ -51,8 +52,10 @@ pub mod spatial;
 pub mod spectrum;
 pub mod wav;
 
+pub use adpcm::Adpcm;
 pub use mixer::{
     Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, Play, Sound, VoiceId,
+    VoiceNow,
 };
 #[cfg(feature = "device")]
 pub use output::Tap;
