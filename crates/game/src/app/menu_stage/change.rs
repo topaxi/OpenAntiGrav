@@ -15,16 +15,17 @@ pub(crate) struct PageChange {
     pub(super) tween: oag_ui::anim::Tween,
     /// How far each half travels.
     pub(super) shape: menu::Transition,
-    /// Which way the tree was stepped, [`menu::Step::Forward`] on a title that does not
-    /// reverse the zoom.
+    /// Which way the tree was stepped.
     pub(super) step: menu::Step,
+    /// The title's zoom.
+    pub(super) zoom: oag_title::PageZoom,
 }
 
 impl PageChange {
     /// The half being left and the half arriving, as a draw `back` seconds short of the last
     /// step shows them.
     pub(super) fn poses(&self, back: f32) -> (menu::Pose, menu::Pose) {
-        self.shape.poses(&self.tween, back, self.step)
+        self.shape.poses(&self.tween, back, self.step, self.zoom)
     }
 }
 
@@ -58,6 +59,11 @@ impl MenuStage {
         leaving
     }
 
+    /// Whether a confirm or back press is dropped now rather than acted on.
+    pub(crate) fn drops_presses(&self) -> bool {
+        self.change.is_some() && self.skin.change_drops_presses()
+    }
+
     /// `forward` or `back`, while a change is in flight.
     pub(crate) fn zoom_direction(&self) -> Option<&'static str> {
         // Read off what is drawn: a page arriving from larger than the screen is a step back.
@@ -87,11 +93,8 @@ impl MenuStage {
             leaving,
             tween: oag_ui::anim::Tween::new(self.skin.transition_secs()),
             shape: menu::Transition::default(),
-            step: if self.skin.back_reverses_zoom() {
-                step
-            } else {
-                menu::Step::Forward
-            },
+            step,
+            zoom: self.skin.page_zoom(),
         });
     }
 }

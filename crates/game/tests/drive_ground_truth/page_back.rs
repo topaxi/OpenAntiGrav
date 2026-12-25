@@ -19,6 +19,26 @@ fn every_way_back_on_pulse_runs_the_zoom_in_reverse() {
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
 
+/// A confirm or back pressed while a change runs is dropped, as the original drops it, by pad,
+/// Escape and click. Each is pressed again after the change to show it counts then. Cursor
+/// movement is not dropped.
+#[test]
+#[ignore = "needs pulse-psp-eu.chd under data/images and a GPU adapter"]
+fn a_press_during_a_page_change_is_dropped() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let script = "boot; select options; ticks 40; press cross; ticks 4; \
+                  hold circle 1; expect screen.id=options; escape; expect screen.id=options; \
+                  mouse 290 145; click; expect screen.id=options; \
+                  hold down 1; expect focus=GRAPHICS; hold up 1; \
+                  ticks 40; click; expect screen.id=display; \
+                  ticks 40; press circle; ticks 4; hold circle 1; expect screen.id=options; \
+                  ticks 40; hold circle 1; expect screen.id=main";
+    let run = drive(&image, "page-drop", script, None);
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+}
+
 /// PS2 draws no page zoom in the original, so its skin does not reverse ours.
 #[test]
 #[ignore = "needs pulse-ps2-eu.chd under data/images and a GPU adapter"]

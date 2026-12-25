@@ -113,6 +113,13 @@ pub(super) fn menu_pointer(
     if pointer.is_idle() {
         return Vec::new();
     }
+    // A click is a confirm or a back, which a running page change drops; hover still moves.
+    let mut pointer = pointer.clone();
+    if stage.drops_presses() {
+        pointer.clicked = false;
+        pointer.back = false;
+    }
+    let pointer = &pointer;
     if pointer.clicked && pointer.at.is_some_and(|at| stage.tap_pause_card(at)) {
         return Vec::new();
     }

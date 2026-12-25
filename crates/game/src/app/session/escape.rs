@@ -379,6 +379,9 @@ impl Session {
             if stage.prompt.take().is_some() {
                 return;
             }
+            if stage.drops_presses() {
+                return;
+            }
             let before = stage.menu.page().id.clone();
             let leaving = stage.leaving_page(&|button| self.controls.bound_keys(button), paused);
             stage.menu.take_step();

@@ -744,10 +744,16 @@ impl Skin {
             })
     }
 
-    /// How long a page change takes. `transition=`.
+    /// How the pages of a change zoom.
     #[must_use]
-    pub fn back_reverses_zoom(&self) -> bool {
-        self.skin.back_reverses_zoom
+    pub fn page_zoom(&self) -> oag_title::PageZoom {
+        self.skin.page_zoom
+    }
+
+    /// Whether confirm and back are dropped while a page change runs.
+    #[must_use]
+    pub fn change_drops_presses(&self) -> bool {
+        self.skin.change_drops_presses
     }
 
     /// How long a page change takes. `transition=`.
@@ -1071,7 +1077,8 @@ mod tests {
         pulse_text_glow: true,
         glow_by_texel: false,
         transition_secs: 0.5,
-        back_reverses_zoom: false,
+        page_zoom: oag_title::PageZoom::Assumed,
+        change_drops_presses: false,
         strip: None,
         blocks: None,
         list: None,

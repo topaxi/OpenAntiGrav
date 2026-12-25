@@ -81,6 +81,20 @@ pub struct MenuStrip {
     pub selected_fill: Option<&'static str>,
 }
 
+/// How the pages of a change zoom. The alpha crossfade is the same for all three.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PageZoom {
+    /// Unmeasured: the built-in zoom (`oag_ui::menu::Transition`), forward in both directions.
+    Assumed,
+    /// Measured: the shallower page follows `leaving`, its scale at even steps of the change from
+    /// rest, and the deeper one scales linearly between `arriving_from` and rest. A step back
+    /// reads both in reverse.
+    Measured {
+        leaving: &'static [f32],
+        arriving_from: f32,
+    },
+}
+
 /// One title's menu presentation.
 ///
 /// Held by [`crate::Title`] so that opening one title's archives while drawing
@@ -334,10 +348,11 @@ pub struct MenuSkin {
     /// confirmed: Pulse's `Main Menu` is authored `0.5` and runs about 13 presented
     /// frames at the front end's 30 Hz.
     pub transition_secs: f32,
-    /// A step back plays the page zoom in reverse: the page left shrinks and the one arriving
-    /// shrinks in from larger. Measured on Pulse (`docs/ui/menus-original.md`, "The transition");
-    /// false where unmeasured.
-    pub back_reverses_zoom: bool,
+    /// How the two pages of a change zoom.
+    pub page_zoom: PageZoom,
+    /// Confirm and back presses made while a page change runs are dropped, not queued; cursor
+    /// movement still counts. Measured on Pulse (`docs/ui/menus-original.md`, "The transition").
+    pub change_drops_presses: bool,
     /// The main menu's `<HorizMenu>`, for a title that draws one.
     ///
     /// **`None` is a measurement**, not a gap (see [`MenuStrip`]). Read off the
@@ -633,7 +648,8 @@ mod tests {
         pulse_text_glow: true,
         glow_by_texel: false,
         transition_secs: 0.5,
-        back_reverses_zoom: false,
+        page_zoom: PageZoom::Assumed,
+        change_drops_presses: false,
         // Pulse's discs author no `<HorizMenu>`.
         strip: None,
         blocks: None,

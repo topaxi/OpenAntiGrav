@@ -980,6 +980,13 @@ impl Session {
                         Vec::new()
                     } else {
                         stage.pad_cursor = !self.pointer.pointer_spoke_last();
+                        // Dropped rather than queued: the original takes no confirm or back
+                        // until the change is over.
+                        if stage.drops_presses() {
+                            let buttons = self.controls.buttons_mut();
+                            buttons.take(crate::input::Button::Cross);
+                            buttons.take(roles.back);
+                        }
                         stage.step_pause_tiles(self.controls.buttons_mut());
                         stage.step_pause_card(self.controls.buttons_mut());
                         let mut events = stage.menu.update(self.controls.buttons_mut());

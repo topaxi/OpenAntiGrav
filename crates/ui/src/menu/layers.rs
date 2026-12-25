@@ -9,6 +9,7 @@
 
 use super::{Frame, Picture, Skin};
 use crate::frontend::Draw;
+use oag_title::PageZoom;
 
 /// One page's draws, split by what a page change is allowed to move.
 ///
@@ -189,24 +190,41 @@ impl Transition {
     /// The page being left and the page arriving, in that order, as a draw `back` seconds short of
     /// `tween`'s last step shows them.
     ///
-    /// A [`Step::Back`] runs the zoom in reverse: the page left is the deeper one, shrinking to
-    /// `in_scale`, and the one arriving comes down from `out_scale`, so the scale decelerates where
-    /// forward accelerates. The alpha follows the role (left fades out, arriving fades in) either
-    /// way.
+    /// Under [`PageZoom::Measured`] a [`Step::Back`] plays the zoom in reverse: the page left is
+    /// the deeper one and the one arriving comes down from past the screen. The alpha follows the
+    /// role (left fades out, arriving fades in) either way.
     #[must_use]
-    pub fn poses(&self, tween: &crate::anim::Tween, back: f32, step: Step) -> (Pose, Pose) {
+    pub fn poses(
+        &self,
+        tween: &crate::anim::Tween,
+        back: f32,
+        step: Step,
+        zoom: PageZoom,
+    ) -> (Pose, Pose) {
         let t = tween.eased_back(back);
-        let (leaving, arriving) = match step {
-            Step::Forward => (
+        let (leaving, arriving) = match zoom {
+            PageZoom::Assumed => (
                 1.0 + (self.out_scale - 1.0) * t,
                 self.in_scale + (1.0 - self.in_scale) * t,
             ),
-            Step::Back => {
-                let r = tween.eased_reversed(back);
-                (
-                    self.in_scale + (1.0 - self.in_scale) * r,
-                    1.0 + (self.out_scale - 1.0) * r,
-                )
+            PageZoom::Measured {
+                leaving,
+                arriving_from,
+            } => {
+                let progress = tween.progress_back(back);
+                let at = |progress: f32| {
+                    (
+                        sample(leaving, progress),
+                        arriving_from + (1.0 - arriving_from) * progress,
+                    )
+                };
+                match step {
+                    Step::Forward => at(progress),
+                    Step::Back => {
+                        let (shallow, deep) = at(1.0 - progress);
+                        (deep, shallow)
+                    }
+                }
             }
         };
         (
@@ -220,6 +238,15 @@ impl Transition {
             },
         )
     }
+}
+
+/// `curve` at `progress`, its knots at each multiple of `1 / curve.len()` and held after the
+/// last: the page it describes is gone by the end of the change.
+fn sample(curve: &[f32], progress: f32) -> f32 {
+    let at = (progress * curve.len() as f32).clamp(0.0, curve.len() as f32 - 1.0);
+    let index = at as usize;
+    let next = curve.get(index + 1).unwrap_or(&curve[index]);
+    curve[index] + (next - curve[index]) * (at - index as f32)
 }
 
 impl Default for Transition {
