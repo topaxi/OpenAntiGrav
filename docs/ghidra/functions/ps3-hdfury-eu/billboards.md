@@ -1287,13 +1287,22 @@ times `180 / 65535`, and `+0x1c`).
 (`aftermath`, `blitzed`, `corruption`, `impact`, `nuked`, `turbulance`, `voltage`,
 `vortex`; read off DATA00). **Confidence 90 for the campaign case.**
 
+**The board is authored, per grid** (2026-12-25): the string the branch reads is the grid's
+`BillboardName` attribute in `Data/Plugins/grids/grid_NN.xml`. Grids 0 to 7 (`DATA02`, `DATA04`,
+`DATA06`) name `<name>/<name>_LANDSCAPE.vex` (`uplift`, `warped`, `frenzy`, `vertigo`,
+`headrush`, `speedfreak`, `Dropzone`, `meltdown`); grids 8 to 15 (`DATA00`) name
+`<Name>/<Name>_board.vex` (`Blitzed` to `Aftermath`). A campaign race of ours now loads that model
+into slot 7 (`race::Options::campaign_board`); a replay of such a race rebuilds with `fx350`.
+
 **Outside a campaign** the branch condition (`field_0x90 != 0`) is false when no event
-id is set, so the manifest's `fx350.vex` stands, which is what this project draws.
-That is an inference from the condition, **60**, not a read: the next capture is
-`0x008b2dac@+0x90` in a race that did not come from the campaign. This project does
-not map a campaign grid to its board (`grid8` is `Blitzed`; the other seven pairings are
-unread), so an HD campaign race, once one exists, would show `fx350` where the original
-shows a board.
+id is set, so the manifest's `fx350.vex` stands. That is an inference from the condition, **60**,
+not a read: the next capture is `0x008b2dac@+0x90` in a race that did not come from the campaign.
+
+**Omega: checked, applies, inherited.** Its merged package's `grid_00.xml` carries the same
+`BillboardName` (`data09.psarc`; the other grids of that package were not seen to), and the wiring
+follows whatever the loaded grid names; Omega's constructor was not read for this branch.
+**2048: not checkable here** as a campaign rule of its own, its `SP.xml` events name no board; its
+HD and Fury add-on grids are HD's XML and follow the same path.
 
 ### What is wired, and what is not
 

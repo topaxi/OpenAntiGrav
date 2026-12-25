@@ -5467,4 +5467,20 @@ white colour, no scene light). Ground truth: `psp2_sign_glow_ground_truth`. Orig
 vertex permutations declare `NOVAColor` and `lightmapUV`. The loader applies the rule on both
 (`omegas_chenghou_quads_draw_their_picture_alone`). **Omega's Tower gantry is still black**: its
 `billboard8` quad is on `shared/objectlibrary/materials/fc06_lambert_emissive.rcsmaterial`, not
-`sign_emissive_glow`, and that program is unread.
+`sign_emissive_glow`; its programs are read below.
+
+## Omega's `fc06_lambert_emissive` adds its own picture (2026-12-25)
+
+**Confidence 90** (every pixel program of all 31 copies in the package, read with `gcn_dump`).
+
+Each program that samples `DiffuseMapSampler` outside the Zone pass ends
+`texel * (light + 1)`, `light` being that permutation's ambient, sun or lightmap sum: the lit
+ones as `v_mac_f32 vN, vX, vN` on the three texel registers, the ambient-only one as
+`v_mad_f32` with `constantAmbientColour`. The emissive term is the picture itself, outside the
+light, as on 2048 (`docs/formats/2048-material-params.md`, "The lit walls' own emissive").
+The loader applied it on 2048 only (`emissive_add.rs`, `ps4`), so a quad whose lightmap is near
+black drew black: Tech Tower's gantry board, the one case seen. The add now applies on both, to
+every surface on the file. Ground truth: `omegas_tower_gantry_quad_adds_its_own_picture`.
+
+Reproduce: `cargo run -p oag-rcs --example gcn_dump -- data/extracted/ps4/omega-eu-merged/data08.psarc
+data/environments2048/shared/objectlibrary/materials/fc06_lambert_emissive.rcsmaterial --at 0x9e24`.

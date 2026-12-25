@@ -3318,4 +3318,6 @@ Chenghou's black `NOVAColor` and by the other two's lightmaps. The quad's materi
 ([rcsmaterial.md](../formats/rcsmaterial.md), "2048's `sign_emissive_glow`"). The same census:
 16 HD-lineage circuits and nine native ones show a board; Park authors no `billboard8` quad (its
 start-grid panel is a video screen, [2048-status.md](../formats/2048-status.md), "Video
-screens"). Omega's Tower board is on `fc06_lambert_emissive` and stays black, unread.
+screens"). Omega's Tower board is on `fc06_lambert_emissive`: it drew black until 2026-12-25, when
+its GCN programs were read and the add they end on was applied
+([rcsmaterial.md](../formats/rcsmaterial.md), "Omega's `fc06_lambert_emissive`").
