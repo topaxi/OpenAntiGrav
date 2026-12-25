@@ -193,7 +193,8 @@ measured causes**:
 
 - **Vineta K's sky** is blown out to white in the original, and a mid-grey
   cloud picture in ours. The original adds its bloom after the curve, and
-  this renderer does not draw Omega's bloom (module docs). A brighter sky would
+  this renderer did not draw Omega's bloom when this was measured (drawn since 2026-11-04, "The
+  bloom chain" below; not re-measured). A brighter sky would
   also raise `LAvg` and lower the exposure for the whole frame (not measured). Ours, read off a
   probe pixel: `LAvg` 0.196, exposure 1.25, `t1` 1.506 on Vineta K; 0.149, 1.32
   and 1.0 on Anulpha Pass.
@@ -269,6 +270,9 @@ base's order differs only in where a nonzero tint would sit, and no code path dr
 tint `(1, 1, 0.97)`, constants in code: [exposure.md](../vita-2048-eu-v104/exposure.md), "The vignette"; `oag_post::wo_composite`), no
 `Vignette.*` keys were found in the extracted Vita files, and the Omega composite is gated to the PS4 geometry. **HD:** checked, differs: `hd_bloom` is its composite; a Fury frame is
 byte-identical before and after this change.
+
+The `wo_composite_*` program registry sits at `0x01623500` (noted 2026-10-05 as the lead to the
+`Tonemap.*` consumer, which turned out to be `0x01620980`).
 
 ## The bloom chain (2026-11-04, `omega-bloom-read`)
 

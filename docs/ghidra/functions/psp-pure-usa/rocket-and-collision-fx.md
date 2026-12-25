@@ -432,9 +432,8 @@ below stands for every other trigger on this page.
   for Pure: the same call site, the same `.COLLISIONS` cue name (confirmed
   against the disc's own bank data), and the same `0.8`-second cooldown as
   Pulse. `FUN_08831ddc` renamed `Sound_Play`, confidence 82.
-- **2026-09-01.** Written answering
-  `pures-particle-effects-decode-and-play-and-two.md`'s "no Pure trigger has
-  been read" and "does `WO_ROCKET_EXPLO_TRACK` spell differently" questions.
+- **2026-09-01.** Written answering the two open questions "no Pure trigger has
+  been read" and "does `WO_ROCKET_EXPLO_TRACK` spell differently".
   Both rocket explosions and the collision spark's trigger turned out to be
   readable directly, once the string- and `jal`-relocation traps documented
   on `psp-pure-eu` were worked the same way here; the track-hit effect turned

@@ -621,6 +621,12 @@ and fill them in for this track" comment, still unfilled here: `DisplayRecords`
 is read as a node but nothing populates it, so a set record still shows the
 placeholder).
 
+**Two checks for a preview or a "missing" name.** Sprite or mesh: raise PPSSPP's internal
+resolution; a fixed-size image stays blurry at 5x, geometry does not (per-entity distinctness proves
+nothing). Undeclared, or declared elsewhere: Pure's front end is skinnable and its colour globals
+live in `Data\Skins\Default\Skin.xml`, so check whether a title activates a style skin before
+recording a name as undeclared.
+
 **One overflow, not fixed here**: German's `RUNDEN-REKORD` (`LAP RECORD`) is
 wider than English's own and its authored `x` runs into `HÖHE`'s (`HEIGHT`)
 column, which is otherwise a separate authored `x`. Both are drawn exactly at

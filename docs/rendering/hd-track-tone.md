@@ -274,6 +274,13 @@ seconds apart starting five seconds after the walk returned, then one frame of R
    "The chevron panel draws black" below (2026-10-22).
 4. ~~**HD's `-1.5` LOD bias** on material textures~~ **wired and on, "Texture crispness" below**.
 
+## Refused: fitting the picture to the capture
+
+A corrective hue rotation, or any fitted colour or scale term, is not an acceptable fix for a
+difference against the original: it tunes to a capture. A fix names the wrong operation and corrects
+it. The exposure, gate and `scaleAdd` constants of the post chain are read off the disc and are not to
+be tuned.
+
 ## The blue cast (2026-10-21, later, `hd-blue-tone`)
 
 **Claim**: our HD frames carry a blue/cyan cast the original does not, caused
