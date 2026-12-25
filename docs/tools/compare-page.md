@@ -2856,14 +2856,16 @@ software renderer on a private memstick with a copy of the save and the packs.
 
 About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
 
-**The set**: 192 places, 32 entries times six, with no place left refused. The pictures are one debug `oag-game` build of
-this list's commit series (no engine code changed against `5bf435d77e`). The page's score blacks out the HUD corners
-(`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
+`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
+the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
 
-Seen by eye, not yet explained or fixed:
+Seen in the set, neither fixed here:
 
 - On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
-  running time where the original reads `record` and the circuit's record.
+  running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
+  disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
+  `11_Track`), so a pack's circuit has none.
 - Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
   much fainter or not at all.
 

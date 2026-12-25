@@ -70,14 +70,17 @@ What 2048 taught, for the next titles:
 - Vita3K stalls (the Sony card, a load stuck at 56 %) follow the machine's load: above about 20 most boots of
   a long evening failed, under 20 they passed.
 
-Seen in the Pulse PSP set, in our engine, none of them fixed or explained:
+Seen in the Pulse PSP set, in our engine, not fixed:
 
-- DLC circuits (Edgewinter, Vostok Reef, Gemini Dam, Orcus): HUD reads `total` where the original reads `record`.
+- DLC circuits: no `stats.xml` is read from the pack (`crates/raceplay/src/load/track_stats.rs` opens the base
+  `FEData.wad`), so the HUD reads `total` for `record`, and whatever else reads `track_stats` (the AI skill scale) has
+  none either. The latter was not measured.
 - Fort Gale: the soft glows on the rock walls (`fort-gale-black/lap-33`, `fort-gale-white/grid`) are faint or missing.
-- Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (`outpost-7-black/lap-50`).
-- Vostok Reef White 67 %: the water light on the walls is stronger in ours (`vostok-reef-white/lap-67`).
-- Basilico Black grid: our craft is lit brighter (`basilico-black/grid`).
-- Arc Prime White 33 %: the road ahead is darker in ours (`arc-prime-white/lap-33`).
+- Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
+- Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
+- Arc Prime White 33 %: the road ahead is darker in ours.
+- Vostok Reef White 67 % (water light on the walls), Basilico Black grid (craft brighter in ours): animation phase or a
+  real difference, not told apart.
 - A mint can land in the far camera view; `psp-tour.py` does not check the view at mint time, so a whole circuit is
   refused and needs a second mint.
 
