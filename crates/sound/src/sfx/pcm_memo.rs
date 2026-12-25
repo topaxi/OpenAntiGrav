@@ -11,7 +11,7 @@
 //! bytes: a bank read twice, or two banks that ship one waveform, share it too. The hash reads a
 //! few bytes of the waveform ([`Sampled`]); the map still compares every byte before it answers.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
@@ -54,8 +54,21 @@ pub(super) enum Codec {
     Pcm16(ByteOrder),
 }
 
+/// What a load makes of a PS-ADPCM waveform.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Form {
+    /// PCM samples, for this engine's mixer.
+    #[default]
+    Decoded,
+    /// The bytes as the bank holds them ([`oag_audio::Sound::adpcm`]), for a host whose
+    /// hardware decodes them. A cue that lays waveforms out into one sound is left to its flat
+    /// pick.
+    Adpcm,
+}
+
 #[derive(Default)]
 struct Memo {
+    form: Form,
     adpcm: Waveforms,
     kept: HashMap<Box<[u8]>, Arc<Adpcm>, BuildHasherDefault<Sampled>>,
     pcm16_big: Waveforms,
@@ -82,25 +95,11 @@ impl Memo {
 
 thread_local! {
     static MEMO: RefCell<Option<Memo>> = const { RefCell::new(None) };
-    static KEEP: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Runs `f` with every PS-ADPCM waveform this thread loads left compressed
-/// ([`oag_audio::Sound::adpcm`]), for a host whose hardware decodes it. A cue that lays
-/// waveforms out into one sound is then left to its flat pick.
-pub fn keeping_adpcm<R>(f: impl FnOnce() -> R) -> R {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            KEEP.set(self.0);
-        }
-    }
-    let _restore = Restore(KEEP.replace(true));
-    f()
-}
-
-pub(super) fn keeps_adpcm() -> bool {
-    KEEP.get()
+/// The form the open scope asks for; [`Form::Decoded`] where none is open.
+pub(super) fn form() -> Form {
+    MEMO.with_borrow(|memo| memo.as_ref().map_or(Form::Decoded, |memo| memo.form))
 }
 
 /// `data` compressed, held once per open memo.
@@ -115,24 +114,32 @@ pub(super) fn kept(data: &[u8]) -> Arc<Adpcm> {
     })
 }
 
-/// Runs `f` with waveform decodes memoised on this thread; a nested call keeps the outer memo.
+/// Runs `f` with waveform decodes memoised on this thread; a nested call keeps the outer memo
+/// and its form.
 pub fn scoped<R>(f: impl FnOnce() -> R) -> R {
-    struct Close(bool);
+    if MEMO.with_borrow(Option::is_some) {
+        return f();
+    }
+    scoped_as(Form::Decoded, f)
+}
+
+/// [`scoped`] with a memo of its own that makes `form` of every PS-ADPCM waveform.
+///
+/// The scope is this thread's: a waveform loaded on another thread while `f` runs is **not**
+/// covered and decodes to PCM.
+pub fn scoped_as<R>(form: Form, f: impl FnOnce() -> R) -> R {
+    struct Close(Option<Memo>);
     impl Drop for Close {
         fn drop(&mut self) {
-            if self.0 {
-                MEMO.with_borrow_mut(|memo| *memo = None);
-            }
+            MEMO.with_borrow_mut(|memo| *memo = self.0.take());
         }
     }
-    let opened = MEMO.with_borrow_mut(|memo| {
-        let open = memo.is_none();
-        if open {
-            *memo = Some(Memo::default());
-        }
-        open
-    });
-    let _close = Close(opened);
+    let _close = Close(MEMO.with_borrow_mut(|memo| {
+        memo.replace(Memo {
+            form,
+            ..Memo::default()
+        })
+    }));
     f()
 }
 
@@ -186,6 +193,20 @@ mod tests {
         // Closed: every ask decodes.
         decoded(Codec::Adpcm, &[1, 2], decode);
         assert_eq!(decodes.get(), 3);
+    }
+
+    #[test]
+    fn a_compressed_scope_ends_with_it_and_reaches_no_other_thread() {
+        assert_eq!(form(), Form::Decoded);
+        scoped_as(Form::Adpcm, || {
+            assert_eq!(form(), Form::Adpcm);
+            scoped(|| assert_eq!(form(), Form::Adpcm, "a nested load keeps it"));
+            std::thread::scope(|threads| {
+                threads.spawn(|| scoped(|| assert_eq!(form(), Form::Decoded)));
+            });
+        });
+        assert_eq!(form(), Form::Decoded);
+        scoped(|| assert_eq!(form(), Form::Decoded));
     }
 
     #[test]

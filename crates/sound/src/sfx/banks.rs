@@ -1414,7 +1414,7 @@ fn load_cue_record_with(
 }
 
 /// One waveform of a bank: its samples, or its bytes under
-/// [`super::pcm_memo::keeping_adpcm`].
+/// [`super::pcm_memo::Form::Adpcm`].
 #[derive(Debug, Clone)]
 pub(super) enum Waveform {
     Pcm(Arc<Vec<i16>>),
@@ -1460,7 +1460,7 @@ pub(super) fn decode_waveform(
     // Not every waveform is PS-ADPCM: on HD about a third set `+0x0e`'s `0x80`,
     // SCREAM's second voice type, 16-bit PCM behind a 16-byte header. See
     // `oag_formats::sblk::{NOT_ADPCM_FLAG, decode_pcm16}`.
-    Ok(if sound.is_adpcm() && super::pcm_memo::keeps_adpcm() {
+    Ok(if sound.is_adpcm() && super::pcm_memo::form() == super::pcm_memo::Form::Adpcm {
         Waveform::Adpcm(super::pcm_memo::kept(sblk::adpcm_played(data)))
     } else if sound.is_adpcm() {
         // The span's run-out block is not played: the encoder appends one past
