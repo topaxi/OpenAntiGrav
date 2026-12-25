@@ -700,7 +700,7 @@ do not expect a finished game outside Pulse.
 | `This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.` | The image is the encrypted redump dump, which this program does not decrypt. Use a decrypted image of your own disc or an extracted game folder. With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
 | The intro has no picture, and the log line `... will not decode, so it has no picture` | The movie would not decode (`--no-video` gives no picture too, and logs nothing). Report the line. The game is otherwise fine |
 | Window opens black, or no window | Vulkan driver missing or broken. The terminal prints a `renderer: vulkan: ...` line naming the adapter. A CPU adapter such as `llvmpipe` works but is slow |
-| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` | Install the PipeWire client library from the table in section 1. AppImages after 0.5.0 bring their own copy |
+| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` | Install the PipeWire client library from the table in section 1. An AppImage brings its own copy, except a 0.5.0 one downloaded before 2026-12-26: download it again |
 | A `frame: 50 ms` warning, then `frame: N more over 40 ms in the last 5.0 s` every few seconds | Frames are running slow, most often on a CPU renderer. Lower RENDER SCALE in the options |
 
 If something else fails, the log file named above has the detail. Include it

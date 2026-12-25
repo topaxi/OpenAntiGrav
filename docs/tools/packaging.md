@@ -306,6 +306,11 @@ virtual X display with Mesa's CPU Vulkan driver:
 | 0.5.0 as released | exits at once, status 127, with the line above |
 | the same program with the fallback | shows its window; with no sound card it runs silent, with an ALSA device it plays through ALSA |
 
+The three AppImages of the 0.5.0 release were replaced on 2026-12-25 (UTC) with
+repacked ones: the same program, byte for byte, plus the fallback, `AppRun` and
+PipeWire's licence, with new lines in `SHA256SUMS`. The x86-64 and Steam Deck
+files were started in that container; the arm64 one was only compared.
+
 On a machine with PipeWire the loader keeps the installed library. The `ldd`
 call in `AppRun` takes about 16 ms.
 
