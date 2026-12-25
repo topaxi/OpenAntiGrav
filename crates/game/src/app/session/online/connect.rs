@@ -217,6 +217,13 @@ impl Session {
         }
     }
 
+    /// Whether another player's machine runs the race handed off: always on a LAN.
+    pub(crate) fn race_is_a_players(&self) -> bool {
+        self.online
+            .as_ref()
+            .is_none_or(|online| online.player_hosted_race)
+    }
+
     /// The line under the ONLINE page's rows: which lobby it is on, or, where the title draws no
     /// second line under a row, what CREATE GAME and HOST GAME say there.
     pub(crate) fn online_page_line(&self) -> Option<String> {

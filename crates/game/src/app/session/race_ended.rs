@@ -25,10 +25,7 @@ impl Session {
 
     /// [`Self::race_ended_early`] for a race still waiting to start.
     pub(crate) fn race_ended_before_start(&self, reason: &str) -> Option<Early> {
-        let players = self
-            .online
-            .as_ref()
-            .is_none_or(|online| online.player_hosted_race);
+        let players = self.race_is_a_players();
         self.net
             .as_ref()
             .and_then(|_| Early::read_before_start(reason, players))
