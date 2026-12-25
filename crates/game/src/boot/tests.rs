@@ -213,9 +213,14 @@ fn a_mods_row_under_racebox_is_a_tile_between_them_and_replays_still_fits() {
 /// keeps the slot for the button glyphs.
 #[test]
 fn a_title_with_a_stats_face_labels_the_third_slot_with_it() {
-    let (_, role) = super::fonts::third_atlas_slot(oag_pure::FRONT_END.menu.unwrap(), None, None);
+    let (_, role) = oag_ui_screens::shell::fonts::third_atlas_slot(
+        oag_pure::FRONT_END.menu.unwrap(),
+        None,
+        None,
+    );
     assert_eq!(role, oag_ui::language::roles::STATS);
-    let (_, role) = super::fonts::third_atlas_slot(oag_hd::frontend::MENU_SKIN, None, None);
+    let (_, role) =
+        oag_ui_screens::shell::fonts::third_atlas_slot(oag_hd::frontend::MENU_SKIN, None, None);
     assert_eq!(role, oag_ui::language::roles::BUTTONS);
 }
 
