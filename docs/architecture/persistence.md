@@ -34,7 +34,7 @@ all or nothing.
 
 One `[[records]]` row per `(title, track, mode, class)` combination a player
 has actually raced. A title with no circuits played yet simply has no rows -
-see `oag_game::records`'s own module doc, "no circuit list is hardcoded here".
+see the `oag-records` crate doc, "no circuit list is hardcoded here".
 
 ```toml
 [[records]]
@@ -334,8 +334,7 @@ still additive, neither needing `Key`, `parse` or `Store::record` to change:
 
 **2026-09-14: a campaign cell is now such a sibling table, `[[campaign]]`,
 keyed on `(title, cell name)`.** This is the wiring the paragraph below used
-to say was missing - see `crates/game/src/records.rs`'s own module doc,
-"where a career system attaches", for the full reasoning. In short: keying
+to say was missing. The reasoning, in short: keying
 a campaign medal by `(title, track, mode, class)` - `Key`'s own four parts -
 would have meant two different cells that share a track/mode/class
 overwriting one row, and a `Zone` cell's own `class="Zone"` cannot even
@@ -521,9 +520,12 @@ gives text, and reads no file, thread or clock. In order, a port:
 4. hands `store.get(&key)`'s `best_total_ticks` and `best_lap_ticks` to
    `oag_hud::RecordTarget::new`, which the HUD chases;
 5. races, holding one `Counted::default()` for the run;
-6. on leaving a race and at its finish, calls `store.record_run(key,
-   race.core.observation(), &mut counted)` (`SimRace::observation`, in `oag-raceplay`);
-7. writes `store.to_text()` back.
+6. on leaving a race and at its finish, takes `race.core.observation()`
+   (`SimRace::observation`, in `oag-raceplay`);
+7. for a Detonator or Zone run, first calls `store.judge_score(&key, score, true)`: the
+   only way a Detonator score reaches the row (a Zone's also travels in the observation);
+8. calls `store.record_run(key, observation, &mut counted)`;
+9. writes `store.to_text()` back.
 
 A port must never leave a half file, and its filesystem may not have the desktop's atomic
 rename (`oag_io::write`, ADR-0095). Write the new text to a second file, read it back and check
@@ -533,9 +535,17 @@ that `parse` accepts it with no notes and that it is the text written, and only 
   before relying on `oag_io::write`. If it fails, rename the old file away first, then the new
   one into place, and on load fall back to the old name.
 - **PSP:** the port's `std` cannot rename, remove, sync or make a folder, and opens files for
-  reading only (`ports/psp/std-fs.rs`), so the write goes through `sceIo` calls. Keep the old
-  file as a second copy and replace only after the check above; on load, take the first of the
-  two that parses.
+  reading only (`ports/psp/std-fs.rs`), so the write goes through `sceIo` calls.
+
+A cut file can still parse, with fewer rows, so `parse` alone cannot tell a whole copy from a
+half one. A port that cannot replace atomically keeps two copies and ends each with the line
+`# complete`, a TOML comment `parse` ignores:
+
+1. write the text and that line to the second copy, read it back and compare;
+2. only then write the same to the main file.
+
+On load it takes the first of main and second that ends with that line; if neither does (a
+file copied from a desktop), the first that parses.
 
 Campaign, loyalty, found, seen, XP and cursor rows that a port does not read survive its write,
 pinned by `crates/records/src/tests.rs::a_race_only_write_leaves_every_other_table_as_it_was`.
