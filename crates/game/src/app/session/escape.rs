@@ -367,6 +367,7 @@ impl Session {
         }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
+        let paused = self.stack.paused_race().is_some();
         if let Some(stage) = self.stack.menus_mut() {
             // **A modal prompt takes escape first, and takes it whole.**
             // `Menu::back` is called here out of band with the tick loop -
@@ -378,7 +379,13 @@ impl Session {
             if stage.prompt.take().is_some() {
                 return;
             }
+            let before = stage.menu.page().id.clone();
+            let leaving = stage.leaving_page(&|button| self.controls.bound_keys(button), paused);
+            stage.menu.take_step();
             let events = stage.menu.back();
+            if stage.menu.page().id != before {
+                stage.begin_change(leaving);
+            }
             for event in events {
                 self.handle_menu(&event);
             }

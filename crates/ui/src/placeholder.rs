@@ -73,6 +73,7 @@ pub const MENU_SKIN: MenuSkin = MenuSkin {
     pulse_text_glow: true,
     glow_by_texel: false,
     transition_secs: 0.5,
+    back_reverses_zoom: false,
     strip: None,
     blocks: None,
     list: None,

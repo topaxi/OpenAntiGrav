@@ -334,6 +334,10 @@ pub struct MenuSkin {
     /// confirmed: Pulse's `Main Menu` is authored `0.5` and runs about 13 presented
     /// frames at the front end's 30 Hz.
     pub transition_secs: f32,
+    /// A step back plays the page zoom in reverse: the page left shrinks and the one arriving
+    /// shrinks in from larger. Measured on Pulse (`docs/ui/menus-original.md`, "The transition");
+    /// false where unmeasured.
+    pub back_reverses_zoom: bool,
     /// The main menu's `<HorizMenu>`, for a title that draws one.
     ///
     /// **`None` is a measurement**, not a gap (see [`MenuStrip`]). Read off the
@@ -629,6 +633,7 @@ mod tests {
         pulse_text_glow: true,
         glow_by_texel: false,
         transition_secs: 0.5,
+        back_reverses_zoom: false,
         // Pulse's discs author no `<HorizMenu>`.
         strip: None,
         blocks: None,

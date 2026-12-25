@@ -101,6 +101,22 @@ impl Tween {
         earlier.eased()
     }
 
+    /// [`Self::eased`] of the time still to run, as it stood `back` seconds ago: the curve a motion
+    /// played in reverse follows, one at the start and zero on arrival.
+    #[must_use]
+    pub fn eased_reversed(&self, back: f32) -> f32 {
+        let elapsed = (self.elapsed - back.max(0.0)).max(0.0);
+        let mirrored = Self {
+            elapsed: self.duration - elapsed,
+            duration: self.duration,
+        };
+        if self.duration <= 0.0 {
+            0.0
+        } else {
+            mirrored.eased()
+        }
+    }
+
     /// `from` to `to`, along [`Self::eased`].
     #[must_use]
     pub fn between(&self, from: f32, to: f32) -> f32 {

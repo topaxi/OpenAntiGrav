@@ -15,7 +15,6 @@ use oag_ui::frontend::{self};
 /// Ticks a network race may stand ended with nobody finished before the menus return: one
 /// second. **Chosen.**
 const NET_OVER_TICKS: u32 = 60;
-use oag_ui::menu;
 
 /// What the end screens of a multi-window race read from every seat, not only the keyboard's
 /// slot, besides Back (`Roles::back`): the menu's move and confirm, the photo's spectator pad.
@@ -934,28 +933,10 @@ impl Session {
                     // `back` and `open` both change the page, and a jump
                     // between two pages at the same depth is still a change.
                     let before = stage.menu.page().id.clone();
-                    let mut leaving = menu::draw_list(
-                        &stage.menu,
-                        &stage.skin,
-                        &|button| self.controls.bound_keys(button),
-                        &oag_ui_screens::shell::fonts::text_ink(&stage.text_atlas, stage.pens),
-                        None,
-                        &stage.frame,
-                        // The same fact `Session::draw`'s own call reads off
-                        // the stack - a page change mid-pause has to
-                        // drop this snapshot's own full-screen chrome too, or
-                        // the outgoing half of the tween flashes it back on.
-                        paused,
-                    );
-                    // The page being left is the disc's own screen where it is one of tiles:
-                    // the other titles' pause lists have always faded as the front end's.
-                    let tiles = stage
-                        .pause_screen_on_page()
-                        .is_some_and(|screen| screen.is_tiles());
-                    if let Some(drawn) = stage.pause_draw().filter(|_| tiles) {
-                        leaving.chrome = drawn.chrome;
-                        leaving.body = drawn.body;
-                    }
+                    let leaving =
+                        stage.leaving_page(&|button| self.controls.bound_keys(button), paused);
+                    // A pop that drew no new page is forgotten, not replayed on the next change.
+                    stage.menu.take_step();
                     // Off the raw `Input`, ahead of `Menu::update` - see
                     // `Session::maybe_begin_binding`'s own doc comment for why
                     // it takes its fields apart rather than borrowing `self`.

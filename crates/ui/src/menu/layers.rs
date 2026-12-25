@@ -168,6 +168,60 @@ pub struct Transition {
     pub in_scale: f32,
 }
 
+/// Which way through the tree a page change went.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Step {
+    /// Into a page, or across to another.
+    #[default]
+    Forward,
+    /// Back to the page under.
+    Back,
+}
+
+/// Where one half of a page change stands: the zoom about [`Transition::origin`] and the alpha.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    pub scale: f32,
+    pub alpha: f32,
+}
+
+impl Transition {
+    /// The page being left and the page arriving, in that order, as a draw `back` seconds short of
+    /// `tween`'s last step shows them.
+    ///
+    /// A [`Step::Back`] runs the zoom in reverse: the page left is the deeper one, shrinking to
+    /// `in_scale`, and the one arriving comes down from `out_scale`, so the scale decelerates where
+    /// forward accelerates. The alpha follows the role (left fades out, arriving fades in) either
+    /// way.
+    #[must_use]
+    pub fn poses(&self, tween: &crate::anim::Tween, back: f32, step: Step) -> (Pose, Pose) {
+        let t = tween.eased_back(back);
+        let (leaving, arriving) = match step {
+            Step::Forward => (
+                1.0 + (self.out_scale - 1.0) * t,
+                self.in_scale + (1.0 - self.in_scale) * t,
+            ),
+            Step::Back => {
+                let r = tween.eased_reversed(back);
+                (
+                    self.in_scale + (1.0 - self.in_scale) * r,
+                    1.0 + (self.out_scale - 1.0) * r,
+                )
+            }
+        };
+        (
+            Pose {
+                scale: leaving,
+                alpha: 1.0 - t,
+            },
+            Pose {
+                scale: arriving,
+                alpha: t,
+            },
+        )
+    }
+}
+
 impl Default for Transition {
     fn default() -> Self {
         Self {

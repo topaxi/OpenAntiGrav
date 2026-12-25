@@ -196,6 +196,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     pulse_text_glow: true,
     glow_by_texel: false,
     transition_secs: 0.5,
+    back_reverses_zoom: true,
     // **A measurement, not a gap.** Pulse's main menu is a vertical `<Menu>`,
     // and no `<HorizMenu>` exists anywhere on either pressing: every blob of
     // `Data.wad`, `FE.wad` and `FEData.wad` on `pulse-psp-usa.chd` (1,411
@@ -353,6 +354,7 @@ pub const PS2_MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // Measured on the PS2 (`oag_title::MenuSkin::glow_by_texel`): the `Selector` stamps its texel alpha.
     glow_by_texel: true,
     transition_secs: 0.5,
+    back_reverses_zoom: true,
     strip: None,
     blocks: None,
     list: None,

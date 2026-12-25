@@ -746,6 +746,12 @@ impl Skin {
 
     /// How long a page change takes. `transition=`.
     #[must_use]
+    pub fn back_reverses_zoom(&self) -> bool {
+        self.skin.back_reverses_zoom
+    }
+
+    /// How long a page change takes. `transition=`.
+    #[must_use]
     pub fn transition_secs(&self) -> f32 {
         self.skin.transition_secs
     }
@@ -1065,6 +1071,7 @@ mod tests {
         pulse_text_glow: true,
         glow_by_texel: false,
         transition_secs: 0.5,
+        back_reverses_zoom: false,
         strip: None,
         blocks: None,
         list: None,
