@@ -409,6 +409,11 @@ widget refuses (so the draw is biased towards a record that follows many
 refused ones). The reimplementation seeds its draw once per launch, outside the simulation,
 and holds it fixed for a replay watch and a `--loading-screen` capture.
 
+The reimplementation writes its own words for two of these records, `Download`
+and `Ship Skin` (both point at wipeout-game.com), matched by their `StringSrc`
+and listed in `oag_pulse::loading::TIP_CARD`. Both PSP discs ship the two; the
+PS2 (EU) disc has neither among its 22.
+
 The original copies the chosen entry into
 `g_loading_tip` (`0x08af25c0`, a 0x80-byte name buffer with the rest of the
 record following):

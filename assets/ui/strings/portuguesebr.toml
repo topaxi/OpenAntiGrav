@@ -908,3 +908,7 @@ OAG_ONLINE_NOTE_NOT_UP = { text = "A CORRIDA NÃO INICIOU EM %sS", human = false
 OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "NEM TODOS CARREGARAM; TODOS SAÍRAM", human = false }
 OAG_ONLINE_NOTE_NOT_LOADED = { text = "NEM TODOS CARREGARAM EM %sS", human = false }
 OAG_ONLINE_NOTE_TIMED_OUT = { text = "DESISTIU APÓS %sS ESPERANDO %s", human = false }
+# Pulse's two loading tips that pointed at a web site which is gone.
+OAG_TIP_SHIP_SKIN_BODY = { text = "Crie suas próprias skins de nave com o Pulse Ship Skin Editor do thp (thp.io/2021/shipedit), ou pinte você mesmo um PNG, e leve-as para o jogo!", human = false }
+OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
+OAG_TIP_MODS_BODY = { text = "Aproveite ainda mais o jogo com mods feitos pela comunidade. Encontre-os em openantigrav.pages.dev/mods!", human = false }

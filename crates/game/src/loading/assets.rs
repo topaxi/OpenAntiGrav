@@ -344,7 +344,8 @@ impl Assets {
                 Ok(xml) => {
                     tips = self::tips(&xml, strings);
                     tip_set = wave.card.map(|card| {
-                        let parsed = tip_card::parse(&xml, strings);
+                        let mut parsed = tip_card::parse(&xml, strings);
+                        tip_card::reword(&mut parsed, card.own, strings);
                         read_tip_set(&archives, source, card, parsed, strings)
                     });
                 }

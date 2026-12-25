@@ -77,6 +77,19 @@ pub const TIP_CARD: oag_title::loading::TipCard = oag_title::loading::TipCard {
         ),
         ("Speedclass", oag_title::loading::TipRule::SpeedClass),
     ],
+    // Both point at wipeout-game.com, which is gone.
+    own: &[
+        oag_title::loading::OwnTip {
+            replaces: "MSC_LOAD_SHIPSKIN",
+            title: None,
+            body: "OAG_TIP_SHIP_SKIN_BODY",
+        },
+        oag_title::loading::OwnTip {
+            replaces: "MSC_LOAD_DOWNLOAD",
+            title: Some("OAG_TIP_MODS_TITLE"),
+            body: "OAG_TIP_MODS_BODY",
+        },
+    ],
 };
 
 /// Where the wave's three lines stand in stereo 3D: the fast oscillator nearest, the slow one

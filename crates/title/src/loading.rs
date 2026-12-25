@@ -367,6 +367,19 @@ pub struct TipCard {
     pub loading: (&'static str, [f32; 2]),
     /// Which tips a race may show, by the tip's `LoadingGroup`.
     pub groups: &'static [(&'static str, TipRule)],
+    /// The tips whose words this build writes itself; the picture stays the disc's.
+    pub own: &'static [OwnTip],
+}
+
+/// Words of ours in place of one tip's, by ids of `assets/ui/strings`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OwnTip {
+    /// The disc's body id (`StringSrc`) of the tip these replace.
+    pub replaces: &'static str,
+    /// The title's id, `None` to keep the disc's title.
+    pub title: Option<&'static str>,
+    /// The body's id.
+    pub body: &'static str,
 }
 
 /// What refuses a tip of one `LoadingGroup`. A group with no rule is always accepted.

@@ -566,6 +566,42 @@ fn pulse_still_gets_its_tips_and_its_own_strip() {
 
 /// Every tip of the disc's list opens and decodes its picture, the race load draws it, and
 /// the mode rules leave out what the original leaves out.
+/// The two tips that point at a gone web site show this build's words and no other tip does.
+/// The PS2 ships neither.
+fn own_words(
+    name: &str,
+    set: &oag_game::loading::tip_card::TipSet,
+    table: &oag_ui::language::StringTable,
+    psp: bool,
+) {
+    let ours = oag_ui::strings::project_table(None);
+    let own = |id: &str| ours.get(id).expect("our words");
+    let changed: Vec<&str> = set
+        .tips
+        .iter()
+        .filter(|tip| {
+            let disc = |id: &str| table.get(id).map(str::to_string);
+            tip.body != disc(&tip.body_id)
+        })
+        .map(|tip| tip.name.as_str())
+        .collect();
+    if !psp {
+        assert!(changed.is_empty(), "{name}: {changed:?}");
+        return;
+    }
+    assert_eq!(changed, ["Download", "Ship Skin"], "{name}");
+    let tip = |named: &str| set.tips.iter().find(|tip| tip.name == named).expect(named);
+    assert_eq!(
+        tip("Ship Skin").body.as_deref(),
+        Some(own("OAG_TIP_SHIP_SKIN_BODY"))
+    );
+    assert_eq!(
+        tip("Download").body.as_deref(),
+        Some(own("OAG_TIP_MODS_BODY"))
+    );
+    assert_eq!(tip("Download").title.as_deref(), Some("MODS"));
+}
+
 fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     use oag_game::loading::tip_card::ShownTip;
     use oag_game::loading::{GameKind, Phase, Screen, TipRace};
@@ -604,6 +640,7 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
         );
     }
     assert_eq!(set.help.is_some(), help, "{name}: the help line");
+    own_words(name, set, &table, help);
 
     let shown = |race: &TipRace| -> Vec<&str> {
         set.tips

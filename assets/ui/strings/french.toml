@@ -674,6 +674,10 @@ OAG_COUNTDOWN_GO = { text = "PARTEZ", human = false }
 OAG_MENU_CAMPAIGN_EDITOR = { text = "NOUVELLE CAMPAGNE", human = false }
 OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Créez votre propre campagne", human = false }
 OAG_MENU_CAMPAIGN_PICKER = { text = "CAMPAGNES", human = false }
+# Pulse's two loading tips that pointed at a web site which is gone.
+OAG_TIP_SHIP_SKIN_BODY = { text = "Créez vos propres habillages avec le Pulse Ship Skin Editor de thp (thp.io/2021/shipedit), ou peignez vous-même un PNG, et emportez-les dans le jeu !", human = false }
+OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
+OAG_TIP_MODS_BODY = { text = "Profitez encore plus du jeu avec les mods créés par la communauté. Trouvez-les sur openantigrav.pages.dev/mods !", human = false }
 
 [untranslated]
 ids = [

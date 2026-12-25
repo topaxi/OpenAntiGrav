@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 
 use oag_hud::sprite::Sheet;
 use oag_tables::fexml;
-use oag_title::loading::{TipCard, TipRule};
+use oag_title::loading::{OwnTip, TipCard, TipRule};
 use oag_ui::font::{self, Atlas};
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::language::StringTable;
@@ -37,6 +37,8 @@ pub struct Tip {
     pub title: Option<String>,
     /// The resolved body.
     pub body: Option<String>,
+    /// The body's string id, `StringSrc`, which [`reword`] matches on.
+    pub body_id: String,
     /// `TitleX`, `TitleY`, where authored.
     pub title_at: [Option<f32>; 2],
     /// `StringX`, `StringY`, where authored.
@@ -215,6 +217,10 @@ fn collect(node: &fexml::Node, strings: &StringTable, out: &mut Vec<Tip>) {
                 .to_string(),
             title: word(title, "TitleSrc"),
             body: word(text, "StringSrc"),
+            body_id: text
+                .and_then(|node| node.attr("StringSrc"))
+                .unwrap_or_default()
+                .to_string(),
             title_at: [number(title, "TitleX"), number(title, "TitleY")],
             body_at: [number(text, "StringX"), number(text, "StringY")],
             wrap: number(text, "StringLimit"),
@@ -226,6 +232,27 @@ fn collect(node: &fexml::Node, strings: &StringTable, out: &mut Vec<Tip>) {
                 .and_then(|node| node.attr("ImageSrc"))
                 .map(str::to_string),
         });
+    }
+}
+
+/// Puts `own`'s words in place of the tips' they replace, in the language of `strings`, or
+/// in English for a language this build has no file of.
+pub fn reword(tips: &mut [Tip], own: &[OwnTip], strings: &StringTable) {
+    let english = oag_ui::strings::project_table(None);
+    let word = |id: &str| {
+        strings
+            .get(id)
+            .or_else(|| english.get(id))
+            .map(str::to_string)
+    };
+    for tip in tips {
+        let Some(own) = own.iter().find(|own| own.replaces == tip.body_id) else {
+            continue;
+        };
+        tip.body = word(own.body);
+        if let Some(title) = own.title {
+            tip.title = word(title);
+        }
     }
 }
 
@@ -579,6 +606,7 @@ mod tests {
             group: group.to_string(),
             title: None,
             body: None,
+            body_id: String::new(),
             title_at: [None; 2],
             body_at: [None; 2],
             wrap: None,
