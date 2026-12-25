@@ -1156,12 +1156,16 @@ Pointer and touch work on every one of these screens (rows click like the join s
 - **Discovery** (`oag_net::discovery`): a joiner asks (UDP datagram `OAGQ`, to the limited broadcast
   address, to loopback, and to any typed address, every second), the host answers the asker with
   protocol, game port, certificate hash, host name, title, circuit label, head count and circuit entry name
-  (`OAGA`; what the last is for: [online lobby](online-lobby.md#what-a-player-lacks)). The advert's ship field is
-  sent empty: the host picks in the room.
+  (`OAGA`; what the last is for: [online lobby](online-lobby.md#what-a-player-lacks)). The place after the circuit
+  entry held the host's ship and is sent empty: the host picks in the room.
   Only the host binds the well-known port (4434), so a host and a joiner on one machine do not
   fight over it; the host's address is the answer's source address. A host heard on two legs is one
   host (same hash and port). LAN hosts are trusted (decision 3), so the hash travels in the clear; a
   WAN server's hash would not.
+- **A closing host says goodbye** (`OAGB`, game port, certificate hash), twice, to each address it has
+  answered (the last 64), when it leaves the room, starts the race or closes the game. The joiner drops
+  the row at once. A host that died sends nothing and the row times out. A build that does not know `OAGB`
+  drops the datagram, as it does anything that is not an `OAGA`.
 - **Keep-alive.** A QUIC connection closes after its idle time (30 s by default), and a lobby can
   wait minutes. `WtLink` sends an empty datagram every 5 s when it has nothing else to send; the
   other end drops it. (First run without it: the joiner timed out at about 30 s.)
@@ -1176,7 +1180,9 @@ id), takes their `Ready` picks, and holds START while somebody is choosing or so
 teams included). The game picks in the room (`Hello.chooses`): it is waited for until its pick arrives, which
 is the last ship flown on the title, or none where somebody in the room cannot fly that (`PICK A SHIP FIRST`), so
 a room starts without anyone opening Ship Select. A `--connect` client has no room screen: its hello's ship is
-its pick. The host reads no pick between START's check and the load. Ship Select offers only what every install in the room
+its pick. From START on the room is told it is racing (`Phase::Racing`, "THE RACE IS STARTING") and offers
+no TEAM row, and a pick that was already on the way changes nothing: the host reads none between START's check
+and the load. Ship Select offers only what every install in the room
 can fly. The welcome's `RaceParams.teams` lists every seat's team in seat order (an empty entry is `RaceParams.team`,
 the default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
 on both ends, so the tick-0 hash still agrees. `oag-server --team a --team b` fills the seats in order (a seat past the
@@ -1190,6 +1196,22 @@ how they are simulated). Held fixed as in any network race: our AI flies the opp
 page's mode (2026-12-03; every mode `oag_net::race::network_mode` keeps, an Eliminator with its `RULES`, `TARGET`
 and `KILLS` picks), a Single Race for Head to Head and Detonator. Race again is not offered on a network race (the end screen's RACE AGAIN returns
 to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobby.md` part 11).
+
+### What a joiner reads when the host is gone
+
+| When | How the host went | The joiner reads |
+| --- | --- | --- |
+| In the room, or while loading | left, quit or died | THE HOST LEFT THE GAME |
+| Between a Tournament's races | left or died | THE HOST LEFT THE GAME |
+| In the race, LAN | quit | THE HOST LEFT THE GAME |
+| In the race, LAN | process died (the link times out) | THE RACE ENDED EARLY |
+| In a room on a lobby server (player-hosted) | left | THE HOST LEFT: THIS GAME IS CLOSED |
+| In a player-hosted race on a lobby server | died | THE HOST LEFT: A PLAYER-HOSTED RACE ENDS WITH ITS HOST |
+
+A dead link and a dropped network look alike from inside a race (`oag_net::ended::Early`), so a LAN race
+that times out does not blame the host. Before the race the host is the only peer a joiner waits on, so a
+timeout there says it left (`oag_net::ended::host_gone`). The transport's own words go to the log, never to
+a screen. Checked with three copies of the game, Pulse EU, a private network namespace (2026-12-25).
 
 ### The join list says whether you can join
 
