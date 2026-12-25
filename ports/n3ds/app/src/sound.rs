@@ -122,7 +122,10 @@ impl Audio {
         match loaded {
             Ok(None) => vec!["sound banks: kept from the race before".to_owned()],
             Ok(Some(report)) => {
-                let missing = report.iter().filter(|line| line.contains("not loaded")).count();
+                let missing = report
+                    .iter()
+                    .filter(|line| line.contains("not loaded"))
+                    .count();
                 vec![format!(
                     "sound banks: {took:.0} ms, heap {grown:+.1} MB, {missing} cues not loaded"
                 )]

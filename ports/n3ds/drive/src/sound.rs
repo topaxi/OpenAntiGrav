@@ -64,7 +64,11 @@ impl Sound {
             mode: choice.mode,
             teams: field.teams.clone(),
         };
-        if let Some(sounds) = self.race.as_ref().filter(|_| self.held.as_ref() == Some(&wanted)) {
+        if let Some(sounds) = self
+            .race
+            .as_ref()
+            .filter(|_| self.held.as_ref() == Some(&wanted))
+        {
             field.race.hear(sounds);
             field.heard = true;
             return Ok(None);
@@ -121,8 +125,12 @@ impl Sound {
             sight: Default::default(),
             quake_point: None,
         };
-        self.audio
-            .race_tick(sound::frame_of(&field.race.core, sounds.refs(), ears, queued));
+        self.audio.race_tick(sound::frame_of(
+            &field.race.core,
+            sounds.refs(),
+            ears,
+            queued,
+        ));
     }
 
     /// Holds the race's voices where they are, for a paused race.
