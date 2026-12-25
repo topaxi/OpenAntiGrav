@@ -35,7 +35,7 @@ pub(crate) fn menu(report: &mut Report) {
     };
     let mut lines = Vec::new();
     let began = now();
-    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
+    let mut front = match front::Front::load(&source, MENU_SUPPORT, oag_pulse::TITLE, &mut lines) {
         Ok(front) => front,
         Err(error) => {
             report.say(format!("no menu: {error}"));
