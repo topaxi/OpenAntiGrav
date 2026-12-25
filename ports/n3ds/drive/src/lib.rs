@@ -32,6 +32,8 @@ pub mod results;
 pub mod replay;
 pub mod screens;
 pub mod shell;
+#[cfg(feature = "sound")]
+pub mod sound;
 mod spline;
 pub mod tuning;
 pub mod ui;

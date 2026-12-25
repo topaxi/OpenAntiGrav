@@ -25,6 +25,13 @@ oag-assets = { path = "../../../crates/assets" }
 oag-fx = { path = "../../../crates/fx" }
 oag-source = { path = "../../../crates/source" }
 oag-mesh = { path = "../../../crates/mesh" }
+oag-audio = { path = "../../../crates/audio", default-features = false, optional = true }
+oag-sound = { path = "../../../crates/sound", default-features = false, optional = true }
+
+[features]
+# The race's effect sounds (`src/sound.rs`), mixed by the engine's fixed-point mixer. Off for
+# the PSP, which shares this crate.
+sound = ["oag-raceplay/sound", "dep:oag-audio", "dep:oag-sound", "oag-audio/integer-playhead"]
 
 [dev-dependencies]
 oag-testdata = { path = "../../../crates/testdata" }
