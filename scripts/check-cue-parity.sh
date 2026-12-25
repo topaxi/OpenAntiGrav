@@ -8,15 +8,16 @@
 # It builds into the worktree's own target and writes under `target/`.
 #
 # `OPEN` names the cues still decided by the view, so a view-less race raises fewer of them
-# (weapon-hit `Collision` off the view's generator and hull locators, `LeachEnergy` off the drawn
-# beam ribbon). An entry that no recording finds differing fails the check: remove it.
+# (`LeachEnergy` off the drawn beam ribbon). An entry that no recording finds differing fails the
+# check: remove it. `Message` (the HUD's message board) is view-only too and no recording loads a
+# language, so none raises it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export OAG_NO_AUDIO=1
 . scripts/oag-tmp.sh
 out=$(oag_tmp_root)/cue-parity
 mkdir -p "$out"
-OPEN=(Collision LeachEnergy)
+OPEN=(LeachEnergy)
 failed=0
 reached=
 needed=

@@ -27,6 +27,7 @@ use oag_weapons::projectile::WeaponHit;
 use crate::hull_pose::model_matrix_of;
 use crate::{Race, RaceSim};
 use oag_gameplay::MAX_SHIPS;
+use oag_race::Mode;
 
 /// The loop bound `Ship_GatherCollisionFxNodes` collects up to.
 pub(crate) const MAX_NODES: usize = 10;
@@ -237,5 +238,45 @@ impl Race {
             None => Vec::new(),
         };
         self.core.sim.contact_gates = ContactGates::new(locators, title.floor_contact_sparks);
+    }
+}
+
+impl Race {
+    /// [`Self::set_hull_locators`] off each slot's hull, the one its mode flies: what a port that
+    /// draws none of the race calls after the load. Returns a line for each hull that would not
+    /// read, whose craft then raises no contact cue.
+    pub fn load_hull_locators(
+        &mut self,
+        archives: &mut oag_assets::Archives,
+        title: &oag_title::Title,
+    ) -> Vec<String> {
+        let mut report = Vec::new();
+        if title.effect_on(oag_title::Trigger::HitSpark).is_none() {
+            return report;
+        }
+        let mode = self.core.sim.world.mode();
+        let locators = self
+            .core
+            .slot_teams()
+            .iter()
+            .map(|team| {
+                let ships = title.race.ships_for(team);
+                let craft = ships.own_craft(mode == Mode::Zone, mode == Mode::Detonator);
+                match archives.read_name(&ships.hull_entry_name(team, craft, None)) {
+                    Ok(hull) => oag_mesh::locators::collision_fx_locators(&hull)
+                        .iter()
+                        .map(|anchor| anchor.position)
+                        .collect(),
+                    Err(e) => {
+                        report.push(format!(
+                            "{team}: no contact cues, its hull did not read: {e}"
+                        ));
+                        Vec::new()
+                    }
+                }
+            })
+            .collect();
+        self.set_hull_locators(title, locators);
+        report
     }
 }
