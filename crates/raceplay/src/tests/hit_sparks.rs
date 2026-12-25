@@ -10,6 +10,7 @@ use super::*;
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
 use oag_mesh::locators::SparkAnchor;
+use oag_tables::weapons::Weapon;
 use oag_title::Trigger::{HitSpark, LeachHitSpark};
 use oag_weapons::projectile::WeaponHit;
 
@@ -347,6 +348,83 @@ fn a_weapon_hit_shakes_the_players_camera_and_nobody_elses() {
     assert!(race.view.contact.shake.active());
     // Magnitude 0.6, as authored: the wall path's `severity * 0.3` at 2.0.
     assert!((race.view.contact.shake.magnitude() - 0.6).abs() < 1e-5);
+}
+
+/// The shake a landed hit by `weapon` leaves on the player's camera, `(size, seconds)`, under a
+/// table of `title` whose Rocket and Cannon carry the attributes given.
+fn shake_of(
+    title: &oag_title::Title,
+    weapon: Weapon,
+    rocket: &str,
+    cannon: &str,
+) -> Option<(f32, f32)> {
+    let (mut setup, view) = setup_with_locators(six_locators());
+    let mut table = oag_tables::weapons::parse(&format!(
+        r#"<WeaponStats>
+                 <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+                 <Weapon type="Rocket"><Stats absorb="1" blastforce="1" blastradius="1" damage="1"
+                   slowdown_time="1" spread="1" speed="1" {rocket}/></Weapon>
+                 <Weapon type="Cannon"><Stats absorb="1" rounds="1" rate="1" damage_per_bullet="1"
+                   slowdown_time="1" {cannon}/></Weapon>
+                 <Weapon type="Shuriken"><Stats absorb="1"/></Weapon>
+               </WeaponStats>"#
+    ))
+    .expect("the fixture table must parse");
+    crate::assets::keep_the_titles_hit_shakes(title, &mut table);
+    setup.weapons = Some(table);
+    let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
+    let mut hits = landed_on_player();
+    hits[0].weapon = Some(weapon);
+    race.core.lending_cues(|core, cues| {
+        crate::stage::stage!(race).throw_hit_sparks(core, cues, &hits, weapon == Weapon::LeachBeam)
+    });
+    let shake = &race.view.contact.shake;
+    shake
+        .active()
+        .then(|| (shake.magnitude(), shake.duration()))
+}
+
+/// A table that authors the shake is what a hit reads: each weapon its own pair, a weapon it
+/// leaves out the program's literal, a LeachBeam none.
+#[test]
+fn a_hit_shakes_the_view_as_its_weapons_table_authors() {
+    let of = |weapon| {
+        shake_of(
+            oag_omega::TITLE,
+            weapon,
+            r#"screen_shake_amount="0.3" screen_shake_time="0.7""#,
+            r#"screen_shake_amount="0.2" screen_shake_time="0.4""#,
+        )
+    };
+    assert_eq!(of(Weapon::Rocket), Some((0.3, 0.7)));
+    assert_eq!(of(Weapon::Cannon), Some((0.2, 0.4)));
+    assert_eq!(of(Weapon::Shuriken), Some((0.6, 0.6)));
+    assert_eq!(of(Weapon::LeachBeam), None);
+}
+
+/// A table that authors none leaves every weapon the program's `0.6` for `0.6` s.
+#[test]
+fn a_hit_under_a_table_with_no_shakes_keeps_the_programs_literal() {
+    for weapon in [Weapon::Rocket, Weapon::Cannon, Weapon::LeachBeam] {
+        let shake = shake_of(oag_omega::TITLE, weapon, "", "");
+        assert_eq!(shake, Some((0.6, 0.6)), "{weapon:?}");
+    }
+}
+
+/// A title whose program is not known to read the pair keeps the literal, though its table
+/// authors one: 2048's do.
+#[test]
+fn only_omega_shakes_a_hit_by_its_table() {
+    let authored = r#"screen_shake_amount="0.3" screen_shake_time="0.7""#;
+    for title in [
+        oag_2048::TITLE,
+        oag_hd::TITLE,
+        oag_pulse::TITLE,
+        oag_pure::TITLE,
+    ] {
+        let shake = shake_of(title, Weapon::Rocket, authored, authored);
+        assert_eq!(shake, Some((0.6, 0.6)), "{}", title.name);
+    }
 }
 
 /// A Cannon round striking a second craft, ticked through `Race::tick`, with

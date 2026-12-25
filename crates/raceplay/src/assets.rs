@@ -871,14 +871,18 @@ pub(super) fn load_weapon_ai(
     }
 }
 
+/// The weapon table a race of `mode` on `track` reads ([`oag_title::Title::weapon_tables`]). A named
+/// table that is missing or does not parse leaves the race with none, and a report line says so:
+/// another family's would race on the wrong numbers.
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
-    mode: Mode,
+    (mode, track): (Mode, &str),
     layering: &oag_source::layers::Layering,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
     use oag_tables::weapons::patch::Table;
+    let tables = title.weapon_tables(track);
     // The file read, and the name a mod's patches give it (none for Detonator's own).
     let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator
@@ -887,19 +891,19 @@ pub(super) fn load_weapons(
         // damage, and the Cannon block its recharge.
         (entry, None)
     } else if mode == Mode::Eliminator {
-        match title.weapons.elimination {
+        match tables.elimination {
             Some(entry) => (entry, Some(Table::Elimination)),
             None => {
                 report.push(format!(
                     "{}: this title ships no Eliminator weapon table; racing on \
                      its ordinary one instead",
-                    title.weapons.race
+                    tables.race
                 ));
-                (title.weapons.race, Some(Table::Race))
+                (tables.race, Some(Table::Race))
             }
         }
     } else {
-        (title.weapons.race, Some(Table::Race))
+        (tables.race, Some(Table::Race))
     };
     let blob = match archives
         .read_name(entry)
@@ -921,6 +925,7 @@ pub(super) fn load_weapons(
             return None;
         }
     };
+    keep_the_titles_hit_shakes(title, &mut stats);
     report.push(format!(
         "{entry}: {} weapon(s) with an absorb value, {} pickup table(s)",
         stats.absorb.len(),
@@ -949,6 +954,17 @@ pub(super) fn load_weapons(
         ));
     }
     Some(stats)
+}
+
+/// Drops the camera shakes a table authors where the title's program is not known to read them
+/// ([`oag_title::weapons::Weapons::hit_shakes_from_table`]): a hit then shakes by the literal.
+pub(super) fn keep_the_titles_hit_shakes(
+    title: &oag_title::Title,
+    stats: &mut oag_tables::weapons::WeaponStats,
+) {
+    if !title.weapons.hit_shakes_from_table.value {
+        stats.hit_shakes.clear();
+    }
 }
 
 /// The table in `blob` with the enabled mods' patches set on it (`docs/tools/mods.md`,

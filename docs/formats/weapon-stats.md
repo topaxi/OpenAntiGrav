@@ -518,7 +518,7 @@ HD-named copy differ only in `superphantomspeed`.
 
 **What reads them** (a grep of `crates/` on 2026-10-19): `QuakeStats` decodes
 `absorb`, `damage`, `radius` and `slowdown_time` only; no crate reads
-`superphantomspeed`, `screen_shake_*`, `GiftCannon`, `recharge_time` or
+`superphantomspeed`, `GiftCannon`, `recharge_time` or
 `number_of_shots_to_destroy`. The per-class Quake speeds scale
 the wave on HD, 2048 and Omega ([quake.md](../ghidra/functions/ps3-hdfury-eu/quake.md), "Where the wave
 stands"); the other SuperPhantom weapon speeds are authored and spent by nothing.

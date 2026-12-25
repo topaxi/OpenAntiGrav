@@ -61,9 +61,11 @@ Ranked, most play impact first. Each names what would settle it.
    a round, which the visual wiring knows and the law may not. Settles it:
    `CannonManager_Construct`'s update.
 7. **Screen shake on 2048.** `screen_shake_amount` and `screen_shake_time`
-   (0.2 to 0.3 amount, 0.3 to 0.6 s) on eight weapons; nothing decodes them.
-   A look, but a hit is felt through it. Settles it: 2048's camera-shake
-   consumer on Vita3K.
+   (0.2 to 0.3 amount, 0.3 to 0.6 s) are read for Omega's 2048 circuits
+   (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen
+   shake"); 2048's own title keeps 0.6 for 0.6 s
+   (`Weapons::hit_shakes_from_table`). Settles it: 2048's camera-shake
+   consumer, then one word in `oag-2048`.
 8. **Mine and Bomb on HD.** `Mine.slowdown_time` 0.10 against Pulse's 0.16 and
    the Bomb's `number_of_shots_to_destroy` (1). Low risk, cheap to read.
 9. **Weapon cue sites on HD, 2048 and Omega.** Pulse's cue reading applied to

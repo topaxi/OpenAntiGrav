@@ -247,6 +247,7 @@ pub mod aim;
 mod detonator;
 mod disruptor;
 mod error;
+mod hit_shake;
 mod light_barrier;
 pub mod patch;
 mod stats;
@@ -257,6 +258,7 @@ pub use disruptor::{
     PER_CLASS_KMH as DISRUPTOR_PER_CLASS_KMH,
 };
 pub use error::Error;
+pub use hit_shake::HitShake;
 pub use light_barrier::LightBarrierStats;
 pub use stats::{
     BombStats, CannonStats, GiftCannonStats, LeachBeamStats, MineStats, MissileStats, PlasmaStats,
@@ -352,6 +354,9 @@ pub struct WeaponStats {
     light_barrier: Option<LightBarrierStats>,
     /// `absorb` for every weapon the file authors, in document order.
     pub absorb: Vec<(Weapon, f32)>,
+    /// The camera shake of every weapon that authors one, in document order; empty for a table
+    /// that leaves the shake to the program. Read through [`Self::hit_shake`].
+    pub hit_shakes: Vec<(Weapon, HitShake)>,
     /// One entry per `<Pickupodds>` block, in document order.
     pub pickups: Vec<PickupTable>,
     /// Weapons the file authors that this build could not decode, and the first
@@ -364,6 +369,15 @@ pub struct WeaponStats {
 }
 
 impl WeaponStats {
+    /// The camera shake `weapon` authors for its hit, or `None` when it authors none.
+    #[must_use]
+    pub fn hit_shake(&self, weapon: Weapon) -> Option<HitShake> {
+        self.hit_shakes
+            .iter()
+            .find(|(w, _)| *w == weapon)
+            .map(|(_, shake)| *shake)
+    }
+
     /// The `absorb`/`time` pair for one of the three simple weapons.
     ///
     /// `None` for a weapon the file omits and for one that is not simple;
@@ -598,6 +612,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
     let mut leach_beam = None;
     let mut disruptor = None;
     let mut absorb = Vec::new();
+    let mut hit_shakes = Vec::new();
     let mut skipped = Vec::new();
 
     // One pass: an unknown `type` is skipped and a duplicate overwrites.
@@ -624,6 +639,9 @@ fn decode(root: &Node) -> Result<WeaponStats> {
             continue;
         };
         absorb.push((weapon_kind, number(block, "Stats", "absorb")?));
+        if let Some(shake) = hit_shake::parse(block)? {
+            hit_shakes.push((weapon_kind, shake));
+        }
         if weapon_kind == Weapon::Rocket {
             let (speeds, class_independent) = class_speeds(block)?;
             rocket = Some(RocketStats {
@@ -862,6 +880,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
         detonator: detonator::parse(stats)?,
         light_barrier: light_barrier::parse(stats)?,
         absorb,
+        hit_shakes,
         pickups,
         skipped,
     })

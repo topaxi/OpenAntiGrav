@@ -218,6 +218,30 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
     assert!(!TITLE.free_lap_turbo(r"Data\Environments2048\Altima\track.vex", None));
 }
 
+/// A 2048 circuit reads the `_2048` pair, and an HD one the unsuffixed.
+#[test]
+fn each_circuit_family_reads_its_own_weapon_tables() {
+    let tables = |circuit| TITLE.weapon_tables(circuit);
+    for hd in [
+        r"Data\environments\modesto_heights\track.vex",
+        r"Data\Environments\01_Vineta_K\track.vex",
+    ] {
+        let own = tables(hd);
+        assert_eq!(own.race, r"Data\XML\WeaponStats_Race.xml", "{hd}");
+        assert_eq!(
+            own.elimination,
+            Some(r"Data\XML\WeaponStats_Elimination.xml"),
+            "{hd}"
+        );
+    }
+    let altima = tables(r"Data\Environments2048\Altima\track.vex");
+    assert_eq!(altima.race, r"Data\XML\WeaponStats_Race_2048.xml");
+    assert_eq!(
+        altima.elimination,
+        Some(r"Data\XML\WeaponStats_Elimination_2048.xml")
+    );
+}
+
 /// Two ship classes, two damage-off recoveries: the HD ship's 4 a second and the 2048 ship's 10.
 #[test]
 fn each_circuit_family_recovers_as_its_own_ship_does() {
