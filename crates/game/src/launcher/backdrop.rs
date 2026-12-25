@@ -9,7 +9,7 @@
 //! logo sits on black.
 
 use crate::movie::VideoFrame;
-use oag_ui_screens::shell::launcher::art::box_average;
+use oag_texture::box_average::box_average;
 
 /// The card's raster, `title_screen`'s in `oag-source`.
 #[cfg(oag_libavcodec)]

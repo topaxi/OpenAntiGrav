@@ -298,6 +298,12 @@ fn pure_draws_a_packs_pictures_and_keeps_the_discs_faces_because_their_palette_m
         oag_texture::replacer::active().is_some(),
         "a Pure boot with a pack on leaves it on"
     );
+    assert!(
+        on.sprites.width.max(on.sprites.height) <= oag_texture::replacer::MAX_ATLAS_SIDE,
+        "{}x{}",
+        on.sprites.width,
+        on.sprites.height
+    );
 }
 
 /// The pictures of `Class Selection`'s Vector graph as the menu draws them, `(rect, uv)` each.

@@ -531,9 +531,22 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   (`oag_game::campaign::pure_art`, `Sheet::extended_replaced`) ask the pack. Seven screens
   changed no pixel with either pack on before; after, reTokyo changes 29k to 153k pixels of a
   1440x816 frame on the main menu, Single Player, Class, League and Track Selection, and the
-  title screen draws the pack's logo and bar. Checked beside PPSSPP 1.20.4 with each pack
+  title screen draws the pack's logo and bar (measured at the pack's full size, before the cap
+  below). Checked beside PPSSPP 1.20.4 with each pack
   (OpenGL, `ReplaceTextures`; the software renderer replaces nothing): the same pictures at the
   same place and size. NR74W's pack had to be unpacked into the folder for PPSSPP.
+
+  **Sheet size.** At the pack's full size the menu sheet with the class art reached
+  10243x7566 (reTokyo) and 10756x7951 (NR74W), past the 8192 limit of a weaker device. A sheet
+  past 4096 on either side draws the pack's pictures at no more than four times the disc's
+  (`oag_hud::sprite`, a chosen figure: the PSP's screen at 1920), which leaves Pure's sheets at
+  most 2561x8080; where that would still pass 8192 the pictures are the disc's and the report
+  says so. Pulse's front sheet (4096x2372) keeps the pack's full size.
+
+  A sheet larger than the device's own textures (`max_texture_dimension_2d`; a Vulkan device
+  may hold as little as 4096) is uploaded reduced by a whole factor, with one warning, and drawn
+  where it was (`oag_game`, `render::resources::upload_sheet`). HD's and Omega's own sheets
+  reach 8184 and 8175 tall with no pack on.
 
   | reTokyo's Pure pictures with a PNG | Drawn here | Asks the pack |
   | --- | --- | --- |
