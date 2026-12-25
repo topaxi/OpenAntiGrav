@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
 updated: 2026-12-25
-summary: "Compare page circuit tours: 2048 landed; HD and Pulse PSP sets next"
+summary: "Compare page circuit tours: all of 2048 landed; HD and Pulse PSP sets next"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -41,8 +41,11 @@ further round the lap, such as 2048's flat water, shows up in play first.
 - Pure, Pulse PS2 and Omega: no tool that moves the craft was found.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
-- 2048: Queens Mall at 67 % of the lap has no pair. The original moves the held craft about 732 units off
-  the pose about 4 s into the hold (four of four boots that reached it).
+- 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about
+  every 4 s (`docs/tools/compare-page.md`, "Circuit tours"). `lap-63` stands beside it. Why that pose is refused
+  is not read.
+- 2048 native circuits: their grid and places are a campaign race with the rivals held off the track, so
+  the original shows POS out of 8, an XP counter and sometimes a rival gap readout, which ours does not.
 - 2048: ours' Time Trial HUD draws no held-pickup icon where the original holds a Turbo, and ours has no pin
   for a medal target time.
 
@@ -54,6 +57,9 @@ What 2048 taught, for the next titles:
 - Draw ours in the mode the original ran: the mode changes the HUD and the track's pads.
 - Keep the walk resumable and retry a boot: Vita3K hung on the publisher card in a good share of boots.
 - A circuit list entry needs the craft id the running game reports, not the one the menu suggests.
+- Match the event's rules in ours too: weapons on against a NO WEAPONS event drew pads that read as a fault.
+- Vita3K stalls (the Sony card, a load stuck at 56 %) follow the machine's load: above about 20 most boots of
+  a long evening failed, under 20 they passed.
 
 ## Next Steps
 
