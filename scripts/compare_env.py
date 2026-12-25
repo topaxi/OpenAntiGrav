@@ -1129,8 +1129,8 @@ PS2_WIDENED_NOTE = ("The original's race picture is widened by 15/14 to show it 
 PS2_WIDE_PROJECTION = 10 / 7 * 4 / 3
 
 
-#: PCSX2's GS screenshot of a 16:9 race frame under the profile's settings. A 1592x896 race grab was drawn in the 4:3
-#: projection although its state's camera read the 16:9 one (docs/tools/compare-page.md).
+#: PCSX2's GS screenshot of a 16:9 race frame under the profile's settings. The one race grab of another size (1592x896)
+#: does not fit the projection its state's camera reads; the cause was not read (docs/tools/compare-page.md).
 PS2_RACE_GRAB = [1820, 1024]
 
 
@@ -1153,8 +1153,8 @@ def ps2_race_picture(raw, dest, projection_aspect, output, record):
     wide = ps2_widen_width(projection_aspect, output)
     size = image_size(raw)
     if size != PS2_RACE_GRAB:
-        sys.exit("compare_env: %s is %dx%d, a 16:9 race grab is %dx%d: the picture is not in the projection the camera says "
-                 "(docs/tools/compare-page.md)" % (raw, *size, *PS2_RACE_GRAB))
+        sys.exit("compare_env: %s is %dx%d, a 16:9 race grab is %dx%d: the picture may not be in the projection the camera "
+                 "says (docs/tools/compare-page.md)" % (raw, *size, *PS2_RACE_GRAB))
     subprocess.run(["magick", str(raw), "-filter", "Lanczos", "-resize", "%dx%d!" % (wide, h), "-gravity", "center",
                     "-crop", "%dx%d+0+0" % (w, h), "+repage", str(dest)], check=True)
     record["original"]["resize"] = ("one Lanczos resize from %dx%d to %dx%d (width by the projection aspect %.4f over %.4f), "
