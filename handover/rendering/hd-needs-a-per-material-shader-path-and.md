@@ -15,11 +15,10 @@ hull findings: [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md)
 
 ## Open
 
-- **Glass floor reflection tint.** `etched_glass_tech`'s `paraboloidReflectionTex` term (weight
-  `0xe93dfe2c`: 1 on the glass, 0.6 on the magstrip floor) is not drawn, and `glass_sheen.rs`
-  says no probe exists. A probe now exists (`mesh::sky_paraboloid`), so this is wiring.
-  `mag_effect_loop_opaque`'s probe (unit 2) is the same gap. `vertexLight`'s `f[TC0]+f[TC1]`
-  composition is approximated by `in.colour.rgb`.
+- **Magstrip probe term.** The magstrip floor's paraboloid term (weight `0xe93dfe2c`, 0.6) and
+  `mag_effect_loop_opaque`'s probe (unit 2) are not drawn; the map exists (`mesh::sky_paraboloid`). The glass
+  floor's own term is drawn ([rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The glass floor's reflection").
+  `vertexLight`'s `f[TC0]+f[TC1]` composition is approximated by `in.colour.rgb`.
 - **Track normal maps.** Hulls use a tangent frame; a track vertex carries none, so
   `track_surface`'s unit-1 normal map is not applied in world space.
 - **Tone gap on the glass floor** (Talon's Junction): ours clips 21% of pixels to white against the

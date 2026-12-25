@@ -4443,7 +4443,7 @@ with olive and lilac, as if the lookup landed on the ramp's black end. The bindi
 reads close to the original's saturation but not its level) and the lack of mip blur at that slope were each checked; what puts the original's coordinate there is unread (the frame's
 constants `c[209]`..`c[211]` were not in the dumped ring). (b) **Modesto's white stripe on the right (a `track_surface` lane)** is still 255: ours reads a lightmap sum of about 4
 (`prelit_scale` 4 times a lit atlas texel) times a 0.35 diffuse plus a 0.33 specular, where the original's frame is a bluish 200 to 235; whether the atlas texel or the diffuse differs
-there is unread. (c) The paraboloid probe term (`probe * grid.r`, weight `0xe93dfe2c` 0.6 on the magstrip floor, 1 on the glass) is still not drawn, and the purple dynamic light
+there is unread. (c) The paraboloid probe term on the magstrip floor (weight `0xe93dfe2c`, 0.6) is still not drawn (the glass's is now, under `0x5e5b1937`: `etched_glass_tech`'s file has no `0xe93dfe2c`), and the purple dynamic light
 above.
 
 **2048 and Omega.** The glass family: **checked, differs** (no `etched_glass*` entry in either, `omega-status.md`). The road's normal map and the world-pass tangent: **checked, applies,
