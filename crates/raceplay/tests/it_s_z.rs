@@ -38,6 +38,7 @@ mod speed_plan_ground_truth;
 mod stall_rescue_ground_truth;
 mod start_gantry_board_grade_ground_truth;
 mod start_gantry_clock_inherit_ground_truth;
+mod texture_file_ground_truth;
 mod start_gantry_go_hold_ground_truth;
 mod start_gantry_hd_laps_ground_truth;
 mod start_gantry_hd_mount_ground_truth;
