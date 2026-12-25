@@ -54,7 +54,57 @@
 //! Feisar and Harimau it differs from the atlas the hull already wears, so
 //! applying it on a guess would change every PS2 race's picture.
 
+use std::path::Path;
+
 use oag_mesh::mesh::{self, Model};
+use oag_title::player_skin::{PREFIX, PlayerSkins};
+
+/// A player's own picture ([`crate::user_skin::entry`]) on `hull`: the PSP hull's four slots,
+/// or the quadrants of the PS2 atlas of the team `hull_name` belongs to. A file that will not
+/// read leaves the hull's own paint and says why.
+fn apply_picture(
+    path: &Path,
+    hull_name: &str,
+    hull: &mut Model,
+    player: Option<&PlayerSkins>,
+    report: &mut Vec<String>,
+) {
+    let shown = path.display();
+    let Some(player) = player else {
+        report.push(format!(
+            "{shown}: this title takes no player skins - the craft keeps its own paint"
+        ));
+        return;
+    };
+    let picture = match crate::user_skin::load(path) {
+        Ok(picture) => picture,
+        Err(why) => {
+            report.push(format!("{shown}: {why} - the craft keeps its own paint"));
+            return;
+        }
+    };
+    let textures = picture.textures();
+    let team = hull_name.rsplit(['\\', '/']).nth(1).unwrap_or_default();
+    let atlas = hull
+        .textures
+        .iter()
+        .flatten()
+        .any(|slot| mesh::ship_skin::is_ps2_atlas(&slot.label));
+    let applied = if atlas {
+        mesh::ship_skin::apply_picture_ps2(hull, &textures, player.atlas_of(team))
+    } else {
+        mesh::ship_skin::apply_picture(hull, &textures)
+    };
+    report.push(format!(
+        "{shown}: player skin at {0}x{0}, {applied} texture slot(s) repainted",
+        picture.side()
+    ));
+    if applied == 0 {
+        report.push(format!(
+            "{shown}: this hull has no slot the picture fits - the craft keeps its own paint"
+        ));
+    }
+}
 
 /// Puts the skin `entry` names onto `hull`: the PS2 sibling atlas when the
 /// hull carries the PS2 atlas, else `entry`'s own four blocks over the PSP
@@ -72,8 +122,13 @@ pub fn apply(
     entry: &str,
     hull_name: &str,
     hull: &mut Model,
+    player: Option<&PlayerSkins>,
     report: &mut Vec<String>,
 ) {
+    if let Some(path) = entry.strip_prefix(PREFIX) {
+        apply_picture(Path::new(path), hull_name, hull, player, report);
+        return;
+    }
     if hull
         .textures
         .iter()

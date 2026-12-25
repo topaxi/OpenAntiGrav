@@ -332,6 +332,19 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             .map(|()| Launch::Done)
             .map_err(anyhow::Error::msg);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(team) = &cli.diagnostics.skin_template {
+        let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+        launcher::package::ensure_indexed(&source)?;
+        let written = crate::skin_template::write(
+            &source,
+            &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
+            team,
+            cli.diagnostics.skin_template_out.as_deref(),
+        )?;
+        info!("skin template written to {}", written.display());
+        return Ok(Launch::Done);
+    }
     #[cfg(feature = "dev-cli")]
     if let Some(pattern) = &cli.dev.rumble_pattern {
         return crate::rumble::probe(&crate::rumble::Probe {

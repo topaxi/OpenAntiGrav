@@ -141,7 +141,11 @@ impl Options {
             track: self.track.clone(),
             team: self.team.clone(),
             hull_variant: self.hull_variant.clone(),
-            skin: self.skin.clone(),
+            // The player's own picture stays on this machine: the file names the normal paint.
+            skin: self
+                .skin
+                .clone()
+                .filter(|id| !oag_title::player_skin::is_player_skin(id)),
             livery: self.livery.clone(),
             opponent_teams: self.opponent_teams.clone(),
             opponents: self.opponents,
@@ -177,7 +181,11 @@ impl Options {
             .map(|pick| oag_replay::header::SeatSetup {
                 team: pick.team.clone(),
                 hull_variant: pick.hull_variant.clone().unwrap_or_default(),
-                skin: pick.skin.clone().unwrap_or_default(),
+                skin: pick
+                    .skin
+                    .clone()
+                    .filter(|id| !oag_title::player_skin::is_player_skin(id))
+                    .unwrap_or_default(),
                 livery: pick.livery.clone().unwrap_or_default(),
             })
             .collect()
@@ -327,6 +335,30 @@ mod tests {
         rebuilt.apply_replay(&header).expect("the header applies");
         assert_eq!(rebuilt.tournament_grid, [2, 1, 3]);
         assert!(rebuilt.tournament_grid_places_people);
+    }
+
+    /// A recording names the normal paint for the player's own picture, which stays on this
+    /// machine.
+    #[test]
+    fn a_player_picture_is_not_recorded() {
+        let options = Options {
+            skin: Some("user:Loud".to_string()),
+            seat_picks: vec![crate::SeatPick {
+                team: "Feisar".to_string(),
+                hull_variant: None,
+                skin: Some("user:Loud".to_string()),
+                livery: None,
+            }],
+            ..Options::default()
+        };
+        let setup = options.replay_setup();
+        assert_eq!(setup.skin, None);
+        assert_eq!(setup.seats[0].skin, "");
+        let disc = Options {
+            skin: Some("Alternative".to_string()),
+            ..Options::default()
+        };
+        assert_eq!(disc.replay_setup().skin.as_deref(), Some("Alternative"));
     }
 
     /// A replay of a race that could field a prototype rebuilds one that can.

@@ -502,6 +502,13 @@ pub(super) struct Looks {
     forced_skins: Vec<(String, String)>,
 }
 
+/// `skin`, or nothing when it is the player's own picture and the race is a network one: nobody
+/// else has the file.
+#[cfg(feature = "view")]
+fn offline_skin<'a>(options: &crate::Options, skin: Option<&'a str>) -> Option<&'a str> {
+    skin.filter(|id| !(options.network && oag_title::player_skin::is_player_skin(id)))
+}
+
 /// The player's skin, the Zone liveries, the player's livery folder and the skins a mode
 /// forces, with their report lines.
 #[cfg(feature = "view")]
@@ -516,7 +523,7 @@ pub(super) fn looks(
         archives,
         craft_title,
         team,
-        options.skin.as_deref(),
+        offline_skin(options, options.skin.as_deref()),
         options.mode,
         report,
     );
@@ -599,7 +606,7 @@ pub(super) fn grid(
                 archives,
                 craft_title,
                 &pick.team,
-                pick.skin.as_deref(),
+                offline_skin(options, pick.skin.as_deref()),
                 options.mode,
                 report,
             )

@@ -134,6 +134,7 @@ impl Session {
             .context("this run has no menus: nothing loaded a font or a sprite sheet")?;
         // Everything below this is a load, and a load is not a frame time.
         self.stalled = true;
+        self.rescan_skins();
         // The skin decides the row pitch, and the pitch decides how many rows a
         // page shows - so the window has to be told before anything scrolls.
         // The face the rows will be drawn in, which is also the face whose

@@ -757,9 +757,10 @@ pub fn paint(
     entry: &str,
     model_name: &str,
     model: &mut Model,
+    player: Option<&oag_title::player_skin::PlayerSkins>,
 ) -> Vec<String> {
     let mut report = Vec::new();
-    oag_livery::ship_skin::apply(archives, entry, model_name, model, &mut report);
+    oag_livery::ship_skin::apply(archives, entry, model_name, model, player, &mut report);
     report
 }
 

@@ -399,6 +399,9 @@ answer to the swizzle question above. The shipped block 4 is already a quarter
 atlas (see the measurement under "The fourth slot is composed"), so this is
 disc data on the hull rather than a substitute for it.
 
+The player's own saved skins, and the disc's own `texture4` against the
+composite's layout, are in [`custom-skins.md`](custom-skins.md).
+
 ## Callers
 
 `Skin_ApplyToModel` has seven `jal` callers, found by the naive-target scan:

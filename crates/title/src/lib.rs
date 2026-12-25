@@ -66,6 +66,7 @@ pub mod particle_program;
 pub mod pause_menu;
 pub mod photo;
 pub mod pickup_roster;
+pub mod player_skin;
 pub mod pre_race;
 pub mod pressing;
 pub mod profile;

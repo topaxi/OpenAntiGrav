@@ -33,4 +33,14 @@ pub(crate) struct DiagnosticsArgs {
     /// See docs/tools/oag-game.md, "Music controls in a race".
     #[arg(long, conflicts_with_all = ["race", "screenshot", "dry_run", "trace_out", "launcher", "drive", "drive_file"])]
     pub(crate) probe_pad: bool,
+
+    /// Write a team's own hull textures as a player-skin picture to start painting from, then
+    /// exit: `<TEAM>-skin.png` in the working folder, or `--skin-template-out`. See
+    /// docs/gameplay/player-skins.md.
+    #[arg(long, value_name = "TEAM", conflicts_with_all = ["race", "screenshot", "dry_run", "trace_out", "launcher", "drive", "drive_file"])]
+    pub(crate) skin_template: Option<String>,
+
+    /// Where `--skin-template` writes.
+    #[arg(long, value_name = "PNG", requires = "skin_template")]
+    pub(crate) skin_template_out: Option<std::path::PathBuf>,
 }

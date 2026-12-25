@@ -6,6 +6,7 @@
 //! evidence and the "chosen, not measured" note this inherits.
 
 use oag_race::Mode;
+use oag_title::player_skin::PREFIX;
 
 /// The archive entry holding the skin `team` should fly, or nothing.
 ///
@@ -54,8 +55,31 @@ pub(super) fn resolve(
         ));
         return None;
     }
+    if let Some(name) = asked.strip_prefix(PREFIX) {
+        return own(title, team, name, report);
+    }
     let documents = documents(archives, title, &format!("--skin {asked}"), report);
     declared(&documents, team, asked, report)
+}
+
+/// The entry of the player's own picture `name` for `team`, out of the skin folder. A file that
+/// is gone leaves the normal paint.
+fn own(
+    title: &'static oag_title::Title,
+    team: &str,
+    name: &str,
+    report: &mut Vec<String>,
+) -> Option<String> {
+    let skins = title.race.player_skins?;
+    match oag_livery::user_skin::find(&oag_livery::user_skin::roots(), skins, team, name) {
+        Ok(path) => Some(oag_livery::user_skin::entry(&path)),
+        Err(why) => {
+            report.push(format!(
+                "player skin {name}: {why} - racing the normal paint"
+            ));
+            None
+        }
+    }
 }
 
 /// The title's own definition and every mounted pack's manifest, as text. A definition that will
