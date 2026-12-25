@@ -759,6 +759,8 @@ pub struct Pad {
     music_bindings: crate::music::MusicBindings,
     /// What the last [`Self::poll_players`] read for the screens that only look at a race.
     view: crate::view::ViewRaw,
+    /// Each assigned pad's own reading, see [`Self::device_readings`].
+    device_readings: Vec<(gilrs::GamepadId, u32, (f32, f32))>,
     /// Which analog channels have been seen at rest. See [`rest`].
     rest: rest::RestGuard,
     /// The pads already reported in the log.
@@ -796,6 +798,7 @@ impl Pad {
                 music: crate::music::Tracker::default(),
                 music_bindings: crate::music::MusicBindings::default(),
                 view: crate::view::ViewRaw::default(),
+                device_readings: Vec::new(),
                 rest: rest::RestGuard::default(),
                 announced: Vec::new(),
             },
@@ -812,6 +815,7 @@ impl Pad {
                     music: crate::music::Tracker::default(),
                     music_bindings: crate::music::MusicBindings::default(),
                     view: crate::view::ViewRaw::default(),
+                    device_readings: Vec::new(),
                     rest: rest::RestGuard::default(),
                     announced: Vec::new(),
                 }
@@ -838,6 +842,7 @@ impl Pad {
             music: crate::music::Tracker::default(),
             music_bindings: crate::music::MusicBindings::default(),
             view: crate::view::ViewRaw::default(),
+            device_readings: Vec::new(),
             rest: rest::RestGuard::default(),
             announced: Vec::new(),
         }
@@ -950,6 +955,7 @@ impl Pad {
         let triggers = self.triggers;
         let mut readings = [Reading::default(); oag_gameplay::MAX_PLAYERS];
         self.view = crate::view::ViewRaw::default();
+        self.device_readings.clear();
         if let Some(gilrs) = &mut self.gilrs {
             while let Some(event) = gilrs.next_event() {
                 if matches!(event.event, gilrs::EventType::Disconnected) {
@@ -1026,13 +1032,15 @@ impl Pad {
                     continue;
                 };
                 let before = reading.buttons;
+                let mut own = 0;
                 for bound_button in BOUND_BUTTONS {
                     if pad.is_pressed(bound_button)
                         && let Some(button) = map_button(bound_button)
                     {
-                        reading.buttons |= bits_of(bound_button, button, triggers.l1_is_flip);
+                        own |= bits_of(bound_button, button, triggers.l1_is_flip);
                     }
                 }
+                reading.buttons |= own;
                 for button in [gilrs::Button::LeftTrigger2, gilrs::Button::RightTrigger2] {
                     if !is_analog(&pad, button) {
                         self.rest.trust(id, trigger_channel(button));
@@ -1043,6 +1051,8 @@ impl Pad {
                 for held in held {
                     warn_held(pad.name(), held);
                 }
+                self.device_readings
+                    .push((id, own, (deadzone(left_x), deadzone(left_y))));
                 let pushed = left_x.abs() > ACTIVITY_STICK || left_y.abs() > ACTIVITY_STICK;
                 if pushed || reading.buttons != before {
                     self.active = Some(self.launch.family_of(&pad_info(&pad)));
@@ -1050,6 +1060,12 @@ impl Pad {
             }
         }
         readings.map(|reading| resolve(reading, triggers))
+    }
+
+    /// Each pad's own buttons and deadzoned left stick, as the last [`Self::poll_players`] read
+    /// them.
+    pub(crate) fn device_readings(&self) -> &[(gilrs::GamepadId, u32, (f32, f32))] {
+        &self.device_readings
     }
 
     /// What the last [`Self::poll_players`] read for the view-side screens: the right stick, the

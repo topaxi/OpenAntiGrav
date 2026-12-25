@@ -6,7 +6,9 @@
 //! makes a hold step is here, before any screen looks. [`crate::Controls`] runs
 //! a [`MenuNav`] each tick while a menu has the input
 //! ([`crate::Controls::set_menu_nav`]) and never in a race, where the stick
-//! steers and a direction is a held button.
+//! steers and a direction is a held button. A screen that reads each device
+//! apart (a split-screen Ship Select, LAN and online) gets the same from a
+//! [`DeviceNav`], on [`crate::Controls::device_presses`].
 //!
 //! - **The repeat** is Omega's: a held direction fires again after [`REPEAT_FIRST`]
 //!   and then every [`REPEAT_EVERY`] (`pad+0x10d0` and `+0x10d4`,
@@ -119,6 +121,55 @@ impl MenuNav {
         }
         self.was_down = held;
         Step { held, fires }
+    }
+}
+
+/// A [`MenuNav`] per device, for the screens that read each device's presses
+/// ([`crate::Controls::device_presses`]) and not the merged snapshot.
+#[derive(Debug, Clone)]
+pub struct DeviceNav<D> {
+    devices: Vec<(D, MenuNav)>,
+}
+
+impl<D> Default for DeviceNav<D> {
+    fn default() -> Self {
+        Self {
+            devices: Vec::new(),
+        }
+    }
+}
+
+impl<D: Copy + PartialEq> DeviceNav<D> {
+    /// Forgets every hold.
+    pub fn reset(&mut self) {
+        self.devices.clear();
+    }
+
+    /// One tick of `readings`, `(device, held buttons, deadzoned left stick)`: the directions each
+    /// device presses beyond its d-pad's own press events, being the stick's new ones and the
+    /// repeats. A device missing from `readings` is forgotten.
+    pub fn step(&mut self, dt: f32, readings: &[(D, u32, (f32, f32))]) -> Vec<(D, u32)> {
+        self.devices
+            .retain(|(device, _)| readings.iter().any(|(read, ..)| read == device));
+        let mut presses = Vec::new();
+        for &(device, held, stick) in readings {
+            let at = self
+                .devices
+                .iter()
+                .position(|(known, _)| *known == device)
+                .unwrap_or_else(|| {
+                    self.devices.push((device, MenuNav::default()));
+                    self.devices.len() - 1
+                });
+            let nav = &mut self.devices[at].1;
+            let was_down = nav.was_down;
+            let step = nav.step(dt, held, stick);
+            let pressed = step.fires | (step.held & !was_down & !held);
+            if pressed != 0 {
+                presses.push((device, pressed));
+            }
+        }
+        presses
     }
 }
 

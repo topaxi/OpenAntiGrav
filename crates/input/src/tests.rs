@@ -804,3 +804,27 @@ fn l1_as_the_flip_leaves_l_and_the_axis_to_l2_through_the_merge() {
     assert!(let_go.buttons.is_released(Button::L), "L stuck on with L1");
     assert_eq!(let_go.airbrake_left, 0.0);
 }
+
+/// A seat's held direction reaches [`Controls::device_presses`] again and again while a menu has
+/// the input, and not in a race.
+#[test]
+fn a_seats_held_direction_repeats_in_a_menu() {
+    let seat = lobby::Device::Keys(pad::KeyboardId(1));
+    let hold = |controls: &mut Controls, menu: bool| {
+        controls.set_menu_nav(menu);
+        let mut presses = 0;
+        for _ in 0..60 {
+            controls.presses.clear();
+            controls.device_pads = vec![(seat, Button::Right.bit(), (0.0, 0.0))];
+            controls.merge_players([pad::PadState::default(); oag_gameplay::MAX_PLAYERS]);
+            presses += controls
+                .device_presses()
+                .iter()
+                .filter(|press| press.device == seat && press.buttons == Button::Right.bit())
+                .count();
+        }
+        presses
+    };
+    assert!(hold(&mut Controls::without_pad(), true) >= 3);
+    assert_eq!(hold(&mut Controls::without_pad(), false), 0);
+}
