@@ -31,8 +31,7 @@ use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
 use super::{Report, Textures};
 
-/// The shader admitted.
-/// The laser-rail cap, and a lamp file that compiles its programs
+/// The shaders admitted: the laser-rail cap, and a lamp file that compiles its programs
 /// (`docs/rendering/shader-census.md`, "One program under two file names").
 const FAMILIES: [&str; 2] = ["cf_laserrail_cap", "jd_landinglights"];
 /// Amphiseum's hex boards.

@@ -141,12 +141,13 @@ struct Row {
     specular: Option<u32>,
 }
 
-/// The families whose lit blocks are traced above.
+/// The plain pane's file, admitted only where it compiles [`PANE_KEY`].
 const PLAIN_PANE: &str = "glass_texture";
 
 /// The program key `glass_texture_customr` compiles.
 const PANE_KEY: u64 = 0x3354_86f4_5bf8_8892;
 
+/// The families whose lit blocks are traced above.
 const FAMILIES: &[Row] = &[
     Row {
         family: "dc_windows_a",
