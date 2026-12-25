@@ -1209,10 +1209,8 @@ pub(super) fn picker_page(
                 .unzip()
         }
     };
-    let skinned = teams
-        .iter()
-        .find(|team| team.id == settings.race.team)
-        .is_some_and(|team| !team.skins.is_empty());
+    let skinned =
+        crate::livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (

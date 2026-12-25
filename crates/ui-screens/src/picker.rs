@@ -38,6 +38,7 @@ pub mod hd;
 pub mod help;
 mod listing;
 pub mod pointer;
+mod selector;
 pub mod slideshow;
 mod split;
 

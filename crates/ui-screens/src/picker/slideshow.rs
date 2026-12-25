@@ -212,6 +212,26 @@ impl Slideshow {
         out
     }
 
+    /// The colour the screen tints the first still among `srcs` in.
+    #[must_use]
+    pub fn tint_of(&self, srcs: &[&str]) -> Option<[f32; 4]> {
+        self.states
+            .iter()
+            .flat_map(|state| &state.images)
+            .find(|image| srcs.contains(&image.src.as_str()))
+            .map(|image| argb_to_rgba(image.color))
+    }
+
+    /// Draws every still among `srcs` in its own colours: a picture that replaces the disc's and
+    /// is already painted.
+    pub fn untint(&mut self, srcs: &[&str]) {
+        for image in self.states.iter_mut().flat_map(|state| &mut state.images) {
+            if srcs.contains(&image.src.as_str()) {
+                image.color = u32::MAX;
+            }
+        }
+    }
+
     /// The state on screen `seconds` after entering the start state.
     ///
     /// A chain that closes on itself repeats from where it closed; one that

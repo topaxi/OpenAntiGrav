@@ -218,6 +218,23 @@ pub fn gated_variant_choices(
     choices
 }
 
+/// Whether `title`'s player pictures are the only livery row its teams have: it declares no
+/// paint of its own (Pure).
+#[must_use]
+pub fn paints_by_name(title: &oag_title::Title) -> bool {
+    title
+        .race
+        .player_skins
+        .is_some_and(|skins| matches!(skins.sheet, oag_title::player_skin::Sheet::NameOrder))
+}
+
+/// Whether the livery row of `team` cycles skins (`race.skin`) rather than the title's variant
+/// table: it declares paints, or the title's only ones are the player's.
+#[must_use]
+pub fn skin_row(title: &oag_title::Title, team: Option<&Team>) -> bool {
+    paints_by_name(title) || team.is_some_and(|team| !team.skins.is_empty())
+}
+
 /// The hull stem a race on `track` (an id or an entry name of `tracks`) forces on every craft.
 #[must_use]
 pub fn circuit_hull<'a>(
@@ -349,6 +366,23 @@ pub fn ship_livery(
             skins,
             variants,
         };
+    }
+    if paints_by_name(title) {
+        let own = own_skins(title, team, on);
+        if !own.is_empty() {
+            // The disc's own look, named by its team, then the player's pictures.
+            let plain = details.map_or(team, |details| details.label(strings));
+            return Livery {
+                skinned: true,
+                skins: own
+                    .iter()
+                    .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path)))
+                    .collect(),
+                variants: std::iter::once((String::new(), plain.to_string()))
+                    .chain(own.iter().map(|skin| (skin.id(), skin.label().to_string())))
+                    .collect(),
+            };
+        }
     }
     let details_slice: &[Team] = details.map_or(&[], std::slice::from_ref);
     let mut variants: Vec<(String, String)> =

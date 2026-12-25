@@ -450,12 +450,10 @@ impl Session {
         // Decided by what the team **declares**, not by what is left after its locked skins are
         // cut: a fresh profile's list is empty, and that read as the variant axis, which offered
         // a locked Concept hull until the first skin unlocked.
-        let axis = if self
-            .shell
-            .as_ref()
-            .and_then(|shell| shell.team_details.iter().find(|team| team.id == team_id))
-            .is_some_and(|team| !team.skins.is_empty())
-        {
+        let axis = if self.shell.as_ref().is_some_and(|shell| {
+            let team = shell.team_details.iter().find(|team| team.id == team_id);
+            crate::livery_row::skin_row(shell.title, team)
+        }) {
             LiveryAxis::Skin
         } else {
             LiveryAxis::Variant
