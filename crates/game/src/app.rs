@@ -332,6 +332,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             .map(|()| Launch::Done)
             .map_err(anyhow::Error::msg);
     }
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(team) = &cli.diagnostics.skin_template {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
         launcher::package::ensure_indexed(&source)?;
