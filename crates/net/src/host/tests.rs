@@ -348,3 +348,16 @@ fn a_person_still_due_back_holds_the_race_and_returning_starts_the_count_again()
     room.play(LIMIT, 0, |_| Held::default());
     assert!(room.host.idle(LIMIT));
 }
+
+/// The server runs on from the start whether or not a machine keeps up, so a machine says it is
+/// ready only once its first tick has nothing left to compute.
+#[test]
+fn a_machine_that_is_ready_has_its_speed_plans() {
+    let mut room = Room::loading(true);
+    let client = &mut room.clients[0];
+    let welcome = client.poll_welcome().expect("welcomed").expect("welcome");
+    let mut race = two_craft(&welcome.params);
+    assert!(!race.core.speed_plans_built(), "nothing to learn");
+    client.ready(&mut race).expect("the same start state");
+    assert!(race.core.speed_plans_built());
+}
