@@ -169,6 +169,10 @@ def figures(race):
         out[f"shield lost to {name} a minute, opponents"] = sum(d[2] for d in hurt) / minutes
     weapon = [d for d in race.damage if d[3] == 2]
     out["weapon shield a minute, everybody"] = sum(d[2] for d in weapon) / minutes
+    mine = [d for d in weapon if d[1] == race.player]
+    out["player: weapon hits a minute"] = len({(round(d[0], 1), d[4]) for d in mine}) / minutes
+    out["player: weapon shield a minute"] = sum(d[2] for d in mine) / minutes
+    out["player: eliminated a minute"] = sum(s == race.player for _, s in race.deaths) / minutes
     out["weapon shield per weapon spent"] = sum(d[2] for d in weapon) / max(len(spends), 1)
     ahead = gaps(race)
     out["nearest craft ahead, median units"] = statistics.median(ahead)
