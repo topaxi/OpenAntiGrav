@@ -2417,6 +2417,17 @@ ticks above 230 units a second from 466 to 219. Tests:
 `a_crest_the_road_holds_or_lands_on_affords_the_boost`. Pulse's lone-craft ground truth
 runs no weapons, so it cannot see this rule; the field fixtures above are the check.
 
+**What it costs, and why it is asked last** (2026-12-25). A craft waiting with a Turbo asks
+the gate every tick, and the flights are its dear part: up to 240 ticks of flight from every
+crest that launches the craft, with 60 distances to the line in each. Asked before the plan
+and the corner model, they took most of a tick wherever a crest lay ahead of a waiting
+craft. On `03_Track` (Single Race, VENOM, Elite, eight craft, three laps) that is one place
+a lap, dearer each lap because more craft hold a Turbo by then (two in lap 1, three in lap
+2, four in lap 3): the step stuttered there on a PSP and a New 3DS. The tests are pure, so
+the flights are followed only where all the others pass. On a desktop, the tick less
+physics, driver and collision took 22 us on average in lap 1 and 109 us in the worst
+second of lap 3; with the flights last that second takes 24 us, on the same state hashes.
+
 ### Still open, with the next address
 
 - **Why our field closes into formation slower** than the original's, above:
