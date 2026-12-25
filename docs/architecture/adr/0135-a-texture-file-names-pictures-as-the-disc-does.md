@@ -39,8 +39,8 @@ version = "1.0.0"
    on the others. Omega's `texturesps4` folder counts as `textures`.
 3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures. The
    model is a path or, when it has no known name, its `#` number. **PSP and Pure only.** A PS2
-   texture set is decoded before any model asks for it, so a PS2 line with `@model` is refused with
-   a message.
+   texture set is decoded before any model asks for it, and the HD, 2048 and Omega decoders are
+   given the picture's path alone, so a line with `@model` there is refused with a message.
 4. **`#` and eight digits** is for a picture with no known name. It is the number the disc stores
    instead of the name. It works on one platform, because the file ending is part of it.
 5. **A skin block** (the alternative and Eliminator ship paint) is `name:1` to `name:4`.
@@ -49,7 +49,11 @@ version = "1.0.0"
 7. **Pictures** are PNG with normal alpha, at most 4096 a side and 16 MiB (chosen; player skins
    stop at 2048 and must be square, but disc pictures are not and packs go larger). Keep
    the shape of the original. A font needs a whole multiple of the original size. We build
-   the smaller copies (mips).
+   the smaller copies (mips). The alpha takes whatever part the disc's alpha takes: on a 2048
+   hull it is the glow mask, so an opaque picture there glows.
+8. **Which way up.** A menu or HUD picture reads as it shows on screen. A model picture has the
+   rows of the disc's file, which the model's coordinates are written for; on HD these differ
+   (a `.gtf` sheet picture is stored bottom up and turned over for the screen).
 
 The engine needs no list of names to run. It compares what you wrote with the path a model
 carries, or hashes it with each picture ending and compares that with the disc's number.
@@ -100,6 +104,26 @@ of the disc's compressed picture, which may limit large sets on small machines.
 
 Sounds and models, one PNG per mip level, cube maps, normal and light maps, animation, movies,
 matching by what a picture looks like, and converting emulator packs into this form.
+
+## What HD, 2048 and Omega read
+
+Hooked: a model's colour pictures (albedo, the colour of a tinted or alpha-product pair) and
+every front-end and HUD sheet picture and font. Model pictures are kept from the disc where a
+slot may hold data: the second slot, lightmaps and normal maps. **Not hooked** and drawn from the
+disc: the effect modules that decode their own pictures (billboards among them), particle
+sprites and canvas atlas crops.
+
+- A menu picture can exist twice under one name. HD's Ship Select thumbnail has a 256 x 64 copy
+  and a later 126 x 64 one; the grid draws the later, so the replacement is its shape.
+- Some disc pictures are larger than 4096 a side (Omega's `track_de_ra` is 8192 square), so a
+  replacement of one is smaller than the disc's.
+- A replaced menu picture moves others on the sheet. A 2048-wide logo widened HD's sheet from
+  1026 to 2818 texels (about 34 to 92 MB). A sheet past 4096 texels with pack pictures is rebuilt
+  with each capped at four times the disc's size.
+- Measured 2026-12-25 with disc pictures replaced by their own 4x copies (HD, 2048, Omega):
+  menus and race frames match the disc's. Loading an HD race with the player's two hull pictures
+  at 4096 took 0 to 60 ms longer than without (release build, four rounds of 0.67 to 1.1 s).
+  Each such picture is 85 MiB of video memory with its mips, against under 1.4 MiB compressed.
 
 ## How good the names are
 
