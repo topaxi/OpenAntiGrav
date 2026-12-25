@@ -82,8 +82,11 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `games_folder_holds_package`: from `verdict`, which only the `check-files` and `add-game`
     # jobs (`launcher_stage/adding.rs`) call.
     "crates/game/src/launcher/add.rs": ("games_folder_holds_package",),
-    # `paint_stills`: from `read_slideshow`, which only the `preview-read` job calls.
-    "crates/game/src/app/picker_stage/read.rs": ("paint_stills",),
+    # `painted_hull`: from `read_slideshow`, which only the `preview-read` job calls.
+    "crates/game/src/app/picker_stage/read.rs": ("painted_hull",),
+    # `offer_downloadable`: only the `check-files` and `add-game` jobs
+    # (`launcher_stage/adding.rs`) call it.
+    "crates/game/src/launcher/add/skin.rs": ("offer_downloadable",),
     # `open`: the closure of the `clip::Player::spawn` in `UnlockMovie::pump`.
     "crates/game/src/unlock_movie.rs": ("open",),
     # `Reader::model`: from `build`, inside `TeamHull::start`'s `team-hull` job
