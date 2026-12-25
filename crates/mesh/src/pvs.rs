@@ -277,7 +277,9 @@ impl SwapConflicts {
     /// geometry a mask can hide belongs in it: draws governed by one declared
     /// section ([`DrawSections::single_section_positions`] is that walk over a
     /// decoded [`Model`]). Two positions are one only when all three floats are
-    /// bit-identical, so every section must be fed from the same placement.
+    /// bit-identical, so every section must be fed from the same placement. A caller
+    /// without a [`Model`] passes each mesh vertex through [`oag_vex::vex::transform_point`]
+    /// by its node's [`oag_vex::vex::anim_anchors`] matrix.
     ///
     /// Only positions of sections that some other section is never named
     /// together with are kept, as sorted lists without repeats.
