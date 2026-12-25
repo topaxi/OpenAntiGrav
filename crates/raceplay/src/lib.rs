@@ -316,6 +316,7 @@ pub mod light_select;
 mod load;
 pub mod loader_log;
 mod lock;
+mod quake_road;
 #[cfg(feature = "view")]
 mod mag_floor_fx;
 #[cfg(feature = "view")]
