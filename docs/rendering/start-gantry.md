@@ -669,7 +669,7 @@ not its shape but its envelope, since measured: see
 
 ## A start with no gantry (2026-12-11)
 
-Where `Scene::draws_gantry` is false the HUD counts down instead (`oag_game::start_countdown`,
+Where `Scene::draws_gantry` is false the HUD counts down instead (`oag_hud::start_countdown`,
 asked by the window and by `--screenshot`). The HUD is the **craft's** title's, so is the count
 (`HudArt::start_countdown`):
 

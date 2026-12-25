@@ -406,7 +406,7 @@ pub enum HudCount<'a> {
     /// A resume's, said in the HUD's value face by a title with no art for it.
     Resume(&'a str),
     /// A start's, in the layout's own widget.
-    Start(crate::start_countdown::Word),
+    Start(oag_hud::start_countdown::Word),
 }
 
 impl HudCount<'_> {

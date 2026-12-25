@@ -2,7 +2,7 @@
 //! drawn through the mesh pipeline in a perspective pass of its own, because they
 //! carry node and texture animation that a baked sprite
 //! ([`oag_hud::draw`]'s `model_draw`) cannot. What is shown when is
-//! `crate::start_countdown`'s; the pass is the title's
+//! `oag_hud::start_countdown`'s; the pass is the title's
 //! [`oag_title::hud::CountdownPass`]; the screen position is the block's own
 //! `OriginX`/`OriginY` from the centre, `y` up
 //! (`docs/rendering/start-gantry.md`, "The start countdown on the original").
@@ -108,7 +108,7 @@ impl StartModels {
         gpu: (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
         surface: Surface<'_>,
-        shown: &crate::start_countdown::Shown,
+        shown: &oag_hud::start_countdown::Shown,
         split: bool,
     ) -> bool {
         let mut drew = false;
