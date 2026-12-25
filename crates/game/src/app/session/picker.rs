@@ -781,6 +781,15 @@ impl Session {
         }
     }
 
+    /// Whether the mode paints every craft itself, so only a player's picture is a pick.
+    fn mode_paints_the_field(&self) -> bool {
+        self.race_mode() == oag_race::Mode::Eliminator
+            && self
+                .shell
+                .as_ref()
+                .is_some_and(|shell| shell.title.race.eliminator_skin.is_some())
+    }
+
     pub(crate) fn handle_picker(&mut self, event: Event) {
         let shared = self
             .stack
@@ -795,12 +804,7 @@ impl Session {
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();
-        // Whether the mode paints every craft itself, so only a player's picture is a pick.
-        let forced_skin = self.race_mode() == oag_race::Mode::Eliminator
-            && self
-                .shell
-                .as_ref()
-                .is_some_and(|shell| shell.title.race.eliminator_skin.is_some());
+        let forced_skin = self.mode_paints_the_field();
         let Some(open) = self.stack.pickers_mut() else {
             return;
         };
