@@ -184,9 +184,7 @@ impl Chain {
         let separation = target - owner;
         let segments = segment_count(separation.length(), range).min(MAX_SEGMENTS);
         let index = segments.checked_sub(1)?.checked_sub(self.drawn.0)?;
-        tube::walk(owner, target, segments, locate)
-            .get(index as usize)
-            .copied()
+        tube::point(owner, target, segments, locate, index)
     }
 }
 
