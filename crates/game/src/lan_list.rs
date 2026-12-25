@@ -28,10 +28,10 @@ pub struct Here<'a> {
     pub held: &'a Held,
 }
 
-/// What this machine lacks of the race `host` offers, to a joiner flying `ship`.
+/// What this machine lacks of the race `host` offers, before anybody's ship is picked.
 #[must_use]
-pub fn lack_of(here: &Here<'_>, host: &Advert, ship: &str) -> Option<Lack> {
-    let ships = [host.ship.as_str(), ship];
+pub fn lack_of(here: &Here<'_>, host: &Advert) -> Option<Lack> {
+    let ships: [&str; 0] = [];
     if host.title == here.local.title {
         return here.held.lacks_race(&host.circuit, ships);
     }
@@ -290,6 +290,17 @@ fn is_dial_error(error: &anyhow::Error) -> bool {
         })
 }
 
+/// What a player is told of a host that is no longer there.
+pub(crate) const HOST_LEFT: (&str, &str) = ("OAG_NET_HOST_LEFT", "THE HOST LEFT THE GAME");
+
+/// [`HOST_LEFT`] in the player's language.
+#[must_use]
+pub fn host_left_line(strings: &StringTable) -> String {
+    strings
+        .get_or_fallback(HOST_LEFT.0, HOST_LEFT.1)
+        .to_string()
+}
+
 /// What the player reads of an `error` that ended a join.
 #[must_use]
 pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
@@ -298,6 +309,10 @@ pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
     if is_dial_error(error) {
         let (id, english) = NO_ANSWER;
         return strings.get_or_fallback(id, english).to_string();
+    }
+    // The link's own words name the transport, which is no player's business.
+    if oag_net::ended::host_gone(&format!("{error:#}")) {
+        return host_left_line(strings);
     }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
@@ -370,7 +385,7 @@ pub fn fill(
                 let name: String = host.name.to_uppercase().chars().take(6).collect();
                 // A row this install cannot load does not call itself joinable; the line
                 // under the title says why.
-                if *state == Compat::Joinable && lack_of(here, host, "").is_some() {
+                if *state == Compat::Joinable && lack_of(here, host).is_some() {
                     name
                 } else {
                     format!("{name}  {}", state_word(*state, strings))
@@ -388,7 +403,7 @@ pub fn fill(
                 cannot
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
-                    .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
+                    .or_else(|| lack_of(here, host).map(|lack| lack.line(strings)))
                     .or_else(|| Some(race_line(host, strings)).filter(|line| !line.is_empty()))
             })
             .collect(),
@@ -398,7 +413,7 @@ pub fn fill(
             .zip(&cannot)
             .map(|((host, state), cannot)| {
                 cannot.is_some()
-                    || lack_of(here, host, "").is_some()
+                    || lack_of(here, host).is_some()
                     || (*state != Compat::Joinable && !fetchable(local, host))
             })
             .collect(),
@@ -424,7 +439,7 @@ mod tests {
     use super::*;
     use oag_ui_screens::join::Labels;
 
-    /// A host on a circuit, or flying a ship, this install lacks is a row that says so and
+    /// A host on a circuit this install lacks is a row that says so and
     /// answers nothing.
     #[test]
     fn a_host_whose_race_this_install_cannot_load_is_dimmed_and_says_why() {
@@ -446,17 +461,11 @@ mod tests {
             cannot_run: &[],
             held: &held,
         };
-        for (circuit, ship, said) in [
-            (r"Data\Environments\16_Track\track.vex", "Assegai", None),
+        for (circuit, said) in [
+            (r"Data\Environments\16_Track\track.vex", None),
             (
                 r"Data\Environments\17_Track\track.vex",
-                "Assegai",
                 Some("YOU DON'T HAVE THIS CIRCUIT"),
-            ),
-            (
-                "",
-                "Assegai_c1",
-                Some("SOMEONE PICKED A SHIP YOU DON'T HAVE"),
             ),
         ] {
             let host = Advert {
@@ -476,18 +485,13 @@ mod tests {
                 track: "VINETA K".into(),
                 people: 1,
                 circuit: circuit.into(),
-                ship: ship.into(),
             };
             let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
             fill(&mut screen, std::slice::from_ref(&host), &here, &strings);
             while screen.hover() != Some(oag_ui_screens::join::Row::Seat(0)) {
                 screen.step(1);
             }
-            assert_eq!(
-                screen.confirm().is_none(),
-                said.is_some(),
-                "{circuit} {ship}"
-            );
+            assert_eq!(screen.confirm().is_none(), said.is_some(), "{circuit}");
             assert_eq!(
                 screen.note(0),
                 Some(said.unwrap_or("VINETA K / SINGLE RACE"))
@@ -495,7 +499,7 @@ mod tests {
             assert_eq!(
                 format!("{screen:?}").contains("ADA  JOINABLE"),
                 said.is_none(),
-                "{circuit} {ship}"
+                "{circuit}"
             );
         }
     }
@@ -539,7 +543,6 @@ mod tests {
                 track: "VINETA K".into(),
                 people: 1,
                 circuit: String::new(),
-                ship: String::new(),
             };
             let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
             fill(&mut screen, &[host], &here, &strings);
@@ -655,9 +658,81 @@ mod tests {
             track: "Vineta K".into(),
             people: 1,
             circuit: String::new(),
-            ship: String::new(),
         };
         assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
+    }
+
+    /// The joiner's words for a room whose host left it: the link's own, over a real one.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_room_whose_host_left_says_so_and_not_what_the_link_said() {
+        use oag_net::client::Client;
+        use oag_net::lan::{Config, Hosted};
+        use web_time::{Duration, Instant};
+
+        let strings = oag_ui::strings::project_table(None);
+        let params = oag_net::wire::RaceParams {
+            title: "t".into(),
+            people: 1,
+            ..Default::default()
+        };
+        let (hosted, own) = Hosted::spawn(Config {
+            half: None,
+            mount: None,
+            source: "none".into(),
+            params,
+            name: "ada".into(),
+            track_label: "16".into(),
+            port: 0,
+            platform: "PSP".into(),
+            build: "test".into(),
+            content: 0,
+            discovery_port: 0,
+            legs: Vec::new(),
+            share: None,
+        })
+        .expect("hosts");
+        let to = format!("127.0.0.1:{}", hosted.port());
+        let link = oag_net::wt::connect(&to, hosted.hash()).expect("connects");
+        let mut bob = Client::connect(Box::new(link), "bob");
+        let until = Instant::now() + Duration::from_secs(20);
+        while hosted.status().names.is_empty() {
+            assert!(Instant::now() < until, "bob in the room");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop((hosted, own));
+        let error = loop {
+            match bob.poll_welcome() {
+                Ok(welcome) => assert!(welcome.is_none(), "no race"),
+                Err(e) => break e,
+            }
+            assert!(Instant::now() < until, "the link never closed");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(
+            format!("{error:#}").contains("reliable stream"),
+            "{error:#}"
+        );
+        assert_eq!(failure_line(&error, &strings), "THE HOST LEFT THE GAME");
+    }
+
+    /// A host that died, and one gone while the mods question was up. A refusal stays one.
+    #[test]
+    fn every_way_a_host_is_gone_reads_the_same() {
+        let strings = oag_ui::strings::project_table(None);
+        for why in [
+            "the connection closed: timed out".to_string(),
+            oag_net::sentences::host_went_away("reliable stream: finished early"),
+        ] {
+            let error = anyhow::anyhow!(why.clone());
+            assert_eq!(
+                failure_line(&error, &strings),
+                "THE HOST LEFT THE GAME",
+                "{why}"
+            );
+        }
+        let refused = anyhow::anyhow!("refused: the race is full");
+        assert_ne!(failure_line(&refused, &strings), "THE HOST LEFT THE GAME");
     }
 
     /// Why a join failed is still on the screen once the hosts are back: a highlighted row's

@@ -125,6 +125,15 @@ pub const OMEGA_SEA_KIND: f32 = 9.0;
 /// alpha `VertexColour1.y * Opacity`; `Opacity` rides the header's `offset`.
 pub const OMEGA_EDGE_KIND: f32 = 10.0;
 
+/// `program[1]` of a 2048 downloadable circuit's sea (`dc_seawater` and its siblings,
+/// `mesh::rcs::psp2::water`): [`VITA_WATER_KIND`]'s light, colour and highlight over HD's two
+/// `.ag` taps (`docs/rendering/water.md`, "2048's Vineta K"). Kind 11 is Pure's open sea.
+pub const VITA_DC_SEA_KIND: f32 = 12.0;
+
+/// `program[1]` of the shore beside it (`reflectplane_dc_seawateredging`): the draw's picture and
+/// the normal map read at one scrolled coordinate, the alpha the fourth binding's.
+pub const VITA_SHORE_KIND: f32 = 13.0;
+
 /// The weight Omega's sea programs give the reflection:
 /// `ReflectivityStrength * (ReflectivityMin + ReflectivityScale * sat(1 - N.V)^ReflectivityPower)`
 /// (`reflectplane_mid` pixel `@0x28c`..`@0x30c` and `@0x380`).
@@ -274,6 +283,25 @@ impl Tap {
                 ..first
             },
             second,
+        ]
+    }
+
+    /// 2048's `dc_seawater`: `(u + rate t, v)` and `scale (rate t - u, v)`, summed unweighted;
+    /// `None` is the one still tap of `dc_seawater_cheap`.
+    #[must_use]
+    pub fn vita_dc_sea(taps: Option<(f32, f32)>) -> [Self; 2] {
+        let (rate, scale) = taps.unwrap_or((0.0, 1.0));
+        [
+            Self {
+                scale: [1.0, 1.0],
+                scroll: [rate, 0.0],
+                weight: 1.0,
+            },
+            Self {
+                scale: [-scale, scale],
+                scroll: [scale * rate, 0.0],
+                weight: if taps.is_some() { 1.0 } else { 0.0 },
+            },
         ]
     }
 

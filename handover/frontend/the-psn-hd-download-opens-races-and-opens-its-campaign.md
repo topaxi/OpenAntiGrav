@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-10-07
+updated: 2026-12-25
 summary: "PSN HD: boot the install under RPCS3 to confirm frame and palette; Cell Selection art and grid source open"
 ---
 
@@ -17,11 +17,9 @@ tests: `crates/hd/tests/hd_psn_ground_truth.rs` (5), `crates/source/tests/psn_so
 
 ## Open
 
-- RACE CAMPAIGN opening nothing on PSN: closed 2026-10-07: it opens the base campaign
-  directly (no HD/Fury chooser), same screens and grids as the disc's HD branch; measured on
-  RPCS3. Left open from it: `Cell Selection` art against RPCS3 (emblems and value colours,
-  shared with the disc; the `TARGET (NOVICE)` header, PSN only), and the grid source
-  (`data02` flat is read on both sources, the PS3's overlay would read `data04`'s per-difficulty).
+- `Cell Selection` art against RPCS3 (emblems and value colours, shared with the disc; the
+  `TARGET (NOVICE)` header, PSN only), and the grid source (`data02` flat is read on both
+  sources; the PS3's overlay would read `data04`'s per-difficulty).
 - No menu backdrop (the Fury point clouds are `DATA06`'s and the executable names none).
 - The race box has plain TRACK and TEAM rows, not the pickers: the package's older
   `Selection_Definition.xml` is a different reader no picker uses.

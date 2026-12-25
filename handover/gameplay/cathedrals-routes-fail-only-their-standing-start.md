@@ -22,6 +22,7 @@ the plan for `verify_respawns == 1`.
 
 ## Next Steps
 
-2. ~~Census~~ exactly the 16 cathedral plans change verdict, seed 1 (seeds 2-3 in the report). Their other hulls' adapted copies are now judged by the same rule: count their verdicts and `SimRace::plan_steps` for the board.
-3. Then the board (`route-plans-cost-a-whole-lap-each.md`, Next Steps 1-3) for what full fields do on the two
-   routes with the whole-lap plans (the stretch learner's 390 traversals were with different plans).
+1. Count the adapted hull copies' verdicts and `SimRace::plan_steps` for the 16 `cathedral`
+   plans that changed verdict: every one is now judged by the same rule.
+2. Then run the board (`route-plans-cost-a-whole-lap-each.md`, Next Steps) for what full fields
+   do on the two routes with the whole-lap plans.

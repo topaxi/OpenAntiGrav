@@ -29,21 +29,11 @@ Main Menu -> Single Player (mode only) -> Class Selection -> League | Tournament
 Zone short-circuits the whole thing: `Single Player -> Zone Track Selection ->
 Launch Game`, with no class, no league and no team.
 
-### Pure authors a fifth speed class, and an existing thread is asking
+### Pure authors a fifth speed class
 
 `Class Selection` offers **Vector, Venom, Flash, Rapier, Phantom** - five live
-`<Menu name="Class">` entries, confidence 94.
-
-`handover/gameplay/is-there-a-fifth-handling-class.md` is open on exactly this question,
-and `docs/formats/handling-stats.md` records that three independently-recovered
-Pulse subsystems all show four classes and nothing shipped for a fifth, while
-noting "Wipeout HD's class ladder does begin at Vector".
-
-**Pure authoring Vector is a data point for that thread and not an answer to
-it.** Pure having five says nothing about whether Pulse has five, and the
-handling-stats conclusion should not be edited on the strength of it. What it
-does establish is that Vector is a real class in this lineage on a *PSP* title,
-which is narrower than HD and closer to Pulse than the existing evidence got.
+`<Menu name="Class">` entries, confidence 94. Pure's per-team files back all five;
+`docs/formats/handling-stats.md` records this and that it says nothing about Pulse.
 
 ### The rest of Pure
 
@@ -115,14 +105,9 @@ it is the crossplay lobby vote.
 
 ## Next Steps
 
-1. **Add Pure's fifth class as a data point on
-   `handover/gameplay/is-there-a-fifth-handling-class.md`** - one paragraph, citing
-   Pure's `Class Selection` menu. Do not touch `handling-stats.md`'s
-   conclusion. Ten minutes, and it is the highest-value item here because it
-   feeds a thread someone is already on.
-3. Decide whether the localised-path rewrite is worth chasing. It blocks two
+1. Decide whether the localised-path rewrite is worth chasing. It blocks two
    files nobody currently needs, so probably not yet - but it will block the
    language work later, so note it there rather than losing it.
-4. Leave 2048 alone for race setup. Its craft screen is the only part that maps
+2. Leave 2048 alone for race setup. Its craft screen is the only part that maps
    onto this project's race box, and it is already reachable through the
    existing `remix` page's variant row.

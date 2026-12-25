@@ -75,6 +75,8 @@ pub struct Lobby {
     settings: Option<RoomSettings>,
     /// The room's line: why a START was refused.
     note: String,
+    /// START was taken: the picks are the race's.
+    starting: bool,
     /// What a joiner that lacks a race mod is sent; absent, nothing is.
     #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
     shelf: Option<crate::mod_share::Shelf>,
@@ -224,7 +226,11 @@ impl Lobby {
                     owner: seat == 0,
                 })
                 .collect(),
-            phase: Phase::Open,
+            phase: if self.starting {
+                Phase::Racing
+            } else {
+                Phase::Open
+            },
             note: self.note.clone(),
             board: Default::default(),
             rematch: false,
@@ -405,6 +411,13 @@ impl Lobby {
     /// What the room is told when its START waits.
     pub(crate) fn note_waiting(&mut self) {
         self.note = notes::waiting_for(&self.waiting_for().join(", "));
+        self.tell();
+    }
+
+    /// Tells everyone START was taken, so nobody's screen offers a change the race will not
+    /// have.
+    pub(crate) fn start_taken(&mut self) {
+        self.starting = true;
         self.tell();
     }
 

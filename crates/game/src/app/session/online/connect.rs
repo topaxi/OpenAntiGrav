@@ -42,6 +42,7 @@ impl Session {
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
+            player_hosted_race: false,
             offer: None,
             rejoined: false,
             host_wanted: false,
@@ -214,6 +215,13 @@ impl Session {
             Screen::Failed(why) => self.online_reason(why),
             Screen::Lobby { .. } => self.online_lobby_line().unwrap_or_default(),
         }
+    }
+
+    /// Whether another player's machine runs the race handed off: always on a LAN.
+    pub(crate) fn race_is_a_players(&self) -> bool {
+        self.online
+            .as_ref()
+            .is_none_or(|online| online.player_hosted_race)
     }
 
     /// The line under the ONLINE page's rows: which lobby it is on, or, where the title draws no

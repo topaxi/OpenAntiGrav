@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-10-06
+updated: 2026-12-24
 summary: "What reclaims the original's latched emitter voice is unread, and the emitter mix clips (7,932 samples in 30 s)"
 ---
 
@@ -96,7 +96,7 @@ that needs the Ghidra bridge.
 --opponents --autopilot --ticks 3600`, all volumes at their default 100:
 whole mix (music + SFX + ambience) clips **0.074%** (4,235/5,760,000
 samples), RMS -13.0 dBFS; SFX-alone (music muted at the settings level, the
-same isolation technique `the-race-mix-saturates-the-per-voice-sas.md` used)
+same isolation technique `pulses-sfx-bus-is-louder-than-the-originals.md` used)
 clips **0.043%**, RMS -14.5 dBFS - close to that thread's own live-measured
 original figure, **0.044%** (930/2,123,332, "isolated transients, not a mix
 sitting on the rail"). Verified this was a real grid, not just the flag's
@@ -136,7 +136,7 @@ to unity, `sceAudioOutputPannedBlocking` gets `master << 5` unclamped) rather
 than a limiter invented to make a loud mix comfortable - adding a soft
 headroom knob now would move the port further from that recovered behaviour
 for a gap that has mostly closed on its own. **What would change this
-answer**: a future capture, after `the-race-mix-saturates-the-per-voice-sas.md`'s
+answer**: a future capture, after `pulses-sfx-bus-is-louder-than-the-originals.md`'s
 own open residual (the per-voice SAS volume's unread absolute scale) is
 chased down, showing the gap has reopened or a specific scenario (a full
 eight-craft pileup, sustained weapon spam) still saturates chronically rather
@@ -191,17 +191,8 @@ plays without a crash or a silent buffer (99.98% non-zero samples).
   header for the reasoning; not fixed here because nothing read says the
   original does anything different for this case, and no invented gate should
   fill that gap.
-- ~~**Whether Pure and the PS2 author the same node.**~~ **Resolved
-  2026-09-08: both do.** See the top-of-file entry and
-  [track-sound-emitters.md](../../docs/ghidra/functions/psp-pulse-usa/track-sound-emitters.md#census).
-  Kept here, struck rather than deleted, so the "unknown either way" framing
-  is not read as still current. ~~**What is genuinely still open**: Pure's own
-  class ID for its `woSound` nodes, and whether it splits into a cone/speaker
-  equivalent - both need the Ghidra bridge.~~ **Resolved 2026-09-09, and it
-  turned out not to need the Ghidra bridge** - see the top-of-file entry and
-  `pure-status.md`'s own section. Pure's own field layout past the class ID
-  (the bank string sits at a different payload offset than Pulse's) is
-  unread and is genuinely new open ground, not a repeat of this bullet.
+- **Pure's `woSound` payload layout** past the class id `0x393` is unread (the bank string
+  sits at `+0x08`, not Pulse's `+0x14`); see `pure-status.md` and the evidence page.
 - **`emitter+0x3c`.** Unchanged: written from payload `+0x0c` by `VexSound_Init`
   and absent from `positional-audio.md`'s three-way-pinned emitter table, so
   nothing observed reads it back. It is `25.0` on every cone and equal to the
@@ -210,43 +201,9 @@ plays without a crash or a silent buffer (99.98% non-zero samples).
   above: `VexSoundCone_Init` writes the node's `+0x04` angle (`40` degrees on
   every cone) here, and nothing found so far reads it back.
 
-**2026-09-08: opcode `0x14` is decoded - a bare no-op, corroborated on
-`ps3-hdfury-eu` at the same slot (`Scream_OpNop14`/`Scream_DoGrainNop14`,
-confidence 82, [sound.md](../../docs/ghidra/functions/psp-pulse-usa/sound.md#opcode-0x14-is-a-no-op-corroborated-on-hd-2026-09-08)).**
-It does not bind a waveform, so the **9** nodes carrying it (`moather~birds`,
-`dekonst~CRANE` and both `talonsj~SETREG` cues) are correctly silent, not
-blocked on a missing handler -
-[track-sound-emitters.md](../../docs/ghidra/functions/psp-pulse-usa/track-sound-emitters.md#a-second-larger-set-resolves-and-still-cannot-be-played-38-nodes-on-eight-circuits)
-corrects its prior confidence-88 hypothesis. ~~The other 29 (every `~SetReg*`
-cue, opcode `0x1e`) stay unread~~ **Superseded: `0x1e` is `Scream_OpSetRegister` (confidence 88, `sound.md`), a register write that starts no sound, and the cues are control-only.** Nothing to wire
-follows from `0x14` itself - there was no waveform to bind - so the former
-Next Step #1 is dropped rather than closed with an implementation. The
-discriminating check on this (do the table's neighbouring slots hold distinct
-handlers) found `0x15` is the same no-op shape and `0x16` scans for it -
-neither is one of the 38 silent nodes' opcodes, so it doesn't change this
-thread's count, but it is recorded on `sound.md` since it came from the same
-table read.
-
 ## Next Steps
 
-3. ~~**Decide whether the mix wants headroom.**~~ Decided 2026-09-08, chosen
-   rather than measured: no invented limiter, for now - see the top-of-file
-   entry for the fresh clip-rate numbers and what would revisit this.
-4. ~~**Find Pure's own `woSound` class ID**~~ Done 2026-09-09, and without the
-   Ghidra bridge the earlier framing of this step expected to need - `0x393`.
-   See the top-of-file entry.
-5. **Whether a cone's off-angle-but-in-radius voice is worth budgeting for**
-   (new, 2026-09-09). `Ambience::tick` opens one anyway - see the "Open"
-   bullet above - and neither circuit measured here (`01_Track`, no cones;
-   `14_Track`, 9 of them, still peaking at 8 in-range) has shown it mattering
-   yet. The other ten circuits, and especially `07_Track` reversed (32 cones,
-   the densest cone count on the disc) are unmeasured.
-6. **Derive Pure's own payload field layout for `woSound`** (new, 2026-09-09,
-   split out of the old Next Step 4 now that the class ID is answered). The
-   bank string sits at `+0x08` here, not Pulse's `+0x14`, so nothing about the
-   rest of the 80-byte shape - the radius, the curve, the cone-enable
-   equivalent if one exists - was re-derived; this pass read only enough to
-   confirm the class and the no-cone-split negative. Needs the Ghidra bridge
-   if Pure's own `VexSound_Init`-equivalent is to be read directly, or more
-   `just view --payload` sampling if a byte-offset invariant (equal fields,
-   fixed constants) can pin it the way this page's own Pulse table did.
+1. Decide whether a cone's off-angle voice needs a budget: `07_Track` reversed has 32 cones,
+   the most on the disc, and is unmeasured (`01_Track` has none, `14_Track` peaks at 8 voices).
+2. Derive Pure's `woSound` layout: read its `VexSound_Init` equivalent in Ghidra, or sample
+   payloads with `just view --payload`.

@@ -527,7 +527,7 @@ fn no_two_live_widgets_share_an_anchor_on_any_shipped_layout() {
         race_ticks: 3600,
         lap_ticks: 1200,
         best_lap_ticks: Some(3000),
-        wrong_way: true,
+        wrong_way_lit: true,
         zone: 4,
         score: 1234,
         pickup: Some(oag_tables::weapons::Weapon::Rocket),

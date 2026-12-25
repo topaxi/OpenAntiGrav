@@ -158,6 +158,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         },
     }),
     incoming_warnings: true,
+    wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
     runtime: None,
     lap_one_shift: Some(oag_title::hud::LapOneShift {
         widgets: &["LapOf", "Lap Outof"],

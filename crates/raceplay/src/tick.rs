@@ -96,6 +96,8 @@ impl Race {
             if let Some(cue) = self.view.message_cue(&self.core) {
                 self.core.sim.cues.push(cue);
             }
+            let cues = self.view.wrong_way_cues(&self.core);
+            self.core.sim.cues.extend(cues);
         }
         // Before anything steps, so the perfect start's edge is a change
         // across this tick - see `race::perfect_start`.
@@ -446,6 +448,7 @@ impl Race {
             self.view.advance_mag_floor_fx(&self.core);
             self.core
                 .lending_cues(|core, cues| self.view.advance_magstrip_wake(core, cues));
+            self.view.advance_water_tails(&self.core);
             self.view
                 .ignite_missile_bounces(&self.core, &before.bounces);
         }

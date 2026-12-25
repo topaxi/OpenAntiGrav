@@ -862,6 +862,7 @@ candidates are the sprite's mip selection (the RSX sampler state
 `PointCloud_DrawRaw` sets, unread - a larger, softer level would widen a dot
 without brightening it), `srcScale` (dropped as one) and the blend pass's quad
 grid, which could draw the particles more than once.
+The grid is laid in `Render`'s tail: `FUN_00678218`, called 30 times from about `0x00184500`, unread.
 
 ## The tint is applied in linear light, and what a screen change does
 

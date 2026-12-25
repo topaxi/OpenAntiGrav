@@ -433,6 +433,8 @@ mod visibility;
 #[cfg(feature = "view")]
 mod wake;
 #[cfg(feature = "view")]
+mod water_tail;
+#[cfg(feature = "view")]
 mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
@@ -440,6 +442,7 @@ pub mod wingtip;
 #[cfg(feature = "view")]
 mod wreck_fx;
 mod wrong_way_kill;
+pub use wrong_way_kill::WRONG_WAY_DOT;
 #[cfg(feature = "view")]
 mod zone_end;
 #[cfg(feature = "view")]

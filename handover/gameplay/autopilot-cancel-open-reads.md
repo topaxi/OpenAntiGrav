@@ -7,18 +7,8 @@ summary: "2048's and Omega's Autopilot cancel unread (inherit HD); Pure's absenc
 
 # The Autopilot's cancel and expiry: what is still unread
 
-**Wired (2026-10-26, `autopilot-wire`).** Absorb cancels a running Autopilot, fire does nothing,
-a pad grants nothing mid-stint, per title through
-`oag_title::weapons::Weapons::autopilot_absorb_cancels` and `autopilot_pad_grants`. Evidence and the
-wired law:
-[autopilot.md, "Absorb cancels it, fire does not, and no corner holds it"](../../docs/ghidra/functions/psp-pulse-usa/autopilot.md#absorb-cancels-it-fire-does-not-and-no-corner-holds-it-2026-10-26-autopilot-re).
-
-**Expiry measured (2026-10-26, `autopilot-expiry`).** No title holds or eases the Autopilot when its
-timer runs out in a corner, so nothing was wired: Pulse and HD watched live, Pure live for the timer
-(76 expiries, two boots), 2048 static. The pasted "extended in a turn zone" claim is refuted
-([autopilot.md](../../docs/ghidra/functions/psp-pulse-usa/autopilot.md#expiry-mid-corner-and-the-pasted-extended-in-a-turn-zone-claim-2026-10-26-autopilot-expiry)).
-The `disengaging` call on a cancel with time left is watched live on Pulse (it fires), which closes
-the old "inferred" read.
+Absorb cancel, the pad-grant rule and expiry are wired or measured
+([autopilot.md](../../docs/ghidra/functions/psp-pulse-usa/autopilot.md), 2026-10-26 sections).
 
 ## Open
 

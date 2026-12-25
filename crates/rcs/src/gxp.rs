@@ -96,6 +96,7 @@ pub mod electricity;
 mod operands;
 pub mod output_alpha;
 pub mod sampler_use;
+mod sea;
 pub mod texcoord_flip;
 mod two_taps;
 
@@ -640,6 +641,7 @@ pub fn programs(data: &[u8]) -> Vec<(usize, Result<Program>)> {
 
 mod lightning;
 pub use lightning::lightning_rates;
+pub use sea::{DcSea, dc_sea};
 pub use two_taps::taps_in_order;
 pub mod usse;
 

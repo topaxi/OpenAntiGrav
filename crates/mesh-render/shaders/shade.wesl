@@ -410,8 +410,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // lit path, `Watercolour` for the colour and `SpecularColour` for a Phong highlight, with
     // two `.ag` taps and the reflection added below; kind 10, the blended edge, takes its
     // alpha from `VertexColour1.y * Opacity`.
-    let omega_sea = water_raw > 8.5;
-    let omega_edge = water_raw > 9.5;
+    let omega_sea = water_raw > 8.5 && water_raw < 10.5;
+    let omega_edge = water_raw > 9.5 && water_raw < 10.5;
+    // **2048's downloadable seas** (kinds 12 and 13, `mesh::rcs::psp2::water`): kind 7's light,
+    // colour and highlight with HD's two `.ag` taps; kind 13, the shore, draws a picture scrolled
+    // with its normal map and takes its alpha from the fourth binding, the gradient.
+    let vita_shore = water_raw > 12.5;
     let water = select(water_raw, 0.0, vita_water);
     let n = normalize(in.normal);
     // **Omega's panel-map road** (`Emissive::program` mode 15, `mesh::rcs::psp2::panel_map`): the
@@ -860,7 +864,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // `s.w` term. The vertex-light permutation
         // (#22) adds the interpolated vertex light, the engine light of the craft, to the same
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
-        if program_in(row_scale.z, 40u, 40u) && !emissive {
+        // 2048's own water compiles the same light (`docs/rendering/water.md`, "The Altima light").
+        if (program_in(row_scale.z, 40u, 40u) || (vita_water && !omega_sea)) && !emissive {
             let baked_light = nova_vertex || (in.slots & 1u) != 0u;
             let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
@@ -1348,7 +1353,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if bubble_alpha >= 0.0 {
         coverage = vec4<f32>(bubble_alpha);
     }
-    if vita_water {
+    // The shore's picture moves with its normal map (`reflectplane_dc_seawateredging` fragment
+    // `@1`, `@34`); the gradient whose alpha it writes (`@50`) stays.
+    if vita_shore {
+        let foam = material_sample(MATERIAL_ALBEDO, water_tap_uv(water_entry, water_raw, 0u, in.texcoord));
+        picture = vec4<f32>(foam.rgb, material_sample(MATERIAL_WAVE_MAP, in.texcoord).a);
+        coverage = vec4<f32>(picture.a);
+    } else if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
         // and `fc17` `@23`, lightmapped `@24`: `mul light.xyz, ColourConstant` or `Watercolour`),
         // where a picture is squared first: `encode` hands the entry's constant to the `decode`
@@ -1897,16 +1908,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         }
         // 2048's sea: `liveLighting0specular * t.a * sat(R.L)^SpecularPower`, `R` the view
         // reflected about the mapped normal, `t.a` the first tap's alpha (fc15 fragment `@0x0c`
-        // to `@0x18`). No `sat(8 N.L)` gate. **`liveLighting0specular` is the sun's diffuse
-        // colour here, chosen, not measured:** 2048's envsettings author no sun specular colour
-        // or intensity (Omega's carry both), so the loader's `specular_scale` reads 0 and is
-        // not applied.
+        // to `@0x18`). No `sat(8 N.L)` gate. `liveLighting0specular` is the circuit's authored
+        // `Lighting.Sun specular colour` (`docs/rendering/water.md`, "The Altima light").
         if vita_water {
             let gloss = material_sample(MATERIAL_PAD_MASK, water_tap_uv(water_entry, water_raw, 0u, in.texcoord)).a;
             let reflected = reflect(-to_eye, n_lit);
             let facing = clamp(dot(reflected, scene.light.direction), 0.0, 1.0);
             let highlight = select(vec3<f32>(1.0), water_specular_colour(water_entry), vita_fc17);
-            specular = scene.light.sun * (pow(facing, row_scale.x) * select(gloss, 1.0, vita_fc17) * mask * rig_on * in.lit_light.x)
+            specular = scene.light.sun_specular.rgb * (pow(facing, row_scale.x) * select(gloss, 1.0, vita_fc17) * mask * rig_on * in.lit_light.x)
                 * highlight;
             // Omega's sea: `liveLighting0specular * SpecularColour * sat(R.L)^SpecularPower`
             // (`reflectplane_mid` pixel `@0x314`..`@0x380`), the light's own specular colour.
@@ -2405,7 +2414,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let shaded = vec4<f32>(
         shaded_rgb,
         select(
-            select(texel.a * in.colour.a, edge_alpha, vita_edge),
+            select(texel.a * select(in.colour.a, 1.0, vita_shore), edge_alpha, vita_edge),
             in.lightmap_texcoord.w * row_tint.w,
             omega_edge,
         ),

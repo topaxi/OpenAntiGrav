@@ -1161,6 +1161,7 @@ fn build_scanned(
             &snow,
             &cells,
             &phong,
+            &sea,
         ),
         pictures,
         &mut model,

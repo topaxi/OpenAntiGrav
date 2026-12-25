@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-10-07
+updated: 2026-12-25
 summary: "Wine: windowed frame time on a real GPU, 2048 and Omega smoke, release.yml Windows zip under wine"
 ---
 
@@ -15,8 +15,6 @@ build; UMU-Proton 9.0-3.2 matches too. Nothing failed.
 
 ## Open
 
-- A `determinism-wine` job is proposed in `ci.yml` and has never run on GitHub
-  (local only, by decision).
 - Not measured: sustained windowed frame rate under wine against native, a real
   audio device through wine, 2048 and Omega, movies (`create_factory_media failed`
   is logged at start), gamepad input under Proton.
@@ -28,4 +26,4 @@ build; UMU-Proton 9.0-3.2 matches too. Nothing failed.
 
 1. Run `just wine-run` windowed on a real GPU display for a frame-time number.
 2. Smoke 2048 and Omega unpacked folders under wine.
-3. Once `release.yml` has produced a Windows zip, run its `oag-game.exe` under wine.
+3. Run a release Windows zip's `oag-game.exe` (MSVC) under wine.

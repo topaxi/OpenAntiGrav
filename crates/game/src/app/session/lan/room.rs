@@ -73,9 +73,9 @@ impl Session {
                 step: Step::Lobby { started: true, .. }
             })
         );
-        let offered = self
-            .lan_room()
-            .is_some_and(|room| self.room_offers_ship(&room.settings.mode));
+        let offered = self.lan_room().is_some_and(|room| {
+            room.phase == Phase::Open && self.room_offers_ship(&room.settings.mode)
+        });
         if starting || !offered {
             return;
         }
@@ -159,7 +159,8 @@ impl Session {
         let ready =
             lack.is_none() && !self.lan_picking && !team.is_empty() && room.phase == Phase::Open;
         let wanted = (team.clone(), livery.clone(), ready);
-        if self.lan_sent.as_ref() != Some(&wanted) {
+        // A starting room takes no pick: the link is the race's by then.
+        if room.phase == Phase::Open && self.lan_sent.as_ref() != Some(&wanted) {
             let pick = oag_net::wire::Pick {
                 team: &team,
                 livery: &livery,
@@ -245,7 +246,7 @@ impl Session {
         screen.set_owner(None);
         screen.set_settings(Vec::new());
         screen.set_notes(Vec::new(), Vec::new());
-        screen.set_ship(offered.then_some(label));
+        screen.set_ship((offered && room.phase == Phase::Open).then_some(label));
         if let Some(unpicked) = unpicked {
             screen.set_hint(unpicked);
         }

@@ -212,9 +212,11 @@ pub fn mods_refused(why: impl Display) -> String {
     format!("the host's mods are refused: {why}")
 }
 
+pub const HOST_WENT_AWAY: &str = "the host went away";
+
 #[must_use]
 pub fn host_went_away(why: impl Display) -> String {
-    format!("the host went away: {why}")
+    format!("{HOST_WENT_AWAY}: {why}")
 }
 
 pub const HOST_STOPPED_SENDING: &str = "the host stopped sending";

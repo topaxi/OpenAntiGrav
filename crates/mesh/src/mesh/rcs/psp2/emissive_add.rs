@@ -24,7 +24,8 @@
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
 //! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
-//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`),
+//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`; so does
+//! `fc06_effects_vscroll_emissive_alpha`, the scrolled waterfalls, with `Constant1`),
 //! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
 //! by the picture's alpha (`AddKind::PictureByAlpha`).
 //!
@@ -347,6 +348,18 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc06_effects_vscroll_emissive_alpha") {
+        // Altima's waterfalls and the foam where they land: `D^2 * light + D.a * Constant1` on every
+        // race permutation, `D` the scrolled `EmissiveMap` (`docs/rendering/water.md`, "The
+        // waterfalls and their foam").
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("Constant1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
         Some(Kind {
             mask: None,
@@ -609,6 +622,12 @@ mod tests {
                 "fc06_lambert_emmissive_alpha",
                 None,
                 Some("Tint"),
+                AddKind::PictureAlpha,
+            ),
+            (
+                "fc06_effects_vscroll_emissive_alpha",
+                None,
+                Some("Constant1"),
                 AddKind::PictureAlpha,
             ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),

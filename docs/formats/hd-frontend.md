@@ -1574,6 +1574,11 @@ hand-transcribed-table rule applied to layout. Recorded as measured-and-unauthor
 
 #### Still open on the strip
 
+- `DATA00`'s `mainmenu_definition.xml` opens with `<?this is the real menu ?>` and carries an `<aImage>`
+  block named "Temporary Colour Check" (four swatches naming `HD_Blue`, `HD_Grey`, `HD_LightGrey`,
+  `HD_White`, `HD_BG`), a developer overlay the retail capture shows no trace of on either style.
+  `<aImage>` is not read here; when it is, exclude this block on purpose.
+
 - **The label sits `8.7` units too low inside its tab.** The real cap top is
   `8.27` below the tab's top; this build's is `17.0`. The residual is this
   build's own font atlas - the text pen anchors the glyph *cell*, which carries

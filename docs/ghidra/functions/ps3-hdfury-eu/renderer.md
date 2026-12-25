@@ -2766,9 +2766,9 @@ and the parallel run on Talon's Junction and Amphiseum logs the full
 `oag_post::hd_bloom::Chain` at all for Sol 2 - not a bloom that runs
 unbloomed, but **no gate, no blur, no exposure resolve and no HDR encode
 pass of any kind**; the frame renders straight into the caller's own
-(non-linear) target. **This is the whole `hds-frame-was-too-bright-and-too-bloomy.md`
-thread's own "why do eleven of sixteen circuits read identically with
-`[graphics] bloom` on and off" answered mechanically rather than by a
+(non-linear) target. **This answers the frame-brightness hunt's
+question "why do eleven of sixteen circuits read identically with
+`[graphics] bloom` on and off" mechanically rather than by a
 lit-material search**: the eleven are exactly `zone_2`/`zone_3`/`zone_4` (no
 `.envsettings` at all) plus the eight Fury/DLC circuits in the table above
 (missing two of the three `Tone` keys) - the five that *do* respond are
@@ -2882,7 +2882,7 @@ necessarily what a Zone circuit runs with.
 
 **Measured against the matched-camera pairs (`scripts/hd-frame-compare.py
 --pair-dir <pair> 00`), before/after this change, pose `00` only** (the pose
-`hds-frame-was-too-bright-and-too-bloomy.md` already restricts analysis to,
+the frame-brightness hunt already restricts analysis to,
 for the motion-streak reasons that page gives):
 
 | Circuit | region | before clip% | after clip% | reference clip% | before luma | after luma | reference luma |
@@ -2925,7 +2925,7 @@ for "whole") and taken over pose 00's matched-camera frame; the nearest value
 in this table is Talon's Junction's own *sky* region at 55.90% (unaffected by
 this change either way). `scripts/clipped-white.py` measures the same
 `R,G,B >= 250` threshold but over an unmasked, undifferentiated canvas -
-`hds-frame-was-too-bright-and-too-bloomy.md`'s own dated entry already
+the frame-brightness hunt's own dated entry already
 records that its docstring's published numbers include a padded-canvas
 reading rather than a frame - so the two scripts are not comparable
 one-for-one. Whichever figure motivated scoping this lane, it is not this
@@ -2947,7 +2947,7 @@ after-render is pixel-identical to its before, and on its own account (not
 this lane's business to fix) shows two pre-existing, separate gaps: the
 grid-start trackside wall panels draw flat black where the original shows
 them brightly lit cyan/white (already logged in
-`hds-frame-was-too-bright-and-too-bloomy.md`'s "New 2026-09-13" bullet), and
+the frame-brightness hunt's "New 2026-09-13" bullet), and
 the arena's own upper structure reads brighter/more blown in this project's
 render than the original's more contained cyan glow - the opposite-sign gap
 that page's quantile table already found.
@@ -3114,6 +3114,12 @@ Talon's Junction's fix would not be expected to touch either the hue gap
 or (if it turns out to be a real, separate defect once bloom's own
 possible overshoot is checked) whatever residual luma gap remains once
 that is accounted for.
+
+**A corrective hue rotation is refused as a fix (2026-09-17).** Fitting a
+rotation so that the frame matches the reference is tuning to a capture,
+against CLAUDE.md's "never invent what the assets already author", and a gap
+this large invites it. A fix counts only if it names the wrong operation and
+corrects that.
 
 **Why hue, not only luma, this session.** The from-play
 report named "lighting/illumination/**colors**", and this thread's own
@@ -8314,4 +8320,20 @@ Lane `photo-read`. "The correction variant's three extra colour parameters are p
 open which slider the one float at `[sp+0x7c]` is. There is no one float: `0x00676968`, a `sscanf`,
 rereads that slot per row. `f1` is `(Exposure - 33.3) * -0.03003`, `f2` is `Saturation * 0.05`.
 [photo-mode.md](photo-mode.md#photomode_update). `FUN_00241940` is `PhotoMode_ScreenUpdate`.
+
+## Readings from the frame-brightness hunt (2026-08-20 to 2026-09-13)
+
+Measured on our renderer against RPCS3 stills; kept so they are not re-run.
+
+- **Attribute census** (one circuit, 983 chunks): 327 declare `lightmapUV` and no colour set, 351
+  the reverse, 0 both, 305 neither.
+- **`lmaps/*-lmap.gtf` are not shadow maps**: 1024x1024 full-colour baked atlases, about 28 a
+  circuit. Sampled on screen they are bimodal (67 % pure black, only 85 materials name one; 10 %
+  blown white in hard-edged rectangles), so an exponent changes nothing.
+- The colour set is added, not multiplied, on those chunks (multiplying blacks out banners and
+  hull); the disc's RGBE decode on it gives about `1e-39` (that decode reads `SpuVertexColours`, which
+  none of 123 `.rcsmodel` files declares).
+- Forcing the glow mask's alpha to 0 gave a byte-identical frame (`GlowMask::Protected`).
+- Adding light to the post chain is not monotonic: on Zone 1 the frame got darker with bloom on
+  (18.49 to 18.05 % clipped) and not with bloom off (13.138 to 13.146 %).
 

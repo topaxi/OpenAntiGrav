@@ -545,6 +545,7 @@ pub const WWISE_CUES: oag_title::WwiseCues = oag_title::WwiseCues {
             },
         ),
         ("MESSAGE", posts("MESSAGE", WEAPONS)),
+        ("WRONGWAY", posts("WrongWay_NGP", WEAPONS)),
         ("TURBO", posts("NGP_Turbo", WEAPONS)),
         ("ABSORB", posts("NGP_Absorb", WEAPONS)),
         ("shieldactive", posts("shieldactive", SPEECH)),

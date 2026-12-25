@@ -289,7 +289,7 @@ fn levels_of(race: &Race, slot: usize) -> Levels {
             .get(slot)
             .is_some_and(|ship| ship.autopilot_timer > 0.0),
         leech_beam: race.core.sim.leach_beam_on(slot),
-        wrong_way: race.core.sim.wrong_way_for(slot),
+        wrong_way: race.wrong_way_lit(slot),
         exploding: race.core.sim.craft_destroyed(slot),
         locked_on: slot == race.core.player_slot()
             && race.sight_state() == oag_race::sight::State::Locked,

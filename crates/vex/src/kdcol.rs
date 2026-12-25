@@ -496,15 +496,32 @@ pub fn class_of(surface: u8) -> Option<SurfaceKind> {
 /// 27.5 % on `tower`, 10.5 to 32.7 % on `park`) **while changing nothing on any
 /// circuit that does not use them**, the control. Confidence **85**.
 ///
-/// **`12`: also yes, on much thinner evidence**: 102 near-horizontal triangles
-/// on `altima` alone (0.1 % of its coverage), indistinguishable from flat
-/// scenery. Confidence **50**; grouped here because invisible floor versus a
-/// hole is a coin toss and this side fails visibly.
+/// **`12`: also yes, read from the executable.** 102 near-horizontal triangles, on `altima`
+/// alone: the water its road runs through at two fords ([`WATER`]). The original's own test for
+/// the ground a craft's shadow falls on takes bytes 2, 3, 10, 11 and 12
+/// (`docs/formats/2048-collision.md`). Confidence **90**.
 #[must_use]
 pub fn is_measured_floor(surface: u8) -> bool {
     // Three consecutive measured values, not a range anything states; clippy's
     // `manual_range_patterns` is why it is a range.
     matches!(surface, 10..=12)
+}
+
+/// The surface byte of water a craft flies over: Altima's two fords and nothing else that ships.
+/// It is ordinary floor to the hover, and what the original tows a craft's spray on
+/// (`docs/formats/2048-collision.md`, "Three bytes no `.vex` class produces").
+pub const WATER: u8 = 12;
+
+/// The triangles whose surface byte is `surface`, in file order, corners in world space.
+#[must_use]
+pub fn triangles_of(decoded: &KdCollision, surface: u8) -> Vec<[[f32; 3]; 3]> {
+    let mesh = &decoded.mesh;
+    mesh.triangles
+        .iter()
+        .zip(&mesh.surfaces)
+        .filter(|(_, byte)| **byte == surface)
+        .map(|(corners, _)| corners.map(|index| mesh.vertices[usize::from(index)]))
+        .collect()
 }
 
 /// The physics surface a byte drives, however it was placed.

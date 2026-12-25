@@ -312,6 +312,7 @@ const TITLE: &Title = &Title {
         message_slots: false,
         lap_hud: None,
         incoming_warnings: false,
+        wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
         runtime: None,
         lap_one_shift: None,
         trailing_one_shift: None,

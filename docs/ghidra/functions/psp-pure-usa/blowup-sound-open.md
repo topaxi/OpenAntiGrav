@@ -115,6 +115,16 @@ two caller sweeps would ever have seen it. A future pass should search for
 `jalr` instructions whose target register was just loaded from the gate
 helper's or middle hop's address, not just literal `jal 0x...` targets.
 
+Two more routes, neither tried:
+
+- Find Pure's `Ship_SetState` counterpart by walking from something it is
+  known to touch (`Ship_ApplyPendingWeaponDamage`, `Ship_DispatchCollisionFx`
+  or another named function of that cluster) through its callers, not by
+  fuzzy-matching `Ship_SetState` itself (method 6).
+- Search for pointer-table slots that hold `0x08a7a648` in a transformed form
+  (a different table base, or an offset rather than a full address), not only
+  the raw byte pattern of method 3.
+
 ## What is not verified
 
 - **Pure's trigger for `Blowup` at all** - the whole point of this page.
@@ -125,5 +135,4 @@ helper's or middle hop's address, not just literal `jal 0x...` targets.
 ## History
 
 - **2026-09-04.** Written after exhausting the search methods above,
-  answering `every-sfx-trigger-is-a-pulse-reading-applied.md`'s last open
-  Pure cue with a documented negative result rather than a forced guess.
+  answering the last open Pure cue with a documented negative result rather than a forced guess.

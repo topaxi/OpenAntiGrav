@@ -1035,7 +1035,7 @@ impl Session {
                 Ok(false) => return Ok(()),
                 Err(e) => {
                     error!("cannot start a race: {e:#}");
-                    let early = self.race_ended_early(&format!("{e:#}"));
+                    let early = self.race_ended_before_start(&format!("{e:#}"));
                     self.open_menus()?;
                     self.say_race_ended(early);
                     return Ok(());

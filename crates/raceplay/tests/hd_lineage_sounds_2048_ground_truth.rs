@@ -103,6 +103,7 @@ fn shared_weapons(bank: &'static str) -> Vec<Row> {
         (Cue::WeaponPickup, bank, "WEAPONPICKUP"),
         (Cue::SpeedupPad, bank, "SPEEDUPPAD"),
         (Cue::Message, bank, "MESSAGE"),
+        (Cue::WrongWay, bank, "WRONGWAY"),
     ]
 }
 

@@ -113,7 +113,7 @@ Setup: `--race` on Talon's Junction (`data/images/pulse-psp-usa.chd`), `--ticks
      existing thread's 55 to 60 MiB per track. `with_capacity` removes the regrowth
      copies.
    - **The residency is not new:** the whole-track `i16` buffer and its 120 MiB
-     peak are in `handover/audio/streaming-decode-for-audio-would-break-seek-and.md`.
+     peak are in `docs/architecture/music-threads.md`, "No streaming or progressive decode".
      What is new is the transient second copy.
    - Measure: the release `heaptrack` run; `oag_music read_cached` should drop by
      one track's bytes.

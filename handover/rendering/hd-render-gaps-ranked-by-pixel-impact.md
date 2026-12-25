@@ -31,7 +31,7 @@ hand-drawn tile groups; the tile list is in the table's column "tiles".
 over each whole frame removes only 5% of raw error (fit/raw 0.95). There is no
 frame-wide exposure lane. The luma error is spatial: the top rows run ours
 brighter (+3.7 to +6.3 luma), the lower left runs darker. The vertical split is
-already recorded in [hds-frame-was-too-bright-and-too-bloomy.md](hds-frame-was-too-bright-and-too-bloomy.md)
+already recorded in [hd-frame-tone-what-is-left.md](hd-frame-tone-what-is-left.md)
 (2026-09-17, one circuit). The 13-pair mean shows the same split; it does not
 hold on every pair (anulpha-pass: whole-frame bias -2.2, row-5 bias +0.1).
 
@@ -52,7 +52,7 @@ total low error (about 153 M, the sum of per-pixel error over 13 pairs at
 | 1 | Centre scenery and gate (tx 6-12, ty 1-4) | 21.8% (33 M) | [21.6%] | 7.5 | +2.7 | amphiseum, metropia, ubermall | position bucket: content changes per circuit; partly [hd-glow-mask.md](../../docs/rendering/hd-glow-mask.md); not a lane yet |
 | 2 | Tiles containing HUD (LAP, shield, RECORD, bottom gauges) | 18.8% (29 M) | [16.7%] | 5.5 | +2.4 | amphiseum, vineta-k, anulpha | tiles include track and wall behind the HUD, so the HUD-only share is unmeasured; [hd-hud.md](../../docs/formats/hd-hud.md) |
 | 3 | Left wall and stands (tx 0-5, ty 1-4) | 17.1% (26 M) | [17.5%] | 5.9 | +0.6 | sol-2, modesto-heights, sebenco-climb | position bucket; the FX-350 advert is a timed board, see [hd-glow-mask.md](../../docs/rendering/hd-glow-mask.md) ("Still open on the board") |
-| 4 | Track left and right (tx 0-5 or 10-15, ty 5-6) | 11.2% (17 M) | [11.7%] | 3.8 | +2.3 | moa-therma, anulpha, sol-2 | [hds-frame-was-too-bright-and-too-bloomy.md](hds-frame-was-too-bright-and-too-bloomy.md) (blown lightmap); crops match closely |
+| 4 | Track left and right (tx 0-5 or 10-15, ty 5-6) | 11.2% (17 M) | [11.7%] | 3.8 | +2.3 | moa-therma, anulpha, sol-2 | [hd-frame-tone-what-is-left.md](hd-frame-tone-what-is-left.md) (lightmaps, renderer.md); crops match closely |
 | 5 | **Top-right band (tx 9-12, ty 0-1)** | 9.6% (15 M) | [8.3%] | **9.9** | **+6.3** | vineta-k, amphiseum, modesto-heights | **new lane candidate, cause split**: see Next Steps 1 |
 | 6 | Craft hull and plume (tx 6-9, ty 5-8) | 7.8% (12 M) | [10.3%] | 4.0 | +0.3 | anulpha, ubermall, sol-2 | [hds-engine-light-washes-the-hull-on-boost.md](hds-engine-light-washes-the-hull-on-boost.md); half its error is high frequency (low/raw 0.50) |
 | 7 | Right wall and sky (tx 13-15, ty 2-4) | 7.3% (11 M) | [7.3%] | 6.7 | +2.5 | vineta-k, modesto-heights, ubermall | position bucket; no crop of its own |

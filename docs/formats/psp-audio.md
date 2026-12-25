@@ -730,6 +730,26 @@ samples on every loop. Every one of the 18 begins at exactly 0.000 and the
 measured seam lands within 0.03 of the hardware's own on all but two, so the
 gap is small; it is a gap all the same.
 
+### A reported skip was not found in the rendered mix (2026-09-15)
+
+A report of occasional audio skips, with `audio:` health lines reading 0 dropped
+and 0 late, was never reproduced. `--tap-audio` captures of Pulse (30 s, Talon's
+Junction) and HD (40 s), both `--race --autopilot`, windowed, 48 kHz, 1,024
+frame buffers, and a 60 s `--dump-audio` capture showed:
+
+- No gap and no held sample: the longest zero run after the start is 1 frame,
+  the longest held run outside the leading silence is 43 frames at the clamp.
+- Steps over 0.25 fall uniformly modulo the 512 frame chunk, the buffer and the
+  800 frame tick. Recurring "worst at frame 136 / 491" readings are a cue's own
+  full-scale attack at a fixed distance into a chunk (consistent, not proven).
+- Every one of 43 loaded waveforms starts at 0.000, so a voice start cannot click.
+
+**The jump counter is not the instrument.** `health::JUMP` is 0.25 and the
+engine bed's 99.9th percentile step is 0.287, so ordinary content crosses it
+about a hundred times a second. Do not raise the threshold to quiet the line.
+The reporter heard no skips after the run-out trim above, which is one person's
+ears and not a measurement.
+
 ### The audio survives extraction
 
 Each span is decoded on its own and measured with the same mean-step-over-RMS

@@ -109,6 +109,8 @@ pub struct SimLoad {
     pub track_classes: oag_vex::vex::classes::Classes,
     /// The collision nodes the collision world was built from.
     pub nodes: Vec<oag_vex::collision::CollisionNode>,
+    /// The floor triangles marked as water, which only the drawn race reads.
+    pub water: Vec<[[f32; 3]; 3]>,
     /// Which authored pads the race keeps.
     pub pads_armed: PadsArmed,
     /// A foreign track's art section, as the file has it.
@@ -344,6 +346,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         start_position,
         nodes,
         collision,
+        water,
         speedup_pads,
         weapon_pads,
         pad_rules,
@@ -987,6 +990,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         label,
         track_classes,
         nodes,
+        water,
         foreign_art,
         pads_armed,
         stats,

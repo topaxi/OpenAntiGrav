@@ -94,6 +94,7 @@ mod text_rules;
 pub mod time_gap;
 mod time_trial_pace;
 mod widget;
+pub mod wrong_way;
 pub mod xp_popup;
 pub mod zone_battle;
 pub mod zone_medal;
@@ -714,8 +715,11 @@ pub struct Readout {
     /// `Lap1Image`-`Lap4Image` rows. `None` in a slot means that lap has not
     /// been completed and its row draws nothing, not a zero.
     pub lap_splits: [Option<u32>; oag_race::MAX_RECORDED_LAPS],
-    /// Whether the ship is pointing back down the track.
+    /// Whether the ship is pointing back down the track, this tick.
     pub wrong_way: bool,
+    /// Whether the `WrongWay` warning shows: [`Self::wrong_way`] held and blinked
+    /// ([`wrong_way`]).
+    pub wrong_way_lit: bool,
     /// The zone number, Zone mode only.
     ///
     /// Zero outside Zone mode and before the first step, which is also what the

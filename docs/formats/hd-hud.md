@@ -340,6 +340,35 @@ this build reads: `hud_lap_ghost.xml`, `hud_positions.xml` (10,487 against
 12,704 B), `zone_hud.xml` and `rankings.xml`. Whether the original takes
 `DATA06`'s for those too is not measured, and archive precedence is unchanged.
 
+### Routes already walked in the executable (2026-08-25 and 26)
+
+Read before the two-TOC defect was fixed (2026-08-28,
+[toolchain.md](../reverse-engineering/toolchain.md)), so cross-references from that time are
+suspect; the raw reads below hold.
+
+- The `.psarc` mount: the seven `dataNN.psarc` strings are at `0x00777f88`, the mount log strings
+  at `0x007a4b60`; the manifest lookup behind them was not found.
+- All 16 `cellFsOpen` callers open the path they are given; none rewrites an extension or picks an
+  archive. `0x00725938` is an unidentified open-handle cache, `0x00726230` a directory iterator
+  with no archive logic.
+- `Hud_LoadDefinition` (`0x00097be8`) keeps an in-memory cache of screens keyed by XML path, and the
+  byte read is a virtual call. Its vtable is at `0x00862f30` (`0x008a772c` is the pointer variable,
+  not the table); slots `+0x38`/`+0x3c` are null there, so `FUN_0016e1c8`'s screen transition is not
+  the HUD's path.
+- `LoadXML_Item` (`0x001c1f30`, `0x001c2988`; attribute table `0x0078bf00`), `PI_HUD_Item`
+  (`0x0078f2f8`, reads `ImageSrc`), `Image_Item` and `Texture_Importer` (`0x002de5c8`,
+  `0x002de898`) hold no extension string.
+- `Texture_Importer` interns a path that is already complete: `FUN_00196180`, the track emblem
+  loader, hands it a built `.gtf` path. The rest of its class is at `0x002de488`, `0x002de528` and
+  `0x006b52f0`; the other widget classes named by their source paths are `ImageModel_Item`
+  (`0x001b9148`, `0x001b94b8`) and `PI_HUD_Item` (`0x001e4150`, `0x001e4230`, `0x006a1bd8`).
+- **False lead:** `FUN_00550eb4` looks like a `LoadXML_Item` reader comparing `"Values"`. Its TOC is
+  `0x008bd3c4`, not `0x008ad4d8`, and it is `CCookie.cpp`'s `Set-Cookie:` parser.
+  `FUN_0032e430` is another: a cross-reference to the `dataNN.psarc` list that reads a `PARAM.SFO`
+  string under the same real TOC.
+- Directory listing (`0x00320208`, `0x003202b8`, thin `cellFsOpendir` and `cellFsReaddir` wrappers)
+  has one caller, `0x00726230` above.
+
 ### The precedence mechanism, read precisely
 
 `Archives::holder_of` (`crates/assets/src/source.rs`) checks the bulk archive

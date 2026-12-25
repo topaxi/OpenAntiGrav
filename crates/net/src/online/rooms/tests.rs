@@ -104,6 +104,36 @@ fn ready_room(rooms: &mut Rooms, owner: ClientId, guest: ClientId, title: &str) 
     id
 }
 
+/// A pick sent while a start counts down, or once the race runs, is refused: the race has the
+/// picks everybody saw at START.
+#[test]
+fn a_pick_sent_during_a_start_changes_no_race() {
+    let mut rooms = lobby();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    person(&mut rooms, 2, "bob", &[PULSE]);
+    ready_room(&mut rooms, 1, 2, PULSE);
+    rooms.handle(1, Message::Start);
+    rooms.tick(0);
+    rooms.take_outbox();
+    let late = |rooms: &mut Rooms| {
+        rooms.handle(
+            2,
+            Message::Ready {
+                livery: String::new(),
+                team: "Feisar".into(),
+                ready: true,
+                assist: 0,
+            },
+        );
+        assert_eq!(refusal(last(rooms, 2)), Refusal::Started);
+    };
+    late(&mut rooms);
+    rooms.tick(1_000);
+    let launch = rooms.take_launch().expect("launched");
+    assert_eq!(launch.params.teams, ["Feisar", "Qirex"]);
+    late(&mut rooms);
+}
+
 #[test]
 fn a_name_is_unique_and_bounded() {
     let mut rooms = lobby();

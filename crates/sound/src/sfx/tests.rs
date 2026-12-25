@@ -249,14 +249,15 @@ fn grid(x: f32) -> [Option<(Vec3, f32)>; oag_gameplay::MAX_SHIPS] {
 #[test]
 fn every_cue_states_where_it_is_heard_from() {
     // No cue may be *unstated*: `Unplaced` means "call site not read" and must
-    // be reached deliberately, not by an unrevisited match arm. Six are
+    // be reached deliberately, not by an unrevisited match arm. These are
     // `Unplaced`: `ShieldActive` (recorded as a full-volume pan-zero play) and
     // `Disengaging` (read as the no-emitter path), both announcer lines;
     // `Blowup` (the player's craft, same path); `LockOn` (a HUD sound at
     // `0x400`, no emitter argument); `Autopilot` and `Engaging` (the same path's
     // callers in `Ship_FireHeldWeapon`'s held-id-6 case).
-    const DRY: [Cue; 7] = [
+    const DRY: [Cue; 8] = [
         Cue::Message,
+        Cue::WrongWay,
         Cue::ShieldActive,
         Cue::Autopilot,
         Cue::Engaging,

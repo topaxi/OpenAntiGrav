@@ -13,9 +13,10 @@ const ALL: [&Title; 5] = [
 ];
 
 /// The triggers a title answers for itself; the rest are the engine's.
-const OWN: [Trigger; 36] = [
+const OWN: [Trigger; 37] = [
     Trigger::CannonCasing,
     Trigger::CannonSuperCasing,
+    Trigger::WaterTail,
     Trigger::LeachbeamBall,
     Trigger::LeachbeamLaunch,
     Trigger::LeachbeamHitTarget,
@@ -120,6 +121,7 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
     for casing in [Trigger::CannonCasing, Trigger::CannonSuperCasing] {
         assert_eq!(has(casing), [false, false, false, true, false]);
     }
+    assert_eq!(has(Trigger::WaterTail), [false, false, false, true, true]);
     assert_eq!(has(Trigger::HitSpark), [true, true, false, false, false]);
     assert_eq!(
         has(Trigger::LeachbeamBall),
@@ -464,8 +466,9 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
     // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake;
     // 63 with 2048's Zone blast; 64 with its LeachBeam ball; 67 with the beam's launch, hit and break;
-    // 69 with its Bomb's two halos; 71 with its Mine's; 73 with its two Cannon casings.
-    assert_eq!(crate::RACE_EFFECTS.len(), 73);
+    // 69 with its Bomb's two halos; 71 with its Mine's; 73 with its two Cannon casings;
+    // 74 with its spray over water.
+    assert_eq!(crate::RACE_EFFECTS.len(), 74);
 }
 
 #[test]

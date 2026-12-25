@@ -186,6 +186,9 @@ pub struct ViewSetup {
     pub magstrip_wake: Option<[Option<Mat4>; oag_gameplay::MAX_SHIPS]>,
     /// Whether the over-strip effect is the title's `.pob`: see `WeaponModels::magstrip_pob`.
     pub magstrip_pob: bool,
+    /// The circuit's floor triangles marked as water, corners in world space: what a craft tows
+    /// its spray over. See `race::water_tail`.
+    pub water: Vec<[[f32; 3]; 3]>,
     /// Each slot's `arc_anchor_point` for HD's LeachBeam strip, `Some` when drawn.
     pub leach_strip: Option<[Option<Mat4>; oag_gameplay::MAX_SHIPS]>,
     /// The Missile's ribbon config where the title draws them and the texture
@@ -477,6 +480,7 @@ impl ViewSetup {
             wreck_blast_carry: None,
             magstrip_wake: None,
             magstrip_pob: false,
+            water: Vec::new(),
             leach_strip: None,
             missile_trail: None,
             wingtip: None,

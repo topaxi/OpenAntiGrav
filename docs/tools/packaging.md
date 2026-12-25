@@ -799,8 +799,8 @@ the executable bits on the staged copy (mod files are read, never run) and seals
 without `--deep` (the bundle's only code is `Contents/MacOS/oag-game`; the verify
 still runs `--deep --strict`). `packaged_mods` recognises `Contents/MacOS/<program>`
 by path shape and adds `Contents/Resources/mods`; the shape test runs on Linux
-(`a_program_in_a_macos_bundle_also_searches_the_resources_folder`). Unverified on
-macOS until a nightly signs.
+(`a_program_in_a_macos_bundle_also_searches_the_resources_folder`). Verified on
+2026-12-24: the nightly (run 51510400492) and the v0.5.0 `macos` jobs signed and uploaded it.
 
 **Phones.** iOS is unchanged: the bundle's executable sits in `OpenAntiGrav.app/`, so
 `packaged_mods` already searches `OpenAntiGrav.app/mods`, and the build script stages

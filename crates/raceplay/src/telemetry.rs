@@ -61,41 +61,22 @@ impl SimRace {
         }
     }
 
-    /// Whether the ship is pointing back down the track.
-    ///
-    /// `dot(craft_forward, sample.tangent) < 0`. **The tangent, not the sample
-    /// index** - `HANDOVER.md` records index order as unusable for this, because
-    /// `Spline::from_track` concatenates paths in file order rather than travel
-    /// order, and on a slow capture most windows step by zero. The dot product has
-    /// neither failure mode and reads `+0.9999` against `-0.9999`.
-    ///
-    /// [`ai_order`] did not change that. It gives the *drivers* a travel-ordered
-    /// view; this reads `Spline::nearest`, which is still the whole table in
-    /// file order, and has to be - the player can be anywhere the track is,
-    /// including on a branch the lap never drives.
-    ///
-    /// `false` when the ship is not near the spline at all, which is the safe way
-    /// round: a spurious warning is worse than a missing one.
+    /// Whether the player's craft is pointing back down the track ([`RaceSim::facing_back`]).
     #[must_use]
     pub fn wrong_way(&self) -> bool {
-        self.sim.wrong_way_for(self.player_slot())
-    }
-}
-
-impl RaceSim {
-    /// [`SimRace::wrong_way`] for the craft in `slot`.
-    #[must_use]
-    pub fn wrong_way_for(&self, slot: usize) -> bool {
-        let ship = &self.world.ships[slot];
-        let Some((_, sample, _)) = self.spline.nearest(ship.physics.body.position) else {
-            return false;
-        };
-        let tangent = Vec3::from_array(sample.tangent).normalize_or_zero();
-        ship.physics.body.forward().dot(tangent) < 0.0
+        self.sim.facing_back(self.player_slot())
     }
 }
 
 impl Race {
+    /// Whether `slot`'s `WrongWay` warning is lit this tick, hidden by the HUD or not: what its
+    /// cue and its rumble follow.
+    #[cfg(feature = "view")]
+    #[must_use]
+    pub fn wrong_way_lit(&self, slot: usize) -> bool {
+        self.view.huds[slot].wrong_way.lit()
+    }
+
     #[cfg(feature = "view")]
     /// What the HUD shows, as of the last tick.
     ///
@@ -224,6 +205,9 @@ impl Race {
                 .unwrap_or(sim.kill_target),
             messages: hud.messages.lines(),
             incoming: hud.incoming.shown().clone(),
+            // Facing back is the move under a flip law, and HD's update blanks the widget in
+            // those modes (`Hud_UpdateWrongWay`), its cue left playing.
+            wrong_way_lit: self.core.sim.flip_law.is_none() && hud.wrong_way.lit(),
             time_gap: self
                 .view
                 .split_gap

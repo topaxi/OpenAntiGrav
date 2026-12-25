@@ -22,13 +22,8 @@ live and ported: `oag_physics::cage`, `oag_gameplay::cage`, run by
   ([collision-cage.md](../../docs/ghidra/functions/psp-pulse-usa/collision-cage.md#the-cages-spark-and-sound-and-the-flashs-decode-2026-10-26-collision-cages-and-contact-sparks)),
   but not the fade, the scale's origin or what the section quad at `+0x60` is. One capture at
   a cage contact (a GE list or a frame pair on `03_Track`, the craft driven into the tube's edge) settles them.
-- ~~**Cage contacts make no spark or sound in ours.**~~ **Landed 2026-10-26.** The cage's
-  contact goes through the ring loop's dispatch with friction `0`: the no-damage spark from the
-  nearest locator and `.COLLISIONS` inside the locator's gate, nothing for a shielded craft
-  (`Stage::throw_cage_sparks`; `cage_sparks_ground_truth`). A craft-to-craft contact now sparks
-  both hulls the same way, live-read on `talons-boost`
-  ([contact-response.md](../../docs/ghidra/functions/psp-pulse-usa/contact-response.md#live-2026-10-26-a-craft-to-craft-contact-sparks-both-hulls-and-the-dispatch-has-no-distance-gate)).
-  The shape of the burst against the original's spokes is open: [compare-page.md](../../docs/tools/compare-page.md).
+- **The cage's and craft contacts' spark burst shape** against the original's spokes
+  ([compare-page.md](../../docs/tools/compare-page.md)).
 - **The finished player keeps the cage in ours.** The original skips a craft
   whose `entity+0x8c` reads `6` (`beq` against `s1 = 6` at `0x08842364`); a single
   race's wreck in state 6 is skipped since 2026-10-20 (`oag_physics::damage::in_state_6`,

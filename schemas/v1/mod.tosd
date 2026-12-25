@@ -258,6 +258,7 @@ allowedvalues = [
     "magstrip-zone",
     "cannon-casing",
     "cannon-super-casing",
+    "water-tail",
 ]
 
 [types.takeover]

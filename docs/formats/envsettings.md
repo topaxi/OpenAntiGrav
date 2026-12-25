@@ -272,7 +272,10 @@ do with a circuit.
   instruction listing are in
   [`renderer.md`](../ghidra/functions/ps3-hdfury-eu/renderer.md#the-race-fog-curve-is-read-out-of-the-circuit-materials-own-microcode).
   **Still open**: whether `fogColour.w` is `Fog.Fog Density` unscaled - the
-  race passes it through unscaled and says so. (What selects the `Alternate` pair is
+  race passes it through unscaled and says so. Matched-camera grid stills on Talon's
+  Junction and on Sol 2 (the heaviest genuinely authored density, 0.002) show no
+  distance-graded haze by eye in either image (2026-09-13, confidence 55: weakly favours
+  fog being off or imperceptible in that race type). (What selects the `Alternate` pair is
   now measured, below.)
 - **`Alternate Fog Color` and `Alternate Fog Density`**, on every circuit. **Measured
   2026-10-07 (`vineta-k-fidelity`)**: the pair is patched into the fragment programs of one

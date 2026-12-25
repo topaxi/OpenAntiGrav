@@ -251,7 +251,8 @@ Junction); the side is which side of the craft the wall is on (left is negative)
 the landing `v` is the downward speed of the last airborne tick, fired on the
 tick the craft becomes grounded; `Plasma_Fired` rides the press (`Cue::Plasma`),
 not the release; the Leech row holds for either end of a locked beam; the wrong-way
-edge is the telemetry predicate's, not the HUD warning's own delay. A hold the
+edge is the HUD warning lighting, each blink of it, as HD and Omega fire it beside the cue
+([wrong-way.md](wrong-way.md); until 2026-12-24 the raw flag's). A hold the
 ring has no voice for is retried each tick while its level stays up.
 
 **Unfired, with the reason** (`map::UNFIRED`; the original never fires 16, 26, 45,

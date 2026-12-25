@@ -187,16 +187,17 @@ fn the_missile_launch_plays_one_child_of_each_random_layer() {
     );
 }
 
-/// The race cues Omega posts as Wwise events, out of [`oag_gameplay::cue::Cue::ALL`]'s 43 and the gifted Cannon's shot: each
+/// The race cues Omega posts as Wwise events, out of [`oag_gameplay::cue::Cue::ALL`]'s 44 and the gifted Cannon's shot: each
 /// launcher, impact and pickup's cue string and bank slot, read in the 1.07 executable
 /// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`). The other 15 are the 12 held cues
 /// ([`HELD_WIRED`], [`HELD_REFUSED`] and the engine), legacy events the executable never posts, or
 /// the collision choices that are unread.
-const POSTED: [oag_gameplay::cue::Cue; 29] = {
+const POSTED: [oag_gameplay::cue::Cue; 30] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::SpeedupPad,
         Cue::Message,
+        Cue::WrongWay,
         Cue::Turbo,
         Cue::Absorb,
         Cue::ShieldActive,
@@ -233,10 +234,11 @@ const POSTED: [oag_gameplay::cue::Cue; 29] = {
 /// container on a group whose value is unread, media the ATRAC9 decoder rejects (`QUAKELAUNCH`
 /// and the hits behind `GAME_VR`), or no sound in the shipped banks (`NGP_LEACH`, whose player
 /// event does load).
-const WIRED: [oag_gameplay::cue::Cue; 24] = {
+const WIRED: [oag_gameplay::cue::Cue; 25] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::Message,
+        Cue::WrongWay,
         Cue::ShieldActive,
         Cue::Engaging,
         Cue::Disengaging,
@@ -450,7 +452,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("sfx: 34 of 45 race cues play their Wwise event")),
+            .any(|l| l.starts_with("sfx: 35 of 46 race cues play their Wwise event")),
         "{report:#?}"
     );
     assert!(
@@ -458,7 +460,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
             .report
             .iter()
             .any(|l| l.contains("no Wwise cue read for it")),
-        "every cue of the 45 has a row: {report:#?}"
+        "every cue of the 46 has a row: {report:#?}"
     );
     // The gifted Cannon's shot starts a sound in the player's version alone.
     assert!(

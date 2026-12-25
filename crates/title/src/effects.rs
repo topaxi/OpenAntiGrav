@@ -213,6 +213,9 @@ pub enum Trigger {
     CannonCasing,
     /// The same for the gifted magazine's rounds.
     CannonSuperCasing,
+    /// A moving craft over water: riding the ground under it while it is there (2048's own events
+    /// and Omega's).
+    WaterTail,
 }
 
 impl Trigger {
@@ -264,7 +267,7 @@ impl Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -332,6 +335,7 @@ impl Trigger {
         Self::MagstripZone,
         Self::CannonCasing,
         Self::CannonSuperCasing,
+        Self::WaterTail,
     ];
 
     /// How many there are: the length of a table indexed by trigger.

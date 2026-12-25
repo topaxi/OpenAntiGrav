@@ -202,6 +202,19 @@ for the original in full; the divergences that remain are these, each a choice:
   half of one. Before this a craft on a detour that strayed past the reacquire
   distance could read a lap away (`park`: 4,388 units). See
   `crates/raceplay/tests/branch_progress_ground_truth.rs`.
+
+  2026-12-24: only the route samples that stand in for the ring within twice the
+  tracking window of the craft's last place are searched (`Course::locate`).
+  Twice, because a route's place on the ring is read by its share of the way:
+  2048's `mall` steps 103 units where a route rejoins, and one window cut that
+  short for a tick.
+  Until then any sample of a route could take a craft anywhere along that
+  route's stretch, so on a circuit whose route passes over or beside the ring
+  out of turn a craft on the ring was read off the wrong end of the route:
+  `Zone_3` (its route is a whole lap) and 2048's `arena`, both in places the
+  racing line does not reach. A fix on a route is lost past the same
+  distance as one on the ring, as after a respawn, and the global search that
+  follows compares the routes too and takes the nearer.
 - **The split table, the perfect-lap flag, the twenty fastest laps** and the
   profile statistics the original updates on a crossing are not modelled.
 
