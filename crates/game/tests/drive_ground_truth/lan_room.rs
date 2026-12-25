@@ -179,7 +179,8 @@ fn a_lan_joiner_is_told_that_the_host_left_the_room() {
     let none = none.display().to_string();
     std::thread::scope(|scope| {
         let image = &image;
-        let other = scope.spawn(|| play(image, "lan-room-left-joiner", &joiner, &none, None, ports));
+        let other =
+            scope.spawn(|| play(image, "lan-room-left-joiner", &joiner, &none, None, ports));
         play(image, "lan-room-left-host", &host, &none, None, ports);
         other.join().expect("the joiner");
     });

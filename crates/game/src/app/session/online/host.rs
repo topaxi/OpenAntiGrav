@@ -420,7 +420,9 @@ impl Online {
             };
             say(id, english)
         } else {
-            strings.map_or(text, |strings| crate::lan_list::failure_line(error, strings))
+            strings.map_or(text, |strings| {
+                crate::lan_list::failure_line(error, strings)
+            })
         };
         self.race_unjoined(&said, strings);
     }
