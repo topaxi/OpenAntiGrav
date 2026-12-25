@@ -66,9 +66,7 @@ impl SimRace {
             } else {
                 [None; oag_race::MAX_RECORDED_LAPS]
             },
-            // Facing back is the move here: no frame of the original's flips shows the
-            // warning (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Ours").
-            wrong_way: self.sim.flip_law.is_none() && self.sim.wrong_way_for(slot),
+            wrong_way: self.sim.facing_back(slot),
             zone: race.zone.into(),
             zone_seconds: race.zone_timer,
             last_zone_perfect: (self.sim.xp.as_ref()).is_some_and(|xp| xp.last_zone_perfect()),

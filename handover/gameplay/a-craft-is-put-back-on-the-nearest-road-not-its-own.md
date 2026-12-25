@@ -1,0 +1,32 @@
+---
+status: ready-to-wire
+titles: [2048, pulse, pure, hd, omega]
+updated: 2026-12-24
+summary: "player_step's track sample, last_on_track and segment still take the nearest sample of the whole track, which on 2048's bridge can be another road"
+---
+
+# A craft is put back on the nearest road, not its own
+
+[wrong-way.md](../../docs/gameplay/wrong-way.md), "Which road": where a circuit passes over or
+beside itself the nearest sample of the whole track can be on the other road. The warning, the
+kill and the rest of `RaceSim::facing_back`'s readers ask the tracked road since 2026-12-24.
+`crates/raceplay/src/player_step.rs` still calls `Spline::nearest` for three physics inputs.
+
+## Open
+
+- `RaceSim::last_on_track`: where a respawn puts the craft. Latched on 2048's `bridge` between
+  `(2626, 33, 182)` and the end of that stretch, it is a sample of the other road, facing the other
+  way. No such respawn has been seen; the reach is read off the census.
+- The track sample and its neighbour (the magstrip hold, `record_track_up`).
+- `Ship::segment`, which nothing reads.
+- The other `spline.nearest` readers in `crates/raceplay/src` (spawns, camera light, effects) ask
+  about a point near a craft, not whose road it is; not audited.
+
+## Next Steps
+
+1. Add a tracked sample lookup beside `Course::travel_direction`: the `Spline` index of the
+   `Course` fix (a ring point or a route sample).
+2. A test on `bridge` that drops a craft off the road inside that stretch and reads which way it
+   faces when put back.
+3. It moves physics on every circuit the two lookups differ on, so `race_ground_truth`, `fx` and
+   `landing_2048` decide whether it lands.

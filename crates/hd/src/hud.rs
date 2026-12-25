@@ -124,6 +124,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
 /// (`oag_title::HudSkin::art`).
 pub const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     incoming_warnings: false,
+    wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
     runtime: None,
     lap_one_shift: None,
     trailing_one_shift: None,
@@ -422,6 +423,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         },
     }),
     incoming_warnings: false,
+    wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
     runtime: Some(RUNTIME),
     lap_one_shift: None,
     trailing_one_shift: None,

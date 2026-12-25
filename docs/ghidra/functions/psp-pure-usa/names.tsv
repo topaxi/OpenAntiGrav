@@ -400,3 +400,4 @@
 0x08854d10	function	Plasma_ApplyBlastForce	88	weapons.md
 0x08851b98	function	Mine_HitCraft	86	weapons.md
 0x08851cbc	function	Mine_SweepCraftTrigger	85	weapons.md
+0x0881f1dc	function	Hud_UpdateWrongWay	85	../psp-pulse-usa/hud-wrong-way.md

@@ -1,4 +1,4 @@
-//! The Eliminator's wrong-way kill: a craft flying back down the track loses its engine.
+//! Which craft face back down the track, and the Eliminator's wrong-way kill.
 //!
 //! Pulse PSP's entity update `FUN_088418e0` ends (`0x088428a4`-`0x08842924`) with
 //!
@@ -10,9 +10,9 @@
 //!
 //! and the bit zeroes the engine and holds both airbrakes full
 //! ([`oag_physics::ShipState::wrong_way_kill`]). In every other mode the block is skipped and
-//! nothing else sets the bit. The tangent is `entity+0xb00`, the located spline record's;
-//! **chosen, not measured:** here it is the nearest sample's tangent, normalised, which is
-//! what [`crate::SimRace::wrong_way`] reads too, at its own threshold (`0.0`, the HUD's).
+//! nothing else sets the bit. The warning on the HUD reads the same dot at the same threshold
+//! (`PlayerStatus_Update`), so both ask [`RaceSim::facing_back`] here
+//! (`docs/gameplay/wrong-way.md`).
 //!
 //! The original sets the bit at the end of a craft's update and the force law reads it in the
 //! next; written here at the top of the tick from the same pose, which is the same value.
@@ -22,7 +22,7 @@ use oag_race::Mode;
 
 use super::RaceSim;
 
-/// `dot(forward, tangent)` below this is wrong-way for the kill (`0xbecccccd`, `0x088428dc`).
+/// `dot(forward, tangent)` below this is facing back (`0xbecccccd`, `0x088428dc`).
 pub const WRONG_WAY_DOT: f32 = -0.4;
 
 impl RaceSim {
@@ -36,16 +36,34 @@ impl RaceSim {
         }
     }
 
-    /// Whether the craft in `slot` points back down the track: the kill's test here, and on
-    /// HD `craft+0x6ad8`, which turns the race line's marker
+    /// Whether the craft in `slot` points back down the road it is on: the kill's test, the
+    /// warning's before its delay, and on HD `craft+0x6ad8`, which turns the race line's marker
     /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`).
-    pub(super) fn facing_back(&self, slot: usize) -> bool {
-        let body = &self.world.ships[slot].physics.body;
-        self.spline
-            .nearest(body.position)
-            .is_some_and(|(_, sample, _)| {
-                let tangent = Vec3::from_array(sample.tangent).normalize_or_zero();
-                body.forward().dot(tangent) < WRONG_WAY_DOT
-            })
+    #[must_use]
+    pub fn facing_back(&self, slot: usize) -> bool {
+        let forward = self.world.ships[slot].physics.body.forward();
+        self.travel_direction(slot)
+            .is_some_and(|along| forward.dot(along) < WRONG_WAY_DOT)
+    }
+
+    /// The direction of travel of the road the craft in `slot` is on.
+    ///
+    /// Searched near the place the craft is tracked at, never as the nearest sample of the
+    /// whole track: where a circuit passes over or beside itself that sample can belong to a
+    /// road that runs the other way (`docs/gameplay/wrong-way.md`, "Which road"). A track with
+    /// no closed ring has no tracked place and does take the nearest sample.
+    fn travel_direction(&self, slot: usize) -> Option<Vec3> {
+        let ship = &self.world.ships[slot];
+        let position = ship.physics.body.position;
+        match self.course.as_deref() {
+            Some(course) => {
+                let hint = ship.standing.course_index.map(|index| index as usize);
+                course.travel_direction(position, hint)
+            }
+            None => {
+                let (_, sample, _) = self.spline.nearest(position)?;
+                Vec3::from_array(sample.tangent).try_normalize()
+            }
+        }
     }
 }

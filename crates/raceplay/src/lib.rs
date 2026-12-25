@@ -438,6 +438,7 @@ pub mod wingtip;
 #[cfg(feature = "view")]
 mod wreck_fx;
 mod wrong_way_kill;
+pub use wrong_way_kill::WRONG_WAY_DOT;
 #[cfg(feature = "view")]
 mod zone_end;
 #[cfg(feature = "view")]

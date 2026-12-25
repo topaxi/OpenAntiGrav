@@ -898,3 +898,4 @@
 0x8128cc1e	function	Psys_DrawTemplateParticle	82	particle-colour.md
 0x8128c958	function	Psys_PushTemplateQuad	82	particle-colour.md
 0x812a6556	function	Psys_RegisterSpriteBatches	85	particle-colour.md
+0x81156bd6	function	Hud_UpdateWrongWay	88	hud-wrong-way.md

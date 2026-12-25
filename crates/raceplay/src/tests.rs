@@ -222,6 +222,7 @@ mod wreck_finished;
 mod wreck_fx;
 mod wreck_place;
 mod wreck_voice;
+mod wrong_way;
 mod xp_edges;
 mod xp_feed;
 mod zone_end;

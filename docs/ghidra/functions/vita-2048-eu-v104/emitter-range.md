@@ -120,7 +120,7 @@ emitter or on one still at its default.
 Posted straight to the manager (`0x81263db8`), so full level and centred: the local player's own contact cues
 (`0x811c5c3a`, when `ship+0x58dc` is 0), the player's `TURBO`, speed-pad, flap and airbrake cues (`0x811b58cc`),
 `ABSORB` (`0x811b59cc`, the local player's only), the player's own explosion (`0x811bc2bc`), the lock-on tone, the
-front end and the announcer.
+HUD's wrong-way warning (`0x81156bd6`), the front end and the announcer.
 
 ### The player's own contacts (2026-12-17)
 

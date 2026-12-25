@@ -54,11 +54,12 @@ fn only_the_cues_posted_without_an_emitter_have_no_range(sounds: &oag_sound::sfx
         .chain(Cue::DETONATOR)
         .filter(|&cue| sounds.voices_available(cue) && sounds.range(cue).is_none())
         .collect();
-    // The player's blast and the pad sounds are posted to the manager, with no emitter.
+    // The player's blast, the pad sounds and the HUD's warning are posted to the manager, with no emitter.
     assert_eq!(
         unranged,
         [
             Cue::SpeedupPad,
+            Cue::WrongWay,
             Cue::Absorb,
             Cue::LockOn,
             Cue::ShipExplosionPlayer

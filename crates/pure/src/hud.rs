@@ -260,6 +260,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         },
     }),
     incoming_warnings: false,
+    wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
     runtime: None,
     // Measured: Pure's own `Hud_UpdateLapCounter` (`0x0881ed14`), see
     // `docs/ghidra/functions/psp-pure-usa/hud-lap-counter.md`.
