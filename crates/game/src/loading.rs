@@ -178,6 +178,8 @@ pub struct Screen {
     /// The paragraph under it, which takes the tip line's place on a title that
     /// has features rather than tips.
     feature_text: Option<String>,
+    /// The one tip a race load shows over its picture, on a title that draws tip cards.
+    tip_card: Option<tip_card::ShownTip>,
     /// The disc's own word for this wait, when it has one.
     caption: Option<String>,
     /// What every text scale below is multiplied by, so a disc's own face draws
@@ -287,6 +289,7 @@ impl Screen {
             walked: Vec::new(),
             rng: oag_core::rng::Rng::new(WAVE_SEED),
             tips: assets.tips.clone(),
+            tip_card: None,
             illustration: shown
                 .and_then(|at| {
                     assets
@@ -357,6 +360,30 @@ impl Screen {
     /// face. See [`Self::font_scale`].
     fn text(&self, scale: f32) -> f32 {
         scale * self.font_scale
+    }
+
+    /// Picks the tip a race load shows, as `race` allows it, and returns the sheet its picture
+    /// is in, which the renderer is then built with. `None` leaves the sheet the caller had:
+    /// no tip card, or a tip whose picture does not decode.
+    pub fn show_tip(
+        &mut self,
+        assets: &Assets,
+        race: &TipRace,
+        draw: u64,
+        body_face: &Atlas,
+        title_face: &Atlas,
+    ) -> Option<oag_hud::sprite::Sheet> {
+        let (shown, sheet) =
+            tip_card::ShownTip::new(assets.tip_card.as_ref()?, race, draw, body_face, title_face)?;
+        log::debug!("loading screen: tip {}", shown.name());
+        self.tip_card = Some(shown);
+        sheet
+    }
+
+    /// The `name` of the tip card on show.
+    #[must_use]
+    pub fn tip_name(&self) -> Option<&str> {
+        self.tip_card.as_ref().map(tip_card::ShownTip::name)
     }
 
     /// Steps one frame.
@@ -531,6 +558,11 @@ impl Screen {
     }
 
     fn list(&self, phase: Phase, progress: &Progress, atlas: &Atlas, extra: f32) -> Vec<Draw> {
+        if phase == Phase::Race
+            && let Some(tip) = &self.tip_card
+        {
+            return tip.draw_list(self.opacity());
+        }
         if self.is_laid_out() {
             return self.laid_out_list(phase, progress, atlas, extra);
         }
@@ -783,11 +815,13 @@ mod feature;
 pub mod icon;
 mod layout;
 mod stereo;
+pub mod tip_card;
 pub mod track;
 mod wording;
 pub(crate) use assets::pick_style;
 pub use assets::{Art, Assets, Feature, Labels, ModeIcon, tips};
 pub use feature::executable_mode;
+pub use tip_card::{GameKind, TipRace};
 pub use track::TrackLoading;
 use wording::{counted, counts, estimated_fraction, fraction, heading, percentage, step_line};
 

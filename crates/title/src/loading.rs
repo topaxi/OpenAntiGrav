@@ -334,6 +334,55 @@ pub struct Wave {
     /// draw it at `3D DEPTH` 100: a share of the picture's width, positive behind the screen
     /// and negative in front of it (`docs/rendering/stereo.md`, "The loading wave").
     pub depth: [f32; 3],
+    /// How the screen draws the one tip it shows over a race load: its own picture,
+    /// title, body, help line and word. `None` draws the wave over the clear frame only.
+    pub card: Option<TipCard>,
+}
+
+/// The layout of one tip on a race load, and which tips a race may show. Positions are in the
+/// PSP's 480x272 screen and scale to the source's own grid; glyphs, scales and the line gap are
+/// that grid's native pixels (`docs/ghidra/functions/psp-pulse-usa/loading-screen.md`, "The tip screen").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TipCard {
+    /// The picture's drawn size, from the top left corner.
+    pub picture: [f32; 2],
+    /// Where the title and the body stand when the tip authors no position of its own.
+    pub title_at: [f32; 2],
+    /// See [`Self::title_at`].
+    pub body_at: [f32; 2],
+    /// The body's wrap width when the tip authors none.
+    pub wrap: f32,
+    /// The body's line pitch when the tip authors none; the help line's too.
+    pub line_gap: f32,
+    /// The title's scale and colour (straight `[r, g, b, a]`).
+    pub title_scale: f32,
+    /// See [`Self::title_scale`].
+    pub title_colour: [f32; 4],
+    /// The help line's string id and position; drawn when the tip asks for it and the string
+    /// table carries the id.
+    pub help: (&'static str, [f32; 2]),
+    /// The platforms whose original draws that line.
+    pub help_on: &'static [oag_disc::Platform],
+    /// The word over the screen: string id and position, drawn black.
+    pub loading: (&'static str, [f32; 2]),
+    /// Which tips a race may show, by the tip's `LoadingGroup`.
+    pub groups: &'static [(&'static str, TipRule)],
+}
+
+/// What refuses a tip of one `LoadingGroup`. A group with no rule is always accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipRule {
+    /// In a race with no weapon pads, only the tip of this name is accepted.
+    WeaponlessOnly(&'static str),
+    /// In a race with no weapon pads, the tip of this name is refused.
+    WeaponlessRefuses(&'static str),
+    /// A tip named after one of these game types (campaign, racebox, LAN, online, in this
+    /// order) is accepted only in that type.
+    GameType([&'static str; 4]),
+    /// In a network race the tip of this name is refused.
+    NetworkRefuses(&'static str),
+    /// Only the tip named after the race's speed class is accepted.
+    SpeedClass,
 }
 
 /// The four front-end globals a loading screen resolves, by name.

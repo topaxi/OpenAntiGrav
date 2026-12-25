@@ -61,6 +61,9 @@ pub struct LoadingOptions {
     pub renderer: oag_display::display::Renderer,
     /// The shape the game is drawn in, from `[display] aspect`.
     pub aspect: oag_display::display::Aspect,
+    /// What the race being loaded is, for the title's tip rules. `None` on a phase that is not
+    /// a race load.
+    pub tip: Option<crate::loading::TipRace>,
 }
 
 /// Draws the loading screen once and writes it, without a window or a worker.
@@ -108,6 +111,14 @@ pub fn loading(
         options.draw,
         screen.feature_slot()
     );
+    let title_face = options.title_font.as_ref().unwrap_or(&font);
+    let tip_sheet = match (&options.tip, &options.track) {
+        (Some(tip), None) => screen.show_tip(assets, tip, options.draw, &font, title_face),
+        _ => None,
+    };
+    if let Some(name) = screen.tip_name() {
+        log::info!("loading screen: draw {} shows tip {name}", options.draw);
+    }
     screen.set_safe_area(options.safe_area);
     screen.set_load_stage(options.progress.load_stage);
     // The title's sheet, or the one with the track's own picture under it.
@@ -126,6 +137,7 @@ pub fn loading(
     let sheet = own_sheet
         .as_ref()
         .map(|(sheet, _)| sheet)
+        .or(tip_sheet.as_ref())
         .or(assets.art.as_ref().map(|art| &art.sheet))
         .unwrap_or(sprites);
     screen.set_backdrop(options.backdrop.clone(), assets, sheet, options.draw);

@@ -1,0 +1,417 @@
+//! The race load's tip: the disc's `<PI_LoadingScreen>` records, which one a race shows, and
+//! what that one puts on screen. The layout is the title's own [`TipCard`].
+//!
+//! `docs/ghidra/functions/psp-pulse-usa/loading-screen.md`, "The tip screen".
+
+use oag_hud::sprite::Sheet;
+use oag_tables::fexml;
+use oag_title::loading::{TipCard, TipRule};
+use oag_ui::font::{self, Atlas};
+use oag_ui::frontend::{Align, Draw};
+use oag_ui::language::StringTable;
+
+use oag_display::space::{SCREEN, Space};
+
+/// The sheet entry the picked tip's picture is stored under.
+const PICTURE: &str = "loading tip picture";
+
+/// The picture and words of one `<PI_LoadingScreen>`, the words resolved.
+#[derive(Debug, Clone)]
+pub struct Tip {
+    /// Its `name`, which the speed-class and named rules compare.
+    pub name: String,
+    /// Its `LoadingGroup`.
+    pub group: String,
+    /// The resolved title, `None` when the string table has no such id.
+    pub title: Option<String>,
+    /// The resolved body.
+    pub body: Option<String>,
+    /// `TitleX`, `TitleY`, where authored.
+    pub title_at: [Option<f32>; 2],
+    /// `StringX`, `StringY`, where authored.
+    pub body_at: [Option<f32>; 2],
+    /// `StringLimit` and `StringGap`, where authored.
+    pub wrap: Option<f32>,
+    /// See [`Self::wrap`].
+    pub line_gap: Option<f32>,
+    /// `ShowHelp`.
+    pub help: bool,
+    /// `ImageSrc`, the archive entry the picture is declared under.
+    pub image: Option<String>,
+    /// That entry's bytes, read with the other assets; decoded when the tip is picked.
+    pub picture: Option<Vec<u8>>,
+}
+
+/// Every tip a source ships, with the two words around them.
+#[derive(Debug, Clone)]
+pub struct TipSet {
+    /// The title's layout and rules.
+    pub card: TipCard,
+    /// The records, in the file's order.
+    pub tips: Vec<Tip>,
+    /// The grid the source authors in.
+    pub grid: Space,
+    /// The help line, `None` where the platform draws none or the table has none.
+    pub help: Option<String>,
+    /// The word over the screen.
+    pub loading: Option<String>,
+}
+
+/// What a race load is for, which is what the tip rules look at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TipRace {
+    /// The mode lays no weapon pads (Time Trial, Speed Lap, Zone).
+    pub weaponless: bool,
+    /// The kind of game it is.
+    pub game: GameKind,
+    /// The speed class the race runs at, as the disc spells it.
+    pub class: String,
+}
+
+/// Where a race comes from, in [`TipRule::GameType`]'s order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameKind {
+    /// A campaign event.
+    Campaign,
+    /// A race the player set up, split screen included.
+    Racebox,
+    /// A LAN race.
+    Lan,
+    /// An internet race.
+    Online,
+}
+
+impl GameKind {
+    fn network(self) -> bool {
+        matches!(self, Self::Lan | Self::Online)
+    }
+}
+
+impl TipRace {
+    /// Whether `mode` lays weapon pads.
+    /// The tip rules' view of a race in `mode` at speed `class`: over a network on `venue`,
+    /// else a campaign event when `campaign`.
+    #[must_use]
+    pub fn of(
+        mode: oag_race::Mode,
+        venue: Option<oag_net::venue::Venue>,
+        campaign: bool,
+        class: &str,
+    ) -> Self {
+        use oag_net::venue::Venue;
+        Self {
+            weaponless: Self::weaponless_mode(mode),
+            game: match venue {
+                Some(Venue::Lan) => GameKind::Lan,
+                Some(Venue::Online) => GameKind::Online,
+                None if campaign => GameKind::Campaign,
+                None => GameKind::Racebox,
+            },
+            class: class.to_string(),
+        }
+    }
+
+    /// Whether `mode` lays no weapon pads.
+    #[must_use]
+    pub fn weaponless_mode(mode: oag_race::Mode) -> bool {
+        use oag_race::Mode;
+        matches!(mode, Mode::TimeTrial | Mode::SpeedLap | Mode::Zone)
+    }
+}
+
+/// Every `<PI_LoadingScreen>` in `xml`, words resolved through `strings`, pictures unread.
+#[must_use]
+pub fn parse(xml: &str, strings: &StringTable) -> Vec<Tip> {
+    let mut found = Vec::new();
+    collect(&fexml::parse(xml), strings, &mut found);
+    found
+}
+
+fn collect(node: &fexml::Node, strings: &StringTable, out: &mut Vec<Tip>) {
+    for child in &node.children {
+        if !child.name.eq_ignore_ascii_case("PI_LoadingScreen") {
+            collect(child, strings, out);
+            continue;
+        }
+        let child_of = |name: &str| {
+            child
+                .children
+                .iter()
+                .find(|node| node.name.eq_ignore_ascii_case(name))
+        };
+        let values = child_of("Values");
+        let title = child_of("Title");
+        let text = child_of("Text");
+        let number = |node: Option<&fexml::Node>, name: &str| {
+            node.and_then(|node| node.attr(name))
+                .and_then(|value| value.trim().parse::<f32>().ok())
+        };
+        let word = |node: Option<&fexml::Node>, name: &str| {
+            node.and_then(|node| node.attr(name))
+                .and_then(|id| strings.get(id))
+                .map(str::to_string)
+        };
+        out.push(Tip {
+            name: child.attr("name").unwrap_or_default().to_string(),
+            group: values
+                .and_then(|node| node.attr("LoadingGroup"))
+                .unwrap_or_default()
+                .to_string(),
+            title: word(title, "TitleSrc"),
+            body: word(text, "StringSrc"),
+            title_at: [number(title, "TitleX"), number(title, "TitleY")],
+            body_at: [number(text, "StringX"), number(text, "StringY")],
+            wrap: number(text, "StringLimit"),
+            line_gap: number(text, "StringGap"),
+            help: values
+                .and_then(|node| node.attr("ShowHelp"))
+                .is_some_and(|value| value.eq_ignore_ascii_case("true")),
+            image: values
+                .and_then(|node| node.attr("ImageSrc"))
+                .map(str::to_string),
+            picture: None,
+        });
+    }
+}
+
+impl TipSet {
+    /// Whether `race` may show `tip`.
+    #[must_use]
+    pub fn eligible(&self, tip: &Tip, race: &TipRace) -> bool {
+        let named = |name: &str| tip.name.eq_ignore_ascii_case(name);
+        self.card
+            .groups
+            .iter()
+            .filter(|(group, _)| tip.group.eq_ignore_ascii_case(group))
+            .all(|(_, rule)| match *rule {
+                TipRule::WeaponlessOnly(only) => !race.weaponless || named(only),
+                TipRule::WeaponlessRefuses(refused) => !race.weaponless || !named(refused),
+                TipRule::GameType(types) => types
+                    .iter()
+                    .position(|name| named(name))
+                    .is_none_or(|at| at == race.game as usize),
+                TipRule::NetworkRefuses(refused) => !race.game.network() || !named(refused),
+                TipRule::SpeedClass => named(&race.class),
+            })
+    }
+
+    /// The tip a race shows: the original's draw, a random record and then the next accepted
+    /// one after it. `draw` seeds it, as the feature draw of a title with features.
+    #[must_use]
+    pub fn pick(&self, race: &TipRace, draw: u64) -> Option<usize> {
+        let count = self.tips.len();
+        if count == 0 {
+            return None;
+        }
+        let start = oag_core::rng::Rng::new(draw).next_u32() as usize % count;
+        (0..count)
+            .map(|step| (start + step) % count)
+            .find(|&at| self.eligible(&self.tips[at], race))
+    }
+}
+
+/// One picked tip, ready to draw.
+#[derive(Debug)]
+pub struct ShownTip {
+    card: TipCard,
+    grid: Space,
+    name: String,
+    title: Option<String>,
+    title_at: [f32; 2],
+    body: Vec<String>,
+    body_at: [f32; 2],
+    help: Vec<String>,
+    loading: Option<String>,
+    line_gap: f32,
+    /// The picture's rectangle in the sheet.
+    picture: Option<[f32; 4]>,
+}
+
+impl ShownTip {
+    /// The tip picked for `race`, and the sheet its picture is in. The sheet is `None` when
+    /// the tip authors no picture or it does not decode, which is logged and draws nothing.
+    ///
+    /// `body_face` wraps the body and `title_face` the help line, as the original picks them.
+    #[must_use]
+    pub fn new(
+        set: &TipSet,
+        race: &TipRace,
+        draw: u64,
+        body_face: &Atlas,
+        title_face: &Atlas,
+    ) -> Option<(Self, Option<Sheet>)> {
+        let tip = &set.tips[set.pick(race, draw)?];
+        let card = set.card;
+        let sheet = tip.picture.as_ref().and_then(|blob| {
+            let mut report = Vec::new();
+            let sheet = Sheet::build_replaced(
+                &[(PICTURE.to_string(), blob.clone())],
+                Vec::new(),
+                &mut report,
+            );
+            for line in report {
+                log::debug!("loading tip {}: {line}", tip.name);
+            }
+            if sheet.get(PICTURE).is_none() {
+                log::warn!(
+                    "loading tip {}: its picture does not decode; none drawn",
+                    tip.name
+                );
+            }
+            sheet.get(PICTURE).map(|_| sheet)
+        });
+        let picture = sheet
+            .as_ref()
+            .and_then(|sheet| sheet.get(PICTURE))
+            .map(|placed| placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]));
+        let (sx, sy) = factor(set.grid);
+        let place = |[x, y]: [f32; 2]| [x * sx, y * sy];
+        let at = |own: [Option<f32>; 2], default: [f32; 2]| {
+            place([own[0].unwrap_or(default[0]), own[1].unwrap_or(default[1])])
+        };
+        let wrap = |face: &Atlas, text: Option<&String>, width: f32| {
+            text.map_or_else(Vec::new, |text| wrap(face, text, 1.0, width * sx))
+        };
+        let width = tip.wrap.unwrap_or(card.wrap);
+        let help = set
+            .help
+            .as_ref()
+            .filter(|_| tip.help && !race.game.network());
+        Some((
+            Self {
+                card,
+                grid: set.grid,
+                name: tip.name.clone(),
+                title: tip.title.clone(),
+                title_at: at(tip.title_at, card.title_at),
+                body: wrap(body_face, tip.body.as_ref(), width),
+                body_at: at(tip.body_at, card.body_at),
+                help: wrap(title_face, help, card.wrap),
+                loading: set.loading.clone(),
+                line_gap: tip.line_gap.unwrap_or(card.line_gap),
+                picture,
+            },
+            sheet,
+        ))
+    }
+
+    /// The tip's `name` attribute.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The grid [`Self::draw_list`] is laid out in.
+    #[must_use]
+    pub fn space(&self) -> Space {
+        self.grid
+    }
+
+    /// The screen under the wave, faded to `fade`: the picture, then the words. The title, help
+    /// line and word draw in the `Title` face, the body in the primary one.
+    #[must_use]
+    pub fn draw_list(&self, fade: f32) -> Vec<Draw> {
+        let (width, height) = self.grid.size;
+        let (sx, sy) = factor(self.grid);
+        let dim = |colour: [f32; 4]| [colour[0], colour[1], colour[2], colour[3] * fade];
+        let mut out = vec![Draw::Fill {
+            rect: [0.0, 0.0, width, height],
+            color: [0.0, 0.0, 0.0, 1.0],
+        }];
+        if let Some(uv) = self.picture {
+            out.push(Draw::Sprite {
+                rect: [
+                    0.0,
+                    0.0,
+                    self.card.picture[0] * sx,
+                    self.card.picture[1] * sy,
+                ],
+                uv,
+                color: dim([1.0; 4]),
+            });
+        }
+        for (row, line) in self.body.iter().enumerate() {
+            out.push(Draw::Text {
+                x: self.body_at[0],
+                y: self.body_at[1] + row as f32 * self.line_gap,
+                scale: 1.0,
+                color: dim([1.0; 4]),
+                border: None,
+                align: Align::Left,
+                text: line.clone(),
+                wrap_width: None,
+            });
+        }
+        let faced = |x: f32, y: f32, size: f32, color: [f32; 4], text: &str| Draw::FacedText {
+            role: oag_ui::language::roles::TITLE,
+            x,
+            y,
+            scale: size,
+            color: dim(color),
+            border: None,
+            align: Align::Left,
+            text: text.to_string(),
+            wrap_width: None,
+        };
+        let (_, help_at) = self.card.help;
+        let help_at = [help_at[0] * sx, help_at[1] * sy];
+        for (row, line) in self.help.iter().enumerate() {
+            out.push(faced(
+                help_at[0],
+                help_at[1] + row as f32 * self.line_gap,
+                1.0,
+                [1.0; 4],
+                line,
+            ));
+        }
+        if let Some(title) = &self.title {
+            out.push(faced(
+                self.title_at[0],
+                self.title_at[1],
+                self.card.title_scale,
+                self.card.title_colour,
+                title,
+            ));
+        }
+        if let Some(loading) = &self.loading {
+            let (_, at) = self.card.loading;
+            let at = [at[0] * sx, at[1] * sy];
+            // The title's scale is still set when the original draws the word.
+            let size = self.card.title_scale;
+            out.push(faced(at[0], at[1], size, [0.0, 0.0, 0.0, 1.0], loading));
+        }
+        out
+    }
+}
+
+/// How a PSP-screen position scales onto `grid`.
+fn factor(grid: Space) -> (f32, f32) {
+    (grid.size.0 / SCREEN.0, grid.size.1 / SCREEN.1)
+}
+
+/// The original's line break (`FUN_08919cf8`): a word moves to the next line when the cursor
+/// plus the word **and the space after it** passes `limit`. The last word of a paragraph has no
+/// space after it.
+fn wrap(face: &Atlas, text: &str, scale: f32, limit: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.split('\n') {
+        let mut line = String::new();
+        let mut words = paragraph.split(' ').peekable();
+        while let Some(word) = words.next() {
+            if line.is_empty() {
+                line.push_str(word);
+                continue;
+            }
+            let space = if words.peek().is_some() { " " } else { "" };
+            let candidate = format!("{line} {word}{space}");
+            if font::measure(face, &candidate) * scale > limit {
+                lines.push(std::mem::replace(&mut line, word.to_string()));
+            } else {
+                line.push(' ');
+                line.push_str(word);
+            }
+        }
+        lines.push(line);
+    }
+    lines
+}

@@ -786,6 +786,17 @@ impl Session {
             (run.pending_card.take(), run.pending_event.take())
         });
         let backdrop = crate::loading::LoadBackdrop::of(options.demo, card);
+        let campaign = event.is_some()
+            || self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.campaign_cell.is_some());
+        let tip = crate::loading::TipRace::of(
+            options_mode,
+            self.net.as_ref().map(|net| net.venue()),
+            campaign,
+            &options.class,
+        );
         let read_ahead = self.read_ahead.take();
         let worker = match event {
             Some(event) => race::LoadWorker::spawn_event(options, event, label, sink, plan_ahead),
@@ -850,6 +861,7 @@ impl Session {
                     .safe_area_scale(self.settings.graphics.hud_safe_area),
                 track: track_loading.as_ref(),
                 backdrop,
+                tip: Some(tip),
             },
         )?;
         let run = self.run.as_ref().map(|run| run.id);

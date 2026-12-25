@@ -11,6 +11,8 @@ use oag_tables::fexml;
 
 use oag_ui::language::StringTable;
 
+use super::tip_card;
+
 /// Everything the screen needs off the disc.
 ///
 /// Read only when `--prefetch` asks for the screen: a default boot never opens
@@ -23,6 +25,9 @@ pub struct Assets {
     /// whose plugin will not read, or a string table that resolves none of the
     /// ids - and the screen simply draws no tip line.
     pub tips: Vec<String>,
+    /// The same tips as the race load shows them, one at a time over their pictures. `None`
+    /// on a title whose loading screen draws no tip card.
+    pub tip_card: Option<tip_card::TipSet>,
     /// The wave's glow strip.
     ///
     /// Present even on a title that authors no wave, as the stand-in: the
@@ -234,6 +239,7 @@ impl Default for Assets {
     fn default() -> Self {
         Self {
             tips: Vec::new(),
+            tip_card: None,
             strip: oag_render::loading::GlowStrip::placeholder(
                 oag_render::loading::STRIP_SIZE as u32,
             ),
@@ -292,6 +298,7 @@ impl Assets {
     ) -> Self {
         let mut notes = Vec::new();
         let mut tips = Vec::new();
+        let mut tip_set = None;
         let mut strip = None;
 
         // **Opened as whichever title the source is**, not as Pulse. A Pure disc
@@ -334,7 +341,13 @@ impl Assets {
                 // the PS2 leaves several of these plain.
                 .and_then(|blob| fexml::text(&blob).map_err(|e| e.to_string()))
             {
-                Ok(xml) => tips = self::tips(&xml, strings),
+                Ok(xml) => {
+                    tips = self::tips(&xml, strings);
+                    tip_set = wave.card.map(|card| {
+                        let parsed = tip_card::parse(&xml, strings);
+                        read_tip_set(&mut archives, card, parsed, strings, &mut notes)
+                    });
+                }
                 Err(e) => notes.push(format!("{}: {e}", wave.tips)),
             }
             // `read_image`, not `read_name`: the PS2 keeps this strip
@@ -651,6 +664,7 @@ impl Assets {
 
         Self {
             tips,
+            tip_card: tip_set,
             strip,
             wave: loading.wave.is_some(),
             wave_depth: loading.wave.map(|wave| wave.depth),
@@ -718,40 +732,51 @@ pub(crate) fn pick_style<'a>(
 
 /// Every `<PI_LoadingScreen>`'s body string, resolved through `strings`.
 ///
-/// The tip is the `<Text StringSrc="MSC_LOAD_...">` child; the `<Title>`'s own
-/// `TitleSrc` names the weapon the original's artwork shows and is skipped with
-/// it. An id the table does not carry is dropped rather than drawn as its own
-/// id: `get_or_id`'s "showing the id beats showing nothing" is right for a
-/// screen whose title is missing and wrong for one entry of a rotating list,
-/// where the next one along is a better thing to show than `MSC_LOAD_QUAKE`.
+/// An id the table does not carry is dropped rather than drawn as its own id:
+/// `get_or_id`'s "showing the id beats showing nothing" is right for a screen
+/// whose title is missing and wrong for one entry of a rotating list, where the
+/// next one along is a better thing to show than `MSC_LOAD_QUAKE`.
 #[must_use]
 pub fn tips(xml: &str, strings: &StringTable) -> Vec<String> {
-    let root = fexml::parse(xml);
-    let mut out = Vec::new();
-    collect_tips(&root, strings, &mut out);
-    out
+    tip_card::parse(xml, strings)
+        .into_iter()
+        .filter_map(|tip| tip.body)
+        .collect()
 }
 
-/// Walks the tree for `<PI_LoadingScreen>` at any depth.
+/// The race load's tips with their pictures, each read whole and decoded when picked.
 ///
-/// Any depth rather than only the root's children: the file this parses puts
-/// them directly under `<Screen name="Top">`, but a front-end XML nests screens
-/// inside screens elsewhere and a reader that assumed one level would silently
-/// find nothing on the first source that did.
-fn collect_tips(node: &fexml::Node, strings: &StringTable, out: &mut Vec<String>) {
-    for child in &node.children {
-        if child.name.eq_ignore_ascii_case("PI_LoadingScreen") {
-            if let Some(text) = child
-                .children_named("Text")
-                .next()
-                .and_then(|text| text.attr("StringSrc"))
-                .and_then(|id| strings.get(id))
-            {
-                out.push(text.to_string());
-            }
+/// A picture that does not open is said in `notes`, and its tip draws without one.
+fn read_tip_set(
+    archives: &mut oag_assets::Archives,
+    card: oag_title::loading::TipCard,
+    mut tips: Vec<tip_card::Tip>,
+    strings: &StringTable,
+    notes: &mut Vec<String>,
+) -> tip_card::TipSet {
+    let platform = archives.layout.platform;
+    for tip in &mut tips {
+        let Some(entry) = tip.image.as_deref() else {
             continue;
+        };
+        // `read_image`: the PS2 keeps a `.mip` name's picture under `.pct`.
+        match oag_pulse::read_image(archives, entry) {
+            Ok(blob) => tip.picture = Some(blob),
+            Err(e) => notes.push(format!(
+                "loading tip {}: {entry}: {e}; drawn without its picture",
+                tip.name
+            )),
         }
-        collect_tips(child, strings, out);
+    }
+    tip_card::TipSet {
+        card,
+        grid: oag_display::space::Space::of(platform),
+        help: strings
+            .get(card.help.0)
+            .filter(|_| card.help_on.contains(&platform))
+            .map(str::to_string),
+        loading: strings.get(card.loading.0).map(str::to_string),
+        tips,
     }
 }
 
