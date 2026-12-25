@@ -42,8 +42,10 @@
 //! ones that would invalidate the design rather than merely disappoint it - see
 //! each `assert!`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use crate::peak_alloc;
 use oag_mesh::mesh;
 use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, UNPLACED, VisibleSet};
 use oag_vex::pvs::TrackPvs;
@@ -71,6 +73,9 @@ const VARIANTS: &[&str] = &[
     "zone_track_reversed.vex",
 ];
 
+/// Pure circuit files with sections on `pure-psp-usa.chd`.
+const PURE_SECTIONED: usize = 1;
+
 fn track_entry_name(track: &str, variant: &str) -> String {
     format!(r"Data\Environments\{track}\{variant}")
 }
@@ -92,6 +97,99 @@ fn the_authored_boxes_place_most_of_a_tracks_geometry() {
         println!("==== {disc}");
         sweep(&image, minimum);
     }
+    pure_swaps("pure-psp-usa.chd");
+}
+
+/// The most memory [`SwapConflicts::find`] may hold at once on any circuit: what a console
+/// that computes the pairs itself can spare while it loads.
+const PEAK_BYTES: usize = 6 * 1024 * 1024;
+
+/// [`SwapConflicts::find`] on one circuit, held to the straightforward pass (every position
+/// in one ordered map, every pair of its sections counted) and to [`PEAK_BYTES`].
+fn swaps_match_the_reference(
+    entry: &str,
+    pvs: &TrackPvs,
+    sections: &DrawSections,
+    model: &mesh::Model,
+) -> SwapConflicts {
+    let (swaps, peak) =
+        peak_alloc::peak_of(|| SwapConflicts::find(pvs, sections.single_section_positions(model)));
+    let (reference, reference_peak) = peak_alloc::peak_of(|| reference(pvs, sections, model));
+    println!(
+        "swaps {entry}: {} pair(s), peak {peak} B (every position in a map: {reference_peak} B)",
+        swaps.pair_count()
+    );
+    for (id, &partners) in reference.iter().enumerate() {
+        assert_eq!(
+            swaps.partners_of(1 << id),
+            partners,
+            "{entry}: the partners of section {id}"
+        );
+    }
+    assert!(peak < PEAK_BYTES, "{entry}: {peak} B at the peak");
+    swaps
+}
+
+fn reference(pvs: &TrackPvs, sections: &DrawSections, model: &mesh::Model) -> [u64; 64] {
+    let mut sections_at = BTreeMap::<[u32; 3], u64>::new();
+    for (section, position) in sections.single_section_positions(model) {
+        *sections_at.entry(position.map(f32::to_bits)).or_default() |= 1u64 << section;
+    }
+    let mut shared = BTreeMap::<(u8, u8), usize>::new();
+    for &at in sections_at.values() {
+        let bits: Vec<u8> = oag_vex::pvs::set_bits(at).collect();
+        for (i, &a) in bits.iter().enumerate() {
+            for &b in &bits[i + 1..] {
+                *shared.entry((a, b)).or_default() += 1;
+            }
+        }
+    }
+    let mut partners = [0u64; 64];
+    for ((a, b), count) in shared {
+        let both = (1u64 << a) | (1u64 << b);
+        let named = pvs.ids().any(|id| pvs.visible_from(id) & both == both);
+        if count >= SwapConflicts::SHARED_POSITIONS && !named {
+            partners[usize::from(a)] |= 1u64 << b;
+            partners[usize::from(b)] |= 1u64 << a;
+        }
+    }
+    partners
+}
+
+/// The same hold on Pure: every `PI_Track` of the disc's definition, in the four spellings
+/// a circuit's directory can have.
+fn pure_swaps(disc: &str) {
+    let Some(image) = image(disc) else { return };
+    println!("==== {disc}");
+    let mut archives = oag_pure::open(&image.display().to_string()).expect("opening archives");
+    let definition = archives
+        .read_name(r"Data\Plugins\PI001\Definition.xml")
+        .expect("Definition.xml");
+    let definition =
+        oag_tables::pure_campaign::parse(&oag_tables::fexml::text(&definition).expect("text"))
+            .expect("a definition");
+    let mut measured = 0usize;
+    for track in &definition.tracks {
+        for variant in VARIANTS {
+            let entry = format!(r"{}\{variant}", track.location);
+            let Ok(blob) = archives.read_name(&entry) else {
+                continue;
+            };
+            let model = mesh::build_with_textures(&entry, &blob, None).expect("decoding");
+            let nodes = vex::nodes(&blob).expect("walking the tree");
+            let pvs = TrackPvs::from_nodes(&blob, &nodes).expect("parsing sections");
+            if pvs.is_empty() {
+                continue;
+            }
+            let governing =
+                oag_vex::pvs::governing_sections(&blob, &nodes).expect("deriving governance");
+            let (sections, _) = DrawSections::place(&model, &governing, &pvs);
+            swaps_match_the_reference(&entry, &pvs, &sections, &model);
+            measured += 1;
+        }
+    }
+    println!("== {measured} Pure circuit file(s) with sections");
+    assert!(measured >= PURE_SECTIONED, "only {measured}");
 }
 
 fn sweep(image: &Path, minimum: usize) {
@@ -125,7 +223,7 @@ fn sweep(image: &Path, minimum: usize) {
             let governing =
                 oag_vex::pvs::governing_sections(&blob, &nodes).expect("deriving governance");
             let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
-            let swaps = SwapConflicts::find(&pvs, &sections, &model);
+            let swaps = swaps_match_the_reference(&entry, &pvs, &sections, &model);
             let lists = [
                 (&sections.opaque, &model.draws),
                 (&sections.alpha_tested, &model.alpha_tested_draws),

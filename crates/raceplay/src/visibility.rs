@@ -56,7 +56,7 @@ impl TrackVisibility {
         // real one - see `oag_mesh::pvs`.
         let governing = oag_vex::pvs::governing_sections(blob, &nodes).ok()?;
         let (sections, placement) = DrawSections::place(model, &governing, &pvs);
-        let swaps = SwapConflicts::find(&pvs, &sections, model);
+        let swaps = SwapConflicts::find(&pvs, sections.single_section_positions(model));
         Some(Self {
             pvs,
             padding: SectionPadding::from_track(ai),

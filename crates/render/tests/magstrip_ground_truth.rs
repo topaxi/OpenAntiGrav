@@ -576,7 +576,7 @@ fn far_lod_sections() {
     // both halves of the swap. The swap table keeps the craft's side.
     let governing = oag_vex::pvs::governing_sections(&blob, &nodes).expect("governance");
     let (sections, _) = oag_mesh::pvs::DrawSections::place(&model, &governing, &pvs);
-    let swaps = oag_mesh::pvs::SwapConflicts::find(&pvs, &sections, &model);
+    let swaps = oag_mesh::pvs::SwapConflicts::find(&pvs, sections.single_section_positions(&model));
     println!("{} LOD-swap pair(s) on this track", swaps.pair_count());
     assert!(
         swaps.partners_of(1u64 << far_lod) != 0,

@@ -169,6 +169,38 @@ impl DrawSections {
         (sections, stats)
     }
 
+    /// Every vertex position `model` draws in exactly one section, with that
+    /// section: what [`SwapConflicts::find`] reads. `self` is the placement of
+    /// this same model's draw calls.
+    pub fn single_section_positions<'a>(
+        &'a self,
+        model: &'a Model,
+    ) -> impl Iterator<Item = (u8, [f32; 3])> + 'a {
+        [
+            (&self.opaque, &model.draws),
+            (&self.alpha_tested, &model.alpha_tested_draws),
+            (&self.transparent, &model.transparent_draws),
+        ]
+        .into_iter()
+        .flat_map(|(masks, draws)| masks.iter().zip(draws))
+        .filter(|(mask, _)| mask.count_ones() == 1)
+        .flat_map(move |(mask, draw)| {
+            let section = mask.trailing_zeros() as u8;
+            // A draw names each vertex several times over; one is enough.
+            let mut used: Vec<u32> = draw
+                .range
+                .clone()
+                .filter_map(|index| model.indices.get(index as usize).copied())
+                .collect();
+            used.sort_unstable();
+            used.dedup();
+            used.into_iter().filter_map(move |vertex| {
+                let position = model.vertices.get(vertex as usize)?.position;
+                Some((section, position))
+            })
+        })
+    }
+
     /// The sections the `index`-th draw call of one list belongs to.
     ///
     /// Out of range answers [`ALWAYS`] rather than panicking: the lists are
@@ -240,71 +272,53 @@ impl SwapConflicts {
 
     /// Finds the swap pairs of one track.
     ///
-    /// `sections` is the authored placement of `model`'s draw calls
-    /// ([`DrawSections::place`]); only draws governed by a single declared
-    /// section contribute to the per-section boxes, which is exactly the set
-    /// a mask can hide.
+    /// `geometry` is every vertex position the track draws in a section, as
+    /// `(section, position)`, in any order and with any number of repeats. Only
+    /// geometry a mask can hide belongs in it: draws governed by one declared
+    /// section ([`DrawSections::single_section_positions`] is that walk over a
+    /// decoded [`Model`]). Two positions are one only when all three floats are
+    /// bit-identical, so every section must be fed from the same placement.
+    ///
+    /// Only positions of sections that some other section is never named
+    /// together with are kept, as sorted lists without repeats.
     #[must_use]
-    pub fn find(pvs: &TrackPvs, sections: &DrawSections, model: &Model) -> Self {
-        // Which sections have a vertex at each exact position. A `BTreeMap`
-        // rather than a hash map so the walk below is ordered and the result
-        // is identical across platforms, which the screenshot comparisons
-        // rely on.
-        let mut sections_at: std::collections::BTreeMap<[u32; 3], u64> =
-            std::collections::BTreeMap::new();
-        let lists = [
-            (&sections.opaque, &model.draws),
-            (&sections.alpha_tested, &model.alpha_tested_draws),
-            (&sections.transparent, &model.transparent_draws),
-        ];
-        for (masks, draws) in lists {
-            for (mask, draw) in masks.iter().zip(draws) {
-                if mask.count_ones() != 1 {
-                    continue;
-                }
-                for index in draw.range.clone() {
-                    let Some(&vertex) = model.indices.get(index as usize) else {
-                        continue;
-                    };
-                    let Some(v) = model.vertices.get(vertex as usize) else {
-                        continue;
-                    };
-                    let key = [
-                        v.position[0].to_bits(),
-                        v.position[1].to_bits(),
-                        v.position[2].to_bits(),
-                    ];
-                    *sections_at.entry(key).or_default() |= mask;
-                }
+    pub fn find(pvs: &TrackPvs, geometry: impl IntoIterator<Item = (u8, [f32; 3])>) -> Self {
+        // For each declared section, the sections no single authored mask names
+        // together with it: the only pairs that can be swaps.
+        let declared = pvs.ids().fold(0u64, |mask, id| mask | (1u64 << id));
+        let mut named = [0u64; MAX_SECTIONS];
+        for id in pvs.ids() {
+            let mask = pvs.visible_from(id);
+            for a in oag_vex::pvs::set_bits(mask) {
+                named[usize::from(a)] |= mask;
             }
         }
-
-        // Shared positions per section pair.
-        let mut shared = std::collections::BTreeMap::<(u8, u8), usize>::new();
-        for &at in sections_at.values() {
-            if at.count_ones() < 2 {
-                continue;
+        let exclusive: [u64; MAX_SECTIONS] = std::array::from_fn(|a| {
+            if declared & (1u64 << a) == 0 {
+                0
+            } else {
+                declared & !named[a] & !(1u64 << a)
             }
-            let bits: Vec<u8> = oag_vex::pvs::set_bits(at).collect();
-            for (i, &a) in bits.iter().enumerate() {
-                for &b in &bits[i + 1..] {
-                    *shared.entry((a, b)).or_default() += 1;
-                }
+        });
+
+        let mut points: [Positions; MAX_SECTIONS] = std::array::from_fn(|_| Positions::default());
+        for (section, position) in geometry {
+            let at = usize::from(section);
+            if at < MAX_SECTIONS && exclusive[at] != 0 {
+                points[at].push(position.map(f32::to_bits));
             }
         }
-
-        // Which pairs any single authored mask names together.
-        let ids: Vec<u8> = pvs.ids().collect();
-        let named_together = |a: u8, b: u8| -> bool {
-            let both = (1u64 << a) | (1u64 << b);
-            ids.iter().any(|&id| pvs.visible_from(id) & both == both)
-        };
+        for list in &mut points {
+            list.settle();
+        }
 
         let mut partners = [0u64; MAX_SECTIONS];
-        for ((a, b), count) in shared {
-            if count >= Self::SHARED_POSITIONS && !named_together(a, b) {
-                partners[usize::from(a)] |= 1u64 << b;
-                partners[usize::from(b)] |= 1u64 << a;
+        for a in 0..MAX_SECTIONS {
+            for b in oag_vex::pvs::set_bits(exclusive[a]).map(usize::from) {
+                if b > a && share(&points[a].keys, &points[b].keys, Self::SHARED_POSITIONS) {
+                    partners[a] |= 1u64 << b;
+                    partners[b] |= 1u64 << a;
+                }
             }
         }
         Self { partners }
@@ -332,6 +346,53 @@ impl SwapConflicts {
             .sum::<usize>()
             / 2
     }
+}
+
+/// One section's vertex positions, sorted and without repeats once
+/// [`settled`](Self::settle).
+#[derive(Default)]
+struct Positions {
+    keys: Vec<[u32; 3]>,
+}
+
+impl Positions {
+    /// Room a list starts with.
+    const FIRST: usize = 1024;
+
+    fn push(&mut self, key: [u32; 3]) {
+        if self.keys.len() == self.keys.capacity() {
+            self.settle();
+            // Grow only when dropping repeats left the list mostly full, so its
+            // room follows the distinct positions and not the repeats.
+            if self.keys.len() * 2 >= self.keys.capacity() {
+                self.keys
+                    .reserve_exact(self.keys.capacity().max(Self::FIRST));
+            }
+        }
+        self.keys.push(key);
+    }
+
+    fn settle(&mut self) {
+        self.keys.sort_unstable();
+        self.keys.dedup();
+    }
+}
+
+/// Whether two sorted lists without repeats hold at least `wanted` common keys.
+fn share(a: &[[u32; 3]], b: &[[u32; 3]], wanted: usize) -> bool {
+    let (mut i, mut j, mut found) = (0, 0, 0);
+    while found < wanted && i < a.len() && j < b.len() {
+        match a[i].cmp(&b[j]) {
+            std::cmp::Ordering::Less => i += 1,
+            std::cmp::Ordering::Greater => j += 1,
+            std::cmp::Ordering::Equal => {
+                found += 1;
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    found >= wanted
 }
 
 /// Where the camera and the craft are, and what that makes visible.

@@ -219,6 +219,11 @@ disc and never opened. Confidence 80. Not decoded, and there is no reason to.
 
 ## How the renderer uses it
 
+**The chunk file is an HD circuit's only partition.** Its `.vex` still declares `section` nodes, but
+keeps no geometry of its own (`oag_vex::vex::geometry_is_external` on the `.vex` beside each of the
+28 `.pvs` files, `every_circuit_keeps_its_geometry_outside_the_vex`), so a race places no draw in a
+section and `oag_mesh::pvs::SwapConflicts` never runs on HD.
+
 `oag_mesh::mesh::rcs` records each draw call's chunk index in
 `DrawCall::chunk`, which is the join key. Per frame,
 `oag_mesh::pvs::ChunkSet::around` unions the cells within `CHUNK_PAD` (24

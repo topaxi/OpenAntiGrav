@@ -337,7 +337,7 @@ fn swap_fixture() -> (TrackPvs, SwapConflicts) {
         model.draws[draw].range = start..end;
     }
     let (sections, _) = DrawSections::place(&model, &governing, &pvs);
-    let swaps = SwapConflicts::find(&pvs, &sections, &model);
+    let swaps = SwapConflicts::find(&pvs, sections.single_section_positions(&model));
     (pvs, swaps)
 }
 
@@ -359,6 +359,23 @@ fn only_coincident_exclusive_pairs_are_swaps() {
         0,
         "unknown draws everything"
     );
+}
+
+/// A position counts once however often it is fed, past the room a section's list starts
+/// with: sections 2 and 3 are never named together, so three positions repeated thousands
+/// of times are no swap and four are one.
+#[test]
+fn repeated_positions_count_once_toward_a_swap() {
+    let pvs = pvs_with_masks(&[(2, 0b0100), (3, 0b1000)]);
+    let fed = |distinct: u32| {
+        let one = move |section: u8| {
+            (0..6000u32).map(move |i| (section, [(i % distinct) as f32, 0.0, 0.0]))
+        };
+        SwapConflicts::find(&pvs, one(2).chain(one(3))).pair_count()
+    };
+    assert_eq!(fed(3), 0);
+    assert_eq!(fed(4), 1);
+    assert_eq!(fed(5000), 1);
 }
 
 /// The straddle: craft already across the boundary (sees the detail),
