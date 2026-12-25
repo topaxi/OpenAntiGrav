@@ -443,8 +443,8 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   the footer capsules, the stepping arrows and the title logo draw the pack's picture at the disc's
   rects (Pulse EU: `pulse_assets.mip` 4096x1024 for the disc's 512x128, `pulse_logo.mip` the same,
   `hex_bg.mip` 128x64 for 32x16; the whole sheet 4096x2372 with the 2020 folder). Pure's sheet draws it too, with its faces
-  held off ("Pure's menu pictures" below). The loading screen builds a sheet of its own, not replaced (Pulse's draws no
-  sheet picture). Off, the main, race, display and `Show Logo` captures are byte-identical to
+  held off ("Pure's menu pictures" below). The loading screen builds a sheet of its own: Pure's race load asks the
+  pack for its three pictures (`Sheet::build_replaced`); Pulse's draws no sheet picture. Off, the main, race, display and `Show Logo` captures are byte-identical to
   the build before; on, the header bar, footer capsules, arrows and logo are crisper at the same
   size (1440x816, no white block).
 - **`.fnt` faces the HUD draws with** (`oag_texture::replacer::font`, `oag_ui::font::Atlas::from_replaced_font`, in
@@ -555,7 +555,7 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   | class graphs: backdrop, caption, lines, masks (`class_selection`) | yes | yes |
   | league emblems (`league_selection`; Alpha, Beta, Classic, Ascension are on the disc) | yes | yes |
   | ship stills of Team Selection (`previews/ships`) | yes | with the player-skin ship select, whose still drawing calls `extended_replaced_with`; not before |
-  | `loading/` | no: this build's Pure loading screen draws only the word LOADING | |
+  | race load (`main_menu/loading`): frame art, `fx300`, the five languages' word | yes | yes, the race load's own sheet |
   | music, skin previews, checkbox, medals, attract mode | no screen here draws them | |
   | `intro/sce` logos, language selection | no disc texture matches their keys | |
 

@@ -179,3 +179,8 @@
 # 2026-10-14 (mp-collision-re): the MPTimeTrial constructor and the craft-pair dispatch. See mp-time-trial-collision.md.
 0x08815c34	function	MPTimeTrial_Construct	80	mp-time-trial-collision.md
 0x08824c68	function	Collision_DispatchPair	80	mp-time-trial-collision.md
+0x08881a7c	function	Loading_Show	85	loading-screen.md
+0x08881ce4	function	Loading_Finish	85	loading-screen.md
+0x08881dac	function	Loading_DrawBars	85	loading-screen.md
+0x088820bc	function	Loading_RampAlpha	85	loading-screen.md
+0x088820fc	function	Loading_RunThread	85	loading-screen.md
