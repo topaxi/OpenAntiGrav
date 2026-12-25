@@ -4,8 +4,8 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-# One person's craft on one disc circuit, in Time Trial: the player's part of
-# `oag_raceplay`'s tick, which cannot build for a console. `check/` compares the two.
+# What both console ports keep around `oag_raceplay`'s race: its load, menu, HUD, results and
+# sounds. `check/` compares it with the desktop's race.
 [dependencies]
 oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
