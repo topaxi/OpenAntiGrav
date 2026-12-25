@@ -924,9 +924,9 @@ impl RaceStage {
         {
             // A title with no countdown art says a resume's count in its own HUD
             // face (`oag_title::hud::ResumeCountdown::Text`), and a start with no
-            // gantry shows its word (`crate::start_countdown`), both inside the HUD's
+            // gantry shows its word (`oag_hud::start_countdown`), both inside the HUD's
             // own frame so they are not overwritten by it.
-            let start = crate::start_countdown::shown(
+            let start = oag_hud::start_countdown::shown(
                 hud.start_countdown(),
                 self.race.core.sim.world.tick,
                 self.race.clock_seconds(),

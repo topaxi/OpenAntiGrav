@@ -3,7 +3,7 @@
 //! countdown on the original").
 
 use oag_game::hud_countdown::{StartModels, Surface};
-use oag_game::start_countdown::{Ring, Shown, shown};
+use oag_hud::start_countdown::{Ring, Shown, shown};
 use oag_raceplay as race;
 use oag_title::hud::StartCountdown;
 
