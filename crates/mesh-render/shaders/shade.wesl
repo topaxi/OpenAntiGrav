@@ -976,7 +976,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
     let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
     let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
-    let base_uv = first_uv + select(vec2<f32>(0.0), vec2<f32>(row_tint.w * scene.time.x, 0.0), cloud_plate);
+    // **HD's traffic** (mode 60): every picture scrolls along `u` by the second lane.
+    let traffic = material_row(in.slots) != 0u && program_in(row_scale.z, 60u, 60u);
+    let drift = select(0.0, row_tint.w, cloud_plate) + select(0.0, row_scale.w, traffic);
+    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -1325,6 +1328,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         picture = vec4<f32>(encode(decode(first.rgb) * (decode(smoke.rgb) + row_tint.rgb)), picture.a);
         coverage = vec4<f32>(1.0);
     }
+    if traffic {
+        picture = vec4<f32>(encode(decode(picture.rgb) * row_scale.x), picture.a);
+    }
     if twin_entry != 0u && program_in(row_scale.z, 7u, 7u) {
         let holo = row_tint;
         let advert = material_sample(MATERIAL_LIGHTMAP, vec2<f32>(in.texcoord.x + holo.x * scene.time.x, in.texcoord.y));
@@ -1583,6 +1589,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     }
     if bubble_alpha >= 0.0 {
         emissive_add = vec3<f32>(bubble_add);
+    }
+    if traffic {
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, base_uv).rgb) * row_tint.rgb;
     }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
@@ -1884,6 +1893,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var albedo_linear = decode(texel.rgb);
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
+        // **The traffic's specular** takes its map's colour and the material's exponent.
+        if traffic {
+            specular_mask = 1.0;
+            specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, base_uv).rgb);
+            specular_exponent = row_tint.w;
+        }
         // **The cloud plate's specular** is coloured by the material's own colour times its
         // picture, with no gloss mask.
         if cloud_plate {

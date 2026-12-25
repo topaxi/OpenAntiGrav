@@ -1,14 +1,17 @@
-//! HD's two lower surfaces that are made of two pictures and seen through the glass floors
+//! HD's lower surfaces made of more than one picture and seen through the glass floors
 //! (`docs/formats/rcsmaterial.md`, "What shows through the glass floors").
 //!
 //! ```text
 //! clouds            colour = C(uv1 + (t rate, 0)) (light + spec k)    alpha = M(uv2).r
 //! wes_grassvariant  colour = G(uv) (S(uv scale) + tint) light
+//! animating_traffic colour = A(uv1 + (t rate, 0)) k light + spec P + E e    alpha = A.a
 //! ```
 //!
 //! `C` the cloud picture, `M` its mask, decoded, on the chunk's second coordinate set, `k` the
 //! material's specular colour times `C`; `G` the grass, `S` the smoke map. The cloud plate keeps
-//! the bindings [`super::skin`] gave it; the grass takes `G` as its albedo and `S` third.
+//! the bindings [`super::skin`] gave it; the grass takes `G` as its albedo and `S` third. The
+//! traffic's `A` stays the albedo, its headlights `E` go third and its specular map `P` fourth,
+//! all three at the scrolled coordinate; `spec` takes the material's own exponent.
 
 use std::sync::Arc;
 
@@ -23,6 +26,7 @@ use super::{Report, Textures};
 
 const CLOUDS: &str = "clouds";
 const GRASS: &str = "wes_grassvariant";
+const TRAFFIC: &str = "animating_traffic";
 /// Unit 0 of both: the clouds' mask, the grass.
 const FIRST: u32 = 0x515e_298e;
 /// The cloud picture, unit 1.
@@ -37,10 +41,26 @@ const CLOUD_SPECULAR: u32 = 0x05fe_c07d;
 const GRASS_TINT: u32 = 0xc53c_27ce;
 /// The smoke map's coordinate scale.
 const SMOKE_SCALE: u32 = 0xe3cd_dfe2;
+/// The traffic's picture, unit 0, and its specular map and headlights, units 1 and 2.
+const CARS: u32 = 0xfd66_9142;
+const CAR_SPECULAR: u32 = 0x576c_4bf3;
+const CAR_LIGHTS: u32 = 0x3bdc_0403;
+/// What the headlights are multiplied by, the specular exponent (the cloud's specular colour
+/// hash) and the picture's intensity. The scroll rate is [`CLOUD_RATE`].
+const CAR_LIGHT_COLOUR: u32 = 0x7611_a2d8;
+const CAR_INTENSITY: u32 = 0x1ead_5c60;
 /// `~crc32("time")`.
 const TIME: u32 = 0x906b_67ba;
 
-/// Writes each admitted slot's entry, and returns the grass's smoke maps (the third binding).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Clouds,
+    Grass,
+    Traffic,
+}
+
+/// Writes each admitted slot's entry, and returns the third and fourth bindings: the grass's
+/// smoke map, or the traffic's headlights and specular map.
 pub(super) fn layered_ground(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
@@ -49,28 +69,36 @@ pub(super) fn layered_ground(
     (packed, skins): (&mut [u32], &mut TextureSlots),
     table: &mut Vec<Material>,
     report: &mut Report,
-) -> TextureSlots {
-    let mut bound: TextureSlots = vec![None; model.materials.len()];
+) -> (TextureSlots, TextureSlots) {
+    let mut third: TextureSlots = vec![None; model.materials.len()];
+    let mut fourth: TextureSlots = vec![None; model.materials.len()];
     for (slot, material) in model.materials.iter().enumerate() {
-        let grass = match super::emissive::family(material) {
-            CLOUDS => false,
-            GRASS => true,
+        let kind = match super::emissive::family(material) {
+            CLOUDS => Kind::Clouds,
+            GRASS => Kind::Grass,
+            TRAFFIC => Kind::Traffic,
             _ => continue,
         };
         let surface = variants
             .get(slot)
             .copied()
             .flatten()
-            .and_then(|variant| read(material, variant, grass, textures));
-        let taps = if grass {
-            picture_of(material, textures, FIRST).zip(picture_of(material, textures, SMOKE))
-        } else {
-            None
+            .and_then(|variant| read(material, variant, kind, textures));
+        // Albedo, third and fourth, where the surface takes its own.
+        let mut picture = |hash| picture_of(material, textures, hash).map(Arc::new);
+        let taps = match kind {
+            Kind::Clouds => Some(None),
+            Kind::Grass => picture(FIRST)
+                .zip(picture(SMOKE))
+                .map(|(grass, smoke)| Some((grass, smoke, None))),
+            Kind::Traffic => picture(CARS)
+                .zip(picture(CAR_LIGHTS))
+                .zip(picture(CAR_SPECULAR))
+                .map(|((cars, lights), gloss)| Some((cars, lights, Some(gloss)))),
         };
         let word = packed.get_mut(slot).filter(|w| {
             (slots::material_index(**w) == 0 || **w & slots::ADD_SECOND != 0)
                 && thirds.get(slot).is_none_or(Option::is_none)
-                && (!grass || taps.is_some())
         });
         let index = surface.filter(|_| word.is_some()).and_then(|surface| {
             let entry = Material::of(surface);
@@ -81,14 +109,15 @@ pub(super) fn layered_ground(
                 })
             })
         });
-        let (Some(word), Some(index)) = (word, index) else {
+        let (Some(word), Some(index), Some(taps)) = (word, index, taps) else {
             super::census::claim(slot, "layered_ground", super::census::Outcome::NotDrawn);
             report.layered_ground_unread += 1;
             continue;
         };
-        if let Some((albedo, smoke)) = taps {
-            skins[slot] = Some(Arc::new(albedo));
-            bound[slot] = Some(Arc::new(smoke));
+        if let Some((albedo, second, last)) = taps {
+            skins[slot] = Some(albedo);
+            third[slot] = Some(second);
+            fourth[slot] = last;
             *word &= slots::ROLE_MASK & !(slots::ALBEDO_FROM_SECOND | slots::ALPHA_FROM_SECOND);
         }
         *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
@@ -96,7 +125,7 @@ pub(super) fn layered_ground(
         super::census::claim(slot, "layered_ground", super::census::Outcome::Drawn);
         report.layered_ground_bound += 1;
     }
-    bound
+    (third, fourth)
 }
 
 /// The surface a slot's lit program and parameters state, `None` where they are not the shape
@@ -104,7 +133,7 @@ pub(super) fn layered_ground(
 fn read(
     material: &rcsmodel::Material,
     variant: rcsmaterial::Variant,
-    grass: bool,
+    kind: Kind,
     textures: Textures<'_>,
 ) -> Option<Surface> {
     let blob = textures(&format!("/{}", material.name))?;
@@ -118,7 +147,21 @@ fn read(
             .map(|p| p.value)
     };
     let declares = |parameters: &[u32]| parameters.iter().all(|h| fragment.parameters.contains(h));
-    if grass {
+    if kind == Kind::Traffic {
+        ([CARS, CAR_SPECULAR, CAR_LIGHTS]
+            .iter()
+            .all(|h| samplers.contains(h))
+            // The scroll's rate and clock are the vertex block's.
+            && declares(&[CAR_LIGHT_COLOUR, CLOUD_SPECULAR, CAR_INTENSITY]))
+        .then_some(())?;
+        let lights = value(CAR_LIGHT_COLOUR)?;
+        Some(Surface::Traffic {
+            lights: [lights[0], lights[1], lights[2]],
+            exponent: value(CLOUD_SPECULAR)?[0],
+            intensity: value(CAR_INTENSITY)?[0],
+            rate: value(CLOUD_RATE)?[0],
+        })
+    } else if kind == Kind::Grass {
         (samplers.contains(&FIRST)
             && samplers.contains(&SMOKE)
             && declares(&[GRASS_TINT, SMOKE_SCALE]))
