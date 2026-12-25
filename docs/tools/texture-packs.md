@@ -1,8 +1,13 @@
 # Texture packs
 
-**Status: fetch and deploy work; the engine does not draw a pack yet.** Two fan
-texture packs for PPSSPP replace Wipeout Pulse's and Pure's textures with larger
-ones. This page is how to get them, where they live, and how they travel to a
+**Status: the engine draws a pack that is turned on on the MODS page.** Fan
+texture packs for PPSSPP and PCSX2 replace Wipeout Pulse's and Pure's textures with larger
+ones. A player adds a pack's `.zip` with the launcher's ADD GAME, DLC OR MOD
+([launcher.md](../ui/launcher.md), "Texture packs"). reTokyo's Pure pack (user interface only)
+changes nothing a player can see: on 2026-12-25 seven Pure menu screens were pixel identical with
+it on and off, and a race frame differed in 291 of 921,600 pixels, because Pure's front-end faces
+and sheet stay the disc's ([ppsspp-texture-pack.md](../formats/ppsspp-texture-pack.md#wired)).
+This page is how to get the packs, where they live, and how they travel to a
 device. What a pack is and how its keys are computed:
 [ppsspp-texture-pack.md](../formats/ppsspp-texture-pack.md).
 

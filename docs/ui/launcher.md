@@ -97,7 +97,7 @@ name, because a `.zip` can be a Pulse DLC pack, a mod, a texture pack or a zippe
 | --- | --- | --- | --- |
 | Game | the launcher's own `examine` (a disc image, a `.vpk`, an Omega `.pkg` with its update) | `<data dir>/oag/images` | the chooser's scan |
 | DLC pack (Pulse, Pure) | `oag_source::dlc::probe`: a zip whose members are WAD archives; `pi.wad` marks Pure | the DLC folder | `oag_source::dlc::packs_from_defaults`, on the next title open |
-| Mod, texture pack | `oag_mod::Mod::open`: an `oag-mod.toml`, or a pack's `textures.ini` | the mods folder | `oag_mod::search`; its fallback entries are mounted at once (`register_mods`) |
+| Mod, texture pack | `oag_mod::Mod::open` (an `oag-mod.toml`, or a pack's `textures.ini`), else each entry of `oag_mod::candidates` (a download of several packs) | the mods folder | `oag_mod::search`; its fallback entries are mounted at once (`register_mods`) |
 
 The order is mod, then DLC, then game, so a `.zip` is judged on its contents. Several files may be
 added together when they are one kind (and, for DLC, for one game). A file that is none of them is
@@ -115,6 +115,22 @@ games folder's `.oag-adding/` first and renamed into place (`oag_install::add_in
 folder is never inside a folder a scan reads, and the DLC, mod and asset scans skip a dot-named
 folder as well. A mod **folder** is not added (the file window returns files, and the copy is one file
 at a time): zip it first, and the screen says the file is not usable.
+
+### Texture packs
+
+A download that holds several packs ([mods.md](../tools/mods.md), "Pack collections") is one file:
+it is recognised through `oag_mod::candidates`, the reading `oag_mod::search` does, added whole
+with nothing extracted, and the question and the report name every pack in it. A collection with no
+pack this build reads is refused like any other file.
+
+A pack called `textures.zip` is named by the folder it lies in, and only one per folder is listed,
+so after it is placed it is given a folder of its own under the mods folder, named after the folder
+the player's file lay in (`launcher/add/packs.rs`). A picked document (a phone) has no folder, so
+its pack is called `textures`, then `textures (2)`.
+
+Run on 2026-12-25, headless, through ADD GAME: the two reTokyo repositories zipped as a code host
+serves them (one top folder), NR74W's whole download (4.2 GB, moved, about a second to add),
+its `textures.zip` alone and its PCSX2 zip alone. Each was listed under MODS for its own platform.
 
 ### HD's update
 
@@ -278,7 +294,8 @@ while the art is being read.
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
 | the first screen, the question, the copy's screens, back and pointer; the chooser's button by pointer, keys and pad | `crates/game/src/launcher/add/tests.rs` |
-| each kind recognised and each refusal, with made-up files | `crates/game/src/launcher/add/recognise/tests.rs` |
+| each kind recognised and each refusal, with made-up files; a download of several packs | `crates/game/src/launcher/add/recognise/tests.rs` |
+| two `textures.zip` are two packs under the names asked about | `crates/game/src/app/launcher_stage/adding/tests.rs` |
 | a DLC pack and a mod added end to end and listed by the engine's own scan; a cancel leaves nothing | `crates/game/src/app/launcher_stage/adding.rs` (tests) |
 | a real Pulse DLC zip, a real mod and a real second game added from the populated chooser | `crates/game/tests/launcher_add_ground_truth.rs` |
 | a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |

@@ -185,7 +185,8 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   uncompressed in the outer one is read through a window over the outer file, so the 4 GB
   download is not extracted (`<zip>!/<path inside>` is the mod's label and what the load reopens;
   a nested zip that was compressed is read into memory). Leave the zip in `data/texture-packs/`
-  as downloaded, or extract it there; both are found.
+  as downloaded, or extract it there; both are found. The launcher's ADD GAME, DLC OR MOD takes the
+  same download as it is ([launcher.md](../ui/launcher.md), "Texture packs").
 - **Generated manifest.** `just fetch-texture-packs` runs `oag-mod init-pack` on each checkout,
   which writes the manifest `oag_mod::texture_pack::recognise` would have made (same id, name,
   version `0.0.0`, no licence, `default-enabled = false`, its `format`) from the same
