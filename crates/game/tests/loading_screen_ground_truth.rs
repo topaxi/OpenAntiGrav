@@ -619,6 +619,22 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     assert!(trial.contains(&"Turbo") && !trial.contains(&"Rocket"));
     assert!(!trial.contains(&"Weapon Pads"), "{name}: {trial:?}");
 
+    // Photo Mode and the help line are refused in a network race; only the PSP ships either.
+    let lan = race(false, GameKind::Lan, "Venom");
+    assert_eq!(racebox.contains(&"Photo Mode"), help, "{name}");
+    assert!(!shown(&lan).contains(&"Photo Mode"), "{name}");
+    let at = set
+        .tips
+        .iter()
+        .position(|tip| tip.help && tip.body.is_some());
+    if let Some(at) = at.filter(|_| help) {
+        let lines = |race: &TipRace| {
+            let (tip, _) = ShownTip::of(set, at, race, &face, &face).expect("the tip");
+            tip.draw_list(1.0).len()
+        };
+        assert!(lines(&single) > lines(&lan), "{name}: the help line");
+    }
+
     let mut screen = Screen::for_mode(&assets, face.line_height, 0, None, None);
     let sheet = screen.show_tip(&assets, &single, 10, &face, &face);
     assert!(sheet.is_some() && screen.tip_name().is_some());

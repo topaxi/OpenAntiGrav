@@ -423,6 +423,13 @@ two independent readings agreeing.
 
 `ShowHelp` is forced to 0 in modes 14, 15, 16 and 18.
 
+Modes 14 to 18 are the five `Multiplayer *` races
+([state-machine.md](state-machine.md), "The game-mode enum"), so the Photo Mode
+and help-line rules are network-race rules, and the reimplementation keys both
+on the venue (it leaves the help line off a Multiplayer Time Trial too, where
+the original keeps it). PS2 split screen may run these modes; no PS2 tip
+differs, since its list has no `Photo Mode` and it draws no help line.
+
 The frame is the picture full screen, the wave, then four text runs in this
 order (`Loading_DrawText`, confidence **90**):
 
