@@ -14,7 +14,7 @@ Both layers exist: [asset-layers.md](../../docs/architecture/asset-layers.md), A
 ## Open
 
 - **Replacing one picture by its disc name (maintainer's decision).** Drafted, nothing built:
-  [ADR-0134](../../docs/architecture/adr/0134-a-texture-file-names-pictures-as-the-disc-does.md)
+  [ADR-0135](../../docs/architecture/adr/0135-a-texture-file-names-pictures-as-the-disc-does.md)
   (Proposed) has the file form, the census and what each title needs. Its `#` number spelling is
   the one a hash-addressed override (below) would use.
 - **Records and ghosts of a modded race (maintainer's call).** Replay and ghost headers list the

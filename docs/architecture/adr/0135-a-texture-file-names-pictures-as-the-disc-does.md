@@ -1,4 +1,4 @@
-# ADR-0134: A texture file of our own names pictures as the disc does
+# ADR-0135: A texture file of our own names pictures as the disc does
 
 ## Status
 
@@ -22,7 +22,7 @@ version = "1.0.0"
 [wipeout-pulse]
 "data/fe/images/pulse_logo" = "art/logo.png"
 "data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/left.png"
-"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # proven on PSP only
+"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # PSP only so far
 "#F47C198E" = "art/big-picture.png"
 
 [wipeout-pure]
@@ -37,7 +37,8 @@ version = "1.0.0"
    ending is left off. So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
    on the others. Omega's `texturesps4` folder counts as `textures`.
 3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures. The
-   model is a path or, when it has no known name, its `#` number.
+   model is a path or, when it has no known name, its `#` number. **PSP and Pure only** until it is
+   proven on PS2.
 4. **`#` and eight digits** is for a picture with no known name. It is the number the disc stores
    instead of the name. It works on one platform, because the file ending is part of it.
 5. **A skin block** (the alternative and Eliminator ship paint) is `name:1` to `name:4`.
@@ -54,9 +55,15 @@ carries, or hashes it with each picture ending and compares that with the disc's
 ## How it sits with what exists
 
 - `textures.ini` and PCSX2 folders are read as before.
-- All of them go into one pack stack (`oag_texture::replacer::Stack`). A named entry is asked
-  **before** an emulator pack, because its author chose that picture on purpose. Between named
-  mods, the mod order decides.
+- **Two mods that change one picture: the higher one wins.** This holds for every mod, whatever
+  kind of file it has ([mod order](../../tools/mods.md#mod-order)). They share one pack stack
+  (`oag_texture::replacer::Stack`), asked in mod order.
+- **Inside one mod** that has both this file and `textures.ini` (or a PCSX2 folder), this file wins.
+- **Where a new mod stands** before the player sets an order: in search order. Mod folders come
+  before the texture pack folders, so it is above packs kept there. A pack added into a mods folder
+  (ADD GAME, DLC OR MOD does that) stands by its file name, above or below. A mod that has both
+  files counts as a pack and takes its date from its name. A modder can tell a player: "On the
+  MODS page, use ORDER to move me above the texture pack."
 - The `overrides/` folder ([asset-layers.md](../asset-layers.md), ADR-0061) swaps a **whole disc
   file** for another of the same format. This file swaps **one picture** for a PNG, also one
   inside a model. Both use the same path rule. A picture entry applies after an override.
@@ -68,10 +75,14 @@ carries, or hashes it with each picture ending and compares that with the disc's
 size and the line to copy for every picture on your own disc, with no emulator. `--check <mod>`
 lists lines that match nothing on that disc. The output holds game art. It stays on your machine.
 
-On PSP, PS2 and Pure the disc stores numbers, not names. The tool reads names from the disc's own
-files and from a list of names we ship. The rest show as `#` numbers with their picture.
+On PSP, PS2 and Pure the disc stores numbers, not names. The tool ships no list of names taken
+from discs. It reads names from your disc's own files, tries your disc's folders with your disc's
+file names, and knows the names our source code already spells. The rest show as `#` numbers with
+their picture. A right name you got elsewhere works too.
 
 ## What can use it, and what it costs
+
+Place counts are about, from a search, not a read.
 
 | Titles | What is needed | Size |
 | --- | --- | --- |
@@ -94,22 +105,21 @@ Counted on 2026-12-25 from every picture **shipped** (not every picture seen): a
 and DLC held, HD's update, 2048's patch and DLC, Omega's patch. PSP, PS2 and Pure count different
 pictures by their pixels. The other three count file names.
 
-| Title | Pictures | With a name | Name alone picks one picture | Same names elsewhere |
+| Title | Pictures | The tool shows a name | Name alone picks one picture | Same names elsewhere |
 | --- | ---: | ---: | ---: | --- |
-| Pulse PSP | 2,672 | 95 % (90 % without guessing) | 93 % | EU and USA: all, same pixels |
-| Pulse PS2 | 3,792 | 77 % (69 % without guessing) | 76 % | has 2,617 of PSP's 2,732 names |
+| Pulse PSP | 2,672 | 95 % | 93 % | EU and USA: all, same pixels |
+| Pulse PS2 | 3,792 | 69 % | 68 % | has 2,617 of PSP's 2,732 names |
 | Pure | 3,423 | 87 % | 87 % | EU and USA: all, same pixels |
 | HD/Fury | 7,156 | 100 % | 100 % | 4,293 of PSN HD's 4,325 names are on the disc |
 | 2048 (EU) | 12,572 | 100 % | 100 % | USA's 11,348 are all in EU |
 | Omega (EU) | 13,969 | 100 % | 100 %, but 2 names | one release held |
 
-- "Guessing" joins known folders with known file names and checks the number. About ten of its
-  finds may be chance.
+- "The tool shows a name" is what the listing tool above can find from that one disc.
+  The last column counts names known from any disc.
 - Every picture without a name has a `#` number that means only that picture. EU and USA agree on
   every number both discs have.
-- `name@model` tells apart every ambiguous picture on PSP and Pure. 5 of the Pure ones need the
-  model's `#` number. On PS2 31 pictures have only ambiguous names; `name@model` for them is not
-  proven yet.
+- `name@model` tells apart every ambiguous picture on PSP and Pure (some need the model's `#`
+  number). On PS2 31 pictures have only ambiguous names.
 - Omega has 2 names (in Modesto Heights) with one picture in `textures` and another in
   `texturesps4`. A line that writes `texturesps4` finds only that one. The other cannot be picked
   alone yet.
@@ -119,7 +129,7 @@ pictures by their pixels. The other three count file names.
   checked, differs** for ships: HD has `data/ships/...`, 2048 and Omega
   `data/art/published/hdships/...`. All three share 806 names, mostly menu and effect pictures and
   adverts.
-- Pulse and Pure share only 69 names, and 43 of those have the same pixels.
+- Pulse and Pure share only 69 known names, and 43 of those have the same pixels.
 - Not counted: font atlases and pictures stored inside other files on HD, 2048 and Omega, and 102
   pictures inside PS2 `.vex` files (the engine reads PS2 model textures from separate sets).
 

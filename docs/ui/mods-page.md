@@ -2,7 +2,7 @@
 
 MODS is this project's own screen: no original has one. It is reached from OPTIONS (the row
 `oag-extras` adds) on every title. The decision is
-[ADR-0098](../architecture/adr/0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md); what a
+[ADR-0098](../architecture/adr/0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md), the order of its rows [ADR-0134](../architecture/adr/0134-the-mods-list-is-in-load-order.md); what a
 switch does to the game is [mods](../tools/mods.md#the-mods-page).
 
 ## The list
@@ -35,18 +35,19 @@ Pulse's PS2 and Pure's PSP ([back-and-help.md](back-and-help.md), "The resolver"
 
 ## The order
 
-The mods that are on are listed first, each group in the order the search found them (the
-built-in first). **The order is decided when the list is entered** from outside it: a toggle,
-from the list or from the detail page, moves nothing until the list is left and entered again.
-BACK from a detail page returns to the same row of the same list.
+The built-in first, then the mods in [load order](../tools/mods.md#mod-order), the winning one on
+top, then the candidates that did not open. A toggle moves no row. BACK from a detail page returns
+to the same row of the same list.
 
-A switch rebuilds the menus (see [mods](../tools/mods.md#the-mods-page)). The rebuild carries
-over the list's order, the cursor's mod, the scroll window and whether a pointer put the cursor
-there, so nothing moves under the pointer or the cursor.
+A switch or a move rebuilds the menus (see [mods](../tools/mods.md#the-mods-page)). The rebuild
+carries over the cursor's mod, the scroll window and whether a pointer put the cursor there; the
+MOD row is set before the trail is restored, so the rows it offers (SETTINGS, ORDER) keep the
+cursor (`oag_game::mods::restore`).
 
 ## The detail page
 
-The page ADR-0078 gave every mod: a MOD row that steps through the mods, ENABLED, SETTINGS
+The page ADR-0078 gave every mod: a MOD row that steps through the mods, ENABLED, ORDER (its place in the load order;
+a step moves the mod, wrapping at either end), SETTINGS
 (only while the mod is on and its `menu.toml` names a settings page) and the detail lines (id,
 version, authors, licence, what it adds, channels and problems). Stepping the MOD row moves the
 list's cursor with it, so BACK lands on the mod the page showed.
@@ -77,3 +78,10 @@ page's switch by `set mods.enabled=off`.
 - `drive_ground_truth::the_mods_page_turns_a_mod_off_and_on_and_what_it_adds_goes_and_comes_back_live`
   (disc-backed): Square on the list, the order, the cursor through the detail page and the saved
   `[mods] disabled`.
+
+The ORDER row's hint (`OAG_MODS_ORDER_HINT`) is its row subtitle. A page with detail lines under
+its rows draws the subtitle under the last of them (`Menu::set_lines_below`): one line, shrunk to
+fit the lines' columns. Pulse draws it while ORDER is selected, in its measured help line's size and
+colour; the other titles, which author no help line, draw it at all times; the others three quarters of a row's, and HD and Omega put it in a box of
+their row art. The placement under the lines is chosen, not measured. 2048's front end has no tile
+that reaches the MODS page.

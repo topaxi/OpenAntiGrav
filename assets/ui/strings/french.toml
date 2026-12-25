@@ -686,6 +686,9 @@ OAG_MENU_CAMPAIGN_PICKER = { text = "CAMPAGNES", human = false }
 OAG_TIP_SHIP_SKIN_BODY = { text = "Créez vos propres habillages avec le Pulse Ship Skin Editor de thp (thp.io/2021/shipedit), ou peignez vous-même un PNG, et emportez-les dans le jeu !", human = false }
 OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
 OAG_TIP_MODS_BODY = { text = "Profitez encore plus du jeu avec les mods créés par la communauté. Trouvez-les sur openantigrav.pages.dev/mods !", human = false }
+OAG_MODS_ORDER = { text = "ORDRE", human = false }
+OAG_MODS_ORDER_HINT = { text = "Si deux mods changent la même chose, le plus haut l'emporte", human = false }
+OAG_MODS_ORDER_OF = { text = "%s SUR %s", human = false }
 
 [untranslated]
 ids = [

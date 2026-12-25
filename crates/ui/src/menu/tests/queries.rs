@@ -60,6 +60,7 @@ fn every_fixed_name_still_parses_to_its_own_source() {
         "weapons",
         "mods",
         "mod_switch",
+        "mod_order",
         "music_pool",
     ] {
         let source = ValueSource::parse(name).unwrap_or_else(|| panic!("{name} parses"));

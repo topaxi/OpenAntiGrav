@@ -566,9 +566,8 @@ pub use page::{Page, RowMeta};
 
 mod expand;
 pub use expand::RowItem;
-mod items;
-pub use items::ItemOrders;
 mod definition;
+mod items;
 pub use definition::{
     Added, BadSupport, Definition, Error, For, ModMenu, PAUSE_PAGE, PHOTO_ROW, Pause,
     SCREEN_PAGE_PREFIX, Support, pause_row_id, row_key,
@@ -656,8 +655,6 @@ pub struct Menu {
     reset_label: String,
     /// See [`Self::set_item_toggle_label`].
     item_toggle_label: String,
-    /// The list pages' items in the order they were built in. See `items.rs`.
-    item_base: ItemOrders,
     /// Where that prompt was drawn. See [`Self::set_reset_rect`].
     reset_rect: Option<[f32; 4]>,
     /// The title's stand-in codepoint for the reset button. See [`Self::set_reset_glyph`].
@@ -676,6 +673,8 @@ pub struct Menu {
     roles: crate::roles::Roles,
     /// The pause screen's music list. See [`Self::set_music_list`].
     music: Option<music_list::MusicList>,
+    /// See [`Menu::set_lines_below`].
+    lines_below: usize,
 }
 
 /// How many rows a page shows before the caller says otherwise.
@@ -720,6 +719,7 @@ impl Menu {
             scroll,
             pointed,
             visible: DEFAULT_VISIBLE_ROWS,
+            lines_below: 0,
             // A column until a title says otherwise, which is what both PSP
             // discs measurably say.
             strip_layout: false,
@@ -731,7 +731,6 @@ impl Menu {
             defaults: Vec::new(),
             reset_label: String::new(),
             item_toggle_label: String::new(),
-            item_base: Vec::new(),
             reset_rect: None,
             reset_glyph: None,
             square_actions: Vec::new(),
@@ -741,7 +740,6 @@ impl Menu {
             roles: crate::roles::Roles::default(),
             music: None,
         };
-        menu.item_base = menu.item_orders();
         // A row that is on a page only while the host offers it starts off the page.
         menu.offer(Action::PhotoMode, false);
         menu.offer(Action::OpenModSettings, false);
@@ -1055,6 +1053,16 @@ impl Menu {
     #[must_use]
     pub fn visible_rows(&self) -> usize {
         self.visible
+    }
+
+    /// How many detail lines the caller draws under this page's rows: the selected row's
+    /// help line then goes under them.
+    pub fn set_lines_below(&mut self, lines: usize) {
+        self.lines_below = lines;
+    }
+
+    pub(super) fn lines_below(&self) -> usize {
+        self.lines_below
     }
 
     /// Whether this title's navigation pages are drawn as a horizontal strip.

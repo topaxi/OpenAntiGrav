@@ -55,7 +55,7 @@ pub(super) fn draw(
         (Some(blocks), Some(list), Some(art)) => {
             draw_list_rows(menu, skin, bindings, measure, frame, (blocks, list, art))
         }
-        _ => draw_text_rows(menu, skin, bindings, frame),
+        _ => draw_text_rows(menu, skin, bindings, measure, frame),
     }
 }
 
@@ -251,6 +251,27 @@ fn draw_list_rows(
         }
     }
 
+    // The help line under the detail lines, in a box of its own so it reads on any
+    // backdrop.
+    if let Some(help) = help_under_lines(menu, skin, measure) {
+        if let Some(color) = frame.ink {
+            super::block::draw(
+                &super::block::Block {
+                    x: skin.menu_x() - HELP_BOX_INSET * sx,
+                    y: help.y,
+                    width: skin.value_right() - skin.menu_x() + 2.0 * HELP_BOX_INSET * sx,
+                    height: skin.row_pitch() * 0.8,
+                    color,
+                    landing: false,
+                },
+                &art,
+                (sx, sy),
+                &mut out,
+            );
+        }
+        out.push(help.text(skin.menu_x(), skin.row_pitch() * 0.15));
+    }
+
     if let Some(message) = noted {
         out.push(Draw::Text {
             x: list.x - 18.0 * sx,
@@ -267,12 +288,77 @@ fn draw_list_rows(
     out
 }
 
+/// The help line of a page with detail lines under its rows, placed and sized.
+struct Help<'a> {
+    y: f32,
+    scale: f32,
+    color: [f32; 4],
+    text: &'a str,
+}
+
+impl Help<'_> {
+    fn text(&self, x: f32, drop: f32) -> Draw {
+        Draw::in_role(
+            Some(crate::language::roles::DEFAULT),
+            x,
+            self.y + drop,
+            self.scale,
+            self.color,
+            Align::Left,
+            self.text.to_string(),
+        )
+    }
+}
+
+/// The help line under the detail lines (`Menu::set_lines_below`), one line shrunk to fit
+/// between the lines' columns (`docs/ui/mods-page.md`, "The order"). A title with a
+/// measured help line shows the selected row's; the others have nowhere else to say it,
+/// so they show the page's first at all times. `None` on a page with no detail lines.
+fn help_under_lines<'a>(
+    menu: &'a Menu,
+    skin: &Skin,
+    measure: &dyn Fn(&str) -> f32,
+) -> Option<Help<'a>> {
+    let lines = menu.lines_below();
+    let (first, visible) = (menu.scroll(), menu.visible_rows());
+    if lines == 0 {
+        return None;
+    }
+    let shown = menu.page().entries.len().saturating_sub(first).min(visible);
+    let measured = skin.help_text();
+    let text = if measured.is_some() {
+        let selected = menu.selected();
+        (first..first + visible)
+            .contains(&selected)
+            .then(|| menu.page().subtitles.get(selected))??
+            .as_deref()?
+    } else {
+        menu.page().subtitles.iter().flatten().next()?
+    };
+    let drop = if measured.is_some() {
+        HELP_UNDER_MEASURED
+    } else {
+        HELP_UNDER_LINE
+    };
+    let subtitle = measured.unwrap_or_else(|| skin.help_under_lines());
+    // Short of the full width: `measure` reads the row face, and the help face is wider.
+    let room = (skin.value_right() - skin.menu_x()) * 0.9;
+    let wide = measure(text) * subtitle.scale;
+    Some(Help {
+        y: skin.first_row_y() + ((shown + lines - 1) as f32 + drop) * skin.row_pitch(),
+        scale: subtitle.scale * (room / wide).min(1.0),
+        color: subtitle.color,
+        text,
+    })
+}
+
 /// The rows as bare text, selected by brightening: both PSP titles'
 /// measured idiom, and every title's before 2026-09-14.
 fn draw_text_rows(
     menu: &Menu,
     skin: &Skin,
     bindings: &dyn Fn(Button) -> Vec<&'static str>,
+    measure: &dyn Fn(&str) -> f32,
     frame: &super::Frame,
 ) -> Vec<Draw> {
     let page = menu.page();
@@ -458,19 +544,29 @@ fn draw_text_rows(
         }
     }
 
-    // The selected row's own subtitle, only where a title's skin measured
-    // where one goes - `Skin::help_text` is `None` on every title but Pulse.
-    // Only drawn when the selected row is actually on screen: it always is
-    // in practice, since `Menu::scroll` keeps the selection inside the
-    // window, but this is the same defensive bound the rows above and the
-    // note below already apply to their own row.
+    // The selected row's own subtitle, where a title's skin measured where one
+    // goes - `Skin::help_text` is `None` on every title but Pulse. Only drawn
+    // when the selected row is actually on screen: it always is in practice,
+    // since `Menu::scroll` keeps the selection inside the window, but this is the
+    // same defensive bound the rows above and the note below already apply to
+    // their own row.
     //
     // A settings screen authors no help line and its rows are closer than the
     // offset, so there it goes under the rows, wrapped between the margins, and
     // gives way to a note (`docs/ui/menus-original.md`, "Where the help line
     // goes on a settings page").
+    //
+    // A page with detail lines under its rows (`Menu::set_lines_below`) draws it
+    // on every title, under the last of them ([`help_under_lines`]).
     let selected_row = menu.selected();
-    if let (Some(subtitle), Some(Some(text))) = (skin.help_text(), page.subtitles.get(selected_row))
+    if let Some(help) = help_under_lines(menu, skin, measure) {
+        out.push(help.text(margin_x, 0.0));
+        if let Some(glow) = skin.glow() {
+            out.push(Draw::GlowText { value: glow.help });
+        }
+    } else if menu.lines_below() == 0
+        && let (Some(subtitle), Some(Some(text))) =
+            (skin.help_text(), page.subtitles.get(selected_row))
         && (first..first + visible).contains(&selected_row)
         && !(settings.is_some() && noted.is_some())
     {
@@ -522,6 +618,18 @@ fn draw_text_rows(
 
     out
 }
+
+/// How far below the last detail line's top a help line under the lines starts, in row
+/// pitches. **Chosen, not measured.**
+const HELP_UNDER_LINE: f32 = 1.2;
+
+/// [`HELP_UNDER_LINE`] on a title whose own help line is measured (Pulse), where the
+/// ticker stands closer under the lines. **Chosen, not measured.**
+const HELP_UNDER_MEASURED: f32 = 0.85;
+
+/// How far a help line's box reaches past the lines' columns, in the title's own units.
+/// **Chosen, not measured.**
+const HELP_BOX_INSET: f32 = 12.0;
 
 /// Where [`draw`] lays the rows of the page on screen.
 pub(super) struct Column {

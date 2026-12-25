@@ -41,6 +41,7 @@ mod mods_effect_takeovers;
 mod mods_fallback;
 mod mods_list;
 mod mods_menu;
+mod mods_order;
 mod mods_page;
 mod mods_pages;
 mod mods_switch;
