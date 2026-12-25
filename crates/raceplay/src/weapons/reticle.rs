@@ -305,7 +305,7 @@ impl RaceView {
     fn sight_through_eye(
         &self,
         core: &SimRace,
-        eye: crate::stereo::Eye,
+        eye: oag_mesh::stereo::Eye,
         world: Vec3,
         screen: [f32; 2],
     ) -> Option<[f32; 2]> {

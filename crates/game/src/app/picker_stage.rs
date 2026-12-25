@@ -264,7 +264,7 @@ pub(crate) struct PickerStage {
     /// HD's fly-by clip for the selected circuit - see [`fly_by`].
     fly_by: Option<fly_by::FlyBy>,
     /// The stereo eye the craft is drawn for - see [`stereo`].
-    eye: Option<oag_raceplay::stereo::Eye>,
+    eye: Option<oag_mesh::stereo::Eye>,
 }
 
 impl PickerStage {

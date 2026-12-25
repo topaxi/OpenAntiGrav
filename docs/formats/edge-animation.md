@@ -271,9 +271,9 @@ node name behind every one of the four `AnimTrack::Rcs` slots:
 
 | Material | Node(s) | What it is | Reaches the screen? |
 | --- | --- | --- | --- |
-| 1 | `polySurface7Shape` | the chequered-flag state | **No** - `oag_render::gantry::clip_to_panel` parks it outside the mount's own panel, trigger unrecovered (`docs/rendering/start-gantry.md`) |
+| 1 | `polySurface7Shape` | the chequered-flag state | **No** - `oag_mesh::gantry::clip_to_panel` parks it outside the mount's own panel, trigger unrecovered (`docs/rendering/start-gantry.md`) |
 | 2 | `Go_HD_start_light_backgroundShape`, `pasted__Go_HD_start_light_321goShape` | the countdown backdrop **and** the digit glyph mesh (the one with the five UV cells) | **Yes** |
-| 3 | `polySurface151Shape`..`polySurface157Shape` (7 nodes) | slot 7's own `fx350` art, embedded in this file | **No** - `oag_render::gantry::strip_fx350_art` already strips exactly these seven node names |
+| 3 | `polySurface151Shape`..`polySurface157Shape` (7 nodes) | slot 7's own `fx350` art, embedded in this file | **No** - `oag_mesh::gantry::strip_fx350_art` already strips exactly these seven node names |
 | 4 | `pasted__Final_LapShape`, `pasted__Final_Lap_1Shape`..`_1_6Shape` (7 nodes) | the `FINAL LAP` state | **No** - parked outside the panel by `clip_to_panel`, same as material 1 |
 
 So the real mechanism is **one shared curve, on one material, walking across

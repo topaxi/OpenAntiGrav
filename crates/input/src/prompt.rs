@@ -19,39 +19,7 @@
 
 use std::collections::BTreeMap;
 
-/// The family a prompt's glyphs are drawn in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum PromptFamily {
-    /// Cross, circle, square, triangle: the originals' own.
-    Playstation,
-    /// A, B, X, Y.
-    Xbox,
-    /// A, B, X, Y, with A and B on the other side of the pad.
-    Nintendo,
-    /// The key actually bound.
-    Keyboard,
-}
-
-impl PromptFamily {
-    /// Every family, in the order the config names them.
-    pub const ALL: [Self; 4] = [
-        Self::Playstation,
-        Self::Xbox,
-        Self::Nintendo,
-        Self::Keyboard,
-    ];
-
-    /// The config token.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Playstation => "playstation",
-            Self::Xbox => "xbox",
-            Self::Nintendo => "nintendo",
-            Self::Keyboard => "keyboard",
-        }
-    }
-}
+use oag_title::prompts::PromptFamily;
 
 /// `[controls] prompt_style`: what a prompt draws, as the player set it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

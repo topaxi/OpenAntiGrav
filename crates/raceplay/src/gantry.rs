@@ -8,7 +8,7 @@
 //! stands - `TrackStartup.xml`'s slot 8 names the model and carries no
 //! transform, and neither does the billboard system that loads it.
 //!
-//! [`oag_render::gantry`] is the half that answers that, off the circuit's own
+//! [`oag_mesh::gantry`] is the half that answers that, off the circuit's own
 //! geometry. This is the half that draws it.
 //!
 //! # The clock starts 92 ticks in, so `GO` lands on the release
@@ -74,7 +74,7 @@ mod placed;
 pub use board::{
     BoardTracker, BoardWindow, HD_BETWEEN_LAPS_WINDOW, HD_CHEQUERED_WINDOW,
     HD_FINAL_LAP_AHEAD_WINDOW, HD_LAP_WINDOWS, LapWindows, PULSE_LAP_WINDOWS, PanelCull,
-    WindowEntry,
+    WindowEntry, panel_cull,
 };
 pub use clock::{
     Clock, GoEdge, HD_PRE_LAP_WINDOW, PULSE_PRE_LAP_WINDOW, ReleaseWindow, SEARCH_FRAMES, go_edge,

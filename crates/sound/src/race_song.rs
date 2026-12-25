@@ -78,6 +78,28 @@ impl Audio {
             .with_mixer(|mixer| mixer.set_master_trim(10.0_f32.powf(db / 20.0)));
     }
 
+    /// The mix `title` asks of a race: its effects and speech volume laws
+    /// ([`Audio::set_effects_volume_law`], [`Audio::set_speech_volume_law`],
+    /// [`Audio::set_speech_follows_effects`]) and its master trim ([`Audio::set_master_trim_db`]).
+    pub fn set_title_mix(&mut self, title: &oag_title::Title) {
+        self.set_effects_volume_law(title.effects_volume_law.value);
+        self.set_speech_volume_law(title.speech_volume_law.value);
+        self.set_speech_follows_effects(title.speech_follows_effects.value);
+        self.set_master_trim_db(title.master_trim_db.value);
+    }
+
+    /// The rear low-pass of the race about to start: the layout the title's original reads
+    /// (`oag_title::Title::rear_occlusion`) and whether the circuit's own `AudioConfig.xml`
+    /// turns the filter off ([`crate::sfx::TrackEmitters::low_pass_off`]).
+    pub fn arm_rear_low_pass(
+        &mut self,
+        title: &oag_title::Title,
+        emitters: &crate::sfx::TrackEmitters,
+    ) {
+        self.set_rear_occlusion_layout(title.rear_occlusion.map(|layout| layout.value));
+        self.set_circuit_low_pass_off(emitters.low_pass_off);
+    }
+
     /// The race left its countdown: starts the parked track, or lets one still being read start
     /// the moment it lands.
     pub(super) fn release_race_song(&mut self) {

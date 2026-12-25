@@ -85,7 +85,6 @@ struct LapTable {
 }
 
 impl LapTable {
-    #[cfg(feature = "view")]
     fn count_boost(&mut self, lap: u32) {
         self.pads[usize::from(lap > self.seen.0 && self.seen.0 > 0)] += 1;
     }
@@ -141,7 +140,6 @@ impl RunStats {
         self.top_speed_centi = self.top_speed_centi.max(centi);
     }
 
-    #[cfg(feature = "view")]
     /// One speedup pad entered on `lap` (1-based, `RaceState::lap`'s own meaning). A lap
     /// past the recorded few is dropped, as its split is.
     pub(super) fn count_boost(&mut self, lap: u32) {

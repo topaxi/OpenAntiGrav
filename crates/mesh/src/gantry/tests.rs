@@ -99,7 +99,7 @@ fn too_few_points_is_no_plane() {
 /// are - which is the case the real asset reduces to once its node table is
 /// sampled.
 fn two_draws(a: f32, b: f32) -> Model {
-    use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex};
+    use crate::mesh::{Bounds, DrawCall, GpuVertex};
 
     let vertex = |x: f32| GpuVertex {
         quake: 0.0,
@@ -113,7 +113,7 @@ fn two_draws(a: f32, b: f32) -> Model {
         xform: 0,
         sun_mask: 1.0,
         slots: 0,
-        specular_exponent: oag_mesh::mesh::DEFAULT_SPECULAR_EXPONENT,
+        specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
         glow: 0.0,
         texcoord2: [0.0, 0.0],
         tangent: 0,
@@ -213,7 +213,7 @@ fn a_full_archive_path_is_a_placeholder_by_its_own_file_name() {
 /// `strip_slot_placeholders` is checked against the same shape
 /// `clip_to_panel`'s own tests use.
 fn textured_draws(placeholder_label: &str) -> Model {
-    use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, ModelTexture, Texels};
+    use crate::mesh::{Bounds, DrawCall, GpuVertex, ModelTexture, Texels};
 
     let vertex = || GpuVertex {
         quake: 0.0,
@@ -227,7 +227,7 @@ fn textured_draws(placeholder_label: &str) -> Model {
         xform: 0,
         sun_mask: 1.0,
         slots: 0,
-        specular_exponent: oag_mesh::mesh::DEFAULT_SPECULAR_EXPONENT,
+        specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
         glow: 0.0,
         texcoord2: [0.0, 0.0],
         tangent: 0,
@@ -411,49 +411,4 @@ fn a_placeholder_label_names_its_slot_on_either_titles_spelling() {
     assert_eq!(slot_number("billboard9.tga"), None);
     assert_eq!(slot_number("321backplate.tga"), None);
     assert_eq!(slot_number("billboardwall.tga"), None);
-}
-
-/// The Zone grade is switched off for the served card's own vertices and for
-/// nothing else, through one glow-table entry carrying the exemption rate.
-#[test]
-fn a_served_card_quad_is_exempted_from_the_zone_grade_and_nothing_else_is() {
-    use oag_mesh::mesh::slots;
-    use oag_mesh_render::mesh_render::encode::{ZONE_EXEMPT_RATE, row};
-
-    let mut model = textured_draws("billboard8.tga");
-    assert_eq!(
-        exempt_served_placeholders_from_zone(&mut model, &[7]),
-        (0, 0),
-        "a slot with no card stays graded"
-    );
-    assert!(model.materials.is_empty());
-
-    assert_eq!(
-        exempt_served_placeholders_from_zone(&mut model, &[8]),
-        (3, 0)
-    );
-    assert_eq!(model.materials.len(), 1);
-    assert_eq!(row(&model.materials[0]).rate, ZONE_EXEMPT_RATE);
-    let index = |v: usize| slots::material_index(model.vertices[v].slots);
-    assert_eq!([index(0), index(1), index(2)], [1, 1, 1]);
-    assert_eq!(
-        [index(3), index(4), index(5)],
-        [0, 0, 0],
-        "the art is graded"
-    );
-}
-
-/// A vertex that already names a glow entry keeps it, and is counted rather than
-/// silently left graded.
-#[test]
-fn a_quad_vertex_with_its_own_glow_entry_is_reported_not_overwritten() {
-    use oag_mesh::mesh::slots;
-
-    let mut model = textured_draws("billboard8.tga");
-    model.vertices[1].slots = 5 << slots::MATERIAL_SHIFT;
-    assert_eq!(
-        exempt_served_placeholders_from_zone(&mut model, &[8]),
-        (2, 1)
-    );
-    assert_eq!(slots::material_index(model.vertices[1].slots), 5);
 }

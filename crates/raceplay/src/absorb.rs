@@ -146,22 +146,13 @@ impl RaceView {
     /// `FUN_000d9398` stores `craft+0x7a5c` after all of its branches. It only
     /// draws on a craft whose livery loaded a shell, so the stamp is harmless
     /// on every other title.
-    pub(super) fn play_absorb_feedback(
-        &mut self,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-        slot: usize,
-        pickup: bool,
-    ) {
+    pub(super) fn play_absorb_feedback(&mut self, slot: usize, pickup: bool) {
         if pickup && let Some(window) = self.absorb_overlay.get_mut(slot) {
             window.start();
         }
         if let Some(shell) = self.absorb_shell.get_mut(slot) {
             shell.stamp();
         }
-        cues.push(oag_gameplay::cue::CueEvent::new(
-            oag_gameplay::cue::Cue::Absorb,
-            slot,
-        ));
         let Some(burst) = self.absorb_burst else {
             return;
         };
@@ -173,30 +164,6 @@ impl RaceView {
                 delay,
                 playing: None,
             });
-        }
-    }
-
-    /// Every Zone Battle ABSORB made since the last call: the feedback above, which
-    /// `ZoneBattle_ApplyAbsorb` (`0x000d9cf8`) calls for the craft, and the raised shell. No hull
-    /// overlay: the call stamps no pickup. By the spend's own tick, because a person's is made
-    /// before the tick counts up and an AI craft's after it.
-    pub(super) fn play_zone_absorbs(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-    ) {
-        for slot in 0..oag_gameplay::MAX_SHIPS {
-            let absorb = oag_race::zone_battle::ai::Spend::Absorb;
-            let made = core.sim.zone_spends[slot][absorb as usize];
-            let seen = std::mem::replace(&mut self.zone_absorbs_seen[slot], made);
-            if made != seen
-                && core
-                    .zone_battle_spend_age(slot, absorb)
-                    .is_some_and(|age| age < 1.0)
-            {
-                self.shield[slot].activate();
-                self.play_absorb_feedback(cues, slot, false);
-            }
         }
     }
 

@@ -106,13 +106,16 @@ gantry-clock = ["dep:oag-mesh"]
 # The craft effects without what draws them (`src/craft_fx.rs`): the exhaust flame, flare and
 # ribbon, advanced by the race's own tick. `view`'s, and a port's.
 fx = ["dep:oag-fx", "dep:oag-mesh"]
+# What a race plays: the banks loaded and each tick's frame for them (`src/sound.rs`). No
+# output device.
+sound = ["fx", "dep:oag-audio", "dep:oag-sound"]
 view = [
+    "sound",
     "fx",
     "craft-shadow",
     "gantry-clock",
     "hud",
     "dep:bytemuck",
-    "dep:oag-audio",
     "dep:oag-fx-render",
     "dep:oag-gpu",
     "dep:oag-hud",
@@ -122,7 +125,9 @@ view = [
     "dep:oag-post",
     "dep:oag-present",
     "dep:oag-render",
-    "dep:oag-sound",
+    "oag-audio/device",
+    "oag-audio/binaural",
+    "oag-sound/device",
     "dep:oag-ui",
     "dep:oag-ui-screens",
     "dep:png",
@@ -151,7 +156,7 @@ workspace = true
 [dev-dependencies]
 # The written-out plans' test (`baked-plans`, which no desktop build turns on).
 oag-raceplay = { path = ".", default-features = false, features = ["baked-plans"] }
-oag-audio.workspace = true
+oag-audio = { workspace = true, features = ["device", "binaural"] }
 oag-omega.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }
 oag-testdata.workspace = true

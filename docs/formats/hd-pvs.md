@@ -7,7 +7,7 @@ unreachable by the retail loader, and deliberately left alone.
 
 Parser: [`oag_rcs::hd_pvs`](../../crates/rcs/src/hd_pvs.rs).
 Ground truth: `crates/rcs/tests/hd_pvs_ground_truth.rs`.
-Consumer: `oag_render::pvs::ChunkSet`, wired in
+Consumer: `oag_mesh::pvs::ChunkSet`, wired in
 `crates/raceplay/src/visibility.rs`. Toggle a run with `--pvs true|false`.
 
 **The engine's own loader and lookup were read afterwards** and are on
@@ -219,9 +219,14 @@ disc and never opened. Confidence 80. Not decoded, and there is no reason to.
 
 ## How the renderer uses it
 
+**The chunk file is an HD circuit's only partition.** Its `.vex` still declares `section` nodes, but
+keeps no geometry of its own (`oag_vex::vex::geometry_is_external` on the `.vex` beside each of the
+28 `.pvs` files, `every_circuit_keeps_its_geometry_outside_the_vex`), so a race places no draw in a
+section and `oag_mesh::pvs::SwapConflicts` never runs on HD.
+
 `oag_mesh::mesh::rcs` records each draw call's chunk index in
 `DrawCall::chunk`, which is the join key. Per frame,
-`oag_render::pvs::ChunkSet::around` unions the cells within `CHUNK_PAD` (24
+`oag_mesh::pvs::ChunkSet::around` unions the cells within `CHUNK_PAD` (24
 units, two median cell spacings) of the craft and of the camera, and the
 per-draw test is a byte load and a shift ahead of the frustum test - the same
 two-tier ordering ADR-0011 argues for on the PSP.
@@ -304,7 +309,7 @@ near/far test shows no spatial signal at all (29% near against 28% far). The
 loader refuses a file whose count disagrees with its model and draws every
 chunk, exactly as it does for a circuit with no `.pvs`.
 
-**What draws is as HD's does**: `oag_render::pvs::ChunkSet` unchanged, with
+**What draws is as HD's does**: `oag_mesh::pvs::ChunkSet` unchanged, with
 `psp2::build` giving every draw call its mesh object as `DrawCall::chunk`, and
 the file named after the `.rcsmodel` that was found (`track.final.rcsmodel`
 gives `track.final.pvs`; deriving it from the `.vex` asked for `track.pvs`, which

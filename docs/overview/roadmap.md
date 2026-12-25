@@ -957,7 +957,7 @@ change how this list should be read:
 - [x] **PVS culling** off the track's own `section` `0x3c9` payload. The
       payload is now [decoded](../formats/track.md) (`oag_vex::pvs`,
       validated against every track file on both discs) and drawn with:
-      `oag_render::pvs` intersects each draw call's bounding sphere with the
+      `oag_mesh::pvs` intersects each draw call's bounding sphere with the
       authored section boxes at load, and the race loop tests that mask against
       the sections visible from the craft's and the camera's own sections
       before the frustum test runs. **On by default**

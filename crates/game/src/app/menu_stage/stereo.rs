@@ -1,6 +1,6 @@
 //! What the menus put at depth in stereo 3D (`docs/rendering/stereo.md`, "The menu movie").
 
-use oag_raceplay::stereo::Side;
+use oag_mesh::stereo::Side;
 use oag_title::MovieShape;
 use oag_ui::frontend::Draw;
 

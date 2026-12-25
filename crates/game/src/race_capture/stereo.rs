@@ -5,9 +5,9 @@
 //! The capture loop takes the left eye as its first shot and the right eye as its second.
 
 use crate::stereo::{Eyes, RightEye, Stereo};
+use oag_mesh::stereo::{Eye, Side};
 use oag_post::anaglyph::Anaglyph;
 use oag_present::perf::SceneStats;
-use oag_raceplay::stereo::{Eye, Side};
 use oag_raceplay::{Gpu, Race, Scene, ViewSettings, WindowEffects};
 use std::cell::{Cell, RefCell};
 

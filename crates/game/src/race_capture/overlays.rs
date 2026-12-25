@@ -24,7 +24,7 @@ pub(super) fn draw_hud(
     shot: &Shot<'_>,
 ) {
     let (device, queue, format) = gpu;
-    let shown = crate::start_countdown::shown(
+    let shown = oag_hud::start_countdown::shown(
         overlay.start_countdown(),
         shot.race.core.sim.world.tick,
         shot.race.clock_seconds(),
@@ -79,7 +79,7 @@ fn draw_start_art(
     encoder: &mut wgpu::CommandEncoder,
     overlay: &crate::hud_overlay::Overlay,
     shot: &Shot<'_>,
-    shown: &crate::start_countdown::Shown,
+    shown: &oag_hud::start_countdown::Shown,
 ) -> bool {
     let Some(art) = overlay.start_countdown() else {
         return false;

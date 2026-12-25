@@ -54,12 +54,12 @@ impl Scene {
 
     /// Whether the view being drawn is a 3D frame's first eye, which works for both.
     pub(super) fn is_first_eye(&self) -> bool {
-        self.stereo_eye.get() == Some(crate::stereo::Side::Left)
+        self.stereo_eye.get() == Some(oag_mesh::stereo::Side::Left)
     }
 
     /// Whether the view being drawn is a 3D frame's second eye.
     pub(super) fn is_second_eye(&self) -> bool {
-        self.stereo_eye.get() == Some(crate::stereo::Side::Right)
+        self.stereo_eye.get() == Some(oag_mesh::stereo::Side::Right)
     }
 }
 

@@ -10,7 +10,7 @@
 //! **`#[ignore]`d and never run in CI**: it needs the Pulse PSP disc. Run with `just test-data`.
 
 use oag_core::math::Vec3;
-use oag_render::pvs::UNPLACED;
+use oag_mesh::pvs::UNPLACED;
 
 /// Where the pair `pulse-psp-race/talons-alongside` put the player: inside Talon's Junction's tunnel.
 const TUNNEL: Vec3 = Vec3::new(-118.38782, -49.23908, -702.0541);

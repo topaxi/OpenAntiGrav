@@ -319,7 +319,7 @@ impl Session {
                 self.controls.prompt_used(),
             );
         }
-        self.follow_prompt_words(family == Some(oag_input::prompt::PromptFamily::Keyboard));
+        self.follow_prompt_words(family == Some(oag_title::prompts::PromptFamily::Keyboard));
         let controls = &self.controls;
         let exchange = glyphs_exchanged(title, platform, &self.settings);
         let substitution = substitution(title.prompts, family, exchange, &|button| {

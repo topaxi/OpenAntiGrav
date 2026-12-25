@@ -636,12 +636,12 @@ In short:
 - ~~**Slot 8's own world transform - the gantry-placement blocker - is still not
   recovered.**~~ **Closed by the ninth pass, same day (2026-09-06), below - never struck
   through here (thread audit note, 2026-09-10).** See "the gantry is placed, drawn, and
-  playing the countdown": `crates/render/src/gantry.rs`,
+  playing the countdown": `crates/mesh/src/gantry.rs`,
   `crates/render/tests/gantry_mount_ground_truth.rs` and
   [`docs/rendering/start-gantry.md`](../../docs/rendering/start-gantry.md) confirm it
   landed on the mount the track itself authors, not off a live breakpoint on the
   child-list insert as this bullet's own next step still named. **2026-09-13: the
-  same mechanism now reaches HD/Fury too** - `oag_render::gantry::mount` matches
+  same mechanism now reaches HD/Fury too** - `oag_mesh::gantry::mount` matches
   HD's own full-path texture label shape, `race::gantry::load` builds the PS3
   model through its sibling `.rcsmodel`, and the digit board's 6.000 s teleport
   plays through this project's own pipeline, confirmed on Talon's Junction and
@@ -660,7 +660,7 @@ In short:
   8's shared model**, three of them (`polySurface155/156/157`) sitting 33
   units off the digit board's own display plane rather than beside it - so
   once placed they land over the open road as a stray ring/logo shape, a
-  byte-for-byte match to the report. `oag_render::gantry::strip_fx350_art`
+  byte-for-byte match to the report. `oag_mesh::gantry::strip_fx350_art`
   drops every draw bound to that texture; fixed and tested
   (`crates/raceplay/tests/start_gantry_hd_mount_ground_truth.rs`). **The "no
   numbers" half is not fixed** - still the confidence-40 question above - but
@@ -762,7 +762,7 @@ circuits; this one measured its *basis*, drew the model there and moved the
 count off the HUD. What landed is in
 [`docs/rendering/start-gantry.md`](../../docs/rendering/start-gantry.md) - "The
 basis, the scale and the whole disc" and "What it took to actually draw it" -
-and in `oag_render::gantry` / `oag_raceplay::gantry`.
+and in `oag_mesh::gantry` / `oag_raceplay::gantry`.
 
 The three things that were open and are now measured, all in
 `crates/render/tests/gantry_mount_ground_truth.rs` over the whole disc:

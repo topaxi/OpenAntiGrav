@@ -18,7 +18,7 @@
 //!   each ship constructor under `mode < 0x17`).
 //! - **The sound**: an arming flag, set at construction. Over the strip and
 //!   armed: start `~magstrip01` and disarm. Leaving: stop it and re-arm
-//!   ([`sound_edge`]).
+//!   (`Race::advance_magstrip`).
 //!
 //! - **2048 plays a `.pob` instead of the arc** ([`Wakes::pob`]): its events carry a
 //!   CRC-id mode (`>= 0x17`), the side of `GameMode_IsHdLineage` that builds no
@@ -40,43 +40,14 @@
 
 use super::*;
 use oag_fx::magstrip::{Craft, Placement, Wake};
-use oag_gameplay::cue::{Cue, CueEvent};
-
-/// What the sound does on a tick.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SoundEdge {
-    /// Start the cue.
-    Start,
-    /// Stop the cue.
-    Stop,
-}
-
-/// `FUN_01762e80`'s arming law, pure so a test can feed it a sequence.
-///
-/// `armed` starts `true`. Returns the edge to raise and the new `armed`:
-///
-/// - over the strip and armed: [`SoundEdge::Start`], disarmed;
-/// - not over it, having been: [`SoundEdge::Stop`], re-armed;
-/// - anything else: nothing, `armed` unchanged.
-#[must_use]
-pub(crate) fn sound_edge(armed: bool, was_over: bool, over: bool) -> (Option<SoundEdge>, bool) {
-    if over && armed {
-        (Some(SoundEdge::Start), false)
-    } else if !over && was_over {
-        (Some(SoundEdge::Stop), true)
-    } else {
-        (None, armed)
-    }
-}
 
 /// Every craft's wake and the state that drives it.
 #[derive(Debug, Clone)]
 pub(super) struct Wakes {
     anchors: [Option<Mat4>; MAX_SHIPS],
     wakes: Vec<Wake>,
-    previous_blend: [f32; MAX_SHIPS],
+    /// [`crate::sound_edges`]'s predicate for this tick.
     over: [bool; MAX_SHIPS],
-    armed: [bool; MAX_SHIPS],
     /// Whether the arc wake is simulated and drawn: false on a `.pob` title.
     arcs: bool,
     /// The `.pob` instance each craft has riding it, on a `.pob` title.
@@ -93,9 +64,7 @@ impl Wakes {
             wakes: (0..MAX_SHIPS)
                 .map(|slot| Wake::new(SEED ^ slot as u64))
                 .collect(),
-            previous_blend: [0.0; MAX_SHIPS],
             over: [false; MAX_SHIPS],
-            armed: [true; MAX_SHIPS],
             arcs: true,
             pob: None,
         }
@@ -235,30 +204,14 @@ impl RaceView {
     /// One tick of every craft's wake, after the simulation. Called from
     /// [`Race::tick`] beside [`crate::RaceView::advance_mag_floor_fx`], and for the same
     /// reason not from `tick_cosmetics`: a frozen world freezes its wake.
-    pub(crate) fn advance_magstrip_wake(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-    ) {
+    pub(crate) fn advance_magstrip_wake(&mut self, core: &SimRace, over_now: &[bool; MAX_SHIPS]) {
         let Some(mut wakes) = self.magstrip_wake.take() else {
             return;
         };
         let dt = core.sim.dt;
         for slot in 0..usize::from(core.sim.world.ship_count).min(MAX_SHIPS) {
-            let blend = core.sim.world.ships[slot].physics.mag_lock_blend;
-            let was_over = wakes.over[slot];
-            let over = crate::cues::contact_this_tick(wakes.previous_blend[slot], blend);
-            wakes.previous_blend[slot] = blend;
+            let over = over_now[slot];
             wakes.over[slot] = over;
-            let (edge, armed) = sound_edge(wakes.armed[slot], was_over, over);
-            wakes.armed[slot] = armed;
-            match edge {
-                Some(SoundEdge::Start) => cues.push(CueEvent::new(Cue::Magstrip, slot)),
-                Some(SoundEdge::Stop) => {
-                    cues.push(CueEvent::new(Cue::MagstripStop, slot));
-                }
-                None => {}
-            }
             let Some(anchor) = wakes.anchors[slot] else {
                 continue;
             };

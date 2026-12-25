@@ -174,7 +174,7 @@ impl Scene {
             if let Some(wo) = &self.wo {
                 wo.retire_seat(seat);
             }
-            for eye in [None, Some(crate::stereo::Side::Right)] {
+            for eye in [None, Some(oag_mesh::stereo::Side::Right)] {
                 self.histories[motion::split_history(seat, eye)].forget();
             }
         }

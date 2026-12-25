@@ -1360,8 +1360,11 @@ that stalls; not measured there.
 
 **Dropped.**
 
-- `SwapConflicts::find` (`oag_render::pvs`) on a sorted `Vec` instead of a `BTreeMap`:
-  9.519 G to 9.589 G (+0.7 %), reverted.
+- `SwapConflicts::find` (`oag_mesh::pvs`) on one sorted `Vec` of every indexed position instead
+  of a `BTreeMap`: 9.519 G to 9.589 G (+0.7 %), reverted. The pass there now keeps one sorted list
+  per section, fed each vertex once per draw (2026-12-25): it holds 1.8 MB at most (2.1 MB for the
+  map) on the Pulse and Pure circuits and takes about a quarter less time than the map did
+  (`pvs_placement_ground_truth`).
 - Deduplicating foliage recipes on the constants their entry points read rather than on
   every constant: the same 6 or 7 pairs and the same 116 to 135 ms, reverted.
 - The soundtrack threads are the first open of every other disc on the search path (its

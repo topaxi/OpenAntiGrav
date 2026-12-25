@@ -70,7 +70,7 @@ fn bound_to<'a>(model: &'a Model, file: &'a str) -> impl Iterator<Item = u32> + 
 }
 
 fn gantry_key(draw: &DrawCall) -> u32 {
-    oag_render::gantry::panel::key(draw)
+    oag_mesh::gantry::panel::key(draw)
 }
 
 /// How many of `keys` are drawn at `seconds`.

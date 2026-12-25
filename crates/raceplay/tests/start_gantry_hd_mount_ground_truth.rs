@@ -1,4 +1,4 @@
-//! Wipeout HD's start gantry: the mount `oag_render::gantry::mount` measures
+//! Wipeout HD's start gantry: the mount `oag_mesh::gantry::mount` measures
 //! on Talon's Junction, and that `race::load` actually stands a gantry on it.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this
@@ -15,7 +15,7 @@
 //!
 //! `crates/hd/tests/start_gantry_hd_ground_truth.rs` reads `321go_startfinish`'s
 //! own bytes directly - the asset's own claims, independent of this project's
-//! model builder. This file is the other half: that `oag_render::gantry::mount`
+//! model builder. This file is the other half: that `oag_mesh::gantry::mount`
 //! actually finds HD's `billboard8.gtf`-bound chunk on a real track model built
 //! through this project's own `oag_mesh::mesh::rcs` pipeline, and that
 //! `race::load` places a gantry there rather than reporting an absence -
@@ -29,7 +29,7 @@
 //! 3D structure (a boost-gate frame), not a thin placeholder quad. The width
 //! and height still fit a plane well enough to mount a board on (46.3 x 9.8,
 //! within the same order Pulse's own 45.13-45.50 x 8.61-12.96 panels take),
-//! so [`oag_render::gantry::mount`]'s principal-axis fit is not asserted wrong -
+//! so [`oag_mesh::gantry::mount`]'s principal-axis fit is not asserted wrong -
 //! only asserted honestly, at the number this circuit actually gives it.
 //!
 //! Confirmed on Talon's Junction alone - `just check-test-budget`'s ratchet is
@@ -79,7 +79,7 @@ fn talons_junction_authors_a_billboard8_mount_and_it_is_not_flat() {
     let Some(image) = image() else { return };
     let model = track_model(&image);
 
-    let mount = oag_render::gantry::mount(&model).expect("Talon's Junction authors a mount");
+    let mount = oag_mesh::gantry::mount(&model).expect("Talon's Junction authors a mount");
     println!(
         "mount: centre {:?} width {:.2} height {:.2} thickness {:.3} vertices {}",
         mount.centre, mount.width, mount.height, mount.thickness, mount.vertices
@@ -199,7 +199,7 @@ fn race_load_places_a_gantry_on_talons_junction() {
     // Slot 7's own art, borrowed into slot 8's shared model - the ring/logo
     // cluster (`polySurface155/156/157`, local z ~33) that reads as a stray
     // "Wipeout symbol" floating over the open road once placed, matching a
-    // player's own report. `oag_render::gantry::strip_fx350_art` drops every
+    // player's own report. `oag_mesh::gantry::strip_fx350_art` drops every
     // draw bound to `fx350_nomip.gtf`, not just that trio, since the texture
     // is the disc's own discriminator - see that function's doc comment.
     assert!(

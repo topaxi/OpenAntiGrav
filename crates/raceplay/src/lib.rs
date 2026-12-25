@@ -138,6 +138,10 @@ use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
 #[cfg(feature = "view")]
+use oag_mesh::pvs::{
+    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
+};
+#[cfg(feature = "view")]
 use oag_mesh_render::mesh_render;
 #[cfg(feature = "view")]
 use oag_mesh_render::mesh_render::Anisotropy;
@@ -154,10 +158,6 @@ use oag_render::camera::chase::Chase;
 use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
-#[cfg(feature = "view")]
-use oag_render::pvs::{
-    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
-};
 #[cfg(feature = "view")]
 use oag_render::track as track_render;
 use oag_tables::handling;
@@ -333,6 +333,9 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+#[cfg(feature = "sound")]
+pub mod sound;
+mod sound_edges;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
@@ -408,7 +411,6 @@ mod split_gap;
 mod stage;
 mod stages;
 mod start;
-pub mod stereo;
 #[cfg(feature = "view")]
 mod taken_effects;
 mod takeoff_line;
@@ -974,6 +976,11 @@ pub struct Race {
     /// half's state: it is the caller's statement that this tick is a replay
     /// whose picture and sound already happened. Read through [`Race::draws`].
     quiet: bool,
+    /// The previous tick's side of each cue edge ([`sound_edges`]).
+    edges: sound_edges::CueEdges,
+    /// Which of the cues only some titles have this race raises ([`Race::hear`]).
+    #[cfg(not(feature = "view"))]
+    heard: sound_edges::Heard,
     /// The weapon events a replay raised and a drawn tick presented, matched by
     /// [`Race::settle_presentation`]. Neither half's state: no hash reads it.
     #[cfg(feature = "view")]

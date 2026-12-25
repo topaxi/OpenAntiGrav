@@ -1,5 +1,7 @@
 use super::*;
+use crate::sound_edges::{SoundEdge, sound_edge};
 use crate::tests::race_with_a_grid;
+use oag_gameplay::cue::Cue;
 use oag_physics::maglock::ramp;
 
 const SLOT: usize = 1;
@@ -22,8 +24,7 @@ fn run(race: &mut Race, probes: &[bool]) -> Vec<(usize, usize)> {
     for &hit in probes {
         blend = ramp(blend, hit);
         race.core.sim.world.ships[SLOT].physics.mag_lock_blend = blend;
-        race.core
-            .lending_cues(|core, cues| race.view.advance_magstrip_wake(core, cues));
+        race.advance_magstrip();
         let cues = race.core.sim.drain_cues();
         let count = |cue| {
             cues.iter()

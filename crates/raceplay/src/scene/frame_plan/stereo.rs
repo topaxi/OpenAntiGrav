@@ -13,8 +13,8 @@
 //! depth, and lays the eyes into the output ([`Pass::EyeOutput`]).
 
 use super::*;
-use crate::stereo::Eye;
 use oag_display::stereo::Layout;
+use oag_mesh::stereo::Eye;
 
 /// The plan of a stereo frame of one whole picture: `facts` as the mono camera sees it, and
 /// the two eyes made from it.

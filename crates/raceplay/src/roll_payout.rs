@@ -39,20 +39,15 @@ impl RaceSim {
 
 #[cfg(feature = "view")]
 impl Stage<'_> {
-    /// Lights the flare and raises `TURBO` for each craft whose roll payout was
+    /// Lights the flare for each craft whose roll payout was
     /// armed this tick.
     pub(super) fn fire_roll_payouts(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         before: &[f32; oag_gameplay::MAX_SHIPS],
     ) {
         for slot in core.sim.roll_payouts_since(before) {
             self.boost_plume(slot);
-            cues.push(oag_gameplay::cue::CueEvent::new(
-                oag_gameplay::cue::Cue::Turbo,
-                slot,
-            ));
         }
     }
 }

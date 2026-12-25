@@ -240,7 +240,7 @@ pub struct CaptureOptions {
     ///
     /// Here, and honoured, so that `--screenshot` with `[graphics] pvs_culling`
     /// on and off produces two images to compare. **That comparison is the only
-    /// way to show the association rule in `oag_render::pvs` places geometry in
+    /// way to show the association rule in `oag_mesh::pvs` places geometry in
     /// the right sections rather than merely in some section**, and it is the
     /// bar that setting has to clear before it can default on - the same one
     /// frustum culling passed. Frustum culling stays off in a capture either

@@ -264,6 +264,8 @@ pub struct Shot {
     /// The particles and what feeds them at the shot's tick: the ticks a blur replays emit and age
     /// them, so without this a shot leaves the next one (and the race) other sparks than it found.
     effects: Option<super::effects_memory::EffectsMemory>,
+    /// The cue edges at the shot's tick, which the replayed ticks step on.
+    edges: Option<crate::sound_edges::CueEdges>,
 }
 
 /// The state the HUD keeps between ticks, as the race on screen has it: every slot's bars,
@@ -303,6 +305,7 @@ impl Shot {
             .blur
             .is_some()
             .then(|| super::effects_memory::remember(&race.view));
+        let edges = plan.blur.is_some().then(|| race.edges.clone());
         if let Some(Mover { rewind, keeper }) = mover
             && plan.blur.is_some()
         {
@@ -323,6 +326,7 @@ impl Shot {
             next: 0,
             hud,
             effects,
+            edges,
         }
     }
 
@@ -385,6 +389,9 @@ impl Shot {
         }
         if let Some(effects) = self.effects {
             effects.put_back(&mut race.view);
+        }
+        if let Some(edges) = self.edges {
+            race.edges = edges;
         }
         race.photo_set_shift(None);
         race.photo_repose();

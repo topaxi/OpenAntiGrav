@@ -208,7 +208,7 @@ fn advert_quad_chunks(model: &oag_mesh::mesh::Model) -> BTreeSet<u32> {
         .filter(|d| {
             d.texture
                 .and_then(|slot| model.textures.get(slot)?.as_ref())
-                .is_some_and(|t| oag_render::gantry::is_slot_placeholder(&t.label))
+                .is_some_and(|t| oag_mesh::gantry::is_slot_placeholder(&t.label))
         })
         .filter_map(|d| d.chunk)
         .collect()

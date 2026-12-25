@@ -3496,6 +3496,7 @@ dependencies = [
  "oag-gameplay",
  "oag-mod",
  "oag-tables",
+ "oag-title",
  "winit",
 ]
 
@@ -3576,6 +3577,7 @@ dependencies = [
  "oag-testdata",
  "oag-texture",
  "oag-thread",
+ "oag-title",
  "oag-vex",
  "serde",
  "serde_json",

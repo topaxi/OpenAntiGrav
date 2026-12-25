@@ -5,7 +5,8 @@
 //! **`#[ignore]`d and never run in CI.** It needs the discs in `data/images/`.
 
 use oag_display::display::Fov;
-use oag_raceplay::{self as race, stereo};
+use oag_mesh::stereo;
+use oag_raceplay as race;
 use oag_title::{Looks, StereoLaw};
 
 /// Where the two eyes agree (`m00 * A / B` ahead of the camera) as a share of the distance to

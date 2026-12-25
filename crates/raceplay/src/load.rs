@@ -2,8 +2,8 @@
 //! of what came back.
 
 use super::*;
-#[cfg(feature = "view")]
-mod audio;
+#[cfg(feature = "sound")]
+pub(crate) mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
 #[cfg(feature = "view")]

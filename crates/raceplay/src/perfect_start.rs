@@ -52,15 +52,10 @@ impl Stage<'_> {
     pub(super) fn fire_perfect_starts(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         before: &[Grade; oag_gameplay::MAX_SHIPS],
     ) {
         for slot in core.sim.perfect_starts_since(before) {
             self.boost_plume(slot);
-            cues.push(oag_gameplay::cue::CueEvent::new(
-                oag_gameplay::cue::Cue::Turbo,
-                slot,
-            ));
         }
     }
 }

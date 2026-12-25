@@ -2,7 +2,7 @@
 //! keeps its own of both and each steps once a frame; the right eye's start as copies of the
 //! left's, so two equal eyes are equal from the first stereo frame.
 
-use oag_raceplay::stereo::Side;
+use oag_mesh::stereo::Side;
 
 use super::{FuryBackdrop, Targets};
 use crate::render::Renderer;
