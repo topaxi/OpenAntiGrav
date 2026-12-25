@@ -104,11 +104,17 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     let empty = oag_testdata::scratch::dir("launcher-add-omega-games");
     assert!(matches!(
-        oag_game::launcher::verdict(&[base.clone(), patch.clone()], empty.path(), &[], &words),
+        oag_game::launcher::verdict(
+            &[base.clone(), patch.clone()],
+            empty.path(),
+            &[],
+            &words,
+            &Default::default()
+        ),
         oag_game::launcher::Verdict::Game { .. }
     ));
     let oag_game::launcher::Verdict::Refused(lines) =
-        oag_game::launcher::verdict(&[patch], empty.path(), &[], &words)
+        oag_game::launcher::verdict(&[patch], empty.path(), &[], &words, &Default::default())
     else {
         panic!("an update alone is not a game")
     };
@@ -187,7 +193,7 @@ fn a_real_pulse_dlc_zip_lands_in_the_dlc_folder_and_the_engines_scan_lists_it() 
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     assert!(
         matches!(
-            oag_game::launcher::verdict(std::slice::from_ref(&pack), Path::new("games"), &[], &words),
+            oag_game::launcher::verdict(std::slice::from_ref(&pack), Path::new("games"), &[], &words, &Default::default()),
             oag_game::launcher::Verdict::Dlc { game, .. } if game == oag_pulse::TITLE.name
         ),
         "recognised by content, whatever the name"
@@ -282,7 +288,7 @@ fn a_2048_game_is_a_game_and_its_dlc_and_patch_are_kept_beside_it_without_a_row_
     let games = root.join("games");
     std::fs::create_dir_all(&games).unwrap();
     let judge = |files: &[PathBuf], installed: &[String]| {
-        oag_game::launcher::verdict(files, &games, installed, &words)
+        oag_game::launcher::verdict(files, &games, installed, &words, &Default::default())
     };
     assert!(
         matches!(

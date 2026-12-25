@@ -68,6 +68,28 @@ pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Add
     })
 }
 
+/// Moves an added picture, or zip, and the info file beside it into the folder `team`, giving a
+/// taken name a number: where it now lies, and the info. `None` when it could not be moved.
+#[must_use]
+pub fn into_team(picture: &Path, team: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
+    if let Err(why) = std::fs::create_dir_all(team) {
+        log::warn!("{}: {why}", team.display());
+        return None;
+    }
+    let stem = picture.file_stem()?.to_str()?;
+    let extension = picture.extension()?.to_str()?;
+    let beside = info_file(picture);
+    let to = std::iter::once(team.join(picture.file_name()?))
+        .chain((2..).map(|n| team.join(format!("{stem} ({n}).{extension}"))))
+        .find(|to| !to.exists() && !info_file(to).exists())?;
+    let moved = rename(picture.to_path_buf(), &to);
+    if moved != to {
+        return None;
+    }
+    let info = (beside != *picture && beside.is_file()).then(|| rename(beside, &info_file(&to)));
+    Some((moved, info))
+}
+
 /// Makes each added picture of `placed` and its info file share a name, and that name one a skin
 /// can have: the copy renames a taken name file by file. A file that cannot be renamed stays.
 #[must_use]
@@ -83,7 +105,9 @@ pub fn settle(placed: Vec<PathBuf>) -> Vec<PathBuf> {
         if is(&path, "png") {
             let info = infos
                 .iter()
-                .position(|info| unnumbered(info) == unnumbered(&path))
+                .position(|info| {
+                    info.parent() == path.parent() && unnumbered(info) == unnumbered(&path)
+                })
                 .map(|at| infos.remove(at));
             path = shortened(path);
             if let Some(info) = info {

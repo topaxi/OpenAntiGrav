@@ -110,7 +110,9 @@ zips are ignored.
 ## Adding one from the game
 
 ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
-team's folder, with its info file, and a `.zip` of skins whole into the title's folder
+team's folder, with its info file, and a `.zip` of skins whole into the title's folder. One that names
+no team is asked about, "Which team is this skin for?", and goes into the folder of the team
+picked
 ([launcher](../ui/launcher.md), "Adding a game").
 
 ## Modes

@@ -73,7 +73,13 @@ fn words() -> Words {
 
 fn check(files: &[PathBuf], installed: &[&str]) -> Verdict {
     let installed: Vec<String> = installed.iter().map(ToString::to_string).collect();
-    verdict(files, Path::new("games"), &installed, &words())
+    verdict(
+        files,
+        Path::new("games"),
+        &installed,
+        &words(),
+        &Default::default(),
+    )
 }
 
 fn dir(name: &str) -> oag_testdata::scratch::TempDir {
@@ -291,7 +297,7 @@ fn a_patch_is_added_beside_a_game_and_refused_alone() {
     let (patch, base) = (dir.join("patch.vpk"), dir.join("game.vpk"));
     vita_package(&patch, "PCSF00007", "gp");
     vita_package(&base, "PCSF00007", "gd");
-    let judge = |files: &[PathBuf]| verdict(files, &games, &[], &words());
+    let judge = |files: &[PathBuf]| verdict(files, &games, &[], &words(), &Default::default());
     assert!(matches!(
         judge(std::slice::from_ref(&patch)),
         Verdict::Refused(_)

@@ -161,7 +161,14 @@ impl Case {
     fn ask_and_add(&self, mode: Mode) -> (u64, Vec<String>, Added) {
         let words = oag_ui_screens::shell::launcher::package::Words::default();
         let files = vec![self.image.clone()];
-        let checked = check(&files, &self.folders, &[], &words, &HashMap::new());
+        let checked = check(
+            &files,
+            &self.folders,
+            &[],
+            &words,
+            &HashMap::new(),
+            Choices::new(),
+        );
         let Checked::Ask {
             game, plan, notes, ..
         } = checked
@@ -175,6 +182,8 @@ impl Case {
             words: &words,
             documents: &documents,
             confirm: &never_asked,
+            choose: &never_chosen,
+            teams: &Choices::new(),
         };
         let added = copy(&files, mode, &Progress::default(), &game, &adding);
         (plan.total, notes, added)
@@ -288,7 +297,14 @@ fn an_omega_base_package_brings_the_patch_beside_it() {
     let folders = folders(&root);
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     let files = vec![game];
-    let checked = check(&files, &folders, &[], &words, &HashMap::new());
+    let checked = check(
+        &files,
+        &folders,
+        &[],
+        &words,
+        &HashMap::new(),
+        Choices::new(),
+    );
     let Checked::Ask {
         game, plan, notes, ..
     } = checked
@@ -305,6 +321,8 @@ fn an_omega_base_package_brings_the_patch_beside_it() {
         words: &words,
         documents: &documents,
         confirm: &never_asked,
+        choose: &never_chosen,
+        teams: &Choices::new(),
     };
     let added = copy(&files, Mode::Move, &Progress::default(), &game, &adding);
     let whole = matches!(

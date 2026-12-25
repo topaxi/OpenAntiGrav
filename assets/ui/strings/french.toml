@@ -528,7 +528,7 @@ OAG_ADD_KIND_SKIN = { text = "C'est un skin pour {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "C'est un pack de skins.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} a été ajouté. Retrouvez-le dans le choix du vaisseau.", human = false }
 OAG_ADD_DONE_SKINS = { text = "{count} skins ont été ajoutés. Retrouvez-les dans le choix du vaisseau.", human = false }
-OAG_ADD_SKIN_NO_TEAM = { text = "Ce skin ne nomme aucune équipe. Placez-le dans un dossier d'équipe dans {folder}", human = false }
+OAG_ADD_SKIN_WHICH_TEAM = { text = "Pour quelle équipe est ce skin ?", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }
