@@ -240,6 +240,8 @@ fn a_rebuild_after_a_move_keeps_the_cursor_on_the_order_row() {
     }
     let trail = old.trail();
     let mut rebuilt = model(&listing);
+    // As the session builds it: the MOD row on the built-in, which has no ORDER row.
+    mods::resupply_switch(&mut rebuilt, &listing, &strings);
     assert!(mods::restore(
         &mut rebuilt,
         &trail,
