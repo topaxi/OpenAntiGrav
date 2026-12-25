@@ -205,6 +205,9 @@ Departures, each recorded in the module:
   further along its launch (`breadcrumbs::stagger`, 2026-12-13), so this project's
   fixed tick does not replay the same miss forever. Pose and speed are unchanged; the
   first reset from a crumb is exact ([ai.md](../../../gameplay/ai.md#a-put-back-does-not-replay-a-miss-2026-12-13)).
+- An AI craft's third reset in a row at one place puts it down past the place instead of on the crumb
+  ([ai.md](../../../gameplay/ai.md#the-third-fall-at-one-place-2026-12-25), 2026-12-25). A craft a
+  person flies always takes the crumb.
 
 Ported 2026-11-03: the player's shield charge (`Race::reset` pays
 `min(5, shield - 1)` through the shared damage gate, so a weapons-off race halves

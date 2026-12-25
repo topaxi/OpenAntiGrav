@@ -387,8 +387,9 @@ short: `modesto_heights`'s reversed grid has one slot with no collision surface
 within the probe's reach, 21.42 units from the driveable line - inside the
 track's own half-width, so a probe missing the surface at one specific spot
 rather than a slot off the track, and not chased further. The regression test
-records it as a named, bounded exception rather than silently passing or
-silently widening its own tolerance.
+recorded it as a named, bounded exception. **Closed since**: the circuit's node
+heading was stale, and with it corrected the exception list is empty
+(`crates/game/tests/spawn_heading_ground_truth.rs`).
 
 **Confidence 70** on the mechanism (the curve-following geometry is measured
 against the sweep above, which is this project's own collision mesh, not the
@@ -952,9 +953,11 @@ on [race-progress.md](race-progress.md).
   (it also moves every other seeded draw), not an RE question.
 - **The entry breakpoint on `RaceSession_DrawAiRoster` never fired** although
   the function ran. See the end of "Live: seven launches".
-- **`modesto_heights`'s reversed grid, one slot short.** See "Reversed grids"
-  above - inside the track's own bounds, not chased further.
-- **The stall rescue does not catch a craft bouncing in place.** Found while
+- ~~**`modesto_heights`'s reversed grid, one slot short.**~~ Closed: the node's heading was stale and the
+  field was laid out the wrong way along the track. With the heading corrected every slot of every HD
+  grid has road under it (`crates/game/tests/spawn_heading_ground_truth.rs`, no exceptions left).
+- ~~**The stall rescue does not catch a craft bouncing in place.**~~ Closed 2026-12-25
+  (`docs/gameplay/ai.md`, "A craft pinned in one place"). Found while
   fixing the reversed grids, above, and not this page's subsystem - tracked
   against `crates/raceplay/tests/stall_rescue_ground_truth.rs`, not here.
   **Re-confirmed open 2026-09-02**: `oag_physics::hover::sweep` closed the

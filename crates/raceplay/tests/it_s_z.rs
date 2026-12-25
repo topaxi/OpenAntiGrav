@@ -50,6 +50,7 @@ mod start_pose_ground_truth;
 mod stereo_law_ground_truth;
 mod stereo_sight_ground_truth;
 mod stereo_tag_ground_truth;
+mod stuck_census;
 #[cfg(feature = "ballisticng")]
 mod survey;
 mod texture_pack_ground_truth;

@@ -241,6 +241,8 @@ pub struct RaceSim {
     /// reset state reads to put a craft back ([`crate::breadcrumbs`]). Seeded
     /// with the grid pose at [`Race::start`] and laid after every step.
     pub(super) breadcrumbs: [crate::breadcrumbs::Breadcrumbs; oag_gameplay::MAX_SHIPS],
+    /// How often each craft has just fallen at one place ([`crate::repeat_falls`]).
+    pub(super) repeat_falls: [crate::repeat_falls::RepeatFalls; oag_gameplay::MAX_SHIPS],
     /// Whether this race runs with weapons - [`SimSetup::weapons_on`], resolved.
     /// Read through [`Self::damage_rules`] so contact and weapon damage agree
     /// with the pads the load kept.
@@ -424,6 +426,8 @@ pub struct RaceSim {
     /// craft is under the circuit, the other is on it and going nowhere.
     /// Slot 0's entry is never written, for the reason [`Self::beneath_ticks`] gives.
     pub(super) stalled_ticks: [u32; oag_gameplay::MAX_SHIPS],
+    /// How long the scenery has been holding each opponent ([`crate::pinned`]).
+    pub(super) pinned: [crate::pinned::Pinned; oag_gameplay::MAX_SHIPS],
     /// How many consecutive ticks each craft has spent more than
     /// [`DISTANCE_RESET_UNITS`] from its located spline sample: the original's
     /// `craft+0x788` (`0x08841cec`). Every slot, person or AI.

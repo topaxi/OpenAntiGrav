@@ -177,6 +177,21 @@ pub const STALL_SPEED: f32 = 1.0;
 /// no evidence pulling it either way.
 pub const STALL_TICKS: u32 = 120;
 
+/// How far a craft that is asking to move has to get, in world units, to count as going
+/// somewhere: about two hull lengths, which the slowest racing craft covers in half a second.
+///
+/// [`STALL_SPEED`] misses a craft pinned against the scenery that shuffles at two units
+/// per second or is nudged by a neighbour: each twitch starts its two seconds again.
+/// **Ours, chosen, not measured.**
+pub const PINNED_RADIUS: f32 = 15.0;
+
+/// How long a craft the scenery is touching may ask to move without getting [`PINNED_RADIUS`] away before it is put
+/// back: four seconds. Over every circuit's Novice fields, stays of 1.5 to 4 seconds thin out
+/// steeply, craft that free themselves, and from four seconds on they do not, craft that
+/// never do (`docs/gameplay/ai.md`, "A craft pinned in one place"). **Ours, chosen from
+/// that census.**
+pub const PINNED_TICKS: u32 = 240;
+
 /// Seconds a craft may go without any hover probe touching before it is reset.
 ///
 /// **The original's, read and measured (2026-09-29).** `FUN_088418e0`, the
@@ -282,7 +297,8 @@ pub struct ResetTriggers {
     /// [`Self::beneath_ticks`].
     pub beneath: Trigger,
     /// An opponent stopped while asking to move: under [`Self::stall_speed`] for
-    /// [`Self::stall_ticks`].
+    /// [`Self::stall_ticks`], or within [`Self::pinned_radius`] of one place for
+    /// [`Self::pinned_ticks`].
     pub stalled: Trigger,
     /// [`AIRBORNE_RESET_SECONDS`].
     pub airborne_seconds: f32,
@@ -298,6 +314,10 @@ pub struct ResetTriggers {
     pub stall_speed: f32,
     /// [`STALL_TICKS`].
     pub stall_ticks: u32,
+    /// [`PINNED_RADIUS`].
+    pub pinned_radius: f32,
+    /// [`PINNED_TICKS`].
+    pub pinned_ticks: u32,
     /// The most shield a person's craft pays for the reset state, [`RESET_SHIELD_CHARGE`].
     pub shield_charge: f32,
     /// Ticks the cooldown-gated triggers are held back after a respawn,
@@ -328,6 +348,8 @@ impl ResetTriggers {
         beneath_ticks: RESCUE_TICKS,
         stall_speed: STALL_SPEED,
         stall_ticks: STALL_TICKS,
+        pinned_radius: PINNED_RADIUS,
+        pinned_ticks: PINNED_TICKS,
         shield_charge: RESET_SHIELD_CHARGE,
         cooldown_ticks: RESPAWN_COOLDOWN_TICKS,
     };

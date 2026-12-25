@@ -715,7 +715,9 @@ from `original_autopilot_controls` with the original's. So on those ticks states
 2. Whether the original's autopilot flies the craft this tick is decided next
    (`RaceSim::opponent_autopilot_flies`): it holds an Autopilot and is not on a
    jump's run-up.
-3. The re-commit runs once, with the sibling rule of the driver that flies.
+3. The re-commit runs once, with the sibling rule of the driver that flies. Since 2026-12-25 that
+   holds for the original's own field too, not only for its Autopilot: until then the field took
+   this project's rule (`docs/gameplay/ai.md`, "The re-commit's guards").
 
 **Why the original's rule is the one kept on a flown tick.** `original` means
 "the original's driver flies the craft this tick". That driver reads no speed

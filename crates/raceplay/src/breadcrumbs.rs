@@ -107,6 +107,15 @@ impl Breadcrumbs {
         crumbs
     }
 
+    /// Forgets every crumb and holds one, where the craft was put down. The latched
+    /// speed stays.
+    pub fn start_from(&mut self, position: Vec3) {
+        *self = Self {
+            grounded_speed: self.grounded_speed,
+            ..Self::seeded(position)
+        };
+    }
+
     /// `FUN_0883d960`: write at the head, advance it, and when it lands on the
     /// oldest, drop the oldest. So seven crumbs survive, not eight.
     pub fn push(&mut self, position: Vec3) {
