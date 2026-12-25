@@ -991,3 +991,57 @@ fn the_grass_ground_is_its_picture_times_the_smoke_map_and_tint() {
         "grass {ratio} of its picture, the program states {expected}"
     );
 }
+
+/// HD's `animating_traffic` (same section): the picture times its intensity, the specular by the
+/// fourth binding, the headlights third, all scrolled along `u`. Dropping the `traffic` branches
+/// of `shade.wesl` leaves the generic path, which draws the picture at full intensity, keeps a
+/// white specular on a black map, adds no headlight and does not scroll.
+#[test]
+fn the_traffic_takes_its_intensity_specular_map_headlights_and_scroll() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let cars = |intensity: f32, gloss: u8, lights: f32, rate: f32| {
+        let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(texture_pair(
+            "cars",
+            [200, 200, 200, 255],
+            [80, 80, 80, 255],
+        ))];
+        model.pad_masks = vec![Some(texture("lights", [255, 255, 255, 255]))];
+        model.wave_maps = vec![Some(texture("gloss", [gloss, gloss, gloss, 255]))];
+        model.materials = vec![Material::of(Surface::Traffic {
+            lights: [lights; 3],
+            exponent: 1.0,
+            intensity,
+            rate,
+        })];
+        for vertex in &mut model.vertices {
+            vertex.texcoord = [0.25, 0.5];
+        }
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.3);
+        scene.light.specular_scale = 1.0;
+        scene.time = [1.0; 4];
+        let pixel = draw(&device, &queue, &model, scene, None);
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let full = cars(1.0, 0, 0.0, 0.0);
+    assert!(full > 0.05, "the fixture's car draws nothing: {full}");
+    let dim = cars(0.5, 0, 0.0, 0.0) / full;
+    assert!((dim - 0.5).abs() < 0.05, "intensity 0.5 draws {dim}");
+    let glossy = cars(1.0, 255, 0.0, 0.0);
+    assert!(glossy > full + 0.02, "a white map adds no specular");
+    let lit = cars(1.0, 0, 0.3, 0.0);
+    assert!(lit > full + 0.02, "no headlight: {lit} against {full}");
+    let scrolled = cars(1.0, 0, 0.0, 0.5);
+    assert!(
+        scrolled < full * 0.5,
+        "half a unit on, the darker picture: {scrolled} against {full}"
+    );
+}

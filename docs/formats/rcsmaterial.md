@@ -2274,7 +2274,6 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 | --- | --- | --- | --- |
 | `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
-| `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
@@ -5590,29 +5589,46 @@ surface. Its specular stays the generic path's.
 
 ### Measured
 
-`mesh::rcs::layered_ground`, glow program codes 52 (cloud) and 38 (grass). The Amphiseum box
+`mesh::rcs::layered_ground`, glow program codes 52 (cloud), 38 (grass) and 60 (traffic). The Amphiseum box
 `(850,900)-(1050,1060)`: original `(61,64,38)`, before `(127,128,125)`, after `(61,64,38)`.
 Talon's floor A: box `(300,650)-(800,950)` RMSE `0.176` to `0.101`, mean `(164,175,172)` to
 `(166,178,164)` against `(165,180,166)`; whole frame `0.093` to `0.077`.
 
-**Still different on floor A:** the traffic under the plate reads as bright lozenges where the
-original shows faint small cars. That is `animating_traffic`'s specular, and its program is read
-but not wired (below).
+### `animating_traffic` (Talon's Junction, slots 399 to 401)
 
-### `animating_traffic` (Talon's Junction, slots 399 to 401), read, not wired
+Fragment block #3, run by the traffic's draws in the same cold-boot RSX frame (their three texture
+units all carry address word `0x60710101`, so all three taps are decoded):
 
-Fragment block #3 multiplies the colour picture (`0xfd669142`) by `0x1ead5c60` (1, 0.648, 0.3 per
-slot), weights the specular by `trafficspec_atoc` (`0x576c4bf3`) with exponent `0x05fec07d` (30,
-10, 50), and adds `traffic_emmisive_atoc` (`0x3bdc0403`, which ours does not bind) times
-`0x7611a2d8` (up to 100, 98, 57). The vertex block scrolls `u` by the clock. A throwaway build with
-the specular off matches the original's faint cars.
+```
+colour = A(uv) k light + sun sat(N.H)^E P(uv) + e C(uv)      alpha = A.a
+uv     = (u + rate time, v)
+```
+
+`A` `0xfd669142` (`traffic_atoc.gtf`, unit 0), `P` `0x576c4bf3` (`trafficspec_atoc.gtf`, unit 1),
+`C` `0x3bdc0403` (`traffic_emmisive_atoc.gtf`, unit 2), `k` `0x1ead5c60`, `E` `0x05fec07d`, `e`
+`0x7611a2d8`. All three taps read `TEXCOORD4`, which vertex block #3 scrolls by `rate`
+(`0x549310b8`) times the clock (`0x906b67ba`, `~crc32("time")`).
+
+| Slot | `k` | `E` | `e` | `rate` |
+| --- | --- | --- | --- | --- |
+| 399 | 0.3 | 50 | (80, 78.8, 45.5) | 0.7 |
+| 400 | 1.0 | 10 | (100, 98.5, 56.9) | 0.3 |
+| 401 | 0.648 | 30 | (100, 98.5, 56.9) | 0.5 |
+
+Wired as glow program code 60 (`mesh::rcs::layered_ground`). Against the original at floor A's
+pose the row of bright lozenges is gone and small faint cars with headlights remain; box
+`(300,650)-(800,950)` RMSE `0.101` to `0.098`, mean `(166,178,164)` to `(163,175,162)` against
+`(165,180,166)`. The box mean moves slightly away while the error drops. The cars' positions at
+that frame were not matched: the scroll's phase is not measured. HD ships the material on Talon's
+Junction only (both directions; no other circuit in `DATA00` to `DATA03`).
 
 ### Other titles
 
 - **2048: checked, applies to the grass, not wired.** `dlc2.psarc` ships
   `DLC1/environments/amphiseum/materials/wes_grassvariant.rcsmaterial`; its GXP was not decoded.
   Its Talon's Junction has no cloud plate: `dlc2.psarc` ships no `clouds` material there and
-  `track.rcsmodel` names none (its traffic is `animating_traffic_cheaper`).
+  `track.rcsmodel` names none. Its traffic is `animating_traffic_cheaper`, a different material
+  whose GXP was not decoded: checked, differs, not wired.
 - **Omega: checked, applies, not wired.** It ships `clouds`, `wes_grassvariant` and
   `animating_traffic` materials for the same circuits, and draws the plate wrong: rendered at
   floor A's pose with the glass skipped (`OAG_SKIP_MATERIAL=glass,...`), solid white slabs lie

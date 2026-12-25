@@ -180,6 +180,15 @@ pub enum Surface {
     /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
     /// coordinate, plus `tint`.
     GrassGround { tint: [f32; 3], scale: f32 },
+    /// HD's `animating_traffic` (`rcs::layered_ground`): the picture times `intensity`,
+    /// scrolling `rate` a second along `u`, its specular map fourth at `exponent`, and the
+    /// headlights third times `lights`.
+    Traffic {
+        lights: [f32; 3],
+        exponent: f32,
+        intensity: f32,
+        rate: f32,
+    },
     /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
     /// moving `first` a second, the third binding `second`. `sum` adds the two
     /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha

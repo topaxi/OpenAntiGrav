@@ -12,8 +12,8 @@ hd_water_ground_truth::no_other_circuit_is_reached_12::textured /data/environmen
 hd_water_ground_truth::no_other_circuit_is_reached_12::textured /data/environments/12_sol_2/track.vex	822a4f61aef81e64
 hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track_reversed.vex	7dd5a2dae0e75da7
 hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track.vex	7643da72b82b05e1
-hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track_reversed.vex	733a5464e72cbf2c
-hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track.vex	f879e2abd7a0a995
+hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track_reversed.vex	6468397452ff5639
+hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track.vex	60d48477fc59a59f
 hd_water_ground_truth::no_other_circuit_is_reached_tech::textured /data/environments/tech_de_ra/track_reversed.vex	5739ee23b64285cb
 hd_water_ground_truth::no_other_circuit_is_reached_tech::textured /data/environments/tech_de_ra/track.vex	cc7887efe94480a5
 hd_water_ground_truth::no_other_circuit_is_reached_zone1::textured /data/environments/zone_1/track.vex	91bcb3d19058098f
