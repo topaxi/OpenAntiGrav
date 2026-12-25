@@ -496,6 +496,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
         ai_kill_floor,
     } = global::resolve(
         craft_global.as_ref(),
@@ -969,6 +970,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         start_boost,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
         shares_hull_contacts: craft_title
             .race
             .circuit_lineage(&track)

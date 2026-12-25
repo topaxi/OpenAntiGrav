@@ -166,6 +166,12 @@ pub(crate) fn physics_laws(laws: Option<&CraftLaws>) -> oag_physics::laws::Laws 
         },
         // The race's: its mode says whether the title's Zone friction applies.
         wall_friction: None,
+        // The race's: `1 +` the disc's `<Collision shipShipCofR>` where the title reads it.
+        pair: oag_physics::laws::PairLaws {
+            restitution_plus_one: pulse.pair.restitution_plus_one,
+            spins: laws.update.pair_spins.value,
+            immovability: laws.update.pair_immovability.value,
+        },
         integrator_steps: laws.integrator_steps.value,
         pitch_damping_grid: laws.code_pitch.map(|pitch| pitch.value.grid_damping),
         // Data, not a craft law: the race overwrites it from the disc's `<Collision>`.
