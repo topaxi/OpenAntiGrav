@@ -29,7 +29,7 @@ fn circuit_11_mounts_on_its_board_quad_not_a_fit_across_two() {
     })
     .expect("loading the race");
     let model = &loaded.track_model;
-    let mount = oag_render::gantry::mount(model).expect("11 authors a billboard8 surface");
+    let mount = oag_mesh::gantry::mount(model).expect("11 authors a billboard8 surface");
 
     let start = loaded
         .setup

@@ -24,8 +24,8 @@
 //! `oag_raceplay::adverts` applies.
 
 use oag_core::math::Vec3;
+use oag_mesh::gantry;
 use oag_mesh::mesh;
-use oag_render::gantry;
 
 /// `(slot, lo, hi)` as the GE vertex buffers measured them.
 const SAMPLED: [(u32, [f32; 3], [f32; 3]); 2] = [

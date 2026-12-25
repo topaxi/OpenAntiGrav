@@ -1067,7 +1067,7 @@ that share its texture. Materials 1/3/4's own curves are real and now
 replay correctly too, but their geometry - the chequered-flag state, slot
 7's embedded `fx350` art and the `FINAL LAP` state respectively - is removed
 from every frame by mechanisms this project already had
-(`oag_render::gantry::clip_to_panel`, `::strip_fx350_art`), so they never
+(`oag_mesh::gantry::clip_to_panel`, `::strip_fx350_art`), so they never
 reach a player's eye regardless. Confirmed by actually playing it
 (the lane's captures, scratch output not kept) and by a control render with
 every curve disabled, which drops the backdrop and the digits together -
@@ -1163,7 +1163,7 @@ candidates for "what picks a state", one is now closed without a positive
 single curve once a node-level check ran: materials 1, 3 and 4 do carry real
 curves too, but their own geometry (the chequered-flag state, slot 7's
 embedded `fx350` art, and the `FINAL LAP` state) is removed from every frame
-by `oag_render::gantry::clip_to_panel`/`::strip_fx350_art`, mechanisms this
+by `oag_mesh::gantry::clip_to_panel`/`::strip_fx350_art`, mechanisms this
 project already had before this lane. Confidence 88, from real headless
 captures across a countdown plus a curve-disabled control render
 (frames not kept), not from re-reading the curve bytes alone.
@@ -1361,7 +1361,7 @@ engine-computed, not on the disc.
 **Not done: the content.** What the pass draws into that buffer at the start of a Zone race is unread
 (it needs a read of the texture off a running RPCS3 Zone race; the pixel above says near-black under the
 Zone grade). Painting black onto the quads would be a stand-in for a computed buffer, which
-`oag_render::gantry::strip_slot_placeholders` documents as the rule against; nothing was wired.
+`oag_mesh::gantry::strip_slot_placeholders` documents as the rule against; nothing was wired.
 Next step: one RPCS3 Zone launch, read `*(*(0x00c7dfb0 + 0x32b4)) + 0x20`'s format and a few texels,
 then serve slots 1-7 from a texture of that content in place of the strip
 (`Adverts::zone_shares_one_texture` becomes a description of the buffer).

@@ -946,7 +946,7 @@ impl Scene {
                 "OAG_DEBUG_TINT_BLENDED: {colours} colour(s) over the circuit's blended list"
             );
         }
-        let placeholders = oag_render::gantry::placeholder_texture_slots(&track_model);
+        let placeholders = oag_mesh::gantry::placeholder_texture_slots(&track_model);
         let underwater_fog = track_model
             .caustic
             .underwater_fog

@@ -20,7 +20,7 @@
 //! the start line, and whether the two co-located textures agree.
 //!
 //! It **prints** far more than it asserts, deliberately. The assertions are
-//! the ones that would invalidate `oag_render::gantry`'s design rather than
+//! the ones that would invalidate `oag_mesh::gantry`'s design rather than
 //! merely disappoint it: that the surface is a plane at all, that the two
 //! textures name the same one, and that the mount is found on more than the
 //! two circuits it was discovered on.
@@ -28,8 +28,8 @@
 use std::path::PathBuf;
 
 use oag_core::math::{Mat4, Vec3};
+use oag_mesh::gantry::{self, BACKPLATE_STEM, SLOT8_STEM};
 use oag_mesh::mesh;
-use oag_render::gantry::{self, BACKPLATE_STEM, SLOT8_STEM};
 use oag_vex::vex;
 
 /// The gantry model slot 8 names on every circuit that authors a manifest.

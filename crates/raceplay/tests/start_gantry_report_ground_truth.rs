@@ -33,7 +33,7 @@
 //! that stops being fixed" is why the line was pinned by a test rather than
 //! left to survive by habit.
 //!
-//! The absence is gone. `oag_render::gantry` measures the mounting surface each
+//! The absence is gone. `oag_mesh::gantry` measures the mounting surface each
 //! circuit's own track model authors and `race::gantry` stands the model on it
 //! (`docs/rendering/start-gantry.md`), so the true answer is now the other one.
 //!
@@ -42,7 +42,7 @@
 //! are still deliberately not drawn, and the report has to keep saying so:
 //!
 //! - the `FINAL LAP` and chequered boards, whose triggers are unrecovered -
-//!   `oag_render::gantry::clip_to_panel` drops them and the report gives the
+//!   `oag_mesh::gantry::clip_to_panel` drops them and the report gives the
 //!   count;
 //! - billboard slots whose advert is a colour, which `Billboard_CreateFromColour`
 //!   picks out of a per-track pool this project has not read. Talon's Junction

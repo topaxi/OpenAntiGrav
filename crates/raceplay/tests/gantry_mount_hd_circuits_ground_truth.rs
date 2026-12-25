@@ -1,4 +1,4 @@
-//! `oag_render::gantry::mount` swept across every HD/Fury race circuit, not
+//! `oag_mesh::gantry::mount` swept across every HD/Fury race circuit, not
 //! only Talon's Junction.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this
@@ -37,9 +37,9 @@
 //! `docs/ghidra/functions/ps3-hdfury-eu/billboards.md` measured
 //! `billboard7.gtf`/`billboard8.gtf` present in **all 17** of HD's own
 //! environments, disc-side - so every one of the twelve race circuits here is
-//! expected to author a `billboard8.gtf`-bound chunk `oag_render::gantry::mount`
+//! expected to author a `billboard8.gtf`-bound chunk `oag_mesh::gantry::mount`
 //! can fit a plane to. A circuit that comes back `None` is not assumed to be a
-//! bug in `mount` - see `oag_render::gantry::mount`'s own doc comment - but it
+//! bug in `mount` - see `oag_mesh::gantry::mount`'s own doc comment - but it
 //! would be a genuine surprise against that disc-side count, worth a doc
 //! update rather than a quiet `#[ignore]`.
 
@@ -85,7 +85,7 @@ fn track_model(image: &std::path::Path, environment: &str) -> Model {
 fn assert_circuit_authors_a_mount(environment: &str) {
     let Some(image) = image() else { return };
     let model = track_model(&image, environment);
-    let mount = oag_render::gantry::mount(&model);
+    let mount = oag_mesh::gantry::mount(&model);
     match &mount {
         Some(m) => println!(
             "{environment}: mount centre {:?} width {:.2} height {:.2} thickness {:.3} vertices {}",

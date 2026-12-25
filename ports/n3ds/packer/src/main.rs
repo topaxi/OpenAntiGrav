@@ -198,8 +198,8 @@ fn main() -> Result<()> {
         let mut model = mesh::build_with_textures(&name, &blob, None)?;
         // A billboard slot's placeholder art is never shown by any version. A served slot's
         // quads sample its card, top row first as the original samples it.
-        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &served);
-        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &served);
+        let stripped = oag_mesh::gantry::strip_unserved_slot_placeholders(&mut model, &served);
+        let flipped = oag_mesh::gantry::flip_served_placeholder_v(&mut model, &served);
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         model
     };
@@ -262,7 +262,7 @@ fn main() -> Result<()> {
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut hung: Vec<(u16, u16)> = Vec::new();
     // The textures a card stands in for, on a circuit, and the slot whose card it is.
-    let cards: BTreeMap<usize, u16> = oag_render::gantry::placeholder_texture_slots(&model)
+    let cards: BTreeMap<usize, u16> = oag_mesh::gantry::placeholder_texture_slots(&model)
         .into_iter()
         .filter(|&(_, number)| served.contains(&number) && gantry.is_none() && !hull && !sky)
         .map(|(texture, number)| (texture, gantry::shared_slot(&adverts, number) as u16))

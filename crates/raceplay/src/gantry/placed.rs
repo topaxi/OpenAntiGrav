@@ -4,8 +4,8 @@
 use super::super::*;
 use super::*;
 
+use oag_mesh::gantry::Mount;
 use oag_mesh::mesh::Bounds;
-use oag_render::gantry::Mount;
 
 /// The gantry, placed: the model and the matrix that stands it on the mount.
 ///
@@ -74,7 +74,7 @@ pub fn place(
     clock: ClockRule,
     report: &mut Vec<String>,
 ) -> Option<Placed> {
-    let Some(mount) = oag_render::gantry::mount(track_model) else {
+    let Some(mount) = oag_mesh::gantry::mount(track_model) else {
         report.push(
             "no start gantry: this circuit's track authors no 321backplate/billboard8 \
              surface, so there is nothing measured to stand one on"
@@ -108,7 +108,7 @@ pub fn place(
     }
     // Slot 7's FX-350 art is never shown on Pulse in any reference frame, and
     // what Pulse's slot 7 binds is unread: left out for the whole race.
-    let fx350 = oag_render::gantry::strip_fx350_art(&mut model);
+    let fx350 = oag_mesh::gantry::strip_fx350_art(&mut model);
     let (cull, parked) = panel_cull(&model, Vec::new(), &mount, &PULSE_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
     report.push(format!(
@@ -144,7 +144,7 @@ pub fn place(
 }
 
 /// The per-frame cull for a panel on `mount`: `countdown` plus every draw
-/// [`oag_render::gantry::clip_to_panel`] would park, hidden before the
+/// [`oag_mesh::gantry::clip_to_panel`] would park, hidden before the
 /// later windows, and the panel test per frame across them. Returns the cull
 /// and how many draws were parked.
 fn panel_cull(
@@ -158,7 +158,7 @@ fn panel_cull(
     // everything stay `clip_to_panel`'s own.
     let mut probe = model.clone();
     let keep: Vec<u32> = {
-        oag_render::gantry::clip_to_panel(&mut probe, half_width, 0.0);
+        oag_mesh::gantry::clip_to_panel(&mut probe, half_width, 0.0);
         let lists = [
             &probe.draws,
             &probe.alpha_tested_draws,
@@ -167,7 +167,7 @@ fn panel_cull(
         lists
             .into_iter()
             .flatten()
-            .map(oag_render::gantry::panel::key)
+            .map(oag_mesh::gantry::panel::key)
             .collect()
     };
     let parked: Vec<u32> = [
@@ -177,7 +177,7 @@ fn panel_cull(
     ]
     .into_iter()
     .flatten()
-    .map(oag_render::gantry::panel::key)
+    .map(oag_mesh::gantry::panel::key)
     .filter(|key| !keep.contains(key))
     .collect();
     for key in &parked {
@@ -216,7 +216,7 @@ pub fn place_card(
             .find(|board| board.entry.eq_ignore_ascii_case(name))
             .copied()
     });
-    let Some(mount) = oag_render::gantry::mount(track_model) else {
+    let Some(mount) = oag_mesh::gantry::mount(track_model) else {
         report.push(
             "no start gantry: this circuit's track authors no billboard8 surface to show a card on"
                 .to_string(),
@@ -232,7 +232,7 @@ pub fn place_card(
             return None;
         }
     };
-    let countdown = oag_render::gantry::panel::fx350_draws(&model);
+    let countdown = oag_mesh::gantry::panel::fx350_draws(&model);
     let pulse = clock != ClockRule::HdRaceManager;
     let windows = if pulse {
         &PULSE_LAP_WINDOWS
@@ -265,7 +265,7 @@ pub fn place_card(
     if spec.card_unlit {
         unlit(&mut card.model);
     }
-    let fx350 = oag_render::gantry::panel::fx350_draws(&card.model).len();
+    let fx350 = oag_mesh::gantry::panel::fx350_draws(&card.model).len();
     let inherited = matches!(spec.origin, oag_title::Origin::InheritedFrom(_));
     let evidence = if native.is_some() || inherited {
         // The clock line quotes HD's window address and measurements, so an inherited
@@ -365,7 +365,7 @@ fn place_hd(
     name: &str,
     report: &mut Vec<String>,
 ) -> Placed {
-    let countdown = oag_render::gantry::panel::fx350_draws(&model);
+    let countdown = oag_mesh::gantry::panel::fx350_draws(&model);
     let fx350 = countdown.len();
     let (cull, parked) = panel_cull(&model, countdown, mount, &HD_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
@@ -745,7 +745,7 @@ const CLEARANCE: f32 = 1.0;
 ///
 ///    **Not the model's widest piece.** `polySurfaceShape7`, the chequered
 ///    state, is 43.25 across and overhangs `13_Track`'s 36.30 panel - but that
-///    is one of the pieces [`oag_render::gantry::clip_to_panel`] drops, so it
+///    is one of the pieces [`oag_mesh::gantry::clip_to_panel`] drops, so it
 ///    never reaches the screen. The claim is about the board being drawn, not
 ///    about the file's bounding box.
 ///

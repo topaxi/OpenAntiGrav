@@ -18,7 +18,7 @@
 
 use oag_core::math::{Mat4, Vec3};
 
-use oag_mesh::mesh::{DrawCall, Model};
+use crate::mesh::{DrawCall, Model};
 
 use super::is_fx350_texture;
 

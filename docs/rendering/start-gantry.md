@@ -41,7 +41,7 @@ countdown mechanism entirely - a manifest reaches only two of the eight.
 > reaches the world only by binding to geometry the **track model** authors,
 > keyed by the name `billboard<num>` - and Pulse's own track files turned out
 > to author the identical surface, at coordinates this project's parser
-> reads straight off the disc. `oag_render::gantry` measures that surface
+> reads straight off the disc. `oag_mesh::gantry` measures that surface
 > per circuit and `oag_raceplay::gantry` stands `321Go_StartFinish.vex` on
 > it, so a race now plays the `3`, `2`, `1`, `GO` on the object over the
 > start line rather than as a screen overlay - on Pulse, and, since
@@ -1286,7 +1286,7 @@ evidence. The material is `sign_emissive_glow`, whose Zone variant (fragment blo
 card in a Zone race either, **and RPCS3 (2026-10-08) shows it does**. Open: how the original keeps the board
 (a variant the engine does not select for this chunk, or Zone effects being off until the release, or the
 board drawn some other way). **What was done** (superseded as to why by ["The board's quad under the Zone grade"](#the-boards-quad-under-the-zone-grade-2026-12-22)): the grade is switched off for the
-card's own quad vertices in a Zone race (`oag_render::gantry::exempt_served_placeholders_from_zone`, a
+card's own quad vertices in a Zone race (`oag_mesh::gantry::exempt_served_placeholders_from_zone`, a
 glow-table entry carrying `ZONE_EXEMPT_RATE`, read in `shade.wesl`; the load report says how many vertices).
 Every other surface keeps the blanket grade, so the sky, pads and the rest of the track are unchanged: an HD
 single race and a Pulse race are byte-identical before and after (sha256 of one frame each), and only the board
@@ -1864,7 +1864,7 @@ is not something a coincidence of unrelated geometry would produce.
 
 The two circuits above were done by hand with `--draws`. The sweep in
 [`crates/render/tests/gantry_mount_ground_truth.rs`](../../crates/render/tests/gantry_mount_ground_truth.rs)
-does every circuit on the PSP disc through `oag_render::gantry`, which fits the
+does every circuit on the PSP disc through `oag_mesh::gantry`, which fits the
 mount's **plane** - principal axes of its own vertices, so the
 smallest-variance axis is the surface normal and the other two span the panel -
 rather than only its centroid. **Twelve circuits author a mount**, not the two
@@ -1896,7 +1896,7 @@ the texture list - it is `14_Track`. On eleven circuits the `billboard8` stub
 sits 0.48-1.63 units from the backplate on the same plane, so the choice would
 be noise; on `14_Track` the two are **354 units and 54 degrees apart**. So they
 are not interchangeable, the stub is not a safe fallback, and
-`oag_render::gantry::mount` prefers the backplate - which the sweep asserts,
+`oag_mesh::gantry::mount` prefers the backplate - which the sweep asserts,
 per circuit, rather than leaving to a comment.
 
 **And the scale is 1.0, measured.** The gantry's own countdown board
@@ -1923,7 +1923,7 @@ Three things the coordinates alone did not say, found by rendering:
    43 right for the chequered board - not hidden. The original parks them behind
    the track's own structure; this project draws the model in open air, so
    without a cull the first frame of lap one shows a full-size, legible
-   `FINAL LAP`. `oag_render::gantry::clip_to_panel` drops the draws whose own
+   `FINAL LAP`. `oag_mesh::gantry::clip_to_panel` drops the draws whose own
    extent sits outside the **mount's authored width**, which is 6 or 7 of the
    model's 15 on every circuit - the two states whose trigger is unrecovered,
    and nothing else.
@@ -1990,7 +1990,7 @@ hold themselves to.
 
 ### The mount: matching HD's own label shape, confidence 90
 
-`oag_render::gantry::mount`'s texture match used to compare a draw's whole
+`oag_mesh::gantry::mount`'s texture match used to compare a draw's whole
 texture label against `321backplate.tga`/`billboard8.tga`. That is exactly
 right for Pulse, where [`mesh.rs`](../../crates/mesh/src/mesh.rs) reduces an
 embedded `Texture` node to its bare file name before it ever reaches
@@ -2002,10 +2002,10 @@ argument, passed to `ModelTexture::from_gtf` unchanged):
 `billboard8.gtf`. Matching the whole label never found an HD surface by name
 at all. `mount` now matches on the label's own file name
 (`oag_assets::texture_name::stem`: the stem, so `.tga`, `.gtf`, `.gxt` and `.gnf` are one comparison) and tries
-[`SLOT8_STEM`](../../crates/render/src/gantry.rs) (`billboard8`),
+[`SLOT8_STEM`](../../crates/mesh/src/gantry.rs) (`billboard8`),
 after Pulse's backplate - HD ships no backplate-shaped second surface next to its
 own stub, so there is only one name to try there.
-`oag_render::gantry::strip_slot_placeholders` gained the same eight `.gtf`
+`oag_mesh::gantry::strip_slot_placeholders` gained the same eight `.gtf`
 spellings, so HD's own `billboard1-8` stubs are finally suppressed the way
 Pulse's were.
 
@@ -2028,7 +2028,7 @@ twelve circuits that author one - flat, which is what makes reading a
 **1.9-3.0** on every circuit checked: it is not a thin placeholder quad, it
 is part of a real 3D structure - on Talon's Junction, visibly the same
 boost-gate frame arching over the track that every capture in this section
-shows. `oag_render::gantry::mount`'s principal-axis fit still returns a
+shows. `oag_mesh::gantry::mount`'s principal-axis fit still returns a
 usable plane (width and height both land in the same order Pulse's own
 panels do, and thickness stays well under height on every circuit, so it is
 not fitting a blob), but the *centroid* it returns sits inside that
@@ -2100,7 +2100,7 @@ pins this.
 2026-09-13. A player reported two defects together: "the HD gantry doesn't
 show the numbers, and has a Wipeout symbol drawn in the middle of the track."
 The first is the glyph-walk gap above; the second reads, before measuring
-anything, like a placement bug in [`Mount::matrix`](../../crates/render/src/gantry.rs) -
+anything, like a placement bug in [`Mount::matrix`](../../crates/mesh/src/gantry.rs) -
 and it is not one.
 
 **The board itself is placed right.** `data/reference/hd-capture/talons-ships/00.png`
@@ -2121,10 +2121,10 @@ banner [`billboards.md`](../ghidra/functions/ps3-hdfury-eu/billboards.md#the-fou
 own rendering pass already found, not slot 8's own `321_go_64.gtf`
 staircase. Three of the seven, `polySurface155/156/157`, sit at local `z` ~=
 33 - a full panel-width off the digit board's own display plane (`z` = 0,
-the same plane [`clip_to_panel`](../../crates/render/src/gantry.rs)'s own
+the same plane [`clip_to_panel`](../../crates/mesh/src/gantry.rs)'s own
 doc comment measures this node's normal against), not beside it in `x` the
 way `Final_Lap`/chequered are, so the existing width-only clip never touched
-them. Once [`Mount::matrix`](../../crates/render/src/gantry.rs) faces the
+them. Once [`Mount::matrix`](../../crates/mesh/src/gantry.rs) faces the
 model at the grid, that trio lands roughly 33 units towards the camera, over
 the open road: three overlapping ring/ellipse shapes (`oag-view --only
 polySurface15 --screenshot`, autocontrasted to see past the standalone
@@ -2132,9 +2132,9 @@ viewer's own unresolved shading) that render as a stray logo - a
 byte-for-byte match to "a Wipeout symbol drawn in the middle of the track."
 None of the seven nodes appears anywhere in `talons-ships/00.png`, at the
 gate or over the road, so the fix is not "move this trio" but "never draw
-any of the seven": `oag_render::gantry::strip_fx350_art` drops every draw
+any of the seven": `oag_mesh::gantry::strip_fx350_art` drops every draw
 bound to `fx350_nomip.gtf`, the same by-texture pattern
-[`strip_slot_placeholders`](../../crates/render/src/gantry.rs) already uses
+[`strip_slot_placeholders`](../../crates/mesh/src/gantry.rs) already uses
 for the track's own billboard stubs, rather than a per-node coordinate that
 happens to explain one report. **Confidence 90** - read straight off the
 model's own node/texture bindings and confirmed by a matching-pose render,
@@ -2284,7 +2284,7 @@ than between a thread and the code.
   through `polySurface157Shape`, slot 7's embedded `fx350` art; and
   `pasted__Final_Lap*Shape`, the `FINAL LAP` state) is removed from every
   frame by mechanisms this project already had before this lane -
-  `oag_render::gantry::clip_to_panel` and `::strip_fx350_art` - so those
+  `oag_mesh::gantry::clip_to_panel` and `::strip_fx350_art` - so those
   three curves never reach the screen regardless of what they sample.
 
   Played for real: `oag-game --race --track
@@ -2359,7 +2359,7 @@ the same ticks with the same team, this session (2026-09-25).
 74,944 bytes, against PSP's 54,032, a different file rather than a missing
 one - and `TrackStartup.xml` for `16_Track` (Talon's Junction) authors the
 identical `<Billboard num="8">` line naming it, byte-for-byte the same
-manifest schema. `oag_render::gantry::mount` finds the identical
+manifest schema. `oag_mesh::gantry::mount` finds the identical
 `321backplate.tga`/`billboard8.tga` surface `crate::race::gantry` already
 measures for PSP - node 76 on this disc against PSP's node 74 (the node
 numbering shifts because the PS2 track file's own node list differs
@@ -2462,7 +2462,7 @@ the structure behind it and reads as a tint rather than a display.
 
 **This is not the placeholder bug and must not be confused with it.** The
 8x8 `billboard1..8.tga` stubs were being drawn as a white blur and are now
-suppressed (`oag_render::gantry::strip_slot_placeholders`); that was
+suppressed (`oag_mesh::gantry::strip_slot_placeholders`); that was
 confirmed correct against the original, which shows nothing in those slots
 either. The background is a separate question about the board's *own*
 surface.
@@ -2927,7 +2927,7 @@ fitted a plane across both:
 
 The board draw is the same 171-index quad and the same 164-165 units / 14-15 above that `01`-`05`, `07`, `09` and `10`
 author. The second is a flat panel (30.2 x 16.4, 0.06 deep). The fit read "44.6 x 643.7". **Fix:** `surface` now fits the
-draw with the most indices and the draws whose bounding spheres touch it (`oag_render::gantry::surface`; the choice of
+draw with the most indices and the draws whose bounding spheres touch it (`oag_mesh::gantry::surface`; the choice of
 "most indices" is **chosen, not measured**, backed by the two numbers above). Result on all twelve base circuits: every
 mount line (centre, width, height) is byte-identical to before, and `14_Track`'s stub now sits on its backplate's plane
 (12 of 12, was 11 of 12 with `14` 354 units and 54 degrees off), so `every_circuit_authors_the_same_gantry_mount` asserts
@@ -3111,7 +3111,7 @@ material containers' curves are unread (`omega-status.md`, "Adverts"; the 2026-1
 | slot 8 placeholder | `billboard8.gtf` | `textures/billboard8.gxt` (112 bytes) on nine of ten native circuits; **`park` ships none in the base package** | `texturesps4/billboard8.gnf`, `park` included |
 | slot 7 art | `fx350_nomip.gtf` | `.gxt` | `.gnf` |
 
-The earlier "2048 and Omega place no gantry" was a **spelling miss**, not an absence: `oag_render::gantry` matched `.tga`
+The earlier "2048 and Omega place no gantry" was a **spelling miss**, not an absence: `oag_mesh::gantry` matched `.tga`
 and `.gtf` only. `is_slot_placeholder`, `mount` and the FX-350 match (`is_fx350_texture`) now take `.gxt` and `.gnf`
 too (since then they compare the stem, and no spelling list remains) (`gantry/tests.rs`), and `Title::adverts` of both titles is HD's pass, inherited (`CardStore::R5G6B5Linear`, target
 512x256, planes `0.5`/`5500`), with `gantry_boards` naming the one board each plays and its `assembly_ticks`.

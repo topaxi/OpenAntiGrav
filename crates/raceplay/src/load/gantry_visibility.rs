@@ -208,7 +208,7 @@ pub(super) fn build(
     // nothing itself: a circuit whose manifest is missing, unreadable, or
     // names no slot 8 never calls it. That circuit can still have a measurable
     // mount, so the silence would read exactly like a circuit that has none.
-    if !named_slot_8 && let Some(mount) = oag_render::gantry::mount(track_model) {
+    if !named_slot_8 && let Some(mount) = oag_mesh::gantry::mount(track_model) {
         report.push(format!(
             "no start gantry: nothing named slot 8 - no manifest, or one that names no \
              model for it - although this circuit does author a mount for one, a \
@@ -222,14 +222,14 @@ pub(super) fn build(
     // quad is the start gantry's, and the slots with a card keep their draws:
     // `Scene::new` points those at the card's target.
     if gantry.is_some() {
-        let replaced = oag_render::gantry::strip_slot_placeholder(track_model, 8);
+        let replaced = oag_mesh::gantry::strip_slot_placeholder(track_model, 8);
         if replaced > 0 {
             report.push(format!(
                 "{replaced} billboard8 placeholder draw(s) replaced by the start gantry"
             ));
         }
     }
-    let placeholders = oag_render::gantry::placeholder_texture_slots(track_model);
+    let placeholders = oag_mesh::gantry::placeholder_texture_slots(track_model);
     // Slots 1 to 7 of a Zone race on a title that binds the shared texture keep their draws.
     let equaliser: Vec<u32> = if zone_shared {
         placeholders
@@ -249,7 +249,7 @@ pub(super) fn build(
         && served.contains(&8)
     {
         let (exempted, skipped) =
-            oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
+            oag_mesh::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
         if exempted + skipped > 0 {
             report.push(format!(
                 "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the slot 8 \
@@ -268,7 +268,7 @@ pub(super) fn build(
     // as authored.
     if title_wide_grade && !equaliser.is_empty() {
         let (exempted, skipped) =
-            oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &equaliser);
+            oag_mesh::gantry::exempt_served_placeholders_from_zone(track_model, &equaliser);
         if exempted + skipped > 0 {
             report.push(format!(
                 "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the shared \
@@ -282,7 +282,7 @@ pub(super) fn build(
         }
     }
     if adverts_spec.is_some_and(|spec| spec.flip_v) {
-        let moved = oag_render::gantry::flip_served_placeholder_v(track_model, &served);
+        let moved = oag_mesh::gantry::flip_served_placeholder_v(track_model, &served);
         if moved > 0 {
             report.push(format!(
                 "{moved} billboard vertice(s) sample their advert with V negated, as the original's \
@@ -303,7 +303,7 @@ pub(super) fn build(
         let shown = screens.release(&kept);
         kept.extend(shown);
     }
-    let stripped = oag_render::gantry::strip_unserved_slot_placeholders(track_model, &kept);
+    let stripped = oag_mesh::gantry::strip_unserved_slot_placeholders(track_model, &kept);
     if stripped > 0 {
         // Named by slot with the reason, so the line says what is missing rather than
         // only that something is.

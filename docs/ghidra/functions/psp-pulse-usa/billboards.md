@@ -774,7 +774,7 @@ This project drew the cards with the authored V (the loaded track's `anim` and `
 are 0 on every placeholder vertex), a vertical mirror of the original on every served
 slot: slot 2's `A` showed upside down, as the previous lane saw on slots 1 and 2.
 `oag_title::adverts::Adverts::flip_v` (true on Pulse) now negates V on the served
-placeholder vertices (`oag_render::gantry::flip_served_placeholder_v`), once per vertex.
+placeholder vertices (`oag_mesh::gantry::flip_served_placeholder_v`), once per vertex.
 Pinned by `adverts::tests::pulse_psp_samples_its_cards_with_v_negated`.
 
 **Not confirmed against an original frame.** Slot 7 cannot settle it: the panel at the

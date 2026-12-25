@@ -8,7 +8,7 @@
 //! stands - `TrackStartup.xml`'s slot 8 names the model and carries no
 //! transform, and neither does the billboard system that loads it.
 //!
-//! [`oag_render::gantry`] is the half that answers that, off the circuit's own
+//! [`oag_mesh::gantry`] is the half that answers that, off the circuit's own
 //! geometry. This is the half that draws it.
 //!
 //! # The clock starts 92 ticks in, so `GO` lands on the release

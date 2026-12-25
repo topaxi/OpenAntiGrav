@@ -8,6 +8,7 @@
 //! - [`orbit`] is the viewer's orbit camera, which the pipeline frames a model with.
 
 pub mod craft_shadow;
+pub mod gantry;
 pub mod locators;
 pub mod mesh;
 pub mod orbit;
