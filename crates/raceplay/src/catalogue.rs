@@ -599,7 +599,7 @@ impl Team {
         std::iter::once(first).chain(second)
     }
 
-    #[cfg(feature = "view")]
+    #[cfg(feature = "hud")]
     /// What to show a player for this team.
     ///
     /// **The order is the whole content of this function**, and the middle step
@@ -1397,7 +1397,7 @@ fn read_model_pose(values: &Node) -> Option<oag_title::CircuitPose> {
     })
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 /// The `FE_REVERSE` key: the front end's own word for a circuit driven the
 /// other way.
 ///
@@ -1406,7 +1406,7 @@ fn read_model_pose(values: &Node) -> Option<oag_title::CircuitPose> {
 /// Present in all five of Wipeout HD's copies of the string table.
 const REVERSE_KEY: &str = "FE_REVERSE";
 
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 /// What the RACE page shows for one circuit.
 ///
 /// The name out of [`oag_ui::language::CircuitNames`], falling back to the
@@ -1455,7 +1455,7 @@ pub fn label(
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 /// Whether the circuit this one reverses is named the same thing.
 fn shares_a_name_with_its_forward_twin(
     track: &Track,

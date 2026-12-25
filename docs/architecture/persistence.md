@@ -11,7 +11,7 @@ which is under `<data dir>/oag/` (`dirs::data_dir()`, where `photos/` already is
 | --- | --- | --- |
 | `settings.toml` | `crates/game/src/settings.rs` | Display, graphics, audio, controls, and the last-picked race options - one row per key, rewritten canonically every run. Declares [`settings.tosd`](../../schemas/v1/settings.tosd) on its first line (`toml-schema = { ... }`, [TOML Schema](../formats/toml-schema.md)); a file without it loads and gets it on the next rewrite. |
 | `pilots/*.toml` | `crates/raceplay/src/pilots.rs` | Player-authored AI opponents - one file per pilot, hand-editable, never rewritten wholesale. |
-| `records.toml` | `crates/game/src/records.rs` | Best lap, best total time and the last result, per circuit/mode/class. This page. |
+| `records.toml` | `crates/records` (schema, parse, text); `crates/game/src/records.rs` (the desktop's file) | Best lap, best total time and the last result, per circuit/mode/class. This page. |
 | `device-lost.txt` | `crates/game/src/app/device_loss.rs` | Left when the GPU device was lost, read and removed by the next run, which says so over its main menu. Plain text: the reason, then wgpu's message. [Device loss](device-loss.md). |
 | `ghosts/<title>/<mode>/<class>/<track>.oagr` | `crates/game/src/ghosts.rs` | The best lap raced as a ghost in Time Trial and Speed Lap, one replay file per `records.toml` key, written only when a lap beats it, off the frame thread (`ghosts::save_in_background`; the process joins it through `records::finish_background_saves`). See [ADR-0055](adr/0055-replays-are-inputs-and-a-ghost-is-poses.md). |
 | `<data dir>/oag/replays/{auto,saved}/oag-<title>-<unix seconds>-<n>.oagr` | not built | A whole race: its inputs, hashes and pose track, one `.oagr` per race. `auto/` is a ring (the last 20 races, 32 MiB), `saved/` is the player's own and never pruned. The `<data dir>` is `dirs::data_dir()`'s, where `photos/` already is. Designed, not written yet: [ADR-0087](adr/0087-a-replay-and-photo-mode-share-one-timeline.md), "Whole-race recording and saving". |
@@ -34,7 +34,7 @@ all or nothing.
 
 One `[[records]]` row per `(title, track, mode, class)` combination a player
 has actually raced. A title with no circuits played yet simply has no rows -
-see `oag_game::records`'s own module doc, "no circuit list is hardcoded here".
+see the `oag-records` crate doc, "no circuit list is hardcoded here".
 
 ```toml
 [[records]]
@@ -55,7 +55,7 @@ last_medal = "gold"
 ```
 
 `title`, `track`, `mode` and `class` together are the key - see
-[`oag_game::records::Key`](../../crates/game/src/records.rs) for exactly how
+[`oag_records::Key`](../../crates/records/src/lib.rs) for exactly how
 each part is spelled and lower-cased. `best_lap_ticks` and
 `best_total_ticks` are the two numbers worth keeping forever: the quickest
 completed lap and the quickest *finished* race ever recorded on that row,
@@ -77,7 +77,7 @@ misread. **`best_medal`/`best_points` are `None` on every row today**, not
 because the law is unimplemented but because nothing yet selects *which*
 campaign cell a real race was run against, or converts that race's result
 into the value `evaluate_medal` wants - see
-[`oag_game::records::Observation::campaign_medal`](../../crates/game/src/records.rs)'s
+[`oag_records::Observation::campaign_medal`](../../crates/records/src/lib.rs)'s
 own doc, and the join proven with an invented cell in
 `crates/game/tests/campaign_medal.rs`.
 
@@ -104,7 +104,7 @@ would never move the total its own `SKIN1` gate asks for, and `Results`' name co
 now resolve through the one rule, and both drop a livery half first (`split_livery`): `apply_grid_teams`
 (`crates/raceplay/src/load/roster.rs`) copies an event's authored `grid_teams` row verbatim into a
 slot, so a `Feisar_c1@livery4` can reach `Results` with the livery still on it. Pinned by
-`crates/game/src/records/tests.rs::a_variant_race_credits_its_team_not_its_directory`.
+`crates/records/src/tests.rs::a_variant_race_credits_its_team_not_its_directory`.
 **Earning (2026-10-16, `Title::loyalty`)**: every title pays its finished races
 into the shared total, under the law its data names:
 
@@ -215,12 +215,12 @@ XP, records row or ghost at a pause, so QUIT and RESTART keep none of them.
 Lifetime play statistics still count, and a speed lap's RESTART keeps its best lap
 (`unlock_cards_pause_2048_ground_truth`, `speed_lap_2048_ground_truth`).
 
-Both sites build the same `oag_game::records::Observation` off the same
+Both sites build the same `oag_records::Observation` off the same
 helper, `RaceStage::observation` (`crates/game/src/app/race_stage.rs`), so
 the field list only has to agree with `oag_game::records` in one place.
 
 **Only `Session::frame`'s finish arm also builds a
-`oag_game::records::PersonalBest`** - see "the results table" below - because
+`oag_records::PersonalBest`** - see "the results table" below - because
 that is the one site whose race actually has a `scoreboard::Board` for it to
 be drawn on; `Session::escape` leaves before a results table exists on the
 two modes it alone captures.
@@ -270,7 +270,7 @@ already uses:
 
 Either line highlights in the same colour the player's own standings row
 already uses (`scoreboard::PLAYER`) and appends `- NEW!` when *this* race is
-the one that set the figure - `oag_game::records::PersonalBest::compare`'s
+the one that set the figure - `oag_records::PersonalBest::compare`'s
 `lap_improved`/`medal_improved` flags, not re-derived by the drawing code.
 `PersonalBest::compare` is a pure function of a `Record` (or none) and an
 `Observation`, mirroring `Store::record`'s own best-of rule without calling
@@ -315,7 +315,7 @@ this build cannot fully make sense of degrades, in order:
 
 See `oag_game::records`'s own module doc, "deliberately not `Settings`'s own
 rule on a bad file", for the reasoning, and its test module
-(`crates/game/src/records/tests.rs`) for what each of the three cases above
+(`crates/records/src/tests.rs`) for what each of the three cases above
 actually asserts.
 
 ## Where a career system attaches
@@ -334,8 +334,7 @@ still additive, neither needing `Key`, `parse` or `Store::record` to change:
 
 **2026-09-14: a campaign cell is now such a sibling table, `[[campaign]]`,
 keyed on `(title, cell name)`.** This is the wiring the paragraph below used
-to say was missing - see `crates/game/src/records.rs`'s own module doc,
-"where a career system attaches", for the full reasoning. In short: keying
+to say was missing. The reasoning, in short: keying
 a campaign medal by `(title, track, mode, class)` - `Key`'s own four parts -
 would have meant two different cells that share a track/mode/class
 overwriting one row, and a `Zone` cell's own `class="Zone"` cannot even
@@ -495,7 +494,7 @@ an empty set. Page:
 The rung a player last stepped to on the campaign's cell screen (the `AI
 difficulty` / `DifficultyButton` row, Square on the pad, a click on HD) is a
 `[[campaign_difficulty]]` table in `records.toml`: one row per campaign title
-(`title` is `oag_game::records::campaign_title`, lower-cased, so `wipeout
+(`title` is `oag_records::campaign_title`, lower-cased, so `wipeout
 pulse` and `wipeout hd` never share a rung; HD and Fury share one). It is written
 the moment the rung changes (`Session::handle_campaign`), not on Confirm, and
 read when a cell screen opens (`oag_game::campaign::with_opening_difficulty`),
@@ -507,3 +506,48 @@ a chosen rect around the authored `DifficultyButton` at x=210 y=252, PSP pixels)
 `--menu-page cell-select` still opens on the saved rung on Pulse as on HD.
 Omega draws HD's screen through the same stage and takes the same path (not
 walked); Pure and 2048 have no cell screen with a rung.
+
+## A port's records file
+
+Every build keeps the same file through `oag-records` (`crates/records`): it takes text and
+gives text, and reads no file, thread or clock. In order, a port:
+
+1. reads the whole file; no file is an empty `Store::default()`;
+2. calls `oag_records::parse(text)` and logs the returned notes. On `Err` it keeps the file as
+   it is (moves or copies it aside) and **never writes over it**;
+3. builds the race's `Key::raced(title.name, requested_circuit, loaded_circuit, mode.name(),
+   class)`, as `oag-game`'s `app/stage.rs` does;
+4. hands `store.get(&key)`'s `best_total_ticks` and `best_lap_ticks` to
+   `oag_hud::RecordTarget::new`, which the HUD chases;
+5. races, holding one `Counted::default()` for the run;
+6. on leaving a race and at its finish, takes `race.core.observation()`
+   (`SimRace::observation`, in `oag-raceplay`);
+7. for a Detonator or Zone run, first calls `store.judge_score(&key, score, true)`: the
+   only way a Detonator score reaches the row (a Zone's also travels in the observation);
+8. calls `store.record_run(key, observation, &mut counted)`;
+9. writes `store.to_text()` back.
+
+A port must never leave a half file, and its filesystem may not have the desktop's atomic
+rename (`oag_io::write`, ADR-0095). Write the new text to a second file, read it back and check
+that `parse` accepts it with no notes and that it is the text written, and only then replace.
+
+- **3DS:** whether a rename onto an existing file succeeds is unverified; check on the device
+  before relying on `oag_io::write`. If it fails, rename the old file away first, then the new
+  one into place, and on load fall back to the old name.
+- **PSP:** the port's `std` cannot rename, remove, sync or make a folder, and opens files for
+  reading only (`ports/psp/std-fs.rs`), so the write goes through `sceIo` calls.
+
+A cut file can still parse, with fewer rows, so `parse` alone cannot tell a whole copy from a
+half one. A port that cannot replace atomically keeps two copies and ends each with the line
+`# complete`, a TOML comment `parse` ignores:
+
+1. write the text and that line to the second copy, read it back and compare;
+2. only then write the same to the main file.
+
+On load it takes the first of main and second that ends with that line; if neither does (a
+file copied from a desktop), the first that parses.
+
+Campaign, loyalty, found, seen, XP and cursor rows that a port does not read survive its write,
+pinned by `crates/records/src/tests.rs::a_race_only_write_leaves_every_other_table_as_it_was`.
+A port banks no loyalty and no XP. A desktop build also drops what it does not know: an unknown
+table or key in a newer file does not survive an older build's write.

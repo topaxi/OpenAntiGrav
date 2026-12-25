@@ -65,16 +65,16 @@ pub(crate) enum Screen {
 ///
 /// **Kept across launches, ours, not the original's**: the slot and the grid
 /// `Grid Selection` was last on live in the records store per campaign
-/// ([`crate::records::CampaignCursor`]), so the same holds after a
+/// ([`oag_records::CampaignCursor`]), so the same holds after a
 /// relaunch. The original's slot lives in the screen object, which a reboot
 /// resets; whether its `Grid Selection` index survives leaving the campaign
 /// is not measured, and ours keeps it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct CellCursor(crate::records::CampaignCursor);
+pub(crate) struct CellCursor(oag_records::CampaignCursor);
 
 impl CellCursor {
     /// The position a campaign's screens last closed on.
-    pub(crate) fn kept(kept: crate::records::CampaignCursor) -> Self {
+    pub(crate) fn kept(kept: oag_records::CampaignCursor) -> Self {
         Self(kept)
     }
 
@@ -99,7 +99,7 @@ impl CellCursor {
     }
 
     /// What to write back to the store.
-    pub(crate) fn into_kept(self) -> crate::records::CampaignCursor {
+    pub(crate) fn into_kept(self) -> oag_records::CampaignCursor {
         self.0
     }
 
@@ -227,14 +227,14 @@ pub(crate) struct CampaignStage {
     /// [`Self::nav_legend_draw`]. `None` the rest of the time.
     pub(crate) notice: Option<String>,
     /// [`oag_title::Title::name`], for [`Self::medal_of`] - the same string
-    /// `crate::records::Key::new`'s own `title` takes. Also what
+    /// `oag_records::Key::new`'s own `title` takes. Also what
     /// `crate::app::menu_stage::MenuStage::render` and
     /// `crate::app::session::pointer::campaign_pointer` dispatch on to
     /// pick between Pulse's draw/pointer functions and
     /// [`oag_ui_screens::campaign::hd`]'s own, since both screens share one name.
     title: String,
     /// What the campaign rows of [`Self::records`] are filed under:
-    /// [`crate::records::campaign_title`] for the disc's own campaign (which
+    /// [`oag_records::campaign_title`] for the disc's own campaign (which
     /// differs from [`Self::title`] on a title's second pressing), the
     /// namespaced `crate::campaign::custom::Custom::records_title` for a
     /// mod's, so its progress never meets the original's rows. Per-track
@@ -258,7 +258,7 @@ pub(crate) struct CampaignStage {
     /// already makes, and safe for the same reason: nothing mutates
     /// `Session::records` while a campaign screen is open, only a finished
     /// or escaped race does, and reaching one closes this stage first.
-    records: crate::records::Store,
+    records: oag_records::Store,
     /// See [`CellCursor`]'s own doc.
     cell_cursor: CellCursor,
     /// **HD only.** The flyer cards `Grid Selection` draws behind its
@@ -301,7 +301,7 @@ pub(crate) struct CampaignStageArgs {
     pub(crate) title_ref: &'static oag_title::Title,
     pub(crate) platform: oag_disc::Platform,
     pub(crate) circuit_names: oag_ui::language::CircuitNames,
-    pub(crate) records: crate::records::Store,
+    pub(crate) records: oag_records::Store,
     pub(crate) flyers: Option<crate::flyer::Flyers>,
     pub(crate) circuit_emblems: std::collections::HashMap<String, String>,
     pub(crate) custom: Option<crate::campaign::custom::Custom>,
@@ -343,7 +343,7 @@ impl CampaignStage {
             crate::records::session_ticker_seed(),
         );
         let campaign_title = custom.as_ref().map_or_else(
-            || crate::records::campaign_title(title_ref, platform),
+            || oag_records::campaign_title(title_ref, platform),
             |custom| custom.records_title.clone(),
         );
         let tiers = custom.as_ref().map_or_else(
@@ -653,7 +653,7 @@ impl CampaignStage {
     pub(crate) fn remember_difficulty(
         &mut self,
         difficulty: race_campaign::Difficulty,
-    ) -> (String, crate::records::Difficulty) {
+    ) -> (String, oag_records::Difficulty) {
         let stored = to_record_difficulty(difficulty);
         self.records
             .set_campaign_difficulty(&self.campaign_title, stored);
@@ -690,7 +690,7 @@ impl CampaignStage {
     fn grid_summary(
         grid: &race_campaign::Grid,
         title: &str,
-        records: &crate::records::Store,
+        records: &oag_records::Store,
         tiers: &race_campaign::MedalTiers,
         custom: Option<&crate::campaign::custom::Custom>,
     ) -> oag_ui_screens::campaign::GridSummary {
@@ -1046,7 +1046,7 @@ impl CampaignStage {
     }
 
     /// `Line5`'s own value - `Cell_SavedRecord`, in centiseconds, or zones for a Zone cell. Read off
-    /// the general per-track/mode/class [`crate::records::Store`] rather
+    /// the general per-track/mode/class [`oag_records::Store`] rather
     /// than a per-cell store this build does not keep (see
     /// [`oag_ui_screens::campaign::CellSelection::records`]'s own doc): a campaign
     /// race already folds into that same table, keyed by the cell's own
@@ -1058,10 +1058,10 @@ impl CampaignStage {
     /// `best_lap_ticks` (its only meaningful quantity - it never finishes).
     /// **Zone** reads the best zone of the circuit across classes. Every other mode answers
     /// `None`: `Race`'s own record is a position, not a time, and `Elimination` has no kill
-    /// count in [`crate::records::Record`] to read.
+    /// count in [`oag_records::Record`] to read.
     fn saved_record_centiseconds(
         cells: &[race_campaign::Cell],
-        records: &crate::records::Store,
+        records: &oag_records::Store,
         title: &str,
         cell_name: &str,
     ) -> Option<i64> {
@@ -1072,7 +1072,7 @@ impl CampaignStage {
             let zones = records.zone_best(title, cell.track.as_deref()).zones;
             return (zones > 0).then_some(i64::from(zones));
         }
-        let key = crate::records::Key::new(title, cell.track.as_deref(), mode.name(), &cell.class);
+        let key = oag_records::Key::new(title, cell.track.as_deref(), mode.name(), &cell.class);
         let record = records.get(&key)?;
         let ticks = match mode {
             oag_race::Mode::TimeTrial => record.best_total_ticks,
@@ -1150,7 +1150,7 @@ impl CampaignStage {
     /// The cursor as it stands as the campaign closes, for the session to
     /// carry to the next `RACE CAMPAIGN` (measured: the original's survives
     /// leaving the campaign, see [`CellCursor`]).
-    pub(crate) fn cursor_on_close(&mut self) -> (String, crate::records::CampaignCursor) {
+    pub(crate) fn cursor_on_close(&mut self) -> (String, oag_records::CampaignCursor) {
         self.note_grid();
         if let Screen::Cell { model, .. } = &self.screen {
             self.cell_cursor.remember(model);
@@ -1399,7 +1399,7 @@ mod tests {
             title_ref: oag_hd::TITLE,
             platform: oag_disc::Platform::Ps3,
             circuit_names: oag_ui::language::CircuitNames::default(),
-            records: crate::records::Store::default(),
+            records: oag_records::Store::default(),
             flyers: None,
             circuit_emblems: std::collections::HashMap::new(),
             custom: None,
@@ -1452,7 +1452,7 @@ mod tests {
     /// A Zone cell's record line is the circuit's best zone, whatever class the cell names.
     #[test]
     fn a_zone_cells_record_is_the_best_zone_of_its_circuit() {
-        let (records, _) = crate::records::parse(
+        let (records, _) = oag_records::parse(
             "[[records]]\ntitle = \"wipeout pulse\"\ntrack = \"a\"\nmode = \"zone\"\n\
              class = \"venom\"\nbest_zone = 26\n",
         )

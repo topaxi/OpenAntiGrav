@@ -853,7 +853,7 @@ impl Session {
                     .find(|candidate| {
                         matches!(
                             &candidate.state,
-                            crate::launcher::State::Playable(title) if title.slug() == *slug
+                            oag_ui_screens::shell::launcher::State::Playable(title) if title.slug() == *slug
                         )
                     })
                     .ok_or_else(|| {
@@ -895,7 +895,7 @@ impl Session {
         let Some(title) = self.campaign_title() else {
             return;
         };
-        let kept = crate::records::CampaignCursor {
+        let kept = oag_records::CampaignCursor {
             grid: Some(name.to_string()),
             slot: None,
         };
@@ -908,7 +908,7 @@ impl Session {
 /// writes the store off the render thread, as the campaign closes or a race
 /// launches from it.
 fn keep_cursor(
-    records: &mut crate::records::Store,
+    records: &mut oag_records::Store,
     phases: &mut oag_ui_screens::campaign::pulse::SelectorPhases,
     campaign: &mut CampaignStage,
 ) {

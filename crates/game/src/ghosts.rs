@@ -2,7 +2,7 @@
 //! `records.toml`.
 //!
 //! `<config dir>/oag/ghosts/<title>/<mode>/<class>/<track>.oagr`, each part
-//! the [`records::Key`] spells, made safe for a file name. The file is an
+//! the [`oag_records::Key`] spells, made safe for a file name. The file is an
 //! [`oag_replay::Replay`] whose [`Replay::ghost`] is the lap drawn; its header
 //! repeats the key verbatim, and a file whose header names another key is
 //! ignored rather than raced. See ADR-0055 for the format, and
@@ -32,7 +32,7 @@ use anyhow::{Context, Result};
 use log::{debug, error, info, warn};
 use oag_replay::{Header, Replay};
 
-use crate::records::Key;
+use oag_records::Key;
 
 /// The extension a ghost file carries.
 pub const EXTENSION: &str = "oagr";

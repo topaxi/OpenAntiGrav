@@ -64,7 +64,7 @@ pub(crate) struct RaceStage {
     /// that produced it, because neither is reachable from a finished or an
     /// escaped race any other way. See `Session::frame`'s finish-transition
     /// arm and `Session::escape`, the only two readers.
-    pub(crate) result_key: crate::records::Key,
+    pub(crate) result_key: oag_records::Key,
     /// The archive entry of the circuit the race loaded, as the loader names it
     /// (`oag_raceplay::Loaded::circuit`).
     pub(crate) circuit: String,
@@ -81,9 +81,9 @@ pub(crate) struct RaceStage {
     /// is escaped rather than finished: [`oag_raceplay::SimRace::results`] is
     /// `None` on that path too, so there is no table for it to be drawn on.
     /// See `Session::frame`'s finish-transition arm, the only writer.
-    pub(crate) personal_best: Option<crate::records::PersonalBest>,
+    pub(crate) personal_best: Option<oag_records::PersonalBest>,
     /// A Detonator run's record notice, judged where the race is saved (before it is folded in).
-    pub(crate) score_record: Option<oag_ui_screens::endrace::ScoreRecord>,
+    pub(crate) score_record: Option<oag_records::ScoreRecord>,
     /// Whether this race's result has already been folded into
     /// `Session::records` and saved **since this stage last became live** -
     /// not "ever", which is why `Session::resume_race` clears it back to
@@ -478,7 +478,7 @@ impl RaceStage {
     }
 
     /// Files a Pure Free Play race apart from Single Race, which it runs as
-    /// ([`crate::records::Key::filed_for_cell`]), and makes its lap watch forget the Single Race
+    /// ([`oag_records::Key::filed_for_cell`]), and makes its lap watch forget the Single Race
     /// best it was armed with at load. Called where the launch's run is handed to the stage, the
     /// first place the cell is known.
     pub(crate) fn file_free_play_apart(&mut self) {
@@ -499,9 +499,9 @@ impl RaceStage {
     /// `record_run` folds the run into the store.
     pub(crate) fn judge_score(
         &mut self,
-        records: &mut crate::records::Store,
-        key: &crate::records::Key,
-        observation: &crate::records::Observation,
+        records: &mut oag_records::Store,
+        key: &oag_records::Key,
+        observation: &oag_records::Observation,
         keep: bool,
     ) {
         let score = match self.race.core.sim.detonator_score() {
@@ -511,58 +511,30 @@ impl RaceStage {
         self.score_record = score.map(|score| records.judge_score(key, score, keep));
     }
 
-    /// Reads the player's own outcome so far, straight off [`race::Race`]'s
-    /// already-public state - never from inside a tick.
-    ///
-    /// The one place both capture sites (`Session::frame`'s finish-transition
-    /// arm and `Session::escape`) build an
-    /// [`crate::records::Observation`], so the field list only has to
-    /// agree with `crate::records` in one place. See that module's own
-    /// doc for why it takes primitives rather than a `&Race`.
-    pub(crate) fn observation(&self) -> crate::records::Observation {
-        let standing = self.race.core.player_standing();
-        // A destroyed craft's race is over but has no finish, no time and no lap to keep.
-        let forfeited = self.race.core.result_forfeited();
-        let finished = self.race.core.sim.finished() && !forfeited;
-        // A scored race (an HD Eliminator) is placed on its points, the board's own order, which
-        // the results table, the headline, the voice and the record all read.
-        let place = self
-            .race
-            .core
-            .results()
-            .filter(|board| board.scored())
-            .and_then(|board| board.row_of(self.race.core.player_slot()))
-            .map_or_else(|| self.race.core.player_place(), |row| row.place);
+    /// [`oag_raceplay::SimRace::observation`] with what this run's campaign adds: the medal,
+    /// the difficulty and a 2048 wreck's place. The one place both capture sites
+    /// (`Session::frame`'s finish-transition arm and `Session::escape`) build an
+    /// [`oag_records::Observation`].
+    #[must_use]
+    pub(crate) fn observation(&self) -> oag_records::Observation {
+        let core = &self.race.core;
+        let observed = core.observation();
         // A 2048 event places a wreck behind the survivors, and pays its place award for it.
-        let place = if forfeited && self.campaign_2048_event.is_some() {
-            self.race.core.wrecked_place()
+        let place = if core.result_forfeited() && self.campaign_2048_event.is_some() {
+            Some(core.wrecked_place())
         } else {
-            place
+            observed.place
         };
-        crate::records::Observation {
-            finished,
-            place: Some(place),
-            laps_completed: crate::records::laps_completed(
-                standing.lap,
-                finished,
-                self.race.core.sim.world.laps_target(),
-            ),
-            // The racing clock, so a finish time - and the medal and record
-            // it feeds - excludes the start-line countdown.
-            tick: oag_race::race_clock_ticks(
-                standing
-                    .finish_tick
-                    .unwrap_or(self.race.core.sim.world.tick),
-            ),
-            best_lap_ticks: standing.best_lap_ticks.filter(|_| !forfeited),
+        oag_records::Observation {
+            place,
             campaign_medal: self
-                .campaign_medal(finished, standing.best_lap_ticks)
+                .campaign_medal(observed.finished, core.player_standing().best_lap_ticks)
                 .or_else(|| self.campaign_2048_medal()),
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
                 .map(crate::unlock::to_record_difficulty),
-            zone: crate::race_capture::describe::zone_run(&self.race),
+            ..observed
         }
     }
 
@@ -578,13 +550,13 @@ impl RaceStage {
     /// `Medal::Silver` is never produced by this function; floor maps to
     /// floor and top to top rather than squashing the two into adjacent
     /// rungs. See `docs/architecture/persistence.md`'s own 2048 paragraph.
-    fn campaign_2048_medal(&self) -> Option<crate::records::Medal> {
+    fn campaign_2048_medal(&self) -> Option<oag_records::Medal> {
         let progress = self.campaign_2048_event.as_ref()?;
         let objectives = progress.objectives.as_ref()?;
         let outcome = crate::endrace::touch::event_outcome(&self.race);
         match oag_2048::campaign::evaluate_tier(objectives, &outcome)? {
-            oag_2048::campaign::Tier::Elite => Some(crate::records::Medal::Gold),
-            oag_2048::campaign::Tier::Pass => Some(crate::records::Medal::Bronze),
+            oag_2048::campaign::Tier::Elite => Some(oag_records::Medal::Gold),
+            oag_2048::campaign::Tier::Pass => Some(oag_records::Medal::Bronze),
         }
     }
 
@@ -645,7 +617,7 @@ impl RaceStage {
         &self,
         finished: bool,
         best_lap_ticks: Option<u32>,
-    ) -> Option<crate::records::Medal> {
+    ) -> Option<oag_records::Medal> {
         let tier = self.campaign_tier(finished, best_lap_ticks)?;
         Some(crate::unlock::to_records_medal(
             self.campaign_tiers().class(tier),

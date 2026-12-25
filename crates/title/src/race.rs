@@ -188,7 +188,7 @@ pub use announcer::{
     ZoneClassAnnouncer, ZoneClassTone,
 };
 pub use fresh::{FreshTeam, FreshVariant};
-pub use lineage::CircuitLineage;
+pub use lineage::{CircuitLineage, WeaponTables};
 pub use sound::{
     CircuitBanks, CopyLaw, Crossfade, CueEmitter, EmitterRange, EmitterRanges, HashedCue,
     HashedCues, LeachAttachEmitter, PadRefusedCue, RangeSource, ShotEmitter, SoundBanks,

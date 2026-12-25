@@ -92,6 +92,9 @@ impl Session {
         self.gpu.output.window.set_resizable(!windowed);
         if windowed {
             let size = wanted.window_size;
+            let sized_for = monitor
+                .clone()
+                .or_else(|| self.gpu.output.window.current_monitor());
             let _ = self
                 .gpu
                 .output
@@ -99,7 +102,10 @@ impl Session {
                 .request_inner_size(crate::app::window::request_size(
                     size,
                     crate::app::window::under_gamescope(monitor.as_ref()),
-                    monitor.as_ref().map(|m| (m.size().width, m.size().height)),
+                    sized_for.as_ref().map_or(1.0, |m| m.scale_factor()),
+                    sized_for
+                        .as_ref()
+                        .map(|m| (m.size().width, m.size().height)),
                 ));
             // Moved before it is resized as far as the compositor is concerned,
             // both being requests it may reorder or drop; the position is
@@ -139,13 +145,13 @@ impl Session {
     }
 
     /// What this session's campaign rows are filed under - see
-    /// [`crate::records::campaign_title`]. `None` before any source is open.
+    /// [`oag_records::campaign_title`]. `None` before any source is open.
     pub(crate) fn campaign_title(&self) -> Option<String> {
         self.shell
             .as_ref()
             .map(|shell| (shell.title, shell.platform))
             .or(self.race_title.zip(self.race_platform))
-            .map(|(title, platform)| crate::records::campaign_title(title, platform))
+            .map(|(title, platform)| oag_records::campaign_title(title, platform))
     }
 
     /// [`Self::render_profile_mut`]'s read-only sibling, for the frame loop

@@ -740,7 +740,7 @@ fn captured_detonator(new_record: bool) -> oag_ui_screens::endrace::DetonatorRes
         bombs,
         chains: [0; 3],
         score,
-        record: oag_ui_screens::endrace::ScoreRecord::judge(score as u32, 0),
+        record: oag_records::ScoreRecord::judge(score as u32, 0),
     }
 }
 

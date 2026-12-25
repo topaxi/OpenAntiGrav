@@ -501,7 +501,7 @@ fn a_campaign_on_a_disc_that_is_not_here_is_left_out_by_name() {
 #[test]
 fn mod_progress_and_disc_progress_never_meet() {
     needs_examples!();
-    use crate::records::{Medal as Stored, Store};
+    use oag_records::{Medal as Stored, Store};
     let custom = example();
     let mut records = Store::default();
     records.record_campaign("Wipeout Pulse", "grid0_2_1", Some(Stored::Gold), None);
@@ -911,7 +911,7 @@ fn a_tier_the_campaign_does_not_declare_is_refused_by_name() {
 
 #[test]
 fn a_stored_tier_is_read_back_by_name_against_the_campaigns_list() {
-    use crate::records::{Medal as Stored, Store, TierEarned};
+    use oag_records::{Medal as Stored, Store, TierEarned};
     let custom = platinum_campaign(PLATINUM_TIERS).unwrap();
     let order: Vec<&str> = custom.tiers.iter().map(|(_, t)| t.name.as_str()).collect();
     let mut records = Store::default();
@@ -973,7 +973,7 @@ fn a_launch_keeps_a_tier_by_name_and_names_the_tiers_the_title_has_no_phrase_for
         level: None,
         pilot: None,
     };
-    let mut records = crate::records::Store::default();
+    let mut records = oag_records::Store::default();
     launch.record_result(&mut records, "grid0_1_1", Some("platinum"), None);
     launch.record_result(&mut records, "grid0_1_1", Some("silver"), None);
     let row = records
@@ -986,7 +986,7 @@ fn a_launch_keeps_a_tier_by_name_and_names_the_tiers_the_title_has_no_phrase_for
     );
     assert_eq!(
         row.best_medal,
-        Some(crate::records::Medal::Gold),
+        Some(oag_records::Medal::Gold),
         "the class that stands in"
     );
     assert_eq!(row.best_points, Some(4));

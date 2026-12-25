@@ -97,7 +97,7 @@ pub(super) struct MenuPageArgs<'a> {
     /// `crate::race_capture::CaptureOptions::previous_best` is - see the call site in
     /// `capture.rs`. Taken rather than loaded in here so this function stays
     /// testable on a hand-built `Store` with no real `<config dir>` involved.
-    pub(super) records: &'a crate::records::Store,
+    pub(super) records: &'a oag_records::Store,
     pub(super) backdrop: Option<oag_ui::menu::Picture>,
     pub(super) skin: &'a oag_ui::menu::Skin,
     /// The width of a string in the face the entries are drawn in, which a
@@ -764,7 +764,7 @@ fn records_draws(
     skin: &oag_ui::menu::Skin,
     title: &'static oag_title::Title,
     tracks: &[oag_raceplay::catalogue::Track],
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     mods: &[crate::mods::Listing],
     strings: &oag_ui::language::StringTable,
 ) -> Vec<oag_ui::frontend::Draw> {
@@ -1151,7 +1151,7 @@ pub(super) fn picker_page(
             let saved = if shows_loyalty {
                 crate::records::load()
             } else {
-                crate::records::Store::default()
+                oag_records::Store::default()
             };
             if let Some(skins) = title.race.player_skins {
                 let ids: Vec<String> = teams.iter().map(|team| team.id.clone()).collect();

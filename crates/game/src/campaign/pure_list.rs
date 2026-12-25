@@ -269,7 +269,7 @@ pub fn locked_teams(
 pub fn locked_teams_on(
     title: &oag_title::Title,
     archives: &mut oag_assets::Archives,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> Vec<String> {
     if title.campaign.list_entry.is_none() || crate::unlock::unlock_all() {
         return Vec::new();
@@ -288,7 +288,7 @@ pub fn locked_teams_on(
 pub fn locked_teams_of(
     campaign: &PureCampaign,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> Vec<String> {
     if crate::unlock::unlock_all() {
         return Vec::new();

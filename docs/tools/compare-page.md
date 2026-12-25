@@ -2865,6 +2865,10 @@ the set was a 1.7 GB directory, `data/compare-curated/`, copied between hosts by
 copies drifted (one host published pairs the other lacked). `[page] images` works in any manifest: a
 path relative to the manifest's directory, `.` when absent.
 
+**Circuit pages are picked by circuit.** `[page] tours = ["2048/altima", "2048/sol"]` in a curated
+manifest publishes those circuits' tours from `<images>/tours/`; a tour nobody listed stays off the
+public page, and a name with no finished pair refuses the build.
+
 The curated set picks the pairs and may reword them; `just compare-rerender-all` writes only into
 `data/reference/compare-page/`. So with no argument, publishing first carries newer re-renders across.
 For each curated entry whose id has a later `rendered_at` in the reference set, with the same `ours`

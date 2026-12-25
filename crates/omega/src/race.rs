@@ -303,6 +303,12 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
         per_second: 10.0,
         floor: 20.0,
     }),
+    // `GameMode_RaceManager` picks the fourth table (v1.07 `0x015d2b01`) and the Eliminators the
+    // fifth (`0x015dd81c`): `docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, confidence 92.
+    weapon_tables: Some(oag_title::race::WeaponTables {
+        race: r"Data\XML\WeaponStats_Race_2048.xml",
+        elimination: Some(r"Data\XML\WeaponStats_Elimination_2048.xml"),
+    }),
 }];
 
 /// The twelve HD-era teams that ship a model per Fury variant, spelled as

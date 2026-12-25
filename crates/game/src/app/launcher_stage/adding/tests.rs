@@ -26,7 +26,7 @@ fn two_documents_of_one_name_get_two_stand_in_paths() {
 fn a_document_is_asked_about_by_name_and_size_and_is_never_a_move() {
     let (files, map) = stand_ins(vec![document("Pulse (EU).chd", 209_641_140)]);
     let to = oag_testdata::scratch::dir("adding-document");
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let Checked::Ask { game, plan, .. } = check(
         &files,
         &Folders {
@@ -50,7 +50,7 @@ fn a_document_is_asked_about_by_name_and_size_and_is_never_a_move() {
 fn a_document_that_is_not_a_kind_of_game_file_is_refused_before_any_copy() {
     let (files, map) = stand_ins(vec![document("holiday.jpg", 5)]);
     let to = oag_testdata::scratch::dir("adding-document-refused");
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let Checked::Refused(lines) = check(
         &files,
         &Folders {
@@ -113,7 +113,7 @@ fn folders(root: &std::path::Path) -> Folders {
 
 /// Checks, asks for a copy and adds `file`, as the chooser's workers do.
 fn add_file(file: &std::path::Path, folders: &Folders) -> Added {
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let files = vec![file.to_path_buf()];
     let Checked::Ask { game, .. } = check(&files, folders, &[], &words, &HashMap::new()) else {
         panic!("{} is asked about", file.display())
@@ -164,7 +164,7 @@ fn add_document(
     progress: &Progress,
     answer: impl Fn(&Progress) -> bool,
 ) -> (Added, Vec<(String, Vec<String>)>) {
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let documents = HashMap::new();
     let asked = std::cell::RefCell::new(Vec::new());
     let confirm = |game: String, notes: Vec<String>| {
@@ -254,7 +254,7 @@ fn a_stopped_wait_for_the_player_leaves_nothing_in_either_staging_folder() {
     let (asks, _) = mpsc::channel();
     let (_keep, answers) = mpsc::channel::<bool>();
     let progress = Progress::default();
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let documents = HashMap::new();
     let waited = std::sync::atomic::AtomicBool::new(false);
     let confirm = |game: String, notes: Vec<String>| {
@@ -306,7 +306,7 @@ fn a_dlc_pack_on_a_desktop_is_staged_in_its_own_folder_and_priced_there() {
     let folders = folders(root.path());
     let pack = root.join("Some Pack (DLC).zip");
     zip_of(&pack, &[("UCES00465/PACK9.edat", wad())]);
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let Checked::Ask { plan, .. } = check(
         std::slice::from_ref(&pack),
         &folders,
@@ -356,7 +356,7 @@ fn a_dlc_pack_lands_in_the_dlc_folder_and_the_engines_own_scan_lists_it() {
         &[folders.dlc.join("Some Pack (DLC).zip")],
         &folders,
         &[],
-        &launcher::package::Words::default(),
+        &oag_ui_screens::shell::launcher::package::Words::default(),
         &HashMap::new(),
     );
     assert!(matches!(again, Checked::Placed), "{again:?}");
@@ -385,7 +385,7 @@ fn a_file_that_is_nothing_usable_is_refused_before_anything_is_written() {
     let folders = folders(root.path());
     let text = root.join("notes.txt");
     std::fs::write(&text, "hello").unwrap();
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let checked = check(&[text], &folders, &[], &words, &HashMap::new());
     assert!(matches!(checked, Checked::Refused(_)), "{checked:?}");
     for folder in [&folders.games, &folders.dlc, &folders.mods] {
@@ -399,7 +399,7 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
     let folders = folders(root.path());
     let pack = root.join("Some Pack (DLC).zip");
     zip_of(&pack, &[("UCES00465/PACK9.edat", wad())]);
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let documents = HashMap::new();
     let adding = Adding {
         folders: &folders,

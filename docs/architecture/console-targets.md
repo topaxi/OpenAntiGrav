@@ -15,6 +15,9 @@ none. Nothing links, nothing runs on a device and no console kit is used.
 
 ## Crates
 
+`oag-records` (the records file, `persistence.md`, "A port's records file") is in the recipe
+since 2026-12-25, and was checked for the 3DS and for `mipsel-sony-psp` that day.
+
 Measured 2026-12-23 on `nightly-2026-10-08`. "First blocker" is the first error before
 any change.
 

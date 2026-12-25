@@ -1274,7 +1274,7 @@ pub struct Loaded {
 pub struct Campaign2048Progress {
     /// The event deals its grid afresh each run, so running it again is a load.
     pub deals_grid: bool,
-    /// The `SP.xml` instance name, the key `oag_game::records::Store::record_campaign`
+    /// The `SP.xml` instance name, the key `oag_records::Store::record_campaign`
     /// persists a medal under, as Pulse/HD's launch does a cell's name.
     pub name: String,
     /// The event's own pass/elite bars, when it authors them - `None` for a

@@ -184,7 +184,7 @@ fn the_two_titles_do_not_name_the_same_body_face() {
 /// the `.fnt` glyph tables, on both PSP pressings, which is why this
 /// pins the fact itself rather than trusting a picture.
 ///
-/// This is the fact `crates/game/src/boot/fonts.rs`'s `face_atlas_slot` and
+/// This is the fact `crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot` and
 /// `oag_ui_screens::campaign::footer`'s `Draw::in_role(Some("Default"), ..)` exist
 /// for: a `"default"`-labelled widget has to draw through `Default`'s own
 /// atlas to show mixed case at all, and a `"menu"`-labelled one gains

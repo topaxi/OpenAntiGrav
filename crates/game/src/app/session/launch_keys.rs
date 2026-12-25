@@ -9,10 +9,10 @@ use std::path::PathBuf;
 
 use log::{error, info, warn};
 
-use crate::launcher::Candidate;
 use crate::pending_race::raced_class;
 use oag_raceplay::{Options, catalogue};
 use oag_ui::{menu, strings};
+use oag_ui_screens::shell::launcher::Candidate;
 
 use crate::app::hints;
 use crate::settings::{self, Settings};

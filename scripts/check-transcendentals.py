@@ -111,6 +111,15 @@ ALLOWED = {
         "the rank badge's flip width is a `cos` of the seconds on a page; it "
         "reaches a pixel and no simulation crate depends on `oag-ui-screens`"
     ),
+    "crates/ui-screens/src/shell/launcher/route/face.rs": (
+        "the launcher's lettering: a `hypot` for how long an edge is on screen "
+        "while it turns. It reaches a pixel and no simulation crate depends on "
+        "`oag-ui-screens`"
+    ),
+    "crates/ui-screens/src/shell/launcher/route/kit.rs": (
+        "the launcher's route line and shapes: `hypot` and `atan2` for the "
+        "joints of a drawn path. They reach a pixel, as `face.rs` does"
+    ),
     "crates/core/src/math.rs": (
         "the wrappers themselves - `acos` here is our own libm, which is what "
         "every simulation caller is required to use instead of the platform's"

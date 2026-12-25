@@ -300,10 +300,10 @@ fn a_relaunch_opens_single_player_on_the_mode_screen() {
         !text.contains("grid = "),
         "starting an event files no position:\n{text}"
     );
-    let mut store = oag_game::records::Store::default();
+    let mut store = oag_records::Store::default();
     store.set_campaign_cursor(
         "wipeout pure",
-        &oag_game::records::CampaignCursor {
+        &oag_records::CampaignCursor {
             grid: Some("tournament/Alpha/Venom".to_string()),
             slot: None,
         },

@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use oag_game::records::{Medal, Store};
+use oag_records::{Medal, Store};
 use oag_tables::race_campaign::Grid;
 
 use super::{OPEN_DIRECT, Profile, Value, last_campaign};

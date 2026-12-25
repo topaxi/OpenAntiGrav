@@ -28,10 +28,10 @@ pub struct Weapons {
     /// `oag_raceplay`'s `load_weapons` opens it for `Mode::Eliminator` and falls
     /// back to [`Self::race`], with a report line, where it is `None`.
     pub elimination: Option<&'static str>,
-    /// A second table whose `GiftCannon` block a race takes when [`Self::race`] and
-    /// [`Self::elimination`] author none. Omega alone: its `_2048` tables author the block,
-    /// and the original reads them only under its 2048-lineage modes, which this project does
-    /// not launch (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`, "Omega").
+    /// A second table whose `GiftCannon` block a race takes when the table it read authors none.
+    /// Omega alone, for its prototype on an HD circuit: its `_2048` tables author the block, and
+    /// the original reads them only on the 2048 circuits
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`, "Omega").
     pub gift_cannon_table: Option<&'static str>,
     /// The table a Detonator race reads, or `None` for a title with no Detonator. HD's family
     /// ships it; Pulse's is this project's own, a mod's fallback entry (ADR-0100).
@@ -172,6 +172,14 @@ pub struct Weapons {
     /// Which terms of `WeaponAi_DecideFireOrAbsorb` the title's opponents roll
     /// by, on the [`Self::ai`] odds.
     pub opponent_fire: crate::pre_race::Sourced<OpponentFire>,
+    /// Whether a weapon's hit shakes the struck player's view by the size and length its table
+    /// authors (`true`, `screen_shake_amount` and `screen_shake_time`), or by the program's own
+    /// `0.6` for `0.6` s whatever the table says (`false`).
+    ///
+    /// Omega's 2048 modes read the table (`0x0131fac3`,
+    /// `docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake"). 2048's own
+    /// tables author the same pairs and its reader of them is not known, so it keeps `false`.
+    pub hit_shakes_from_table: crate::pre_race::Sourced<bool>,
 }
 
 /// What differs between titles in the opponents' fire-or-absorb decision.

@@ -473,7 +473,9 @@ impl Session {
         let [left_views, right_views] = &mut self.eye_timing.views;
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
-                stage.render(&self.gpu, &mut encoder, ui_target, rect);
+                if !stereo {
+                    stage.render(&self.gpu, &mut encoder, ui_target, rect);
+                }
                 (None, None)
             }
             // Drawn with the rest of the interface, once per eye (`draw_ui`).

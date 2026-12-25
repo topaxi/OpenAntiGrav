@@ -194,7 +194,7 @@ plain reading above.
 
 **Still not settled, and chosen rather than measured:** the stored best. The
 original's store is per team (`Profile_GetBestRaceTime`, `0x088091a0`);
-`oag_game::records::Key` is circuit, mode and class, so a run in one team's
+`oag_records::Key` is circuit, mode and class, so a run in one team's
 ship races the best of any team's. No live frame has a *stored* best on it
 (the profile used holds none), so the `min` and the campaign `RECORD` branch
 are the decompile plus unit tests, not a frame.

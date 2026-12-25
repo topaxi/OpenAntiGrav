@@ -72,12 +72,12 @@ pub(crate) struct RunContext {
 /// What a race has filed so far: a pause files it, and its end files it again.
 #[derive(Default, Clone)]
 pub(crate) struct Filed {
-    pub(crate) counted: crate::records::Counted,
+    pub(crate) counted: oag_records::Counted,
     /// The 2048 event's best medal as it stood before this race's first filing.
-    medal_before: Option<Option<crate::records::Medal>>,
+    medal_before: Option<Option<oag_records::Medal>>,
     /// The race's records row as it stood before this race's first filing: one row, none
     /// for a key never raced.
-    row_before: Option<Option<crate::records::Record>>,
+    row_before: Option<Option<oag_records::Record>>,
 }
 
 impl Filed {
@@ -85,9 +85,9 @@ impl Filed {
     /// against. Asked before every filing, so the first one fixes the answer.
     pub(crate) fn row_before(
         &mut self,
-        records: &crate::records::Store,
-        key: &crate::records::Key,
-    ) -> Option<&crate::records::Record> {
+        records: &oag_records::Store,
+        key: &oag_records::Key,
+    ) -> Option<&oag_records::Record> {
         self.row_before
             .get_or_insert_with(|| records.get(key).cloned())
             .as_ref()
@@ -98,12 +98,12 @@ impl Filed {
     /// the one reader.
     pub(crate) fn personal_best(
         &mut self,
-        records: &crate::records::Store,
-        key: &crate::records::Key,
-        obs: &crate::records::Observation,
-    ) -> crate::records::PersonalBest {
+        records: &oag_records::Store,
+        key: &oag_records::Key,
+        obs: &oag_records::Observation,
+    ) -> oag_records::PersonalBest {
         let best =
-            crate::records::PersonalBest::compare(&key.mode, self.row_before(records, key), obs);
+            oag_records::PersonalBest::compare(&key.mode, self.row_before(records, key), obs);
         log::debug!(
             "personal best: lap new {}, total new {}, medal new {}",
             best.lap_improved,
@@ -117,10 +117,10 @@ impl Filed {
     /// it was before this race filed anything, which a pause may already have moved.
     pub(crate) fn unlock_baseline(
         &mut self,
-        records: &crate::records::Store,
+        records: &oag_records::Store,
         title: &str,
         cell: &str,
-    ) -> crate::records::Store {
+    ) -> oag_records::Store {
         let prior = self.medal_before(records, title, cell);
         let held = records
             .campaign_medal(title, cell)
@@ -133,10 +133,10 @@ impl Filed {
 
     fn medal_before(
         &mut self,
-        records: &crate::records::Store,
+        records: &oag_records::Store,
         title: &str,
         cell: &str,
-    ) -> Option<crate::records::Medal> {
+    ) -> Option<oag_records::Medal> {
         *self.medal_before.get_or_insert_with(|| {
             records
                 .campaign_medal(title, cell)
@@ -149,11 +149,11 @@ impl Filed {
     /// own filing of the medal must not move.
     pub(crate) fn record_2048(
         &mut self,
-        records: &mut crate::records::Store,
+        records: &mut oag_records::Store,
         title: &str,
         cell: &str,
-        observation: &crate::records::Observation,
-    ) -> Option<crate::records::Medal> {
+        observation: &oag_records::Observation,
+    ) -> Option<oag_records::Medal> {
         let before = self.medal_before(records, title, cell);
         records.record_campaign(title, cell, observation.campaign_medal, None);
         if observation.finished {
@@ -245,7 +245,7 @@ impl crate::app::session::Session {
 #[cfg(test)]
 mod tests {
     use super::Filed;
-    use crate::records::{Key, Medal, Observation, Store};
+    use oag_records::{Key, Medal, Observation, Store};
 
     fn lap(ticks: u32) -> Observation {
         Observation {
@@ -277,8 +277,8 @@ mod tests {
         assert!(!next.personal_best(&records, &key, &lap(800)).lap_improved);
     }
 
-    fn bronze() -> crate::records::Observation {
-        crate::records::Observation {
+    fn bronze() -> oag_records::Observation {
+        oag_records::Observation {
             finished: false,
             place: None,
             laps_completed: 0,

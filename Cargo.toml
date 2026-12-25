@@ -42,6 +42,7 @@ members = [
   "crates/pulse",
   "crates/pure",
   "crates/race",
+  "crates/records",
   "crates/raceplay",
   "crates/rcs",
   "crates/render",
@@ -123,6 +124,7 @@ oag-race = { path = "crates/race" }
 # headless server links the simulation half alone. See `crates/raceplay/Cargo.toml`.
 oag-raceplay = { path = "crates/raceplay", default-features = false }
 oag-rcs = { path = "crates/rcs" }
+oag-records = { path = "crates/records" }
 oag-render = { path = "crates/render" }
 oag-replay = { path = "crates/replay" }
 oag-testdata = { path = "crates/testdata" }

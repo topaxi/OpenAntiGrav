@@ -20,11 +20,11 @@
 //! objective law" section) and `oag_ui::frontend::Frontend::
 //! refresh_campaign_progress` (folding a save into the map). Everything here
 //! checks those against the disc's own `SP.xml`, and the save half against
-//! an in-memory `oag_game::records::Store` built with [`records::parse`] -
+//! an in-memory `oag_records::Store` built with [`oag_records::parse`] -
 //! **never [`records::load`]**, which would read (and on a save, write) this
 //! machine's own `~/.config/oag/records.toml`. A test that touched a real
 //! player's save would be non-deterministic here and destructive on a real
-//! machine; see `oag_game::records::Store::record_campaign`'s own doc for
+//! machine; see `oag_records::Store::record_campaign`'s own doc for
 //! why a `(title, event name)` row is the right key for this.
 
 use std::path::{Path, PathBuf};
@@ -88,7 +88,7 @@ fn sp_xml(source: &Path) -> oag_2048::campaign::Document {
 /// counted unfiltered. See that function's own doc comment.
 /// `boot::reveals2048::refresh` over the source's own tables, as the session does with the
 /// boot's copy of them.
-fn refresh_map(frontend: &mut frontend::Frontend, source: &str, records: &records::Store) {
+fn refresh_map(frontend: &mut frontend::Frontend, source: &str, records: &oag_records::Store) {
     let reads = boot::reveals2048::MapReads::of_source(source).expect("this is 2048");
     boot::reveals2048::refresh(frontend, &reads, oag_2048::TITLE, records, "wipeout 2048");
 }
@@ -169,15 +169,15 @@ fn passing_2048_event_1_opens_2048_event_2_on_the_map() {
 
     // An empty save: every gated event reads Locked, and Event 1 itself
     // (no gate at all) reads Open.
-    let (store, notes) = records::parse("").expect("an empty file is valid TOML");
+    let (store, notes) = oag_records::parse("").expect("an empty file is valid TOML");
     assert!(notes.is_empty());
     fe.refresh_campaign_progress(|name| {
         store
             .campaign_medal("wipeout 2048", name)
             .and_then(|row| row.best_medal)
             .map(|medal| match medal {
-                records::Medal::Gold => EarnedTier::Elite,
-                records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                oag_records::Medal::Gold => EarnedTier::Elite,
+                oag_records::Medal::Silver | oag_records::Medal::Bronze => EarnedTier::Pass,
             })
     });
     assert_eq!(
@@ -190,11 +190,11 @@ fn passing_2048_event_1_opens_2048_event_2_on_the_map() {
     );
 
     // A save with Event 1 passed (bronze): Event 2's own gate opens.
-    let mut store = records::Store::default();
+    let mut store = oag_records::Store::default();
     store.record_campaign(
         "wipeout 2048",
         "2048 - Event 1",
-        Some(records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         None,
     );
     fe.refresh_campaign_progress(|name| {
@@ -202,8 +202,8 @@ fn passing_2048_event_1_opens_2048_event_2_on_the_map() {
             .campaign_medal("wipeout 2048", name)
             .and_then(|row| row.best_medal)
             .map(|medal| match medal {
-                records::Medal::Gold => EarnedTier::Elite,
-                records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                oag_records::Medal::Gold => EarnedTier::Elite,
+                oag_records::Medal::Silver | oag_records::Medal::Bronze => EarnedTier::Pass,
             })
     });
     assert_eq!(
@@ -337,7 +337,7 @@ fn a_finished_event_raises_the_stored_xp_by_the_authored_award() {
     assert_eq!(progress.xp_awards.as_ref(), Some(&awards));
     let tally = || oag_raceplay::xp_tally::XpTally::new(awards.clone(), column);
 
-    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
     assert_eq!(store.xp(), 0);
 
     // Third place clears the pass bar only, after one kill in the race.
@@ -345,7 +345,13 @@ fn a_finished_event_raises_the_stored_xp_by_the_authored_award() {
     gathered.observe_kills(1);
     let kill = awards.xp(6, column);
     assert!(kill > 0, "the table authors Opponent destroyed");
-    let paid = store.bank_event_xp(&mut gathered, None, Some(records::Medal::Bronze), Some(3));
+    let paid = records::bank_event_xp(
+        &mut store,
+        &mut gathered,
+        None,
+        Some(oag_records::Medal::Bronze),
+        Some(3),
+    );
     let pass = awards.xp(oag_tables::xp::award::EVENT_PASS, column);
     let third = awards.xp(oag_tables::xp::award::FINISHED_1ST + 2, column);
     assert!(pass > 0 && third > 0, "the table authors both rows");
@@ -361,26 +367,34 @@ fn a_finished_event_raises_the_stored_xp_by_the_authored_award() {
     let before = store.xp();
     let first = awards.xp(oag_tables::xp::award::FINISHED_1ST, column);
     let elite = awards.xp(oag_tables::xp::award::EVENT_ELITE, column);
-    let paid = store.bank_event_xp(
+    let paid = records::bank_event_xp(
+        &mut store,
         &mut tally(),
-        Some(records::Medal::Bronze),
-        Some(records::Medal::Gold),
+        Some(oag_records::Medal::Bronze),
+        Some(oag_records::Medal::Gold),
         Some(1),
     );
     assert_eq!(paid, elite + first);
     assert_eq!(store.xp(), before + elite + first);
 
     // An elite as a first pass pays both completion awards.
-    let paid = store.bank_event_xp(&mut tally(), None, Some(records::Medal::Gold), Some(1));
+    let paid = records::bank_event_xp(
+        &mut store,
+        &mut tally(),
+        None,
+        Some(oag_records::Medal::Gold),
+        Some(1),
+    );
     assert_eq!(paid, pass + elite + first);
 
     // Repeating a result that does not beat the best pays the finishing place only.
     for (prior, now) in [
-        (records::Medal::Bronze, records::Medal::Bronze),
-        (records::Medal::Gold, records::Medal::Gold),
-        (records::Medal::Gold, records::Medal::Bronze),
+        (oag_records::Medal::Bronze, oag_records::Medal::Bronze),
+        (oag_records::Medal::Gold, oag_records::Medal::Gold),
+        (oag_records::Medal::Gold, oag_records::Medal::Bronze),
     ] {
-        let paid = store.bank_event_xp(&mut tally(), Some(prior), Some(now), Some(1));
+        let paid =
+            records::bank_event_xp(&mut store, &mut tally(), Some(prior), Some(now), Some(1));
         assert_eq!(paid, first, "{prior:?} then {now:?}");
     }
     assert_eq!(store.xp_rank(&ranks), ranks.rank(store.xp()));
@@ -476,8 +490,8 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
 
     let mut archives = oag_2048::open(&text).expect("this is 2048");
     let (_, ranks) = oag_2048::campaign::xp_tables(&mut archives).expect("both XP tables");
-    let (mut store, _) = records::parse("").expect("an empty file parses");
-    let revealable = |frontend: &mut frontend::Frontend, store: &records::Store| {
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
+    let revealable = |frontend: &mut frontend::Frontend, store: &oag_records::Store| {
         refresh_map(frontend, &text, store);
         hidden
             .iter()
@@ -541,12 +555,12 @@ fn a_race_queues_the_cards_for_what_it_opened(
     text: &str,
     ranks: &oag_tables::xp::Ranks,
 ) {
-    let (before, _) = records::parse("").expect("an empty file parses");
-    let (mut now, _) = records::parse("").expect("an empty file parses");
+    let (before, _) = oag_records::parse("").expect("an empty file parses");
+    let (mut now, _) = oag_records::parse("").expect("an empty file parses");
     now.record_campaign(
         "wipeout 2048",
         "2050 - Event 9",
-        Some(records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         None,
     );
     now.bank_xp(ranks.threshold_xp(15, 0));
@@ -640,7 +654,7 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     };
     let (feisar, qirex) = (team("Feisar2048"), team("Qirex2048"));
     let (fighter, speed) = (0, 2);
-    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
     let open_cells = |frontend: &frontend::Frontend| {
         (0..5)
             .flat_map(|team| (0..4).map(move |craft| (team, craft)))
@@ -654,7 +668,7 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     store.record_campaign(
         "wipeout 2048",
         "2048 - Event 4-2",
-        Some(records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         None,
     );
     refresh_map(frontend, text, &store);
@@ -714,7 +728,7 @@ fn the_super_phantom_speed_laps_wait_for_rank_15(
     let lap = bound[0].0.clone();
     frontend
         .refresh_campaign_progress(|name| (name == "2050 - Event 9").then_some(EarnedTier::Pass));
-    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
     store.bank_xp(ranks.threshold_xp(15, 0) - 1);
     refresh_map(frontend, text, &store);
     assert_eq!(
@@ -747,7 +761,7 @@ fn a_rank_reached_by_a_finish_reveals_its_events_on_the_next_map_build() {
     let pass = awards.xp(oag_tables::xp::award::EVENT_PASS, column);
     let rank_10 = ranks.threshold_xp(10, 0);
     let feisar = "Feisar - P Ship Challenge";
-    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
     store.bank_xp(rank_10 - pass);
 
     refresh_map(&mut loaded.frontend, &text, &store);
@@ -757,7 +771,13 @@ fn a_rank_reached_by_a_finish_reveals_its_events_on_the_next_map_build() {
     );
 
     let mut tally = oag_raceplay::xp_tally::XpTally::new(awards, column);
-    let paid = store.bank_event_xp(&mut tally, None, Some(records::Medal::Bronze), None);
+    let paid = records::bank_event_xp(
+        &mut store,
+        &mut tally,
+        None,
+        Some(oag_records::Medal::Bronze),
+        None,
+    );
     assert_eq!(paid, pass, "a first pass pays the pass award alone");
     assert_eq!(ranks.rank(store.xp()), 10);
 

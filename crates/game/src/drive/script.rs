@@ -302,7 +302,7 @@ pub enum Step {
         /// The campaign event's stored name (`tournament/Championship/Venom`).
         event: String,
         /// The tier.
-        medal: crate::records::Medal,
+        medal: oag_records::Medal,
     },
     /// End the run.
     Quit,
@@ -809,9 +809,9 @@ impl Script {
                 [event, medal] => Step::Medal {
                     event: event.clone(),
                     medal: match medal.as_str() {
-                        "gold" => crate::records::Medal::Gold,
-                        "silver" => crate::records::Medal::Silver,
-                        "bronze" => crate::records::Medal::Bronze,
+                        "gold" => oag_records::Medal::Gold,
+                        "silver" => oag_records::Medal::Silver,
+                        "bronze" => oag_records::Medal::Bronze,
                         _ => return Err(format!("{medal:?} is not gold, silver or bronze")),
                     },
                 },

@@ -5,7 +5,7 @@
 use crate::app::race_stage::RaceStage;
 use crate::app::race_stage::hd_loyalty::{HdRace, earned};
 use crate::endrace::own::OwnRun;
-use crate::records::Store;
+use oag_records::Store;
 
 /// [`bank`] for the race on screen, on this machine's own craft and in the race's own mode.
 pub(super) fn bank_race(

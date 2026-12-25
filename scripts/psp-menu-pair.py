@@ -269,7 +269,7 @@ class Rig:
 
     def wait_ticker(self, timeout=480.0):
         """Pulse's footer ticker draws its next message by `rand()` and the grab cannot choose it, so this waits for a frame ours can show:
-        exactly one message on screen, its item one `records/lifetime.rs` counts, its head well inside the viewport. It returns with the CPU
+        exactly one message on screen, its item one `crates/records/src/lifetime.rs` counts, its head well inside the viewport. It returns with the CPU
         **stopped**, the state kept in `ticker_frozen`, and the `shot` that follows grabs that very frame (docs/tools/compare-page.md,
         "`menu-team`: the footer is the original's random ticker draw")."""
         # A watch belongs to one wait: a record's item remembered from the previous screen's ticker could pair an old id with a new message.

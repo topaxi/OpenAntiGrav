@@ -10,9 +10,10 @@
 //! (`docs/ui/split-end-race.md`).
 
 use oag_raceplay::scoreboard::Board;
+use oag_records::ScoreRecord;
 use oag_ui_screens::endrace::{
     DetonatorResults, FieldRow, FieldScore, FieldZone, Headline, LapSplit, PeopleResults,
-    PersonName, PersonRow, Results, ScoreRecord,
+    PersonName, PersonRow, Results,
 };
 
 /// A Detonator run's rows off the race's own state, `None` where the race has no Detonator field.
@@ -22,7 +23,7 @@ use oag_ui_screens::endrace::{
 /// to the target, so stage 5 reads `4 / 14` and a finish `14 / 14`
 /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`, "The stage row is laps
 /// completed"). With no board the craft's own lap counter stands in.
-/// The record notice is the caller's to fill ([`crate::records::Store::judge_score`]).
+/// The record notice is the caller's to fill ([`oag_records::Store::judge_score`]).
 #[must_use]
 pub fn detonator_results(
     sim: &oag_raceplay::RaceSim,

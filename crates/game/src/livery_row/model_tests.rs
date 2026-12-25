@@ -3,8 +3,8 @@
 //! disc's own 87 and 80 are pinned by the ground truth (`selection_screens_ground_truth`).
 
 use super::*;
-use crate::records::Medal;
 use crate::unlock::ModelGate;
+use oag_records::Medal;
 use oag_tables::race_campaign;
 
 const T: &oag_title::Title = oag_hd::TITLE;

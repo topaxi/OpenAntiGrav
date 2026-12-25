@@ -107,8 +107,8 @@ pub(crate) struct RaceStageArgs<'a> {
     /// one path `race::Options::track` itself can be `None` on. Read here
     /// rather than re-derived from `loaded`: `race::Loaded` carries no
     /// `.vex` entry name of its own, only the geometry it resolved to, and
-    /// `crate::records::Key` wants the disc's own path. See
-    /// `crate::records::Key::track`'s own doc.
+    /// `oag_records::Key` wants the disc's own path. See
+    /// `oag_records::Key::track`'s own doc.
     pub(crate) track_entry: Option<&'a str>,
 }
 
@@ -593,7 +593,7 @@ impl Stage {
         // best lap and ghost.
         let foreign_key = setup.foreign.as_ref().map(|id| format!("foreign:{id}"));
         oag_assets::load_trace::phase("records and targets");
-        let result_key = crate::records::Key::raced(
+        let result_key = oag_records::Key::raced(
             title.name,
             foreign_key.as_deref().or(track_entry),
             &circuit,
