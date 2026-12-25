@@ -321,6 +321,59 @@ def run_to_clock(port, target):
     return dbg.read_f32(CLOCK_ADDRESS)
 
 
+#: How far across the surface a held craft may stand from its place at the pose's stop, units: it is held until then
+#: and runs four ticks before the frame's pose is read.
+PLACE_TOLERANCE = 2.0
+#: Speed a held craft may carry at the pose's stop, units/s: what four ticks of gravity give a craft with no ground under it.
+REST_SPEED = 6.0
+
+
+#: Ticks the craft is held on each `--via` hop.
+VIA_TICKS = 6
+
+
+def place_craft(port, args, pair):
+    """Put the player's craft on `--place` and hold it at rest there for `--place-ticks` of its own updates
+    (`psp-drive.py hold_at`), so the pair is taken somewhere on the lap with the chase camera settled."""
+    import importlib.util
+    from ppsspp_debugger import Debugger
+    spec = importlib.util.spec_from_file_location("psp_drive", HERE / "psp-drive.py")
+    drive = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(drive)
+    dbg = Debugger(port)
+    craft = race_field_module().Field(dbg).player["craft"]
+    for hop in args.via or ():
+        # Hops along the line keep the game's own track tracking on the craft, which one long jump can lose.
+        drive.hold_at(dbg, craft, hop[:3], hop[3:6], hop[6:], VIA_TICKS)
+    at = drive.hold_at(dbg, craft, args.place, args.tangent, args.up, args.place_ticks)
+    pair.rec["original"]["placed"] = {"asked": list(args.place), "forward": list(args.tangent), "up": list(args.up),
+                                      "held_ticks": args.place_ticks, "after_hold": list(at),
+                                      "hops": len(args.via or ()), "ticks_per_hop": VIA_TICKS if args.via else 0}
+
+
+def off_place(pose_pos, place, up):
+    """The distance of `pose_pos` from `place` across the surface whose normal is `up`."""
+    n = math.sqrt(sum(c * c for c in up))
+    up = [c / n for c in up]
+    d = [a - b for a, b in zip(pose_pos, place)]
+    along = sum(a * b for a, b in zip(d, up))
+    return math.sqrt(max(0.0, sum(c * c for c in d) - along * along))
+
+
+def hop(text):
+    parts = [float(c) for c in text.split(",")]
+    if len(parts) != 9:
+        raise argparse.ArgumentTypeError("nine numbers, not %r" % text)
+    return tuple(parts)
+
+
+def vector(text):
+    parts = [float(c) for c in text.split(",")]
+    if len(parts) != 3:
+        raise argparse.ArgumentTypeError("x,y,z, not %r" % text)
+    return tuple(parts)
+
+
 def race_field_module():
     """`psp-race-field.py` (a hyphenated name cannot be imported): the original's whole field out of RAM."""
     import importlib.util
@@ -610,6 +663,12 @@ def main():
                     help="the state has both air brakes out (held through the turn): read both levels from the pose row "
                          "(airbrake_l/r, craft+0x2c4/0x2c8, ramped 0..100), refuse a pair where either is under 90, record them "
                          "in pair.json and pass ours --pose-flaps so its flaps are drawn at the same levels")
+    ap.add_argument("--place", type=vector, help="x,y,z: after the load, put the craft here and hold it at rest (--tangent, --up)")
+    ap.add_argument("--tangent", type=vector, help="with --place: the direction to face")
+    ap.add_argument("--up", type=vector, help="with --place: the surface normal there")
+    ap.add_argument("--via", type=hop, action="append",
+                    help="with --place, repeatable: x,y,z,fx,fy,fz,ux,uy,uz of a pose to hop through first")
+    ap.add_argument("--place-ticks", type=int, default=180, help="with --place: ticks the craft is held before the frame")
     ap.add_argument("--mid-lap", action="store_true",
                     help="the state is somewhere on the circuit, not on the grid: --layout forward|reversed is required, the "
                          "layout probe and the start-line distance check (grid states only) are skipped, and the pose "
@@ -627,6 +686,8 @@ def main():
     args = ap.parse_args()
     if "OAG_SHOT_DISPLAY" not in os.environ or "DISPLAY" not in os.environ:
         sys.exit("DISPLAY and OAG_SHOT_DISPLAY must name the instance's own Xvfb")
+    if args.place and not (args.tangent and args.up and args.mid_lap):
+        sys.exit("--place needs --tangent, --up and --mid-lap")
     if not args.home:
         sys.exit("--home (or PP_HOME) must name the instance's own HOME")
     scratch_root = str(ce.MAIN / "data" / "scratch")
@@ -676,6 +737,10 @@ def main():
                    "stopped at %.4f for a target of %.4f" % (reached, args.target_clock))
     elif args.run_ticks > 0:
         run(uv + [HERE / "psp-trace.py", "--port", args.port, "--ticks", args.run_ticks], stdout=subprocess.DEVNULL)
+    if args.place:
+        place_craft(args.port, args, pair)
+        args.ram_write.append("player rigid body (basis, position, velocity)=placed at %s:a tour place, held %d ticks"
+                              % (",".join("%.2f" % c for c in args.place), args.place_ticks))
     if args.field or args.zone or args.hud_readout:
         # After the run to the frame's moment: the timer is written at the stop the frame is taken at (CPU not run
         # after it), so the HUD prints the pickup's own `5.00`, not a countdown the run itself already spent.
@@ -745,6 +810,13 @@ def main():
     run(["magick", shots / ("tick%05d.png" % PRESENTED_LAG), "-crop", "%dx%d+%d+%d" % (ww, wh, wx, wy), "+repage", out / "theirs.png"])
     theirs_row = ce.csv_row(csv, 0)
     theirs = ce.pose_of(theirs_row)
+    if args.place:
+        off = off_place(theirs["pos"], args.place, args.up)
+        pair.rec["original"]["placed"]["off_place_at_stop"] = off
+        pair.check("the craft stands on its place at the pose's stop (the game did not move it)", off <= PLACE_TOLERANCE,
+                   "%.2f units off across the surface" % off)
+        pair.check("the craft is at rest at the pose's stop", theirs_row["speed"] <= REST_SPEED,
+                   "%.2f units/s (held to %.0f or less)" % (theirs_row["speed"], REST_SPEED))
     view = camera_view_of(theirs_row)
     if view is None and args.mid_lap and 6.0 <= camera_craft_distance(theirs_row) <= 12.5:
         # the close chase's spring lags through a turn, so the camera is nearer than its 11.64 at rest; ours renders the

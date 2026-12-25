@@ -1014,7 +1014,17 @@ def toast_over_frame(png, crop="120x10+8+4"):
                           "%[fx:mean.r] %[fx:mean.g] %[fx:mean.b] %[fx:standard_deviation]", "info:"],
                          capture_output=True, text=True, check=True).stdout.split()
     r, g, b, sd = (float(v) for v in out)
-    return r < 0.08 and g > 0.30 and b < 0.25 and sd < 0.12
+    return (r < 0.08 and g > 0.30 and b < 0.25 and sd < 0.12) or info_banner_over_frame(png)
+
+
+def info_banner_over_frame(png):
+    """True when PPSSPP's grey information banner ("Running slow: try turning off software rendering", raised by a loaded
+    machine) covers the top of a 480x272 frame: the full-width row above its text reads the banner's flat (96, 103, 112)."""
+    out = subprocess.run(["magick", str(png), "-crop", "470x3+5+6", "+repage", "-format",
+                          "%[fx:mean.r*255] %[fx:mean.g*255] %[fx:mean.b*255] %[fx:standard_deviation]", "info:"],
+                         capture_output=True, text=True, check=True).stdout.split()
+    r, g, b, sd = (float(v) for v in out)
+    return abs(r - 96) <= 4 and abs(g - 103) <= 4 and abs(b - 112) <= 4 and sd <= 0.02
 
 
 def overlap_score(theirs, ours):
