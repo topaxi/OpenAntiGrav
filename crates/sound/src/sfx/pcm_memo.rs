@@ -11,11 +11,12 @@
 //! bytes: a bank read twice, or two banks that ship one waveform, share it too. The hash reads a
 //! few bytes of the waveform ([`Sampled`]); the map still compares every byte before it answers.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
 
+use oag_audio::Adpcm;
 use oag_bytes::ByteOrder;
 
 /// Hashes a byte string by its length and three 16-byte windows (start, middle, end), so a lookup
@@ -56,6 +57,7 @@ pub(super) enum Codec {
 #[derive(Default)]
 struct Memo {
     adpcm: Waveforms,
+    kept: HashMap<Box<[u8]>, Arc<Adpcm>, BuildHasherDefault<Sampled>>,
     pcm16_big: Waveforms,
     pcm16_little: Waveforms,
 }
@@ -80,6 +82,37 @@ impl Memo {
 
 thread_local! {
     static MEMO: RefCell<Option<Memo>> = const { RefCell::new(None) };
+    static KEEP: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f` with every PS-ADPCM waveform this thread loads left compressed
+/// ([`oag_audio::Sound::adpcm`]), for a host whose hardware decodes it. A cue that lays
+/// waveforms out into one sound is then left to its flat pick.
+pub fn keeping_adpcm<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            KEEP.set(self.0);
+        }
+    }
+    let _restore = Restore(KEEP.replace(true));
+    f()
+}
+
+pub(super) fn keeps_adpcm() -> bool {
+    KEEP.get()
+}
+
+/// `data` compressed, held once per open memo.
+pub(super) fn kept(data: &[u8]) -> Arc<Adpcm> {
+    MEMO.with_borrow_mut(|memo| match memo {
+        Some(memo) => Arc::clone(
+            memo.kept
+                .entry(data.into())
+                .or_insert_with(|| Arc::new(Adpcm::new(data))),
+        ),
+        None => Arc::new(Adpcm::new(data)),
+    })
 }
 
 /// Runs `f` with waveform decodes memoised on this thread; a nested call keeps the outer memo.
