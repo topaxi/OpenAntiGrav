@@ -3881,6 +3881,7 @@ dependencies = [
  "oag-texture",
  "oag-thread",
  "oag-title",
+ "oag-tools",
  "oag-trace",
  "oag-trackfile",
  "oag-ui",
@@ -4123,13 +4124,17 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
+ "dirs",
  "oag-assets",
  "oag-disc",
+ "oag-display",
  "oag-formats",
+ "oag-mesh",
  "oag-mod",
  "oag-source",
  "oag-tables",
  "oag-texture",
+ "oag-vex",
  "semver",
 ]
 

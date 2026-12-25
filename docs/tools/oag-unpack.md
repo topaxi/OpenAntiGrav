@@ -15,6 +15,7 @@ oag-unpack list      <image> [pattern]    file listing
 oag-unpack extract   <image> -o <dir>     extract files
 oag-unpack hexdump   <image> <file>       dump bytes from a file on the disc
 oag-unpack sniff     <image> [pattern]    magic and entropy triage
+oag-unpack textures  <disc> <folder>      every picture, with the line a mod replaces it with
 ```
 
 `pattern` is a glob supporting `*` and `?`, matched case-insensitively. `*`
@@ -135,6 +136,25 @@ revealed that one of them is unencrypted.
 
 Only the first 64 KiB of each file is read, so sniffing a 3.6 GiB disc takes
 seconds.
+
+## `textures`
+
+```sh
+oag-unpack textures data/images/pulse-psp-eu.chd ~/pulse-pictures
+oag-unpack textures data/images/pulse-psp-eu.chd --check ~/mods/repaint
+```
+
+The first writes `index.html` and `thumbnails/`: each picture of the disc with its size and the
+`oag-textures.toml` line that replaces it ([mods](mods.md#a-texture-file-oag-texturestoml)). The
+second reports the lines of a mod's file that do nothing on that disc and the PNGs the game
+refuses, and exits with an error if there is any. The source is what the game takes: an image, an
+unpacked folder or a package, with the DLC on the search path. The page holds game art.
+
+It opens the source as the game does and uses the game's own name matching. On HD/Fury, 2048 and
+the Omega Collection it builds every model and lists under "3D models" what the loaders ask the
+packs for; what they read as data (normal and light maps) is left out. On the WAD titles the names
+come from the disc's own files and its program; the rest are `#` numbers. A run takes under a
+minute, and over five on Omega.
 
 ## Limitations
 

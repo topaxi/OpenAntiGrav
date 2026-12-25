@@ -31,7 +31,11 @@ oag-disc.workspace = true
 oag-formats.workspace = true
 oag-mod.workspace = true
 oag-source.workspace = true
+oag-mesh.workspace = true
+oag-vex.workspace = true
+oag-display.workspace = true
 semver = "1"
+dirs = "7"
 anyhow.workspace = true
 clap.workspace = true
 

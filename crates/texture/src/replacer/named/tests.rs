@@ -104,3 +104,20 @@ fn a_bad_name_says_which_part_is_bad() {
         assert_eq!(Written::parse(text), Err(why), "{text}");
     }
 }
+
+#[test]
+fn a_dot_that_is_no_file_ending_stays_in_the_name() {
+    assert_eq!(
+        stem("Data\\Tex\\Caustics\\save.03.tga"),
+        "data/tex/caustics/save.03"
+    );
+    assert_eq!(
+        stem("data/tex/caustics/save.03"),
+        "data/tex/caustics/save.03"
+    );
+    assert_ne!(
+        stem("data/tex/caustics/save.03"),
+        stem("data/tex/caustics/save.04")
+    );
+    assert_eq!(stem("z:\\Art\\skies\\sky1.tga"), "art/skies/sky1");
+}

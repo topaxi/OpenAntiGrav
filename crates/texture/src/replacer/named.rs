@@ -82,8 +82,15 @@ impl<'a> Picture<'a> {
     }
 }
 
-/// A disc path as a written name is compared: lower case, `/`, from `data/` on, no ending,
-/// Omega's `texturesps4` as `textures`.
+/// The file endings a name is compared without. Any other dot is part of the name
+/// (`caustics/save.03`).
+const FILE_ENDINGS: [&str; 15] = [
+    "mip", "pct", "tga", "png", "fnt", "dat", "gtf", "gxt", "gnf", "dds", "jpg", "bmp", "tif",
+    "vex", "rcsmodel",
+];
+
+/// A disc path as a written name is compared: lower case, `/`, from `data/` on, no drive, no
+/// file ending, Omega's `texturesps4` as `textures`.
 #[must_use]
 pub fn stem(path: &str) -> String {
     let mut out = path.replace('\\', "/").to_ascii_lowercase();
@@ -94,11 +101,15 @@ pub fn stem(path: &str) -> String {
         out.find("/data/").map_or(0, |at| at + 1)
     };
     out.drain(..start);
+    // An artists' path outside `data/` keeps its folders and loses its drive.
+    if out.as_bytes().get(1) == Some(&b':') {
+        out.drain(..2);
+    }
     let lead = out.len() - out.trim_start_matches('/').len();
     out.drain(..lead);
     out = out.replace("/texturesps4/", "/textures/");
     if let Some(dot) = out.rfind('.')
-        && !out[dot..].contains('/')
+        && FILE_ENDINGS.contains(&&out[dot + 1..])
     {
         out.truncate(dot);
     }

@@ -45,6 +45,8 @@ pub struct For<'a> {
 pub struct Read {
     /// The names.
     pub names: Names,
+    /// Each line used: its number, the name it writes and the PNG.
+    pub lines: Vec<(usize, Written, String)>,
     /// What a line could not be used for, each naming the file and line.
     pub problems: Vec<String>,
 }
@@ -82,6 +84,7 @@ pub fn parse(text: &str, disc: For<'_>, holds: &dyn Fn(&str) -> bool) -> Result<
         holds,
         names: Names::default(),
         said: Vec::new(),
+        lines: Vec::new(),
     };
     for (key, value) in &document {
         let title = key.get_ref().as_ref();
@@ -127,6 +130,7 @@ pub fn parse(text: &str, disc: For<'_>, holds: &dyn Fn(&str) -> bool) -> Result<
     reading.said.sort_by_key(|(line, _)| *line);
     Ok(Read {
         names: reading.names,
+        lines: reading.lines,
         problems: reading.said.into_iter().map(|(_, why)| why).collect(),
     })
 }
@@ -156,6 +160,8 @@ struct Reading<'a> {
     names: Names,
     /// What could not be used, with the line it is on.
     said: Vec<(usize, String)>,
+    /// Each line used.
+    lines: Vec<(usize, Written, String)>,
 }
 
 impl Reading<'_> {
@@ -223,6 +229,7 @@ impl Reading<'_> {
             }
             let line = self.line(at);
             here.push((written.clone(), line));
+            self.lines.push((line, written.clone(), file.to_string()));
             self.names.add(written, file);
         }
     }

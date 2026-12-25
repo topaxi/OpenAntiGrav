@@ -35,7 +35,7 @@ version = "1.0.0"
 1. **One table per title**: `wipeout-pulse`, `wipeout-pure`, `wipeout-hd`, `wipeout-2048`,
    `wipeout-omega-collection`. Two tables may point at one PNG.
 2. **The name** is the disc's path. Capitals do not matter, `/` and `\` are the same, and the file
-   ending is left off. So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
+   ending is left off (only a picture or model ending: the dot in `caustics/save.03` stays). So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
    on the others. Omega's `texturesps4` folder counts as `textures`.
 3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures. The
    model is a path or, when it has no known name, its `#` number. **PSP and Pure only.** A PS2
@@ -77,14 +77,14 @@ carries, or hashes it with each picture ending and compares that with the disc's
 
 ## Finding a name
 
-`oag-unpack textures <your disc> <folder>` (to be built) writes a page with a small picture, the
+`oag-unpack textures <your disc> <folder>` writes a page with a small picture, the
 size and the line to copy for every picture on your own disc, with no emulator. `--check <mod>`
 lists lines that match nothing on that disc. The output holds game art. It stays on your machine.
 
 On PSP, PS2 and Pure the disc stores numbers, not names. The tool ships no list of names taken
-from discs. It reads names from your disc's own files, tries your disc's folders with your disc's
-file names, and knows the names our source code already spells. The rest show as `#` numbers with
-their picture. A right name you got elsewhere works too.
+from discs. It reads names from your disc's own files and tries your disc's folders with your
+disc's file names. The rest show as `#` numbers with their picture. On HD, 2048 and Omega it
+builds every model and lists as a model's picture what the loaders ask the packs for. A right name you got elsewhere works too.
 
 ## What can use it, and what it costs
 

@@ -8,6 +8,8 @@
 //! oag-unpack extract   <image> -o <dir>     extract files
 //! oag-unpack hexdump   <image> <file>       dump bytes from a file on the disc
 //! oag-unpack sniff     <image> [pattern]    magic + entropy triage
+//! oag-unpack textures  <disc> <folder>      every picture, with the line to replace it
+//! oag-unpack textures  <disc> --check <mod> the lines of a mod's texture file that do nothing
 //! oag-unpack omega-art [folder]             place an Omega package's pictures beside its unpacked folder
 //! ```
 
@@ -113,6 +115,21 @@ enum Command {
         folder: Option<PathBuf>,
     },
 
+    /// List a disc's pictures with the line a mod's `oag-textures.toml` writes for each.
+    ///
+    /// Writes a page with a small picture of each into FOLDER. The pictures are the game's:
+    /// keep them on your machine. With `--check`, writes nothing and reports the lines of the
+    /// mod's file that do nothing on this disc.
+    Textures {
+        /// The disc image, unpacked folder or package, as the game is given it.
+        disc: String,
+        /// Where the page goes. Not inside a git repository.
+        folder: Option<PathBuf>,
+        /// A mod (folder or zip) whose `oag-textures.toml` to check against the disc.
+        #[arg(long, value_name = "MOD", conflicts_with = "folder")]
+        check: Option<PathBuf>,
+    },
+
     /// Report magic bytes and entropy for each file, to triage unknown formats.
     Sniff {
         /// Disc image (`.chd` or `.iso`).
@@ -155,7 +172,63 @@ fn main() -> Result<()> {
             summary,
         } => sniff(&image, pattern.as_deref(), summary),
         Command::OmegaArt { folder } => omega_art(folder),
+        Command::Textures {
+            disc,
+            folder,
+            check,
+        } => textures(&disc, folder.as_deref(), check.as_deref()),
     }
+}
+
+fn textures(disc: &str, folder: Option<&Path>, check: Option<&Path>) -> Result<()> {
+    let cache = dirs::cache_dir()
+        .context("no cache folder on this system")?
+        .join("oag")
+        .join("dlc");
+    let Some(module) = check else {
+        let folder = folder.context("name the folder the page goes into, or --check <mod>")?;
+        let absolute = std::path::absolute(folder)?;
+        if absolute.ancestors().any(|dir| dir.join(".git").exists()) {
+            println!(
+                "note: {} is inside a git repository; the pictures are the game's, do not commit them",
+                folder.display()
+            );
+        }
+        std::fs::create_dir_all(folder.join("thumbnails"))?;
+        let mut write = |name: &str, width: u32, height: u32, rgba: &[u8]| -> Result<()> {
+            let png = oag_texture::png::encode_rgba(width, height, rgba);
+            std::fs::write(folder.join(name), png)?;
+            Ok(())
+        };
+        let listing = oag_tools::textures::list(disc, &cache, Some(&mut write))?;
+        let page = folder.join("index.html");
+        std::fs::write(&page, oag_tools::textures::write_page(&listing))?;
+        println!(
+            "{} picture(s) of {}; open {}",
+            listing.pictures.len(),
+            listing.title,
+            page.display()
+        );
+        println!(
+            "left out: {} read as data (the game keeps the disc's), {} with no name to write",
+            listing.data.len(),
+            listing.left_out
+        );
+        return Ok(());
+    };
+    let module = oag_mod::Mod::open(module).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let listing = oag_tools::textures::list(disc, &cache, None)?;
+    let findings =
+        oag_tools::textures::check(&module, &listing).map_err(|e| anyhow::anyhow!("{e}"))?;
+    for oag_tools::textures::Finding(text) in &findings {
+        println!("{text}");
+    }
+    anyhow::ensure!(findings.is_empty(), "{} finding(s)", findings.len());
+    println!(
+        "every line for {} names a picture of this disc",
+        listing.title
+    );
+    Ok(())
 }
 
 fn omega_art(folder: Option<PathBuf>) -> Result<()> {

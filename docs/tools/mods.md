@@ -239,6 +239,46 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   does the search. ZIM images (a later pack's format) are read, raw, zlib or zstd, RGBA8888,
   RGBA4444 and RGB565 (`docs/formats/ppsspp-texture-pack.md`, "ZIM images").
 
+## A texture file: `oag-textures.toml`
+
+A mod replaces a game's pictures with its own PNGs by the name the disc has for them, on Pulse
+(PSP and PS2), Pure, HD/Fury, 2048 and Omega. No emulator is needed. The design and its reasons are
+in [ADR-0135](../architecture/adr/0135-a-texture-file-names-pictures-as-the-disc-does.md); the
+schema is `schemas/v1/textures.tosd`.
+
+```toml
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/textures.tosd", version = "1.0.0" }
+
+[wipeout-pulse]
+"data/fe/images/pulse_logo" = "art/logo.png"
+
+[wipeout-hd]
+"data/environments/talons_junction/textures/adverts/ad_feisar" = "art/square.png"
+```
+
+The example mod `repainted` (`assets/mods/examples/repainted`) is one, with pictures drawn by
+us. The file sits beside `oag-mod.toml`, one table per title. A mod with one needs no other key to be
+offered, and it works with or without `[texture-pack]`. The MODS page switches it at once.
+
+1. **Find the names on your own disc:**
+   `oag-unpack textures <disc> <folder>` writes `<folder>/index.html`: a small picture, the size
+   and the line to copy for every picture. The pictures are the game's: keep the folder to yourself.
+2. **Write the lines** under your title's table and put the PNGs in the mod.
+3. **Check them:** `oag-unpack textures <disc> --check <mod>` reports the lines that do nothing on
+   that disc (a typo, a name of another title) and the PNGs the game refuses, and fails.
+
+- A PNG keeps the disc picture's shape, at most 4096 a side and 16 MiB. Alpha means what the
+  disc's alpha meant (on a 2048 hull it is glow, so an opaque picture there glows).
+- Menu and HUD pictures read as on screen. A model's picture has the rows the model reads, which is
+  how the listing shows it.
+- `#XXXXXXXX` stands for a name the disc does not spell. It holds for one platform.
+- `name@model` (PSP and Pure) picks the picture one model draws; `name:1` to `name:4` picks a skin
+  block; `[wipeout-pulse.ps2]` beats `[wipeout-pulse]` on a PS2 disc.
+- Of two mods that replace one picture the higher one wins ([mod order](#mod-order)).
+- Still drawn from the disc: the effect modules' own pictures (billboards among them), particle
+  sprites, atlas crops, normal and light maps, Pure's menu fonts.
+- It changes drawing only: no replay, record or LAN room compares it.
+
 ## Campaigns, pilots and tracks: `campaigns/`, `pilots/`, `tracks/`
 
 A mod may carry custom campaigns, one file each under `campaigns/`; pilots for them
