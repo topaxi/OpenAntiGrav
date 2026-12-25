@@ -1880,7 +1880,10 @@ treat microseconds times 333 as a rough instruction count, not a promise.
 | 44.1 kHz, fixed point, both savings | 1.34 ms (8.0 % of a picture) | 1.57 ms (9.4 %) |
 | 22.05 kHz, both savings | 0.68 ms | 0.78 ms |
 
-The worst single tick at 44.1 kHz was 6.9 ms and 7.6 ms. Fixed point against `f64` differs by
+The worst single tick at 44.1 kHz was 3.5 ms and 4.6 ms (6.9 ms and 7.6 ms while the
+limiter folded its whole 88-frame window for each frame it worked on; it now keeps a running
+minimum, `crates/audio/src/limiter/window.rs`, and the means are 1.29 ms and 1.48 ms, the
+output unchanged). Fixed point against `f64` differs by
 at most one step of 16 bit, voices end on the same ticks, and the PSP's output is bit-equal to
 a desktop's with the feature. Confidence 90 for the equalities (both recordings, three rates),
 40 for the times as a PSP's.
