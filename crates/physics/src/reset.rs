@@ -304,7 +304,7 @@ mod tests {
             let turn = spread(2.0);
             let body = Body {
                 position: spread(far),
-                orientation: Quat::from_scaled_axis(turn * 3.0),
+                orientation: Quat::from_xyzw(turn.x, turn.y, turn.z, 0.5).normalize(),
                 ..Body::default()
             };
             let previous = body.position + spread([0.0, 1.0, 40.0][round % 3]);
