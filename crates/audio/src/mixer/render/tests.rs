@@ -46,3 +46,25 @@ fn a_one_shot_at_no_gain_ends_and_frees_its_voice() {
     assert!(!mixer.is_playing(id));
     assert_eq!(mixer.active_voices(), 0);
 }
+
+/// A mono voice takes a shorter loop than a stereo one; the same source doubled into two
+/// channels is mixed by the general loop, and both must give the same bits, through the
+/// fade, the end and the wrap.
+#[test]
+fn the_mono_loop_gives_the_general_loops_samples() {
+    let mono: Vec<i16> = (0..3_000_i16).map(|n| (n % 97) * 301 - 14_000).collect();
+    let stereo: Vec<i16> = mono.iter().flat_map(|s| [*s, *s]).collect();
+    let mono = Arc::new(Sound::new(mono, 1, 22_050).expect("sound"));
+    let stereo = Arc::new(Sound::new(stereo, 2, 22_050).expect("sound"));
+    for looping in [false, true] {
+        let (mut one, a) = started(mono.clone(), 0.7, looping);
+        let (mut two, b) = started(stereo.clone(), 0.7, looping);
+        let (mut x, mut y) = ([0.0; 1_600], [0.0; 1_600]);
+        for _ in 0..12 {
+            one.render(&mut x);
+            two.render(&mut y);
+            assert_eq!(x, y, "looping {looping}");
+            assert_eq!(one.position(a), two.position(b));
+        }
+    }
+}

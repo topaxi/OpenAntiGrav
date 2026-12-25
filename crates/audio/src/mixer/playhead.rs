@@ -88,6 +88,23 @@ mod float {
             Self { frames, length }
         }
 
+        /// Whether `count` frames from `position` stay short of the source's last frame, and
+        /// of the closing fade unless the source loops.
+        pub(in crate::mixer) fn clear_of(
+            self,
+            position: Playhead,
+            step: Step,
+            count: usize,
+            looping: bool,
+        ) -> bool {
+            let ramp = if looping {
+                0
+            } else {
+                self.length.ceil() as usize + 1
+            };
+            position.stays_within(step, count + 1, self.frames.saturating_sub(ramp + 1))
+        }
+
         /// The level at `position`.
         pub(in crate::mixer) fn level(self, position: Playhead) -> f32 {
             let left = self.frames as f64 - position.0;
@@ -181,6 +198,23 @@ mod fixed {
             }
         }
 
+        /// As the floating-point one.
+        pub(in crate::mixer) fn clear_of(
+            self,
+            position: Playhead,
+            step: Step,
+            count: usize,
+            looping: bool,
+        ) -> bool {
+            let ramp = if looping {
+                0
+            } else {
+                (self.length >> 32) as usize + 2
+            };
+            let frames = (self.end >> 32) as usize;
+            position.stays_within(step, count + 1, frames.saturating_sub(ramp + 1))
+        }
+
         /// The level at `position`.
         pub(in crate::mixer) fn level(self, position: Playhead) -> f32 {
             let left = self.end.saturating_sub(position.0);
@@ -241,6 +275,13 @@ mod tests {
                     y.stays_within(b, 800, frames),
                     "{rate} at {there}"
                 );
+                // Clear of the ramp, a buffer's frames are read at full level.
+                if ca.clear_of(x, a, 800, false) {
+                    assert_eq!(ca.level(x), 1.0, "{rate} at {there}");
+                }
+                if cb.clear_of(y, b, 800, false) {
+                    assert_eq!(cb.level(y), 1.0, "{rate} at {here}");
+                }
                 x.advance(a);
                 y.advance(b);
             }

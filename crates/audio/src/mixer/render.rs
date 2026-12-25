@@ -143,6 +143,28 @@ impl Mixer {
                     heard_rear |= spatial != SpatialMode::Original && pan.is_some();
                 }
                 &mut [][..]
+            } else if voice.hrtf.is_none()
+                && rear_coeff >= 1.0
+                && rear_gain == 1.0
+                && bus != Bus::Music
+                && sound.channels == 1
+                && delay == 0
+                && release.is_none()
+                && closing.clear_of(voice.position, step, into.len() / CHANNELS, voice.looping)
+            {
+                // The commonest voice, mixed by the loop below with every factor that is
+                // one left out.
+                let last = mix_plain(
+                    into,
+                    &sound.samples,
+                    &mut voice.position,
+                    step,
+                    gain,
+                    channel_gain,
+                );
+                voice.rear_state = [last; CHANNELS];
+                heard_rear |= spatial != SpatialMode::Original && pan.is_some();
+                &mut [][..]
             } else {
                 into
             };
@@ -338,6 +360,31 @@ fn read(sound: &Sound, position: Playhead, looping: bool) -> [f32; CHANNELS] {
         sound.frame(index + 1)
     };
     std::array::from_fn(|c| a[c] + (b[c] - a[c]) * frac)
+}
+
+/// Mixes a mono voice that neither ends, wraps nor fades within `into`, and returns the last
+/// source value it read. The same operations in the same order as the general loop.
+fn mix_plain(
+    into: &mut [f32],
+    samples: &[i16],
+    position: &mut Playhead,
+    step: Step,
+    gain: f32,
+    channel_gain: [f32; CHANNELS],
+) -> f32 {
+    let mut last = 0.0;
+    for chunk in into.as_chunks_mut::<CHANNELS>().0 {
+        let index = position.index();
+        let a = f32::from(samples[index]) / -f32::from(i16::MIN);
+        let b = f32::from(samples[index + 1]) / -f32::from(i16::MIN);
+        last = a + (b - a) * position.frac();
+        let level = last * gain;
+        for (c, sample) in chunk.iter_mut().enumerate() {
+            *sample += level * channel_gain[c];
+        }
+        position.advance(step);
+    }
+    last
 }
 
 /// Moves one voice on by `count` output frames without reading it: the delay, release, loop and
