@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use oag_rcs::gxp::holo_billboard::billboard_rates;
+use oag_rcs::gxp::holo_billboard::{Billboard, billboard_rates};
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
@@ -90,6 +90,19 @@ fn pair_slot(emissive: &mut Vec<Described>, pair: &[Described; 2]) -> Option<u32
     u32::try_from(at + 1).ok()
 }
 
+/// The entry's `[drift, layer scroll, layer scale]`.
+fn rates_of(material: &Material, read: Billboard) -> Option<[f32; 3]> {
+    let param = |name| material.param(name_hash(name))?.first().copied();
+    match read {
+        Billboard::Literal(r) => Some([r.drift, r.layer_scroll, 1.0]),
+        Billboard::Parameters => Some([
+            param("TimeConstant1")?,
+            param("scanlineSpeed")?,
+            param("scanlineuvscale")?,
+        ]),
+    }
+}
+
 fn sampler(material: &Material, name: &str) -> Option<String> {
     material.sampler(name_hash(name)).map(str::to_string)
 }
@@ -117,7 +130,9 @@ pub(super) fn plan(
         else {
             continue;
         };
-        let rates = textures(&material.name).and_then(|file| billboard_rates(&file));
+        let rates = textures(&material.name)
+            .and_then(|file| billboard_rates(&file))
+            .and_then(|read| rates_of(material, read));
         let scanlines = picture_memo::picture(&scanlines, textures, report);
         let layer = picture_memo::picture(&layer, textures, report);
         let (Some(rates), Some(scanlines), Some(layer)) = (rates, scanlines, layer) else {
@@ -126,7 +141,7 @@ pub(super) fn plan(
         };
         let pair = [
             Described::of(Surface::HoloRates {
-                rates: [rates.drift, rates.layer_scroll, 1.0],
+                rates,
                 single_pair: false,
             }),
             Described::of(Surface::HoloLayer {
