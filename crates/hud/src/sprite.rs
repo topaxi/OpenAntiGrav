@@ -11,6 +11,7 @@
 //! three images. When a screen needs enough of them for the waste to show, the
 //! lookup below is already in pixels, so only this file has to change.
 
+use oag_texture::box_average::box_average;
 use oag_texture::decode::{Container, decode_as, decode_sniffed};
 use oag_vex::vex;
 
@@ -110,26 +111,41 @@ impl Image {
     ///
     /// Only a PSP `.mip` (`oag_texture::replacer::mip`) or a PS2 texture blob
     /// (`oag_texture::replacer::ps2`) has a key; with no pack on this is a lock read. A picture too large for a sheet (`MAX_ATLAS_SIDE`) is left to the disc's.
-    fn replaced_by_pack(self, blob: &[u8]) -> (Self, Option<[u32; 2]>) {
+    fn replaced_by_pack(self, blob: &[u8], cap: Option<u32>) -> (Self, Option<[u32; 2]>) {
         let Some(picture) =
             oag_texture::replacer::mip(blob).or_else(|| oag_texture::replacer::ps2(blob))
         else {
             return (self, None);
         };
-        let (Ok(width), Ok(height)) = (u16::try_from(picture.width), u16::try_from(picture.height))
-        else {
-            return (self, None);
-        };
-        if picture.width.max(picture.height) > oag_texture::replacer::MAX_ATLAS_SIDE {
+        let logical = [u32::from(self.width), u32::from(self.height)];
+        let limit = |disc: u32, pack: u32| cap.map_or(pack, |factor| pack.min(disc * factor));
+        let size = [
+            limit(logical[0], picture.width),
+            limit(logical[1], picture.height),
+        ];
+        if size[0].max(size[1]) > oag_texture::replacer::MAX_ATLAS_SIDE {
             return (self, None);
         }
-        let logical = [u32::from(self.width), u32::from(self.height)];
+        let (Ok(width), Ok(height)) = (u16::try_from(size[0]), u16::try_from(size[1])) else {
+            return (self, None);
+        };
+        let rgba = if size == [picture.width, picture.height] {
+            picture.rgba.clone()
+        } else {
+            box_average(
+                &picture.rgba,
+                picture.width,
+                picture.height,
+                size[0],
+                size[1],
+            )
+        };
         (
             Self {
                 width,
                 height,
                 bits_per_pixel: 32,
-                rgba: picture.rgba.clone(),
+                rgba,
             },
             Some(logical),
         )
@@ -169,6 +185,27 @@ const GUTTER: u32 = 1;
 /// The tallest a sheet stacks before it starts another column - wgpu's own
 /// default `max_texture_dimension_2d`.
 const MAX_SIDE: u32 = 8192;
+
+/// A sheet past this on either side draws a texture pack's pictures at no more than
+/// [`PACK_FACTOR`] times the disc's size. Pure's menu sheet with a pack on passes it (every
+/// picture is 8 times the disc's, and the art beside its menus is added later); Pulse's does
+/// not.
+const PACK_SOFT_SIDE: u32 = 4096;
+
+/// The most a pack picture is scaled up from the disc's in a sheet past [`PACK_SOFT_SIDE`]: the
+/// PSP's 480-wide screen at 1920.
+const PACK_FACTOR: u32 = 4;
+
+/// Which pictures a sheet is built from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pictures {
+    /// The disc's own.
+    Disc,
+    /// The active texture pack's where it has one.
+    Pack,
+    /// The pack's, no larger than [`PACK_FACTOR`] times the disc's.
+    CappedPack,
+}
 
 // `Placed` moved to `oag_ui::frontend::placement`: it is pure data, and the
 // front end needs to name it without pulling in this module's decode step.
@@ -278,7 +315,7 @@ impl Sheet {
         extra: Vec<DecodedImage>,
         report: &mut Vec<String>,
     ) -> Self {
-        Self::assemble(blobs, extra, false, report)
+        Self::assemble(blobs, extra, Pictures::Disc, report)
     }
 
     /// [`Self::build_with`], each `.mip` in `blobs` drawn from the active texture pack's picture
@@ -293,13 +330,25 @@ impl Sheet {
         extra: Vec<DecodedImage>,
         report: &mut Vec<String>,
     ) -> Self {
-        Self::assemble(blobs, extra, true, report)
+        let mark = report.len();
+        let sheet = Self::assemble(blobs, extra.clone(), Pictures::Pack, report);
+        if sheet.width.max(sheet.height) <= PACK_SOFT_SIDE || !sheet.holds_pack_pictures() {
+            return sheet;
+        }
+        report.truncate(mark);
+        Self::assemble(blobs, extra, Pictures::CappedPack, report)
+    }
+
+    fn holds_pack_pictures(&self) -> bool {
+        self.placed
+            .iter()
+            .any(|(_, placed)| placed.scale != [1.0, 1.0])
     }
 
     fn assemble(
         blobs: &[(String, Vec<u8>)],
         extra: Vec<DecodedImage>,
-        replace: bool,
+        pictures: Pictures,
         report: &mut Vec<String>,
     ) -> Self {
         let mut decoded: Vec<Staged> = Vec::new();
@@ -307,10 +356,10 @@ impl Sheet {
         for (src, blob) in blobs {
             match Image::decode(blob) {
                 Ok(image) => {
-                    let (image, logical) = if replace {
-                        image.replaced_by_pack(blob)
-                    } else {
-                        (image, None)
+                    let (image, logical) = match pictures {
+                        Pictures::Disc => (image, None),
+                        Pictures::Pack => image.replaced_by_pack(blob, None),
+                        Pictures::CappedPack => image.replaced_by_pack(blob, Some(PACK_FACTOR)),
                     };
                     decoded.push(Staged {
                         src: src.clone(),
@@ -462,6 +511,13 @@ impl Sheet {
         self.extended_with(blobs, Vec::new(), report)
     }
 
+    /// [`Self::extended`], each `.mip` drawn from the active texture pack's picture of it as
+    /// [`Self::build_replaced`] does, under the same condition on how it is drawn.
+    #[must_use]
+    pub fn extended_replaced(&self, blobs: &[(String, Vec<u8>)], report: &mut Vec<String>) -> Self {
+        self.grown(blobs, Vec::new(), Pictures::Pack, report)
+    }
+
     /// [`Self::extended`], plus images somebody else already decoded (see
     /// [`Self::build_with`]): an author's PNG, which no blob decoder here reads.
     #[must_use]
@@ -469,6 +525,28 @@ impl Sheet {
         &self,
         blobs: &[(String, Vec<u8>)],
         extra: Vec<DecodedImage>,
+        report: &mut Vec<String>,
+    ) -> Self {
+        self.grown(blobs, extra, Pictures::Disc, report)
+    }
+
+    /// [`Self::extended_replaced`], plus images somebody else already decoded, which a pack's
+    /// picture never replaces.
+    #[must_use]
+    pub fn extended_replaced_with(
+        &self,
+        blobs: &[(String, Vec<u8>)],
+        extra: Vec<DecodedImage>,
+        report: &mut Vec<String>,
+    ) -> Self {
+        self.grown(blobs, extra, Pictures::Pack, report)
+    }
+
+    fn grown(
+        &self,
+        blobs: &[(String, Vec<u8>)],
+        extra: Vec<DecodedImage>,
+        pictures: Pictures,
         report: &mut Vec<String>,
     ) -> Self {
         let fresh: Vec<(String, Vec<u8>)> = blobs
@@ -485,23 +563,45 @@ impl Sheet {
         }
         // An empty sheet is one transparent texel with nothing placed in it,
         // so there is nothing to keep.
-        if self.placed.is_empty() {
-            return Self::build_with(&fresh, extra, report);
+        let keep = if self.placed.is_empty() {
+            None
+        } else {
+            Some([self.width, self.height])
+        };
+        let mark = report.len();
+        let mut below = Self::assemble(&fresh, extra.clone(), pictures, report);
+        let joined = |below: &Self| {
+            keep.map_or([below.width, below.height], |held| {
+                let (at_x, at_y) = Self::beside(held, below.height);
+                [
+                    held[0].max(at_x + below.width),
+                    held[1].max(at_y + below.height),
+                ]
+            })
+        };
+        if pictures == Pictures::Pack
+            && below.holds_pack_pictures()
+            && joined(&below).iter().any(|&side| side > PACK_SOFT_SIDE)
+        {
+            report.truncate(mark);
+            below = Self::assemble(&fresh, extra.clone(), Pictures::CappedPack, report);
         }
-        let below = Self::build_with(&fresh, extra, report);
+        if below.holds_pack_pictures() && joined(&below).iter().any(|&side| side > MAX_SIDE) {
+            report.truncate(mark);
+            report.push(
+                "texture pack: these pictures would make the sheet larger than a texture may be, \
+                 the disc's own are drawn"
+                    .to_string(),
+            );
+            below = Self::assemble(&fresh, extra, Pictures::Disc, report);
+        }
+        let Some(held) = keep else {
+            return below;
+        };
         if below.placed.is_empty() {
             return self.clone();
         }
-        // Stacked under this sheet while that stays within `MAX_SIDE`, the
-        // same texture limit `Self::build` wraps its own columns at;
-        // otherwise the new images go in a column of their own to the right.
-        // Either way every placement this sheet already holds keeps its
-        // rectangle.
-        let (at_x, at_y) = if self.height + below.height <= MAX_SIDE {
-            (0, self.height)
-        } else {
-            (self.width + GUTTER, 0)
-        };
+        let (at_x, at_y) = Self::beside(held, below.height);
         let width = self.width.max(at_x + below.width);
         let height = self.height.max(at_y + below.height);
         let mut rgba = vec![0u8; (width * height * 4) as usize];
@@ -527,6 +627,18 @@ impl Sheet {
             rgba,
             placed,
             density: self.density.clone(),
+        }
+    }
+
+    /// Where a sheet `height` tall goes against one of `held`'s size: under it while that stays
+    /// within `MAX_SIDE`, the limit [`Self::build`] wraps its own columns at, otherwise in a
+    /// column of its own to the right. Either way every placement already held keeps its
+    /// rectangle.
+    fn beside(held: [u32; 2], height: u32) -> (u32, u32) {
+        if held[1] + height <= MAX_SIDE {
+            (0, held[1])
+        } else {
+            (held[0] + GUTTER, 0)
         }
     }
 

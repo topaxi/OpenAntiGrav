@@ -42,7 +42,7 @@ pub(in crate::load) fn field(
     title: &'static oag_title::Title,
     options: &crate::Options,
     slot_teams: &[String],
-    hull_variant: Option<&str>,
+    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
     report: &mut Vec<String>,
 ) -> Vec<Option<Chosen>> {
     let Some(rule) = title.race.opponent_paint else {
@@ -68,7 +68,7 @@ pub(in crate::load) fn field(
     // A replay names none of this machine's pictures, so it draws none.
     let own = match title.race.player_skins {
         Some(skins) if picks.choice == OpponentPaint::Random && options.recorded_mods.is_none() => {
-            oag_livery::user_skin::scan(&oag_livery::user_skin::roots(), skins, slot_teams)
+            oag_livery::user_skin::scan_among(&oag_livery::user_skin::roots(), skins, slot_teams)
         }
         _ => Default::default(),
     };
@@ -84,7 +84,16 @@ pub(in crate::load) fn field(
                 .get(team)
                 .into_iter()
                 .flatten()
-                .filter(|skin| skin.fits(options.mode))
+                .filter(|skin| {
+                    skin.flies(
+                        options.mode,
+                        title.race.eliminator_skin.is_some(),
+                        title
+                            .race
+                            .player_skins
+                            .and_then(|skins| skins.own_hull(circuit_hull)),
+                    )
+                })
                 .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path)))
                 .collect();
             let has_hull = picks.hull.is_some_and(|variant| {
@@ -151,6 +160,7 @@ fn choose(
                 .chain(
                     [rule.alternative, rule.eliminator]
                         .into_iter()
+                        .flatten()
                         .filter_map(|name| Some((name.to_string(), Some(disc(name)?)))),
                 )
                 .filter(|_| !picks.forced);

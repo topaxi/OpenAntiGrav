@@ -244,6 +244,8 @@ pub struct Track {
     /// The foreign (Unity) track file this entry stands for, or `None` for a
     /// circuit of the source's own. See [`crate::foreign`].
     pub foreign: Option<std::path::PathBuf>,
+    /// The `type` the entry authors (`Race`, `Classic`, `Zone`), `None` where it authors none.
+    pub kind: Option<String>,
 }
 
 impl Track {
@@ -1379,6 +1381,7 @@ fn read_track(node: &Node, wanted: Option<&str>) -> Option<Track> {
         string_id: values.attr("StringTableId").map(str::to_string),
         model_pose: read_model_pose(values),
         foreign: None,
+        kind: values.attr("type").map(str::to_string),
     })
 }
 

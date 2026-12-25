@@ -124,6 +124,7 @@ fn records_draws_builds_one_row_per_class_below_the_pages_own_rows() {
         string_id: None,
         model_pose: None,
         foreign: None,
+        kind: None,
     };
     let tracks = [track.clone()];
     model.supply(
@@ -346,6 +347,7 @@ fn the_track_rows_are_labelled_with_the_circuits_name_not_its_id() {
         string_id: None,
         model_pose: None,
         foreign: None,
+        kind: None,
     };
     let choices = super::track_choices(&[track], &names, &strings);
     assert_eq!(choices.len(), 1);

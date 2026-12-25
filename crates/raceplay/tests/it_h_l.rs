@@ -16,6 +16,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod hd_lineage_sounds_2048_ground_truth;
+mod hit_shake_ground_truth;
 mod hud_string_ids_ground_truth;
 mod perturb;
 

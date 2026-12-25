@@ -362,7 +362,6 @@ impl Menu {
                 {
                     self.cursor[target] = row;
                 }
-                self.sort_items(target);
                 self.stack.push(target);
                 self.snap_focus();
                 self.nav.push(Nav::Accept);

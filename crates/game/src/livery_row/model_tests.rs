@@ -173,7 +173,7 @@ fn a_zone_battle_offers_nitro_alone_whatever_the_profile_has() {
             &oag_ui::language::StringTable::default(),
             &Store::default(),
             &gate(),
-            mode,
+            (mode, None),
         )
     };
     let zone_battle = livery(oag_race::Mode::ZoneBattle);

@@ -9,6 +9,35 @@ use oag_ui_screens::picker::{Details, Kind};
 
 use super::{LiveryAxis, PickerStage, PreviewSource};
 
+/// Which of the player's pictures the race about to be run offers.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Offer {
+    mode: Option<Mode>,
+    /// Whether the title paints every craft itself in an Eliminator.
+    painted: bool,
+    /// The hull the circuit forces, where its pictures are its own.
+    hull: Option<&'static str>,
+}
+
+impl Offer {
+    /// What a `mode` race of `title` on the circuit's hull `circuit` offers.
+    pub(crate) fn new(title: &oag_title::Title, mode: Mode, circuit: Option<&'static str>) -> Self {
+        Self {
+            mode: Some(mode),
+            painted: title.race.eliminator_skin.is_some(),
+            hull: title
+                .race
+                .player_skins
+                .and_then(|skins| skins.own_hull(circuit)),
+        }
+    }
+
+    fn offers(&self, skin: &UserSkin) -> bool {
+        self.mode
+            .is_some_and(|mode| skin.flies(mode, self.painted, self.hull))
+    }
+}
+
 /// Ticks between two looks at the folder.
 const EVERY: u32 = 30;
 
@@ -21,6 +50,8 @@ pub(crate) struct Watch {
     seen: Option<Listing>,
     /// The credit line with `%s` for the author, in the chosen language.
     by: String,
+    /// The hull whose pictures the rows hold, for the credit line.
+    hull: Option<&'static str>,
 }
 
 impl Watch {
@@ -85,7 +116,7 @@ impl PickerStage {
     pub(crate) fn watch_skins(
         &mut self,
         skins: Option<&'static PlayerSkins>,
-        mode: Mode,
+        offer: Offer,
     ) -> Option<Listing> {
         let skins = skins?;
         if self.model.kind() != Kind::Ship || self.livery_axis != LiveryAxis::Skin {
@@ -95,12 +126,12 @@ impl PickerStage {
         let listing = self.skins.tick(skins, || {
             entries.iter().map(|entry| entry.id.clone()).collect()
         })?;
-        self.apply_skins(&listing, mode);
+        self.apply_skins(&listing, offer);
         Some(listing)
     }
 
     /// Puts `listing` on the rows, and has the craft read again when the skin it wears changed.
-    pub(crate) fn apply_skins(&mut self, listing: &Listing, mode: Mode) {
+    pub(crate) fn apply_skins(&mut self, listing: &Listing, offer: Offer) {
         if self.model.kind() != Kind::Ship || self.livery_axis != LiveryAxis::Skin {
             return;
         }
@@ -115,7 +146,7 @@ impl PickerStage {
             self.reread = true;
         }
         // An Eliminator's row is fixed only while there is no picture to pick instead.
-        let eliminator = mode == Mode::Eliminator;
+        let eliminator = offer.mode == Some(Mode::Eliminator);
         for index in 0..self.model.entries().len() {
             if self.model.fixed_at(index) && !eliminator {
                 continue;
@@ -131,7 +162,7 @@ impl PickerStage {
                 .get(&entry.id)
                 .into_iter()
                 .flatten()
-                .filter(|skin| skin.fits(mode))
+                .filter(|skin| offer.offers(skin))
                 .collect();
             let (variants, paints) = with_own(variants.clone(), std::mem::take(skins), &own);
             *skins = paints;
@@ -141,12 +172,14 @@ impl PickerStage {
             self.model.set_variants(index, variants);
         }
         self.skins.seen = Some(listing.clone());
+        self.skins.hull = offer.hull;
         self.credit(listing);
     }
 
     /// Sets the words of the credit line and credits the skins of `listing`.
-    pub(crate) fn credit_skins(&mut self, by: &str, listing: &Listing) {
+    pub(crate) fn credit_skins(&mut self, by: &str, listing: &Listing, offer: Offer) {
         self.skins.by = by.to_string();
+        self.skins.hull = offer.hull;
         self.credit(listing);
     }
 
@@ -154,14 +187,17 @@ impl PickerStage {
         let credits = listing
             .iter()
             .flat_map(|(team, skins)| {
-                skins.iter().filter_map(|skin| {
-                    let author = skin.info.author.as_deref()?;
-                    Some((
-                        team.clone(),
-                        skin.id(),
-                        self.skins.by.replacen("%s", author, 1),
-                    ))
-                })
+                skins
+                    .iter()
+                    .filter(|skin| skin.hull == self.skins.hull)
+                    .filter_map(|skin| {
+                        let author = skin.info.author.as_deref()?;
+                        Some((
+                            team.clone(),
+                            skin.id(),
+                            self.skins.by.replacen("%s", author, 1),
+                        ))
+                    })
             })
             .collect();
         self.model.set_credits(credits);

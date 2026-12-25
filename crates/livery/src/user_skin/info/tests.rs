@@ -15,8 +15,8 @@ fn a_full_file_is_taken() {
     assert_eq!(info.name.as_deref(), Some("Night Run"));
     assert_eq!(info.author.as_deref(), Some("A N Other"));
     assert_eq!(info.team.as_deref(), Some("Feisar"));
-    assert!(!info.fits(Mode::TimeTrial));
-    assert!(info.fits(Mode::Eliminator));
+    assert!(!info.fits(Mode::TimeTrial, true));
+    assert!(info.fits(Mode::Eliminator, true));
 }
 
 #[test]

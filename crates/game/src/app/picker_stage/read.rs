@@ -73,6 +73,19 @@ pub(super) struct ReadFacts {
     pub(super) source: Option<PreviewSource>,
     pub(super) slideshow: bool,
     pub(super) mesh: bool,
+    pub(super) paint: Paint,
+}
+
+/// Whether a read draws the player's picture into the stills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Paint {
+    /// The look is the disc's own.
+    No,
+    /// The player's look on another entry than the one on screen: this read lands the disc's
+    /// drawings at once and the next one paints them.
+    Owed,
+    /// This read paints.
+    Now,
 }
 
 impl ReadFacts {
@@ -90,12 +103,23 @@ impl ReadFacts {
         let hull_only = kind == picker::Kind::Ship && previews.ship_hull.is_some();
         let circuit_model = crate::preview::draws_circuit_model(previews.front_end, kind);
         let source = sources.get(key.0).cloned();
+        let painted = source
+            .as_ref()
+            .and_then(|source| painted_skin(previews, source, key.1.as_deref()));
+        let paint = match painted {
+            None => Paint::No,
+            Some(_) if entry_changed => Paint::Owed,
+            Some(_) => Paint::Now,
+        };
         Self {
+            paint,
             key,
             kind,
             axis,
             source,
-            slideshow: entry_changed && layout.hd_track.is_none(),
+            // A variant step redraws the pictures where one of the variants is painted by us.
+            slideshow: (entry_changed || paints_stills(previews, kind))
+                && layout.hd_track.is_none(),
             mesh: previews.meshes || hull_only || circuit_model,
         }
     }
@@ -123,6 +147,8 @@ pub(super) struct Read {
     pub(super) key: Key,
     pub(super) show: ShowRead,
     pub(super) preview: Option<Result<Preview>>,
+    /// The stills are the disc's and the player's picture is still to be drawn into them.
+    pub(super) owes_paint: bool,
 }
 
 impl ReadJob {
@@ -141,14 +167,17 @@ impl ReadJob {
             axis,
             source,
             mesh,
+            paint,
             ..
         } = facts;
+        let owes_paint = paint == Paint::Owed;
         let Some(source) = source else {
             warn!("entry {} has no preview source", key.0);
             return Read {
                 key,
                 show: ShowRead::Unchanged,
                 preview: None,
+                owes_paint: false,
             };
         };
         let Ok(mut archives) = oag_thread::lock(&archives) else {
@@ -157,12 +186,14 @@ impl ReadJob {
                 key,
                 show: ShowRead::Failed,
                 preview: None,
+                owes_paint: false,
             };
         };
-        let show = match base {
-            Some(base) => read_slideshow(&mut archives, &previews, &source, &base),
-            None => ShowRead::Unchanged,
-        };
+        let painted =
+            painted_skin(&previews, &source, key.1.as_deref()).filter(|_| paint == Paint::Now);
+        let stills = base
+            .is_some()
+            .then(|| read_slideshow(&mut archives, &previews, &source, painted));
         let data = mesh.then(|| {
             read_preview(
                 &mut archives,
@@ -179,12 +210,98 @@ impl ReadJob {
             data.and_then(|data| builder.build(data))
                 .with_context(|| format!("entry {}", key.0))
         });
-        Read { key, show, preview }
+        let device = (&builder.device, &builder.queue);
+        let show = match (base, stills) {
+            (Some(base), Some(Some(stills))) => stills.draw(device, &base),
+            (Some(_), _) => ShowRead::Failed,
+            (None, _) => ShowRead::Unchanged,
+        };
+        Read {
+            key,
+            show,
+            preview,
+            owes_paint,
+        }
     }
 }
 
-/// Reads the entry's stills and puts them on a sheet of the screen's own - see
-/// [`PickerStage::refresh_preview`].
+/// Whether this title's `kind` screen draws a player's paint into the disc's pictures.
+pub(super) fn paints_stills(previews: &Previews, kind: picker::Kind) -> bool {
+    kind == picker::Kind::Ship
+        && previews
+            .title
+            .is_some_and(crate::livery_row::paints_by_name)
+}
+
+/// The player's picture the `variant` row holds, and the hull file under the craft's directory
+/// that it paints.
+struct PaintedSkin<'a> {
+    skins: &'static oag_title::player_skin::PlayerSkins,
+    entry: &'a str,
+    hull: &'static str,
+}
+
+fn painted_skin<'a>(
+    previews: &Previews,
+    source: &'a PreviewSource,
+    variant: Option<&str>,
+) -> Option<PaintedSkin<'a>> {
+    let PreviewSource::Ship { skins, .. } = source else {
+        return None;
+    };
+    let title = previews.title?;
+    if !paints_stills(previews, picker::Kind::Ship) {
+        return None;
+    }
+    let (_, entry) = skins.iter().find(|(id, _)| Some(id.as_str()) == variant)?;
+    let file = std::path::Path::new(entry.strip_prefix(oag_title::player_skin::PREFIX)?);
+    let player = title.race.player_skins?;
+    let folder = file.parent()?.file_name()?.to_str()?;
+    let hull = player
+        .hull_folders
+        .iter()
+        .find(|(_, own)| own.eq_ignore_ascii_case(folder))
+        .map_or("Ship", |(stem, _)| *stem);
+    Some(PaintedSkin {
+        skins: player,
+        entry,
+        hull,
+    })
+}
+
+/// An entry's stills off the disc, and the hull the player's picture goes on.
+struct Stills {
+    location: String,
+    /// The craft's own drawings, which an active texture pack's pictures stand in for.
+    ship: bool,
+    show: Slideshow,
+    blobs: Vec<crate::preview::Still>,
+    hull: Option<(String, oag_mesh::mesh::Model)>,
+}
+
+/// The craft at `location` wearing the player's picture.
+fn painted_hull(
+    archives: &mut oag_assets::Archives,
+    location: &str,
+    painted: &PaintedSkin<'_>,
+) -> Result<(String, oag_mesh::mesh::Model)> {
+    let name = format!(r"{location}\{}.vex", painted.hull);
+    let blob = archives.read_name(&name)?;
+    let mut hull = oag_mesh::mesh::build(&name, &blob)?;
+    for line in crate::preview::paint(
+        archives,
+        painted.entry,
+        &name,
+        &mut hull,
+        Some(painted.skins),
+    ) {
+        debug!("still {line}");
+    }
+    Ok((name, hull))
+}
+
+/// Reads the entry's stills - see [`PickerStage::refresh_preview`]. Reads the disc, so it runs
+/// under the archives' lock and leaves the drawing to [`Stills::draw`].
 ///
 /// **A craft entry as much as a circuit one**: Pure's craft preview is its team's own
 /// `screen.xml` chain, and Pulse's and HD's craft files author no stills, so asking costs
@@ -193,8 +310,8 @@ fn read_slideshow(
     archives: &mut oag_assets::Archives,
     previews: &Previews,
     source: &PreviewSource,
-    base: &Sheet,
-) -> ShowRead {
+    painted: Option<PaintedSkin<'_>>,
+) -> Option<Stills> {
     let (location, zone) = match source {
         PreviewSource::Track { location, zone, .. } => (location.clone(), *zone),
         PreviewSource::Ship { location, .. } => (location.clone(), false),
@@ -218,24 +335,66 @@ fn read_slideshow(
     }
     match loaded {
         Ok((show, blobs)) => {
-            let mut report = Vec::new();
-            let sheet = base.extended(&blobs, &mut report);
-            for line in report {
-                debug!("slideshow {line}");
-            }
-            debug!(
-                "slideshow {location}: {} state(s), {} still(s) on a {}x{} sheet",
-                show.states().len(),
-                blobs.len(),
-                sheet.width,
-                sheet.height
-            );
-            ShowRead::Loaded(Box::new(show), Box::new(sheet))
+            let hull = painted.and_then(|painted| {
+                painted_hull(archives, &location, &painted)
+                    .map_err(|error| warn!("{location}: the player's paint - {error:#}"))
+                    .ok()
+            });
+            Some(Stills {
+                ship: matches!(source, PreviewSource::Ship { .. }),
+                location,
+                show,
+                blobs,
+                hull,
+            })
         }
         Err(error) => {
             warn!("{error:#} - the hexagonal window draws nothing");
-            ShowRead::Failed
+            None
         }
+    }
+}
+
+impl Stills {
+    /// Puts the stills on a sheet of the screen's own, the player's picture drawn into them
+    /// where there is a hull to wear it.
+    fn draw(self, device: oag_mesh_render::capture::On<'_>, base: &Sheet) -> ShowRead {
+        let Stills {
+            location,
+            ship,
+            mut show,
+            mut blobs,
+            hull,
+        } = self;
+        let drawn = hull.and_then(|(name, hull)| {
+            let started = web_time::Instant::now();
+            let drawn = crate::preview::skin_still::paint(device, &hull, &blobs);
+            debug!("still {name}: drawn in {:?}", started.elapsed());
+            drawn
+                .map_err(|error| warn!("{location}: the player's paint - {error:#}"))
+                .ok()
+        });
+        let drawn = drawn.unwrap_or_default();
+        let srcs: Vec<&str> = drawn.iter().map(|image| image.src.as_str()).collect();
+        show.untint(&srcs);
+        blobs.retain(|(src, _)| drawn.iter().all(|image| image.src != *src));
+        let mut report = Vec::new();
+        let sheet = if ship {
+            base.extended_replaced_with(&blobs, drawn, &mut report)
+        } else {
+            base.extended_with(&blobs, drawn, &mut report)
+        };
+        for line in report {
+            debug!("slideshow {line}");
+        }
+        debug!(
+            "slideshow {location}: {} state(s), {} still(s) on a {}x{} sheet",
+            show.states().len(),
+            blobs.len(),
+            sheet.width,
+            sheet.height
+        );
+        ShowRead::Loaded(Box::new(show), Box::new(sheet))
     }
 }
 

@@ -38,6 +38,7 @@ pub mod hull_shine;
 pub mod hull_swap;
 pub mod psp2_scene;
 pub mod ship_model;
+pub mod skin_still;
 pub mod stepped_hull;
 pub mod track_model;
 pub mod variant;

@@ -101,3 +101,27 @@ fn an_atlas_that_fits_is_uploaded_as_it_is() {
     let kept = fit_to_device(&device, "test", small.clone());
     assert_eq!((kept.width, kept.height), (small.width, small.height));
 }
+
+#[test]
+fn a_sheet_over_the_devices_limit_is_uploaded_reduced_and_drawn_at_its_own_size() {
+    let limit = 1024;
+    let Some((device, queue)) = small_device(limit) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let mut sheet = oag_hud::sprite::Sheet::default();
+    (sheet.width, sheet.height) = (600, 2600);
+    sheet.rgba = [255; 4].repeat(600 * 2600);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let (width, height, rgba) = resources::fitted_sheet(&sheet, limit);
+    assert_eq!((width, height, rgba.len()), (200, 867, 200 * 867 * 4));
+    // Both places that upload one: a texture past the limit is a validation error, which panics.
+    let mut renderer =
+        Renderer::new(&device, &queue, format, None, big_face(1), &sheet).expect("the ui pipeline");
+    renderer.set_sprites(&device, &queue, &sheet);
+    assert_eq!(
+        renderer.sprites,
+        (600, 2600),
+        "the quads keep the sheet's own size"
+    );
+}

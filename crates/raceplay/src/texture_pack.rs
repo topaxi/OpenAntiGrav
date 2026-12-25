@@ -1,9 +1,9 @@
 //! The texture pack the front end and a race draw with, chosen by whoever knows the disc.
 //!
 //! The composition root hands a load a [`Finder`] for the packs the player has on; the
-//! load, which knows the disc's serial, makes the first pack that names it the active one
-//! (`oag_texture::replacer::install`) before any texture is decoded, so the decoders ask it
-//! as they go. The front end's boot keeps it ([`Engaged::keep`]) for as long as it is
+//! load, which knows the disc's serial, makes the ones that name it active, in the finder's
+//! order (`oag_texture::replacer::install`), before any texture is decoded, so the decoders ask
+//! them as they go. The front end's boot keeps it ([`Engaged::keep`]) for as long as it is
 //! enabled, so a menu's models draw it too; a race load uses its own and puts the previous
 //! one back when it returns. Rendering only: no pack reaches `World`, a snapshot or a state
 //! hash (`docs/formats/ppsspp-texture-pack.md`).
@@ -32,8 +32,9 @@ impl std::fmt::Debug for Finder {
     }
 }
 
-/// Installs the pack for the disc `archives` opened, or none, and says which in `report`.
-/// The pack already active under the same name is kept, so its cache is not read twice.
+/// Installs the packs for the disc `archives` opened, in the finder's order, or none, and says
+/// which in `report`. A pack already active under the same name is kept, so its cache is not read
+/// twice.
 ///
 /// A PPSSPP pack is keyed by the PSP's guest memory, so it applies to a PSP disc whose
 /// serial the pack's `[games]` names; another platform is the [`Finder`]'s to leave out, and
@@ -54,14 +55,13 @@ pub fn engage(
         }
     }
     let serial = layout.serial.as_deref();
-    let mut chosen = None;
+    let mut chosen = Vec::new();
     for pack in packs {
         let why = match serial {
             None => Some("this source has no readable disc serial to match".to_string()),
             Some(serial) if !pack.serves(serial) => {
                 Some(format!("its [games] does not name {serial}"))
             }
-            _ if chosen.is_some() => Some("another pack is already in use".to_string()),
             _ => None,
         };
         match why {
@@ -72,28 +72,37 @@ pub fn engage(
                     pack.name(),
                     pack.keys()
                 ));
-                chosen = Some(pack);
+                chosen.push(pack);
             }
         }
     }
     switch_to(chosen)
 }
 
-/// Makes `chosen` the active pack, keeping the active one when it is the same, and returns
-/// what undoes it. Only the pack in use holds decoded pictures, so the cache cap stays the
-/// cap.
-fn switch_to(chosen: Option<Arc<Replacements>>) -> Engaged {
-    let previous = replacer::active();
-    let chosen = chosen.map(|pack| match &previous {
-        Some(held) if held.same_pack(&pack) => Arc::clone(held),
-        _ => pack,
-    });
-    if let Some(held) = &previous
-        && !chosen.as_ref().is_some_and(|new| Arc::ptr_eq(new, held))
-    {
-        held.release_cache();
+/// The packs active now.
+fn held() -> Vec<Arc<Replacements>> {
+    replacer::active().map_or_else(Vec::new, |stack| stack.packs().to_vec())
+}
+
+/// Makes `chosen` the active packs, keeping each one that is active already, and returns what
+/// undoes it. Only the packs in use hold decoded pictures, each under its own cache cap.
+fn switch_to(chosen: Vec<Arc<Replacements>>) -> Engaged {
+    let previous = held();
+    let chosen: Vec<_> = chosen
+        .into_iter()
+        .map(|pack| {
+            previous
+                .iter()
+                .find(|held| held.same_pack(&pack))
+                .map_or(pack, Arc::clone)
+        })
+        .collect();
+    for held in &previous {
+        if !chosen.iter().any(|new| Arc::ptr_eq(new, held)) {
+            held.release_cache();
+        }
     }
-    let replaced = chosen.as_ref().map_or(0, |pack| pack.replaced());
+    let replaced = chosen.iter().map(|pack| pack.replaced()).collect();
     replacer::install(chosen);
     Engaged {
         previous,
@@ -102,18 +111,19 @@ fn switch_to(chosen: Option<Arc<Replacements>>) -> Engaged {
     }
 }
 
-/// A load's use of the pack. Dropping it says how many textures the pack replaced (`debug`)
-/// and puts the previously active pack back; [`Self::keep`] leaves this one active.
+/// A load's use of the packs. Dropping it says how many textures each replaced (`debug`)
+/// and puts the previously active ones back; [`Self::keep`] leaves these active.
 #[derive(Debug)]
-#[must_use = "the previous pack is restored when this is dropped"]
+#[must_use = "the previous packs are restored when this is dropped"]
 pub struct Engaged {
-    previous: Option<Arc<Replacements>>,
-    replaced: usize,
+    previous: Vec<Arc<Replacements>>,
+    /// Each engaged pack's count before the load.
+    replaced: Vec<usize>,
     restore: bool,
 }
 
 impl Engaged {
-    /// Leaves the pack (or its absence) active for as long as nothing else engages one.
+    /// Leaves the packs (or their absence) active for as long as nothing else engages one.
     pub fn keep(mut self) {
         self.restore = false;
     }
@@ -124,14 +134,14 @@ impl Drop for Engaged {
         if !self.restore {
             return;
         }
-        if let Some(pack) = replacer::active() {
+        for (pack, before) in held().iter().zip(&self.replaced) {
             log::debug!(
                 "texture pack {}: {} texture(s) replaced",
                 pack.name(),
-                pack.replaced() - self.replaced
+                pack.replaced() - before
             );
         }
-        replacer::install(self.previous.take());
+        replacer::install(std::mem::take(&mut self.previous));
     }
 }
 

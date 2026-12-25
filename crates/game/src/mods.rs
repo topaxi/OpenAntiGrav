@@ -16,6 +16,7 @@ use oag_ui::menu::{Added, Definition, Error, For, ModMenu, RowItem};
 use oag_ui::strings;
 
 pub mod build_limits;
+pub mod order;
 pub mod race_mods;
 pub mod tournament_grid;
 use build_limits::BuildLimits;
@@ -62,7 +63,8 @@ pub fn is_for_platform(module: &oag_mod::Mod, platform: oag_assets::Platform) ->
 /// be turned back on.
 pub struct Mods {
     extras: oag_mod::Mod,
-    /// Every mod the search opened, in search order, on or off.
+    /// Every mod the search opened, on or off, in load order ([`order`]): of two setting one
+    /// thing the first wins.
     player: Vec<oag_mod::Mod>,
     /// The ids the player turned off.
     disabled: BTreeSet<String>,
@@ -194,6 +196,8 @@ pub mod words {
         "OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE",
         "Build your own campaign",
     );
+    /// The ORDER row's value: this mod's place in the load order, `%s`, of how many, `%s`.
+    pub const ORDER_OF: (&str, &str) = ("OAG_MODS_ORDER_OF", "%s OF %s");
     /// The built-in mod's mark after its name.
     pub const BUILT_IN: (&str, &str) = ("OAG_MODS_BUILT_IN", "BUILT IN");
 }
@@ -226,6 +230,9 @@ pub const SELECTED: &str = "mods.selected";
 /// The detail page's ENABLED row: the switch of the mod [`SELECTED`] is on, stored in
 /// `settings::Mods::disabled` rather than under this key.
 pub const ENABLED: &str = "mods.enabled";
+/// The detail page's ORDER row: the place of the mod [`SELECTED`] is on in the load order,
+/// stored in `settings::Mods::order` rather than under this key.
+pub const ORDER: &str = "mods.order";
 
 /// Longest name a list row draws before it cuts with `...`, beside a value as long as
 /// `ALWAYS ON`.
@@ -245,9 +252,8 @@ pub fn item_of(setting: &str) -> Option<&str> {
     setting.strip_prefix(ITEM)?.strip_prefix('.')
 }
 
-/// Replaces the list page's template row with one row per mod, in `listing`'s order; the
-/// menus put the ones that are on first when the list is entered. A mod that did not load, or
-/// is left out, has its error under the rows.
+/// Replaces the list page's template row with one row per mod, in `listing`'s order.
+/// A mod that did not load, or is left out, has its error under the rows.
 pub fn expand(
     definition: &mut Definition,
     listing: &[Listing],
@@ -416,6 +422,22 @@ pub fn reseat(
     resupply_switch(model, listing, strings);
 }
 
+/// Stands a model built again where `trail` was, the MOD row on `held`; returns whether every
+/// page of the trail exists. The MOD row first: the rows it offers (SETTINGS, ORDER) must be on
+/// the page for the cursor to be put back on one.
+pub fn restore(
+    model: &mut oag_ui::menu::Menu,
+    trail: &[oag_ui::menu::Spot],
+    held: Option<&str>,
+    listing: &[Listing],
+    strings: &StringTable,
+) -> bool {
+    if let Some(id) = held {
+        reseat(model, id, listing, strings);
+    }
+    model.restore_trail(trail)
+}
+
 /// Supplies and seeds the ENABLED row for whichever mod the MOD row holds.
 pub fn resupply_switch(model: &mut oag_ui::menu::Menu, listing: &[Listing], strings: &StringTable) {
     let Some(mod_) = selected(model, listing) else {
@@ -424,8 +446,69 @@ pub fn resupply_switch(model: &mut oag_ui::menu::Menu, listing: &[Listing], stri
     let (choices, value) = switch_for(mod_, strings);
     model.supply(oag_ui::menu::ValueSource::ModSwitch, &choices);
     model.seed(ENABLED, &oag_ui::menu::Value::Text(value.to_string()));
+    resupply_order(model, listing, strings);
     let has_settings = settings_page(model, listing).is_some();
     model.offer(oag_ui::menu::Action::OpenModSettings, has_settings);
+}
+
+/// The mods whose order the player chooses: every installed one, in load order.
+fn ordered(listing: &[Listing]) -> impl Iterator<Item = &Listing> {
+    listing
+        .iter()
+        .filter(|entry| !entry.builtin && entry.enabled.is_some())
+}
+
+/// Supplies and seeds the ORDER row for the mod the MOD row holds, and takes it off the page
+/// where there is nothing to order.
+fn resupply_order(model: &mut oag_ui::menu::Menu, listing: &[Listing], strings: &StringTable) {
+    let ids: Vec<&str> = ordered(listing).map(|entry| entry.id.as_str()).collect();
+    let place = selection(model).and_then(|id| ids.iter().position(|held| *held == id));
+    let (id, english) = words::ORDER_OF;
+    let said = strings.get_or_fallback(id, english);
+    let choices: Vec<oag_ui::menu::Choice> = (1..=ids.len())
+        .map(|at| {
+            let label =
+                said.replacen("%s", &at.to_string(), 1)
+                    .replacen("%s", &ids.len().to_string(), 1);
+            oag_ui::menu::Choice::labelled(at.to_string(), label)
+        })
+        .collect();
+    model.supply(oag_ui::menu::ValueSource::ModOrder, &choices);
+    if let Some(at) = place {
+        model.seed(ORDER, &oag_ui::menu::Value::Text((at + 1).to_string()));
+    }
+    model.offer_choice(ORDER, place.is_some() && ids.len() > 1);
+}
+
+/// Moves `id` to the 1-based `place` among the mods `listing` orders, and remembers it. A mod
+/// remembered and not listed here (another title's) keeps its place. Returns whether anything
+/// moved.
+pub fn reorder(
+    switches: &mut crate::settings::Mods,
+    listing: &[Listing],
+    id: &str,
+    place: usize,
+) -> bool {
+    let listed: Vec<String> = ordered(listing).map(|entry| entry.id.clone()).collect();
+    let Some(moved) = order::moved(&listed, id, place) else {
+        return false;
+    };
+    // The listed mods take the places listed mods held, in their new order.
+    let mut next = moved.into_iter();
+    let mut remembered: Vec<String> = switches
+        .order
+        .iter()
+        .filter_map(|held| {
+            if listed.contains(held) {
+                next.next()
+            } else {
+                Some(held.clone())
+            }
+        })
+        .collect();
+    remembered.extend(next);
+    switches.order = remembered;
+    true
 }
 
 /// The settings page (its tree id) of the mod the MOD row is on, when that mod is on and its
@@ -605,7 +688,7 @@ impl Listing {
 
     /// [`Self::table`] cut to `room` lines: the ones a player can do least with go
     /// first (AUTHORS, then VERSION, then LICENSE, then SENDS and HEARS, so a warning line
-    /// such as NO ONE SENDS outlasts the channels it is about), the rest keep their order. A
+    /// such as NO ONE SENDS outlasts the channels it is about, and ID last of all), the rest keep their order. A
     /// flat-list front end (Pulse) has room for four under the MODS page's rows, HD
     /// for all.
     #[must_use]
@@ -618,6 +701,7 @@ impl Listing {
             words::LICENSE,
             words::SENDS,
             words::HEARS,
+            words::ID,
         ] {
             if lines.len() <= room {
                 break;
@@ -748,6 +832,15 @@ impl Mods {
             }
             !unsupported
         });
+        order::arrange(
+            &mut found.mods,
+            |module| &module.manifest.id,
+            |module| {
+                module.manifest.texture_pack.as_ref()?;
+                Some(oag_mod::texture_pack::release_date(&module.manifest.name))
+            },
+            &switches.order,
+        );
         let mut disabled = switches.disabled.clone();
         disabled.remove(oag_mod::extras::ID);
         // A mod that starts off is off until the player has turned it on.
@@ -928,16 +1021,24 @@ impl Mods {
             match self.try_build(vanilla, language, target, &left_out) {
                 Ok(mut built) => {
                     built.report.extend(problems);
-                    built.listing.extend(listed);
-                    built
-                        .listing
-                        .extend(self.failed.iter().map(Listing::failed));
+                    self.list_all(&mut built.listing, listed);
                     note_channels(&mut built.listing, &built.strings);
                     return Ok(built);
                 }
                 Err(error) => self.leave_out(&error, &mut left_out, &mut problems, &mut listed)?,
             }
         }
+    }
+
+    /// Adds the mods `listed` as left out to `listing`, puts the installed ones in load order
+    /// under the built-in, and the candidates that never opened after them.
+    fn list_all(&self, listing: &mut Vec<Listing>, listed: Vec<Listing>) {
+        listing.extend(listed);
+        listing.sort_by_key(|entry| {
+            let at = self.player.iter().position(|m| m.manifest.id == entry.id);
+            (!entry.builtin, at)
+        });
+        listing.extend(self.failed.iter().map(Listing::failed));
     }
 
     fn leave_out(
@@ -998,10 +1099,7 @@ impl Mods {
             match tried {
                 Ok(mut built) => {
                     built.report.extend(problems);
-                    built.listing.extend(listed);
-                    built
-                        .listing
-                        .extend(self.failed.iter().map(Listing::failed));
+                    self.list_all(&mut built.listing, listed);
                     note_channels(&mut built.listing, &built.strings);
                     return Ok(built);
                 }
@@ -1016,7 +1114,10 @@ impl Mods {
         tongue: &str,
         left_out: &[String],
     ) -> Result<(), Error> {
-        for module in self.active(left_out) {
+        // A later layer wins a string, so the mods go on from the last of the load order up.
+        let mut layers: Vec<&oag_mod::Mod> = self.active(left_out).collect();
+        layers[1..].reverse();
+        for module in layers {
             self.strings(module, table, tongue)
                 .map_err(|e| Error::Mod {
                     mod_id: module.manifest.id.clone(),

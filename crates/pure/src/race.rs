@@ -88,8 +88,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: None,
-    opponent_paint: None,
-    player_skins: None,
+    opponent_paint: Some(&OPPONENT_PAINT),
+    player_skins: Some(&PLAYER_SKINS),
     // Measured on PSP USA, Time Trial (2026-10-19): see `COUNTDOWN_VOICE`.
     countdown_voice: Some(COUNTDOWN_VOICE),
     // `PlayerStatus_Update` hides the HUD while the backward rig is live
@@ -174,6 +174,36 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         union_only: &[],
     }),
 };
+
+/// Pure declares no alternative or Eliminator paint: the field wears its own unless
+/// `OPPONENT PAINT` is `RANDOM`, which draws from it and the player's pictures.
+pub const OPPONENT_PAINT: oag_title::player_skin::OpponentPaintRule =
+    oag_title::player_skin::OpponentPaintRule {
+        alternative: None,
+        eliminator: None,
+    };
+
+/// The player skins Pure takes: our addition, the original has none. Its hulls name their textures
+/// per team, so a picture is laid out in name order (`docs/gameplay/player-skins.md`, "Pure").
+pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_skin::PlayerSkins {
+    folder: "wipeout-pure",
+    aliases: &[],
+    sheet: oag_title::player_skin::Sheet::NameOrder,
+    hull_folders: &[(ships::VR_HULL, CLASSIC_FOLDER)],
+    downloadable_teams: &[
+        "Puma_01",
+        "Puma_02",
+        "Tigron",
+        "Vanuber",
+        "123Klan",
+        "Burgerman",
+        "Cardboy",
+        "Haironaut",
+    ],
+};
+
+/// The folder, under a team's, of the pictures for the Classic league's hull.
+pub const CLASSIC_FOLDER: &str = "classic";
 
 /// Pure's Zone milestone announcer.
 ///

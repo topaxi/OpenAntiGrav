@@ -516,7 +516,7 @@ pub(super) fn looks(
     archives: &mut oag_assets::Archives,
     craft_title: &'static oag_title::Title,
     options: &crate::Options,
-    team: &str,
+    (team, circuit_hull): (&str, Option<&'static str>),
     report: &mut Vec<String>,
 ) -> Looks {
     let skin = super::skin::resolve(
@@ -524,7 +524,7 @@ pub(super) fn looks(
         craft_title,
         team,
         offline_skin(options, options.skin.as_deref()),
-        options.mode,
+        (options.mode, circuit_hull),
         report,
     );
     let zone_liveries = super::zone_livery::resolve(archives, craft_title, options.mode, report);
@@ -607,7 +607,7 @@ pub(super) fn grid(
                 craft_title,
                 &pick.team,
                 offline_skin(options, pick.skin.as_deref()),
-                options.mode,
+                (options.mode, circuit_hull),
                 report,
             )
         })
@@ -644,7 +644,7 @@ pub(super) fn grid(
         craft_title,
         options,
         slot_teams,
-        hull_variant,
+        (hull_variant, circuit_hull),
         report,
     );
     let slot_paints: Vec<Option<oag_livery::Paint<'_>>> = field

@@ -76,11 +76,11 @@ fn a_pick_finds_its_file_in_the_first_folder_that_holds_it() {
     put(&second, "Feisar", "Loud.png", &png(256));
     let roots = [first, second];
 
-    assert_eq!(find(&roots, SKINS, "Feisar", "Loud"), Ok(wanted));
-    assert!(find(&roots, SKINS, "Feisar", "Gone").is_err());
-    assert!(find(&roots, SKINS, "Qirex", "Loud").is_err());
+    assert_eq!(find(&roots, SKINS, "Feisar", "Loud", None), Ok(wanted));
+    assert!(find(&roots, SKINS, "Feisar", "Gone", None).is_err());
+    assert!(find(&roots, SKINS, "Qirex", "Loud", None).is_err());
     // A name is matched against the folder's own files, so it cannot spell a path.
-    assert!(find(&roots, SKINS, "Feisar", "../Feisar/Loud").is_err());
+    assert!(find(&roots, SKINS, "Feisar", "../Feisar/Loud", None).is_err());
 }
 
 fn names(listing: &Listing) -> Vec<&str> {
@@ -147,7 +147,7 @@ fn a_zip_is_read_where_it_lies() {
     let root = scratch.path().to_path_buf();
     let title = root.join(SKINS.folder);
     let picture = png(256);
-    let info = info::example("Night Run", "Qirex");
+    let info = info::example("Night Run", "Qirex", "wipeout-pulse");
     zipped(
         &title.join("pack.zip"),
         &[
@@ -185,7 +185,7 @@ fn a_zip_is_read_where_it_lies() {
         Some("A N Other")
     );
     assert_eq!(
-        find(std::slice::from_ref(&root), SKINS, "Feisar", "Folder"),
+        find(std::slice::from_ref(&root), SKINS, "Feisar", "Folder", None),
         Ok(listing["Feisar"][0].path.clone())
     );
 }

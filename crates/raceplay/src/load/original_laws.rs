@@ -116,6 +116,7 @@ mod tests {
             string_id: None,
             model_pose: None,
             foreign: None,
+            kind: None,
         }
     }
 

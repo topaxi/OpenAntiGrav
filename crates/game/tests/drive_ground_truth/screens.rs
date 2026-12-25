@@ -388,7 +388,7 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
     };
     let none = oag_testdata::scratch::dir("drive-screens-shared-rows-mods");
     let mods = none.to_string_lossy().into_owned();
-    // A single-player pick already stored.
+    // A single-player pick already stored: the first half opens on it, the second on the first row.
     let profile = oag_testdata::scratch::dir("drive-screens-shared-rows");
     std::fs::create_dir_all(profile.join("config/oag")).expect("the profile");
     std::fs::write(
@@ -396,7 +396,7 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
         "[race]\nteam = \"Feisar\"\nteam_chosen = true\n",
     )
     .expect("the stored team");
-    // `stored_team` is the setting itself: the run ends before anything would save it.
+    // `stored_team` is the setting itself: a moved half leaves it, both confirms store the first's.
     let run = super::drive_in(
         profile,
         "state.jsonl",
@@ -405,15 +405,15 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
             "{TO_THE_SEATS}; press start; until page=race; ticks 30; \
              select launch_race; press cross; until screen=picker; ticks 30; draw; \
              expect hints=cross; press cross; until screen.id=ship-select; \
-             until screen.preview=Assegai screen.partner_preview=Assegai within 100000; \
+             until screen.preview=Feisar screen.partner_preview=Assegai within 100000; \
              ticks 30; draw; expect hints={back}; expect hints!=cross; \
-             press down; ticks 10; press down@1; ticks 10; press down@1; \
+             press up; ticks 10; press down@1; ticks 10; press down@1; \
              until screen.preview=Qirex screen.partner_preview=Feisar within 100000; \
              expect stored_team=Feisar; press {back}; until screen.id=track-select; ticks 10; press cross; \
              until screen.id=ship-select; \
              until screen.preview=Qirex screen.partner_preview=Feisar within 100000; ticks 30; \
              press cross; ticks 10; press cross@1; until race.team=Qirex within 4000; \
-             expect race.seat_teams=Feisar; expect stored_team=Feisar"
+             expect race.seat_teams=Feisar; expect stored_team=Qirex"
         ),
         None,
         &[("OAG_MODS", &mods)],

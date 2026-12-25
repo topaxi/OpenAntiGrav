@@ -176,6 +176,7 @@ pub fn entry(path: &Path) -> anyhow::Result<crate::catalogue::Track> {
         string_id: None,
         model_pose: None,
         foreign: Some(path.to_path_buf()),
+        kind: None,
     })
 }
 

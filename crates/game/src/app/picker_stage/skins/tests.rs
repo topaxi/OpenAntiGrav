@@ -8,6 +8,7 @@ fn skin(name: &str, len: u64) -> UserSkin {
         path: format!("/skins/{name}.png").into(),
         stamp: [(len, None), (0, None)],
         info: Default::default(),
+        hull: None,
     }
 }
 

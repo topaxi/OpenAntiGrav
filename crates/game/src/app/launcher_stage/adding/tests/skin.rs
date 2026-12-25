@@ -14,7 +14,7 @@ fn png() -> Vec<u8> {
 }
 
 fn png_naming(team: &str) -> Vec<u8> {
-    let info = oag_livery::user_skin::info::example("Mine", team);
+    let info = oag_livery::user_skin::info::example("Mine", team, "wipeout-pulse");
     oag_texture::png::with_text_chunk(&png(), oag_livery::user_skin::info::KEYWORD, &info)
         .expect("a whole PNG")
 }
@@ -66,7 +66,7 @@ fn the_info_file_beside_a_picture_goes_with_it_and_a_taken_name_keeps_them_paire
     let folders = folders(root.path());
     let name = "n".repeat(oag_livery::user_skin::NAME_MAX);
     let picture = file(root.path(), &format!("{name}.png"), &png());
-    let info = oag_livery::user_skin::info::example("Beside", "Qirex");
+    let info = oag_livery::user_skin::info::example("Beside", "Qirex", "wipeout-pulse");
     std::fs::write(picture.with_extension("toml"), info).unwrap();
     added(&picture, &folders);
     added(&picture, &folders);
@@ -89,9 +89,9 @@ fn a_zip_of_team_folders_goes_in_whole_and_ship_select_lists_what_is_inside() {
     let root = oag_testdata::scratch::dir("adding-skin-zip");
     let folders = folders(root.path());
     let zip = root.join("pack.zip");
-    zip_of(&zip, &[("Feisar/Dawn.png", png())]);
+    zip_of(&zip, &[("Goteki/Dawn.png", png())]);
     added(&zip, &folders);
-    assert_eq!(listed(&folders, "Feisar"), ["Dawn"]);
+    assert_eq!(listed(&folders, "Goteki"), ["Dawn"]);
     assert_eq!(names(&folders.skins.join("wipeout-pulse")), ["pack.zip"]);
     let again = folders.skins.join("wipeout-pulse/pack.zip");
     let words = oag_ui_screens::shell::launcher::package::Words::default();
@@ -131,8 +131,24 @@ fn click(launcher: &mut Launcher, label: &str) {
     });
 }
 
+/// Names the game, then the team: Pulse and Pure both take a picture that names none.
+fn click_pulse_team(launcher: &mut Launcher, team: &str) {
+    click(launcher, "Wipeout Pulse");
+    click(launcher, team);
+}
+
 /// Copies what the question is about, to its done line.
 fn answered_copy(launcher: &mut Launcher, folders: &Folders, mode: Mode) -> Added {
+    answered_copy_among(launcher, folders, mode, &[])
+}
+
+/// [`answered_copy`], with `installed` the games the chooser lists.
+fn answered_copy_among(
+    launcher: &mut Launcher,
+    folders: &Folders,
+    mode: Mode,
+    installed: &[String],
+) -> Added {
     assert_eq!(launcher.add_page(), Some("launcher-add-ask"));
     click(
         launcher,
@@ -147,7 +163,7 @@ fn answered_copy(launcher: &mut Launcher, folders: &Folders, mode: Mode) -> Adde
     let documents = HashMap::new();
     let adding = Adding {
         folders,
-        installed: &[],
+        installed,
         words: &words,
         documents: &documents,
         confirm: &never_asked,
@@ -175,6 +191,8 @@ fn a_picture_or_zip_naming_no_team_is_asked_about_and_goes_to_the_team_picked() 
         let folders = folders(&root.join(n.to_string()));
         let mut launcher = asking(std::slice::from_ref(&path), &folders);
         assert_eq!(launcher.add_page(), Some("launcher-add-team"));
+        assert!(launcher.button_at("Wipeout Pure").is_some());
+        click(&mut launcher, "Wipeout Pulse");
         assert!(launcher.button_at("Mirage").is_some());
         assert!(launcher.button_at("AG Systems").is_some());
         click(&mut launcher, "Goteki 45");
@@ -202,7 +220,7 @@ fn back_on_a_later_picture_adds_the_ones_already_answered_and_leaves_the_rest() 
     let second = file(root.path(), "b.png", &png());
     std::fs::write(second.with_extension("toml"), "name = \"Later\"\n").unwrap();
     let mut launcher = asking(&[first.clone(), second.clone()], &folders);
-    click(&mut launcher, "Feisar");
+    click_pulse_team(&mut launcher, "Feisar");
     assert!(launcher.escape_add());
     run_check(&mut launcher, &folders);
     let outcome = answered_copy(&mut launcher, &folders, Mode::Move);
@@ -230,7 +248,7 @@ fn teams_of_their_own_are_listed_each_and_a_taken_name_is_numbered() {
     std::fs::create_dir_all(&taken).unwrap();
     std::fs::write(taken.join("a.png"), png()).unwrap();
     let mut launcher = asking(&[first, named], &folders);
-    click(&mut launcher, "Feisar");
+    click_pulse_team(&mut launcher, "Feisar");
     run_check(&mut launcher, &folders);
     let outcome = answered_copy(&mut launcher, &folders, Mode::Copy);
     let Added::Done { kind, game, .. } = outcome else {
@@ -357,7 +375,7 @@ fn a_picture_lying_beside_the_team_folders_is_moved_into_the_one_picked() {
     std::fs::create_dir_all(&beside).unwrap();
     let loose = file(&beside, "holiday.png", &png());
     let mut launcher = asking(std::slice::from_ref(&loose), &folders);
-    click(&mut launcher, "Feisar");
+    click_pulse_team(&mut launcher, "Feisar");
     run_check(&mut launcher, &folders);
     let outcome = answered_copy(&mut launcher, &folders, Mode::Move);
     assert!(matches!(outcome, Added::Done { .. }), "{outcome:?}");
@@ -368,7 +386,7 @@ fn a_picture_lying_beside_the_team_folders_is_moved_into_the_one_picked() {
 fn a_zip_and_a_picture_picked_together_are_both_listed_whichever_comes_first() {
     let root = oag_testdata::scratch::dir("adding-skin-order");
     let zip = root.join("pack.zip");
-    zip_of(&zip, &[("Qirex/Dawn.png", png())]);
+    zip_of(&zip, &[("Goteki/Dawn.png", png())]);
     let picture = file(root.path(), "Dusk.png", &png_naming("Feisar"));
     let orders = [[zip.clone(), picture.clone()], [picture, zip]];
     for (n, files) in orders.into_iter().enumerate() {
@@ -376,7 +394,147 @@ fn a_zip_and_a_picture_picked_together_are_both_listed_whichever_comes_first() {
         let mut launcher = asking(&files, &folders);
         let outcome = answered_copy(&mut launcher, &folders, Mode::Copy);
         assert!(matches!(outcome, Added::Done { .. }), "{outcome:?}");
-        assert_eq!(listed(&folders, "Qirex"), ["Dawn"], "order {n}");
+        assert_eq!(listed(&folders, "Goteki"), ["Dawn"], "order {n}");
         assert_eq!(listed(&folders, "Feisar"), ["Dusk"], "order {n}");
     }
+}
+
+/// A picture whose info names `team` and no game.
+fn png_of_no_game(team: &str) -> Vec<u8> {
+    let info =
+        format!("toml-schema = {{ location = \"x\" }}\nname = \"Mine\"\nteam = \"{team}\"\n");
+    oag_texture::png::with_text_chunk(&png(), oag_livery::user_skin::info::KEYWORD, &info)
+        .expect("a whole PNG")
+}
+
+fn lies_in(folders: &Folders, game: &str, team: &str) -> Vec<String> {
+    names(&folders.skins.join(game).join(team))
+}
+
+#[test]
+fn a_picture_naming_a_team_both_games_have_asks_which_game_and_nothing_else() {
+    let root = oag_testdata::scratch::dir("adding-skin-which-game");
+    let folders = folders(root.path());
+    let path = file(root.path(), "holiday.png", &png_of_no_game("Feisar"));
+    let mut launcher = asking(std::slice::from_ref(&path), &folders);
+    assert_eq!(launcher.add_page(), Some("launcher-add-team"));
+    assert!(launcher.button_at("Wipeout Pulse").is_some());
+    click(&mut launcher, "Wipeout Pure");
+    run_check(&mut launcher, &folders);
+    answered_copy(&mut launcher, &folders, Mode::Copy);
+    assert_eq!(lies_in(&folders, "wipeout-pure", "Feisar"), ["holiday.png"]);
+    assert!(!folders.skins.join("wipeout-pulse").exists());
+}
+
+#[test]
+fn the_game_the_info_names_the_team_or_the_games_present_leave_nothing_to_ask() {
+    let root = oag_testdata::scratch::dir("adding-skin-game-known");
+    let pure = [String::from("Wipeout Pure")];
+    let named = oag_livery::user_skin::info::example("Mine", "Feisar", "wipeout-pure");
+    let named =
+        oag_texture::png::with_text_chunk(&png(), oag_livery::user_skin::info::KEYWORD, &named)
+            .expect("a whole PNG");
+    for (n, (bytes, installed, game, team)) in [
+        (named, &[][..], "wipeout-pure", "Feisar"),
+        (png_of_no_game("Tigron"), &[][..], "wipeout-pure", "Tigron"),
+        (png_of_no_game("Mirage"), &[][..], "wipeout-pulse", "Mantis"),
+        (
+            png_of_no_game("Feisar"),
+            &pure[..],
+            "wipeout-pure",
+            "Feisar",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let folders = folders(&root.join(n.to_string()));
+        let path = file(root.path(), &format!("{n}.png"), &bytes);
+        let words = oag_ui_screens::shell::launcher::package::Words::default();
+        let checked = check(
+            std::slice::from_ref(&path),
+            &folders,
+            installed,
+            &words,
+            &HashMap::new(),
+            Choices::new(),
+        );
+        let mut launcher = Launcher::first_screen(folders.games.clone());
+        launcher.set_picked(vec![path.clone()]);
+        assert!(launcher.take_check_request().is_some());
+        launcher.set_checked(checked);
+        assert_eq!(launcher.add_page(), Some("launcher-add-ask"), "case {n}");
+        answered_copy_among(&mut launcher, &folders, Mode::Copy, installed);
+        assert_eq!(
+            lies_in(&folders, game, team),
+            [format!("{n}.png")],
+            "case {n}"
+        );
+    }
+}
+
+#[test]
+fn the_team_buttons_offer_a_downloadable_team_whose_pack_is_installed() {
+    let root = oag_testdata::scratch::dir("adding-skin-downloadable");
+    let folders = folders(root.path());
+    std::fs::create_dir_all(&folders.dlc).unwrap();
+    let path = file(root.path(), "holiday.png", &png());
+    let offered = |folders: &Folders| {
+        let mut launcher = asking(std::slice::from_ref(&path), folders);
+        click(&mut launcher, "Wipeout Pure");
+        ["Feisar", "Tigron", "Vanuber"].map(|team| launcher.button_at(team).is_some())
+    };
+    assert_eq!(offered(&folders), [true, false, false]);
+    crate::launcher::add::recognise::tests::pure_pack(
+        &folders.dlc.join("pack.zip"),
+        crate::launcher::add::recognise::tests::wad_holding(r"Data\Ships\Tigron\Ship.vex", b"x"),
+    );
+    assert_eq!(offered(&folders), [true, true, false]);
+}
+
+#[test]
+fn every_team_button_is_on_the_page_with_every_pack_installed() {
+    let root = oag_testdata::scratch::dir("adding-skin-all-teams");
+    let folders = folders(root.path());
+    std::fs::create_dir_all(&folders.dlc).unwrap();
+    let skins = oag_source::title::ALL
+        .iter()
+        .filter_map(|title| title.race.player_skins)
+        .find(|skins| !skins.downloadable_teams.is_empty())
+        .unwrap();
+    for (n, team) in skins.downloadable_teams.iter().enumerate() {
+        crate::launcher::add::recognise::tests::pure_pack(
+            &folders.dlc.join(format!("{n}.zip")),
+            crate::launcher::add::recognise::tests::wad_holding(
+                &format!(r"Data\Ships\{team}\Ship.vex"),
+                b"x",
+            ),
+        );
+    }
+    let path = file(root.path(), "holiday.png", &png());
+    for phone in [false, true] {
+        let mut launcher = asking(std::slice::from_ref(&path), &folders);
+        launcher.set_phone(phone);
+        click(&mut launcher, "Wipeout Pure");
+        let buttons = launcher.all_buttons();
+        assert_eq!(buttons.len(), 18, "{buttons:?}");
+        press(&mut launcher, oag_gameplay::input::Button::Down);
+        let focused = launcher.focused_button();
+        assert_eq!(focused.1[0], buttons[0].1[0], "Down keeps the column");
+        assert!(focused.1[1] > buttons[0].1[1], "{focused:?}");
+        press(&mut launcher, oag_gameplay::input::Button::Up);
+        assert_eq!(launcher.focused_button(), buttons[0]);
+        for (label, [x, y, w, h]) in &buttons {
+            assert!(
+                *x >= 0.0 && x + w <= 480.0 && *y >= 0.0 && y + h <= 272.0,
+                "phone {phone}: {label} at {x},{y} {w}x{h}"
+            );
+        }
+    }
+}
+
+fn press(launcher: &mut Launcher, button: oag_gameplay::input::Button) {
+    let mut input = oag_gameplay::input::Input::new();
+    input.begin_frame(button.bit());
+    launcher.update_add(&mut input, oag_gameplay::input::Button::Circle);
 }

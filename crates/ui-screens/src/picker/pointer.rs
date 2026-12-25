@@ -151,6 +151,9 @@ pub fn targets(
             out.push(Target { what, rect });
         }
     }
+    if variants > 1 {
+        out.extend(super::selector::targets(picker, layout));
+    }
     if let Some(menu) = screen.menu.as_ref() {
         // The same pitch `entry_rows` steps by: one line of the widget's own
         // font at the widget's own scale. Its width is not authored - the

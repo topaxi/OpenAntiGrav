@@ -108,6 +108,30 @@ impl Session {
         }
     }
 
+    /// The ORDER row moved: the mod the MOD row is on goes to `place` in the load order,
+    /// saved and rebuilt live.
+    pub(crate) fn move_selected_mod(&mut self, place: usize) {
+        let (Some(shell), Some(stage)) = (self.shell.as_ref(), self.stack.menus()) else {
+            return;
+        };
+        let Some(id) = mods::selection(&stage.menu) else {
+            return;
+        };
+        if !mods::reorder(&mut self.settings.mods, &shell.mods, &id, place) {
+            return;
+        }
+        info!("mod {id}: moved to place {place} on the MODS page");
+        let texture_packs = shell.mods.iter().any(|mod_| mod_.texture_pack);
+        if let Err(e) = self.save_settings() {
+            error!("could not save settings: {e:#}");
+        }
+        if texture_packs {
+            self.resupply_language();
+        } else {
+            self.rebuild_menus(None);
+        }
+    }
+
     /// Turns the mod `id` on or off, saves, and rebuilds the menus with it. The built-in and a
     /// mod that never opened do not switch; their row holds one value.
     ///
@@ -219,8 +243,7 @@ impl Session {
     }
 
     /// A menu model built on `shell`, standing where the open menus stand: the trail of pages
-    /// and rows, the order the MODS list was entered in, and the mod the MOD row is on, which
-    /// no setting holds. `None` when no menu is
+    /// and rows, and the mod the MOD row is on, which no setting holds. `None` when no menu is
     /// open; the flag says whether every page of the trail exists in the new tree. Every rebuild
     /// that keeps the player in place goes through this, so none can forget a row that is stored
     /// nowhere.
@@ -228,14 +251,15 @@ impl Session {
         let stage = self.stack.menus()?;
         let trail = stage.menu.trail();
         let held = mods::selection(&stage.menu);
-        let orders = stage.menu.item_orders();
         let skin = stage.skin;
         let mut model = self.menu_model(shell, &skin);
-        model.set_item_orders(&orders);
-        let restored = model.restore_trail(&trail);
-        if let Some(id) = held {
-            mods::reseat(&mut model, &id, &shell.mods, &shell.strings);
-        }
+        let restored = mods::restore(
+            &mut model,
+            &trail,
+            held.as_deref(),
+            &shell.mods,
+            &shell.strings,
+        );
         Some((model, restored))
     }
 }

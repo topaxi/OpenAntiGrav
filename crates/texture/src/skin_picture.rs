@@ -98,6 +98,20 @@ impl Picture {
         self.side
     }
 
+    /// The upright `width` by `height` texture (in the sizes of a [`SIDE`] picture) at the top left
+    /// of quarter `index` (0 top left, 1 top right, 2 bottom left, 3 bottom right), as large as
+    /// this picture holds it. Cut to the quarter.
+    #[must_use]
+    pub fn quarter(&self, index: usize, width: u32, height: u32) -> Image {
+        let (tile, scale) = (self.side / 2, self.side / SIDE);
+        let at = ((index % 2) as u32 * tile, (index / 2) as u32 * tile);
+        let size = (
+            (width.max(1) * scale).min(tile),
+            (height.max(1) * scale).min(tile),
+        );
+        cut_rect(&self.rgba, self.side, at, size)
+    }
+
     /// Hull textures 1 to 3, the right way up, each half the picture's side.
     #[must_use]
     pub fn textures(&self) -> [Image; 3] {
@@ -115,15 +129,20 @@ impl Picture {
 
 /// The `side`-square of a `width`-wide RGBA picture whose top left corner is `at`.
 fn cut(rgba: &[u8], width: u32, at: (u32, u32), side: u32) -> Image {
-    let row = side as usize * 4;
-    let mut out = Vec::with_capacity(row * side as usize);
-    for y in 0..side {
+    cut_rect(rgba, width, at, (side, side))
+}
+
+/// The `size` rectangle of a `width`-wide RGBA picture whose top left corner is `at`.
+fn cut_rect(rgba: &[u8], width: u32, at: (u32, u32), size: (u32, u32)) -> Image {
+    let row = size.0 as usize * 4;
+    let mut out = Vec::with_capacity(row * size.1 as usize);
+    for y in 0..size.1 {
         let start = ((at.1 + y) * width + at.0) as usize * 4;
         out.extend_from_slice(&rgba[start..start + row]);
     }
     Image {
-        width: side,
-        height: side,
+        width: size.0,
+        height: size.1,
         rgba: out,
     }
 }
@@ -220,6 +239,28 @@ pub fn compose(textures: &[Image; 3]) -> Image {
     };
     for (texture, at) in textures.iter().zip([(0, 0), (half, 0), (0, half)]) {
         paste(&mut out, &flipped(&resized(texture, half)), at);
+    }
+    out
+}
+
+/// The [`SIDE`] picture whose [`Picture::quarter`]s are `textures`, opaque, the rest clear.
+/// A texture larger than a quarter is cut.
+#[must_use]
+pub fn compose_quarters(textures: &[Image]) -> Image {
+    let half = SIDE / 2;
+    let mut out = Image {
+        width: SIDE,
+        height: SIDE,
+        rgba: vec![0; (SIDE * SIDE * 4) as usize],
+    };
+    for (index, texture) in textures.iter().enumerate().take(4) {
+        let size = (texture.width.min(half), texture.height.min(half));
+        let mut tile = cut_rect(&texture.rgba, texture.width, (0, 0), size);
+        for pixel in tile.rgba.as_chunks_mut::<4>().0 {
+            pixel[3] = 255;
+        }
+        let at = ((index % 2) as u32 * half, (index / 2) as u32 * half);
+        paste(&mut out, &tile, at);
     }
     out
 }

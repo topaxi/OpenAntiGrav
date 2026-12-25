@@ -7,19 +7,9 @@
 //!   `item_page` names),
 //! - **Square steps** its value in place, with the footer's Square prompt reading the words
 //!   [`Menu::set_item_toggle_label`] gave (left and right step it too, as on any value row),
-//! - **rows holding `on` are listed first**, each group in the order the rows were built in,
-//!   and that is decided when the page is *entered*: a toggle never moves a row under the
-//!   cursor. [`Menu::item_orders`] carries the order on screen over a rebuilt tree.
+//! - rows stand in the order they were built in.
 
-use super::{Entry, Menu, MenuEvent, Value};
-
-/// The row ids of every list page's items, in the order they are on screen, by page id.
-pub type ItemOrders = Vec<(String, Vec<String>)>;
-
-/// Whether `entry` holds the `on` value, which sorts first.
-fn is_on(entry: &Entry) -> bool {
-    matches!(entry.chosen(), Some(Value::Text(value)) if value == "on")
-}
+use super::{Entry, Menu, MenuEvent};
 
 impl Menu {
     /// The words of the footer's Square prompt on a list page's item that can be toggled.
@@ -66,85 +56,6 @@ impl Menu {
         }
         let id = self.page().meta.get(row)?.id.clone()?;
         Some(MenuEvent::OpenItem(id))
-    }
-
-    /// Lists the items holding `on` first, each group in the order the rows were built in
-    /// ([`Self::item_base`]), the cursor staying on its item. Rows that are not items (BACK)
-    /// keep to the end.
-    pub(super) fn sort_items(&mut self, at: usize) {
-        if self.definition.pages[at].item_page.is_none() {
-            return;
-        }
-        let page = &self.definition.pages[at];
-        let built = self.item_base.iter().find(|(id, _)| *id == page.id);
-        let mut order: Vec<usize> = (0..page.entries.len()).collect();
-        order.sort_by_key(|&row| match &page.entries[row] {
-            entry @ Entry::Choice { .. } => {
-                let place = built.and_then(|(_, ids)| {
-                    let id = page.meta[row].id.as_ref()?;
-                    ids.iter().position(|held| held == id)
-                });
-                (u8::from(!is_on(entry)), place.unwrap_or(usize::MAX))
-            }
-            _ => (2, usize::MAX),
-        });
-        self.reorder(at, &order);
-    }
-
-    /// Rows `order[0]`, `order[1]`, ... of page `at`, in that order.
-    fn reorder(&mut self, at: usize, order: &[usize]) {
-        let held = self.cursor[at];
-        let page = &mut self.definition.pages[at];
-        page.entries = order.iter().map(|&row| page.entries[row].clone()).collect();
-        page.subtitles = order
-            .iter()
-            .map(|&row| page.subtitles[row].clone())
-            .collect();
-        page.meta = order.iter().map(|&row| page.meta[row].clone()).collect();
-        self.cursor[at] = order.iter().position(|&row| row == held).unwrap_or(0);
-        self.focus[at] = (0..order.len())
-            .map(|row| self.focus_target(at, row))
-            .collect();
-        self.pointed[at] = None;
-    }
-
-    /// The order the items of every list page are in.
-    #[must_use]
-    pub fn item_orders(&self) -> ItemOrders {
-        self.definition
-            .pages
-            .iter()
-            .filter(|page| page.item_page.is_some())
-            .map(|page| {
-                let ids = page
-                    .meta
-                    .iter()
-                    .filter_map(|meta| meta.id.clone())
-                    .collect();
-                (page.id.clone(), ids)
-            })
-            .collect()
-    }
-
-    /// Puts each list page's items back in the order [`Self::item_orders`] recorded. An item
-    /// the record lacks keeps its place after the recorded ones.
-    pub fn set_item_orders(&mut self, orders: &ItemOrders) {
-        for (id, ids) in orders {
-            let Some(at) = self.definition.pages.iter().position(|page| &page.id == id) else {
-                continue;
-            };
-            let page = &self.definition.pages[at];
-            let mut order: Vec<usize> = (0..page.entries.len()).collect();
-            order.sort_by_key(|&row| match &page.entries[row] {
-                Entry::Choice { .. } => page.meta[row]
-                    .id
-                    .as_ref()
-                    .and_then(|id| ids.iter().position(|held| held == id))
-                    .unwrap_or(ids.len()),
-                _ => usize::MAX,
-            });
-            self.reorder(at, &order);
-        }
     }
 
     /// Puts the cursor of page `id`, on screen or not, on the row `row_id`.

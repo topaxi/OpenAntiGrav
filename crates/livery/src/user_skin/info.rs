@@ -21,6 +21,9 @@ const LONG: usize = 256;
 /// The schema kind and major this build reads.
 const KIND: &str = "skin";
 
+/// The games `game` may name: the titles' folders under the skins folder.
+pub const GAMES: &[&str] = &["wipeout-pulse", "wipeout-pure"];
+
 /// What a skin says about itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Info {
@@ -32,6 +35,8 @@ pub struct Info {
     pub description: Option<String>,
     /// Whose ship it is, for a skin that no team folder holds.
     pub team: Option<String>,
+    /// The game it was painted for, one of [`GAMES`].
+    pub game: Option<String>,
     /// Offered in a race that does not set the paint itself.
     pub normal: bool,
     /// Offered in an Eliminator race, on the plain hull.
@@ -45,6 +50,7 @@ impl Default for Info {
             author: None,
             description: None,
             team: None,
+            game: None,
             normal: true,
             eliminator: false,
         }
@@ -61,11 +67,12 @@ impl Info {
             .collect()
     }
 
-    /// Whether a `mode` race offers the skin.
+    /// Whether a `mode` race offers the skin, where `painted` is whether the title paints every
+    /// craft itself in an Eliminator.
     #[must_use]
-    pub fn fits(&self, mode: Mode) -> bool {
+    pub fn fits(&self, mode: Mode, painted: bool) -> bool {
         match mode {
-            Mode::Eliminator => self.eliminator,
+            Mode::Eliminator if painted => self.eliminator,
             Mode::Zone | Mode::Detonator => false,
             _ => self.normal,
         }
@@ -74,7 +81,7 @@ impl Info {
 
 /// The info file written beside a new picture called `name` for `team`, to be filled in.
 #[must_use]
-pub fn example(name: &str, team: &str) -> String {
+pub fn example(name: &str, team: &str, game: &str) -> String {
     let quoted = |text: &str| toml::Value::String(text.to_string()).to_string();
     format!(
         "# What Ship Select shows of this skin, beside the picture of the same name.\n\
@@ -83,11 +90,13 @@ pub fn example(name: &str, team: &str) -> String {
          author = \"\"\n\
          description = \"\"\n\
          team = {}\n\
+         game = {}\n\
          # \"normal\", \"eliminator\" or \"all\"\n\
          modes = [\"normal\"]\n",
         oag_schema::inline(KIND, 1),
         quoted(name),
-        quoted(team)
+        quoted(team),
+        quoted(game)
     )
 }
 
@@ -114,7 +123,7 @@ pub fn parse(text: &str) -> (Info, Vec<String>) {
     }
     for (key, value) in table {
         let limit = match key.as_str() {
-            "name" | "author" | "team" => SHORT,
+            "name" | "author" | "team" | "game" => SHORT,
             "description" => LONG,
             "modes" => {
                 modes(&value, &mut info, &mut problems);
@@ -142,6 +151,14 @@ pub fn parse(text: &str) -> (Info, Vec<String>) {
             "name" => info.name = accepted,
             "author" => info.author = accepted,
             "team" => info.team = accepted,
+            "game"
+                if accepted
+                    .as_deref()
+                    .is_some_and(|game| GAMES.contains(&game)) =>
+            {
+                info.game = accepted;
+            }
+            "game" => problems.push(format!("game: want one of {}", GAMES.join(", "))),
             _ => info.description = accepted,
         }
     }

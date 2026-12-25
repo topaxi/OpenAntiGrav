@@ -392,7 +392,7 @@ impl Session {
                     &shell.strings,
                     records,
                     &shell.model_gate,
-                    mode,
+                    (mode, self.circuit_hull()),
                 );
                 let craft = |id: &str| {
                     crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
@@ -450,12 +450,10 @@ impl Session {
         // Decided by what the team **declares**, not by what is left after its locked skins are
         // cut: a fresh profile's list is empty, and that read as the variant axis, which offered
         // a locked Concept hull until the first skin unlocked.
-        let axis = if self
-            .shell
-            .as_ref()
-            .and_then(|shell| shell.team_details.iter().find(|team| team.id == team_id))
-            .is_some_and(|team| !team.skins.is_empty())
-        {
+        let axis = if self.shell.as_ref().is_some_and(|shell| {
+            let team = shell.team_details.iter().find(|team| team.id == team_id);
+            crate::livery_row::skin_row(shell.title, team)
+        }) {
             LiveryAxis::Skin
         } else {
             LiveryAxis::Variant
@@ -686,11 +684,12 @@ impl Session {
                 .collect();
         }
         picker.seat = seat;
+        let offer = self.skin_offer(pending.mode);
         if let Some(shell) = &self.shell {
             let by = shell
                 .strings
                 .get_or_fallback("OAG_SKIN_BY", "Variant by %s");
-            picker.credit_skins(by, &oag_livery::user_skin::published());
+            picker.credit_skins(by, &oag_livery::user_skin::published(), offer);
         }
         picker.refresh_preview(&self.gpu);
         picker.refresh_info();
@@ -721,6 +720,7 @@ impl Session {
             .map_or(Button::Triangle, |help| help.button);
         let roles = self.roles_with_help(authored_help);
         let mode = self.race_mode();
+        let offer = self.skin_offer(mode);
         // Nobody else in a room has the files.
         let own_skins = (!self.picks_for_a_room())
             .then(|| self.shell.as_ref()?.title.race.player_skins)
@@ -734,7 +734,7 @@ impl Session {
             .model
             .set_help_available(picker.layout.help.is_some());
         picker.refresh_info();
-        let listing = picker.watch_skins(own_skins, mode);
+        let listing = picker.watch_skins(own_skins, offer);
         if listing.is_some() {
             picker.refresh_preview(&self.gpu);
         }
@@ -759,7 +759,7 @@ impl Session {
         if let Some(partner) = open.partner.as_deref_mut() {
             partner.refresh_info();
             if let Some(listing) = &listing {
-                partner.apply_skins(listing, mode);
+                partner.apply_skins(listing, offer);
                 partner.refresh_preview(&self.gpu);
             }
             partner.age_preview();
@@ -781,6 +781,15 @@ impl Session {
         }
     }
 
+    /// Whether the mode paints every craft itself, so only a player's picture is a pick.
+    fn mode_paints_the_field(&self) -> bool {
+        self.race_mode() == oag_race::Mode::Eliminator
+            && self
+                .shell
+                .as_ref()
+                .is_some_and(|shell| shell.title.race.eliminator_skin.is_some())
+    }
+
     pub(crate) fn handle_picker(&mut self, event: Event) {
         let shared = self
             .stack
@@ -795,12 +804,7 @@ impl Session {
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();
-        // Whether the mode paints every craft itself, so only a player's picture is a pick.
-        let forced_skin = self.race_mode() == oag_race::Mode::Eliminator
-            && self
-                .shell
-                .as_ref()
-                .is_some_and(|shell| shell.title.race.eliminator_skin.is_some());
+        let forced_skin = self.mode_paints_the_field();
         let Some(open) = self.stack.pickers_mut() else {
             return;
         };

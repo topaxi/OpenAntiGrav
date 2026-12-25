@@ -59,10 +59,11 @@ flies, `Ship_TakeDamage` calls `0x0131f9b0` (from `0x0130adbe` on HD's ship and 
   jump table `0x0186f40c`: Rocket `+0x38`, Missile `+0x74`, Plasma `+0x144`, Cannon `+0xc8`, Mine `+0x1ac`, Quake `+0xa0`, Bomb `+0x17c`, the time four bytes on.
 
 A LeachBeam (kind `7`) arms none on either. The amount has the units of the `0.6`: the envelope starts at a quarter of it and is an eighth at three
-tenths of the time. The arm multiplies it by a figure of the craft's own (`handling+0x4bc`, unnamed here) on every mode. So a hit on a 2048 circuit shakes
+tenths of the time. The arm multiplies it by the craft's `camera_shake_multiplier` (`handling+0x4bc`, `0x012f8f3f`) on every mode, `1` where its `handlingstats.xml` authors none:
+only Auricom 2048's fourth craft does, `0.2` ([camera-shake.md](../vita-2048-eu-v104/camera-shake.md)). So a hit on a 2048 circuit shakes
 the view half as hard as on an HD one, or a third as hard and for half as long from a Cannon round.
 
-Wired for Omega alone (`oag_title::weapons::Weapons::hit_shakes_from_table`): `WeaponStats::hit_shake` reads the pair and `oag_raceplay`'s hit sparks arm the shake with it. A weapon the table leaves out, and every weapon under a table
+Wired for Omega and 2048 (`oag_title::weapons::Weapons::hit_shakes_from_table` and `leach_hit_shakes`): `WeaponStats::hit_shake` reads the pair and `oag_raceplay::HitShakeRules` picks it. A weapon the table leaves out, and every weapon under a table
 that authors none, keeps `0.6` for `0.6` s. A hit that reaches an online player only through a correction does not say what struck, so it keeps that too (**chosen, not measured**).
 
 ## Ours
@@ -73,12 +74,7 @@ stands in for it. Tests: `each_circuit_family_reads_its_own_weapon_tables` and `
 
 ## Open
 
-- **The shake's per-craft factor.** The arm multiplies the size by a float at `+0x4bc` of the block the craft's `+0x6a18` leads to through `+0xc8` (`0x013af61a`). Which attribute
-  fills it, and whether a craft authors anything but `1`, was not read; ours applies none.
-- **A LeachBeam's hit on an HD circuit.** The program steps over kind `7` before it looks at the mode (`0x0131fab0`), so it arms no shake there either; ours still arms `0.6`
-  for `0.6` s, as on every title whose table authors no shake.
 - **The Gift Cannon's own pair** has no reader in that function.
-- **2048's own title**: it authors the same fields, so the law probably applies there; not checkable without its program ("Cross-check").
 
 `WeaponAIStats2048.xml`, the 2048 modes' fire odds, is **left unread on purpose**: it is HD's file and an `EliminatorAIStats` row, and the decision skips that row's
 scales in every 2048 mode ([weapon-ai-fire.md](weapon-ai-fire.md), "The game-mode object"). Ours fires the same odds from the unsuffixed file.
@@ -86,8 +82,8 @@ scales in every 2048 mode ([weapon-ai-fire.md](weapon-ai-fire.md), "The game-mod
 ## Cross-check
 
 - **2048 (Vita): its own title already reads the `_2048` pair**, chosen by the suffix. Omega's `GameMode_*` classes are 2048's, and here they pick that
-  pair, which raises it from a guess to an inference (85); the Vita's own index was not read.
+  pair. The Vita's own managers write the same indexes
+  ([camera-shake.md](../vita-2048-eu-v104/camera-shake.md), "Which table", 92).
 - **HD: checked, differs.** It has one family of circuits and reads the unsuffixed three. Pulse and Pure ship no such pair.
-- **The screen shake on 2048: probably applies, not checkable here, not wired.** Its two `_2048` tables author the same pairs and its parser stores them (the Quake's at `+0xa0` and
-  `+0xa4`, [quake-wave.md](../vita-2048-eu-v104/quake-wave.md)). The reader that arms the camera was not looked up in the Vita's program, which was not at hand, so 2048's own
-  title keeps `0.6` for `0.6` s (`Weapons::hit_shakes_from_table`). HD, Pulse and Pure author no pair and keep the literal.
+- **The screen shake on 2048: ported.** Its program reads the same pairs through the same offsets and picks HD's tables on HD and Fury events
+  ([camera-shake.md](../vita-2048-eu-v104/camera-shake.md)). HD, Pulse and Pure author no pair and keep the literal.

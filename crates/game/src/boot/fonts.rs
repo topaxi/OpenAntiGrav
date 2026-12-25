@@ -6,8 +6,8 @@ use oag_ui_screens::shell::fonts::LabelFace;
 
 /// Makes the texture pack that is on and names this disc the active one before the faces are
 /// built, unless this title's faces take a runtime palette
-/// ([`oag_title::FrontEnd::runtime_palette_faces`]): the faces and the sheet are then built
-/// with no pack and the report says why ([`engage_pack_after_art`] engages it).
+/// ([`oag_title::FrontEnd::runtime_palette_faces`]): the faces are then built with no pack and
+/// the report says why ([`engage_pack_after_faces`] engages it for everything else).
 pub(super) fn engage_pack(
     front_end: &oag_title::FrontEnd,
     title: &oag_title::Title,
@@ -21,21 +21,16 @@ pub(super) fn engage_pack(
              at run time, which a texture pack's keys cannot follow)"
                 .to_string(),
         );
-        oag_texture::replacer::install(None);
+        oag_texture::replacer::install(Vec::new());
         return;
     }
-    oag_raceplay::texture_pack::engage(
-        options.find_texture_packs.as_ref(),
-        title,
-        archives,
-        report,
-    )
-    .keep();
+    keep_pack(title, options, archives, report);
 }
 
-/// [`engage_pack`]'s second half for a title whose faces take a runtime palette: the models
-/// the menus read draw the pack.
-pub(super) fn engage_pack_after_art(
+/// [`engage_pack`]'s second half for a title whose faces take a runtime palette: called once
+/// the faces are built and before the sheet, so the menus' pictures and models draw the pack
+/// while the faces stay the disc's.
+pub(super) fn engage_pack_after_faces(
     front_end: &oag_title::FrontEnd,
     title: &oag_title::Title,
     options: &super::Options,
@@ -43,14 +38,23 @@ pub(super) fn engage_pack_after_art(
     report: &mut Vec<String>,
 ) {
     if front_end.runtime_palette_faces {
-        oag_raceplay::texture_pack::engage(
-            options.find_texture_packs.as_ref(),
-            title,
-            archives,
-            report,
-        )
-        .keep();
+        keep_pack(title, options, archives, report);
     }
+}
+
+fn keep_pack(
+    title: &oag_title::Title,
+    options: &super::Options,
+    archives: &oag_assets::Archives,
+    report: &mut Vec<String>,
+) {
+    oag_raceplay::texture_pack::engage(
+        options.find_texture_packs.as_ref(),
+        title,
+        archives,
+        report,
+    )
+    .keep();
 }
 
 /// Loads both glyph slots into `renderer` for `skin`: the one place the live

@@ -423,6 +423,9 @@ OAG_MODS_EFFECTS = { text = "EFEITOS", human = false }
 OAG_MODS_WEAPON_TUNING = { text = "AJUSTE DE ARMAS", human = false }
 OAG_MODS_BUILT_IN = { text = "INTEGRADO", human = false }
 OAG_MODS_ENABLED = { text = "ATIVADO", human = false }
+OAG_MODS_ORDER = { text = "ORDEM", human = false }
+OAG_MODS_ORDER_HINT = { text = "Se dois mods mudam a mesma coisa, vale o de cima", human = false }
+OAG_MODS_ORDER_OF = { text = "%s DE %s", human = false }
 OAG_MODS_SETTINGS = { text = "CONFIGURAÇÕES", human = false }
 OAG_MODS_ON = { text = "LIGADO", human = false }
 OAG_MODS_OFF = { text = "DESLIGADO", human = false }
@@ -729,6 +732,7 @@ OAG_ADD_KIND_SKIN = { text = "Esta é uma pintura para {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "Este é um pacote de pinturas.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} foi adicionado. Procure na Seleção de Nave.", human = false }
 OAG_ADD_DONE_SKINS = { text = "{count} pinturas foram adicionadas. Procure na Seleção de Nave.", human = false }
+OAG_ADD_SKIN_WHICH_GAME = { text = "Para qual jogo é esta pintura?", human = false }
 OAG_ADD_SKIN_WHICH_TEAM = { text = "Para qual equipe é esta pintura?", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }

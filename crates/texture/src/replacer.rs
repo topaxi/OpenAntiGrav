@@ -7,9 +7,10 @@
 //! boot and nothing reaches simulation state: it is what a decoder asks while it builds
 //! a picture (`docs/formats/ppsspp-texture-pack.md`, "Ready to wire").
 //!
-//! One pack at a time is **active** ([`install`]), a process-wide switch set for the title
-//! opened, which every decoder reads through [`find`] for as long as it is set; a decoder
-//! with no pack active pays one lock read.
+//! The packs that are on are **active** together as one [`Stack`] ([`install`]), a process-wide
+//! switch set for the title opened, which every decoder reads through [`find`] for as long as
+//! it is set; a decoder with no pack active pays one lock read. The packs are asked in order and
+//! the first that has a picture for a texture wins.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -349,25 +350,57 @@ pub fn decode_png(bytes: &[u8]) -> Option<Image> {
     })
 }
 
-static ACTIVE: RwLock<Option<Arc<Replacements>>> = RwLock::new(None);
-
-/// Makes `pack` the one every decoder on the load path asks, or none.
-pub fn install(pack: Option<Arc<Replacements>>) {
-    *ACTIVE
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = pack;
+/// The packs that are on, in the order they are asked.
+///
+/// A pack that has no picture for a texture leaves it to the next: a key it does not name, one
+/// it names with a blank line, and one whose PNG it does not ship or cannot be decoded. Inside one
+/// pack the lookup is PPSSPP's own ([`Replacements::find`]).
+#[derive(Debug, Default)]
+pub struct Stack {
+    packs: Vec<Arc<Replacements>>,
 }
 
-/// The active pack, if any.
+impl Stack {
+    /// The packs, first asked first.
+    #[must_use]
+    pub fn packs(&self) -> &[Arc<Replacements>] {
+        &self.packs
+    }
+
+    /// [`Replacements::find`] on the first pack that has a picture.
+    #[must_use]
+    pub fn find(&self, texture: &Stored) -> Option<Arc<Image>> {
+        self.packs.iter().find_map(|pack| pack.find(texture))
+    }
+
+    /// [`Replacements::find_ps2`] on the first pack that has a picture.
+    #[must_use]
+    pub fn find_ps2(&self, blob: &[u8]) -> Option<Arc<Image>> {
+        self.packs.iter().find_map(|pack| pack.find_ps2(blob))
+    }
+}
+
+static ACTIVE: RwLock<Option<Arc<Stack>>> = RwLock::new(None);
+
+/// Makes `packs`, first asked first, the ones every decoder on the load path asks; none for an
+/// empty list.
+pub fn install(packs: Vec<Arc<Replacements>>) {
+    *ACTIVE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+        (!packs.is_empty()).then(|| Arc::new(Stack { packs }));
+}
+
+/// The active packs, if any are on.
 #[must_use]
-pub fn active() -> Option<Arc<Replacements>> {
+pub fn active() -> Option<Arc<Stack>> {
     ACTIVE
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
 }
 
-/// The active pack's picture for a standalone `.mip` blob, `None` when no pack is on, the
+/// The active packs' picture for a standalone `.mip` blob, `None` when no pack is on, the
 /// blob is not a `.mip`, or the pack has nothing for it. A picture drawn whole (UVs are
 /// fractions of it), never an atlas cut by pixel offsets: those stay the disc's own.
 #[must_use]
@@ -376,7 +409,7 @@ pub fn mip(blob: &[u8]) -> Option<Arc<Image>> {
     pack.find(&Stored::from_mip(blob).ok()?)
 }
 
-/// The active pack's picture for a `.fnt`'s glyph atlas, `None` when no pack is on, the blob has
+/// The active packs' picture for a `.fnt`'s glyph atlas, `None` when no pack is on, the blob has
 /// no embedded atlas (a PS2 face keeps it in the next archive entry), or the pack has nothing for
 /// it. The picture is the whole atlas: the caller scales every glyph box by its factor.
 #[must_use]
@@ -385,7 +418,7 @@ pub fn font(blob: &[u8]) -> Option<Arc<Image>> {
     pack.find(&Stored::from_font_atlas(blob).ok()?)
 }
 
-/// The active pack's picture for one block of a PSP ship skin file
+/// The active packs' picture for one block of a PSP ship skin file
 /// ([`crate::ship_skin::Block::with_stored`]), `None` when no pack is on or it has nothing for it.
 #[must_use]
 pub fn skin(block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
@@ -393,14 +426,14 @@ pub fn skin(block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
     block.with_stored(|stored| pack.find(stored))?
 }
 
-/// The active pack's picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
+/// The active packs' picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
 /// `None` when no pack is on or it has nothing for the blob.
 #[must_use]
 pub fn ps2(blob: &[u8]) -> Option<Arc<Image>> {
     active()?.find_ps2(blob)
 }
 
-/// [`Replacements::find`] on the active pack.
+/// [`Stack::find`] on the active packs.
 #[must_use]
 pub fn find(texture: &Stored) -> Option<Arc<Image>> {
     active()?.find(texture)

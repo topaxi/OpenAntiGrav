@@ -557,6 +557,17 @@ impl Skin {
         })
     }
 
+    /// The help line under a page's detail lines on a title with no measured
+    /// [`Self::help_text`]; `offset_y` is unused there. **Chosen, not measured.**
+    #[must_use]
+    pub(super) fn help_under_lines(&self) -> Subtitle {
+        Subtitle {
+            offset_y: 0.0,
+            scale: self.row_scale() * 0.75,
+            color: self.normal(),
+        }
+    }
+
     /// The gap between two strip entries, in the grid being drawn in. Ours; see
     /// [`STRIP_GAP`].
     #[must_use]

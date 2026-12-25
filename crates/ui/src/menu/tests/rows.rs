@@ -556,3 +556,55 @@ fn a_menus_rows_stamp_their_glyph_quads_idle_selected_and_help() {
     .flatten();
     assert!(glow(&draws).is_empty());
 }
+
+/// A page with detail lines under its rows draws its help line under them, on a title
+/// with no measured help line too and there whichever row is selected (`docs/ui/mods-page.md`, "The order").
+#[test]
+fn a_page_with_detail_lines_draws_the_help_line_under_them_on_every_title() {
+    let mut menu = Menu::new(built_in());
+    menu.open("mod_detail");
+    let order = (menu.page().entries.iter())
+        .position(|row| matches!(row, Entry::Choice { label, .. } if label == "ORDER"))
+        .expect("mod_detail has an ORDER row");
+    let page = menu.current();
+    menu.cursor[page] = order;
+    let pure = Skin::new(
+        oag_pure::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        PULSE_MENU_LINE_HEIGHT,
+    );
+    assert!(pure.help_text().is_none());
+    let help_at = |menu: &Menu, skin: &Skin| {
+        draw_list(
+            menu,
+            skin,
+            &no_bindings,
+            &measure,
+            None,
+            &Frame::default(),
+            false,
+        )
+        .flatten()
+        .into_iter()
+        .find_map(|draw| match draw {
+            Draw::FacedText { text, y, .. } | Draw::Text { text, y, .. }
+                if text.starts_with("When two mods") =>
+            {
+                Some(y)
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(help_at(&menu, &pure), None, "Pure measures no help line");
+    menu.set_lines_below(3);
+    let page = menu.current();
+    menu.cursor[page] = 0;
+    assert!(help_at(&menu, &pure).is_some(), "Pure shows it on any row");
+    assert_eq!(help_at(&menu, &skin()), None, "Pulse with its own row");
+    menu.cursor[page] = order;
+    for skin in [pure, skin()] {
+        let rows = menu.page().entries.len();
+        let last_line = skin.first_row_y() + (rows + 2) as f32 * skin.row_pitch();
+        assert!(help_at(&menu, &skin).is_some_and(|y| y > last_line));
+    }
+}

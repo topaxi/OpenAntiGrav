@@ -92,18 +92,25 @@ fn save(path: &std::path::Path, colour: [u8; 3]) {
 
 /// How many pixels of the drive's `name` screenshot are mostly red, and mostly blue.
 fn paint_of(profile: &std::path::Path, name: &str) -> (usize, usize) {
-    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
-    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
     let count = |strong: usize, weak: usize| {
-        image
-            .rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|p| p[strong] > 60 && p[weak] < p[strong] / 3 && p[1] < p[strong] / 3)
-            .count()
+        pixels_of(profile, name, |p| {
+            p[strong] > 60 && p[weak] < p[strong] / 3 && p[1] < p[strong] / 3
+        })
     };
     (count(0, 2), count(2, 0))
+}
+
+/// How many pixels of the drive's `name` screenshot `wanted` accepts.
+fn pixels_of(profile: &std::path::Path, name: &str, wanted: impl Fn(&[u8; 4]) -> bool) -> usize {
+    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| wanted(p))
+        .count()
 }
 
 /// A picture saved while Ship Select shows it repaints the craft, and one dropped in beside it
@@ -194,4 +201,324 @@ fn a_skin_picked_in_ship_select_flies_on_psp() {
 #[ignore = "needs a disc image"]
 fn a_skin_picked_in_ship_select_flies_on_ps2() {
     drive_a_picked_skin("data/images/pulse-ps2-eu.chd", "player-skin-ps2");
+}
+
+/// Pure's Ship Select draws a player's look on the team's hull, redraws it when the picture is
+/// saved, and Left takes it off again.
+fn drive_a_pure_skin(image: &str, tag: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    let shot = scratch.join("painted.png");
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
+         ticks 120; screenshot {disc}; press right; ticks 30; \
+         until screen.preview=Feisar within 100000; ticks 120; screenshot {painted}; \
+         until screen.repaints>=1 within 100000; ticks 30; \
+         until screen.preview=Feisar within 100000; ticks 120; screenshot {saved}; \
+         press left; ticks 30; until screen.preview=Feisar within 100000; ticks 120; \
+         screenshot {back}",
+        disc = scratch.join("disc.png").display(),
+        painted = shot.display(),
+        saved = scratch.join("saved.png").display(),
+        back = scratch.join("back.png").display(),
+    );
+    let painter = std::thread::spawn(move || {
+        let waited = std::time::Instant::now();
+        while waited.elapsed() < std::time::Duration::from_secs(240) {
+            if shot.is_file() {
+                save(&folder.join("Loud.png"), [20, 40, 220]);
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    painter.join().expect("the painter");
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    // The craft may be caught mid-crossfade, so the blue counted is a blended one.
+    let blue = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[2] > 190 && p[0] < 180 && p[1] < 180
+        })
+    };
+    let (painted_blue, saved_blue) = (blue("painted.png"), blue("saved.png"));
+    assert!(
+        saved_blue > painted_blue + 3000,
+        "blue pixels before and after the save: {painted_blue}, {saved_blue}"
+    );
+    let magenta = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[0] > 180 && p[2] > 120 && p[1] < 80
+        })
+    };
+    let (disc, painted, back) = (
+        magenta("disc.png"),
+        magenta("painted.png"),
+        magenta("back.png"),
+    );
+    assert!(
+        painted > disc + 3000 && back < disc + 500,
+        "magenta pixels: disc {disc}, the player's look {painted}, back again {back}"
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_skin_is_drawn_in_pures_ship_select_on_the_eu_disc() {
+    drive_a_pure_skin("data/images/pure-psp-eu.chd", "skin-pure-eu");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_skin_is_drawn_in_pures_ship_select_on_the_usa_disc() {
+    drive_a_pure_skin("data/images/pure-psp-usa.chd", "skin-pure-usa");
+}
+
+/// The pixels in `area`, as fractions of the picture (left, top, right, bottom), that are not the
+/// page's white.
+fn inked(profile: &std::path::Path, name: &str, area: [f32; 4]) -> usize {
+    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    let at = |share: f32, of: u32| (share * of as f32) as u32;
+    let [left, top, right, bottom] = area;
+    (at(top, image.height)..at(bottom, image.height))
+        .flat_map(|y| (at(left, image.width)..at(right, image.width)).map(move |x| (x, y)))
+        .filter(|(x, y)| image.rgba[((y * image.width + x) * 4) as usize] < 235)
+        .count()
+}
+
+/// Pure's Ship Select while a player's look is being painted: every frame has its stat bars and a
+/// picture, after a step through the looks, after coming back to a team by the list, and under
+/// quick presses of both.
+fn drive_without_a_blank(image: &str, tag: &str) {
+    const BARS: [f32; 4] = [0.52, 0.66, 0.96, 0.76];
+    const PICTURE: [f32; 4] = [0.52, 0.22, 0.98, 0.52];
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    let shot = |name: &str| scratch.join(name).display().to_string();
+    let quick_looks = "press right; ticks 2; press left; ticks 2; press right; ticks 30";
+    let quick_teams = "press down; ticks 2; press up; ticks 2; press down; ticks 2; press up; \
+                       ticks 30";
+    // A screenshot without a wait for `screen.preview` is taken while the paint is under way.
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
+         ticks 120; screenshot {disc}; press right; ticks 30; expect screen.preview=none; \
+         screenshot {look}; until screen.preview=Feisar within 100000; press down; ticks 30; \
+         until screen.preview=Auricom within 100000; press up; ticks 30; screenshot {team}; \
+         until screen.preview=Feisar within 100000; {quick_looks}; screenshot {looks}; \
+         {quick_teams}; screenshot {teams}; until screen.preview=Feisar within 100000",
+        disc = shot("disc.png"),
+        look = shot("look.png"),
+        team = shot("team.png"),
+        looks = shot("looks.png"),
+        teams = shot("teams.png"),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let bars = inked(&run.profile, "disc.png", BARS);
+    let picture = inked(&run.profile, "disc.png", PICTURE);
+    for name in ["look.png", "team.png", "looks.png", "teams.png"] {
+        let (now_bars, now_picture) = (
+            inked(&run.profile, name, BARS),
+            inked(&run.profile, name, PICTURE),
+        );
+        assert!(
+            now_bars > bars * 3 / 4 && now_picture > picture / 2,
+            "{name}: stat bars {now_bars} of {bars}, picture {now_picture} of {picture}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_never_blanks_while_it_paints_on_the_eu_disc() {
+    drive_without_a_blank("data/images/pure-psp-eu.chd", "skin-blank-eu");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_never_blanks_while_it_paints_on_the_usa_disc() {
+    drive_without_a_blank("data/images/pure-psp-usa.chd", "skin-blank-usa");
+}
+
+/// Ship Select opening on a saved look has the disc's drawing and the stat bars while the look
+/// is painted.
+fn drive_an_opening_on_a_saved_look(image: &str, tag: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    std::fs::create_dir_all(scratch.join("config/oag")).expect("the settings folder");
+    std::fs::write(
+        scratch.join("config/oag/settings.toml"),
+        "[race]\nteam = \"Feisar\"\nskin = \"user:Loud\"\n",
+    )
+    .expect("the saved pick");
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; ticks 60; expect screen.preview=none; \
+         screenshot {open}; until screen.preview=Feisar within 100000; ticks 120; \
+         screenshot {painted}",
+        open = scratch.join("open.png").display(),
+        painted = scratch.join("painted.png").display(),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let bars = |name: &str| inked(&run.profile, name, [0.52, 0.66, 0.96, 0.76]);
+    let picture = |name: &str| inked(&run.profile, name, [0.52, 0.22, 0.98, 0.52]);
+    let magenta = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[0] > 180 && p[2] > 120 && p[1] < 80
+        })
+    };
+    assert!(
+        bars("open.png") > bars("painted.png") * 3 / 4 && picture("open.png") > 3000,
+        "open: stat bars {} of {}, picture {}",
+        bars("open.png"),
+        bars("painted.png"),
+        picture("open.png")
+    );
+    assert!(
+        magenta("painted.png") > magenta("open.png") + 3000,
+        "the saved look never arrived: {} then {}",
+        magenta("open.png"),
+        magenta("painted.png")
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_eu_disc() {
+    drive_an_opening_on_a_saved_look("data/images/pure-psp-eu.chd", "skin-open-eu");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_usa_disc() {
+    drive_an_opening_on_a_saved_look("data/images/pure-psp-usa.chd", "skin-open-usa");
+}
+
+/// Ship Select on FEISAR with a saved pick and the Pure texture pack on or off: how many of the
+/// craft's drawings the loader took from the pack, and the pixels of the skin's magenta.
+fn feisar_with_a_pack(
+    image: &std::path::Path,
+    tag: &str,
+    pack: bool,
+    skin: bool,
+) -> (usize, usize) {
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}-{pack}-{skin}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    let mut settings = String::from("[race]\nteam = \"Feisar\"\n");
+    if skin {
+        settings.push_str("skin = \"user:Loud\"\n");
+    }
+    if pack {
+        settings.push_str("[mods]\nenabled = [\"ppsspp.wipeout-pure-hd-texture-pack\"]\n");
+    }
+    std::fs::create_dir_all(scratch.join("config/oag")).expect("the settings folder");
+    std::fs::write(scratch.join("config/oag/settings.toml"), settings).expect("the settings");
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
+         ticks 60; screenshot {shot}",
+        shot = scratch.join("shot.png").display(),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let log = String::from_utf8_lossy(&run.output.stderr);
+    let drawings = log
+        .lines()
+        .filter(|line| line.contains(r"slideshow image Data\Ships\Feisar\"))
+        .filter(|line| line.contains("from the texture pack"))
+        .count();
+    let magenta = pixels_of(&run.profile, "shot.png", |p| {
+        p[0] > 180 && p[2] > 120 && p[1] < 80
+    });
+    (drawings, magenta)
+}
+
+#[test]
+#[ignore = "needs a disc image and the Pure texture pack"]
+fn a_texture_packs_ship_drawings_show_and_a_players_skin_still_wins() {
+    let pack = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/texture-packs/WipEout-Pure-HD-Texture-Pack/textures.ini");
+    let (Some(image), true) = (
+        oag_testdata::image("data/images/pure-psp-eu.chd"),
+        pack.is_file(),
+    ) else {
+        return;
+    };
+    let (disc, plain) = feisar_with_a_pack(&image, "skin-pack", false, false);
+    let (packed, _) = feisar_with_a_pack(&image, "skin-pack", true, false);
+    let (_, skinned) = feisar_with_a_pack(&image, "skin-pack", false, true);
+    let (_, both) = feisar_with_a_pack(&image, "skin-pack", true, true);
+    assert_ne!(
+        disc, packed,
+        "the pack's drawings never reached the stills' sheet"
+    );
+    assert!(
+        plain < 5000 && skinned > 20000 && both > skinned / 2,
+        "magenta: plain {plain}, skin {skinned}, skin with the pack {both}"
+    );
 }

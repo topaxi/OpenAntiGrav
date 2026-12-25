@@ -752,8 +752,8 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
 /// The paint names `Ship_LoadModel` looks up for the field.
 pub const OPPONENT_PAINT: oag_title::player_skin::OpponentPaintRule =
     oag_title::player_skin::OpponentPaintRule {
-        alternative: "Alternative",
-        eliminator: ships::ELIMINATOR_SKIN,
+        alternative: Some("Alternative"),
+        eliminator: Some(ships::ELIMINATOR_SKIN),
     };
 
 /// A player's own skin picture on a Pulse ship (`docs/gameplay/player-skins.md`, "The PS2 atlas").
@@ -764,6 +764,10 @@ pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_
     folder: "wipeout-pulse",
     // The names Ship Select shows where folding the id does not give them.
     aliases: &[("Mantis", "Mirage"), ("Goteki", "Goteki 45")],
-    atlas: [(0, 1), (1, 1), (0, 0)],
-    atlas_exceptions: &[("Assegai", [(0, 0), (0, 1), (1, 1)])],
+    sheet: oag_title::player_skin::Sheet::Editor {
+        atlas: [(0, 1), (1, 1), (0, 0)],
+        atlas_exceptions: &[("Assegai", [(0, 0), (0, 1), (1, 1)])],
+    },
+    hull_folders: &[],
+    downloadable_teams: &[],
 };
