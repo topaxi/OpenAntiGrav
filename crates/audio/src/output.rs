@@ -157,6 +157,18 @@ impl MixerHandle {
             .expect("the audio mixer lock is poisoned")
             .render(out);
     }
+
+    /// Appends one tick's audio to `out` ([`Mixer::render_tick`]), for a host that writes its
+    /// mix to a file.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::render`].
+    pub fn render_tick(&self, tick_hz: u32, out: &mut Vec<f32>) -> usize {
+        oag_thread::lock(&self.0)
+            .expect("the audio mixer lock is poisoned")
+            .render_tick(tick_hz, out)
+    }
 }
 
 // `cpal::Stream` is deliberately not `Debug`, and the workspace warns on a

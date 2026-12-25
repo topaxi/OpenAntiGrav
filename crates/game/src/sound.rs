@@ -131,26 +131,10 @@ pub fn play_nav(
 /// release (`oag_title::Music::race_song_start`), the race hand-off holds it until
 /// [`race_tick`] sees the race leave its countdown. Called before every fresh race starts its
 /// music, whichever way it was reached; a resume mid-race does not call it. Also sets the title's
-/// effects and speech volume laws ([`Audio::set_effects_volume_law`],
-/// [`Audio::set_speech_volume_law`], [`Audio::set_speech_follows_effects`]) and its master trim ([`Audio::set_master_trim_db`]) for that race.
+/// volume laws and master trim for that race ([`Audio::set_title_mix`]).
 pub fn hold_race_song(audio: &mut Audio, title: &oag_title::Title) {
     audio.hold_race_song(title.music.is_some_and(oag_title::Music::song_waits_for_go));
-    audio.set_effects_volume_law(title.effects_volume_law.value);
-    audio.set_speech_volume_law(title.speech_volume_law.value);
-    audio.set_speech_follows_effects(title.speech_follows_effects.value);
-    audio.set_master_trim_db(title.master_trim_db.value);
-}
-
-/// Arms the rear low-pass of the race about to start: the layout the title's original reads
-/// (`oag_title::Title::rear_occlusion`) and whether the circuit's own `AudioConfig.xml` turns the
-/// filter off (`TrackEmitters::low_pass_off`). Called after the race is built, on every fresh start.
-pub fn arm_rear_low_pass(
-    audio: &mut Audio,
-    title: &oag_title::Title,
-    emitters: &oag_sound::sfx::TrackEmitters,
-) {
-    audio.set_rear_occlusion_layout(title.rear_occlusion.map(|layout| layout.value));
-    audio.set_circuit_low_pass_off(emitters.low_pass_off);
+    audio.set_title_mix(title);
 }
 
 /// Starts decoding `race`'s flyby voice-over, where it has one, off this thread: the clip is ready
@@ -307,7 +291,7 @@ mod tests {
     use oag_gameplay::cue::Cue;
     use oag_ui::menu::nav::{Dir, Nav};
 
-    use super::{arm_rear_low_pass, menu_cue};
+    use super::menu_cue;
 
     #[test]
     fn a_move_takes_its_own_direction_before_the_pads() {
@@ -375,19 +359,19 @@ mod tests {
         let mut emitters = oag_sound::sfx::TrackEmitters::default();
         let law = |audio: &oag_sound::Audio| audio.rear_low_pass();
 
-        arm_rear_low_pass(&mut audio, oag_hd::TITLE, &emitters);
+        audio.arm_rear_low_pass(oag_hd::TITLE, &emitters);
         assert_eq!(
             law(&audio),
             Some(14_000.0),
             "HD reads its file's stereo value"
         );
         emitters.low_pass_off = true;
-        arm_rear_low_pass(&mut audio, oag_hd::TITLE, &emitters);
+        audio.arm_rear_low_pass(oag_hd::TITLE, &emitters);
         assert_eq!(law(&audio), None, "a circuit with its low-pass off");
         emitters.low_pass_off = false;
-        arm_rear_low_pass(&mut audio, oag_pulse::TITLE, &emitters);
+        audio.arm_rear_low_pass(oag_pulse::TITLE, &emitters);
         assert_eq!(law(&audio), None, "Pulse names no layout");
-        arm_rear_low_pass(&mut audio, oag_omega::TITLE, &emitters);
+        audio.arm_rear_low_pass(oag_omega::TITLE, &emitters);
         assert_eq!(
             law(&audio),
             None,
