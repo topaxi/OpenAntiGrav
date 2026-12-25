@@ -77,7 +77,11 @@ def selftest():
     for listed in sorted(HERE.glob("tour-places-*.json")):
         real = load(listed.stem.removeprefix("tour-places-"))
         ships = [c["ship"] for c in real["circuits"]]
-        assert len(set(ships)) == len(ships), "%s: two circuits fly one ship: %s" % (listed.name, ships)
+        roster = real.get("ships")
+        if roster is None:
+            assert len(set(ships)) == len(ships), "%s: two circuits fly one ship: %s" % (listed.name, ships)
+        else:
+            assert set(ships) == set(roster), "%s: the roster and the ships flown differ: %s" % (listed.name, ships)
         ids = [c["id"] for c in real["circuits"]]
         assert len(set(ids)) == len(ids), listed.name
         for c in real["circuits"]:
