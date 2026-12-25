@@ -148,17 +148,20 @@ impl Field {
         }
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
+        let mut locators = Vec::with_capacity(teams.len());
         let hulls = teams
             .iter()
             .map(|team| {
                 let model = disc
                     .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team));
-                Ok(Occluder::of_model(&model.map_err(|e| e.to_string())?).map(|found| found.0))
+                    .read_name(&hull_entry(disc.title, choice.mode, team))
+                    .map_err(|e| e.to_string())?;
+                locators.push(Race::hull_locators(&model));
+                Ok(Occluder::of_model(&model).map(|found| found.0))
             })
             .collect::<Result<_, String>>()?;
+        race.set_hull_locators(disc.title, locators);
         let mut report = loaded.report;
-        report.extend(race.load_hull_locators(&mut disc.archives, disc.title));
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
