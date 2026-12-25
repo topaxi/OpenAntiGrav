@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse]
-updated: 2026-11-30
-summary: "HD cards are unlit and wired; open: the finish capture, Pulse's final-lap and unlit checks, the Campaign slot 7 advert"
+updated: 2026-12-25
+summary: "HD advert cards are unlit and wired; whether Pulse's advert cards are unlit is unread"
 categories: [rendering]
 difficulty: medium (30)
 ---
@@ -17,13 +17,8 @@ The no-dot-product specular rule is on
 
 ## Open
 
-- **The finish.** Static reading says the flag persists; there is no RPCS3 capture (the lap counter
-  cannot be forced, the branch `lap == 0` wins). A real three-lap finish on RPCS3 would settle it.
-- Pulse's `JonsFinalLap:Final_Lap` against the PPSSPP software renderer, and Pulse's
-  `Adverts::adverts_unlit` (`false`, unread).
-- The advert slots on the posts: Campaign slot 7 is `Blitzed_board.vex` in the original and `fx350`
-  in ours.
+- Pulse's `Adverts::adverts_unlit` (`false`, unread).
 
 ## Next Steps
 
-1. Capture a three-lap finish on RPCS3.
+1. Read the advert card passes of a Pulse GE dump for a light term, then set the field.

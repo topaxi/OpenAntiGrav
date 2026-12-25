@@ -2917,6 +2917,24 @@ magic constants and the lineage is HD's, so the same unlit cards are expected on
 sampler (no PS4 capture path). **2048: checked, differs** - no `billboard8`/`321backplate` surface on its default circuit, so there
 is no card to light. **Pulse:** `unlit` stays `false` (not measured), `gantry-pulse` / `pulse-card-verify` own it.
 
+## HD: FINAL LAP and the flag over a real three-lap race (2026-12-25)
+
+**Ours shows the original's board on all three approaches to the line.** RPCS3, Talon's Junction, Racebox single race,
+Venom, three laps flown by the Autopilot from a grid save state (two runs, 55 and 64 frames around the line, board clock
+read with each frame; the Autopilot only gets the craft there, nothing about handling is read). Ours: `--mode
+single_race --autopilot`, 1668x938, at the ticks that put the craft on the same stretch before each crossing (crossings
+near ticks 2573, 4787 and 7000).
+
+| approach | original | ours |
+| --- | --- | --- |
+| end of lap 1 | the `fx350` logo card, teal | the same (tick 2535) |
+| end of lap 2 | `FINAL LAP`, strobing between dark, dim and cream | the same, cream at tick 4726 (ticks 4700 to 4766) |
+| end of lap 3 | the chequered flag, steady | the same (tick 6965) |
+
+The board shows what the next crossing starts: `FINAL LAP` is up all through the approach to the last lap, and the flag
+all through the approach to the finish. **This closes the finish capture** left open below ("After the finish"). Not
+captured: the board after the finish has been crossed (the Results screen covers it).
+
 ## Pulse: circuit 11's mount, the second `billboard8` quads, and the adverts' lighting (2026-10-18, `pulse-mount-11`)
 
 Three results: **a mount fix (circuit `11`, fixed)**, **the second quads decided from the asset**, and **Pulse's adverts
