@@ -899,3 +899,8 @@
 0x8128c958	function	Psys_PushTemplateQuad	82	particle-colour.md
 0x812a6556	function	Psys_RegisterSpriteBatches	85	particle-colour.md
 0x81156bd6	function	Hud_UpdateWrongWay	88	hud-wrong-way.md
+
+||||||| 410dd5ac61
+
+0x812ca96e	function	Ship_UpdateSurfaceTrails	92	surface-trails.md
+

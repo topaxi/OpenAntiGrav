@@ -860,7 +860,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // `s.w` term. The vertex-light permutation
         // (#22) adds the interpolated vertex light, the engine light of the craft, to the same
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
-        if program_in(row_scale.z, 40u, 40u) && !emissive {
+        // 2048's own water compiles the same light (`docs/rendering/water.md`, "The Altima light").
+        if (program_in(row_scale.z, 40u, 40u) || (vita_water && !omega_sea)) && !emissive {
             let baked_light = nova_vertex || (in.slots & 1u) != 0u;
             let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
@@ -1897,16 +1898,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         }
         // 2048's sea: `liveLighting0specular * t.a * sat(R.L)^SpecularPower`, `R` the view
         // reflected about the mapped normal, `t.a` the first tap's alpha (fc15 fragment `@0x0c`
-        // to `@0x18`). No `sat(8 N.L)` gate. **`liveLighting0specular` is the sun's diffuse
-        // colour here, chosen, not measured:** 2048's envsettings author no sun specular colour
-        // or intensity (Omega's carry both), so the loader's `specular_scale` reads 0 and is
-        // not applied.
+        // to `@0x18`). No `sat(8 N.L)` gate. `liveLighting0specular` is the circuit's authored
+        // `Lighting.Sun specular colour` (`docs/rendering/water.md`, "The Altima light").
         if vita_water {
             let gloss = material_sample(MATERIAL_PAD_MASK, water_tap_uv(water_entry, water_raw, 0u, in.texcoord)).a;
             let reflected = reflect(-to_eye, n_lit);
             let facing = clamp(dot(reflected, scene.light.direction), 0.0, 1.0);
             let highlight = select(vec3<f32>(1.0), water_specular_colour(water_entry), vita_fc17);
-            specular = scene.light.sun * (pow(facing, row_scale.x) * select(gloss, 1.0, vita_fc17) * mask * rig_on * in.lit_light.x)
+            specular = scene.light.sun_specular.rgb * (pow(facing, row_scale.x) * select(gloss, 1.0, vita_fc17) * mask * rig_on * in.lit_light.x)
                 * highlight;
             // Omega's sea: `liveLighting0specular * SpecularColour * sat(R.L)^SpecularPower`
             // (`reflectplane_mid` pixel `@0x314`..`@0x380`), the light's own specular colour.

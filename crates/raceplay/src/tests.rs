@@ -554,6 +554,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         wreck_blast_carry: None,
         magstrip_wake: None,
         magstrip_pob: false,
+        water: Vec::new(),
         leach_strip: None,
         missile_trail: None,
         wingtip: None,

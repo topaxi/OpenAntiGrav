@@ -680,6 +680,12 @@ const EFFECTS: oag_title::Effects = {
         // locators on every hull and authors both effect files, and its executable carries
         // the same strings. The trigger sites are unread here
         // (`docs/gameplay/weapon-lineage.md`).
+        // The spray over water: 2048's switch, number for number, at `0x017b3d39`
+        // (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`, "Omega").
+        .with(
+            Trigger::WaterTail,
+            EffectSpec::new(engine_effects::WATER_TAIL_EFFECT, Origin::Measured),
+        )
         // The Detonator cannon round's wall death: this title's own `PulseBullet` update spawns
         // it on the last wall only, in HD's frame (`FUN_013644c0`).
         .with(

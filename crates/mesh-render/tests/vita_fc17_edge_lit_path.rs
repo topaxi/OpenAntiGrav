@@ -13,6 +13,9 @@
 //! holds the picture to the ratio a raw multiply gives, which a constant decoded like a picture
 //! misses.
 //!
+//! The light is 2048's lightmapped one and the highlight's colour is the circuit's authored sun
+//! specular colour (`docs/rendering/water.md`, "The Altima light"): two more tests hold those.
+//!
 //! Skips when there is no adapter. Runs in `just test`.
 
 use std::sync::Arc;
@@ -156,6 +159,66 @@ fn the_water_colour_multiplies_the_light_undecoded() {
         assert!(
             (ratio - 2f32.powf(1.0 / 2.2)).abs() < 0.04,
             "kind {kind}: {dim} to {bright} is {ratio}, a raw multiply gives 1.37 and a decoded constant 2"
+        );
+    }
+}
+
+/// `liveLighting0specular` is a colour of its own beside the sun's diffuse: with the diffuse and
+/// the ambient dark, the highlight alone is drawn, in that colour.
+#[test]
+fn the_highlight_is_the_authored_sun_specular_colour() {
+    let Some((device, queue, mut scene)) = stage() else {
+        return;
+    };
+    scene.light.sun = [0.0; 3];
+    scene.light.ambient = [0.0; 3];
+    scene.light = scene.light.with_sun_specular([0.3, 0.0, 0.1]);
+    for kind in [VITA_SEA_KIND, VITA_WATER_KIND, VITA_EDGE_KIND] {
+        let mut model = model(kind, 0.2, 1.0, 255, [0.0, 1.0]);
+        for at in [1, 2] {
+            let Surface::WaterTap { specular, .. } = &mut model.materials[at].surface else {
+                panic!("the entry after the header is a tap");
+            };
+            *specular = [1.0, 1.0];
+        }
+        let [r, g, b, _] = draw(&device, &queue, &model, scene);
+        assert!(r > b + 40 && b > 40 && g < 8, "kind {kind}: {r} {g} {b}");
+    }
+}
+
+/// `s.w * sat(R.L)` of the baked light joins the sum, and the sun is cut by `1 - s.w`.
+#[test]
+fn the_baked_light_ripples_with_the_reflected_sun() {
+    let Some((device, queue, mut scene)) = stage() else {
+        return;
+    };
+    scene.light.ambient = [0.0; 3];
+    let at = |kind, share: f32, towards: f32, mask: f32, scene: Scene| {
+        let mut model = model(kind, 0.8, 1.0, 0, [0.0, 1.0]);
+        for v in &mut model.vertices {
+            v.colour = [0.3, 0.3, 0.3, 1.0];
+            v.sun_mask = 2.0 + mask;
+        }
+        let mut scene = scene;
+        scene.light = scene.light.with_shadow_light_diffuse_scale(share);
+        scene.light.direction = [0.0, 0.0, towards];
+        f32::from(draw(&device, &queue, &model, scene)[0])
+    };
+    for kind in [VITA_SEA_KIND, VITA_WATER_KIND, VITA_EDGE_KIND] {
+        let shaded = |share, towards| at(kind, share, towards, 0.0, scene);
+        let (still, lobe) = (shaded(1.0, -1.0), shaded(1.0, 1.0));
+        assert!(still > 40.0, "kind {kind}: the baked light alone, {still}");
+        assert!(
+            (lobe / still - 2f32.powf(1.0 / 2.2)).abs() < 0.04,
+            "kind {kind}: {still} away from the sun and {lobe} towards it"
+        );
+        assert_eq!(shaded(0.0, 1.0), still, "kind {kind}: no share, no lobe");
+        let mut night = scene;
+        night.light.sun = [0.0; 3];
+        assert_eq!(
+            at(kind, 1.0, 1.0, 1.0, scene),
+            at(kind, 1.0, 1.0, 1.0, night),
+            "kind {kind}: a whole share leaves no direct sun"
         );
     }
 }

@@ -578,16 +578,9 @@ instruction, 2026-11-17 (`water-2048`), confidence 85:**
 - **No reflection sampler**, and the fog lerp ends it.
 
 Altima authors `ColourConstant` `(0.133, 0.173, 0.219)` and `SpecularPower` 250,
-`water_lapping_waves2_n.gxt` as `NormalMap`. **`liveLighting0specular` is drawn as the sun's
-diffuse colour, chosen, not measured**: 2048's envsettings author no sun specular intensity or
-scale, so the glint's brightness rests on that stand-in; the engine's own `specular x0.00` line
-is the absent key, not a measured zero. *Corrected 2026-11-18 (`w2048-fc17`):* an earlier line
-here said 2048 authors no sun specular **colour** either. Altima's `track.EnvSettings` does
-(`"Lighting.Sun specular colour"=1.968627 1.482260 1.042214`, beside a diffuse of `2.0 1.804
-1.702`); the executable registers the key and its consumer is unlocated
-([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md)), so it is
-**not wired** as `liveLighting0specular` and no frame here shows a glint to set it against.
-Whether the `time` uniform is in seconds is not recorded (our clock is). The literal of `@1` (`sa18.x`, `2.0039` in
+`water_lapping_waves2_n.gxt` as `NormalMap`. `liveLighting0specular` is the circuit's authored
+`Lighting.Sun specular colour` and the lightmapped permutations carry the `s.w` terms: both are
+drawn ("The Altima light", below). `time` is in seconds ("The scroll against the original", below). The literal of `@1` (`sa18.x`, `2.0039` in
 `f16`) and `c15.y` (1) are not traced to a register by name; the shape is unambiguous.
 
 **fc17, read whole (2026-11-17, `water-fc17`).**
@@ -747,7 +740,7 @@ specular lobe on the run-off picture's alpha patch, lit by a light that is not t
 where it is", confidence 45, with the parameter-table slot to trace next. The orange marks are
 not read.
 
-**The lightmapped edge's light, as listed (confidence 75, not wired).** Program #16,
+**The lightmapped edge's light, as listed (drawn, "The Altima light" below).** Program #16,
 secondary 0 to 2 and `@17` to `@29`, `lm` the lightmap texel, `s` =
 `shadowLightSpecularDiffuse`, `scale` and `bias` = `novaScaleBiasPower.xy`:
 
@@ -758,10 +751,99 @@ rgb   = light * Watercolour
         + liveLighting0specular * SpecularColour * lm.a * max(0, R.L)^SpecularPower
 ```
 
-`1` in `1 - s.w` is the literal `sa22.x`, taken as 1 and not read off the literal table. The
-first three terms are the generic lightmapped light this engine draws; the `s.w` weights are
-not drawn (what `shadowLightSpecularDiffuse` holds is unread). The sheet boxes above close to
-within 2.5 levels without them.
+`1` in `1 - s.w` is the literal `sa22.x`, taken as 1 and not read off the literal table.
+
+**The Altima light (2026-12-24, `altima-water`; confidence 92).** A dump of the guest's memory in a running
+race on Altima (Vita3K, EU v1.04, PSN base plus patch) holds the fragment uniform blocks of `fc15`
+and `fc17` as the driver was handed them, found by `ColourConstant` (`0.1332, 0.1735, 0.2195`,
+344 blocks) and by `Watercolour` beside `SpecularColour` (`0.669, 0.654, 0.468`, 401 blocks),
+all in half floats. Every block reads the same:
+
+| Uniform | Value in the block | Key of `altima/track.envsettings` |
+| --- | --- | --- |
+| `novaScaleBiasPower` | `1, 0, 1` | `Nova prelit scale bias power` |
+| `liveLighting0diffuse` | `2, 1.804, 1.702` | `Sun diffuse colour` |
+| `liveLighting0specular` | `1.969, 1.482, 1.042` | `Sun specular colour` |
+| `shadowLightSpecularDiffuse` | `0.98, 0.910, 0.780, 0.3` | `ShadowLight specular colour`, `.w` `ShadowLight diffuse nova scale` |
+| `liveLighting0direction` | `-0.163, 0.557, 0.815` | `Sun direction` |
+| `SpecularPower` | `250` | the material's |
+
+So the water's highlight is the authored specular colour, not the diffuse one, and `s.w` is 0.3: the
+sun's diffuse is cut to 0.7 and `0.3 * max(0, R.L)` of the baked light is added, which is what gives
+the shaded water its ripples. This is the light the road's program 40 already draws
+([2048-material-params.md](../formats/2048-material-params.md)); `shade.wesl` now takes it for kinds 6
+to 8 too. Two readings of the listing decide the square on `lm.rgb`: the permutation a race draws,
+`#14` (`DirectionalNovaTexture`, with the ship's shadow), multiplies by `lm.rgb` once (`@23`, `@24`);
+`#16`, without the shadow, by its square (`@19`, `@20`). `#14` is drawn.
+
+**The waterfalls and their foam (2026-12-24; confidence 92).** `fc06_effects_vscroll_emissive_alpha`
+(Altima's falls and the flat foam rings where they land, `waterfalltemp.gxt` and `waterfalltemp02.gxt`; 44
+submeshes, blended) ends the same way on all nine race permutations read (fragment `#1`, `#3`, `#5`,
+`#12`, `#14`, `#16`, `#18`, `#20`, `#22`):
+
+```text
+D     = EmissiveMap at (u, v + speed_multipliaer * time)
+rgb   = fog(light * D.rgb^2 + D.a * Constant1)
+alpha = D.a
+```
+
+`Constant1` is authored per material (`0.819, 0.864, 0.881`; `0.655, 0.683, 0.694`; `0.462, 0.487,
+0.497`). The Zone permutations `#33` and `#35` have no such term, and a Zone frame draws none here. The
+engine drew `light * D^2` alone, so the falls stood in baked shadow nearly black and the foam ring
+round the first corner's pond could not be seen. It is `AddKind::PictureAlpha`, the law
+`fc06_lambert_emmissive_alpha` already had. Every 2048 circuit that names the file draws it so (Altima,
+Park, Mall, Tower, Bridge and the add-on circuits; `vita_lit_laws.rs` reads each material back).
+
+**Against the original (2026-12-24, `altima-water`).** Vita3K, a Race on Altima, the craft held at a pose;
+ours at the original's far chase camera and shader clock, 960x544, `scripts/compare_env.py`'s flags.
+Mean RGB of each box:
+
+| Pose (craft, forward) | Box | Original | Before | Now |
+| --- | --- | --- | --- | --- |
+| `20,2,1290`, `-0.16,-0.45,0.81` (to the sun) | glint `350,165,650,295` | 57.6 / 54.4 / 65.5 | 66.5 / 66.0 / 76.6 | 62.2 / 59.2 / 70.2 |
+| | sunlit lake `690,290,930,430` | 56.5 / 54.6 / 66.5 | 63.6 / 64.0 / 75.4 | 58.0 / 56.6 / 68.7 |
+| | shaded lake `250,108,560,138` | 23.2 / 19.3 / 27.1 | 20.5 / 17.6 / 24.1 | 25.9 / 22.2 / 30.5 |
+| `20,2,1290`, `0.1,-0.4,0.81` | glint `540,200,780,360` | 58.3 / 55.0 / 66.0 | 67.4 / 66.8 / 77.5 | 62.9 / 59.8 / 70.9 |
+| | sunlit lake `240,190,440,240` | 52.6 / 51.8 / 63.0 | 61.2 / 62.3 / 73.2 | 54.9 / 54.3 / 65.9 |
+| `-20,14,1320`, `-0.5,-0.7,0.2` | shaded lake `330,70,650,240` | 24.9 / 19.6 / 27.2 | 22.5 / 18.2 / 24.9 | 26.6 / 21.5 / 29.4 |
+| | sunlit lake `640,415,760,485` | 55.0 / 53.9 / 65.2 | 64.7 / 65.1 / 76.9 | 55.8 / 54.8 / 66.3 |
+| `290,8,-100`, `-0.95,-0.12,-0.1` | waterfall `381,60,425,235` | 20.2 / 20.2 / 20.2 | 10.5 / 10.2 / 10.0 | 20.4 / 20.4 / 20.2 |
+| | foam `230,248,420,264` | 14.6 / 15.4 / 17.4 | 8.2 / 8.7 / 10.4 | 14.6 / 15.4 / 17.3 |
+| | pond `70,285,240,320` | 13.1 / 14.5 / 18.0 | 10.1 / 11.4 / 14.4 | 13.0 / 14.5 / 18.0 |
+| `161,-6,1445`, `-0.97,0,-0.1` | lake from the road `700,330,920,385` | 17.8 / 17.6 / 23.4 | 17.7 / 17.5 / 23.4 | 17.8 / 17.5 / 23.5 |
+| | its sheet over the road, near edge `700,400,940,470` | 16.8 / 16.3 / 21.4 | 16.8 / 16.3 / 21.4 | 16.8 / 16.3 / 21.4 |
+| | lake at the far shore `660,285,770,330` | 20.0 / 19.5 / 26.1 | 21.4 / 20.8 / 27.4 | 20.9 / 20.2 / 26.8 |
+| the second ford, from the road | sheet over the road `150,270,360,297` | 17.3 / 18.8 / 23.9 | 16.0 / 16.3 / 20.0 | 17.4 / 17.7 / 21.9 |
+
+**From the road the lake is a plain matt sheet in the original too**: at both fords it shows no ripple, glint or
+reflection, and its edge ends on the road where ours does. The glint shows only from over the shore, towards the sun.
+
+The shaded lake was 3 under and is 3 over at the first pose. What is left is in the glint: ours is up to
+5 levels bright and its sparkles are sharper (the spread of grey in the box is 20 against the original's 14,
+25 before). Why is unread; anisotropic filtering is off on both. Neither side shows a reflection: the
+programs have no sampler for one.
+
+**A craft over the water.** The original tows a spray, `WO_WATER_TAIL`, behind every craft faster than
+20 units a second over the two stretches where Altima's road runs through the lake. The water itself does not
+react: its programs take no craft position. The law, its addresses and what is drawn here:
+[surface-trails.md](../ghidra/functions/vita-2048-eu-v104/surface-trails.md).
+
+**The scroll against the original.** The `time` uniform is not the scenery clock of
+[world-clock.md](../ghidra/functions/vita-2048-eu-v104/world-clock.md): the ring of uniform blocks steps it by
+1/30 s, and in two dumps of one boot it stood 14.4 s and 194.5 s behind that clock. The gap grew by 180 s, so it wraps
+at 180 s or a divisor of it (which one is not read; the three rates `0.05`, `0.1` and `0.3` are whole tiles over 60 s
+or 180 s, so no jump shows). With ours 194.6 s behind the scenery clock, correlating the high-passed boxes of single frames gives:
+
+| Material, box | Frames, seconds apart | Ours at the clock | 1 s early | 1 s late |
+| --- | --- | --- | --- | --- |
+| `fc15`, `720,150,940,360` | first | 0.93 | 0.19 | 0.23 |
+| | 4.5 s later | 0.93 | 0.23 | 0.22 |
+| waterfall, `370,40,430,230` | first | 0.82 | 0.36 | 0.36 |
+| | 4.3 s later | 0.60 | 0.36 | 0.33 |
+
+One offset fits both frames of a held pose, so the rate, the direction and the seconds are the original's
+(`fc15` confidence 95, the waterfall 88). The shore's own `v + Speed t` has no box where its ripples stand out from the
+gravel under it: its rate stays read from the program and not checked on a frame.
 
 **Other circuits, before against after** (1280x720, tick 100, exposure held at 1.15; no
 original exists for any of these): Park's sea (`fc17`, kind 7) from straight above
@@ -771,6 +853,13 @@ rippled water under the bake's shadows, mean 8.6 / 9.1 / 10.1 to 37.3 / 36.6 / 3
 0.954,0,1,0 --pvs false`) goes from black water with glints to a grey-brown rippled sea,
 29.7 / 28.8 / 26.5 to 55.3 / 51.7 / 45.5 over 290,790 pixels. The grids of Altima, Park and
 Mall, which show no water, are pixel-identical.
+
+**After the 2026-12-24 light** the same two views move again, by little: Park 37.0 / 36.2 / 38.3 to 34.9 / 34.3 / 37.7
+over 132,980 pixels at 960x544 (its shaded sea gains ripples), Mall 66.7 / 77.1 / 72.1 to 62.7 / 75.2 / 71.7 over 218,818
+(the sunlit sea is less brown, the glint paler). Mall's glint turns from orange to pale because `mall/track.EnvSettings`
+authors `Sun diffuse colour` 2.87 / 1.40 / 0.59, which the glint took before, and `Sun specular colour` 3.0 / 2.66 / 1.46.
+That is Altima's measured rule on Mall's own file; neither circuit has an original frame. The grids
+of Tower, Square, Bridge, Mall, Park and Sol and a Zone frame of Altima's falls are pixel-identical.
 
 **Omega: checked, applies, not wired.** Omega's GCN programs multiply the constant the same
 way (`Watercolour * light` in the listing of "Omega (PS4)" below, and the Zone models' `fc17`
@@ -977,8 +1066,8 @@ the place to start.
 | HD `sebenco_ice` | the three-colour lerp (`mesh::rcs::ice`) | bump-perturbed facing, own specular |
 | HD `reflectplane_dc_seawater` | under `original`: `light * ColourConstant + sun * SpecularColour * sat(N.H)^SpecularPower * sat(8 N.L) + Reflectivity * R` over the two scrolled taps, through the chunk's frame (`mesh::rcs::water`), `R` the planar reflection target ("The planar reflection, drawn"); under `off`, the generic reading, where the non-lightmapped slots (Ubermall, Chenghou, Modesto's plain slot) add `DiffuseTexture1`, a normal map, as a glow | nothing known on Moa Therma; Ubermall's pool and the shore strip are not compared |
 | HD `water` (Amphiseum) | under `original`: the two taps, `light * ColourConstant + Reflectivity * probeTint(sky)`; under `off`, generic | nothing known |
-| 2048 `fc15_effects_vscroll_water` | under `original`: the constant colour, unsquared, times light through one RGB normal map scrolled `u + 0.05 t` and the tangent frame, plus the map-alpha-weighted Phong highlight (`mesh::rcs::psp2::water`, kind `VITA_SEA_KIND`, HD's `sea_block` layout with the second tap at weight zero); under `off`, the flat colour | the program's `liveLighting0specular` is the scene sun here (the circuit's authored `Sun specular colour` is not wired); Altima's basin is within 2.4 levels of the original, no other circuit's sea is compared |
-| 2048 `fc17_*` (Altima's edge sheets, Park) | under `original`: the authored `Watercolour`, unsquared, times light through the normal map scrolled `v + Speed t`, plus `SpecularColour` Phong; the edge blended by `vc.y * Opacity + (1 - vc.y) a vc.x` (`mesh::rcs::psp2::water`, kinds 7 and 8); under `off`, the normal map drawn as a picture (`VITA_FAULTS`) | the lightmapped program's `shadowLightSpecularDiffuse` weights; Altima's edge is within 2.5 levels of the original on three of four boxes, Park's sea is not compared |
+| 2048 `fc15_effects_vscroll_water` | under `original`: the constant colour, unsquared, times light through one RGB normal map scrolled `u + 0.05 t` and the tangent frame, plus the map-alpha-weighted Phong highlight (`mesh::rcs::psp2::water`, kind `VITA_SEA_KIND`, HD's `sea_block` layout with the second tap at weight zero); under `off`, the flat colour | Altima's lake is within 5 levels of the original in every box, its sparkles sharper ("Against the original"); no other circuit's sea is compared |
+| 2048 `fc17_*` (Altima's edge sheets, Park) | under `original`: the authored `Watercolour`, unsquared, times light through the normal map scrolled `v + Speed t`, plus `SpecularColour` Phong; the edge blended by `vc.y * Opacity + (1 - vc.y) a vc.x` (`mesh::rcs::psp2::water`, kinds 7 and 8); under `off`, the normal map drawn as a picture (`VITA_FAULTS`) | Altima's edge is within 2.5 levels of the original on three of four boxes, Park's sea is not compared |
 | Omega reflective seas (`reflectplane_mid`, `_edge`, `_pond`, `_dc_seawater_new`, `_tow`) | under `original`: `Watercolour` times light through the two `.ag` taps scrolled `+-u + 0.05 Speed t`, the `SpecularColour` Phong highlight in the sun's specular colour, the sky at the mapped normal times the program's Fresnel weight, the edge blended by `VertexColour1.y * Opacity` (`mesh::rcs::psp2::water`, kinds 9 and 10); under `off`, what was drawn before (a flat sheet in the colour slot's map) | the planar reflection (the sky stands in), the Fresnel's own normal `Nf` |
 | Omega Zone models' `fc17` edge | under `original`: the Zone permutation's alpha chain over the scrolled map's alpha (kind 8, no mapped normal, no highlight); built and pinned, not seen on a frame (the Zone race does not load `trackZone.rcsmodel`) | the lit program's `Reflectivity * cubeReflectionTex` |
 | Omega `reflectplane_dc_seawater` (Park, HD circuits), `water`, `reflectplane_rt_seawateredging` | the constant colour times light, flat (`psp2::lighting_only`) on the families whose instance is 2048's | HD's law through `psp2` (checked, applies, not wired) |
@@ -1689,7 +1778,9 @@ exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolutio
 | Sea law (two taps, planar reflection) | checked, applies on its HD circuits (`reflectplane_dc_seawater` declares `screenSpaceReflectionTex` and `time`), not wired: its draw goes through `psp2`, which classifies by the GXP program's interface and has no tap reader; the `0.05` and `1.15` literals are not checked in the GXP | checked, applies (HD's interface exactly), not wired: same `psp2` path, the literals unread in the GCN program | taps drawn without the planar term (`mesh::rcs::water`) |
 | Reflect set (bit 3 / `wohdmeshreflect`) | checked, applies (name tag, 353 and 52), not wired | checked, applies (268 and 73), not wired | measured here |
 | 2048 own water (`fc15`/`fc17`) | `fc15` and `fc17` measured and drawn here; the colour uniform multiplies the light unsquared (Altima's edge and basin against a Vita3K frame) | the unsquared constant: **checked, applies, not wired** (Omega's programs multiply `Watercolour` raw too and kinds 9 and 10 still decode it; no Omega sea frame). The materials: **checked, differs**: Omega's 2048 mode replaces both with `reflectplane_*` on the same meshes, read and drawn ("Omega (PS4)"); Omega's Zone models keep `fc17`'s edge and no `fc15` ships there: **ported** as its Zone permutation's reading (the GCN programs read, 5 batches pinned, not seen on a frame) | not applicable |
-| Omega reflective sea (`reflectplane_mid` and siblings) | **checked, applies, not wired** as the `omega` choice: the meshes carry what the law reads, but no lender's archive is opened in a race load and 2048 has no sky map or sun specular ("Omega (PS4)", "The 2048 side") | measured and drawn here | not applicable (HD's sea is the older law: `1.15` on the second tap, a constant `Reflectivity`, a `sat(8 N.L)` gate) |
+| 2048's waterfall (`fc06_effects_vscroll_emissive_alpha`: `+ D.a * Constant1`) | measured and drawn here | **checked, differs**: Altima's falls are `waterfall_new` and `waterfall_new_start`, whose pixel programs declare two pictures, a normal map, a sun lobe and no `Constant1` (`gcn_dump --summary`, base and patch) | not applicable (`mr_waterfall` and `cf_waterfall` are other programs) |
+| 2048's water light (`Sun specular colour`, `s.w` of the baked light) | measured and drawn here | the specular colour: **ported** already (kinds 9 and 10); the `s.w` terms: **checked, differs** (Altima's Omega file authors no `ShadowLight diffuse nova scale`, but a `ShadowLight specular power scale` of `12 4`; that factor on the seas is not drawn and has no frame) | not applicable |
+| Omega reflective sea (`reflectplane_mid` and siblings) | **checked, applies, not wired** as the `omega` choice: the meshes carry what the law reads, but no lender's archive is opened in a race load and 2048 has no sky map ("Omega (PS4)", "The 2048 side") | measured and drawn here | not applicable (HD's sea is the older law: `1.15` on the second tap, a constant `Reflectivity`, a `sat(8 N.L)` gate) |
 | Amphiseum `water` | not checked (the Vita's Amphiseum shows no water material by name) | checked, differs (cube probe) | drawn (`mesh::rcs::water`) |
 | Vineta K scroll table | checked, differs (`dc_seawater`) | checked, applies (`water_test_2_castnoshipshadows`), `water_noref` replaced by `temp_water`, not wired | drawn (`mesh::rcs::water`) |
 | `enhanced` (own generated map and planar reflection, Pulse and Pure only) | checked, differs: nothing is offered (`Title::water.enhanced` empty); its seas are drawn through `psp2`, no `.vex` batches | checked, differs: same, and Omega's own law is the planned one | not applicable (HD's `original` is the law `enhanced` follows) |
@@ -1715,7 +1806,10 @@ exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolutio
    the sea's constant, which Omega's programs multiply raw and kinds 9 and 10 still pass through
    the sRGB decode ("The constant is not squared", "Omega": the change is one `select` arm, the
    frame to set it against is what is missing).
-4a. No Vita3K frame of Altima's sea exists: the look of `fc15` and `fc17` is not compared against the
+4a. **Closed for Altima 2026-12-24** ("Against the original" and "The scroll against the original" in "2048 (Vita)"): the
+   lake, its glint, its scroll, the falls and the foam are measured. Left: why our sparkles are sharper, the shore's
+   scroll on a frame, and Park's, Mall's, Tower's and Square's seas, which have no original frame. The record before that:
+   no Vita3K frame of Altima's sea existed: the look of `fc15` and `fc17` is not compared against the
    original (`water-fc17` did not take the 45-minute capture; the edge's stand-in `Watercolour`
    and the lane pairing of `pa0.w`/`pa4.w`, 75, are what a frame would test: walk Empire Climb in
    `scripts/vita3k-drive.py race`, hold position at the pond, `shot` and compare the shore wedges).

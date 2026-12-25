@@ -8,8 +8,8 @@
 //! not squared as a picture is), and adds `liveLighting0specular * t.a * sat(R.L)^SpecularPower`,
 //! `R` the view reflected about the mapped normal. The vertex program adds `0.05 * time` to the
 //! first coordinate's `u`.
-//! `liveLighting0specular` is drawn as the sun's diffuse colour (chosen, not measured: 2048's
-//! envsettings author no sun specular colour).
+//! `liveLighting0specular` is the circuit's `Lighting.Sun specular colour`, and the baked light
+//! carries the `ShadowLight diffuse nova scale` terms ("The Altima light").
 //!
 //! The sea rides HD's tap entry (`mesh::rcs::water::sea_block`, kind
 //! [`VITA_SEA_KIND`]) with the second tap at weight zero, the map bound third as the PS4's

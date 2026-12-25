@@ -781,6 +781,12 @@ const EFFECTS: oag_title::Effects = {
             Trigger::CannonSuperCasing,
             EffectSpec::new(engine_effects::CANNON_SUPER_CASING_EFFECT, Origin::Measured),
         )
+        // Built per ship by `NativeShip_Init` (`0x812c847a`), switched by `0x812ca96e`
+        // (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`).
+        .with(
+            Trigger::WaterTail,
+            EffectSpec::new(engine_effects::WATER_TAIL_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::ShieldAbsorb,
             EffectSpec::new(

@@ -120,7 +120,8 @@ pub const OMEGA_SHIP_DIFFUSE_SHADOW: &str = "Lighting.Ship diffuse brightness (s
 /// Omega's `"Lighting.Sun specular colour"`: an RGB term, where HD authors only the scalar
 /// [`SUN_SPECULAR_SCALE`]. The sun lobe of the panel-map road reads it times
 /// [`OMEGA_SUN_SPECULAR_INTENSITY`] (`docs/ghidra/functions/ps4-omega-eu/sun-intensity.md`,
-/// `013c2a7a`). 2048 authors the same key and has no consumer for it.
+/// `013c2a7a`). 2048 authors the same key,
+/// without an intensity.
 pub const OMEGA_SUN_SPECULAR_COLOUR: &str = "Lighting.Sun specular colour";
 
 /// Omega's scalar the specular colour is multiplied by; its static default is `1.0`

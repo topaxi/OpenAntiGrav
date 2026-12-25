@@ -65,8 +65,10 @@ Seen on screen: wall sparks, a rocket flare and a rocket detonation. **Not firin
   `_NODAMAGE_ZONE`, `WO_DAMAGE_ELECTRIC`) in Zone modes
   (`vita-2048-eu-v104/particle-paths.md`); not wired.
 - `WO_DAMAGE_MILD/MODERATE/CRITICAL`, `WO_FORCE_FIELD*`, `WO_DEBRIS_*`,
-  `WO_MAGSTRIP_*`, `WO_DUST_TRAIL*`, bomb/mine halos: named by the executable,
-  event unread.
+  `WO_MAGSTRIP_*`, bomb/mine halos: named by the executable, event unread.
+- `WO_DUST_TRAIL` and `WO_DUST_TRAIL_TARMAC`: the switch is read
+  (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`) and `oag_raceplay::water_tail` runs
+  it for water. Left: two more surface bytes there, and a pair per trail against the original.
 - Engine flare, welder, weather (`WO_RAIN`/`WO_SNOW` absent from 2048).
 - The 17 patch-only effects; the patch archives are not mounted.
 - Which game modes (`>= 23`) read `Data/Particles` instead.

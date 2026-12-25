@@ -342,3 +342,15 @@ fn a_reversed_file_that_is_not_the_track_has_no_sibling() {
         assert_eq!(sibling_name(name), None, "{name}");
     }
 }
+
+/// Water is floor to the hover, so what is over it is found by its byte alone.
+#[test]
+fn the_water_comes_out_by_its_byte_with_its_own_corners() {
+    let decoded = parse(&build(&[2, WATER, 2, WATER])).expect("a well-formed file");
+    let corner = |i: usize| [0, 1, 2].map(|a| (i * 3 + a) as f32);
+    assert_eq!(
+        triangles_of(&decoded, WATER),
+        [[1, 2, 3].map(corner), [3, 4, 5].map(corner)],
+    );
+    assert!(triangles_of(&decoded, 11).is_empty());
+}

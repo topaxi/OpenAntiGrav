@@ -36,7 +36,7 @@ const PHONG: [Phong; 9] = [
 const LITERAL: f32 = 32.0;
 
 /// `(file, colour, third picture, tint, program, second lane)`.
-const ADDS: [(&str, &str, &str, &str, Program, f32); 4] = [
+const ADDS: [(&str, &str, &str, &str, Program, f32); 5] = [
     (
         "fc07_lambert_emmisive",
         "DiffuseMap",
@@ -50,6 +50,14 @@ const ADDS: [(&str, &str, &str, &str, Program, f32); 4] = [
         "DiffuseMap",
         "",
         "Tint",
+        Program::PictureAdd,
+        2.0,
+    ),
+    (
+        "fc06_effects_vscroll_emissive_alpha",
+        "EmissiveMap",
+        "",
+        "Constant1",
         Program::PictureAdd,
         2.0,
     ),
