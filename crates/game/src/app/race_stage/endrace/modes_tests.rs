@@ -1,8 +1,9 @@
 //! The Zone and Eliminator tables' builders: what a finished race hands the screens.
 
-use super::{elimination_results, loyalty_lap_terms, tournament_results, zone_results};
+use super::{loyalty_lap_terms, tournament_results};
 use oag_raceplay::scoreboard::{Board, Row};
 use oag_raceplay::tournament::Progress;
+use oag_ui_screens::endrace::build::{elimination_results, zone_results};
 
 fn ship(kills: u32, deaths: u32) -> oag_gameplay::Ship {
     let mut ship = oag_gameplay::Ship::default();
@@ -57,7 +58,7 @@ fn the_zone_table_fills_every_row_from_the_run() {
         perfect_laps: 2,
         ..oag_race::RaceState::default()
     };
-    let table = zone_results(&state, oag_raceplay::RunStats::default());
+    let table = zone_results(&state, 0, 0);
     assert_eq!(table.zones_cleared, 9);
     assert_eq!(table.score, 12_345);
     assert_eq!(table.perfect_zones, Some(0));
@@ -88,8 +89,8 @@ fn zone_loyalty_pays_its_cleared_and_perfect_laps() {
 /// continues the tournament instead of leaving it.
 #[test]
 fn mid_tournament_menu_opens_on_next_race() {
-    use super::menu_options;
     use oag_ui_screens::endrace::MenuOption;
+    use oag_ui_screens::endrace::build::menu_options;
 
     assert_eq!(
         menu_options(true, true, false),
