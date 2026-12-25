@@ -44,6 +44,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
+    class_rules: &[],
     zone: oag_title::ZoneCircuit::SameCircuit,
     zone_craft: oag_title::ZoneCraft::PlayerShip {
         livery_key: "textures_1",

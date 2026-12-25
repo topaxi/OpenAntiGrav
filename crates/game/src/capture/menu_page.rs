@@ -1200,6 +1200,18 @@ pub(super) fn picker_page(
         Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
             kind == Kind::Ship && crate::livery_row::fixed_row(title, team, mode)
         });
+    if kind == Kind::Track {
+        let raced = crate::unlock::Raced {
+            mode,
+            class: settings.race.class.trim(),
+        };
+        let hint = |entry: &Entry| {
+            let track = tracks.iter().find(|track| track.id == entry.id)?;
+            crate::unlock::refused_hint(title, track, raced)
+        };
+        let refused = picker.entries().iter().map(hint).collect();
+        picker = picker.with_refused(refused);
+    }
     if layout.hd_track.is_some() {
         picker = picker.with_rows(grid_columns);
     }

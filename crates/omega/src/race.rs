@@ -78,6 +78,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: LINEAGES,
+    class_rules: CLASS_RULES,
     // **Zero-fabrication placeholder, not a finding.** `SameCircuit` is the
     // one `ZoneCircuit` variant that names no path at all - 2048's own shape,
     // picked here only because it requires inventing nothing. Omega's Zone
@@ -277,6 +278,24 @@ pub const DETONATOR_HANDLING: oag_title::zone_handling::ZoneHandling =
         landing_rebound: oag_title::pre_race::Sourced::inherited(0.0, "Wipeout HD"),
         rebound_jump_time: oag_title::pre_race::Sourced::inherited(2.0, "Wipeout HD"),
     };
+
+/// Sol, the 2048 circuit, is raced in A and A+ alone: Track Select and the Tournament's list
+/// compare the circuit's name with `sol` under a mode of 2048's that is not Zone (v1.07
+/// `0x015b1fc2`, `0x015b4112`, `0x015b51cc`) and refuse the classes 0 to 2. No other circuit is
+/// named so, and Omega's own campaign races Sol below A, which the rule does not touch
+/// (`docs/ghidra/functions/ps4-omega-eu/track-selection.md`, confidence 92).
+pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassRule {
+    circuit: r"Data\environments2048\sol",
+    refused: &["VENOM", "FLASH", "RAPIER"],
+    modes: &[
+        "time_trial",
+        "speed_lap",
+        "single_race",
+        "eliminator",
+        "tournament",
+    ],
+    hint: "SolHint",
+}];
 
 /// The 2048-era circuits (`Data\Environments2048\`) are raced under 2048's rules: its HUD set,
 /// its layout grid and its Race Box lap counts.
