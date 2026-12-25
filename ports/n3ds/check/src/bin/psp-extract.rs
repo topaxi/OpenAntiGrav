@@ -25,7 +25,8 @@ fn main() -> Result<()> {
     });
     // The start gantry's manifest and model, for the recorder.
     let mut source = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    let gantry = oag_raceplay::gantry::card_model(TRACK, |name| source.archives.read_name(name))?;
+    let gantry =
+        n3ds_drive::gantry::card_model(&mut source.archives, TRACK).map_err(|e| anyhow!("{e}"))?;
     println!("gantry {}", gantry.is_some());
     let sparks =
         oag_source::title::open_source(image, Vec::new(), Vec::new()).map(|mut source| {

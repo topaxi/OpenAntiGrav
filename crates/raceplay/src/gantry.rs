@@ -89,41 +89,11 @@ pub(crate) use placed::{Gantry, unlit};
 
 use super::Race;
 
-/// The gantry model's file, as the circuit of `track` asks for it in slot 8 of its
-/// `trackstartup.xml`, or `None` where it asks for none. `read` answers an entry's bytes; a
-/// manifest or a model that does not read is its error.
-pub fn card_model<E>(
-    track: &str,
-    mut read: impl FnMut(&str) -> Result<Vec<u8>, E>,
-) -> Result<Option<Vec<u8>>, E> {
-    let Some(cut) = track.rfind(['/', '\\']) else {
-        return Ok(None);
-    };
-    let blob = read(&format!("{}/trackstartup.xml", &track[..cut]))?;
-    let manifest = oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&blob));
-    let Some(model) = manifest.billboard(8).and_then(|slot| slot.location()) else {
-        return Ok(None);
-    };
-    Ok(Some(spelled(model, read)?.1))
-}
-
-/// What `read` answers for `name` under whichever of the spellings a manifest writes it has,
-/// and the spelling that answered; the first spelling's error where none does.
-pub(crate) fn spelled<E>(
-    name: &str,
-    mut read: impl FnMut(&str) -> Result<Vec<u8>, E>,
-) -> Result<(String, Vec<u8>), E> {
-    let first = match read(name) {
-        Ok(blob) => return Ok((name.to_string(), blob)),
-        Err(error) => error,
-    };
-    let trimmed = name.trim_start_matches(['/', '\\']);
-    for candidate in [trimmed.replace('/', "\\"), trimmed.to_string()] {
-        if let Ok(blob) = read(&candidate) {
-            return Ok((candidate, blob));
-        }
-    }
-    Err(first)
+/// The gantry model a circuit's `trackstartup.xml` asks for in slot 8, or `None` where it
+/// asks for none.
+pub fn card_model_name(manifest: &str) -> Option<String> {
+    let manifest = oag_tables::trackstartup::TrackStartup::parse(manifest);
+    manifest.billboard(8)?.location().map(str::to_string)
 }
 
 /// Where the gantry's authored timeline is held, in seconds.

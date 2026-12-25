@@ -8,11 +8,12 @@ use alloc::vec::Vec;
 use core::cell::Cell;
 
 use glam::{Mat4, Vec4};
+use n3ds_drive::gantry::card_model;
 use oag_assets::Archives;
 use oag_mesh::gantry;
 use oag_raceplay::Race;
 use oag_raceplay::gantry::{
-    BoardTracker, Clock, PULSE_LAP_WINDOWS, PanelCull, card_model, panel_cull, race_clock,
+    BoardTracker, Clock, PULSE_LAP_WINDOWS, PanelCull, panel_cull, race_clock,
 };
 use oag_vex::vex;
 
@@ -74,9 +75,7 @@ fn load(
     let Some(spec) = oag_pulse::TITLE.adverts.filter(|spec| spec.gantry_card) else {
         return Ok(None);
     };
-    let Some(blob) =
-        card_model(track, |name| archives.read_name(name)).map_err(|e| alloc::format!("{e}"))?
-    else {
+    let Some(blob) = card_model(archives, track)? else {
         return Ok(None);
     };
     let Some(mount) = gantry::mount_from_vex(data) else {
