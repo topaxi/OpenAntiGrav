@@ -4,6 +4,8 @@ use anyhow::{Context, Result};
 use log::warn;
 
 use super::{Settings, path, render};
+use crate::save_report::{self, Retry};
+use oag_ui::save_notice::Source;
 
 /// The write [`save_in_background`] started last. Each joins the one before it, and
 /// [`super::save`] joins it before writing, so no older copy lands over a newer one.
@@ -27,7 +29,9 @@ pub fn save_in_background(settings: &Settings) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let earlier = writer.take();
+    let pending = save_report::pending(Source::Settings);
     *writer = Some(oag_thread::Task::spawn("settings-save", move || {
+        let _pending = pending;
         if let Some(mut earlier) = earlier {
             let _joined = earlier.join();
         }
@@ -48,6 +52,16 @@ pub fn finish_background_saves() {
 
 /// Renders `settings` and puts them at [`path`], on the calling thread.
 pub(super) fn write(settings: &Settings) -> Result<()> {
+    let written = write_rendered(settings);
+    match &written {
+        Ok(()) => save_report::succeeded(Source::Settings),
+        Err(_) => save_report::failed(Retry::Settings),
+    }
+    written
+}
+
+fn write_rendered(settings: &Settings) -> Result<()> {
+    save_report::testing::check(Source::Settings)?;
     let Some(path) = path() else {
         return Ok(());
     };

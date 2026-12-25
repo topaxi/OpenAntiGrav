@@ -460,6 +460,7 @@ impl Session {
             self.tick_cover();
             // The boot notice answers before the loading screen it holds.
             self.tick_boot_notice(pointer, rect);
+            self.tick_saves();
             // `--replay-png` opens its screenshot as soon as the main menu is up, ahead of an
             // attract demo that would start on the same tick.
             if self.tick_shot_cli() {

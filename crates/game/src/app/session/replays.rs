@@ -88,7 +88,14 @@ impl Session {
     /// The KEEP row: copies the automatic file the REPLAY row is on into `saved/`, and puts the
     /// row on the copy.
     pub(crate) fn keep_selected_replay(&mut self) {
-        let (Some(entry), Some(root)) = (self.selected_replay(), replays::dir()) else {
+        if let Some(entry) = self.selected_replay() {
+            self.keep_replay(entry);
+        }
+    }
+
+    /// [`Self::keep_selected_replay`] for a file already in hand, as a retry of it is.
+    pub(super) fn keep_replay(&mut self, entry: replays::Entry) {
+        let Some(root) = replays::dir() else {
             return;
         };
         match replays::keep_in(&root, &entry) {
@@ -102,7 +109,10 @@ impl Session {
                 );
                 self.refresh_replay_listing(Some(&key));
             }
-            Err(e) => error!("replays: could not keep {}: {e:#}", entry.path.display()),
+            Err(e) => {
+                error!("replays: could not keep {}: {e:#}", entry.path.display());
+                crate::save_report::failed(crate::save_report::Retry::Keep(Box::new(entry)));
+            }
         }
     }
 

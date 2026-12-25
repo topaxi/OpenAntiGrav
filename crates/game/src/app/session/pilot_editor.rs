@@ -73,11 +73,16 @@ enum RenameModel {
 ///
 /// # Errors
 /// `dir` cannot be made or the file cannot be written.
-fn write_pilot(dir: &std::path::Path, name: &str, text: &str) -> anyhow::Result<()> {
+pub(super) fn write_pilot(dir: &std::path::Path, name: &str, text: &str) -> anyhow::Result<()> {
     use anyhow::Context as _;
+    crate::save_report::testing::check(oag_ui::save_notice::Source::Pilot)?;
     std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     let path = pilots::pilot_path(dir, name);
     crate::profile::write_bytes(&path, text).with_context(|| format!("writing {}", path.display()))
+}
+
+fn report_pilot(dir: std::path::PathBuf, name: String, text: String) {
+    crate::save_report::failed(crate::save_report::Retry::Pilot { dir, name, text });
 }
 
 fn say(strings: Option<&StringTable>, id: &str, english: &str) -> String {
@@ -295,6 +300,7 @@ impl Session {
         };
         if let Err(e) = write_pilot(&dir, &name, &edited) {
             error!("cannot save {name}: {e:#}");
+            report_pilot(dir, name, edited);
             return;
         }
         info!("saved {name}");
@@ -342,8 +348,10 @@ impl Session {
             n += 1;
         };
 
-        if let Err(e) = write_pilot(&dir, &name, &pilots::template(&base)) {
+        let template = pilots::template(&base);
+        if let Err(e) = write_pilot(&dir, &name, &template) {
             error!("cannot create {name}: {e:#}");
+            report_pilot(dir, name, template);
             return;
         }
         info!("created {name} from {source_name}");
@@ -585,6 +593,10 @@ impl Session {
             self.kick_answered(name, finished.text != DECLINED);
             return;
         }
+        if let Purpose::SaveFailed(source) = finished.purpose {
+            self.save_answered(source, finished.text != DECLINED);
+            return;
+        }
         if finished.purpose == Purpose::RejoinRace {
             self.rejoin_answered(finished.text != DECLINED);
             return;
@@ -643,7 +655,8 @@ impl Session {
             | Purpose::CampaignSeed
             | Purpose::PlayerName
             | Purpose::PlayerTag
-            | Purpose::LicenceText => {}
+            | Purpose::LicenceText
+            | Purpose::SaveFailed(_) => {}
         }
     }
 
@@ -795,7 +808,11 @@ impl Session {
                 let prompt = stage.prompt.take()?;
                 // Declining the offer to rejoin is an answer, not a dismissal: the record goes.
                 // So is declining a LAN host's mods: the connection closes.
-                matches!(prompt.purpose, Purpose::RejoinRace | Purpose::LanMods).then(|| Finished {
+                matches!(
+                    prompt.purpose,
+                    Purpose::RejoinRace | Purpose::LanMods | Purpose::SaveFailed(_)
+                )
+                .then(|| Finished {
                     purpose: prompt.purpose,
                     text: DECLINED.to_string(),
                 })
@@ -818,7 +835,7 @@ impl Session {
     /// `select`, when given, moves the PILOT row onto that name - see
     /// [`supply_pilot_choices`] for why [`Session::new_pilot`] needs this and
     /// [`Session::save_pilot`] does not.
-    fn reload_pilot_roster(&mut self, select: Option<&str>) {
+    pub(super) fn reload_pilot_roster(&mut self, select: Option<&str>) {
         match pilots::load() {
             Ok(roster) => self.pilot_roster = roster,
             Err(e) => error!("could not reload pilots after saving: {e:#}"),

@@ -583,6 +583,7 @@ impl App {
             pause: crate::pause::State::Running,
             photo: None,
             photo_writes: Default::default(),
+            saves: Default::default(),
             preps: Default::default(),
             replay_list: Vec::new(),
             replay_refused: std::collections::BTreeMap::new(),

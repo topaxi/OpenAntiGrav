@@ -60,6 +60,8 @@ pub(crate) enum Purpose {
     },
     /// Reading a licence text (`session::licences`): nothing to act on when it closes.
     LicenceText,
+    /// Whether to save again what was not saved (`session::save_notice`).
+    SaveFailed(oag_ui::save_notice::Source),
 }
 
 /// Which text the online connect step is asking for.

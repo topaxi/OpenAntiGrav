@@ -50,7 +50,11 @@ fn a_write_of_over_half_a_second_raises_the_line_and_holds_it() {
         .take_while(|line| **line == Some(Line::Saved(Source::Records)))
         .count() as u32;
     assert_eq!(saved, SAVED_FOR);
-    assert!(after[(saving + saved) as usize..].iter().all(Option::is_none));
+    assert!(
+        after[(saving + saved) as usize..]
+            .iter()
+            .all(Option::is_none)
+    );
 }
 
 #[test]
@@ -99,4 +103,31 @@ fn a_not_used_disc_string_falls_back_to_the_next_id_then_the_engines_word() {
         ("SECOND".to_string(), "Saving Profile".to_string()),
     ]));
     assert_eq!(text(line, &disc, &table), "Saving Profile");
+}
+
+#[test]
+fn a_failed_save_is_asked_about_in_the_discs_words_where_it_has_them() {
+    let mut table = project_table(None);
+    let disc = SaveWords {
+        retry_profile: &["ASK"],
+        ..SaveWords::NONE
+    };
+    assert_eq!(
+        question(Source::Records, &disc, &table),
+        "SAVE FAILED. TRY AGAIN?"
+    );
+    assert_eq!(
+        answers(&table),
+        ("TRY AGAIN".to_string(), "CONTINUE".to_string())
+    );
+    table.merge(HashMap::from([
+        ("ASK".to_string(), "Save the profile again?".to_string()),
+        ("FE_YES".to_string(), "YES".to_string()),
+        ("FE_NO".to_string(), "NO".to_string()),
+    ]));
+    assert_eq!(
+        question(Source::Records, &disc, &table),
+        "Save the profile again?"
+    );
+    assert_eq!(answers(&table), ("YES".to_string(), "NO".to_string()));
 }

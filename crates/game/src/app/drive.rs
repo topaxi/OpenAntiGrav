@@ -840,6 +840,7 @@ fn state_of(session: &mut Session) -> State {
     }
     (state.replay, state.replay_at) = session.replay_names();
     (state.replay_follow, state.replay_hud) = session.replay_view_names();
+    state.save = session.save_line_text();
     state.notice = session
         .notice
         .as_ref()

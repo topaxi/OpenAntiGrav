@@ -16,13 +16,15 @@
 //! race measured, ADR-0087 decision 1, so the count is what normally bites) and the names.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use log::debug;
 use oag_replay::{Header, ReadError, Replay, Times};
 
 pub use crate::ghosts::EXTENSION;
+use crate::save_report::{self, Retry};
+use oag_ui::save_notice::Source;
 
 pub mod clock;
 pub mod page;
@@ -185,15 +187,18 @@ fn reserve_auto_path(root: &Path, title: &str, unix: u64) -> PathBuf {
 /// [`write_auto_in`] on a thread of its own: the frame that ends a race never waits on the disk.
 /// Returns where the file will be. A failed write is logged; [`finish_background_keeps`] waits
 /// for the writes, and whoever reads the folder calls it first.
-pub fn keep_in_background(
-    root: PathBuf,
-    title: &str,
-    unix: u64,
-    replay: std::sync::Arc<Replay>,
-) -> PathBuf {
+pub fn keep_in_background(root: PathBuf, title: &str, unix: u64, replay: Arc<Replay>) -> PathBuf {
     let path = reserve_auto_path(&root, title, unix);
-    let target = path.clone();
+    write_auto_in_background(root, path.clone(), replay);
+    path
+}
+
+/// Writes `replay` to `target` under `root` on a thread of its own: [`keep_in_background`], and
+/// the retry of one that failed.
+pub(crate) fn write_auto_in_background(root: PathBuf, target: PathBuf, replay: Arc<Replay>) {
+    let pending = save_report::pending(Source::Replay);
     let task = oag_thread::Task::spawn("replay-keep", move || {
+        let _pending = pending;
         // Debug builds only: a test closes the game while the file is still being written.
         #[cfg(debug_assertions)]
         if let Some(ms) = std::env::var("OAG_TEST_REPLAY_KEEP_DELAY_MS")
@@ -202,7 +207,8 @@ pub fn keep_in_background(
         {
             std::thread::sleep(std::time::Duration::from_millis(ms));
         }
-        let kept = write_at(&root, &target, &replay);
+        let kept = save_report::testing::check(Source::Replay)
+            .and_then(|()| write_at(&root, &target, &replay));
         reserved().retain(|held| held != &target);
         match kept {
             Ok(()) => debug!(
@@ -210,14 +216,20 @@ pub fn keep_in_background(
                 target.display(),
                 replay.ticks()
             ),
-            Err(e) => log::warn!("replays: could not keep this race: {e:#}"),
+            Err(e) => {
+                log::warn!("replays: could not keep this race: {e:#}");
+                save_report::failed(Retry::Replay {
+                    root,
+                    target,
+                    replay,
+                });
+            }
         }
     });
     KEEPERS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .push(task);
-    path
 }
 
 /// Waits for the writes [`keep_in_background`] started.

@@ -48,6 +48,7 @@ mod read_ahead;
 mod rewards_reveal;
 mod room_craft_2048;
 mod run;
+mod save_notice;
 mod screens;
 mod ship_pick_saved;
 mod ship_picker;

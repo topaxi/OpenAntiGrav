@@ -237,7 +237,7 @@ pub fn text(line: Line, disc: &SaveWords, strings: &StringTable) -> String {
     }
 }
 
-/// The disc's own question about a `source` that was not saved, where it has one.
+/// What is asked about a `source` that was not saved: the disc's own question where it has one.
 #[must_use]
 pub fn question(source: Source, disc: &SaveWords, strings: &StringTable) -> String {
     let ids = match source {
@@ -245,7 +245,23 @@ pub fn question(source: Source, disc: &SaveWords, strings: &StringTable) -> Stri
         Source::Ghost => disc.retry_ghost,
         _ => &[],
     };
-    say(strings, ids, "", "")
+    say(strings, ids, words::FAILED, "SAVE FAILED. TRY AGAIN?")
+}
+
+/// The two answers to [`question`], again and leave it: the disc's yes and no where it words
+/// both.
+#[must_use]
+pub fn answers(strings: &StringTable) -> (String, String) {
+    let yes = say(strings, &["FE_YES"], "", "");
+    let no = say(strings, &["FE_NO"], "", "");
+    if yes.is_empty() || no.is_empty() {
+        (
+            say(strings, &[], words::RETRY, "TRY AGAIN"),
+            say(strings, &[], words::DISMISS, "CONTINUE"),
+        )
+    } else {
+        (yes, no)
+    }
 }
 
 /// How high a glyph of the notice is, in grid units per unit of scale.

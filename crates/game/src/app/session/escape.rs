@@ -376,7 +376,11 @@ impl Session {
             // hanging over a page it was never opened from. Cancelling is
             // also what escape means in the one other modal state this build
             // has: `rebind::Capture::Cancel`.
-            if stage.prompt.take().is_some() {
+            if let Some(prompt) = stage.prompt.take() {
+                // Escape is the failed save's "continue": left unanswered it would ask again.
+                if let crate::app::overlay::Purpose::SaveFailed(source) = prompt.purpose {
+                    self.save_answered(source, false);
+                }
                 return;
             }
             if stage.drops_presses() {
