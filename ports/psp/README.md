@@ -154,6 +154,12 @@ Where the folder also holds the converted race, a menu left alone for 15 s runs 
 races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for
 15 s more the autopilot starts with the choice as it stands.
 
+`records.toml` beside the program keeps the player's best lap and total per circuit, mode and
+class, in the desktop's own format, and the Time Trial and Speed Lap HUD chases it. It is written
+when a race finishes or is left, with a second copy `records.toml.new`; delete both to reset
+(`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
+write none.
+
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
 sections and the POWER MODE as `power`; without one it is Performance:
 
