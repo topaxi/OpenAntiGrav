@@ -228,9 +228,6 @@ def captured_build(args, pair, plat, out, image):
     craft, body, pos = found
     pair.rec["original"]["gs_screenshot_size"] = ce.image_size(raw)
     w, h = plat["output"]
-    run(["magick", raw, "-filter", "Lanczos", "-resize", "%dx%d!" % (w, h), out / "theirs.png"])
-    pair.rec["original"]["resize"] = "one Lanczos resize from %dx%d to %dx%d" % (*pair.rec["original"]["gs_screenshot_size"], w, h)
-    pair.check_size("original", out / "theirs.png")
     gs_aspect = pair.rec["original"]["gs_screenshot_size"]
     pair.check("GS screenshot aspect equals the output aspect", abs(gs_aspect[0] / gs_aspect[1] - w / h) < 0.01,
                "%dx%d against %dx%d" % (gs_aspect[0], gs_aspect[1], w, h))
@@ -243,9 +240,13 @@ def captured_build(args, pair, plat, out, image):
         pair.finish()
     pair.rec["original"]["camera"] = {k: (list(v) if isinstance(v, tuple) else v) for k, v in cam.items()}
     pair.rec["original"]["camera"]["source"] = "grab state EE RAM, camera object at %#x" % cam["address"]
-    wide = 10 / 7 * 4 / 3
+    wide = ce.PS2_WIDE_PROJECTION
     pair.check("the state's game option is Aspect Ratio 16:9 (projection aspect 10/7 * 4/3)", abs(cam["aspect"] - wide) < 0.01,
                "projection aspect %.4f, the 4:3 option reads %.4f, 16:9 reads %.4f" % (cam["aspect"], 10 / 7, wide))
+    if pair.failed():
+        pair.finish()
+    ce.ps2_race_picture(raw, out / "theirs.png", cam["aspect"], (w, h), pair.rec)
+    pair.check_size("original", out / "theirs.png")
     row = {"dt": 0.02, "grounded": 1, "speed": 0.0}
     for name, v in (("right", right), ("up", up), ("fwd", fwd), ("pos", pos)):
         for a, x in zip("xyz", v):
@@ -310,6 +311,7 @@ def captured_build(args, pair, plat, out, image):
     run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
     if args.meta:
         pair.rec["meta"] = json.loads(args.meta)
+    ce.ps2_widened_note(pair.rec)
     pair.finish()
     print("wrote", out / "side.png")
 
@@ -404,9 +406,6 @@ def main():
     live_before, live_after = grab_with_clock(args.slot, raw, clock_address)
     pair.rec["original"]["gs_screenshot_size"] = ce.image_size(raw)
     w, h = plat["output"]
-    run(["magick", raw, "-filter", "Lanczos", "-resize", "%dx%d!" % (w, h), out / "theirs.png"])
-    pair.rec["original"]["resize"] = "one Lanczos resize from %dx%d to %dx%d" % (*pair.rec["original"]["gs_screenshot_size"], w, h)
-    pair.check_size("original", out / "theirs.png")
     gs_aspect = pair.rec["original"]["gs_screenshot_size"]
     pair.check("GS screenshot aspect equals the output aspect", abs(gs_aspect[0] / gs_aspect[1] - w / h) < 0.01,
                "%dx%d against %dx%d" % (gs_aspect[0], gs_aspect[1], w, h))
@@ -420,9 +419,13 @@ def main():
         pair.finish()
     pair.rec["original"]["camera"] = {k: (list(v) if isinstance(v, tuple) else v) for k, v in cam.items()}
     pair.rec["original"]["camera"]["source"] = "state EE RAM, camera object at %#x" % cam["address"]
-    wide = 10 / 7 * 4 / 3
+    wide = ce.PS2_WIDE_PROJECTION
     pair.check("the state's game option is Aspect Ratio 16:9 (projection aspect 10/7 * 4/3)", abs(cam["aspect"] - wide) < 0.01,
                "projection aspect %.4f, the 4:3 option reads %.4f, 16:9 reads %.4f" % (cam["aspect"], 10 / 7, wide))
+    if pair.failed():
+        pair.finish()
+    ce.ps2_race_picture(raw, out / "theirs.png", cam["aspect"], (w, h), pair.rec)
+    pair.check_size("original", out / "theirs.png")
     clock = struct.unpack_from("<f", ram, clock_address)[0]
     if not 0.0 <= clock <= 3600.0:
         pair.check("race clock", False, "%r at %#x is not a clock" % (clock, clock_address))
@@ -518,6 +521,7 @@ def main():
     run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
     if args.meta:
         pair.rec["meta"] = json.loads(args.meta)
+    ce.ps2_widened_note(pair.rec)
     pair.finish()
     print("wrote", out / "side.png")
 

@@ -183,7 +183,7 @@ the page never shows a directory name. `manifest` no longer rewrites `pair.json`
 | --- | --- | --- | --- |
 | Pulse PSP (and Pure PSP, same values) | 480x272, the PSP's own | PPSSPP v1.20.4 software renderer, `InternalResolution = 1`, `AnisotropyLevel = 0`, no post shader | `--size 480x272`, aspect `psp` |
 | HD/Fury | 1920x1080 | RPCS3 Vulkan, `Resolution 1920x1080`, `Resolution Scale 100` (2026-10-21: 150 corrupts the exposure readback, see `rendering/hd-track-tone.md`), `Use native user interface` off and both compile hints off (no pause toast, no spinner in a frame), `Output Scaling Mode Nearest`, `MSAA Disabled`, anisotropic override 0, `Write Color Buffers: true` in `config.yml` **and** the game's custom config | `--size 1920x1080`, aspect `wide` |
-| Pulse PS2 | **1280x720, a chosen pick** (720p was requested; the game's own `Aspect Ratio` option is on `16:9` in the state and PCSX2 shows it at 16:9, so 1280x720 is the whole frame; adjustable in the profile) | PCSX2 OpenGL hardware renderer (the software renderer needs a Vulkan present queue Xvfb does not give), `upscale_multiplier 2`, `ScreenshotSize 1` (internal, aspect corrected), `AspectRatio 16:9` (1820x1024), then ONE Lanczos resize to 1280x720 | `--size 1280x720`, aspect **`wide`** (it was `ps2`, which is 4:3 and pillarboxes ours inside the 16:9 frame; 2026-10-21), rendered natively |
+| Pulse PS2 | **1280x720, a chosen pick** (720p was requested; the game's own `Aspect Ratio` option is on `16:9` in the state and PCSX2 shows it at 16:9, so 1280x720 is the whole frame; adjustable in the profile) | PCSX2 OpenGL hardware renderer (the software renderer needs a Vulkan present queue Xvfb does not give), `upscale_multiplier 2`, `ScreenshotSize 1` (internal, aspect corrected), `AspectRatio 16:9` (1820x1024), then ONE Lanczos resize to 1280x720; a race frame is widened by 15/14 in that resize ([below](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)) | `--size 1280x720`, aspect **`wide`** (it was `ps2`, which is 4:3 and pillarboxes ours inside the 16:9 frame; 2026-10-21), rendered natively |
 | Omega | 1920x1080 | shadPS4 0.20, full screen at a 1920x1080 internal resolution, RCAS off, `readbacks_mode 1` and `readback_linear_images_enabled true` (without them the 3D scene is black) | `--size 1920x1080`, aspect `wide` |
 | 2048 | 960x544, the Vita's own | Vita3K v0.2.1 4095-84184a36, Vulkan, `resolution-multiplier: 1` (the game window is exactly 960x544), no frame filter | `--size 960x544`, aspect `psp` |
 
@@ -1940,7 +1940,8 @@ reading that stands (one frame each, confidence 40). The racer-row offsets are O
 - **The state.** Main Menu, `down` x3, `cross` (Racebox), `right` x5 on RACE TYPE (reads `ZONE`; Speed Class, Weapons and AI Difficulty grey out), `cross`, Track Select (Talon's Junction White, 1/2 on a fresh card), `cross` (Assegai, Zone, all four stats 10), `cross`, `cross` through the description page. **A Zone race on the PS2 flies itself with no input**: zone 0 at about 12 s after the HUD, zone 5 about 36 s (real time under Xvfb), class names `sub-venom`, `venom`, `sub-flash`, `flash` as the zone climbs. The state is `data/saves/pulse-ps2/zone-talons-white-assegai-z5.p2s`, made by running the race in 3 s slices (pause, `savestate` per slice; a slice's picture is read by loading it); zone 5 begins between slices 3 and 4 of the second set.
 - **The grab.** `pcsx2-pulse-pair.py --zone-capture` loads the state, writes the game's `Aspect Ratio` option (`DAT_00284fe8 = 1`, a fresh card has 4:3: the first build read projection aspect 1.4286 and the pair refused), advances four frames, holds F8 (a paused VM keeps the screenshot request until a frame is presented: no file appeared), taps F7 once (the file appears; the frame counter moved by exactly 1) and saves a state with the VM still paused. `--zone ZONE,SCORE[,KMH[,SHIELD]] [--zone-class flash] [--zone-from DIR]` then reads the craft, body, camera eye/axes/field and the world clock out of that state and renders ours at tick 0 (`--mode zone --team Assegai --hud-state 1,1,0,0,KMH,SHIELD,0,ZONE,SCORE,ZONE_S`). The race pair's running-VM grab cannot be used: a craft at Flash speed moves many units in the few tenths of a second it lags the state. A flying craft's cached basis trails its body by 0.0135 at this frame (a resting one by under 5e-3), so `pcsx2_state.player_craft` takes a `cache_tolerance` and the Zone path passes 0.05; it picks the craft 11.64 units from the camera eye, the chase rig's distance.
 - **HUD values read by eye**, since Pulse PS2's Zone counters are not located in RAM (no PS2 Zone page exists; the PSP's are `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`): zone 5, score 4211, 94 km/h (the grab before the aspect fix read 100 km/h and 4209), shield 19 (the bar blinks, so the grab shows the number only), class FLASH. The grab is deterministic: a second capture of the same state gave an identical `theirs.png` (rmse 0) and the same HUD. The seconds into the zone are not readable off the frame; ours uses 0 and 6 s changes 15 pixels.
-- **What differs (side.png read).** The geometry lines up: the cyan arch columns, the round hatch window, the green rail with its white chevrons and the road's tilt are in both, and the craft sits at the same place and heading (0.000 units, 0.000 degrees, since ours is posed on the state). Differences: (1) **the original's craft has a bright white-blue exhaust plume and a glow at the engine; ours has none** (a posed capture runs no tick) and draws a dark hull shadow on the road under it; (2) **ours draws no Zone colour grade on the PS2**: the load log reads `no table of its own: not in the archive set - the zone race keeps the circuit's own colours`, and the zone number moves ours by about 900 pixels (zone 1 and zone 9 against zone 5; not checked beyond the pixel count that it is the HUD digit alone). The original's zone-5 frame is teal and white like its zone-0 frame, so no grade is visible there either; whether the PS2 grades its road at all is unmeasured (the PSP does); (3) the original's shield bar blinked off at the grab, ours draws it red; (4) at the right edge ours' road bends up further than the original's, a small camera disagreement (the eye and field are the state's own; the cause is not isolated). HUD text (LAP, SPEED CLASS, ZONE, SCORE, class name, speed, shield number) is present on both and reads the same values.
+- **The original's frame of this pair does not fit the 16:9 projection, likely still 4:3** (2026-12-25, [above](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)): its scores are of a wrong picture until it is captured again.
+**What differs (side.png read, before the frame was found not to fit).** The geometry appeared to line up: the cyan arch columns, the round hatch window, the green rail with its white chevrons and the road's tilt are in both, and the craft sits at the same place and heading (0.000 units, 0.000 degrees, since ours is posed on the state). Differences: (1) **the original's craft has a bright white-blue exhaust plume and a glow at the engine; ours has none** (a posed capture runs no tick) and draws a dark hull shadow on the road under it; (2) **ours draws no Zone colour grade on the PS2**: the load log reads `no table of its own: not in the archive set - the zone race keeps the circuit's own colours`, and the zone number moves ours by about 900 pixels (zone 1 and zone 9 against zone 5; not checked beyond the pixel count that it is the HUD digit alone). The original's zone-5 frame is teal and white like its zone-0 frame, so no grade is visible there either; whether the PS2 grades its road at all is unmeasured (the PSP does); (3) the original's shield bar blinked off at the grab, ours draws it red; (4) at the right edge ours' road bends up further than the original's, a small camera disagreement (the eye and field are the state's own; the cause is not isolated). HUD text (LAP, SPEED CLASS, ZONE, SCORE, class name, speed, shield number) is present on both and reads the same values.
 - **Checked against PSP:** the zone, score and class readout works on the PS2 build through the shared `--hud-state` zone fields; the missing grade is the open item (the loader finds no Zone table in the PS2 archive set; whether the disc ships one under another name is not checked).
 
 ## Menu pairs: HD/Fury and Omega front-end screens (2026-10-26, `menu-pairs-hd-omega`)
@@ -2442,6 +2443,85 @@ changes the phase, so run it again after one. `pulse-psp/menu-track` needs 38: m
 `compare-rerender-ours.py` now gives a menu or loading pair an empty `$OAG_DLC`, as the pair scripts
 always have: without it a re-render counted the maintainer's DLC packs (Track Select `1 / 11`, not
 `1 / 3`; Ship Select `1 / 12`, not `1 / 8`).
+
+## Pulse PS2: the race pictures are widened by 15/14 (2026-12-25)
+
+**Claim: with the original's race frame widened by 15/14, every Pulse PS2 race pair scores better and the craft is as wide in both.
+True for 17 of the 18 race pairs; the 18th (`zone-talons-white-z5`) is a different kind of frame and is not rebuilt.**
+
+**Why.** The game's 16:9 option projects at `40/21` and the picture is shown at `16:9`, so the original's world is `7.1 %`
+narrower than ours ([camera.md](../ghidra/functions/ps2-pulse-eu/camera.md#what-is-left-between-the-originals-frame-and-ours-exactly-the-4021-against-169)).
+The correction is made to the original's picture (decision of 2026-12-25): ours is the undistorted one, like the PSP, and neither
+the game nor our renders change.
+
+**How.** `compare_env.ps2_race_picture`: PCSX2's GS screenshot (`theirs-gs.png`, kept raw) is resized once, Lanczos, to
+`1372x720` (the camera object's aspect over the shown one, rounded to an even width) and centre cropped to `1280x720`
+(about 46 px off each side; no HUD element is clipped). Menu pairs are 2D and are not touched. A projection other than
+`40/21`, or a grab other than `1820x1024`, is refused. The pair's page note says the picture is widened and that the original's HUD
+is therefore `7 %` wider than on a television. Self-test: `scripts/check-compare-environment.py` (`just check-docs`).
+
+**Rebuild and adopt.** `python3 scripts/pcsx2-pairs-widen.py data/reference/compare-page/pulse-ps2/<pair>...` remakes `theirs.png`,
+`side.png` and the scores from the stored grab (no emulator). `python3 scripts/pcsx2-pairs-widen.py --manifests
+data/reference/compare-page/*.toml data/reference/curated/*.toml` then writes the scores and the note sentence into the entries.
+
+| Pair | RMSE | Edge correlation | Mean grey | Hull width, theirs over ours |
+| --- | --- | --- | --- | --- |
+| amphiseum-black | 0.131 -> 0.082 | 0.10 -> 0.52 | 10.84 -> 5.51 | 0.983 -> 1.000 |
+| arc-prime-white | 0.134 -> 0.072 | 0.10 -> 0.71 | 11.18 -> 4.82 | 0.978 -> 1.000 |
+| basilico-black | 0.159 -> 0.092 | 0.06 -> 0.69 | 15.02 -> 8.47 | 0.984 -> 1.000 |
+| de-konstruct-black | 0.158 -> 0.120 | 0.10 -> 0.47 | 16.08 -> 12.03 | 0.983 -> 1.000 |
+| edgewinter-white | 0.157 -> 0.097 | 0.09 -> 0.50 | 14.11 -> 8.01 | 0.978 -> 1.000 |
+| fort-gale-black | 0.136 -> 0.075 | 0.10 -> 0.71 | 11.57 -> 6.29 | 0.977 -> 1.000 |
+| gemini-dam-white | 0.166 -> 0.081 | 0.13 -> 0.73 | 14.19 -> 5.26 | 0.979 -> 1.000 |
+| metropia-black | 0.143 -> 0.080 | 0.11 -> 0.67 | 12.91 -> 5.73 | 0.986 -> 1.000 |
+| moa-therma-white | 0.161 -> 0.089 | 0.11 -> 0.70 | 13.70 -> 5.91 | 0.981 -> 1.000 |
+| moa-therma-white-speed-pad | 0.141 -> 0.084 | 0.06 -> 0.66 | 12.27 -> 5.56 | 0.982 -> 1.001 |
+| orcus-white | 0.143 -> 0.082 | 0.09 -> 0.71 | 12.40 -> 4.96 | 0.980 -> 1.000 |
+| outpost-7-white | 0.151 -> 0.099 | 0.09 -> 0.57 | 13.10 -> 6.35 | 0.983 -> 1.000 |
+| platinum-rush-white | 0.160 -> 0.148 | 0.09 -> 0.21 | 13.97 -> 11.96 | 0.976 -> 0.999 |
+| talons-junction-white | 0.174 -> 0.150 | 0.07 -> 0.44 | 19.85 -> 18.33 | 0.979 -> 1.000 |
+| tech-de-ra-white | 0.172 -> 0.086 | 0.08 -> 0.72 | 15.21 -> 5.44 | 0.977 -> 1.000 |
+| vertica-white | 0.153 -> 0.104 | 0.05 -> 0.31 | 14.13 -> 7.91 | 0.977 -> 0.999 |
+| vostok-reef-white | 0.153 -> 0.104 | 0.08 -> 0.33 | 12.86 -> 7.78 | 0.983 -> 1.000 |
+
+The hull width is `scripts/frame-register.py REF=ours MOV=theirs --box 540,380,760,720 --exclude 620,480,760,540`: a uniform
+zoom, so it under-reads a horizontal-only difference before. A search over the two scales apart, on the scenery band of the raw
+grab of `moa-therma-white`, `talons-junction-white`, `moa-therma-white-speed-pad` and `platinum-rush-white`, finds horizontal
+`1.0714` (`1.070` on the last) and vertical `1.000`. `platinum-rush-white` also needs a 13 px horizontal shift, which is a
+difference of view and not of width. Confidence **90** for the factor (hull width on 17 frames, two-scale search on 4), **not read** why some pairs keep a higher
+residual.
+
+**`zone-talons-white-z5` does not fit, and is left as it was.** Its raw grab is `1592x896` where every other race grab is
+`1820x1024`, and widening it made it worse (RMSE 0.296 -> 0.313). Template searches of four boxes of ours in the raw grab, the two
+scales apart:
+
+| Box of ours (`x0,y0,x1,y1`) | Best horizontal | Best vertical | Correlation |
+| --- | --- | --- | --- |
+| round hatch `700,190,900,340` | 0.80 | 1.00 | 0.65 |
+| hull `480,415,840,590` | 0.80 | 1.00 | 0.67 |
+| left pillars `40,20,400,420` | 0.86 | 0.98 | 0.31 |
+| top windows `740,0,1100,120` | 0.90 | 1.00 | 0.67 |
+
+A whole-band search finds `0.88` with a `-53 px` shift at a correlation of only `0.33`, and the boxes want different shifts. The
+likely reading is a picture still in the 4:3 projection (`0.80` is `(10/7) / (16/9)`) **plus** a view difference from a frame
+trailing the state at speed; neither is proven. The capture wrote the `Aspect Ratio` option four frames before the grab
+(`zone_capture`), and the camera object in the state saved with that frame reads `40/21`. It needs a new capture from a state that
+already has the option on. Confidence **60** that the picture is in the 4:3 projection.
+
+### The PS2 race HUD against the raw grab (2026-12-25)
+
+Read off the original's frame resized plainly to `1280x720` (the 2D layer undistorted) against a live race of ours,
+`moa-therma-white`, +/- 3 px. Ours draws the disc's own `Data\XML\Arcade_HUD.xml` of the PS2 disc (`640x448` grid) at those numbers.
+**Nothing was changed.**
+
+- **`pos 8/8` is not missing from the game.** A live PS2 race of ours draws it; a posed pair run places no field, so it has no position.
+- **Position.** The original's side columns sit further in than the XML places them: the lap, best and time columns about 31 px
+  (16 virtual units) to the right, the position column about 32 px to the left, the speed bar group about 21 px to the left.
+  Vertical positions agree to 2 px. Screen-edge anchoring in the original's widescreen; the law was not read.
+- **Size.** The original's text is larger: labels and the current time about 1.1x, the lap total and best time (the XML's
+  `scale="0.6"` texts) 1.25x to 1.4x. Sprites (hexagon, bars) agree. The same rows on Pulse PSP match ours, so the cause is in how
+  the PS2 build draws its text, not in the layout; not read.
+- **Outline.** The original's HUD text has a much heavier dark outline than ours. Visible to a player; not read.
 
 ## Menu pairs: Wipeout Pulse (PS2) front-end screens (2026-10-29, `pulse-ps2-hex-align`)
 

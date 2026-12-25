@@ -1122,6 +1122,92 @@ class Pair:
         print("parity checks passed: %d" % len(self.checks), file=sys.stderr)
 
 
+#: The sentence a widened pair carries in its page note (`ps2_race_picture`).
+PS2_WIDENED_NOTE = ("The original's race picture is widened by 15/14 to show it without the console's 7 % horizontal squeeze "
+                    "(its 16:9 option projects at 40/21), so the original's HUD is 7 % wider than on a television.")
+#: `Camera_SubmitScene`'s aspect with the game's `Aspect Ratio` option on 16:9, `10/7 * 4/3` (docs/ghidra/functions/ps2-pulse-eu/camera.md).
+PS2_WIDE_PROJECTION = 10 / 7 * 4 / 3
+
+
+#: PCSX2's GS screenshot of a 16:9 race frame under the profile's settings. The one race grab of another size (1592x896)
+#: does not fit the projection its state's camera reads; the cause was not read (docs/tools/compare-page.md).
+PS2_RACE_GRAB = [1820, 1024]
+
+
+def ps2_widen_width(projection_aspect, output):
+    """The width a PS2 race frame is resized to before the centre crop to `output`: the projection's aspect over the shown
+    picture's (15/14 at 16:9), rounded to an even width so the crop stays centred. Refused for any projection but the 16:9
+    option's, so a 4:3 state is never corrected by the wrong number."""
+    if abs(projection_aspect - PS2_WIDE_PROJECTION) >= 0.01:
+        sys.exit("compare_env: projection aspect %.4f is not the 16:9 option's %.4f: no widen factor for it"
+                 % (projection_aspect, PS2_WIDE_PROJECTION))
+    w, h = output
+    return 2 * round(w * projection_aspect / (w / h) / 2)
+
+
+def ps2_race_picture(raw, dest, projection_aspect, output, record):
+    """`theirs.png` of a PS2 race pair: PCSX2's GS screenshot `raw`, resized ONCE (Lanczos) to the output height with the
+    original's squeeze undone and centre cropped to the output size (docs/tools/compare-page.md). `record` is the pair's
+    record: its `original.resize` and page note say what was done. Menu screens are 2D and do not come through here."""
+    w, h = output
+    wide = ps2_widen_width(projection_aspect, output)
+    size = image_size(raw)
+    if size != PS2_RACE_GRAB:
+        sys.exit("compare_env: %s is %dx%d, a 16:9 race grab is %dx%d: the picture may not be in the projection the camera "
+                 "says (docs/tools/compare-page.md)" % (raw, *size, *PS2_RACE_GRAB))
+    subprocess.run(["magick", str(raw), "-filter", "Lanczos", "-resize", "%dx%d!" % (wide, h), "-gravity", "center",
+                    "-crop", "%dx%d+0+0" % (w, h), "+repage", str(dest)], check=True)
+    record["original"]["resize"] = ("one Lanczos resize from %dx%d to %dx%d (width by the projection aspect %.4f over %.4f), "
+                                    "centre cropped to %dx%d" % (*size, wide, h, projection_aspect, w / h, w, h))
+    record["original"]["widen"] = {"factor": wide / w, "projection_aspect": projection_aspect}
+
+
+def ps2_widened_note(record):
+    """Put `PS2_WIDENED_NOTE` first in the pair's page note (`meta.note`), once, ahead of what the note lists as not matched."""
+    meta = record.setdefault("meta", {})
+    note = meta.get("note", "")
+    if PS2_WIDENED_NOTE not in note:
+        meta["note"] = " ".join(filter(None, [PS2_WIDENED_NOTE, note]))
+
+
+def selftest_ps2_race_picture():
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="oag-widen-", dir=oag_tmp.temp_root()) as tmp:
+        tmp = Path(tmp)
+        # a red bar 100 px right of the centre of a 1820x1024 grab: 100 * 1280/1820 = 70.3 px out on the plain resize,
+        # 70.3 * 1372/1280 = 75.4 px out once widened
+        subprocess.run(["magick", "-size", "1820x1024", "xc:black", "-fill", "red", "-draw", "rectangle 1006,0 1015,1023",
+                        str(tmp / "gs.png")], check=True)
+        record = {"original": {}, "meta": {"note": "Kept."}}
+        ps2_race_picture(tmp / "gs.png", tmp / "theirs.png", PS2_WIDE_PROJECTION, (1280, 720), record)
+        assert image_size(tmp / "theirs.png") == [1280, 720]
+        row = subprocess.run(["magick", str(tmp / "theirs.png"), "-crop", "1280x1+0+360", "+repage", "-depth", "8", "rgb:-"],
+                             check=True, capture_output=True).stdout
+        red = [x for x in range(1280) if row[3 * x] > 128]
+        centre = sum(red) / len(red) + 0.5 - 640
+        assert abs(centre - 75.4) < 1.0, centre
+        assert abs(record["original"]["widen"]["factor"] - 15 / 14) < 0.001
+        ps2_widened_note(record)
+        ps2_widened_note(record)
+        assert record["meta"]["note"].count(PS2_WIDENED_NOTE) == 1 and record["meta"]["note"].endswith(" Kept.")
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
+        tmp = Path(tmp)
+        subprocess.run(["magick", "-size", "1592x896", "xc:black", str(tmp / "gs.png")], check=True)
+        try:
+            ps2_race_picture(tmp / "gs.png", tmp / "theirs.png", PS2_WIDE_PROJECTION, (1280, 720), {"original": {}})
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("a 1592x896 race grab was not refused")
+    for bad in (10 / 7, 16 / 9):
+        try:
+            ps2_widen_width(bad, (1280, 720))
+        except SystemExit:
+            continue
+        raise AssertionError("aspect %r was not refused" % bad)
+
+
 def environment_text(plat, rec):
     e = plat["emulator"]
     o = plat["ours"]
@@ -1304,6 +1390,7 @@ def main():
         assert detonator_pair_mines([armed, shot, gone], reads) == [armed, shot]
         assert detonator_pair_mines([armed, shot, gone]) == [armed]
         selftest_frame_field()
+        selftest_ps2_race_picture()
         print("compare_env selftest ok")
     elif cmd == "film-field":
         print(json.dumps(film_frame_field(*sys.argv[2:6])))
