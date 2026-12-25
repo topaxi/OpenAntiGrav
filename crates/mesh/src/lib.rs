@@ -7,6 +7,7 @@
 //! - [`mesh`] decodes a model into one portable vertex and index buffer.
 //! - [`orbit`] is the viewer's orbit camera, which the pipeline frames a model with.
 
+pub mod card;
 pub mod craft_shadow;
 pub mod gantry;
 pub mod locators;

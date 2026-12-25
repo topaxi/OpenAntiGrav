@@ -32,6 +32,7 @@ use super::*;
 use crate::drawable::Rest;
 use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
+use oag_mesh::card::view_projection;
 
 /// What a circuit's billboard slots become: the start gantry on slot 8's quad,
 /// and an advert drawn into each of the other slots' quads that has a model.
@@ -80,25 +81,6 @@ impl std::fmt::Debug for Card {
             .field("model", &self.model.label)
             .finish_non_exhaustive()
     }
-}
-
-/// The matrix a card draws with, from its model's camera.
-///
-/// `None` when the camera is orthographic or its field of view is a curve of
-/// more than one key: nothing here interpolates one, and a card that cannot be
-/// framed is drawn nothing rather than framed by a guess.
-#[must_use]
-pub fn view_projection(camera: &oag_vex::camera::Camera, near: f32, far: f32) -> Option<Mat4> {
-    let aspect = camera.aspect();
-    if !(aspect.is_finite() && aspect > 0.0) {
-        return None;
-    }
-    let tan_half = (camera.fov_degrees()?.to_radians() / 2.0).tan();
-    // The original's matrix has an x scale of `1 / tan(fov / 2)` and a y scale
-    // `aspect` times that; `perspective` takes the vertical field of view.
-    let fov_y = 2.0 * (tan_half / aspect).atan();
-    let view = Mat4::from_cols_array(&camera.to_world).inverse();
-    Some(oag_core::math::camera::perspective(fov_y, aspect, near, far) * view)
 }
 
 /// The catalogue a colour fill draws from, on a title that ships one.
