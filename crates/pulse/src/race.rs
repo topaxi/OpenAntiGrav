@@ -167,7 +167,6 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     cannon_lights: false,
     emp_light: false,
     emp_borrows_repulsor: true,
-    ps2_hud: Some(crate::hud::layouts::DETONATOR_PS2),
     ammo_gauge: None,
     hull_charge: None,
     handling: None,

@@ -2301,9 +2301,11 @@ both run HD's law.
   the same two taps and `time` subtraction, `0.3`, `-3` and `4` in its
   literals, the view triple **doubled** (0.119, 0.369, 0.820 as half floats),
   and the sample squared (the Vita's gamma-2 decode) before the term is added.
-  The last instruction's scale constant is unread.
+  The term is then multiplied by a literal `0.5`, so the added colour is HD's; `cf_plasma_glow3` scrolls its second tap at
+  `v + 0.5 t + n` and adds `(1 - N.V)` times its own tint (70).
 
-Neither is wired.
+Neither title is wired for these on the Vita-lineage side: a still, unlit picture did not score better on the Anulpha pairs
+(`2048-material-params.md`, "The HD-lineage boards, walls and arcs that stayed dark"), and the law needs a shader mode.
 
 ### The crowd
 

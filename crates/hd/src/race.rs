@@ -500,7 +500,6 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     cannon_lights: true,
     emp_light: true,
     emp_borrows_repulsor: false,
-    ps2_hud: None,
     // `DetonatorMine_AnimateToMusic`'s `phase = 4.0 * age` (TOC `-0x2bcc`), read live
     // (`detonator-mine-draw.md`, "The spin").
     mine_spin: Some(4.0),

@@ -298,6 +298,7 @@ def captured_build(args, pair, plat, out, image):
         pair.caveat("the opponents are not placed (none is in view on the original's frame), and the music marquee is not matched")
     else:
         hud = "1,1,0,0,%.1f,%.2f,0,%d,%d,%.2f" % (kmh, shield, zone, score, args.zone_seconds)
+    flags = ce.ps2_refresh_flags(pair.rec, flags)
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0, "--camera-fov", "%.4f" % cam["fov_deg"],
             "--hud-state", hud] + flags
     if args.zone_stage is not None and not race:
@@ -496,6 +497,7 @@ def main():
     entry = "Data\\Environments\\%s\\track%s.vex" % (args.track, "_reversed" if args.reversed else "")
     # `--pose-hold`: the original's pose has already turned for the clock it was read at (a resting craft turns, in
     # the original as in ours, docs/physics/grid-state.md), so the frame and the last trace row put ours back on it.
+    flags = ce.ps2_refresh_flags(pair.rec, flags)
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0, "--camera-fov", "%.4f" % cam["fov_deg"], "--pose-hold"] + flags
     pair.rec["ours"].update({"mode": "single_race", "class": "venom", "layout": "reversed" if args.reversed else "forward",
                              "flags": [str(c) for c in base[2:]], "camera": "the original's own eye, orientation and field (state RAM)"})

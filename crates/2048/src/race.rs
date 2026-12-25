@@ -584,7 +584,6 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     // `FUN_811e8650`, the EMP vtable's slot 5.
     emp_light: true,
     emp_borrows_repulsor: false,
-    ps2_hud: None,
     // The mine's animate function is unread (`detonator-mine-draw.md`, "Lineage").
     mine_spin: None,
     // The bomb's animate function is unread.

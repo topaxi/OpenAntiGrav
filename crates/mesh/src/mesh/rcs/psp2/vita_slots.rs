@@ -143,6 +143,42 @@ pub(super) fn vertex_tinted(decoded: &psp2::Model, ps4: bool, textures: Textures
         .collect()
 }
 
+/// The fragment program keys `fc01_emissive_simple_alpha(_singlesided)` compiles across the
+/// circuits, each `fog(D^2)` with alpha `D.a` at the race permutation
+/// (`docs/formats/2048-material-params.md`, "The HD-lineage boards, walls and arcs that stayed
+/// dark"). The name is one other programs could take, so the program is asked.
+const EMISSIVE_ALPHA_KEYS: [u64; 3] = [
+    0x269c_6239_80c1_3d5e,
+    0xdec1_2ea5_171b_8c2c,
+    0x04b8_f045_5b93_a0af,
+];
+
+/// Whether `material` is an emissive-alpha board whose file compiles `key`.
+fn is_emissive_alpha_board(material: &psp2::material::Material, key: Option<u64>) -> bool {
+    (file_is(&material.name, "fc01_emissive_simple_alpha")
+        || file_is(&material.name, "fc01_emissive_simple_alpha_singlesided"))
+        && key.is_some_and(|k| EMISSIVE_ALPHA_KEYS.contains(&k))
+}
+
+/// Per material, whether its program skips ambient and sun.
+pub(super) fn unlit_emissive(
+    decoded: &psp2::Model,
+    ps4: bool,
+    textures: Textures<'_>,
+) -> Vec<bool> {
+    decoded
+        .materials
+        .iter()
+        .map(|material| {
+            !ps4 && (is_vita_unlit_emissive(material)
+                || is_emissive_alpha_board(
+                    material,
+                    super::emissive_add::program_of(material, textures),
+                ))
+        })
+        .collect()
+}
+
 /// Assigns `Program::VitaTintedEmissive` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
 /// materials, deduplicated by `emisiveTint` (a material that authors no tint gets no slot), and
 /// one slot to the signs that take their tint from the vertex.
@@ -328,7 +364,8 @@ pub(super) fn is_start_grid_laser(material: &psp2::material::Material) -> bool {
 }
 
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
-/// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`,
+/// `fc01_emissive_simple_alpha` and its `_singlesided` copy, `fc01_video_emissive`,
+/// `fc01_emissive_Alpha_EmisTint`,
 /// `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights`, `videoscreen_*` or
 /// `zonefc01_video_emissive`) whose fragment program skips ambient and sun. The Zone screen's
 /// `ZoneMode2048` program is the race screen's word for word
@@ -400,6 +437,21 @@ mod tests {
                 .collect(),
             samplers: Vec::new(),
             state: Some(124),
+        }
+    }
+
+    #[test]
+    fn the_hd_lineage_boards_are_unlit() {
+        for file in [
+            "fc01_emissive_simple_alpha",
+            "fc01_emissive_simple_alpha_singlesided",
+        ] {
+            let m = material(&format!("{file}.rcsmaterial"), &[]);
+            for key in EMISSIVE_ALPHA_KEYS {
+                assert!(is_emissive_alpha_board(&m, Some(key)), "{file}");
+            }
+            assert!(!is_emissive_alpha_board(&m, Some(SIGN_KEY)), "{file}");
+            assert!(!is_emissive_alpha_board(&m, None), "{file}");
         }
     }
 

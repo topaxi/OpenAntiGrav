@@ -270,3 +270,27 @@ fn only_pulse_lays_its_front_end_pens_out_by_bearing() {
         }
     }
 }
+
+/// Only Pulse's PS2 pressing sets its text on the console's raster and in one pass, in the race
+/// and in the menus (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`).
+#[test]
+fn only_pulse_ps2_sets_its_text_on_the_raster_in_one_pass() {
+    for title in ALL {
+        let pulse = title.name == oag_pulse::TITLE.name;
+        assert!(title.hud_art.raster_text.is_none(), "{}", title.name);
+        assert_eq!(title.hud_ps2.is_some(), pulse, "{}", title.name);
+        if let Some(hud) = title.hud_ps2 {
+            let raster = |art: &oag_title::HudArt| art.raster_text.map(|text| text.value.raster);
+            assert_eq!(raster(hud.art), Some([640, 448]));
+            assert_eq!(raster(hud.art_50hz), Some([512, 512]));
+        }
+        let Some(front_end) = title.front_end else {
+            continue;
+        };
+        assert!(front_end.menu.is_none_or(|skin| !skin.one_pass_text));
+        assert_eq!(
+            front_end.menu_ps2.is_some_and(|skin| skin.one_pass_text),
+            pulse
+        );
+    }
+}
