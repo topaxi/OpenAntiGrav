@@ -157,9 +157,9 @@ impl Picture {
         // Learning them takes many minutes on this machine, and the race would halt without.
         if !loaded.race.core.speed_plans_built() {
             return Err(if choice.ai_ours {
-                "OUR DRIVER NEEDS SPEED PLANS, NOT ON THE PSP YET".into()
+                "OUR DRIVER CANNOT RACE ON THE PSP YET".into()
             } else {
-                "THIS CIRCUIT NEEDS SPEED PLANS, NOT ON THE PSP YET".into()
+                "THIS CIRCUIT CANNOT BE RACED YET".into()
             });
         }
         let teams = loaded.teams.clone();

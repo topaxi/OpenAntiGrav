@@ -1,7 +1,9 @@
 //! The PSP's allocator for the engine, put in place of the `psp` crate's by
 //! `build-pulse.sh`. The crate's asks the kernel for a block per allocation, and the kernel
 //! has too few for the thousands a track load makes. Here small requests come from power of
-//! two free lists cut out of large blocks; a large one is still a kernel block of its own.
+//! two free lists cut out of large blocks; a large one is still a kernel block of its own. The
+//! chunks of the lists are never given back, so they are taken from the top of the heap: left
+//! between the large blocks, they cut the free memory into pieces too small for a race.
 
 use crate::sys::{self, SceSysMemBlockTypes, SceSysMemPartitionId, SceUid};
 use alloc::alloc::{GlobalAlloc, Layout};
@@ -33,11 +35,11 @@ unsafe impl Sync for Heap {}
 #[no_mangle]
 pub static OAG_LOWEST_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
 
-unsafe fn block(size: usize) -> (SceUid, *mut u8) {
+unsafe fn block(size: usize, end: SceSysMemBlockTypes) -> (SceUid, *mut u8) {
     let id = sys::sceKernelAllocPartitionMemory(
         SceSysMemPartitionId::SceKernelPrimaryUserPartition,
         &b"block\0"[0],
-        SceSysMemBlockTypes::Low,
+        end,
         size as u32,
         ptr::null_mut(),
     );
@@ -109,7 +111,7 @@ unsafe impl GlobalAlloc for Heap {
         let align = layout.align().max(HEADER);
         let slot = (layout.size() + HEADER).next_power_of_two().max(2 * HEADER);
         if align > HEADER || slot > LARGEST {
-            let (id, head) = block(layout.size() + HEADER + align);
+            let (id, head) = block(layout.size() + HEADER + align, SceSysMemBlockTypes::Low);
             if head.is_null() {
                 say_failed(layout.size());
             }
@@ -126,7 +128,7 @@ unsafe impl GlobalAlloc for Heap {
             return free;
         }
         if state.end as usize - (state.next as usize) < slot {
-            let (_, head) = block(CHUNK + HEADER);
+            let (_, head) = block(CHUNK + HEADER, SceSysMemBlockTypes::High);
             if head.is_null() {
                 say_failed(CHUNK);
             }
