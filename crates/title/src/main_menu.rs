@@ -58,6 +58,18 @@ pub struct TileIcon {
     pub svg: &'static [u8],
 }
 
+/// A page of ours offered as one more tile on a screen the disc authors as a grid of tiles:
+/// after the screen's own, at their pitch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenTile {
+    /// The screen's name, as the disc's front end spells it.
+    pub screen: &'static str,
+    /// The `menu.toml` page id the tile opens; its title is the tile's word.
+    pub page: &'static str,
+    /// Our own drawing for the tile.
+    pub icon: TileIcon,
+}
+
 /// The `menu.toml` main-page id of the MULTIPLAYER row, which every title shows.
 pub const MULTIPLAYER: &str = "multiplayer";
 
@@ -92,6 +104,9 @@ pub struct MainMenu {
     /// where the disc authors no such row. **Chosen**: the disc's list stays
     /// [`Self::rows`], so a ground truth still reads it back whole.
     pub added_rows: &'static [&'static str],
+    /// Pages of ours on the disc's own tile screens. **Chosen**: the disc has no such
+    /// entry.
+    pub screen_tiles: &'static [ScreenTile],
     /// How attached rows are drawn. **Chosen** for the title; the layout it follows
     /// (a strip or a column) is measured in [`crate::MenuSkin`].
     pub attached: Attached,

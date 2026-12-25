@@ -35,6 +35,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
     }),
     updated_rows: None,
     added_rows: &[],
+    screen_tiles: &[],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };

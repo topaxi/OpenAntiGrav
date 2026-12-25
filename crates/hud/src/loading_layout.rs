@@ -105,6 +105,10 @@ pub enum Draw {
     /// pitch between centres), `gap` (how much lower an odd one sits), `fill = "progress"`,
     /// `colour`.
     Meter,
+    /// Activity bars that grow and shrink while the load runs: `at` (the top one's left edge),
+    /// `size` (the longest a bar reaches, unused), `heights`, `gap` (between bars), `after`
+    /// (frames before they start), `colour`. The widths are the screen's own.
+    Bars,
 }
 
 #[derive(Debug, Deserialize)]
@@ -127,6 +131,12 @@ struct LayoutFile {
     aspect: Option<[f32; 2]>,
     #[serde(default)]
     modes: Vec<String>,
+    #[serde(default)]
+    race_only: bool,
+    ground: Option<String>,
+    fade_out: Option<bool>,
+    #[serde(default)]
+    keep_shape: bool,
     #[serde(default)]
     element: Vec<ElementFile>,
 }
@@ -160,6 +170,11 @@ struct ElementFile {
     rows: Option<u32>,
     tile: Option<f32>,
     fill: Option<String>,
+    #[serde(default, deserialize_with = "pair")]
+    fade: Option<[f32; 2]>,
+    #[serde(default)]
+    heights: Vec<u32>,
+    after: Option<u32>,
 }
 
 /// One primitive and where it goes, in the layout's `grid`.
@@ -178,13 +193,15 @@ pub struct Element {
     /// Text scale; `1.0` is the face at its own size.
     pub scale: f32,
     /// A role the title's art table names (`rule`, `corner`, `dot`, `square`,
-    /// `title-arrow`, `subtitle-arrow`), `@feature` or `@mode-icon`.
+    /// `title-arrow`, `subtitle-arrow`), a name of the title's `Loading::pictures`,
+    /// `@feature` or `@mode-icon`.
     pub asset: Option<String>,
     /// `[u0, v0, u1, v1]` of the asset, in fractions of it; `None` is all of it.
     pub uv: Option<[f32; 4]>,
     /// A front-end font role (`Default`, `Title`); `None` is `Default`.
     pub font: Option<String>,
-    /// A palette role: `ink`, `accent`, `trough`, `ground`; `None` is `ink`.
+    /// A palette role: `ink`, `accent`, `trough`, `ground`, or `@Name` for the source's
+    /// `FEGlobals` variable `Name`; `None` is `ink`.
     pub colour: Option<String>,
     /// For dots: the role of the tiles past the fill.
     pub unlit: Option<String>,
@@ -217,6 +234,13 @@ pub struct Element {
     pub tile: f32,
     /// Dots: what lights the left part (`progress`).
     pub fill: Option<String>,
+    /// The frames over which it goes from unseen to opaque, at the screen's 60 a second;
+    /// `None` is opaque from the first.
+    pub fade: Option<[f32; 2]>,
+    /// Bars: each bar's height, top to bottom.
+    pub heights: Vec<u32>,
+    /// Bars: the frames before they start moving.
+    pub after: u32,
 }
 
 /// One layout: the surface it answers and its elements.
@@ -230,6 +254,15 @@ pub struct Layout {
     pub aspect: Option<[f32; 2]>,
     /// `oag_race::Mode::name`s it answers; empty is every mode.
     pub modes: Vec<String>,
+    /// Drawn only over a race load, not over the boot's or a prefetch's wait.
+    pub race_only: bool,
+    /// The role the frame is cleared to; `None` is `ground`.
+    pub ground: Option<String>,
+    /// Whether the screen fades out when the load ends, which the original may not do.
+    pub fade_out: bool,
+    /// On a window of another shape only the ground grows: the elements keep their places
+    /// on the grid, so together they are one picture of the grid's shape.
+    pub keep_shape: bool,
     /// In draw order.
     pub elements: Vec<Element>,
 }
@@ -270,11 +303,13 @@ impl LoadingLayouts {
         Ok(Self { layouts })
     }
 
-    /// The first layout that answers a race of `mode` on a surface of `aspect`.
+    /// The first layout that answers a race of `mode` on a surface of `aspect`. `race_load`
+    /// is false over the boot's and a prefetch's waits, which skip `race_only` layouts.
     #[must_use]
-    pub fn for_race(&self, mode: &str, aspect: f32) -> Option<&Layout> {
+    pub fn for_race(&self, mode: &str, aspect: f32, race_load: bool) -> Option<&Layout> {
         self.layouts.iter().find(|layout| {
-            (layout.modes.is_empty() || layout.modes.iter().any(|m| m == mode))
+            (race_load || !layout.race_only)
+                && (layout.modes.is_empty() || layout.modes.iter().any(|m| m == mode))
                 && layout
                     .aspect
                     .is_none_or(|[low, high]| aspect >= low && aspect < high)
@@ -317,6 +352,10 @@ impl Layout {
             grid,
             aspect: file.aspect,
             modes: file.modes,
+            race_only: file.race_only,
+            ground: file.ground,
+            fade_out: file.fade_out.unwrap_or(true),
+            keep_shape: file.keep_shape,
             elements,
         })
     }
@@ -342,7 +381,6 @@ impl Element {
             Draw::Image => {
                 need(file.asset.is_some(), "asset")?;
                 need(file.at.is_some(), "at")?;
-                need(file.size.is_some(), "size")?;
             }
             Draw::Text => {
                 need(file.at.is_some(), "at")?;
@@ -387,12 +425,27 @@ impl Element {
                 need(file.at.is_some(), "at")?;
                 need(file.size.is_some(), "size")?;
             }
+            Draw::Bars => {
+                need(file.at.is_some(), "at")?;
+                need(file.size.is_some(), "size")?;
+                need(!file.heights.is_empty(), "heights")?;
+                need(file.gap.is_some(), "gap")?;
+                need(file.after.is_some(), "after")?;
+            }
             Draw::Meter => {
                 need(file.at.is_some(), "at")?;
                 need(file.size.is_some(), "size")?;
                 need(file.tile.is_some(), "tile")?;
                 need(file.gap.is_some(), "gap")?;
             }
+        }
+        if let Some([from, to]) = file.fade
+            && !(from.is_finite() && to.is_finite() && from >= 0.0 && to > from)
+        {
+            return Err(invalid(
+                id,
+                format!("`fade` [{from}, {to}] is not increasing"),
+            ));
         }
         let scale = file.scale.unwrap_or(1.0);
         if !(scale.is_finite() && scale > 0.0 && scale <= 8.0) {
@@ -444,6 +497,9 @@ impl Element {
             rows: file.rows.unwrap_or(0),
             tile: file.tile.unwrap_or(0.0),
             fill: file.fill,
+            fade: file.fade,
+            heights: file.heights,
+            after: file.after.unwrap_or(0),
         })
     }
 }

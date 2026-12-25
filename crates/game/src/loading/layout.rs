@@ -186,10 +186,42 @@ fn face(role: Option<&str>) -> Option<&'static str> {
 }
 
 impl Screen {
-    /// The layout that answers this race, when the title ships a file.
-    fn layout(&self) -> Option<&Layout> {
+    /// The layout that answers this race, when the title ships a file. `race_load` is false
+    /// over the boot's and a prefetch's waits.
+    fn layout(&self, race_load: bool) -> Option<&Layout> {
         let name = self.mode_name.unwrap_or("single_race");
-        self.layouts.as_ref()?.for_race(name, self.surface_aspect)
+        self.layouts
+            .as_ref()?
+            .for_race(name, self.surface_aspect, race_load)
+    }
+
+    /// Whether a race load's screen goes as the load ends, with no fade: what its layout says.
+    pub(super) fn cuts(&self) -> bool {
+        self.race_load && self.layout(true).is_some_and(|layout| !layout.fade_out)
+    }
+
+    /// Whether only the ground grows over a window of another shape in `phase`.
+    pub(super) fn keeps_shape(&self, phase: Phase) -> bool {
+        self.is_laid_out(phase)
+            && self
+                .layout(phase == Phase::Race)
+                .is_some_and(|layout| layout.keep_shape)
+    }
+
+    /// Says this screen covers a race load, whose layout may end it without a fade.
+    pub fn cover_race_load(&mut self) {
+        self.race_load = true;
+    }
+
+    /// Moves the layout's `bars` on by this frame.
+    pub(super) fn advance_bars(&mut self) {
+        let Some((count, longest, after)) = self.layout(true).and_then(|layout| {
+            let bars = layout.elements.iter().find(|e| e.draw == Kind::Bars)?;
+            Some((bars.heights.len(), bars.size[0], bars.after))
+        }) else {
+            return;
+        };
+        self.bars.advance(self.frames, count, longest, after);
     }
 
     /// The grid the screen's draws are in, which the renderer is told: the layout's own where
@@ -199,7 +231,7 @@ impl Screen {
         if let Some(tip) = &self.tip_card {
             return tip.space();
         }
-        match self.layout().filter(|_| self.is_laid_out()) {
+        match self.layout(true).filter(|_| self.is_laid_out(Phase::Race)) {
             Some(layout) => Space {
                 size: (layout.grid[0], layout.grid[1]),
                 display_aspect: layout.grid[0] / layout.grid[1],
@@ -209,8 +241,11 @@ impl Screen {
     }
 
     /// Whether this screen is drawn from a layout file: the title has art for one.
-    pub(super) fn is_laid_out(&self) -> bool {
-        self.illustration.is_some() || self.layouts.is_some()
+    pub(super) fn is_laid_out(&self, phase: Phase) -> bool {
+        self.illustration.is_some()
+            || self.layouts.as_ref().is_some_and(|file| {
+                phase == Phase::Race || file.layouts.iter().any(|layout| !layout.race_only)
+            })
     }
 
     /// The art a role names: `None` when the title has none, and the element is skipped.
@@ -225,13 +260,26 @@ impl Screen {
             "@feature" => self.illustration,
             "@mode-icon" => self.mode_still,
             "@demo-still" => self.demo_still,
-            _ => None,
+            name => self.picture(name).map(|picture| picture.rect),
         }
+    }
+
+    fn picture(&self, asset: &str) -> Option<&super::PlacedPicture> {
+        self.pictures.iter().find(|picture| picture.asset == asset)
     }
 
     /// The colour a role names, faded.
     fn role_colour(&self, role: Option<&str>, fade: f32) -> [f32; 4] {
         let palette = self.palette;
+        if let Some(name) = role.and_then(|role| role.strip_prefix('@')) {
+            // A colour the front end does not declare draws nothing.
+            let [r, g, b, a] = self
+                .colours
+                .iter()
+                .find(|(global, _)| global == name)
+                .map_or([0.0; 4], |(_, colour)| *colour);
+            return [r, g, b, a * fade];
+        }
         let [r, g, b, a] = match role.unwrap_or("ink") {
             "accent" => palette.map_or(super::BAR_FILL, |p| p.accent),
             "trough" => palette.map_or(super::BAR_DOTS, |p| p.dim),
@@ -296,11 +344,13 @@ impl Screen {
     ) -> Vec<Draw> {
         let fade = self.opacity();
         let space = self.space().size;
+        let layout = self.layout(phase == Phase::Race);
+        let ground = layout.and_then(|layout| layout.ground.as_deref());
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, space.0, space.1],
-            color: self.role_colour(Some("ground"), fade),
+            color: self.role_colour(ground.or(Some("ground")), fade),
         }];
-        let Some(layout) = self.layout() else {
+        let Some(layout) = layout else {
             return out;
         };
         if let Some(card) = &self.card {
@@ -333,6 +383,9 @@ impl Screen {
         fade: f32,
         out: &mut Vec<Draw>,
     ) {
+        let fade = element.fade.map_or(fade, |[from, to]| {
+            fade * ((self.frames as f32 - from) / (to - from)).clamp(0.0, 1.0)
+        });
         let colour = self.role_colour(element.colour.as_deref(), fade);
         let [x, y] = element.at;
         match element.draw {
@@ -352,7 +405,18 @@ impl Screen {
                     };
                     fitted
                 } else {
-                    (element.at, element.size, cut(uv, element.uv))
+                    // Without a size it is the disc's picture at its own, however large the
+                    // one a texture pack put in the sheet.
+                    let size = if element.size == [0.0, 0.0] {
+                        let own = element.asset.as_deref().and_then(|name| self.picture(name));
+                        let Some(picture) = own else {
+                            return;
+                        };
+                        picture.size
+                    } else {
+                        element.size
+                    };
+                    (element.at, size, cut(uv, element.uv))
                 };
                 out.push(Draw::Sprite {
                     rect: frame.rect(at[0], at[1], size[0], size[1]),
@@ -470,6 +534,18 @@ impl Screen {
                 rect: frame.rect(x, y, element.size[0], element.size[1]),
                 color: colour,
             }),
+            Kind::Bars => {
+                let mut top = y;
+                for (&height, &width) in element.heights.iter().zip(self.bars.widths()) {
+                    if width > 0.0 {
+                        out.push(Draw::Fill {
+                            rect: frame.rect(x, top, width, height as f32),
+                            color: colour,
+                        });
+                    }
+                    top += height as f32 + element.gap;
+                }
+            }
             Kind::Meter => {
                 // The original's fraction here is the exact shown count, not the lit column.
                 let fraction = match (&self.fill, self.fade > 0) {

@@ -1142,6 +1142,8 @@ pub fn axis_preview_draw(menu: &Menu, skin: &Skin, text: &str) -> Draw {
 /// unlike [`axis_preview_draw`]'s smaller, amber note text: this is table
 /// content the page is showing, not a live remark about a row above it.
 ///
+/// `color` is the caller's [`Skin::detail_color`].
+///
 /// Two columns, the same split an ordinary `choice` row draws itself in:
 /// [`Skin::menu_x`] for the label, left-aligned, and [`Skin::value_right`]
 /// for the time, right-aligned - reused rather than a new pair of x
@@ -1155,13 +1157,13 @@ pub fn record_row_draw(
     index: usize,
     label: &str,
     value: &str,
+    color: [f32; 4],
 ) -> [Draw; 2] {
     let entries = menu.page().entries.len();
     let shown = menu
         .visible_rows()
         .min(entries.saturating_sub(menu.scroll()));
     let y = skin.first_row_y() + (shown + index) as f32 * skin.row_pitch();
-    let color = skin.normal();
     [
         Draw::Text {
             x: skin.menu_x(),

@@ -198,6 +198,9 @@ pub struct Choice {
     /// can be stepped onto, so a player sees it and why not; the row draws it
     /// dimmed with the reason in the note slot ([`Menu::unavailable`]).
     pub unavailable: Option<String>,
+    /// The row standing on this option is switched off and drawn faded as a whole
+    /// ([`Menu::is_off`]): the MODS list's OFF.
+    pub off: bool,
 }
 
 impl Choice {
@@ -209,6 +212,7 @@ impl Choice {
             label: value.clone(),
             value,
             unavailable: None,
+            off: false,
         }
     }
 
@@ -219,7 +223,15 @@ impl Choice {
             value: value.into(),
             label: label.into(),
             unavailable: None,
+            off: false,
         }
+    }
+
+    /// This option marked as one that switches its row off.
+    #[must_use]
+    pub fn switching_off(mut self) -> Self {
+        self.off = true;
+        self
     }
 
     /// This option marked unusable, for `reason`.

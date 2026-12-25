@@ -303,7 +303,7 @@ pub fn switch_for(
 ) -> (Vec<oag_ui::menu::Choice>, &'static str) {
     let say = |(id, english): (&str, &str)| strings.get_or_fallback(id, english).to_string();
     let on = oag_ui::menu::Choice::labelled("on", say(words::ON));
-    let off = oag_ui::menu::Choice::labelled("off", say(words::OFF));
+    let off = oag_ui::menu::Choice::labelled("off", say(words::OFF)).switching_off();
     match listing.enabled {
         _ if listing.builtin => (
             vec![oag_ui::menu::Choice::labelled("on", say(words::ALWAYS_ON))],

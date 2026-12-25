@@ -215,11 +215,12 @@ pub(crate) fn run_windowless(
             }
             card
         });
-        let assets = loading::Assets::load(
+        let assets = loading::Assets::load_for(
             &options.source,
             &loaded.strings,
             loaded.entries.as_deref(),
             crate::front_end_style::style_of(settings),
+            options.language.as_deref(),
         );
         oag_raceplay::loader_log::lines(&assets.notes);
         capture::loading(

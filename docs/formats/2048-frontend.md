@@ -870,6 +870,17 @@ including screen. Every `.gtf` the XML names is respelled `.gxt` once the
 name as written fails, which is every one of them on this package. The
 `--dry-run` report names each include and each image.
 
+**A MODS tile on `2048extras` (2026-12-25).** The disc's screen lays out four tiles (its fifth,
+AR Museum, is the typo'd `<aTouchButton>`); this build adds MODS after the last of them, at the
+row's own pitch, with a glyph of ours. Title data (`oag_title::ScreenTile`); it opens the MODS page
+and BACK returns to the screen with the tile still selected
+(`extras_carries_a_mods_tile_and_comes_back_to_it`). The disc's MANUAL and HD MANUAL tiles share
+one place there and their labels overlap: the v1.04 XML authors both at `(86, 190)` with no
+condition on either, so which one the executable hides is not read and both draw here. The later
+one, not loaded and grey, covers MANUAL, which the pad still marks first, unseen. The grey of
+HD MANUAL, TUTORIALS and EULA is ours (screens this build does not load). **Omega: not checkable as a tile**, its front end is
+HD's and reaches MODS from OPTIONS.
+
 **Two tiles the disc does not author, and two of its own that open our pages (2026-12-16).**
 2048 ships no race box and no `CellMode_Definition.xml` (base, patch and both DLC packages
 checked), and this build has no ad-hoc or cross-play session. So on `GameModeChoice`,

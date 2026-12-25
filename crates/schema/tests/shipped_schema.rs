@@ -102,6 +102,10 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
             "screen-layout",
         ),
         (
+            "assets/fallback/Data/XML/LoadingScreen_Pure.toml",
+            "screen-layout",
+        ),
+        (
             "assets/fallback/Data/XML/LoadingScreen_Omega.toml",
             "screen-layout",
         ),

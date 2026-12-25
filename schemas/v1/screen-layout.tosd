@@ -80,7 +80,7 @@ minlength = 1
 
 [types.element.draw]
 type = "string"
-allowedvalues = ["image", "text", "label", "corners", "dots", "clip", "fill", "meter"]
+allowedvalues = ["image", "text", "label", "corners", "dots", "clip", "fill", "meter", "bars"]
 
 [types.element.at]
 type = "types.pair"
@@ -170,8 +170,37 @@ type = "string"
 allowedvalues = ["top", "bottom"]
 optional = true
 
+[types.element.fade]
+type = "types.pair"
+
+[types.element.heights]
+type = "array"
+itemtype = "integer"
+optional = true
+
+[types.element.after]
+type = "integer"
+min = 0
+optional = true
+
 [types.layout.name]
 type = "string"
+optional = true
+
+[types.layout.race_only]
+type = "boolean"
+optional = true
+
+[types.layout.ground]
+type = "string"
+optional = true
+
+[types.layout.fade_out]
+type = "boolean"
+optional = true
+
+[types.layout.keep_shape]
+type = "boolean"
 optional = true
 
 [types.layout.grid]

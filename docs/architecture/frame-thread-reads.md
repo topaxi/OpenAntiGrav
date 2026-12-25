@@ -138,6 +138,9 @@ Rare paths, counted by the ratchet where the token is there:
   there: a failed open, the web build, and a cross-disc mod campaign's Ship Select, which reads
   the home source (`session/picker.rs`, `open_picker`, `unlock_gate`).
 - The launcher placeholder's open after a failed launch (`session/placeholder.rs`).
+- A Pure launcher pick reads the loading screen's pictures there with the rest of its assets
+  (`loading/pictures.rs`): the 2.6 MB executable off the disc, about 50 ms (release, warm,
+  2026-12-25).
 - The PLAYER TAG screen's own two reads (`session/pilot_editor.rs`).
 
 Uncounted by the ratchet: `oag_2048::campaign::xp_tables` takes an open archive; `std::fs`

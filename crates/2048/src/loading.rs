@@ -20,6 +20,7 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     layout: Some(r"Data\XML\LoadingScreen_2048.toml"),
     game_tips: Some(crate::tips::TIPS),
     demo_still: Some(r"Data\FE\NewImages\Title_Screen.gtf"),
+    pictures: &[],
 };
 
 /// The three `Skin.xml` globals the box draws with (`Blue2048` the box, rule, caption and

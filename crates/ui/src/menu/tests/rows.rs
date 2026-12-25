@@ -608,3 +608,25 @@ fn a_page_with_detail_lines_draws_the_help_line_under_them_on_every_title() {
         assert!(help_at(&menu, &skin).is_some_and(|y| y > last_line));
     }
 }
+
+/// Omega's rows are light text on dark bars over a light backdrop, so a page's plain lines
+/// take the title's ink there; every other title, and a line on a dark backing, keeps the
+/// row text's.
+#[test]
+fn a_pages_plain_lines_take_the_title_ink_on_omega_alone() {
+    let ink = [0.0, 0.0, 0.0, 1.0];
+    let on = |skin: &'static oag_title::MenuSkin| {
+        Skin::new(skin, oag_display::space::Space::PSP, PULSE_MENU_LINE_HEIGHT)
+    };
+    let omega = on(oag_omega::frontend::MENU_SKIN);
+    assert_eq!(omega.detail_color(Some(ink), false), ink);
+    assert_eq!(omega.detail_color(Some(ink), true), omega.normal());
+    for other in [
+        oag_hd::frontend::MENU_SKIN,
+        oag_pure::FRONT_END.menu.unwrap(),
+        oag_pulse::FRONT_END.menu.unwrap(),
+    ] {
+        let skin = on(other);
+        assert_eq!(skin.detail_color(Some(ink), false), skin.normal());
+    }
+}

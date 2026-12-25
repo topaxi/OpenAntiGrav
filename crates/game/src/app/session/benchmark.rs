@@ -940,6 +940,7 @@ mod tests {
             value: value.into(),
             label: label.into(),
             unavailable: None,
+            off: false,
         }
     }
 

@@ -383,6 +383,7 @@ fn list<const N: usize>(label: String, setting: &str, values: [(&str, String); N
                 value: value.to_string(),
                 label,
                 unavailable: None,
+                off: false,
             })
             .collect(),
         source: None,
