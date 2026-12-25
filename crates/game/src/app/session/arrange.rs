@@ -207,8 +207,8 @@ impl Session {
             // tick: the speed plans are learned on a thread while the loading
             // screen runs out, and the hand-over below waits for them, so the
             // first tick does not (a fork's route plans cost 1.6 s on the Deck).
-            // A fork's job started on the load thread already
-            // (`plan_ahead` in `launch_race`) and is kept if it still fits.
+            // Where our driver flies a circuit with a fork, the job started on the load
+            // thread already (`PlansAhead` in `launch_race`) and is kept if it still fits.
             race_stage.race.core.begin_speed_plans();
             // After everything above that writes to the race, so the recording's
             // tick-zero hash is the one a rebuild from its header must reproduce.

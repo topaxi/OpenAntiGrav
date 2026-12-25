@@ -21,6 +21,12 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   `sol` is not done: our craft cannot drive its route 1 (they slow near path sample 1289 and fall
   into a reset zone near 1350). A craft that falls there three times is put past it
   (2026-12-25), so it costs time and no longer a race.
+- **A craft put back from a route lands at the wrong place.** `field.rs` maps the driver's index with the
+  ring's table (`sample_index_of(index)`, the `last_good` of the opponents' step) although the craft may be
+  on a route, so a stalled craft on Outpost 7's lower road was put back about 700 units away.
+  `sample_index_for(slot, index)` is the right lookup. Tried on 2026-12-25: 1 of 84 forked races moved
+  (Omega `subway` VENOM Elite), 1,266 to 884 wall ticks. Not wired: it puts a craft back beside what
+  stopped it, which needs its own run on the circuits our driver gets stuck on.
 - **2048's per-circuit override.** `Ai_ChooseBranch` (`0x8119ae90`) can force a
   side after the coin from the circuit record's `+0x150`/`+0x154`/`+0x158`
   and a per-craft table at `+0x2b2c4`. What fills them is not found.

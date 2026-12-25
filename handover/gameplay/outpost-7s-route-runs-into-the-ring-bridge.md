@@ -20,6 +20,10 @@ fail too.
 
 ## Open
 
+- **The original's driver drives this road since 2026-12-25**, on the lane band the road's own points
+  author (`docs/gameplay/ai.md`, "Who is offered which route"). What is left is our driver, which still
+  parks on the line's middle and is not offered the road. The band is the disc's own answer to where the
+  structure stands: hold our line clear of it before inventing an offset.
 - **Is the original's opponent on this road at all, and where across it?** The original locates an AI craft
   with its excluded path (path 0 here), so its hold reads the same lower-road section and would snap it the
   same way if it rides the ramp foot. Nobody has watched an original opponent take Outpost 7's lower road.
@@ -40,7 +44,8 @@ fail too.
    and height over route 190-800 (`docs/reverse-engineering/emulator-recipes.md`; player input, not
    Autopilot). That shows whether the original rides the ramp foot, goes beside the structure, or parks, and
    so whether our hold or locate differs there (the `ai.md` hypothesis, confidence 35).
-2. Only if it goes beside: build a line of ours (chosen) with a lateral offset clear of the structure wherever
+2. Try the authored band first (`SplinePt` `+0x5c`/`+0x5d`): our route line held outside it. Only where that
+   is not enough, build a line of ours (chosen) with a lateral offset clear of the structure wherever
    a non-floor surface stands within the hull's reach of the line point. Map with
    `OAG_ROUTE_PROBE_FLOOR=2400..3030 OAG_ROUTE_PROBE_ACROSS=1` on `route_verify_probe` (offsets -30..+30;
    ramp foot -8..+4 at 196-208, wedges -10..+8 and -14..+4, descending foot -2..+8 at 784-792, isolated walls at

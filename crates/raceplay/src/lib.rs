@@ -544,7 +544,7 @@ pub use viewpoint::WindowViews;
 #[cfg(feature = "view")]
 pub use visibility::TrackVisibility;
 #[cfg(feature = "view")]
-pub use worker::{LoadProgress, LoadWorker};
+pub use worker::{LoadProgress, LoadWorker, PlansAhead};
 
 // `pub`, not `pub(crate)`: the selection screens' previews are built by the
 // composition root's own `picker_stage`, which is the `[[bin]]` over this

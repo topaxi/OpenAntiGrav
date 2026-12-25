@@ -1751,9 +1751,9 @@ re-commits onto any route. The original does the same live: forced onto the
 ring in Zone it falls to the lower deck and follows it with no contact
 ([zone-start.md](../ghidra/functions/psp-pulse-usa/zone-start.md#on-05_track-a-zone-craft-falls-short-of-the-first-jump-in-the-original-too-2026-10-20)).
 Pinned by `zone_ground_truth::a_zone_craft_that_falls_short_of_05_tracks_first_jump_follows_the_deck_it_lands_on`.
-The coin itself is still plan-gated for every driver, so a lone craft's
-Autopilot never chooses route 1 at the fork; the original's flips a fair coin
-there (its own coin took route 1 on every capture). Open.
+Since 2026-12-25 the coin is no longer plan-gated for the original's driver
+either, so a lone craft's Autopilot chooses route 1 at the fork half the time,
+as the original's does ([who is offered which route](#who-is-offered-which-route-2026-12-25)).
 
 **Whole races are inconclusive again.** Switch off and on, same seed, 4 seeds
 a cell, Pulse 12 circuits, HD 4 and the default circuit of Pure, Omega and
@@ -1901,8 +1901,8 @@ person is slot 0, and no capture shows the original's field with two players.
 project's driver follows a speed plan (`oag_ai::plan`), and the original driver
 reads none. `Race::start` no longer learns it: the head of `Race::tick` does
 (`SimRace::ensure_speed_plans`), when an opponent flies this project's driver
-(`--ai ours`, a fallback, several humans), when the player's autopilot is on, or
-when the circuit has a fork, and `SimRace::speed_plan` and `SimRace::plan_of` learn it
+(`--ai ours`, a fallback, several humans) or when this project's driver is the
+player's autopilot (`--autopilot-skill`, `--autopilot-pilot`), and `SimRace::speed_plan` and `SimRace::plan_of` learn it
 first, so a reader never sees a plan missing that used to be there. (Until
 2026-10-14 `start` learned it at once, which made every race-starting test pay
 for it: see the test-data budget in `docs/architecture/workspace-layout.md`.) A
@@ -1924,12 +1924,12 @@ equal). Measured in `docs/rendering/frame-thread-cpu.md`.
 On a forked circuit the job starts as soon as the circuit is read: the race-load
 thread runs `Race::start` (natively too, as the web worker always did) and
 `SimRace::begin_speed_plans_ahead`, so the plans learn beside the scene build and its
-warm-up instead of after them. A fork reads the plans whichever driver flies, so
-nothing the launch decides later can make the job unwanted. A circuit without a
-fork waits for the launch's own `begin_speed_plans`, which knows whether anything
-reads them (the original driver alone does not). Not for a launch whose seats or
-race are changed afterwards: split seating or a network host's race
-(`plan_ahead` in `Session::launch_race`). The job is keyed on its **plan inputs**
+warm-up instead of after them. Only where this project's driver will fly
+(`PlansAhead`, chosen in `Session::launch_race`): a race the original's driver
+flies reads no plan, on a fork either. A circuit without a fork waits for the
+launch's own `begin_speed_plans`, which knows whether anything reads them. Not for
+a launch whose seats or race are changed afterwards: split seating or a network
+host's race. The job is keyed on its **plan inputs**
 (`speed_plan::PlanInputs`: per grid slot the handling, the physics state, the line
 index, active and person-flown), no longer the state hash, which the launch's
 setters move without touching a plan: a mod event's pilot writes `driver.pilot`,
@@ -1948,11 +1948,11 @@ learned one after another and the hulls after them. Results are written back in
 route and hull order; `tests::speed_plan_overlap` checks the overlapped learner
 equal to the serial one (every plan, the reference, `ship_plan`, `plan_steps`) on
 Pulse `07_Track` and 2048 `altima` RAPIER. **A fork
-always learns them**, though the original reads no plan: a route is offered to
-the coin only if its plan verified, and the route plans are learned on the ring
-plan's reference hull, so skipping them would change which way an original
-opponent goes round a fork. That cost stays on forked circuits (Pulse `05_Track`,
-`07_Track` and others) and is open; learning a route's plan on its driven stretch
+learns them for this project's driver alone** (2026-12-25): its coin offers a
+route only if the plan verified, while the original's driver is offered every
+route ([who is offered which route](#who-is-offered-which-route-2026-12-25)).
+For our driver the cost stays on forked circuits (Pulse `05_Track`,
+`07_Track` and others); learning a route's plan on its driven stretch
 only was measured and not adopted ([below](#a-routes-plan-learned-on-its-driven-stretch-only-built-measured-not-adopted-2026-10-31)). Release start (`--race --ticks 1`, load 10 to
 20, three runs each), `--ai ours` (the old cost) against `--ai original`:
 Pulse `16_Track` 2.4 to 2.9 s against 0.65 s, HD's default track 6.7 to 8.1 s
@@ -2349,7 +2349,9 @@ model alone passed five of those eight.
 220` (`TURBO_GAIN`); over the stretch that peak covers in the boost's time,
 the followed plan's targets must all be at least the peak, at this hull's
 share, **and** the corner model on this hull's yaw ceiling must allow it.
-Each alone failed: the plan's targets are unbounded where its search never
+The original's field has no plan to follow, on a fork either since 2026-12-25,
+so there the corner model decides alone, as it always did on a circuit without
+a fork. Each alone failed: the plan's targets are unbounded where its search never
 slowed (three Turbos on `03`, `04` and `16_Track` passed it and hit a wall
 25-40 ticks later), and the corner model passed the five above.
 
@@ -9263,10 +9265,13 @@ is ported. See [the 2048 page](../ghidra/functions/vita-2048-eu-v104/ai-branch-c
     line only 320 samples short of the split, so the shared stretch is driven
     on the ring's line and plan;
   - each route has its own speed plan, and **a route whose plan does not lap
-    clean and contact-free is not offered to the coin** (its share stays on the
-    ring): `07_Track`'s route parks our craft under the ring's bridge without
-    a wall touch, so 07's route is never taken ([where each undriven route
-    fails](#where-each-undriven-route-fails-its-verification-2026-10-31));
+    clean and contact-free is not offered to our driver's coin** (its share
+    stays on the ring): `07_Track`'s route parks our craft under the ring's
+    bridge without a wall touch, so our driver never takes 07's route ([where
+    each undriven route
+    fails](#where-each-undriven-route-fails-its-verification-2026-10-31)).
+    The original's driver is offered it
+    ([below](#who-is-offered-which-route-2026-12-25));
   - across the stretch where a route is still within 8 units of the ring, its
     corridor is held to 1 unit either side of its line: a Novice on the far
     side of path 1's corridor rode the ring's take-off ramp and met the divider
@@ -9283,7 +9288,70 @@ is ported. See [the 2048 page](../ghidra/functions/vita-2048-eu-v104/ai-branch-c
 - **Lap progress** on a route is read off the ring span it replaces - see
   [lap counting](lap-counting.md#where-we-differ).
 
-Which routes are driven (Ace, VENOM, 2026-10-05): Pulse 05 and 14 yes, 07 no;
+### Who is offered which route (2026-12-25)
+
+`Ai_ChooseBranch` checks nothing before it flips. So **the original's driver is
+offered every authored route**, and **this project's driver only those its speed
+plan drives clean** (chosen, not measured; it paces a road by the plan). What each
+craft's coin offers (`RaceSim::step_branching`):
+
+| Craft | Routes offered |
+| --- | --- |
+| Opponent in the original's field | all |
+| Opponent on this project's driver | those with a verified plan |
+| Such an opponent during an Autopilot stint | those with a verified plan: our driver has the craft back when the stint ends |
+| Player's craft on the original's autopilot | all |
+| Player's craft on this project's autopilot | those with a verified plan |
+| A mod's `prefer-route` | the same list as the coin of the driver that flies |
+
+A race that only the original's driver flies therefore learns no speed plan,
+on a circuit with forks either. Pinned by
+`original_ai_ground_truth::the_original_field_learns_no_speed_plan_on_a_fork_either`
+and `original_ai_ground_truth::the_originals_coin_sends_craft_down_outpost_7s_lower_road`.
+
+**Which circuits this moves.** Every fork route of every title, four classes,
+seed 1 (`stuck_census::fork_plan_census`). All verify, so nothing was held back,
+except: Pulse `07_Track` and `23_Track` (07 reversed) at every class on both discs;
+2048 `bridge` at PHANTOM; 2048 `sol` at FLASH, RAPIER and PHANTOM; Omega `sol` at
+RAPIER and PHANTOM. Over 84 races of the original's field on the forked circuits
+(Elite, VENOM and PHANTOM, seed 1, weapons off), offering every route alone leaves the race hash
+equal wherever every route verifies. With weapons on it can differ there too, because the
+[Turbo gate](#the-turbo-gate-reads-the-plan) no longer sees a plan.
+
+**Outpost 7's lower road is authored to be driven beside its line.** The ring bridge's
+structure stands on the line's middle. The points there author the
+[lane band](../ghidra/functions/psp-pulse-usa/ai-controls.md) that keeps the original's lane
+target out of it, on this road alone of the whole disc
+([track.md](../formats/track.md), "Lane band"). `RaceSim::original_tick` read the band and the
+speed floor at the driver's index in the ring's table, also for a craft on a route, so no craft
+saw it. Read on the craft's own line (`sample_index_for`), the road is no harder than the ring.
+Pulse PSP, `07_Track` and `23_Track`, 8 seeds, four classes, Novice and Elite, with and without
+the player's craft on autopilot, weapons on, 1,920 craft a column:
+
+| | Lower road held back | Offered, ring's band | Offered, own band |
+| --- | --- | --- | --- |
+| Never finished within 30,000 ticks | 0 | 76 | 0 |
+| Held in one place for over 6 s | 0 | 182 | 0 |
+| Destroyed | 55 | 74 | 67 |
+| Wall ticks per lap | 11.9 | 64.8 | 7.7 |
+| Put-backs per lap | 0.0049 | 0.0532 | 0.0041 |
+| Mean finish | 142.0 s | 148.2 s | 143.0 s |
+
+The held craft stood at line index 2420 and 2480 on 07 (2400 and 2460 on 23), where our driver's
+verification [parks](#where-each-undriven-route-fails-its-verification-2026-10-31): one read 113
+units per second without moving and without a hull contact, held by `wall::pre_integration_clip`,
+which neither the stall rescue nor the [pinned rule](#a-craft-pinned-in-one-place-2026-12-25)
+sees. The outcome fits the reading of the band as a zone kept clear, which no live capture has
+checked. Pinned by
+`stuck_census::outpost_7s_lower_road_steers_the_originals_field_clear_of_the_bridge`.
+
+The same read moves the original's field on three more forked circuits, whose routes author their
+own values: Pure's Sinucit and HD's `05_Track` and `13_Track`. It moves none on 2048 or Omega.
+
+On `bridge` and on both `sol`s the newly offered
+routes cost nothing measurable: no craft failed to finish, before or after.
+
+Which routes are driven by this project's driver (Ace, VENOM, 2026-10-05): Pulse 05 and 14 yes, 07 no;
 Omega's copy of `altima` both.
 2048: every route on `square`, `park`, `tower`, `mall`, `bridge`, `arena`,
 `subway` and `altima`; none on `cathedral` (both fail only their standing start,
