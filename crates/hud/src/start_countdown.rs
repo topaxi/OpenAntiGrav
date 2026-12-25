@@ -90,6 +90,13 @@ pub fn shown(
     (!shown.is_empty()).then_some(shown)
 }
 
+/// [`shown`] on a whole tick with no gantry, for a port that draws the race's ticks as they
+/// are.
+#[must_use]
+pub fn shown_at(art: Option<StartCountdown>, tick: u64) -> Option<Shown> {
+    shown(art, tick, tick as f32 / 60.0, false)
+}
+
 /// Whether an alpha reaches the screen: the original truncates it to a byte.
 fn visible(alpha: f32) -> bool {
     alpha * 255.0 >= 1.0
