@@ -33,39 +33,42 @@ impl Mixer {
     /// Every voice the pool holds, in slot order.
     pub fn voices(&self) -> impl Iterator<Item = VoiceNow<'_>> {
         let master = self.master_gain * self.master_trim;
-        self.voices.iter().enumerate().filter_map(move |(slot, voice)| {
-            let (sound, bus) = (voice.sound.as_ref()?, voice.bus?);
-            let modulation = self.modulators.now(voice.modulator);
-            let gain = voice.gain
-                * modulation.gain
-                * self.bus_gain[bus.index()]
-                * self.bus_trim[bus.index()]
-                * master;
-            let pan = if modulation.degrees == 0 {
-                voice.pan
-            } else {
-                Some(crate::spatial::pan_of_angle_folded(
-                    voice.bearing + modulation.degrees,
-                ))
-            };
-            let sides = pan.map_or([1.0; CHANNELS], crate::spatial::pan_gains);
-            Some(VoiceNow {
-                slot,
-                start: if voice.generation == 0 {
-                    voice.released
+        self.voices
+            .iter()
+            .enumerate()
+            .filter_map(move |(slot, voice)| {
+                let (sound, bus) = (voice.sound.as_ref()?, voice.bus?);
+                let modulation = self.modulators.now(voice.modulator);
+                let gain = voice.gain
+                    * modulation.gain
+                    * self.bus_gain[bus.index()]
+                    * self.bus_trim[bus.index()]
+                    * master;
+                let pan = if modulation.degrees == 0 {
+                    voice.pan
                 } else {
-                    voice.generation
-                },
-                sound,
-                bus,
-                rate_hz: sound.sample_rate() as f32 * voice.pitch * modulation.rate,
-                level: sides.map(|side| side * gain),
-                looping: voice.looping,
-                delay_frames: voice.delay,
-                releasing: voice.release.is_some(),
-                held: voice.held,
+                    Some(crate::spatial::pan_of_angle_folded(
+                        voice.bearing + modulation.degrees,
+                    ))
+                };
+                let sides = pan.map_or([1.0; CHANNELS], crate::spatial::pan_gains);
+                Some(VoiceNow {
+                    slot,
+                    start: if voice.generation == 0 {
+                        voice.released
+                    } else {
+                        voice.generation
+                    },
+                    sound,
+                    bus,
+                    rate_hz: sound.sample_rate() as f32 * voice.pitch * modulation.rate,
+                    level: sides.map(|side| side * gain),
+                    looping: voice.looping,
+                    delay_frames: voice.delay,
+                    releasing: voice.release.is_some(),
+                    held: voice.held,
+                })
             })
-        })
     }
 }
 
@@ -95,7 +98,11 @@ mod tests {
             .expect("a voice");
         let now = mixer.voices().next().expect("listed");
         assert_eq!((now.slot, now.rate_hz), (0, 28_000.0));
-        assert!(now.level[0] > 0.49 && now.level[1] < 0.01, "{:?}", now.level);
+        assert!(
+            now.level[0] > 0.49 && now.level[1] < 0.01,
+            "{:?}",
+            now.level
+        );
         // Silent, and gone after its own second of samples.
         let mut out = vec![0.0; 2 * 27_999];
         mixer.render(&mut out);

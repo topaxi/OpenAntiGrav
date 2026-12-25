@@ -316,7 +316,6 @@ pub mod light_select;
 mod load;
 pub mod loader_log;
 mod lock;
-mod quake_road;
 #[cfg(feature = "view")]
 mod mag_floor_fx;
 #[cfg(feature = "view")]
@@ -334,6 +333,7 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+mod quake_road;
 #[cfg(feature = "sound")]
 pub mod sound;
 mod sound_edges;

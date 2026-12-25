@@ -1190,16 +1190,16 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 pub const REAR_GAIN: f32 = 0.8;
 
 mod copies;
-mod voices;
 mod gate;
 mod group;
 mod hold;
 mod modulate;
 mod playhead;
 mod render;
+mod voices;
 pub use copies::{CopyId, CopyLimit};
-pub use voices::VoiceNow;
 pub use modulate::{Modulate, Modulation, ModulatorId};
+pub use voices::VoiceNow;
 
 use gate::{Gate, voice_gate};
 use group::{Group, LIMIT_GROUPS};
