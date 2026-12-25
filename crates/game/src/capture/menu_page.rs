@@ -696,7 +696,7 @@ pub(super) fn menu_page(
             ));
         }
         list.extend(records_draws(
-            &model, skin, title, tracks, records, &mods, strings,
+            &model, skin, frame.ink, title, tracks, records, &mods, strings,
         ));
         list.extend(nav_legend_draws);
         list.extend(ticker_draws);
@@ -724,7 +724,7 @@ pub(super) fn menu_page(
             ));
         }
         list.extend(records_draws(
-            &model, skin, title, tracks, records, &mods, strings,
+            &model, skin, frame.ink, title, tracks, records, &mods, strings,
         ));
         list.extend(nav_legend_draws);
         list.extend(ticker_draws);
@@ -764,6 +764,7 @@ pub(super) fn menu_page(
 fn records_draws(
     model: &oag_ui::menu::Menu,
     skin: &oag_ui::menu::Skin,
+    frame_ink: Option<[f32; 4]>,
     title: &'static oag_title::Title,
     tracks: &[oag_raceplay::catalogue::Track],
     records: &oag_records::Store,
@@ -784,11 +785,16 @@ fn records_draws(
     rows.iter()
         .enumerate()
         .flat_map(|(index, (label, value))| {
-            let back = crate::scoreboard::lines_are_banded(&model.page().id)
-                .then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
+            let banded = crate::scoreboard::lines_are_banded(&model.page().id);
+            let back = banded.then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
             back.into_iter()
                 .chain(oag_ui_screens::prompt::record_row_draw(
-                    model, skin, index, label, value,
+                    model,
+                    skin,
+                    index,
+                    label,
+                    value,
+                    skin.detail_color(frame_ink, banded),
                 ))
         })
         .collect()

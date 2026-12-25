@@ -382,6 +382,10 @@ pub struct MenuSkin {
     /// frame-end bloom reads, for a title whose front end blooms
     /// ([`crate::Campaign::frontend_glow`]). See [`MenuGlow`]. `None` stamps nothing.
     pub glow: Option<MenuGlow>,
+    /// Whether the plain lines a page prints under its rows take the title's ink
+    /// ([`Self::title`]) rather than [`Self::text`]: a title whose row text is light for the
+    /// bars it stands on and whose backdrop is light too.
+    pub detail_in_title_ink: bool,
 }
 
 /// The glow-mask references a vertical `<Menu>`'s texts stamp (`Text_Draw`'s
@@ -659,6 +663,7 @@ mod tests {
         settings: None,
         help_text: None,
         glow: None,
+        detail_in_title_ink: false,
     };
 
     /// The four pitches measured off the original, reproduced by the rule.

@@ -126,6 +126,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     }),
     help_text: None,
     glow: None,
+    detail_in_title_ink: true,
 };
 
 /// The boot order Omega's `skin.xml` declares, read redirect by redirect out

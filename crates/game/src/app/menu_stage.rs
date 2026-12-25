@@ -1188,15 +1188,20 @@ impl MenuStage {
                         .iter()
                         .enumerate()
                         .flat_map(|(index, (label, value))| {
-                            let back = crate::scoreboard::lines_are_banded(&self.menu.page().id)
-                                .then(|| {
-                                    oag_ui_screens::prompt::record_row_back(
-                                        &self.menu, &self.skin, index,
-                                    )
-                                });
+                            let banded = crate::scoreboard::lines_are_banded(&self.menu.page().id);
+                            let back = banded.then(|| {
+                                oag_ui_screens::prompt::record_row_back(
+                                    &self.menu, &self.skin, index,
+                                )
+                            });
                             back.into_iter()
                                 .chain(oag_ui_screens::prompt::record_row_draw(
-                                    &self.menu, &self.skin, index, label, value,
+                                    &self.menu,
+                                    &self.skin,
+                                    index,
+                                    label,
+                                    value,
+                                    self.skin.detail_color(self.frame.ink, banded),
                                 ))
                         }),
                 )
