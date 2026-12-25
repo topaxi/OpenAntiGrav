@@ -108,18 +108,58 @@ fn a_zip_of_team_folders_goes_in_whole_and_ship_select_lists_what_is_inside() {
 }
 
 #[test]
-fn a_picture_with_no_team_and_two_teams_at_once_are_refused() {
+fn a_picture_or_zip_naming_no_team_is_refused_with_the_folder_to_use() {
     let root = oag_testdata::scratch::dir("adding-skin-refused");
     let folders = folders(root.path());
     let nameless = file(root.path(), "holiday.png", &png());
-    assert!(refused(std::slice::from_ref(&nameless), &folders).contains("holiday.png"));
+    let zip = root.join("loose.zip");
+    zip_of(&zip, &[("holiday.png", png())]);
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
+    for path in [nameless, zip] {
+        let shown = refused(std::slice::from_ref(&path), &folders);
+        let name = path.file_name().unwrap().to_string_lossy();
+        assert!(shown.starts_with(&format!("{name}:")), "{shown}");
+        let sentence = words.say("OAG_ADD_SKIN_NO_TEAM");
+        let start = sentence.split("{folder}").next().unwrap();
+        assert!(shown.contains(start), "{shown}");
+        assert!(shown.contains("wipeout-pulse"), "{shown}");
+    }
+}
+
+#[test]
+fn pictures_of_two_teams_are_all_added_and_each_is_listed_for_its_team() {
+    let root = oag_testdata::scratch::dir("adding-skin-teams");
+    let folders = folders(root.path());
     let one = file(root.path(), "one.png", &png_naming("Feisar"));
     let two = file(root.path(), "two.png", &png_naming("Qirex"));
     let words = oag_ui_screens::shell::launcher::package::Words::default();
-    assert_eq!(
-        refused(&[one, two], &folders),
-        words.say("OAG_ADD_ONE_TEAM")
-    );
+    let Checked::Ask {
+        files, game, notes, ..
+    } = check(&[one, two], &folders, &[], &words, &HashMap::new())
+    else {
+        panic!("two teams' pictures are asked about")
+    };
+    assert_eq!(notes, [words.say("OAG_ADD_KIND_SKINS")]);
+    let documents = HashMap::new();
+    let adding = Adding {
+        folders: &folders,
+        installed: &[],
+        words: &words,
+        documents: &documents,
+        confirm: &never_asked,
+    };
+    let added = copy(&files, Mode::Copy, &Progress::default(), &game, &adding);
+    let Added::Done {
+        kind: Kind::Skins,
+        game,
+        ..
+    } = added
+    else {
+        panic!("both are added: {added:?}")
+    };
+    assert_eq!(game, "2");
+    assert_eq!(listed(&folders, "Feisar"), ["one"]);
+    assert_eq!(listed(&folders, "Qirex"), ["two"]);
 }
 
 #[test]

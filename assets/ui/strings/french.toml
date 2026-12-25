@@ -417,7 +417,7 @@ OAG_ADD_INTRO = { text = "Ajoutez votre propre copie d'un jeu Wipeout pour y jou
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER JEU, DLC OU MOD", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod. Skins : .png ou .zip.", human = false }
 OAG_ADD_DROP = { text = "Vous pouvez aussi déposer un fichier ici.", human = false }
 OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilisez OUVRIR LE DOSSIER DES JEUX et mettez-y votre jeu.", human = false }
 OAG_ADD_NO_DIALOG_DROP = { text = "La fenêtre de fichiers ne s'est pas ouverte. Déposez plutôt le fichier sur cette fenêtre.", human = false }
@@ -527,7 +527,8 @@ OAG_ADD_MOD_UNREADABLE = { text = "Ce n'est pas un mod qu'OpenAntiGrav peut lire
 OAG_ADD_KIND_SKIN = { text = "C'est un skin pour {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "C'est un pack de skins.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} a été ajouté. Retrouvez-le dans le choix du vaisseau.", human = false }
-OAG_ADD_ONE_TEAM = { text = "Ajoutez les skins d'une équipe à la fois.", human = false }
+OAG_ADD_DONE_SKINS = { text = "{count} skins ont été ajoutés. Retrouvez-les dans le choix du vaisseau.", human = false }
+OAG_ADD_SKIN_NO_TEAM = { text = "Ce skin ne nomme aucune équipe. Placez-le dans un dossier d'équipe dans {folder}", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }

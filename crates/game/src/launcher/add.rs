@@ -43,6 +43,8 @@ pub enum Kind {
     Mod,
     /// A player skin, or a zip of them.
     Skin,
+    /// Several player skins added at once.
+    Skins,
 }
 
 /// What a file is, judged before anything is copied.
@@ -77,7 +79,10 @@ pub enum Verdict {
     Skin {
         /// What the skin is called, or the zip's file name.
         name: String,
-        /// The team one picture is for, as Ship Select shows it. `None` for a zip.
+        /// How many files were picked.
+        count: usize,
+        /// The team they are all for, as Ship Select shows it. `None` for a zip or several
+        /// teams.
         team: Option<String>,
         /// Where it goes, under the skins folder.
         folder: PathBuf,
@@ -874,13 +879,17 @@ impl Launcher {
                     (Kind::Dlc, true) => "OAG_ADD_DONE_DLC",
                     (Kind::Mod, true) => "OAG_ADD_DONE_MOD",
                     (Kind::Skin, true) => "OAG_ADD_DONE_SKIN",
-                    (Kind::Dlc | Kind::Mod | Kind::Skin, false) => "OAG_ADD_DONE_EXTRA_LEFT",
+                    (Kind::Skins, true) => "OAG_ADD_DONE_SKINS",
+                    (Kind::Dlc | Kind::Mod | Kind::Skin | Kind::Skins, false) => {
+                        "OAG_ADD_DONE_EXTRA_LEFT"
+                    }
                 };
                 let line = self
                     .words()
                     .say(id)
                     .replace("{game}", &game)
                     .replace("{name}", &game)
+                    .replace("{count}", &game)
                     .replace("{for}", for_game.unwrap_or_default())
                     .replace("{file}", &kept.join(", "));
                 let mut lines = vec![line];
@@ -1000,7 +1009,12 @@ impl Launcher {
         let say = |id: &str| self.words().say(id);
         match &self.add.step {
             Step::Idle => {
-                let mut lines = vec![say("OAG_ADD_INTRO"), String::new(), say("OAG_ADD_KINDS")];
+                let mut lines = vec![say("OAG_ADD_INTRO")];
+                // A phone's larger lines leave no room for the gap.
+                if !self.add.phone {
+                    lines.push(String::new());
+                }
+                lines.push(say("OAG_ADD_KINDS"));
                 if !self.add.phone && !self.add.no_drop {
                     lines.push(say("OAG_ADD_DROP"));
                 }

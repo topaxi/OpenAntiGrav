@@ -682,7 +682,7 @@ OAG_ADD_INTRO = { text = "Adicione sua própria cópia de um jogo Wipeout para j
 OAG_ADD_BUTTON_ADD = { text = "ADICIONAR JOGO, DLC OU MOD", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "ABRIR PASTA DE JOGOS", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "SAIR", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver. DLC: .zip. Mods: .zip ou .oagmod.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver. DLC: .zip. Mods: .zip ou .oagmod. Pinturas: .png ou .zip.", human = false }
 OAG_ADD_DROP = { text = "Você também pode soltar um arquivo aqui.", human = false }
 OAG_ADD_NO_DIALOG = { text = "A janela de arquivos não abriu. Use ABRIR PASTA DE JOGOS e coloque seu jogo lá.", human = false }
 OAG_ADD_NO_DIALOG_DROP = { text = "A janela de arquivos não abriu. Solte o arquivo nesta janela.", human = false }
@@ -728,7 +728,8 @@ OAG_ADD_MOD_UNREADABLE = { text = "Este não é um mod que o OpenAntiGrav consig
 OAG_ADD_KIND_SKIN = { text = "Esta é uma pintura para {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "Este é um pacote de pinturas.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} foi adicionado. Procure na Seleção de Nave.", human = false }
-OAG_ADD_ONE_TEAM = { text = "Adicione as pinturas de uma equipe por vez.", human = false }
+OAG_ADD_DONE_SKINS = { text = "{count} pinturas foram adicionadas. Procure na Seleção de Nave.", human = false }
+OAG_ADD_SKIN_NO_TEAM = { text = "Esta pintura não indica uma equipe. Coloque-a na pasta de uma equipe dentro de {folder}", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 

@@ -19,6 +19,8 @@ pub enum Addable {
     },
     /// A zip with pictures in it: it goes whole beside the team folders.
     Pack,
+    /// A skin picture, or a zip of nothing but skins, that names no team of this game.
+    Nameless,
 }
 
 /// What `file` adds for a game whose teams are `teams`, `None` when it adds no skin.
@@ -28,23 +30,41 @@ pub enum Addable {
 pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Addable> {
     let named = |team: Option<String>| Some(team_of(skins, teams, &team?)?.to_string());
     if place::is_zip(file) {
-        return place::members(file)
-            .iter()
-            .any(|member| {
-                matches!(name_of(member), Some(Ok(_)))
-                    && usable(member).is_some_and(|(_, info)| {
-                        named(place::folder_in_zip(member))
-                            .or_else(|| named(info.team))
-                            .is_some()
-                    })
+        let members = place::members(file);
+        let mut pictures = 0;
+        for member in &members {
+            let Some(Ok(_)) = name_of(member) else {
+                continue;
+            };
+            let Some((_, info)) = usable(member) else {
+                continue;
+            };
+            pictures += 1;
+            if named(place::folder_in_zip(member))
+                .or_else(|| named(info.team))
+                .is_some()
+            {
+                return Some(Addable::Pack);
+            }
+        }
+        // Only a zip with nothing else in it is taken for skins: it may be anything.
+        let only_skins = members.iter().all(|member| {
+            member.extension().is_some_and(|extension| {
+                ["png", "toml", "txt", "md"]
+                    .iter()
+                    .any(|kind| extension.eq_ignore_ascii_case(kind))
             })
-            .then_some(Addable::Pack);
+        });
+        return (pictures > 0 && only_skins).then_some(Addable::Nameless);
     }
     let name = name_of(file)?.ok()?;
     let (_, info) = usable(file)?;
-    Some(Addable::Picture {
-        team: named(info.team)?,
-        label: info.name.unwrap_or(name),
+    Some(match named(info.team) {
+        Some(team) => Addable::Picture {
+            team,
+            label: info.name.unwrap_or(name),
+        },
+        None => Addable::Nameless,
     })
 }
 

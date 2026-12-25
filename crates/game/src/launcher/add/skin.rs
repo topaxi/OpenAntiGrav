@@ -4,17 +4,26 @@ use std::path::{Path, PathBuf};
 
 use oag_livery::user_skin::{self, add::Addable};
 
-use super::recognise::Extra;
+use super::{super::package::Words, recognise::Extra};
 
 /// What `file` adds to the skins folder of a title that takes skins, judged without opening one.
 ///
 /// Reads the file: a worker.
-pub(super) fn recognised(file: &Path) -> Option<Extra> {
+pub(super) fn recognised(file: &Path, words: &Words) -> Option<Result<Extra, Vec<String>>> {
     oag_source::title::ALL.into_iter().find_map(|title| {
         let skins = title.race.player_skins?;
         let teams: Vec<String> = title.teams.iter().map(|team| team.id.to_string()).collect();
         let folder = PathBuf::from(skins.folder);
-        Some(match user_skin::add::addable(file, skins, &teams)? {
+        Some(Ok(match user_skin::add::addable(file, skins, &teams)? {
+            Addable::Nameless => {
+                let into = super::recognise::skins_folder(user_skins()).join(skins.folder);
+                let shown = file.file_name()?.to_string_lossy().into_owned();
+                let into = into.display().to_string().replace('\\', "/");
+                return Some(Err(vec![
+                    format!("{shown}:"),
+                    words.say("OAG_ADD_SKIN_NO_TEAM").replace("{folder}", &into),
+                ]));
+            }
             Addable::Picture { team, label } => {
                 let shown = skins
                     .aliases
@@ -32,8 +41,12 @@ pub(super) fn recognised(file: &Path) -> Option<Extra> {
                 team: None,
                 folder,
             },
-        })
+        }))
     })
+}
+
+fn user_skins() -> Option<PathBuf> {
+    dirs::data_dir().map(|data| data.join("oag").join("skins"))
 }
 
 /// Whether `file` is the info file of a picture among `files`.

@@ -143,7 +143,9 @@ at a time): zip it first, and the screen says the file is not usable.
 The team comes from the picture's info ([player skins](../gameplay/player-skins.md), "The info
 file"), never from the folder it was picked from. An info file of the same name beside the picture
 is added with it, and a taken name is given ` (2)` on both, the name cut to stay within a skin's 32
-characters. Pictures of two teams cannot be added at once. A picture anywhere under the skins folder
+characters. Pictures of several teams are added at once, into the title's
+folder beside the team folders, each listed for the team it names. A picture, or a zip holding only
+skins, that names no team is refused with the folder to put it in. A picture anywhere under the skins folder
 is already placed.
 
 ### Texture packs

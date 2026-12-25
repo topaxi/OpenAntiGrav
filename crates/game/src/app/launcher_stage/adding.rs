@@ -309,7 +309,7 @@ fn extra_folder(kind: Option<Kind>, folders: &Folders) -> Option<&std::path::Pat
     match kind {
         Some(Kind::Dlc) => Some(&folders.dlc),
         Some(Kind::Mod) => Some(&folders.mods),
-        Some(Kind::Skin) => Some(&folders.skins),
+        Some(Kind::Skin | Kind::Skins) => Some(&folders.skins),
         Some(Kind::Game) | None => None,
     }
 }
@@ -479,7 +479,7 @@ fn add_sources(
             Some(Kind::Game) => folders.games.clone(),
             Some(Kind::Dlc) => folders.dlc.clone(),
             Some(Kind::Mod) => folders.mods.clone(),
-            Some(Kind::Skin) => match &verdict {
+            Some(Kind::Skin | Kind::Skins) => match &verdict {
                 launcher::Verdict::Skin { folder, .. } => folders.skins.join(folder),
                 _ => unreachable!("only a skin's verdict is a skin"),
             },
@@ -551,7 +551,8 @@ fn add_sources(
             let kind = match &verdict {
                 Some(launcher::Verdict::Dlc { .. }) => Kind::Dlc,
                 Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
-                Some(launcher::Verdict::Skin { .. }) => Kind::Skin,
+                Some(launcher::Verdict::Skin { count: 1, .. }) => Kind::Skin,
+                Some(launcher::Verdict::Skin { .. }) => Kind::Skins,
                 _ => Kind::Game,
             };
             // A mod is named by where it lies now, not by where it was staged.
@@ -559,7 +560,7 @@ fn add_sources(
                 let originals = if from_document { &[][..] } else { files };
                 launcher::settle_packs(originals, placed.clone())
             });
-            if kind == Kind::Skin {
+            if matches!(kind, Kind::Skin | Kind::Skins) {
                 launcher::settle_skins(placed.clone());
             }
             let added_names = settled.as_deref().and_then(launcher::placed_names);
@@ -573,9 +574,16 @@ fn add_sources(
                     (launcher::survey(&paths), None)
                 }
             };
+            let several = match &verdict {
+                Some(launcher::Verdict::Skin { count, .. }) if *count > 1 => {
+                    Some(count.to_string())
+                }
+                _ => None,
+            };
             Added::Done {
                 kind,
-                game: added_names
+                game: several
+                    .or(added_names)
                     .or_else(|| verdict.as_ref().map(|v| v.name().to_string()))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| game.to_string()),
