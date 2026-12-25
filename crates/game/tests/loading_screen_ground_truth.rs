@@ -623,6 +623,18 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     assert!(sheet.is_some() && screen.tip_name().is_some());
     let list = screen.draw_list(Phase::Race, &Default::default(), &face);
     assert!(list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })));
+
+    // Stereo draws this list once for each eye, so both show the same tip at screen depth.
+    use oag_raceplay::stereo::Side;
+    let eye = |screen: &mut Screen, side| {
+        let _ = screen.eye_quads(Some((side, 1.0)));
+        format!(
+            "{:?}",
+            screen.draw_list(Phase::Race, &Default::default(), &face)
+        )
+    };
+    let left = eye(&mut screen, Side::Left);
+    assert_eq!(left, eye(&mut screen, Side::Right), "{name}");
 }
 
 #[test]

@@ -243,7 +243,7 @@ pub fn loading(
     });
     let list = screen.draw_list_in(viewport, options.phase, &options.progress, &atlas);
     renderer.render(&device, &queue, &mut encoder, &view, &list, viewport, None);
-    draw_wave(&mut encoder, &view, &wave, viewport);
+    draw_wave(&mut encoder, &view, &wave, screen.wave_viewport(viewport));
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
     write_png(
@@ -263,7 +263,7 @@ pub fn loading(
 /// - **Load, not clear**: the wave sits over the text the UI pass drew.
 /// - **No depth attachment.** `oag_render::loading::Pipeline` is built with
 ///   `depth_stencil: None` and a pass that attached one would not match it.
-/// - **The same viewport the UI pass used.** The wave's vertices are normalised
+/// - **The viewport [`crate::loading::Screen::wave_viewport`] gives.** The wave's vertices are normalised
 ///   `0..1` with no idea where the game's rectangle is, so without this it
 ///   spans the whole surface while the text sits letterboxed inside it. Invisible
 ///   at the PSP's own aspect, where the two rectangles are the same.
@@ -289,9 +289,6 @@ pub fn draw_wave(
         occlusion_query_set: None,
         multiview_mask: None,
     });
-    // On a window taller than the screen the wave stays at the bottom edge, in the screen's
-    // own shape (`oag_ui::bands`).
-    let viewport = oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport);
     pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
     wave.draw(&mut pass);
 }

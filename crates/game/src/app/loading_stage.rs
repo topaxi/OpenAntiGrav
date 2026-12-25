@@ -178,6 +178,11 @@ impl LoadingStage {
             viewport,
             None,
         );
-        capture::draw_wave(encoder, view, &self.wave, viewport);
+        capture::draw_wave(
+            encoder,
+            view,
+            &self.wave,
+            self.screen.wave_viewport(viewport),
+        );
     }
 }
