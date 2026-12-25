@@ -14,6 +14,7 @@ use std::process::Command;
 use anyhow::{Context as _, Result, anyhow, ensure};
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
+use n3ds_drive::sound::{self, Sound};
 use n3ds_drive::tuning::{self, Tuning};
 use oag_console_pack::DATA_VERSION;
 use oag_source::extract;
@@ -230,15 +231,22 @@ fn main() -> Result<()> {
     // Everything a race of any choice reads of the disc, recorded over one load of each.
     oag_assets::record::start(Path::new(image));
     let mut handling = Vec::new();
+    let mut sound = Sound::new(sound::RATE);
     for &mode in &lists.modes {
         for (_, entry, _) in &lists.circuits {
             for (team, _) in &lists.teams {
-                for class in &lists.classes {
+                for (index, class) in lists.classes.iter().enumerate() {
                     let choice = choice(mode, entry, team, class);
                     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
                     field
                         .load_effects(image, &choice)
                         .map_err(|e| anyhow!("{e}"))?;
+                    // The banks do not follow the speed class.
+                    if index == 0 {
+                        sound
+                            .load(image, &choice, &mut field)
+                            .map_err(|e| anyhow!("{e}"))?;
+                    }
                 }
             }
         }
