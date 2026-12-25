@@ -2,7 +2,7 @@
 //! take it out again (`docs/tools/steam.md`).
 //!
 //! This is only the screen's half. It asks for a change ([`Request`]), the
-//! stage does the file work on a worker through [`crate::steam`], and the
+//! stage does the file work on a worker through `oag-game`'s `steam`, and the
 //! outcome comes back as a [`Report`] to show. The action is on cards only, for
 //! a title that plays, and only where a Steam install was found.
 
@@ -12,11 +12,60 @@ use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::Entry;
 
-use super::{Candidate, Launcher};
-use crate::steam::{Report, title_id};
+use super::{Candidate, Chooser, DIM, HEADING, MARGIN, TEXT, text};
+
+/// The id a title goes by in a shortcut and on the command line:
+/// [`oag_title::Title::slug`] and the platform in lowercase, so Pulse on PSP
+/// and on PS2 differ (`wipeout-pulse-psp`). `None` for a row that is not
+/// playable. Nothing in it depends on where the image is, so it survives an
+/// update and a moved disc.
+#[must_use]
+pub fn title_id(row: &Candidate) -> Option<String> {
+    let title = row.playable()?;
+    let slug = title.slug();
+    Some(match row.platform {
+        oag_disc::Platform::Unknown => slug,
+        platform => format!("{slug}-{}", platform.to_string().to_lowercase()),
+    })
+}
+
+/// What an Add or Remove came to, for a screen or a terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Report {
+    /// A new shortcut. Steam shows it after a restart.
+    Added,
+    /// The shortcut was already there and was brought up to date.
+    Updated,
+    /// The shortcut was already there and right.
+    AlreadyAdded,
+    /// The shortcut is gone.
+    Removed,
+    /// There was no shortcut to remove.
+    NotAdded,
+    /// Steam is running; nothing was written.
+    SteamRunning,
+    /// Nothing was written, and why.
+    Failed(String),
+}
+
+impl Report {
+    /// The string-table id of the line a screen shows for this.
+    #[must_use]
+    pub fn string_id(&self) -> &'static str {
+        match self {
+            Self::Added => "OAG_STEAM_ADDED",
+            Self::Updated => "OAG_STEAM_UPDATED",
+            Self::AlreadyAdded => "OAG_STEAM_ALREADY",
+            Self::Removed => "OAG_STEAM_REMOVED",
+            Self::NotAdded => "OAG_STEAM_NOT_ADDED",
+            Self::SteamRunning => "OAG_STEAM_RUNNING",
+            Self::Failed(_) => "OAG_STEAM_FAILED",
+        }
+    }
+}
 
 /// How many updates a result stays on screen.
-const SHOWN_FOR: u32 = 60 * 8;
+pub const SHOWN_FOR: u32 = 60 * 8;
 
 /// What the chooser says about Steam, from the string table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -81,7 +130,7 @@ pub(super) struct SteamUi {
     message: Option<(String, u32)>,
 }
 
-impl Launcher {
+impl Chooser {
     /// Offers the Steam action. `registered` holds the ids that already have a
     /// shortcut. Not called where there is no Steam, so no action shows.
     #[must_use]
@@ -155,7 +204,7 @@ impl Launcher {
     }
 
     /// Counts a shown result down. Called once per update.
-    pub(super) fn steam_tick(&mut self) {
+    pub fn steam_tick(&mut self) {
         let Some(ui) = &mut self.steam else { return };
         if let Some((_, left)) = &mut ui.message
             && *left != u32::MAX
@@ -168,7 +217,7 @@ impl Launcher {
     }
 
     /// The hint that offers the action, for the focused card.
-    pub(super) fn steam_hint(&self) -> Option<Vec<Entry>> {
+    pub fn steam_hint(&self) -> Option<Vec<Entry>> {
         let ui = self.steam.as_ref()?;
         let id = title_id(self.steam_row()?)?;
         let words = if ui.registered.contains(&id) {
@@ -180,7 +229,7 @@ impl Launcher {
     }
 
     /// Whether the card for `row` has a shortcut.
-    pub(super) fn in_steam(&self, row: &Candidate) -> bool {
+    pub fn in_steam(&self, row: &Candidate) -> bool {
         match (&self.steam, title_id(row)) {
             (Some(ui), Some(id)) => ui.registered.contains(&id),
             _ => false,
@@ -210,11 +259,11 @@ impl Launcher {
             rect: [rect[0] + 3.0, rect[1] + 3.0, width, 11.0],
             color: super::cards::DISC_BACK,
         });
-        out.push(super::text(
+        out.push(text(
             rect[0] + 6.0,
             rect[1] + 4.0,
             1.0,
-            super::TEXT,
+            TEXT,
             &ui.words.badge,
         ));
     }
@@ -223,14 +272,14 @@ impl Launcher {
     pub(super) fn draw_steam_message(&self, out: &mut Vec<Draw>) {
         let Some(ui) = &self.steam else { return };
         let (text, colour) = match &ui.message {
-            Some((text, _)) => (text.clone(), super::HEADING),
+            Some((text, _)) => (text.clone(), HEADING),
             None => match self.steam_hint() {
-                Some(entries) => (oag_ui::hints::line_text(&entries), super::DIM),
+                Some(entries) => (oag_ui::hints::line_text(&entries), DIM),
                 None => return,
             },
         };
         out.push(Draw::Text {
-            x: oag_display::space::SCREEN.0 - super::MARGIN,
+            x: oag_display::space::SCREEN.0 - MARGIN,
             y: 24.0,
             scale: 1.0,
             color: colour,
@@ -242,10 +291,23 @@ impl Launcher {
     }
 
     /// Whether a result is on screen in the hint's place.
-    pub(super) fn steam_message_shown(&self) -> bool {
+    pub fn steam_message_shown(&self) -> bool {
         self.steam.as_ref().is_some_and(|ui| ui.message.is_some())
     }
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_steam_string_is_in_the_table() {
+        let w = Words::from_table(&oag_ui::strings::project_table(None));
+        for text in [&w.add, &w.remove, &w.badge, &w.working] {
+            assert!(!text.starts_with("OAG_STEAM_"), "{text}");
+        }
+        for (id, text) in &w.report {
+            assert_ne!(id, text, "{id} has no text");
+        }
+    }
+}

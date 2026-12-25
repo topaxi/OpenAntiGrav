@@ -858,7 +858,7 @@ OAG_REPLAY_POSE_END = { text = "END OF THE POSE TRACK: IT HOLDS AT MOST AN HOUR"
 
 # The pinned ffmpeg download (`oag_game::app::session::ffmpeg`).
 
-# The title chooser's cards (`crates/game/src/launcher/cards.rs`).
+# The title chooser's cards (`crates/ui-screens/src/shell/launcher/cards.rs`).
 OAG_LAUNCHER_CHOOSE = { text = "CHOOSE A GAME", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OR X START", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OR SQUARE NEXT IMAGE", human = false }
@@ -916,7 +916,7 @@ OAG_ADD_ALREADY_PLACED = { text = "This file is already in its folder.", human =
 OAG_ADD_MIXED = { text = "These files are not all one kind. Add a game, DLC and mods one at a time.", human = true }
 OAG_ADD_MOD_UNREADABLE = { text = "This is not a mod OpenAntiGrav can read.", human = true }
 
-# The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
+# The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }
 OAG_VPK_COMPRESSED = { text = "the game inside is compressed.", human = false }
 OAG_VPK_INDEX_FIX = { text = "Press X to prepare it once. It takes {size} of disk space.", human = false }
@@ -942,7 +942,7 @@ OAG_VPK_FAILED_FIX = { text = "The log file says why. Press X to try again.", hu
 OAG_VPK_BOOT = { text = "it could not be started.", human = false }
 OAG_VPK_BOOT_FIX = { text = "The log file says why.", human = false }
 
-# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+# The title chooser's Steam action (`crates/ui-screens/src/shell/launcher/steam.rs`).
 OAG_STEAM_ADD = { text = "V OR TRIANGLE ADD TO STEAM", human = false }
 OAG_STEAM_REMOVE = { text = "V OR TRIANGLE REMOVE FROM STEAM", human = false }
 OAG_STEAM_BADGE = { text = "IN STEAM", human = false }

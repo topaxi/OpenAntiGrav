@@ -51,6 +51,12 @@ impl Session {
                 self.backdrop.as_mut(),
             )?;
         }
+        // The chooser too: in 3D only, once per eye.
+        if let Stage::Launcher(stage) = self.stack.top_mut()
+            && stage.eye.is_some()
+        {
+            stage.render(&self.gpu, encoder, self.framebuffer.output(), rect);
+        }
         // Over the front end and under the loading screen.
         if let Some(cover) = &mut self.cover {
             let (renderer, list) = cover.drawn(rect);

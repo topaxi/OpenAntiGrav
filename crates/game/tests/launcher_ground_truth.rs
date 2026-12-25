@@ -11,8 +11,9 @@
 
 use std::path::PathBuf;
 
-use oag_game::launcher::package::Refusal;
-use oag_game::launcher::{self, State};
+use oag_game::launcher;
+use oag_ui_screens::shell::launcher::State;
+use oag_ui_screens::shell::launcher::package::Refusal;
 
 /// **`exact`, not `image`.** Every test here is about the image *files* rather
 /// than their contents: one asserts the serial each named pressing carries, and
@@ -140,7 +141,8 @@ fn a_folder_of_several_images_surveys_into_several_rows() {
     let rows = launcher::survey(&paths);
     assert_eq!(rows.len(), paths.len());
     assert!(
-        rows.iter().any(oag_game::launcher::Candidate::is_playable),
+        rows.iter()
+            .any(oag_ui_screens::shell::launcher::Candidate::is_playable),
         "nothing here opens"
     );
     for row in &rows {

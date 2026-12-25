@@ -14,9 +14,15 @@ use oag_mobile::documents::Trouble;
 use oag_ui::frontend::Draw;
 use oag_ui::pointer::Pointer;
 
-use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
+use oag_ui_screens::shell::launcher::button::HEIGHT;
 
-mod button;
+use super::{Candidate, Launcher, State};
+use oag_display::space::SCREEN;
+use oag_ui_screens::shell::launcher::{
+    BACKDROP, DIM, FIRST_ROW, HEADING, HIGHLIGHT, MARGIN, ROW, SELECTED, TEXT, UNAVAILABLE_COLOUR,
+    text,
+};
+
 mod recognise;
 mod update;
 pub use recognise::Folders;
@@ -261,7 +267,7 @@ fn not_a_game(name: &str, words: &super::package::Words) -> Vec<String> {
 }
 
 fn refusal_lines(row: &Candidate, words: &super::package::Words) -> Vec<String> {
-    let lines = super::Launcher::new(Vec::new()).package_lines(row);
+    let lines = super::Chooser::new(Vec::new()).package_lines(row);
     if !lines.is_empty() {
         return lines;
     }
@@ -399,8 +405,6 @@ pub(super) struct Add {
     no_drop: bool,
     /// The files being added are picked documents: they cannot be moved, only copied.
     documents: bool,
-    /// On the chooser, the cursor of keys and pad is on its ADD button, not on a game.
-    on_button: bool,
 }
 
 impl Add {
@@ -421,7 +425,6 @@ impl Add {
             phone: false,
             no_drop: false,
             documents: false,
-            on_button: false,
         }
     }
 
@@ -447,8 +450,6 @@ pub fn drops_files(display: winit::raw_window_handle::RawDisplayHandle) -> bool 
         winit::raw_window_handle::RawDisplayHandle::Wayland(_)
     )
 }
-
-pub(super) const BUTTON_HEIGHT: f32 = 16.0;
 
 /// How much larger a phone draws this screen: its glyphs, at the size a desktop window shows them,
 /// are under two millimetres tall on a 6-inch panel.
@@ -515,7 +516,7 @@ impl Launcher {
 
     /// A file dropped on the window: judged and added, on the same terms as one picked.
     pub fn dropped(&mut self, path: &Path) {
-        self.hovering = false;
+        self.set_hovering(false);
         if matches!(self.add.step, Step::Idle | Step::Report { .. }) {
             if matches!(self.add.step, Step::Report { .. }) {
                 self.add.step = Step::Idle;
@@ -558,7 +559,7 @@ impl Launcher {
     /// The games the chooser lists as playable, for a DLC pack to say whether its game is there.
     #[must_use]
     pub fn installed_games(&self) -> Vec<String> {
-        self.rows
+        self.rows()
             .iter()
             .filter_map(|row| match &row.state {
                 State::Playable(title) => Some(title.name.to_string()),
@@ -567,15 +568,9 @@ impl Launcher {
             .collect()
     }
 
-    /// The refusals' words, for a worker that judges.
-    #[must_use]
-    pub fn words(&self) -> super::package::Words {
-        self.indexes.words.clone()
-    }
-
     /// Whether the player pressed ADD A GAME: the stage opens the system's file window.
     pub fn take_pick_request(&mut self) -> bool {
-        let wanted = std::mem::take(&mut self.add.want_pick);
+        let wanted = std::mem::take(&mut self.add.want_pick) | self.take_add_press();
         if wanted {
             self.add.step = Step::Picking;
             self.add.note = None;
@@ -621,7 +616,7 @@ impl Launcher {
         } else {
             "OAG_ADD_NO_DIALOG_DROP"
         };
-        let line = self.indexes.words.say(id);
+        let line = self.words().say(id);
         if first {
             self.add.step = Step::Idle;
             self.add.note = Some(line);
@@ -634,7 +629,7 @@ impl Launcher {
     /// A picked document cannot be used: reported as a copy that failed.
     pub fn set_pick_failed(&mut self, trouble: Trouble) {
         self.add.documents = false;
-        self.finish_add(Added::Failed(trouble_reason(trouble, &self.indexes.words)));
+        self.finish_add(Added::Failed(trouble_reason(trouble, self.words())));
     }
 
     /// Whether the player pressed OPEN GAMES FOLDER: the stage opens it.
@@ -652,8 +647,7 @@ impl Launcher {
             .to_string()
             .replace('\\', "/");
         self.add.note = Some(
-            self.indexes
-                .words
+            self.words()
                 .say("OAG_ADD_FOLDER_FAILED")
                 .replace("{folder}", &folder),
         );
@@ -674,11 +668,11 @@ impl Launcher {
                     .find(|r| r.is_playable())
                     .map(|r| r.source.clone());
                 self.take_rows(rows);
-                let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY")];
+                let lines = vec![self.words().say("OAG_ADD_ALREADY")];
                 self.report(lines, play);
             }
             Checked::Placed => {
-                let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY_PLACED")];
+                let lines = vec![self.words().say("OAG_ADD_ALREADY_PLACED")];
                 self.report(lines, None);
             }
             Checked::Ask {
@@ -809,16 +803,11 @@ impl Launcher {
     pub fn finish_add(&mut self, added: Added) -> Option<String> {
         match added {
             Added::Cancelled => {
-                let lines = vec![self.indexes.words.say("OAG_ADD_CANCELLED")];
+                let lines = vec![self.words().say("OAG_ADD_CANCELLED")];
                 self.report(lines, None);
             }
             Added::Failed(why) => {
-                let lines = vec![
-                    self.indexes
-                        .words
-                        .say("OAG_ADD_FAILED")
-                        .replace("{reason}", &why),
-                ];
+                let lines = vec![self.words().say("OAG_ADD_FAILED").replace("{reason}", &why)];
                 self.report(lines, None);
             }
             Added::Done {
@@ -852,8 +841,7 @@ impl Launcher {
                     (Kind::Dlc | Kind::Mod, false) => "OAG_ADD_DONE_EXTRA_LEFT",
                 };
                 let line = self
-                    .indexes
-                    .words
+                    .words()
                     .say(id)
                     .replace("{game}", &game)
                     .replace("{name}", &game)
@@ -861,7 +849,7 @@ impl Launcher {
                     .replace("{file}", &kept.join(", "));
                 let mut lines = vec![line];
                 if without_update {
-                    lines.push(self.indexes.words.say("OAG_ADD_NO_UPDATE"));
+                    lines.push(self.words().say("OAG_ADD_NO_UPDATE"));
                 }
                 self.report(lines, play);
             }
@@ -879,22 +867,11 @@ impl Launcher {
     fn take_rows(&mut self, rows: Vec<Candidate>) {
         let mut first = None;
         for row in rows {
-            let source = row.source.clone();
-            let at = match self.rows.iter().position(|r| r.source == source) {
-                Some(at) => {
-                    self.rows[at] = row;
-                    at
-                }
-                None => {
-                    self.rows.push(row);
-                    self.notice = None;
-                    self.rows.len() - 1
-                }
-            };
+            let at = self.upsert_row(row);
             first.get_or_insert(at);
         }
         if let Some(at) = first {
-            self.cursor = at;
+            self.set_cursor(at);
             self.follow_row(at, true);
             self.request_index_of_cursor();
         }
@@ -952,7 +929,7 @@ impl Launcher {
 
     /// The note under MOVE, broken to this screen's width.
     fn move_note(&self) -> Vec<String> {
-        super::package::wrap_at(&self.indexes.words.say("OAG_ADD_MOVE_NOTE"), self.columns())
+        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), self.columns())
     }
 
     /// Where the buttons are, one under another from `top`.
@@ -962,11 +939,11 @@ impl Launcher {
             .into_iter()
             .enumerate()
             .map(|(i, action)| {
-                let label = self.indexes.words.say(action.id());
+                let label = self.words().say(action.id());
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 // The note under MOVE pushes what follows it down.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
-                    super::ROW * s * self.move_note().len() as f32
+                    ROW * s * self.move_note().len() as f32
                 } else {
                     0.0
                 };
@@ -974,9 +951,9 @@ impl Launcher {
                     action,
                     [
                         MARGIN,
-                        top + i as f32 * (BUTTON_HEIGHT + 4.0) * s + note,
+                        top + i as f32 * (HEIGHT + 4.0) * s + note,
                         width,
-                        BUTTON_HEIGHT * s,
+                        HEIGHT * s,
                     ],
                 )
             })
@@ -984,15 +961,15 @@ impl Launcher {
     }
 
     fn lines(&self) -> (String, Vec<String>) {
-        let say = |id: &str| self.indexes.words.say(id);
+        let say = |id: &str| self.words().say(id);
         match &self.add.step {
             Step::Idle => {
                 let mut lines = vec![say("OAG_ADD_INTRO"), String::new(), say("OAG_ADD_KINDS")];
                 if !self.add.phone && !self.add.no_drop {
                     lines.push(say("OAG_ADD_DROP"));
                 }
-                for row in &self.rows {
-                    let why = refusal_lines(row, &self.indexes.words);
+                for row in self.rows() {
+                    let why = refusal_lines(row, self.words());
                     if !row.is_selectable() {
                         lines.push(String::new());
                         lines.extend(why);
@@ -1062,38 +1039,38 @@ impl Launcher {
     pub(super) fn draw_add(&self) -> Vec<Draw> {
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
-            color: super::BACKDROP,
+            color: BACKDROP,
         }];
         let s = self.scale();
-        out.push(text(MARGIN, 24.0, s, super::HEADING, "OPENANTIGRAV"));
+        out.push(text(MARGIN, 24.0, s, HEADING, "OPENANTIGRAV"));
         let (heading, lines) = self.lines();
         let heading = shorten(&heading, self.columns());
         out.push(text(
             MARGIN,
             40.0 + 4.0 * (s - 1.0),
             s,
-            super::UNAVAILABLE_COLOUR,
+            UNAVAILABLE_COLOUR,
             &heading,
         ));
-        let mut y = super::FIRST_ROW + 8.0 * (s - 1.0);
+        let mut y = FIRST_ROW + 8.0 * (s - 1.0);
         for line in &lines {
             for row in super::package::wrap_at(line, self.columns()) {
-                out.push(text(MARGIN, y, s, super::TEXT, &row));
-                y += super::ROW * s;
+                out.push(text(MARGIN, y, s, TEXT, &row));
+                y += ROW * s;
             }
             if line.is_empty() {
-                y += super::ROW * s;
+                y += ROW * s;
             }
         }
         if let Step::Working { percent, .. } = &self.add.step {
             let width = SCREEN.0 - MARGIN * 2.0;
             out.push(Draw::Fill {
                 rect: [MARGIN, y + 4.0, width, 8.0],
-                color: super::DIM,
+                color: DIM,
             });
             out.push(Draw::Fill {
                 rect: [MARGIN, y + 4.0, width * f32::from(*percent) / 100.0, 8.0],
-                color: super::HIGHLIGHT,
+                color: HIGHLIGHT,
             });
             y += 18.0;
         }
@@ -1102,7 +1079,7 @@ impl Launcher {
             out.push(Draw::Fill {
                 rect: [x, by, w, h],
                 color: if focused {
-                    super::HIGHLIGHT
+                    HIGHLIGHT
                 } else {
                     [0.10, 0.13, 0.20, 1.0]
                 },
@@ -1111,9 +1088,9 @@ impl Launcher {
                 for (row, line) in self.move_note().iter().enumerate() {
                     out.push(text(
                         MARGIN,
-                        by + BUTTON_HEIGHT * s + 3.0 + super::ROW * s * row as f32,
+                        by + HEIGHT * s + 3.0 + ROW * s * row as f32,
                         s,
-                        super::DIM,
+                        DIM,
                         line,
                     ));
                 }
@@ -1122,8 +1099,8 @@ impl Launcher {
                 x + 8.0 * s,
                 by + 4.0 * s,
                 s,
-                if focused { SELECTED } else { super::TEXT },
-                &self.indexes.words.say(action.id()),
+                if focused { SELECTED } else { TEXT },
+                &self.words().say(action.id()),
             ));
         }
         out
@@ -1195,9 +1172,9 @@ impl Launcher {
     pub(super) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
         let (_, lines) = self.lines();
         let s = self.scale();
-        let mut y = super::FIRST_ROW + 8.0 * (s - 1.0);
+        let mut y = FIRST_ROW + 8.0 * (s - 1.0);
         for line in &lines {
-            y += super::ROW * s * super::package::wrap_at(line, self.columns()).len().max(1) as f32;
+            y += ROW * s * super::package::wrap_at(line, self.columns()).len().max(1) as f32;
         }
         if matches!(self.add.step, Step::Working { .. }) {
             y += 18.0;

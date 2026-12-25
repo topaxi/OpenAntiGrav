@@ -101,7 +101,7 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     {
         return;
     }
-    let words = oag_game::launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let empty = oag_testdata::scratch::dir("launcher-add-omega-games");
     assert!(matches!(
         oag_game::launcher::verdict(&[base.clone(), patch.clone()], empty.path(), &[], &words),
@@ -184,7 +184,7 @@ fn a_real_pulse_dlc_zip_lands_in_the_dlc_folder_and_the_engines_scan_lists_it() 
     };
     let pack = root.join("dropped/downloaded.bin");
     oag_testdata::scratch::share(&real.canonicalize().unwrap(), &pack);
-    let words = oag_game::launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     assert!(
         matches!(
             oag_game::launcher::verdict(std::slice::from_ref(&pack), Path::new("games"), &[], &words),
@@ -278,7 +278,7 @@ fn a_2048_game_is_a_game_and_its_dlc_and_patch_are_kept_beside_it_without_a_row_
     let Some([base, patch, dlc1, dlc2]) = vita_set(&sets) else {
         return;
     };
-    let words = oag_game::launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let games = root.join("games");
     std::fs::create_dir_all(&games).unwrap();
     let judge = |files: &[PathBuf], installed: &[String]| {

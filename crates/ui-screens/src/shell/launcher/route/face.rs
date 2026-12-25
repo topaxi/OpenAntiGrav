@@ -15,8 +15,6 @@ const SIZES: [u32; 3] = [48, 104, 200];
 const ABOVE: f32 = 0.1;
 const BELOW: f32 = 0.3;
 const PAD: f32 = 2.0;
-/// The pixels of a grid unit [`SIZES`] is chosen for.
-const PIXELS: f32 = 4.0;
 
 struct Glyph {
     advance: f32,
@@ -88,11 +86,11 @@ fn cell(face: &Face, glyph: &Glyph, size: u32) -> (u32, u32) {
 
 /// The sheet entries: every letter at every size.
 #[must_use]
-pub fn artwork() -> Vec<DecodedImage> {
+pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
     fields();
     let face = face();
     let mut out = Vec::new();
-    for size in SIZES {
+    for size in SIZES.map(|size| super::sized(size, pixels)) {
         let scale = size as f32 / face.cap;
         for (&letter, glyph) in &face.glyphs {
             let (width, height) = cell(face, glyph, size);
@@ -227,10 +225,11 @@ pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned
 fn still(ink: &mut Ink, slot: Slot, color: Rgba) {
     let face = face();
     let glyph = &face.glyphs[&slot.letter];
-    let size = SIZES
+    let sizes = SIZES.map(|s| super::sized(s, ink.pixels));
+    let size = sizes
         .into_iter()
-        .find(|&s| s as f32 >= slot.high * PIXELS)
-        .unwrap_or(SIZES[SIZES.len() - 1]);
+        .find(|&s| s as f32 >= slot.high * ink.pixels)
+        .unwrap_or(sizes[sizes.len() - 1]);
     let Some(placed) = ink.sheet.get(&key(slot.letter, size)) else {
         return;
     };

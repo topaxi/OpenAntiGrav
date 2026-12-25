@@ -549,7 +549,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
   Scripted touch steps in `--drive` are canvas coordinates. The title chooser
-  belongs to no title and follows the player's mode. A `--race` load screen is
+  belongs to no title, follows the player's mode and has [depths of its own](#the-launcher). A `--race` load screen is
   not packed, since no title is known yet.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
   each with the HUD at the same place, and the anaglyph as the shot, whatever
@@ -713,6 +713,37 @@ picture does not jump going into the menus, and their logo and text stay on the
 screen. Such a screen is drawn once per eye and only the left one takes a movie
 frame. The intro, a boot movie and every title without a depth row draw one
 picture. Held by `drive_ground_truth::stereo_menus`.
+
+## The launcher
+
+The title chooser runs before any title is known, so its depth is its own, chosen, not measured
+(`oag_ui_screens::shell::launcher::depth`). Each of its draws stands on the screen plane or in
+front of it, from 0 to 1; at 1 the two eyes' pictures are 1 % of the visible width apart,
+crossed, scaled by `Strength::depth_share` (`3D DEPTH` and the screen width). On a 3840 pixel
+wide 55 inch TV that is 38 pixels, about 30 cm in front at 2 m; at 1280x800 it is 13 pixels.
+
+| Look | What stands in front | Depth | How it moves |
+| --- | --- | --- | --- |
+| Cards | the focused stop's building, picture and label, its station dot, the signal | 1 | with the look's own focus travel (0.34 s) |
+| Classic cards | the focused card with frame, badges and caption | 1 | 0.2 s ease |
+| List | the focused row's bar and text | 0.5 | 0.2 s ease |
+
+- Heading, footer, buttons, notes and why a disc will not open stay on the screen, as does the
+  route line. The signal and the station dot overlap the foot of the building they belong to, so
+  they stand with it: a flat disc over a card in front would contradict it.
+- Nothing stands in front while the add button has the cursor, a `.vpk` is being indexed, a file
+  is dragged over the window, or the add screen or the not-found text is up. A picked card's
+  picture loses its depth as it grows, or the screen's edges would cut it.
+- No look lets the focused card reach a screen edge (12 units of margin against 2.4 of offset on
+  the 480 grid), and a nearer card is never covered by a farther one, so draw order is as in mono.
+- Pointer and touch go by the mono places. With 3D off nothing differs; at `3D DEPTH` 0 the two
+  eyes are one picture.
+- The depth is data: `Chooser::draw_layered` returns the mono list and the ranges that stand in
+  front, and `depth::shift` moves them to one eye. The desktop draws the chooser once per eye
+  (`Session::draw_ui`).
+
+Held by `shell::launcher::depth::tests` and
+`drive_ground_truth::stereo::the_title_chooser_has_its_focused_card_in_front`.
 
 ## A page change
 

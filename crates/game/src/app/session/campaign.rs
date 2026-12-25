@@ -853,7 +853,7 @@ impl Session {
                     .find(|candidate| {
                         matches!(
                             &candidate.state,
-                            crate::launcher::State::Playable(title) if title.slug() == *slug
+                            oag_ui_screens::shell::launcher::State::Playable(title) if title.slug() == *slug
                         )
                     })
                     .ok_or_else(|| {

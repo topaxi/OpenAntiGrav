@@ -613,7 +613,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // first one's frame through the ordinary race capture. See `docs/ui/attract-demo.md`.
     if cli.demo.mode().is_some() && (cli.diagnostics.dry_run || cli.screenshot.is_some()) {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_indexed(&source)?;
+        launcher::vpk::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         let mut options = pending.race_options(&source, Vec::new());
         let catalogue = crate::title_lists::catalogue(&source)?;
@@ -691,7 +691,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             warn!("--loading-screen has no effect with --race; run it without --race.");
         }
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_indexed(&source)?;
+        launcher::vpk::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         // Joined before the load: the race to load is the server's.
         #[cfg(not(target_arch = "wasm32"))]
@@ -763,7 +763,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // window earns the machinery below that defers one.
     if cli.diagnostics.dry_run || cli.screenshot.is_some() {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_indexed(&source)?;
+        launcher::vpk::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         // A `--demo` capture's race is the demo's, so the title's demo screen is read for it; the
         // windowed session's own options never are (a demo's `Session::demo_options` says so).
@@ -797,7 +797,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // A `--drive` run has no chooser to walk unless it asked for one.
     let scripted = cli.dev.drive()?.is_some() && !cli.boot.launcher;
     if scripted && let Some(source) = &chosen {
-        launcher::package::ensure_indexed(source)?;
+        launcher::vpk::ensure_indexed(source)?;
     }
     let launcher = match &chosen {
         // A stated source that would not boot (an encrypted image, a
@@ -828,8 +828,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                     row.name
                 );
                 // The whole reason, here rather than on screen: a terminal has
-                // no right edge to run off. See `launcher::advice`.
-                if let Some(advice) = launcher::advice(row) {
+                // no right edge to run off. See `oag_ui_screens::shell::launcher::advice`.
+                if let Some(advice) = oag_ui_screens::shell::launcher::advice(row) {
                     println!("    {advice}");
                 }
             }
@@ -840,7 +840,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             // It is the not-found screen below instead (a double-click never shows the
             // terminal message from `resolve`), and the same message still goes to the
             // log.
-            if launcher::shows_chooser(&rows, cli.boot.launcher) {
+            if oag_ui_screens::shell::launcher::shows_chooser(&rows, cli.boot.launcher) {
                 let chooser = launcher::Launcher::new(rows);
                 // Nothing here can be played: the first screen, with the refusals above its buttons.
                 if cfg!(not(target_os = "ios")) && !chooser.has_selectable() {
@@ -898,7 +898,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             return chooser;
         }
         let chooser = chooser.with_cards(
-            launcher::cards::Words::from_table(&table),
+            oag_ui_screens::shell::launcher::cards::Words::from_table(&table),
             settings.launcher.pictures.clone(),
         );
         let chooser = chooser
@@ -1152,7 +1152,10 @@ fn with_steam_action(
                     .into_iter()
                     .filter(|id| steam::registered(&steam_lib, id))
                     .collect();
-                return chooser.with_steam(launcher::steam::Words::from_table(table), registered);
+                return chooser.with_steam(
+                    oag_ui_screens::shell::launcher::steam::Words::from_table(table),
+                    registered,
+                );
             }
             Err(why @ steam::Unavailable::NoSteam) => log::debug!("steam: {why}"),
             // An install that cannot say which account: the action is offered and
@@ -1160,7 +1163,7 @@ fn with_steam_action(
             Err(why) => {
                 log::debug!("steam: {why}");
                 return chooser.with_steam(
-                    launcher::steam::Words::from_table(table),
+                    oag_ui_screens::shell::launcher::steam::Words::from_table(table),
                     std::collections::BTreeSet::new(),
                 );
             }
