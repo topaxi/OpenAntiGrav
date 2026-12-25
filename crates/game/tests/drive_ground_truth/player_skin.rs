@@ -447,14 +447,14 @@ fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_usa_disc() {
     drive_an_opening_on_a_saved_look("data/images/pure-psp-usa.chd", "skin-open-usa");
 }
 
-/// Ship Select on FEISAR with a saved pick and the Pure texture pack on or off: the size of the
-/// stills' sheet, and the pixels of the picture area that are the skin's magenta.
+/// Ship Select on FEISAR with a saved pick and the Pure texture pack on or off: how many of the
+/// craft's drawings the loader took from the pack, and the pixels of the skin's magenta.
 fn feisar_with_a_pack(
     image: &std::path::Path,
     tag: &str,
     pack: bool,
     skin: bool,
-) -> (String, usize) {
+) -> (usize, usize) {
     let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}-{pack}-{skin}"));
     let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
     std::fs::create_dir_all(&folder).expect("the skin folder");
@@ -488,17 +488,15 @@ fn feisar_with_a_pack(
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     let log = String::from_utf8_lossy(&run.output.stderr);
-    let sheet = log
+    let drawings = log
         .lines()
-        .rev()
-        .find(|line| line.contains(r"slideshow Data\Ships\Feisar:"))
-        .and_then(|line| line.split(" on a ").nth(1))
-        .expect("the stills' sheet line")
-        .to_string();
+        .filter(|line| line.contains(r"slideshow image Data\Ships\Feisar\"))
+        .filter(|line| line.contains("from the texture pack"))
+        .count();
     let magenta = pixels_of(&run.profile, "shot.png", |p| {
         p[0] > 180 && p[2] > 120 && p[1] < 80
     });
-    (sheet, magenta)
+    (drawings, magenta)
 }
 
 #[test]
