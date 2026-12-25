@@ -1161,16 +1161,22 @@ pub fn wrap_pens(atlas: &Atlas, text: &str, scale: f32, max_width: f32, pens: Pe
     for part in text.split(LINE_BREAK) {
         let mut line = String::new();
         for word in part.split_whitespace() {
-            let candidate = if line.is_empty() {
-                word.to_string()
-            } else {
-                format!("{line} {word}")
-            };
-            if !line.is_empty() && run_width(atlas, &candidate, scale, pens) > max_width {
-                out.push(std::mem::take(&mut line));
-                line = word.to_string();
-            } else {
-                line = candidate;
+            for (index, piece) in path_pieces(atlas, word, scale, max_width, pens)
+                .into_iter()
+                .enumerate()
+            {
+                let space = if index == 0 { " " } else { "" };
+                let candidate = if line.is_empty() {
+                    piece.clone()
+                } else {
+                    format!("{line}{space}{piece}")
+                };
+                if !line.is_empty() && run_width(atlas, &candidate, scale, pens) > max_width {
+                    out.push(std::mem::take(&mut line));
+                    line = piece;
+                } else {
+                    line = candidate;
+                }
             }
         }
         if !line.is_empty() {
@@ -1178,6 +1184,33 @@ pub fn wrap_pens(atlas: &Atlas, text: &str, scale: f32, max_width: f32, pens: Pe
         }
     }
     out
+}
+
+/// `word` in the pieces a line may break between: whole, unless it is a path wider than
+/// `max_width`, which breaks after its separators and, for a name that still does not fit, between
+/// its characters.
+fn path_pieces(atlas: &Atlas, word: &str, scale: f32, max_width: f32, pens: Pens) -> Vec<String> {
+    let fits = |text: &str| run_width(atlas, text, scale, pens) <= max_width;
+    if fits(word) || !word.contains(['/', '\\']) {
+        return vec![word.to_string()];
+    }
+    let mut pieces = Vec::new();
+    for segment in word.split_inclusive(['/', '\\']) {
+        if fits(segment) {
+            pieces.push(segment.to_string());
+            continue;
+        }
+        let mut piece = String::new();
+        for c in segment.chars() {
+            piece.push(c);
+            if piece.chars().count() > 1 && !fits(&piece) {
+                piece.pop();
+                pieces.push(std::mem::replace(&mut piece, c.to_string()));
+            }
+        }
+        pieces.push(piece);
+    }
+    pieces
 }
 
 /// Writes the opaque patch solid fills sample, and returns its cell.

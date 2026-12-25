@@ -93,6 +93,19 @@ Rows sit at 32, 60, 88, 116, 144, 172, 200; the seven `helptext` widgets at 50,
 the selected row's is drawn, which is why two columns authored at the same `x`
 never collide.
 
+### Where the help line goes on a settings page
+
+Read off `Data.wad`'s front-end XML (Pulse PSP EU, 2026-12-25, confidence 95):
+the `helptext` widgets exist only in `MainMenu_Definition.xml`. The settings
+screens (`Single Player` in `RaceBox_Definition.xml`, `Settings` in
+`Additional_Definition.xml`) author none, and their rows are 23 apart, closer
+than the 18-unit help offset leaves room for. So a settings page of this build
+draws its help line, and the MUSIC page its disc path, under the last row (the
+note's place), wrapped between the label column and the same margin on the
+right; a path too wide for the line breaks after its separators. A row note
+(warning) takes the place instead. Chosen, since the original has no such line
+there. `Main Menu` and the other bare-column pages keep the measured offset.
+
 ## Colours
 
 **Confidence 90.**
