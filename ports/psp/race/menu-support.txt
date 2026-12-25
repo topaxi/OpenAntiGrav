@@ -7,7 +7,6 @@ serves action:quit_race
 serves action:restart_race
 serves page:race
 serves setting:ai.difficulty
-serves setting:ai.driver
 serves setting:power.mode
 serves setting:race.class
 serves setting:race.kill_target
@@ -57,6 +56,7 @@ lacks page:pilots no pilot editor
 lacks page:records the race is a Single Race, and no times are kept
 lacks page:replays no replays are recorded
 lacks page:touch_controls the buttons are fixed
+lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
 lacks setting:ai.prototypes the console races without prototypes
 lacks setting:audio.master_volume no audio settings yet
 lacks setting:audio.music_order no audio settings yet

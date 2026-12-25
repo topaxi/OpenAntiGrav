@@ -188,16 +188,9 @@ impl Front {
                     setting,
                     value: Value::Text(value),
                 } => match setting.as_str() {
-                    "race.mode" => {
-                        self.pick.mode = value;
-                        supply_drivers(&mut self.menu, &self.offer, &self.pick);
-                    }
-                    "race.class" => {
-                        self.pick.class = value;
-                        supply_drivers(&mut self.menu, &self.offer, &self.pick);
-                    }
+                    "race.mode" => self.pick.mode = value,
+                    "race.class" => self.pick.class = value,
                     "race.kill_target" => self.pick.kills = value,
-                    "ai.driver" => self.pick.driver = value,
                     "ai.difficulty" => self.pick.difficulty = value,
                     "race.team" => self.pick.team = value,
                     "race.weapons" => self.pick.weapons = value,
@@ -228,7 +221,6 @@ impl Front {
         race.track.clone_from(&pick.circuit);
         race.kill_target.clone_from(&pick.kills);
         race.weapons.clone_from(&pick.weapons);
-        self.settings.ai.driver.clone_from(&pick.driver);
         self.settings.ai.difficulty.clone_from(&pick.difficulty);
         let power = self.settings.power();
         self.settings.set_power(power);
@@ -483,17 +475,11 @@ fn picked(offer: &Offer, settings: &Settings) -> Pick {
         team: kept(&offer.teams, &race.team, first.team.clone()),
         class: kept(&offer.classes, &race.class, first.class.clone()),
         weapons: kept(&offer.weapons, weapons, first.weapons.clone()),
-        driver: settings.ai.driver.clone(),
+        // Our driver learns a speed plan first, minutes of work here, so a settings file
+        // that names it still races the original's and keeps its own word.
+        driver: String::new(),
         difficulty: settings.ai.difficulty.clone(),
     }
-}
-
-/// The AI DRIVER row's values, which follow the mode and the class.
-fn supply_drivers(menu: &mut Menu, offer: &Offer, pick: &Pick) {
-    menu.supply(
-        ValueSource::AiDrivers,
-        &oag_raceplay::ai_driver::driver_choices(offer.title(), pick.mode(), &pick.class),
-    );
 }
 
 /// The rows' values and picks.
@@ -513,7 +499,6 @@ fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &StringTable) {
     menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
     menu.supply(ValueSource::Teams, &rows(&offer.teams));
     menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-    supply_drivers(menu, offer, pick);
     for (setting, value) in [
         ("race.mode", &pick.mode),
         ("race.kill_target", &pick.kills),
@@ -521,7 +506,6 @@ fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &StringTable) {
         ("race.weapons", &pick.weapons),
         ("race.team", &pick.team),
         ("race.track", &pick.circuit),
-        ("ai.driver", &pick.driver),
         ("ai.difficulty", &pick.difficulty),
     ] {
         menu.seed(setting, &Value::Text(value.clone()));

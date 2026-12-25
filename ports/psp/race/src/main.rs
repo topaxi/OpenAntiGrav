@@ -347,18 +347,10 @@ impl Session {
     ) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = match loaded {
+        let field = match loaded {
             Some(field) => field,
             None => Field::load(source, choice)?,
         };
-        // Nothing reads speed plans while the original's driver flies a circuit without
-        // forks. The autopilot flag would still have the first tick learn them, which
-        // takes minutes here, so the race is told it has its (empty) plans.
-        if !field.race.core.speed_plans_built() {
-            return Err("this circuit needs speed plans: not on the console yet".to_owned());
-        }
-        let none = field.bake_plans()?;
-        field.take_plans(&none)?;
         let params = view::params_of(stats.external_camera_close);
         let slot = field.race.core.player_slot();
         let ship = &field.race.core.sim.world.ships[slot].physics;

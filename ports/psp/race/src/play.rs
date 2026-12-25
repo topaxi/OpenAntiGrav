@@ -177,14 +177,6 @@ impl Picture {
     fn from_disc(report: &mut Report, source: &str, choice: &Choice) -> Result<Self, String> {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
-        // Learning them takes many minutes on this machine, and the race would halt without.
-        if !loaded.race.core.speed_plans_built() {
-            return Err(if choice.ai_ours {
-                "OUR DRIVER CANNOT RACE ON THE PSP YET".into()
-            } else {
-                "THIS CIRCUIT CANNOT BE RACED YET".into()
-            });
-        }
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
         let teams = loaded.teams.clone();
         // A run without weapons races a field that was not loaded with them.

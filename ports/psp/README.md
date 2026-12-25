@@ -130,9 +130,10 @@ and the next block says what that write took.
 The screen shows no loader or timing lines unless `quick.txt` starts with a tick count, which
 marks a measuring run; the same lines are always in the result files.
 
-Not served: our own AI driver, and the forked circuits (05, 07 and 14) in a race with
-opponents. Both need speed plans, which the PSP takes far too long to work out, so the menu
-returns with a line saying so. Time Trial, Speed Lap and Zone read no plan and race them.
+Not served: our own AI driver. It needs speed plans, which the PSP takes far too long to work
+out, so the menu has no AI DRIVER row and the original's driver flies every race. That one reads
+no plan, on the forked circuits (05, 07 and 14) either. A `settings.toml` that names our driver
+keeps saying so and races the original's.
 
 Where the folder also holds the converted race, a menu left alone for 15 s runs the recorded
 races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for

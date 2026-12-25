@@ -314,7 +314,9 @@ impl RaceSim {
         let finished = ship.standing.finished();
         let grounded = ship.physics.grounded;
         let (own, fraction) = self.original_own(slot, progress)?;
-        let sample_index = self.sample_index_of(self.world.ships[slot].driver.index as usize);
+        // On the craft's own line: a route's samples author their own lane band and floor.
+        let sample_index =
+            self.sample_index_for(slot, self.world.ships[slot].driver.index as usize);
         let point_ai = sample_index
             .map(|i| self.spline.point_ai(i))
             .unwrap_or_default();

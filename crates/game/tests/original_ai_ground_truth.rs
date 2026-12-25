@@ -284,37 +284,78 @@ fn loaded_on(track: &str) -> Option<oag_raceplay::Loaded> {
     )
 }
 
-/// An opponent field flown by the original driver reads no speed plan, so a
-/// circuit without a fork does not learn one (HD's default start spent 3.0 to
-/// 3.7 s on it).
+/// A field flown by the original driver reads no speed plan, so its race learns none: on
+/// `05_Track`, which forks, and on `16_Track`, which does not. Nor does the player's
+/// autopilot, which the original's flies as well.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn the_original_field_on_a_circuit_without_a_fork_learns_no_speed_plan() {
-    let Some(loaded) = loaded_on("16_Track") else {
-        return;
-    };
-    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
-    assert!(race.core.sim.use_original_ai(None, 1));
-    for _ in 0..60 {
-        race.tick(&PlayerInputs::none());
+fn the_original_field_learns_no_speed_plan_on_a_fork_either() {
+    for (track, routes, autopilot) in [
+        ("05_Track", 1, false),
+        ("05_Track", 1, true),
+        ("16_Track", 0, true),
+    ] {
+        let Some(loaded) = loaded_on(track) else {
+            return;
+        };
+        let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+        assert_eq!(race.core.sim.route_count(), routes, "{track}");
+        assert!(race.core.sim.use_original_ai(None, 1));
+        race.core.sim.set_autopilot(autopilot);
+        assert!(race.core.speed_plans_built(), "{track}: none left to learn");
+        race.core.begin_speed_plans();
+        assert_eq!(race.core.speed_plan_job_fits(), None, "{track}: no job");
+        for _ in 0..60 {
+            race.tick(&PlayerInputs::none());
+        }
+        assert!(race.core.speed_plan().is_none(), "{track}");
+        assert!(race.core.plan_of(1).is_none(), "{track}");
+        assert!(race.core.plan_steps().routes.is_empty(), "{track}");
     }
-    assert!(race.core.speed_plan().is_none());
-    assert!(race.core.plan_of(1).is_none());
+}
+
+/// The original's coin asks nothing about a road, so its field is sent down `07_Track`'s
+/// lower one, whose speed plan never verifies. Our driver's field is not.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_originals_coin_sends_craft_down_outpost_7s_lower_road() {
+    for original in [true, false] {
+        let Some(loaded) = loaded_on("07_Track") else {
+            return;
+        };
+        let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+        if original {
+            assert!(race.core.sim.use_original_ai(None, 1));
+        }
+        let mut took = [false; 8];
+        // One lap: the fork is near its end.
+        for _ in 0..3_000 {
+            race.tick(&PlayerInputs::none());
+            for (slot, ship) in race.core.sim.world.ships.iter().enumerate().take(8).skip(1) {
+                let branching = ship.driver.branching;
+                took[slot] |= branching.route != 0 || branching.pending != 0;
+            }
+        }
+        let took = took.iter().filter(|&&took| took).count();
+        if original {
+            assert!((1..7).contains(&took), "{took} of 7 drew the lower road");
+        } else {
+            assert_eq!(took, 0, "our driver was offered a road it has no plan for");
+        }
+    }
 }
 
 /// The plans are learned from the grid, however late the first reader asks:
 /// at once through `speed_plan()`, or at the head of the first tick. Whatever
-/// flies (our driver by default, the autopilot, the original on a circuit
-/// with a fork - the route plans gate which routes the coin offers for the
-/// original field too), both orders give the same ring, hull and route plans,
-/// and the plans exist where something reads them.
+/// flies (our driver by default, or on the player's craft in the original's
+/// field), both orders give the same ring, hull and route plans.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_plans_are_the_same_whether_asked_for_before_the_first_tick_or_at_it() {
     for (track, original, autopilot) in [
         ("16_Track", false, false),
         ("16_Track", true, true),
-        ("05_Track", true, false),
+        ("05_Track", true, true),
     ] {
         let (Some(first), Some(second)) = (loaded_on(track), loaded_on(track)) else {
             return;
@@ -326,6 +367,11 @@ fn the_plans_are_the_same_whether_asked_for_before_the_first_tick_or_at_it() {
                 assert!(race.core.sim.use_original_ai(None, 1));
             }
             race.core.sim.set_autopilot(autopilot);
+            if autopilot {
+                race.core
+                    .sim
+                    .set_autopilot_tuning(oag_ai::Tuning::default());
+            }
         }
         assert!(
             asked.core.speed_plan().is_some(),

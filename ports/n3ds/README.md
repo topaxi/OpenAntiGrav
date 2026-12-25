@@ -49,8 +49,8 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
 
-A race with our own driver, or on a forked circuit, needs speed plans. The converter writes the
-ones a forked circuit needs under the original's driver. Any other is learned on the console
+A race with our own driver needs speed plans; one the original's driver flies needs none, on a
+forked circuit either, and the converter writes none for it. They are learned on the console
 behind `LEARNING THE TRACK` and kept in `sdmc:/oag-n3ds/learned/`, one file per circuit, class,
 team, mode and, in a Single Race, weapons choice (every difficulty takes the same one,
 `docs/gameplay/ai.md`; the field's size and a mode's laws change what is learned). A file that

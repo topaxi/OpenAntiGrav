@@ -23,7 +23,6 @@ fn the_psp_would_show_these_rows() {
             "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
-            "race: AI DRIVER",
             "race: AI DIFFICULTY",
             "race: KILLS",
             "race: TEAM",
