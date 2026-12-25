@@ -543,6 +543,11 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   most 2561x8080; where that would still pass 8192 the pictures are the disc's and the report
   says so. Pulse's front sheet (4096x2372) keeps the pack's full size.
 
+  A sheet larger than the device's own textures (`max_texture_dimension_2d`; a Vulkan device
+  may hold as little as 4096) is uploaded reduced by a whole factor, with one warning, and drawn
+  where it was (`oag_game`, `render::resources::upload_sheet`). HD's and Omega's own sheets
+  reach 8184 and 8175 tall with no pack on.
+
   | reTokyo's Pure pictures with a PNG | Drawn here | Asks the pack |
   | --- | --- | --- |
   | title screen: logo, elements, the menus' backdrop (`intro/`) | yes | yes |
