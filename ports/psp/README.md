@@ -113,10 +113,20 @@ A failed allocation appends `oom.txt` with the size wanted and the memory left. 
 the ISO lets the first race's pictures go before it loads, since a console has no room for
 both, so after it SELECT races the ISO again and not the first race.
 
-With a Wipeout Pulse ISO in `ms0:/ISO` and no `quick.txt`, the program opens on the disc's
-own menu, drawn from the desktop's menu list (`race/src/front.rs`). The race page picks the
-mode, class, weapons, difficulty, kills, team, track and POWER MODE; START loads that race
-from the ISO, and QUIT RACE in the pause list brings the menu back (`race/src/play.rs`).
+With a Wipeout Pulse ISO in `ms0:/ISO` and no `quick.txt` (or `front` in it), the program
+opens on the disc's own menu, drawn from the desktop's menu list (`race/src/front.rs`). The
+race page picks the mode, class, weapons, difficulty, kills, team, track and POWER MODE; START
+loads that race from the ISO (`race/src/play.rs`). START in a race opens the disc's pause
+screen (CONTINUE, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
+disc's results table and end menu (`race/src/results.rs`). There is no rewards screen, because
+no profile is kept. `weapon-mods.txt` beside the program carries the desktop's weapon values
+(`convert tuning <image> <file>`, `ports/n3ds/packer`).
+
+The screen shows no loader or timing lines unless `quick.txt` starts with a tick count, which
+marks a measuring run; the same lines are always in the result files.
+
+Not served: our own AI driver, and the forked circuits. Both need speed plans, which the PSP
+takes far too long to work out, so the menu returns with a line saying so.
 
 Where the folder also holds the converted race, a menu left alone for 15 s runs the recorded
 races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for
