@@ -14,7 +14,7 @@ use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
 use oag_console_pack::craft;
 use oag_mesh::mesh::{self, DrawCall, Model, Texels};
-use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
+use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::vex;
 
 /// The viewer's own camera and view test, for the counts.
@@ -280,7 +280,7 @@ fn main() -> Result<()> {
         let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes)?;
         let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
         let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
-        let swaps = SwapConflicts::find(&pvs, &sections, &model);
+        let swaps = SwapConflicts::find(&pvs, sections.single_section_positions(&model));
         println!(
             "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
             pvs.len(),
