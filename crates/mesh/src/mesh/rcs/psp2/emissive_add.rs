@@ -242,7 +242,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             });
         }
     }
-    // Its own two samplers on one coordinate pair, `D^2 * E^2 * D.a`: the programs of
+    // Its own two samplers on one coordinate pair, `E^2 * D.a` added after the light: the programs of
     // `jd_landinglights` with the second sampler left still
     // (`docs/rendering/shader-census.md`, "One program under two file names").
     if !ps4 && stem.eq_ignore_ascii_case("fc07_diffuse_glow_asemissive") {

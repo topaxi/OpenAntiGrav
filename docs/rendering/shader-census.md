@@ -106,14 +106,14 @@ rows below except where stated.
 | 2048 | `windowsdiffusespecular_emissivenormal_mirror_brown_temp` | `fc10_lambert_2uv_emissive`, its `REFECT_TEXTURE` as the mask |
 | 2048 | `basic_uv_scroll`, `cf_uvanim_emssive` on `fc06_lambert_emissive`'s key | that add; the vertex scroll is not drawn |
 | 2048 | `aimi_text` | `fc01_emissive_alpha_emistint`, tint `EmissiveMult`; the vertex scroll is not drawn |
-| 2048 | `fc07_diffuse_glow_asemissive` | `D^2 * E^2 * D.a` |
+| 2048 | `fc07_diffuse_glow_asemissive` | `E^2 * D.a` added after the light (`#14` instruction 16) |
 | 2048 | `chevron_pulse`, `fc07_snowblendvertcolour`, `cf_treetrunk`, the two hull-colour files | their twins' |
 | Omega | `fc06_lambert_emmissive_alpha` | its `Tint` glow |
 | Omega | two `crowd_diffuse_normal*_normalizets` files | the crowd twins |
 | HD | `outersurround01` | `lambert_spec_mult`'s tint, under `Colour` |
 | HD | `jd_landinglights` | the laser-rail cap's scroll |
 | HD | `glass_texture` | `glass_texture_customr`'s pane |
-| HD | `dc_hologramsigns`, `dc_hologramstars` | a vertex scroll on `u` at parameter `0x5beb1759` (blocks #1 to #7, read with `ps3-microcode.py vp-file`) |
+| HD | `dc_hologramsigns`, `dc_hologramstars` | a vertex scroll at parameter `0x5beb1759`: signs `u + time * rate`, stars `v - time * rate` (blocks #1 to #7 of each, `ps3-microcode.py vp-file`) |
 
 Left still, with a reason in the list: HD files whose vertex block takes no `time`,
 `diffuse_emissive` (its `Constant1` is zero on HD and Omega), 2048's
@@ -121,7 +121,7 @@ Left still, with a reason in the list: HD files whose vertex block takes no `tim
 `loops_per_sec` law not read), Omega's `diffusenormal` and one plain crowd file (their eye
 frame is not read).
 
-The cross-title check: **ported** where a row names that title; Omega ships `cf_alpha4glow`
+2048 and Omega also ship `dc_hologramsigns` and `dc_hologramstars` and draw them `generic`: their\nvertex programs are not read (**checked, applies, not wired**).\n\nThe cross-title check: **ported** where a row names that title; Omega ships `cf_alpha4glow`
 and no `fc06_phong_alphaemis_alpha`, so nothing on Omega claims it (**checked, differs**).
 
 ## Regenerate
