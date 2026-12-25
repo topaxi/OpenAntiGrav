@@ -1954,10 +1954,14 @@ decoded.
 
 Proven on PPSSPP, muted, one Single Race with weapons on 03_Track flown by the autopilot to
 the results (7,478 ticks): all 400 cue lines and 264 voice starts (tick, voice, waveform,
-pitch word, left and right level, delay) equal the desktop's for the same race
-(`ports/n3ds/check/src/bin/keys.rs`), and the state hash at tick 1800 is the desktop's with
-the sound on and off. Confidence 90. How it sounds, and what it costs on a PSP, are not
-measured: PPSSPP emulates the chip.
+pitch word, left and right level, delay) equal those of a PC running the same port code
+(`ports/n3ds/check/src/bin/keys.rs`), whose cues equal a desktop race built without `view`
+(`cue_dump autopilot`, `crates/raceplay/examples`). The state hash at tick 1800 is the
+desktop's with the sound on and off. Confidence 90.
+
+A desktop race with `view` raises 161 more `Collision` cues in the same race: the contact
+spark's cue is raised by the drawing code (`oag_raceplay`'s `hit_sparks`), so no console has
+it. How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
 
 #### The cost test on a PSP (2026-12-25)
 
