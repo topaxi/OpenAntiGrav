@@ -436,6 +436,7 @@ mod visibility;
 mod wake;
 #[cfg(feature = "view")]
 mod water_tail;
+mod way_back;
 #[cfg(feature = "view")]
 mod weapon_light;
 mod weapons;

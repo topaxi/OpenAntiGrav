@@ -214,6 +214,7 @@ mod vertex_chunks;
 mod view_squeeze;
 mod viewer;
 mod viewpoint;
+mod way_back;
 mod weapons;
 mod who_pays;
 mod windowed;

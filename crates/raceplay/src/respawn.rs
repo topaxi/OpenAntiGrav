@@ -101,6 +101,8 @@ impl RaceSim {
     /// line over a deck the field drops under, inside the corridor, onto a road
     /// that climbs back to it (`docs/gameplay/ai.md`, "A road under the line
     /// is a failure").
+    /// A craft pushed over the corridor's edge for a moment on the way down is
+    /// told from a lost one by the road it is on ([`Self::road_leads_back`]).
     ///
     /// Advances the dwell counter and the corridor latch as a side effect, so
     /// it must be called once per craft per tick and not conditionally - a
@@ -127,10 +129,17 @@ impl RaceSim {
         // counter so the dwell is still measured while they hold. The original's
         // driver gets the original's four triggers only: `Beneath` is this
         // project's (ADR-0111).
-        !self.racing_line.is_empty()
+        let lost = !self.racing_line.is_empty()
             && self.original_ai.is_none()
             && self.armed(slot, self.reset_triggers.beneath)
-            && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks
+            && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks;
+        // A push over the corridor's edge on the way down says nothing about the road the
+        // craft is on now; where that road goes does. Asked again a whole dwell later.
+        if lost && self.road_leads_back(slot) {
+            self.beneath_ticks[slot] = 0;
+            return false;
+        }
+        lost
     }
 
     /// Whether `trigger` may fire for this craft now: on, and past the gates it honours.
