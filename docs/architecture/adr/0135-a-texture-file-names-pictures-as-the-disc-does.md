@@ -93,7 +93,7 @@ Place counts are about, from a search, not a read.
 | Titles | What is needed | Size |
 | --- | --- | --- |
 | Pulse PSP, Pulse PS2, Pure | the pack hooks exist but receive bytes only; pass the name (and model) to each, about 10 places | M |
-| HD/Fury, 2048, Omega | no hook yet. The code already holds the path where it decodes `.gtf`, `.gxt`, `.gnf`: models, particles, HUD and menu sheets, about 20 places | M to L |
+| HD/Fury, 2048, Omega | hooked where models and sheets decode `.gtf`, `.gxt`, `.gnf`; not effect modules or particles (below) | done |
 | Listing tool | walk the archives, decode, write the page | S to M |
 
 Pure's menu fonts keep the disc's picture, as they do with emulator packs. Particle
@@ -108,22 +108,26 @@ matching by what a picture looks like, and converting emulator packs into this f
 ## What HD, 2048 and Omega read
 
 Hooked: a model's colour pictures (albedo, the colour of a tinted or alpha-product pair) and
-every front-end and HUD sheet picture and font. Model pictures are kept from the disc where a
+every front-end and HUD sheet picture and font (a marked atlas checked in each title's menus; on
+Omega the title face `helvb` wants a 2048 x 1024 multiple, and a wrong one is refused with a line). Model pictures are kept from the disc where a
 slot may hold data: the second slot, lightmaps and normal maps. **Not hooked** and drawn from the
 disc: the effect modules that decode their own pictures (billboards among them), particle
 sprites and canvas atlas crops.
 
 - A menu picture can exist twice under one name. HD's Ship Select thumbnail has a 256 x 64 copy
   and a later 126 x 64 one; the grid draws the later, so the replacement is its shape.
-- Some disc pictures are larger than 4096 a side (Omega's `track_de_ra` is 8192 square), so a
-  replacement of one is smaller than the disc's.
+- Some disc pictures are larger than 4096 a side: Omega's Assegai hull pictures and
+  `track_de_ra` are 8192 square. A replacement is at most half that, and a 4096 picture can pass
+  the 16 MiB file limit (a hull picture was 18 and 22 MiB as PNG; 2048 square fits).
 - A replaced menu picture moves others on the sheet. A 2048-wide logo widened HD's sheet from
   1026 to 2818 texels (about 34 to 92 MB). A sheet past 4096 texels with pack pictures is rebuilt
   with each capped at four times the disc's size.
-- Measured 2026-12-25 with disc pictures replaced by their own 4x copies (HD, 2048, Omega):
-  menus and race frames match the disc's. Loading an HD race with the player's two hull pictures
+- Measured 2026-12-25 with disc pictures replaced by their own copies (4x on HD and 2048;
+  Omega's 8192 hull pictures halved twice): menus and race frames match the disc's. The race
+  frames compare the hull only on HD and Omega, hull and road on 2048. Loading an HD race with the player's two hull pictures
   at 4096 took 0 to 60 ms longer than without (release build, four rounds of 0.67 to 1.1 s).
-  Each such picture is 85 MiB of video memory with its mips, against under 1.4 MiB compressed.
+  Each such picture is 85 MiB of video memory with its mips, against under 1.4 MiB for HD's
+  compressed 1024 (Omega's own compressed 8192 hull picture is about 85 MiB already).
 
 ## How good the names are
 
