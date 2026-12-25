@@ -24,7 +24,7 @@ fn drive_a_picked_skin(image: &str, tag: &str) {
          until screen=picker within 600; press cross; until screen.id=ship-select; \
          select Feisar; until screen.preview=Feisar within 3600; \
          press right; press right; press right; ticks 30; press cross; \
-         until stage=race within 6000",
+         until stage=race within 6000; config graphics.perf_overlay=fps",
         None,
         &[(
             "RUST_LOG",
@@ -35,14 +35,52 @@ fn drive_a_picked_skin(image: &str, tag: &str) {
         false,
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
-    let stderr = run.stderr();
-    // A preview's report line starts with `preview `; this is the race's own hull.
-    let painted = stderr.lines().any(|line| {
+    assert!(
+        race_flew_it(&run.stderr()),
+        "the race flew no player skin:\n{}",
+        run.stderr()
+    );
+
+    // The next launch: Ship Select opens on the pick, so a bare confirm flies it again.
+    const AGAIN: &str = "boot; select racebox; press cross; until page=race; \
+        select launch_race; press cross; until screen=picker within 600; press cross; \
+        until screen.id=ship-select; until screen.preview=Feisar within 3600; press cross; \
+        until stage=race within 6000";
+    let again = super::drive_again(run, &image, AGAIN, LOG);
+    assert!(again.output.status.success(), "{}", again.why_not_success());
+    assert!(
+        race_flew_it(&again.stderr()),
+        "the pick was not remembered:\n{}",
+        again.stderr()
+    );
+
+    // The file gone: the same pick races the normal paint and says why at debug level only.
+    std::fs::remove_file(
+        again
+            .profile
+            .join("data/oag/skins/wipeout-pulse/Feisar/Loud.png"),
+    )
+    .expect("removing the picture");
+    let gone = super::drive_again(again, &image, AGAIN, LOG);
+    assert!(gone.output.status.success(), "{}", gone.why_not_success());
+    let stderr = gone.stderr();
+    assert!(!race_flew_it(&stderr), "{stderr}");
+    assert!(stderr.contains("racing the normal paint"), "{stderr}");
+    assert!(!stderr.contains("[ERROR"), "{stderr}");
+}
+
+const LOG: &[(&str, &str)] = &[(
+    "RUST_LOG",
+    "oag_game=debug,oag_raceplay=debug,oag_livery=debug",
+)];
+
+/// Whether the race's own hull took the picture: a preview's report line starts with `preview `.
+fn race_flew_it(stderr: &str) -> bool {
+    stderr.lines().any(|line| {
         line.contains("Loud.png: player skin at 256x256")
             && !line.contains("preview ")
             && !line.contains(" 0 texture slot(s)")
-    });
-    assert!(painted, "the race flew no player skin:\n{stderr}");
+    })
 }
 
 #[test]

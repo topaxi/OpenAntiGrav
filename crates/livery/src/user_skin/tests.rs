@@ -36,7 +36,8 @@ fn a_teams_folder_gives_its_good_pictures_by_name_and_nothing_else() {
     // A team's display name and its id, in any case and spacing.
     put(&root, "mirage", "m.png", &png(256));
     put(&root, "ag systems", "a.png", &png(256));
-    let teams = ["Feisar", "Mantis", "AG_Systems"].map(String::from);
+    put(&root, "Goteki 45", "g.png", &png(256));
+    let teams = ["Feisar", "Mantis", "AG_Systems", "Goteki"].map(String::from);
 
     let listing = scan(std::slice::from_ref(&root), SKINS, &teams);
 
@@ -49,7 +50,8 @@ fn a_teams_folder_gives_its_good_pictures_by_name_and_nothing_else() {
     assert_eq!(names("Feisar"), ["Apple", "zebra"]);
     assert_eq!(names("Mantis"), ["m"]);
     assert_eq!(names("AG_Systems"), ["a"]);
-    assert_eq!(listing.len(), 3);
+    assert_eq!(names("Goteki"), ["g"]);
+    assert_eq!(listing.len(), 4);
 }
 
 #[test]

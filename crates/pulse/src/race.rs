@@ -754,8 +754,8 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
 /// them top left, bottom left and bottom right. Measured off all twelve teams of both discs.
 pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_skin::PlayerSkins {
     folder: "wipeout-pulse",
-    // The pack is sold as Mirage and its team is `Mantis`.
-    aliases: &[("Mantis", "Mirage")],
+    // The names Ship Select shows where folding the id does not give them.
+    aliases: &[("Mantis", "Mirage"), ("Goteki", "Goteki 45")],
     atlas: [(0, 1), (1, 1), (0, 0)],
     atlas_exceptions: &[("Assegai", [(0, 0), (0, 1), (1, 1)])],
 };

@@ -20,7 +20,8 @@ engine reads PNG only; it never opens a PSP save, which is encrypted.
 `data/skins/wipeout-pulse/`.
 
 `<team>` is the team's name as the game spells it, in any case, with or without
-spaces, `_` or `-`: `Feisar`, `AG Systems`, `EG-X` as `EGX`, `Mirage`.
+spaces, `_` or `-`: `Feisar`, `AG Systems`, `EG-X`, `Goteki 45`, `Mirage`; the archive ids (`EGX`, `AG_Systems`,
+`Mantis`) work too.
 
 The folder is read when the menus open and again when Ship Select does.
 
