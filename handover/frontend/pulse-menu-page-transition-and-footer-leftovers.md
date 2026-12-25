@@ -17,8 +17,8 @@ per-widget fade is confirmed linear").
 
 - **The page transition is missing on the campaign and picker pages**, the Main Menu to Grid
   Selection pair included.
-- **The zoom's far end is too short**: ours is 1.5, the Back burst shows about 2.2
-  (menus-original.md, "The transition"). The alpha ramps look near linear and are unfitted.
+- **The zoom's far end is too short**: ours is 1.5, the Back burst shows 1.8 at frame 1 and about 2.3 at frame 0
+  (menus-original.md, "The transition"). The alpha ramps are unfitted.
 - **PS2 draws no page zoom** (crossfade only, one pair, confidence 80); ours zooms forward there.
 - **A second press during a change snaps**: the page that was arriving jumps to rest and becomes
   the one leaving (`MenuStage::begin_change` replaces, it does not queue). The original's handling

@@ -20,6 +20,14 @@ pub(crate) struct PageChange {
     pub(super) step: menu::Step,
 }
 
+impl PageChange {
+    /// The half being left and the half arriving, as a draw `back` seconds short of the last
+    /// step shows them.
+    pub(super) fn poses(&self, back: f32) -> (menu::Pose, menu::Pose) {
+        self.shape.poses(&self.tween, back, self.step)
+    }
+}
+
 impl MenuStage {
     /// The page on screen as a change away from it leaves it. Taken **before** the input that
     /// may move the model, since the page stops existing once it has.
@@ -52,9 +60,13 @@ impl MenuStage {
 
     /// `forward` or `back`, while a change is in flight.
     pub(crate) fn zoom_direction(&self) -> Option<&'static str> {
-        self.change.as_ref().map(|change| match change.step {
-            menu::Step::Forward => "forward",
-            menu::Step::Back => "back",
+        // Read off what is drawn: a page arriving from larger than the screen is a step back.
+        self.change.as_ref().map(|change| {
+            if change.poses(0.0).1.scale > 1.0 {
+                "back"
+            } else {
+                "forward"
+            }
         })
     }
 

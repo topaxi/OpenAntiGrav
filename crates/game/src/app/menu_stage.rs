@@ -1118,7 +1118,7 @@ impl MenuStage {
             // arriving, because it is the same looping movie either way.
             Some(change) => {
                 let shape = &change.shape;
-                let (out, into) = shape.poses(&change.tween, back, change.step);
+                let (out, into) = change.poses(back);
                 let mut going = change
                     .leaving
                     .clone()

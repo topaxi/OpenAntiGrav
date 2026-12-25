@@ -18,3 +18,15 @@ fn every_way_back_on_pulse_runs_the_zoom_in_reverse() {
     let run = drive(&image, "page-back", script, None);
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
+
+/// PS2 draws no page zoom in the original, so its skin does not reverse ours.
+#[test]
+#[ignore = "needs pulse-ps2-eu.chd under data/images and a GPU adapter"]
+fn a_step_back_on_pulse_ps2_is_not_reversed() {
+    let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
+        return;
+    };
+    let script = "boot; select racebox; press cross; press circle; expect screen.zoom=forward";
+    let run = drive(&image, "page-back-ps2", script, None);
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+}

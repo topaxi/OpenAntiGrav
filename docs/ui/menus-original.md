@@ -213,16 +213,17 @@ layer, not a direction of travel.
 | back (`circle`) | shrinks and fades out | shrinks in from larger than the screen |
 
 So the deeper page always sits behind the one above it, and Back is the zoom played in reverse.
-The arriving page's scale, read off the row spacing of `Main Menu` in the Back burst from frame 0
-to 12, is about 2.2, 1.86, 1.6, 1.39, 1.29, 1.2, 1.16, 1.11, 1.09, 1.05, 1.03, 1.02, 1.0: it
-**decelerates**, mirroring the forward steps below. A second pair, `Main Menu` to `Options` and back
+The arriving page's scale in the Back burst, by matching frame 13's `MULTIPLAYER & SHARING` row
+against each earlier frame at scales from 0.96 to 2.60 (OpenCV `matchTemplate`, normalised
+correlation), is from frame 0 to 12: 2.29 (score 0.58, weak), 1.80, 1.55, 1.40, 1.30, 1.23, 1.18,
+1.13, 1.10, 1.07, 1.05, 1.03, 1.01 (scores 0.73 to 0.94). It **decelerates**, mirroring the forward steps below. A second pair, `Main Menu` to `Options` and back
 (same disc, same tool), shows the same directions.
 
 Ours reverses the zoom on a step back on Pulse PSP (`MenuSkin::back_reverses_zoom`,
 `menu::Transition::poses`, `crates/ui/src/menu/layers.rs`), whether the step is the pad's button,
 Escape or the BACK click. The alpha stays with the role (the page left fades out, the arriving one
-fades in): the original's two alpha ramps are both near linear (by text contrast, arriving 0.15, 0.41,
-0.69, 0.91 at frames 0, 4, 8, 11) and neither our ramp nor its mirror fits both, so it is unchanged.
+fades in): the original's ramps were only judged roughly, from row text contrast, and neither our ramp nor its
+mirror fits them well, so it is unchanged.
 
 **PS2 has no page zoom. Confidence 80.** `SCES-54748` in PCSX2, `Main Menu` to `Grid Selection`
 and back, one grab per three vsyncs: both pages stay at their resting positions and sizes in both
@@ -240,7 +241,7 @@ Outgoing page, per presented frame, `Main Menu` to `Grid Selection`:
 | scale | 1.000 | 1.026 | 1.053 | 1.079 | 1.105 | 1.140 | 1.193 | | gone |
 | alpha | 1.00 | 1.00 | 1.00 | 0.97 | 0.90 | 0.87 | 0.82 | 0.55 | gone |
 
-The Back burst above puts the far end of the same motion at about 2.2, past the 1.5 ours is built with
+The Back burst above puts the far end of the same motion at 1.8 or more (frame 1), past the 1.5 ours is built with
 (`menu::Transition::out_scale`); the forward table stops at 1.19, so the far end is not fitted.
 
 The layer is gone by frame 13 or 14. **At 30 Hz that is 0.43 to 0.47 s, which is
