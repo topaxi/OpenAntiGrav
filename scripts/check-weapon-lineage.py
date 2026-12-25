@@ -15,7 +15,7 @@ the five title crates (text only, no compiler) and fails when
   `pads_stamp_in_eliminator`, `launch_normal_is_track_up`,
   `floor_arms_steer_to_ride_point`, `floor_arms_ride_launch_normal`,
   `plasma_release_at_display_scale`, `rocket_launch_at_display_scale`,
-  `hit_shakes_from_table`) and the
+  `hit_shakes_from_table`, `leach_hit_shakes`) and the
   `Sourced` count `leach_beams`.
 
 What it does not check, and the page says so: the provenance of a `Weapons`
@@ -223,6 +223,7 @@ def code_cells() -> dict[str, dict[str, tuple[str, str | None]]]:
             "plasma_release_at_display_scale",
             "rocket_launch_at_display_scale",
             "hit_shakes_from_table",
+            "leach_hit_shakes",
         ):
             sourced = re.search(r"Sourced::(\w+)\(\s*(true|false)", weapons[field])
             if sourced is None:

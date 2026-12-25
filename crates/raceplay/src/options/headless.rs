@@ -67,6 +67,7 @@ impl SimSetup {
             finished_thrust: None,
             original_tables: None,
             slot_teams: Vec::new(),
+            hit_shake: Default::default(),
             row_teams: Vec::new(),
             sight: Sighting::default(),
             collision: CollisionWorld::new(),

@@ -247,6 +247,7 @@ pub const TITLE: &Title = &Title {
         ),
         // Its table authors no pair.
         hit_shakes_from_table: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
+        leach_hit_shakes: oag_title::pre_race::Sourced::inherited(true, "Pulse"),
     },
     // **Pure's own names, read off `BOOT.BIN` (2026-10-08), not Pulse's.**
     // Every Pulse literal this table used to carry (`Pulse_Mine.vex`,

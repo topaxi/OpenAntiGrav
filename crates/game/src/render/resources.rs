@@ -174,6 +174,37 @@ pub(super) fn blank_rg8(
     })
 }
 
+/// The sprite sheet's pixels at a size a device with `limit`-texel textures can hold: reduced
+/// by a whole factor where either side passes it. The quads and uniforms keep the sheet's own
+/// size, which the shader only uses as a fraction, so nothing placed on it moves.
+pub(super) fn fitted_sheet(
+    sheet: &oag_hud::sprite::Sheet,
+    limit: u32,
+) -> (u32, u32, std::borrow::Cow<'_, [u8]>) {
+    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let factor = sheet.width.max(sheet.height).div_ceil(limit);
+    if factor <= 1 {
+        return (sheet.width, sheet.height, sheet.rgba.as_slice().into());
+    }
+    let (width, height) = (sheet.width.div_ceil(factor), sheet.height.div_ceil(factor));
+    if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        log::warn!(
+            "sprite sheet: {}x{} is more than this device's {limit}-texel textures; \
+             drawn at {width}x{height}",
+            sheet.width,
+            sheet.height
+        );
+    }
+    let reduced = oag_texture::box_average::box_average(
+        &sheet.rgba,
+        sheet.width,
+        sheet.height,
+        width,
+        height,
+    );
+    (width, height, reduced.into())
+}
+
 pub(super) fn upload_rgba(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

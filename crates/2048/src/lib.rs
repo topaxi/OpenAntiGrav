@@ -411,8 +411,10 @@ const NATIVE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),
-        // Its `_2048` tables author the pairs; what its program does with them is unread.
-        hit_shakes_from_table: oag_title::pre_race::Sourced::chosen(false),
+        // `Ship_ApplyDamage` (`0x811c4414`) reads the pairs outside `GameMode_IsHdLineage`
+        // (`vita-2048-eu-v104/camera-shake.md`), and steps over a LeachBeam.
+        hit_shakes_from_table: oag_title::pre_race::Sourced::measured(true),
+        leach_hit_shakes: oag_title::pre_race::Sourced::measured(false),
     },
     // Each weapon's own body, off 2048's own constructors and root: see [`weapons`].
     weapon_models: weapons::WEAPON_MODELS,
@@ -1280,6 +1282,13 @@ const TIER_MAP: oag_title::canvas_shape::TierMap = oag_title::canvas_shape::Tier
     ],
 };
 
+/// HD's two tables, which an HD or Fury event reads (`SpArcade` and `SPElimination` pick index 0
+/// and 1: `docs/ghidra/functions/vita-2048-eu-v104/camera-shake.md`, "Which table").
+const HD_WEAPON_TABLES: oag_title::race::WeaponTables = oag_title::race::WeaponTables {
+    race: oag_hd::TITLE.weapons.race,
+    elimination: oag_hd::TITLE.weapons.elimination,
+};
+
 const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
         network_modes: &[],
@@ -1293,6 +1302,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         free_lap_turbo: true,
+        weapon_tables: Some(HD_WEAPON_TABLES),
         arms_every_weapon_pad: true,
         sounds: &race::lineage::SOUNDS,
         nodes: campaign::tier::NODES,
@@ -1312,6 +1322,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         free_lap_turbo: true,
+        weapon_tables: Some(HD_WEAPON_TABLES),
         arms_every_weapon_pad: true,
         sounds: &race::lineage::SOUNDS,
         nodes: campaign::tier::NODES,

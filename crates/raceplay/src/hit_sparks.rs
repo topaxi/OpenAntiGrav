@@ -76,7 +76,7 @@
 use super::*;
 use crate::stage::Stage;
 use oag_mesh::locators::SparkAnchor;
-use oag_tables::weapons::{HitShake, Weapon, WeaponStats};
+use oag_tables::weapons::{HitShake, Weapon};
 
 /// The severity every hit spark plays at: `ShipCollisionFx_Trigger`'s
 /// `intensity * 2.0 + 0.4` at the hardcoded intensity `1.0`.
@@ -179,30 +179,6 @@ pub(super) fn nearest_locator(anchors: &[SparkAnchor], model: Mat4, contact: Vec
             a.distance_squared(contact)
                 .total_cmp(&b.distance_squared(contact))
         })
-}
-
-/// `Camera_ArmShake`'s magnitude and duration on a weapon hit, as `Ship_Damage`
-/// passes them (`0x3f19999a` twice).
-const WEAPON_HIT_SHAKE: HitShake = HitShake {
-    amount: 0.6,
-    seconds: 0.6,
-};
-
-/// The camera shake a hit by `weapon` arms, or `None` for no shake.
-///
-/// A table that authors shakes answers for the weapons it names; one it leaves out, and every
-/// weapon under a table that authors none, gets the program's literal, and so does a hit whose
-/// weapon is not known. Under a table that authors them a LeachBeam shakes nothing: the program
-/// steps over its kind (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake").
-fn weapon_hit_shake(table: Option<&WeaponStats>, weapon: Option<Weapon>) -> Option<HitShake> {
-    let Some(table) = table.filter(|table| !table.hit_shakes.is_empty()) else {
-        return Some(WEAPON_HIT_SHAKE);
-    };
-    match weapon {
-        Some(Weapon::LeachBeam) => None,
-        Some(weapon) => table.hit_shake(weapon).or(Some(WEAPON_HIT_SHAKE)),
-        None => Some(WEAPON_HIT_SHAKE),
-    }
 }
 
 /// One hit spark riding its locator.
@@ -408,7 +384,7 @@ impl RaceView {
     /// 0.6, camera, 1)` (`Ship_Damage` `0x088439ac`, the end of its
     /// `source == 2` block), beside the spark and gated on `+0x368 == 0` like
     /// it. The mode is `1`, [`Side::Elsewhere`]; a table that authors its own
-    /// size and length replaces the two literals ([`weapon_hit_shake`]). Read,
+    /// size and length replaces the two literals ([`HitShakeRules::shake`]). Read,
     /// confidence 85. **The game-mode gate** (not mode 2 or 12) is
     /// not applied: neither mode is one this port races in.
     pub(super) fn arm_weapon_hit_shake(
@@ -419,7 +395,7 @@ impl RaceView {
     ) {
         use oag_render::camera::shake::Side;
         if let Some(HitShake { amount, seconds }) =
-            weapon_hit_shake(core.sim.weapon_stats(), weapon)
+            core.sim.hit_shake.shake(core.sim.weapon_stats(), weapon)
             && let Some(fx) = self.seat_contact_mut(core, slot)
         {
             fx.shake
