@@ -191,7 +191,7 @@ no accumulation - **the frame's visible set is the chosen cell's bitmap, byte
 for byte.** Confidence 82. `Pvs_CellBitmap` takes the cell index and
 `Pvs_BitmapBytes` takes none, so there is nowhere for a union to hide.
 
-This project's `oag_render::pvs::ChunkSet` unions the cells within
+This project's `oag_mesh::pvs::ChunkSet` unions the cells within
 `CHUNK_PAD` of the craft *and* of the camera, which makes it a **superset** of
 what the original draws. That is the direction the error has to point in, and
 it is deliberate: the original never culls to a camera, so it has no chase

@@ -1360,7 +1360,7 @@ that stalls; not measured there.
 
 **Dropped.**
 
-- `SwapConflicts::find` (`oag_render::pvs`) on a sorted `Vec` instead of a `BTreeMap`:
+- `SwapConflicts::find` (`oag_mesh::pvs`) on a sorted `Vec` instead of a `BTreeMap`:
   9.519 G to 9.589 G (+0.7 %), reverted.
 - Deduplicating foliage recipes on the constants their entry points read rather than on
   every constant: the same 6 or 7 pairs and the same 116 to 135 ms, reverted.

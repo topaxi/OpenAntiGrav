@@ -52,7 +52,7 @@
 //! group holding the `section` and the group's meshes). [`governing_sections`]
 //! derives it; `docs/formats/track.md` holds the evidence, including the far-LOD
 //! case proving membership is not spatial. Per-draw-call masks are
-//! `oag_render::pvs`'s business.
+//! `oag_mesh::pvs`'s business.
 
 use crate::vex::{self, Node};
 use oag_bytes::ByteOrder;

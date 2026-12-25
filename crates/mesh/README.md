@@ -1,7 +1,8 @@
 # oag-mesh
 
 The data half of the mesh pipeline: a `.vex` or `RCSMODEL` model decoded into one portable vertex
-and index buffer, and the orbit camera's math.
+and index buffer, the orbit camera's math, and the
+visibility sets (`pvs`) a renderer culls with.
 
 Links no `wgpu` and no `oag-gpu`, so a model is built, tested and compared without a device. The
 pipeline that draws it is `oag-mesh-render`, which depends on this crate. Has no dependency on

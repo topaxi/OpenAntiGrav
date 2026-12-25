@@ -19,7 +19,7 @@ fn vex_header() -> Vec<u8> {
 }
 
 use super::*;
-use oag_mesh::mesh::Bounds;
+use crate::mesh::Bounds;
 
 fn draw_at(centre: [f32; 3], radius: f32) -> DrawCall {
     DrawCall {
@@ -124,7 +124,7 @@ fn model_of(draws: Vec<DrawCall>) -> Model {
         material_variants: Vec::new(),
         material_anim: Vec::new(),
         shine_draws: Vec::new(),
-        caustic: oag_mesh::mesh::caustic_pass::Caustic::default(),
+        caustic: crate::mesh::caustic_pass::Caustic::default(),
 
         vertex_colour_is_light: false,
         stamps_glow: false,
@@ -308,7 +308,7 @@ fn swap_fixture() -> (TrackPvs, SwapConflicts) {
         draw_of_node(Some(2)),
         draw_of_node(Some(3)),
     ]);
-    let vertex = |x: f32| oag_mesh::mesh::GpuVertex {
+    let vertex = |x: f32| crate::mesh::GpuVertex {
         quake: 0.0,
         position: [x, 0.0, 0.0],
         normal: [0.0, 1.0, 0.0],
@@ -319,8 +319,8 @@ fn swap_fixture() -> (TrackPvs, SwapConflicts) {
         anim: 0,
         xform: 0,
         sun_mask: 1.0,
-        slots: oag_mesh::mesh::slots::DEFAULT,
-        specular_exponent: oag_mesh::mesh::DEFAULT_SPECULAR_EXPONENT,
+        slots: crate::mesh::slots::DEFAULT,
+        specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
         glow: 0.0,
         texcoord2: [0.0, 0.0],
         tangent: 0,

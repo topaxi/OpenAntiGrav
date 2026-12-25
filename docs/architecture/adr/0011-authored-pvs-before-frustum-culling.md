@@ -13,7 +13,7 @@ all stand.
 Built and on by default. The authored set is decoded and validated
 ([`oag_vex::pvs`](../../../crates/vex/src/pvs.rs)), the draw-call
 association and two-tier test live in
-([`oag_render::pvs`](../../../crates/render/src/pvs.rs)), and the race loop runs
+([`oag_mesh::pvs`](../../../crates/mesh/src/pvs.rs)), and the race loop runs
 both tiers under `[graphics] pvs_culling` and `[graphics] frustum_culling`.
 
 ## Context
@@ -249,7 +249,7 @@ away, which becomes "draw everything" rather than a confident wrong section.
 
 Sections attach to spline control points, not to `Mesh` nodes, and no read of
 either binary has recovered how the original associates the two. So
-`oag_render::pvs` decides it, by intersecting each draw call's bounding sphere
+`oag_mesh::pvs` decides it, by intersecting each draw call's bounding sphere
 with the authored boxes and keeping every section it reaches.
 
 **Geometry no box touches is never culled.** That is the direction the error has
@@ -340,7 +340,7 @@ outside the first tier entirely, which is safe: they draw.
 - [`crates/vex/src/pvs.rs`](../../../crates/vex/src/pvs.rs) - the decoder
 - [`crates/vex/tests/pvs_ground_truth.rs`](../../../crates/vex/tests/pvs_ground_truth.rs) -
   the validation, and where every figure above comes from
-- [`crates/render/src/pvs.rs`](../../../crates/render/src/pvs.rs) - the
+- [`crates/mesh/src/pvs.rs`](../../../crates/mesh/src/pvs.rs) - the
   association rule and the two-tier test
 - [ADR-0004](0004-asset-pipeline.md) - load from originals, which is why there
   is no bake step

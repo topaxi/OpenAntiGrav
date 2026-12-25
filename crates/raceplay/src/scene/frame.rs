@@ -78,7 +78,7 @@ impl Scene {
     }
 
     /// Which of a PS3 circuit's chunks the viewed seat's craft and camera may draw: tier one on
-    /// a circuit that partitions by chunk rather than by section (`oag_render::pvs::ChunkSet`).
+    /// a circuit that partitions by chunk rather than by section (`oag_mesh::pvs::ChunkSet`).
     /// Located from world positions, because `track.pvs` carries its own cell positions and is
     /// not indexed by the `.vex` spline at all. `None` draws every chunk.
     pub(super) fn chunk_set(&self, race: &Race, pvs_cull: bool) -> Option<ChunkSet> {
@@ -531,7 +531,7 @@ impl Scene {
             .filter(|visibility| visibility.has_sections())
             .map(|visibility| race.visible_set(visibility, &section_view));
         // Tier one on a PS3 circuit, which partitions by chunk rather than by
-        // section - see `oag_render::pvs::ChunkSet`. Located from world
+        // section - see `oag_mesh::pvs::ChunkSet`. Located from world
         // positions rather than from spline sample ids because `track.pvs`
         // carries its own cell positions and is not indexed by the `.vex`
         // spline at all.

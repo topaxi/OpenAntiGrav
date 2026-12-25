@@ -382,7 +382,7 @@ impl Pvs {
     /// Whether `chunk` may be drawn from `cell`.
     ///
     /// `true` for a chunk or cell out of range: the error has to point towards
-    /// drawing too much, exactly as `oag_render::pvs::ALWAYS` does for the
+    /// drawing too much, exactly as `oag_mesh::pvs::ALWAYS` does for the
     /// PSP's partition.
     #[must_use]
     pub fn visible(&self, cell: usize, chunk: usize) -> bool {

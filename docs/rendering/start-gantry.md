@@ -2058,7 +2058,7 @@ rendering pass already recorded for this file.
 ### A second, independent bug the load exposed: stale bounds under a placement matrix
 
 Getting the model to load found a bug in an entirely different place, latent
-since the mechanism first landed on Pulse. `oag_render::pvs::visible`'s
+since the mechanism first landed on Pulse. `oag_mesh::pvs::visible`'s
 frustum test reads a draw's own `bounds` and trusts them to already be in
 world space - true for the track (baked at build time) and true for any draw
 under an `Anim Transform`, which is skipped from the test outright

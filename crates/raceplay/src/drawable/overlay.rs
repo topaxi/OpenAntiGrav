@@ -230,7 +230,7 @@ impl Drawable {
             .filter_map(move |(index, &source)| {
                 let circuit = &track.model.draws[source];
                 let shown = shows.draw(circuit)
-                    && oag_render::pvs::visible(
+                    && oag_mesh::pvs::visible(
                         circuit,
                         DrawSections::at(opaque, source),
                         cull.set,

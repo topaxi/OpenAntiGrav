@@ -575,8 +575,8 @@ fn far_lod_sections() {
     // the camera across that boundary a plain union of their masks shows
     // both halves of the swap. The swap table keeps the craft's side.
     let governing = oag_vex::pvs::governing_sections(&blob, &nodes).expect("governance");
-    let (sections, _) = oag_render::pvs::DrawSections::place(&model, &governing, &pvs);
-    let swaps = oag_render::pvs::SwapConflicts::find(&pvs, &sections, &model);
+    let (sections, _) = oag_mesh::pvs::DrawSections::place(&model, &governing, &pvs);
+    let swaps = oag_mesh::pvs::SwapConflicts::find(&pvs, &sections, &model);
     println!("{} LOD-swap pair(s) on this track", swaps.pair_count());
     assert!(
         swaps.partners_of(1u64 << far_lod) != 0,
@@ -585,11 +585,11 @@ fn far_lod_sections() {
 
     let (craft, camera) = (26u8, 51u8);
     assert!(pvs.visible_from(camera) & (1u64 << far_lod) != 0);
-    let padding = oag_render::pvs::SectionPadding::default();
-    let unfiltered = oag_render::pvs::VisibleSet::around(
+    let padding = oag_mesh::pvs::SectionPadding::default();
+    let unfiltered = oag_mesh::pvs::VisibleSet::around(
         &pvs,
         &padding,
-        &oag_render::pvs::SwapConflicts::none(),
+        &oag_mesh::pvs::SwapConflicts::none(),
         craft,
         camera,
     );
@@ -602,7 +602,7 @@ fn far_lod_sections() {
         "the unfiltered straddle no longer shows both halves; if this stops \
          holding, the swap table may be dead weight"
     );
-    let filtered = oag_render::pvs::VisibleSet::around(&pvs, &padding, &swaps, craft, camera);
+    let filtered = oag_mesh::pvs::VisibleSet::around(&pvs, &padding, &swaps, craft, camera);
     assert!(
         !filtered.allows(1u64 << far_lod),
         "the swap table no longer keeps the far-LOD copy out of the straddle set"

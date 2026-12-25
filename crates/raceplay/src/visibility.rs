@@ -53,7 +53,7 @@ impl TrackVisibility {
         // The authored association: a `section` node governs its parent's
         // whole subtree, so each draw call inherits its scene node's group.
         // This is what hides a far-LOD copy of the track while racing on the
-        // real one - see `oag_render::pvs`.
+        // real one - see `oag_mesh::pvs`.
         let governing = oag_vex::pvs::governing_sections(blob, &nodes).ok()?;
         let (sections, placement) = DrawSections::place(model, &governing, &pvs);
         let swaps = SwapConflicts::find(&pvs, &sections, model);
@@ -201,7 +201,7 @@ impl TrackVisibility {
 
     /// What may be drawn with the craft in `craft` and the camera in `camera`,
     /// narrowed to the sections whose authored box `view_projection` reaches -
-    /// the original's second tier, see `oag_render::pvs::sections_in_view`.
+    /// the original's second tier, see `oag_mesh::pvs::sections_in_view`.
     #[must_use]
     pub(super) fn set(
         &self,
@@ -270,7 +270,7 @@ pub(super) const CAMERA_SEARCH_SAMPLES: usize = 96;
 /// **The authored PVS first, the frustum second**, which is the ordering the
 /// ADR is about: the mask test is an integer `and` and the frustum test is six
 /// plane-versus-sphere evaluations, so the cheap one has to run first for the
-/// second tier to see less work. Delegated to `oag_render::pvs` so the ordering
+/// second tier to see less work. Delegated to `oag_mesh::pvs` so the ordering
 /// lives with the types it operates on rather than being re-established at each
 /// call site.
 ///
@@ -285,7 +285,7 @@ pub(super) fn visible(
     chunks: Option<&ChunkSet>,
     frustum: Option<&Frustum>,
 ) -> bool {
-    oag_render::pvs::visible(draw, sections, set, chunks, frustum)
+    oag_mesh::pvs::visible(draw, sections, set, chunks, frustum)
 }
 
 #[cfg(test)]
@@ -296,7 +296,7 @@ mod tests {
     /// The race scene narrows the visible set to the sections the view reaches
     /// (`Visibility::set`'s `within_view`), on a real circuit.
     ///
-    /// **The wiring, not the law**: `oag_render::pvs`'s unit tests hold the
+    /// **The wiring, not the law**: `oag_mesh::pvs`'s unit tests hold the
     /// corner test, and a call site that dropped `within_view` would pass all
     /// of them. A camera on the racing line looking along it must see strictly
     /// fewer sections than the same craft and camera with the view test off -

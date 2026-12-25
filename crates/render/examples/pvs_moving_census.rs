@@ -18,7 +18,7 @@
 //! authored mask alone, which is what the original culls with. The frustum is
 //! not applied, and a moving draw never had it applied.
 
-use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
+use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::pvs::TrackPvs;
 use oag_vex::{track, vex};
 
