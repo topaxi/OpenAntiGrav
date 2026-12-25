@@ -373,7 +373,8 @@ pub fn replacements(module: Mod) -> Result<Replacements, String> {
 }
 
 /// What a pack is called: its folder, or its zip's stem; a bare `textures.zip` takes the
-/// folder it lies in, which is the name the pack's author gave it.
+/// folder it lies in, which is the name the pack's author gave it. A dot-named folder (where an
+/// add stages its files) names nothing.
 fn display_name(path: &Path) -> String {
     let stem = |p: &Path| {
         p.file_stem()
@@ -382,7 +383,10 @@ fn display_name(path: &Path) -> String {
     };
     let own = stem(path);
     if own.eq_ignore_ascii_case("textures")
-        && let Some(parent) = path.parent().map(stem).filter(|n| !n.is_empty())
+        && let Some(parent) = path
+            .parent()
+            .map(stem)
+            .filter(|n| !n.is_empty() && !n.starts_with('.'))
     {
         return parent;
     }

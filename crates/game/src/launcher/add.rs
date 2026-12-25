@@ -23,8 +23,10 @@ use oag_ui_screens::shell::launcher::{
     text,
 };
 
+mod packs;
 mod recognise;
 mod update;
+pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
 pub use update::{Update, updates_beside};
 
