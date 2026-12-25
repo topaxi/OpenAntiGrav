@@ -139,6 +139,7 @@ fn a_biased_effect_texture_reads_its_own_levels() {
             &texture,
             1,
             Velocity::None,
+            true,
         );
         pipeline.upload(&queue, &projection(), &quad([0.0, 0.0, 1.0, 1.0]), &[]);
         centre(&device, &queue, |pass| {

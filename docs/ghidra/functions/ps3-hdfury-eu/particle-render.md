@@ -457,6 +457,46 @@ for each `QUADS` draw, attribute 0's span: offset register `0x1680`, format `0x1
 first and count from `0x1814`. `scripts/rpcs3_draw_hook.py` dumps indexed draws only, so the
 particle spans (array draws) need this extra step.
 
+## Which program each particle draw binds
+
+Read 2026-12-25. The renderer keeps a table of program slots at `renderer + 0x8100c`, `0x3c` bytes
+each, and a draw state names one in its `+0x1c` word, set by `FUN_002c4c40(renderer, program,
+texture, blend, ...)`. Every program's output scale, from `scripts/ps3-microcode.py`:
+
+| Slot and program | Bound by (callers of `FUN_002c4c40`) | Output scale | Confidence |
+| --- | --- | --- | --- |
+| 0 `psys_normal` (vp `0x00928100`, fp `0x00927a80`) | the `.pob` loader (`0x0027ed80`) for every particle | none; vp multiplies the decoded colour by `kColourScale` (`c467`) | 88 |
+| 1 `psys_simplegeom` (vp `0x00927f80`, fp `0x00927a00`) | `CannonBullet_Construct` and `PulseBullet_Construct` states, blend 2 (additive) | **halves**: vp is `pow(0.5 c, 2.2)`, literal `(0.5, 2.2)` at `+0x60` of the block, alpha unchanged | 90 |
+| 2 `cloudshader` (fp `0x00927f00`) | `Trail_RenderTick` | none | 85 |
+| 6 `engineflare` (fp `0x00927c80`) | `EngineFlare_Init` | none | 85 |
+| `lineshader` (fp `0x00927c00`), `psys_lit` (fp `0x00927b00`) | no caller found passing their slots | none (`MOV H0, f[COL0]`; a plain lit multiply) | 70 |
+| distortion | not traced | not read | - |
+
+No particle fragment program carries an RSX `/2`. Unit 0 decodes its texture on fetch and the target
+encodes on write, so `(0.5 c)^2.2` is exactly half the encoded value.
+
+**Live** (RPCS3 0.0.44-20683, a Cannon burst at Talon's Junction, `scripts/rpcs3-hd-cannon-ring.py`):
+the bolt and flash quads are 4-vertex strips, blended `0x302`/`0x10001` (additive), vertex colour
+white, the bolt and muzzle-flash textures on unit 0, and upload slot 467 reads `0.5`. On the `.pob`
+`QUADS` draws of earlier Rocket and Cannon hit films the same slot reads `1.0` or `2.0`, never
+`0.5`.
+
+**Which quads these are in ours.** HD's Cannon only: `oag_title::weapons::CannonLook::quad_rgb_scale`
+is 0.5 for HD, applied to the bolt and flash vertices
+([cannon.md](cannon.md)). `PulseBullet`'s constructor builds program-1 states but no quad submit
+(`0x002c4ad0`) lies in its code, and it draws models
+([detonator-cannon.md](detonator-cannon.md)): nothing to halve there. One quad submit at
+`0x00130508` is unidentified.
+
+**Other titles** (2026-12-25), for the Cannon's two quads:
+
+| Title | Half colour | Depth write |
+| --- | --- | --- |
+| Omega | **checked, applies, not wired**: `psys_simplegeom_vp` (registrar `0x0175b6a0`, blob `0x019d0260`) exports `kColourScale * in_colour` with the output modifier `div:2` on red, green and blue and no power. Which draw binds it is unread, so `quad_rgb_scale` stays 1.0 | unread; `quad_depth_write` keeps `true`, not measured |
+| 2048 | **checked, applies, not wired**: the bolt and flash register with sprite class 1 (`0x811de9b8`, `0x811dea0a`, `0x81200ed0`), whose program is `psys_simplegeom_vp` (GXP `0x815285b0`): `pow(c12 * colour, 2.2)` with the constant register `c12` = 0.5 (the SGX543 constant table). Ours decodes 2048's quads with its square law, so the number to wire needs a matched 2048 frame | unread: `SpriteBatcher_Flush` (`0x8128aa8c`) sets no depth state and the caller's was not traced; `quad_depth_write` keeps `true`, not measured |
+| Pure | not applicable: no Cannon in its roster | not applicable |
+| Pulse | not applicable: a GE draw, no vertex program | **off**: `Gu_DepthMask(1)` ([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md)) |
+
 ## Open
 
 - The picture at a near CraftBlast does not match yet, for reasons outside the law
