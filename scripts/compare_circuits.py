@@ -19,7 +19,7 @@ import tour_places  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: The titles with a list of places.
-TOUR_TITLES = ("2048", "pulse-psp")
+TOUR_TITLES = ("2048", "pulse-psp", "pulse-ps2")
 #: Sections of a title's page besides its circuits, in page order.
 SECTIONS = ("Zone", "Detonator", "Race", "Menus and loading")
 #: Samples along the line for the map.
@@ -77,6 +77,7 @@ def grid_circuit(entry: dict) -> str:
 HUD_BOXES = {
     "2048": ((0, 0, 240, 125), (750, 0, 210, 75), (0, 360, 200, 184), (600, 480, 360, 64)),
     "pulse-psp": ((0, 0, 60, 45), (380, 0, 100, 45), (0, 200, 120, 72), (295, 200, 185, 72)),
+    "pulse-ps2": ((0, 0, 150, 120), (1030, 0, 250, 115), (0, 510, 310, 210), (720, 480, 560, 220)),
 }
 
 

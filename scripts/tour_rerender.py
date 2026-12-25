@@ -143,6 +143,20 @@ def holds_turbo(picture):
     return float(r.stdout) > HELD_TURBO_COVER
 
 
+def redraw_exact(pair_dir, ours):
+    """A Pulse PS2 tour pair: its clocks were read from the original's own frame, so ours is drawn again from the recorded flags."""
+    record = pair_dir / "pair.json"
+    rec = json.loads(record.read_text())
+    picture = ours.draw(rec["ours"]["flags"], "redraw.png")
+    os.replace(picture, pair_dir / "ours.png")
+    subprocess.run(["magick", "montage", str(pair_dir / "theirs.png"), str(pair_dir / "ours.png"), "-tile", "2x1",
+                    "-geometry", "+2+2", str(pair_dir / "side.png")], check=True)
+    rec["ours"]["binary"] = ce.binary_record(ours.binary)
+    rec["overlap"] = ce.overlap_score(pair_dir / "theirs.png", pair_dir / "ours.png")
+    record.write_text(json.dumps(rec, indent=2) + "\n")
+    return {"redrawn": "recorded flags"}
+
+
 def rerender(pair_dir, ours, mode):
     record = pair_dir / "pair.json"
     rec = json.loads(record.read_text())
@@ -201,14 +215,15 @@ def main():
     profile = private_profile(shared, scratch / "profile")
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
     ours = Ours(args.oag_game, args.image, env, scratch)
-    modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
+    modes = {c["id"]: "single_race" if c.get("campaign") == "single" else "time_trial"
              for c in compare_circuits.tour_docs()[args.title]["circuits"]}
     failed = []
     for pj, where in compare_circuits.tour_pairs(args.tours, compare_circuits.tour_docs()):
         if where["title"] != args.title or (args.circuit and where["circuit_id"] not in args.circuit):
             continue
         try:
-            note = rerender(pj.parent, ours, modes[where["circuit_id"]])
+            note = (redraw_exact(pj.parent, ours) if args.title == "pulse-ps2"
+                    else rerender(pj.parent, ours, modes[where["circuit_id"]]))
         except (RuntimeError, subprocess.SubprocessError, OSError, KeyError, ValueError) as e:
             failed.append("%s/%s: %s" % (where["circuit_id"], where["place"], e))
             print(failed[-1], file=sys.stderr)
