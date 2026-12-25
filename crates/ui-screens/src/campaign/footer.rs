@@ -165,7 +165,7 @@ pub(super) fn face_role_in(faces: &FaceScales, font: &str) -> Option<&'static st
 /// and `Buttons`, so far.
 ///
 /// **`Default`**: it is the one Pulse face this build ever loads a second,
-/// real atlas for (see `crates/game/src/boot/fonts.rs`'s `face_atlas_slot`),
+/// real atlas for (see `crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`),
 /// because it is the one Pulse face with real lowercase glyph art -
 /// `Pulse_20.fnt`/`Pulse_14.fnt` (`menu`/`small`) give every lowercase
 /// codepoint the identical box its uppercase twin has, measured off both
@@ -461,7 +461,7 @@ impl NavigationLegend {
             // **Wipeout HD/Fury's own icon half draws now, through its own
             // atlas.** `ControlTextConfirmButton`/`BackButton` author
             // `font="buttons"` there (`ps_buttons.fnt`, confirmed present in
-            // `DATA02` - `crates/game/src/boot/fonts.rs`'s own module doc);
+            // `DATA02` - `crates/ui-screens/src/shell/fonts.rs`'s own module doc);
             // [`face_role`] maps that to [`oag_ui::language::roles::BUTTONS`],
             // a real third atlas `crate::shell::fonts::load_buttons_font`
             // loads (see [`face_role`]'s own doc for the read this rests on: the

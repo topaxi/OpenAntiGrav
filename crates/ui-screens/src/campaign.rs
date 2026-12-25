@@ -1322,7 +1322,7 @@ impl Layout {
     /// `"default"` draws `1.0`, not `self.faces.default` (a ratio against
     /// the `menu` role, 13/22): `text_draw` routes a `"default"`-labelled
     /// widget through its own `Default`-role atlas at that face's own
-    /// native size (`crates/game/src/boot/fonts.rs`'s `face_atlas_slot`),
+    /// native size (`crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`),
     /// the same fix `oag_ui_screens::campaign::footer`'s own `face_scale` already
     /// carries for the footer's prompts - see that function's doc.
     /// Applying `faces.default` on top double-scaled it down, since the

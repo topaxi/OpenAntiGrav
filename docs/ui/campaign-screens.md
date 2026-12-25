@@ -2799,7 +2799,7 @@ is the `Title` role, not a body face. Two consequences, both left open:
 
 - ~~Every label on this screen still renders upper-case~~ **Fixed
   2026-09-21**, once the atlas this note itself said was missing landed
-  (`crates/game/src/boot/fonts.rs`'s `face_atlas_slot`, a separate lane's
+  (`crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`, a separate lane's
   own work): `oag_ui_screens::campaign::draw::text_draw` now picks
   `Draw::FacedText` over the plain `Draw::Text` this note describes
   whenever `text.font` names `"default"` - `super::footer::face_role`,
