@@ -545,7 +545,7 @@ MODS switch reloads the shell), a race load restores what was active when it ret
 
   A sheet larger than the device's own textures (`max_texture_dimension_2d`; a Vulkan device
   may hold as little as 4096) is uploaded reduced by a whole factor, with one warning, and drawn
-  where it was (`oag_game`, `render::resources::upload_sheet`). HD's and Omega's own sheets
+  where it was (`oag_game`, `render::resources::fitted_sheet`). HD's and Omega's own sheets
   reach 8184 and 8175 tall with no pack on.
 
   | reTokyo's Pure pictures with a PNG | Drawn here | Asks the pack |

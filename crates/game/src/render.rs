@@ -34,8 +34,8 @@ mod warp;
 
 use face::{face_atlas_size, face_sampler, fit_to_device, upload_face};
 use resources::{
-    sampler_entry, sampler_kind, texture_entry, ui_bind_group, uniform_entry, upload_rg8,
-    upload_sheet,
+    fitted_sheet, sampler_entry, sampler_kind, texture_entry, ui_bind_group, uniform_entry,
+    upload_rg8, upload_rgba,
 };
 
 use oag_ui::quads::{HudStretch, unwrapped};
@@ -367,7 +367,17 @@ impl Renderer {
             wgpu::TextureFormat::Rgba8Unorm
         };
 
-        let sprite_texture = upload_sheet(device, queue, sprite_format, sprites);
+        let limit = device.limits().max_texture_dimension_2d;
+        let (width, height, rgba) = fitted_sheet(sprites, limit);
+        let sprite_texture = upload_rgba(
+            device,
+            queue,
+            "sprite sheet",
+            sprite_format,
+            width,
+            height,
+            &rgba,
+        );
         let sprite_view = sprite_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         // No title has loaded a role yet at construction - see
@@ -562,7 +572,17 @@ impl Renderer {
         queue: &wgpu::Queue,
         sprites: &oag_hud::sprite::Sheet,
     ) {
-        let sprite_texture = upload_sheet(device, queue, self.sprite_format, sprites);
+        let limit = device.limits().max_texture_dimension_2d;
+        let (width, height, rgba) = fitted_sheet(sprites, limit);
+        let sprite_texture = upload_rgba(
+            device,
+            queue,
+            "sprite sheet",
+            self.sprite_format,
+            width,
+            height,
+            &rgba,
+        );
         self.sprite_view = sprite_texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.ui_bind_group = ui_bind_group(
             device,

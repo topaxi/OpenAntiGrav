@@ -174,28 +174,17 @@ pub(super) fn blank_rg8(
     })
 }
 
-/// The sprite sheet as a texture this device can hold, reduced by a whole factor where either
-/// side passes its `max_texture_dimension_2d`. The quads and uniforms keep the sheet's own
+/// The sprite sheet's pixels at a size a device with `limit`-texel textures can hold: reduced
+/// by a whole factor where either side passes it. The quads and uniforms keep the sheet's own
 /// size, which the shader only uses as a fraction, so nothing placed on it moves.
-pub(super) fn upload_sheet(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    format: wgpu::TextureFormat,
+pub(super) fn fitted_sheet(
     sheet: &oag_hud::sprite::Sheet,
-) -> wgpu::Texture {
+    limit: u32,
+) -> (u32, u32, std::borrow::Cow<'_, [u8]>) {
     static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    let limit = device.limits().max_texture_dimension_2d;
     let factor = sheet.width.max(sheet.height).div_ceil(limit);
     if factor <= 1 {
-        return upload_rgba(
-            device,
-            queue,
-            "sprite sheet",
-            format,
-            sheet.width,
-            sheet.height,
-            &sheet.rgba,
-        );
+        return (sheet.width, sheet.height, sheet.rgba.as_slice().into());
     }
     let (width, height) = (sheet.width.div_ceil(factor), sheet.height.div_ceil(factor));
     if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -213,15 +202,7 @@ pub(super) fn upload_sheet(
         width,
         height,
     );
-    upload_rgba(
-        device,
-        queue,
-        "sprite sheet",
-        format,
-        width,
-        height,
-        &reduced,
-    )
+    (width, height, reduced.into())
 }
 
 pub(super) fn upload_rgba(
