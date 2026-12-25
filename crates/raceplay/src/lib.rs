@@ -983,6 +983,13 @@ pub struct Race {
     quiet: bool,
     /// The previous tick's side of each cue edge ([`sound_edges`]).
     edges: sound_edges::CueEdges,
+    /// Each craft's `WrongWay` warning, moved on by drawn ticks: its cue, the HUD widget and the
+    /// pad follow it. Which craft has one depends on who is watched, so it is not in [`RaceSim`].
+    #[cfg(feature = "sound")]
+    wrong_way: [oag_race::wrong_way::Warning; oag_gameplay::MAX_SHIPS],
+    /// Where the title's warning departs from the law ([`oag_title::hud::WrongWayArt`]).
+    #[cfg(feature = "sound")]
+    wrong_way_art: oag_title::hud::WrongWayArt,
     /// Which of the cues only some titles have this race raises ([`Race::hear`]).
     #[cfg(not(feature = "view"))]
     heard: sound_edges::Heard,

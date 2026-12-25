@@ -6,6 +6,8 @@ use oag_gameplay::MAX_SHIPS;
 use oag_gameplay::cue::{Cue, CueEvent};
 #[cfg(feature = "fx")]
 use oag_physics::launch::Grade;
+#[cfg(feature = "sound")]
+use oag_race::Mode;
 
 use crate::{Race, SimRace};
 
@@ -15,6 +17,13 @@ use crate::{Race, SimRace};
 pub(crate) struct Heard {
     flaps: bool,
     magstrip: bool,
+    /// Whether the race box's announcer voices are the lineage's, which un-quiets a VITA
+    /// Eliminator's `WRONGWAY` ([`Race::advance_wrong_way`](crate::Race)).
+    #[cfg_attr(
+        not(feature = "sound"),
+        allow(dead_code, reason = "a server sounds nothing")
+    )]
+    lineage_voices: bool,
 }
 
 /// The previous tick's side of each edge.
@@ -149,6 +158,7 @@ impl Race {
             self.heard = Heard {
                 flaps: !sounds.banks.flaps().is_empty(),
                 magstrip: sounds.magstrip,
+                lineage_voices: sounds.banks.lineage_voices.is_some(),
             };
         }
         #[cfg(feature = "view")]
@@ -199,6 +209,50 @@ impl Race {
         {
             let over = self.edges.over_magstrip;
             self.view.advance_magstrip_wake(&self.core, &over);
+        }
+    }
+}
+
+#[cfg(feature = "sound")]
+impl Race {
+    fn hears_lineage_voices(&self) -> bool {
+        #[cfg(feature = "view")]
+        {
+            self.view.sounds.lineage_voices.is_some()
+        }
+        #[cfg(not(feature = "view"))]
+        self.heard.lineage_voices
+    }
+
+    /// The `WrongWay` warning of every slot a HUD is drawn for or a person flies, one tick on:
+    /// `Cue::WrongWay` for each one heard on this machine that lit ([`oag_race::wrong_way`]).
+    pub(crate) fn advance_wrong_way(&mut self) {
+        let mode = self.core.sim.world.mode();
+        let zone = matches!(mode, Mode::Zone | Mode::ZoneBattle | Mode::Detonator);
+        let lineage = self.hears_lineage_voices();
+        #[cfg(feature = "view")]
+        let viewed = self.view.viewport_count();
+        #[cfg(not(feature = "view"))]
+        let viewed = 1;
+        let art = self.wrong_way_art;
+        let delay = if zone && art.slow_in_zone {
+            oag_race::wrong_way::ZONE_DELAY
+        } else {
+            oag_race::wrong_way::DELAY
+        };
+        let quiet = mode == Mode::Eliminator && art.quiet_eliminator && !lineage;
+        for slot in 0..MAX_SHIPS {
+            let flown = self.core.sim.world.person_flown(slot);
+            if !flown && slot != self.core.player_slot() && slot >= viewed {
+                continue;
+            }
+            let facing_back = self.core.sim.facing_back(slot);
+            let dt = self.core.sim.dt;
+            let lit = self.wrong_way[slot].advance(facing_back, delay, dt);
+            if lit && !quiet && self.core.heard_here(slot) {
+                let cue = CueEvent::new(oag_gameplay::cue::Cue::WrongWay, slot);
+                self.core.sim.cues.push(cue);
+            }
         }
     }
 }

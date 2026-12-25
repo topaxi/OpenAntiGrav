@@ -94,7 +94,7 @@ fn a_title_that_waits_longer_in_zone_waits_two_seconds_there_alone() {
         (Mode::SingleRace, WrongWayArt::VITA, 67..=70),
     ] {
         let mut race = race(mode);
-        race.view.huds[0].wrong_way_art = Some(art);
+        race.wrong_way_art = art;
         let (shown, _) = held(&mut race, 180.0, 4.0);
         assert!(first.contains(&shown[0]), "{mode:?} {art:?}: {}", shown[0]);
     }
@@ -104,7 +104,7 @@ fn a_title_that_waits_longer_in_zone_waits_two_seconds_there_alone() {
 fn an_eliminator_of_2048s_own_shows_the_warning_without_its_cue() {
     for (art, cues) in [(WrongWayArt::VITA, 0), (WrongWayArt::LINEAGE, 2)] {
         let mut race = race(Mode::Eliminator);
-        race.view.huds[0].wrong_way_art = Some(art);
+        race.wrong_way_art = art;
         let (shown, sounded) = held(&mut race, 180.0, 3.0);
         assert!(!shown.is_empty(), "{art:?}");
         assert_eq!(sounded.len(), cues, "{art:?}");

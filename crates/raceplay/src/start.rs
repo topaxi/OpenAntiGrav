@@ -1298,6 +1298,10 @@ impl Race {
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
             edges: Default::default(),
+            #[cfg(feature = "sound")]
+            wrong_way: Default::default(),
+            #[cfg(feature = "sound")]
+            wrong_way_art: oag_title::hud::WrongWayArt::LINEAGE,
             #[cfg(not(feature = "view"))]
             heard: Default::default(),
             #[cfg(feature = "view")]

@@ -5,9 +5,7 @@
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_gameplay::cue::CueEvent;
-use oag_race::Mode;
 use oag_render::camera::chase::Chase;
-use oag_title::hud::WrongWayArt;
 
 use crate::airbrake_flaps::{self, FlapPhase};
 use crate::player_step::PlayerStep;
@@ -49,36 +47,6 @@ impl RaceView {
             }
         }
         shown.then(|| CueEvent::new(oag_gameplay::cue::Cue::Message, core.player_slot()))
-    }
-
-    /// The `WrongWay` warning of every slot a HUD is drawn for or a person flies, one tick on:
-    /// `Cue::WrongWay` for each one heard on this machine that lit
-    /// ([`oag_hud::wrong_way`]).
-    pub(crate) fn wrong_way_cues(&mut self, core: &SimRace) -> Vec<CueEvent> {
-        let mode = core.sim.world.mode();
-        let zone = matches!(mode, Mode::Zone | Mode::ZoneBattle | Mode::Detonator);
-        let lineage = self.sounds.lineage_voices.is_some();
-        let viewed = self.viewport_count();
-        let mut cues = Vec::new();
-        for (slot, hud) in self.huds.iter_mut().enumerate() {
-            let flown = core.sim.world.person_flown(slot);
-            if !flown && slot != core.player_slot() && slot >= viewed {
-                continue;
-            }
-            let art = hud.wrong_way_art.unwrap_or(WrongWayArt::LINEAGE);
-            let delay = if zone && art.slow_in_zone {
-                oag_hud::wrong_way::ZONE_DELAY
-            } else {
-                oag_hud::wrong_way::DELAY
-            };
-            let facing_back = core.sim.facing_back(slot);
-            let lit = hud.wrong_way.advance(facing_back, delay, core.sim.dt);
-            let quiet = mode == Mode::Eliminator && art.quiet_eliminator && !lineage;
-            if lit && !quiet && core.heard_here(slot) {
-                cues.push(CueEvent::new(oag_gameplay::cue::Cue::WrongWay, slot));
-            }
-        }
-        cues
     }
 
     /// The particle pool's tick, after every effect this tick started is in it.

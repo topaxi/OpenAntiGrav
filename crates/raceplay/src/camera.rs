@@ -314,13 +314,13 @@ impl Race {
             lines,
             xp_travel,
         } = laps;
+        self.wrong_way_art = art.wrong_way;
         let fade_rate = art
             .pickup_fade
             .map_or(0.0, |fade| f32::from(fade.rate_percent) * 0.01);
         for slot_hud in &mut self.view.huds {
             slot_hud.pickup_fade_rate = fade_rate;
             slot_hud.incoming_enabled = art.incoming_warnings;
-            slot_hud.wrong_way_art = Some(art.wrong_way);
             slot_hud.xp.travel = xp_travel;
         }
         for hud in &mut self.view.huds {

@@ -95,8 +95,10 @@ impl Race {
             if let Some(cue) = self.view.message_cue(&self.core) {
                 self.core.sim.cues.push(cue);
             }
-            let cues = self.view.wrong_way_cues(&self.core);
-            self.core.sim.cues.extend(cues);
+        }
+        #[cfg(feature = "sound")]
+        if !self.quiet {
+            self.advance_wrong_way();
         }
         // Before anything steps, so the perfect start's edge is a change
         // across this tick - see `race::perfect_start`.

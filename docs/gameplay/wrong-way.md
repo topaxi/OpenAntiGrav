@@ -109,8 +109,9 @@ craft flag `craft+0x6ad8` is `-0.4`, and so is 2048's `pilot+0x6128`.
 **2048 against Omega: ported.** Both run the same law off the same numbers, wired as
 `oag_title::hud::WrongWayArt::VITA`; each posts `WrongWay_NGP` out of `Weapons_NGP.bnk`.
 
-Ours: `oag_hud::wrong_way::Warning`, one per slot, advanced with the HUD and never part of the
-simulation's state; `Cue::WrongWay`; the rumble follows the lit warning.
+Ours: `oag_race::wrong_way::Warning`, one per slot, advanced by the race's own tick (so a console
+port raises `Cue::WrongWay` too) and never `World` state or hashed; the HUD widget and the rumble
+follow the same warning. Only a drawn tick moves it, as before: a replayed tick does not.
 
 ## Not ported
 
