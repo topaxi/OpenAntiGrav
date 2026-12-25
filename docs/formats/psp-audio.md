@@ -1930,8 +1930,8 @@ The shared code decides, per 60 Hz tick and per voice:
 
 ### The PSP's sound chip
 
-`ports/psp/race/src/sound.rs`. The engine's mixer runs silent (`Mixer::set_silent`), so it
-keeps each voice's time without reading a sample, and `ports/n3ds/drive/src/voices.rs` turns
+`ports/psp/race/src/sound.rs`. The engine's mixer is never rendered: `Mixer::skip_tick` moves
+each voice's delay, release, loop and end on in one step a voice, reading no sample, and `ports/n3ds/drive/src/voices.rs` turns
 the changes after each tick into commands to the chip: start, retune, stop. The voice of the
 chip is the mixer's pool slot (both are 32). A thread ahead of the race keys them, mixes
 768 samples at a time (17.4 ms) and hands them to `sceAudio`; it allocates nothing.
@@ -1948,7 +1948,7 @@ What our mixer does that `sceSas` has no counterpart for:
 | levels above unity | clamped |
 | the announcers' stitched lines | not loaded: they are laid out from decoded samples |
 
-The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::keeping_adpcm`): about 1.1 MB for a
+The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::Form::Adpcm`): about 1.1 MB for a
 circuit's race (1,070,528 B on 03_Track, 1,174,160 B on 16_Track), against 2.3 MB and more
 decoded.
 

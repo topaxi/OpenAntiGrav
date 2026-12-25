@@ -1,6 +1,6 @@
 //! The mixer's voices turned into what a sound chip is told: start, retune, stop. For a
-//! console whose hardware plays the banks' waveforms, with the engine's mixer kept silent
-//! for the voices' time (`docs/formats/psp-audio.md`, "The PSP's sound chip").
+//! console whose hardware plays the banks' waveforms, with the engine's mixer moved a tick
+//! at a time without rendering (`docs/formats/psp-audio.md`, "The PSP's sound chip").
 
 use std::sync::Arc;
 

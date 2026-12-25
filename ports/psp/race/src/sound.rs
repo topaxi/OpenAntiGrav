@@ -361,8 +361,13 @@ pub(crate) struct Player {
     skipped: u32,
     dropped: u32,
     ticks: u32,
+    /// The race thread's share: all of a tick's sound, and the mixer's part of it.
     tick_us: u64,
     tick_worst_us: u32,
+    /// The worst tick: its number in the race, its cue logic and its mixer.
+    worst: (u32, u32, u32),
+    mixer_us: u64,
+    mixer_worst_us: u32,
     /// Cues the loader could not read.
     missing: usize,
     /// Every key-on, for the comparison with a PC's.
@@ -390,6 +395,9 @@ impl Player {
             ticks: 0,
             tick_us: 0,
             tick_worst_us: 0,
+            worst: (0, 0, 0),
+            mixer_us: 0,
+            mixer_worst_us: 0,
             missing: 0,
             keys: log_keys.then(Vec::new),
         })
@@ -416,6 +424,9 @@ impl Player {
         self.ticks = 0;
         self.tick_us = 0;
         self.tick_worst_us = 0;
+        self.worst = (0, 0, 0);
+        self.mixer_us = 0;
+        self.mixer_worst_us = 0;
         for counter in [
             &FIGURES.grains,
             &FIGURES.sas_us,
@@ -494,12 +505,20 @@ impl Player {
     pub(crate) fn tick(&mut self, field: &mut Field, listener: Listener) {
         let began = now();
         self.sound.tick(field, listener);
+        let logic = now().wrapping_sub(began);
         self.send();
+        let skipped = now();
         self.sound.advance();
+        let mixer = now().wrapping_sub(skipped);
         let took = now().wrapping_sub(began);
+        if took > self.tick_worst_us {
+            self.tick_worst_us = took;
+            self.worst = (self.ticks, logic, mixer);
+        }
         self.ticks += 1;
         self.tick_us += u64::from(took);
-        self.tick_worst_us = self.tick_worst_us.max(took);
+        self.mixer_us += u64::from(mixer);
+        self.mixer_worst_us = self.mixer_worst_us.max(mixer);
     }
 
     /// Parks the voices behind the pause screen and lets them go on after it.
@@ -567,9 +586,15 @@ impl Player {
                 read(&FIGURES.last_error)
             ),
             format!(
-                "sound: race thread us a tick mean {} worst {}",
+                "sound: main thread us a tick mean {} worst {}, of which mixer mean {} worst {}",
                 self.tick_us / u64::from(ticks),
-                self.tick_worst_us
+                self.tick_worst_us,
+                self.mixer_us / u64::from(ticks),
+                self.mixer_worst_us
+            ),
+            format!(
+                "sound: worst tick was tick {} of the race: cue logic {} us, mixer {} us",
+                self.worst.0, self.worst.1, self.worst.2
             ),
         ]
     }
