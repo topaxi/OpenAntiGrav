@@ -564,6 +564,9 @@ impl Client {
             });
             return Err(anyhow::anyhow!(reason));
         }
+        // The first tick would learn the plans, and the server races on meanwhile: here the others
+        // still wait for this machine. The host does the same (`Host::new`).
+        race.core.ensure_speed_plans();
         let people = usize::from(welcome.params.people);
         race.set_seat(Some(welcome.seat));
         self.confirmed = Some(race.snapshot_sim());

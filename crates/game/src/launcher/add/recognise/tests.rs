@@ -30,11 +30,16 @@ pub(crate) fn zip_of(path: &Path, members: &[(&str, Vec<u8>)]) {
 
 /// A one-entry WAD in the layout of `docs/formats/wad.md`.
 pub(crate) fn wad(text: &[u8]) -> Vec<u8> {
+    wad_holding("only", text)
+}
+
+/// [`wad`], with its one entry under `name`.
+pub(crate) fn wad_holding(name: &str, text: &[u8]) -> Vec<u8> {
     let len = u32::try_from(text.len()).unwrap();
     let mut out = Vec::new();
     out.extend_from_slice(&1u32.to_le_bytes());
     out.extend_from_slice(&1u32.to_le_bytes());
-    out.extend_from_slice(&oag_formats::wad::hash_name("only").to_le_bytes());
+    out.extend_from_slice(&oag_formats::wad::hash_name(name).to_le_bytes());
     out.extend_from_slice(&64u32.to_le_bytes());
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(&len.to_le_bytes());

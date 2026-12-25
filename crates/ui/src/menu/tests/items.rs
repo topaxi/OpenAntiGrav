@@ -1,5 +1,5 @@
 //! A list page (`super::super::items`): rows that open, Square and the ON/OFF column that
-//! toggle, and an order that is decided on entry.
+//! toggle, in the order they were built.
 
 use super::*;
 
@@ -94,17 +94,10 @@ fn entered(items: &[(&str, &str)], id: &str) -> Menu {
 const FOUR: [(&str, &str); 4] = [("a", "off"), ("b", "on"), ("c", "fixed"), ("d", "off")];
 
 #[test]
-fn entering_the_list_puts_the_rows_that_are_on_first_each_group_as_built() {
+fn a_list_stands_in_the_order_built_and_a_toggle_moves_nothing() {
     let mut menu = model(&FOUR);
     assert!(menu.push("list"), "a jump enters it too");
-    assert_eq!(ids(&menu), ["b", "c", "a", "d"]);
-    let mut menu = model(&FOUR);
-    press(&mut menu, &[Button::Cross]);
-    assert_eq!(ids(&menu), ["b", "c", "a", "d"]);
-}
-
-#[test]
-fn square_steps_the_row_where_it_is_and_the_next_entry_sorts_it() {
+    assert_eq!(ids(&menu), ["a", "b", "c", "d"]);
     let mut menu = entered(&FOUR, "b");
     let events = press(&mut menu, &[Button::Square]);
     assert_eq!(
@@ -114,22 +107,10 @@ fn square_steps_the_row_where_it_is_and_the_next_entry_sorts_it() {
             value: Value::Text("off".to_string()),
         }]
     );
-    assert_eq!(ids(&menu), ["b", "c", "a", "d"], "nothing moves on screen");
+    press(&mut menu, &[Button::Circle]);
+    press(&mut menu, &[Button::Cross]);
+    assert_eq!(ids(&menu), ["a", "b", "c", "d"]);
     assert_eq!(focused(&menu), "b");
-
-    press(&mut menu, &[Button::Circle]);
-    press(&mut menu, &[Button::Cross]);
-    assert_eq!(ids(&menu), ["c", "a", "b", "d"], "off now, in build order");
-    assert_eq!(focused(&menu), "b", "the cursor followed its row");
-
-    press(&mut menu, &[Button::Square]);
-    press(&mut menu, &[Button::Circle]);
-    press(&mut menu, &[Button::Cross]);
-    assert_eq!(
-        ids(&menu),
-        ["b", "c", "a", "d"],
-        "back on: where it was built, not where it had been moved to"
-    );
 }
 
 #[test]
@@ -190,7 +171,6 @@ fn the_footer_names_square_only_on_a_row_it_toggles() {
     assert_eq!(menu.reset_offered(), None);
     press(&mut menu, &[Button::Down]);
     press(&mut menu, &[Button::Down]);
-    press(&mut menu, &[Button::Down]);
     assert_eq!(menu.page().entries[menu.selected()].label(), "BACK");
     assert_eq!(menu.reset_offered(), None);
 }
@@ -198,7 +178,7 @@ fn the_footer_names_square_only_on_a_row_it_toggles() {
 /// A rebuilt tree (the owner rebuilds on every toggle) puts the rows, the cursor, the window
 /// and a pointer's mark back where they were.
 #[test]
-fn a_rebuilt_list_keeps_the_order_the_cursor_and_the_window() {
+fn a_rebuilt_list_keeps_the_cursor_and_the_window() {
     let many: Vec<(String, &str)> = (0..20).map(|n| (format!("m{n:02}"), "on")).collect();
     let many: Vec<(&str, &str)> = many.iter().map(|(id, v)| (id.as_str(), *v)).collect();
     let mut menu = entered(&many, "m00");
@@ -230,10 +210,8 @@ fn a_rebuilt_list_keeps_the_order_the_cursor_and_the_window() {
 
     let mut rebuilt_items = many.clone();
     rebuilt_items[edge].1 = "off";
-    let orders = menu.item_orders();
     let trail = menu.trail();
     let mut rebuilt = model(&rebuilt_items);
-    rebuilt.set_item_orders(&orders);
     assert!(rebuilt.restore_trail(&trail));
     assert_eq!(ids(&rebuilt), ids(&menu), "the row did not sink");
     assert_eq!(focused(&rebuilt), held);
@@ -266,8 +244,8 @@ fn click(menu: &mut Menu, skin: &Skin, frame: &Frame, row: usize, part: Part) ->
 fn a_click_on_the_on_off_column_toggles_and_on_the_name_opens() {
     let mut menu = entered(&FOUR, "b");
     let frame = Frame::default();
-    // Row 2 is `a`, an off row.
-    let events = click(&mut menu, &skin(), &frame, 2, Part::StepForward);
+    // Row 0 is `a`, an off row.
+    let events = click(&mut menu, &skin(), &frame, 0, Part::StepForward);
     assert_eq!(
         events,
         [MenuEvent::Changed {
@@ -276,16 +254,16 @@ fn a_click_on_the_on_off_column_toggles_and_on_the_name_opens() {
         }]
     );
     assert_eq!(
-        click(&mut menu, &skin(), &frame, 2, Part::Row),
+        click(&mut menu, &skin(), &frame, 0, Part::Row),
         [MenuEvent::OpenItem("a".to_string())]
     );
     // The one-value row has no toggle target: all of it opens.
     let regions = pointer::regions(&menu, &skin(), &frame, &measure);
-    assert!(regions.iter().any(|r| r.row == 1));
+    assert!(regions.iter().any(|r| r.row == 2));
     assert!(
         regions
             .iter()
-            .all(|r| ![1, 4].contains(&r.row) || r.part == Part::Row),
+            .all(|r| ![2, 4].contains(&r.row) || r.part == Part::Row),
         "ALWAYS ON and BACK: {regions:?}"
     );
 }
@@ -323,13 +301,13 @@ fn on_hds_list_blocks_the_value_block_toggles_and_the_label_block_opens() {
     let regions = pointer::regions(&menu, &skin, &frame, &measure);
     let value = regions
         .iter()
-        .filter(|r| r.row == 2)
+        .filter(|r| r.row == 0)
         .max_by(|a, b| a.rect[0].total_cmp(&b.rect[0]))
         .copied()
         .expect("targets");
     let label = regions
         .iter()
-        .find(|r| r.row == 2 && r.part == Part::Row)
+        .find(|r| r.row == 0 && r.part == Part::Row)
         .expect("a label block");
     assert!(
         value.rect[0] >= label.rect[0] + label.rect[2],
@@ -358,7 +336,7 @@ fn on_hds_list_blocks_the_value_block_toggles_and_the_label_block_opens() {
         }]
     );
     assert_eq!(
-        click(&mut menu, &skin, &frame, 2, Part::Row),
+        click(&mut menu, &skin, &frame, 0, Part::Row),
         [MenuEvent::OpenItem("a".to_string())]
     );
 }
@@ -377,7 +355,6 @@ fn a_rebuilt_list_keeps_a_window_the_cursor_sits_in_the_middle_of() {
     }
     let window = menu.scroll();
     let mut rebuilt = model(&many);
-    rebuilt.set_item_orders(&menu.item_orders());
     assert!(rebuilt.restore_trail(&menu.trail()));
     assert_eq!(rebuilt.scroll(), window);
     assert_eq!(focused(&rebuilt), focused(&menu));

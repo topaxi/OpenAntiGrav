@@ -57,7 +57,7 @@
 use std::path::Path;
 
 use oag_mesh::mesh::{self, Model};
-use oag_title::player_skin::{PREFIX, PlayerSkins};
+use oag_title::player_skin::{PREFIX, PlayerSkins, Sheet};
 
 /// A player's own picture ([`crate::user_skin::entry`]) on `hull`: the PSP hull's four slots,
 /// or the quadrants of the PS2 atlas of the team `hull_name` belongs to. A file that will not
@@ -83,17 +83,29 @@ fn apply_picture(
             return;
         }
     };
-    let textures = picture.textures();
-    let team = hull_name.rsplit(['\\', '/']).nth(1).unwrap_or_default();
-    let atlas = hull
-        .textures
-        .iter()
-        .flatten()
-        .any(|slot| mesh::ship_skin::is_ps2_atlas(&slot.label));
-    let applied = if atlas {
-        mesh::ship_skin::apply_picture_ps2(hull, &textures, player.atlas_of(team))
-    } else {
-        mesh::ship_skin::apply_picture(hull, &textures)
+    let applied = match player.sheet {
+        Sheet::NameOrder => {
+            let applied = mesh::ship_skin::apply_quarters(hull, &picture);
+            // The far hull has a texture of its own with no picture: a painted craft keeps the near
+            // hull at every distance.
+            if applied > 0 {
+                hull.keep_nearest();
+            }
+            applied
+        }
+        Sheet::Editor { .. } => {
+            let textures = picture.textures();
+            let team = hull_name.rsplit(['\\', '/']).nth(1).unwrap_or_default();
+            let atlas = hull
+                .textures
+                .iter()
+                .flatten()
+                .any(|slot| mesh::ship_skin::is_ps2_atlas(&slot.label));
+            match player.atlas_of(team).filter(|_| atlas) {
+                Some(order) => mesh::ship_skin::apply_picture_ps2(hull, &textures, order),
+                None => mesh::ship_skin::apply_picture(hull, &textures),
+            }
+        }
     };
     report.push(format!(
         "{shown}: player skin at {0}x{0}, {applied} texture slot(s) repainted",

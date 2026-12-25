@@ -908,3 +908,4 @@
 0x8128e580	function	Psys_DrawInstanceParticles	82	particle-bars.md
 0x8128db48	function	Particle_PushBarBatch	85	particle-bars.md
 0x811f75fe	function	MissileExplosion_Start	85	particle-bars.md
+0x81211592	function	Camera_ArmShake	90	camera-shake.md

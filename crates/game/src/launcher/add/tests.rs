@@ -824,6 +824,7 @@ fn a_drop_on_a_chooser_with_games_is_judged_against_the_folders_it_was_given() {
     let launcher = chooser(false).with_folders(Folders {
         games: PathBuf::from("g"),
         dlc: PathBuf::from("d"),
+        dlc_cache: PathBuf::new(),
         mods: PathBuf::from("m"),
         skins: PathBuf::new(),
     });

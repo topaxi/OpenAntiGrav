@@ -520,6 +520,7 @@ impl Race {
             let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
             if let Some(hit) = hits.get_mut(beam.target as usize) {
                 hit.landed = true;
+                hit.weapon = Some(oag_tables::weapons::Weapon::LeachBeam);
             }
             #[cfg(feature = "fx")]
             self.hit_sparks(&hits, true, true);

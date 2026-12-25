@@ -13,7 +13,7 @@ use oag_mesh::mesh::{self, Model};
 use oag_race::Mode;
 use oag_texture::replacer::Image;
 use oag_texture::skin_picture::{self, MAX_BYTES, Picture};
-use oag_title::player_skin::{PREFIX, PlayerSkins};
+use oag_title::player_skin::{PREFIX, PlayerSkins, Sheet};
 
 pub mod add;
 pub mod info;
@@ -45,6 +45,9 @@ pub struct UserSkin {
     pub stamp: Stamp,
     /// What it says about itself.
     pub info: Info,
+    /// The hull stem it is painted for, where not the team's own
+    /// ([`PlayerSkins::hull_folders`]).
+    pub hull: Option<&'static str>,
 }
 
 impl UserSkin {
@@ -54,10 +57,11 @@ impl UserSkin {
         self.info.name.as_deref().unwrap_or(&self.name)
     }
 
-    /// Whether a `mode` race offers it.
+    /// Whether a `mode` race on the hull `hull` offers it, where `painted` is whether the title
+    /// paints every craft itself in an Eliminator.
     #[must_use]
-    pub fn fits(&self, mode: Mode) -> bool {
-        self.info.fits(mode)
+    pub fn flies(&self, mode: Mode, painted: bool, hull: Option<&'static str>) -> bool {
+        self.hull == hull && self.info.fits(mode, painted)
     }
 
     /// The pick's id: [`PREFIX`] and the name.
@@ -276,6 +280,19 @@ pub fn scan(roots: &[PathBuf], skins: &PlayerSkins, teams: &[String]) -> Listing
     .run(roots)
 }
 
+/// [`scan`] for a `teams` that is not every team of the game, such as a race's grid: a folder of
+/// another team is no mistake and is not warned about.
+#[must_use]
+pub fn scan_among(roots: &[PathBuf], skins: &PlayerSkins, teams: &[String]) -> Listing {
+    Scan {
+        skins,
+        teams,
+        strays: false,
+        listing: Listing::new(),
+    }
+    .run(roots)
+}
+
 /// One look through the folders.
 struct Scan<'a> {
     skins: &'a PlayerSkins,
@@ -305,26 +322,33 @@ impl Scan<'_> {
                 .collect();
             for (team, dir) in &folders {
                 for path in sorted(dir) {
-                    self.add(Some(team), path);
+                    self.add(Some(team), None, path);
+                }
+                for (stem, folder) in self.skins.hull_folders {
+                    for path in sorted(&dir.join(folder)) {
+                        self.add(Some(team), Some(stem), path);
+                    }
                 }
             }
             for path in &files {
-                self.add(None, path.clone());
+                self.add(None, None, path.clone());
             }
             for (team, dir) in &folders {
                 for zip in sorted(dir).iter().filter(|path| place::is_zip(path)) {
                     for member in place::members(zip) {
-                        self.add(Some(team), member);
+                        let hull = self.hull_in_zip(&member);
+                        self.add(Some(team), hull, member);
                     }
                 }
             }
             for zip in files.iter().filter(|path| place::is_zip(path)) {
                 for member in place::members(zip) {
-                    let inside = place::folder_in_zip(&member);
+                    let hull = self.hull_in_zip(&member);
+                    let inside = place::folder_in_zip(&member, hull.is_some());
                     let team = inside
                         .and_then(|folder| team_of(self.skins, self.teams, &folder))
                         .map(str::to_string);
-                    self.add(team.as_deref(), member);
+                    self.add(team.as_deref(), hull, member);
                 }
             }
         }
@@ -335,8 +359,18 @@ impl Scan<'_> {
         self.listing
     }
 
+    /// The hull a zip's member is painted for, off the folder it lies in.
+    fn hull_in_zip(&self, member: &Path) -> Option<&'static str> {
+        let folder = place::parent_in_zip(member)?;
+        self.skins
+            .hull_folders
+            .iter()
+            .find(|(_, own)| own.eq_ignore_ascii_case(&folder))
+            .map(|(stem, _)| *stem)
+    }
+
     /// Takes the picture at `path` for `team`, else for the team its info names.
-    fn add(&mut self, team: Option<&str>, path: PathBuf) {
+    fn add(&mut self, team: Option<&str>, hull: Option<&'static str>, path: PathBuf) {
         let name = match name_of(&path) {
             None => return,
             Some(Err(why)) => {
@@ -346,9 +380,11 @@ impl Scan<'_> {
             Some(Ok(name)) => name,
         };
         let taken = |listing: &Listing, team: &str| {
-            listing
-                .get(team)
-                .is_some_and(|found| found.iter().any(|skin| skin.name == name))
+            listing.get(team).is_some_and(|found| {
+                found
+                    .iter()
+                    .any(|skin| skin.name == name && skin.hull == hull)
+            })
         };
         if team.is_some_and(|team| taken(&self.listing, team)) {
             return;
@@ -382,6 +418,7 @@ impl Scan<'_> {
             path,
             stamp,
             info,
+            hull,
         });
     }
 }
@@ -393,7 +430,9 @@ pub fn keep_last_good(mut scanned: Listing, before: &Listing) -> Listing {
     for (team, old) in before {
         let found = scanned.entry(team.clone()).or_default();
         for skin in old {
-            if !found.iter().any(|new| new.name == skin.name)
+            if !found
+                .iter()
+                .any(|new| new.name == skin.name && new.hull == skin.hull)
                 && found.len() < MAX_SKINS
                 && place::still_there(&skin.path)
             {
@@ -460,9 +499,13 @@ pub fn find(
     skins: &PlayerSkins,
     team: &str,
     name: &str,
+    hull: Option<&'static str>,
 ) -> Result<PathBuf, String> {
     let pick = |listing: &Listing| {
-        let found = listing.get(team)?.iter().find(|skin| skin.name == name)?;
+        let found = listing
+            .get(team)?
+            .iter()
+            .find(|skin| skin.name == name && skin.hull == hull)?;
         (roots.iter().any(|root| found.path.starts_with(root)) && place::still_there(&found.path))
             .then(|| found.path.clone())
     };
@@ -485,6 +528,18 @@ pub fn find(
 /// neither.
 #[must_use]
 pub fn template(hull: &Model, skins: &PlayerSkins, team: &str) -> Option<Image> {
+    if skins.sheet == Sheet::NameOrder {
+        let textures: Vec<Image> = mesh::ship_skin::paintable(hull)
+            .into_iter()
+            .filter_map(|(_, slots)| {
+                let slot = hull.textures[*slots.first()?].as_ref()?;
+                let disc = mesh::ship_skin::disc_size(slot);
+                let base = mesh::ship_skin::base_level(slot)?;
+                Some(sampled(&base, disc))
+            })
+            .collect();
+        return (!textures.is_empty()).then(|| skin_picture::compose_quarters(&textures));
+    }
     let mut slots: [Option<Image>; 3] = [None, None, None];
     for slot in hull.textures.iter().flatten() {
         let base = match &slot.texels {
@@ -499,7 +554,7 @@ pub fn template(hull: &Model, skins: &PlayerSkins, team: &str) -> Option<Image> 
         };
         if mesh::ship_skin::is_ps2_atlas(&slot.label) {
             let tile = slot.width / 2;
-            return Some(skin_picture::compose(&skins.atlas_of(team).map(
+            return Some(skin_picture::compose(&skins.atlas_of(team)?.map(
                 |(column, row)| {
                     skin_picture::cut_tile(&image, (u32::from(column), u32::from(row)), tile)
                 },
@@ -515,6 +570,22 @@ pub fn template(hull: &Model, skins: &PlayerSkins, team: &str) -> Option<Image> 
         return None;
     };
     Some(skin_picture::compose(&[first, second, third]))
+}
+
+/// `image` at `size`, nearest.
+fn sampled(image: &Image, (width, height): (u32, u32)) -> Image {
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let at = ((y * image.height / height) * image.width + x * image.width / width) as usize;
+            rgba.extend_from_slice(&image.rgba[at * 4..at * 4 + 4]);
+        }
+    }
+    Image {
+        width,
+        height,
+        rgba,
+    }
 }
 
 /// [`scan`], keeping the last good entry of a file that is being saved

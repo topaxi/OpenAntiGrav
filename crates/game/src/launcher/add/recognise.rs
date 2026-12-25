@@ -48,8 +48,11 @@ impl Extra {
     pub(super) fn teamed(skin: Unteamed, choice: &Choice) -> Self {
         Self::Skin {
             name: skin.name,
-            team: Some(choice.label.clone()),
-            folder: Path::new(choice.folder).join(&choice.team),
+            team: Some(choice.label.clone()).filter(|label| !label.is_empty()),
+            folder: match choice.team.as_str() {
+                "" => Path::new(choice.folder).to_path_buf(),
+                team => Path::new(choice.folder).join(team),
+            },
         }
     }
 }
@@ -61,6 +64,8 @@ pub struct Folders {
     pub games: PathBuf,
     /// DLC packs.
     pub dlc: PathBuf,
+    /// Where a pack's zip is unpacked to be read.
+    pub dlc_cache: PathBuf,
     /// Mods and texture packs.
     pub mods: PathBuf,
     /// Player skins.
@@ -76,6 +81,7 @@ impl Folders {
         Self {
             games: oag_source::source::games_folder(),
             dlc: folder_in(dlc_roots, user("dlc")),
+            dlc_cache: oag_source::cache::default_dlc_cache_dir(),
             mods: folder_in(mod_bases, oag_mod::user_mods_dir()),
             skins: skins_folder(user("skins")),
         }
@@ -99,7 +105,11 @@ fn folder_in(list: &[PathBuf], preferred: Option<PathBuf>) -> PathBuf {
 /// cannot be added, `None` when it is neither (it may still be a game).
 ///
 /// Reads the file: a worker.
-pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<String>>> {
+pub(super) fn extra(
+    file: &Path,
+    installed: &[String],
+    words: &Words,
+) -> Option<Result<Extra, Vec<String>>> {
     let kind = file
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase());
@@ -107,7 +117,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     if kind.as_deref() == Some("png") {
-        return super::skin::recognised(file);
+        return super::skin::recognised(file, installed);
     }
     let is_zip = oag_source::dlc::is_zip(file);
     if !is_zip && kind.as_deref() != Some("oagmod") {
@@ -125,7 +135,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     let content = oag_source::dlc::probe(file);
     // A zip of WADs is a DLC pack, whatever pictures lie beside them.
     if content.is_none() {
-        return super::skin::recognised(file);
+        return super::skin::recognised(file, installed);
     }
     let content = content?;
     if content == oag_source::dlc::Content::PureEncrypted {
@@ -285,4 +295,4 @@ pub(super) fn batch(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

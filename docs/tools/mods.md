@@ -206,22 +206,27 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   off is switched on through `[mods] enabled = ["ppsspp.my-pack"]`, beside `disabled` for a mod
   that starts on; an id is in at most one. The MODS list and a mod's ENABLED row write the right one.
   The page's ADDS line for a pack that is on reads **TEXTURES**.
-- **What it does.** A race load opens the packs that are on and made for the running title, takes the first whose `[games]`
-  names the disc's serial (packs are tried newest first: the `YYYY-MM-DD` in a pack's name, the
-  undated last, equal dates in the order found; `oag_mod::texture_pack::release_date`) (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
-  they build a picture. The front end keeps its pack on from boot, or from the MODS switch, until
+- **What it does.** A race load opens the packs that are on and made for the running title, keeps
+  the ones whose `[games]` names the disc's serial (a PSP disc for PPSSPP packs, a PS2 disc for
+  PCSX2 ones; the two are never mixed), and the decoders ask them as they build a picture. **Several
+  packs stack**: they are asked in [load order](#mod-order), which without a choice of the player's is newest
+  first (the `YYYY-MM-DD` in a pack's name, the undated last, equal dates in the order found;
+  `oag_mod::texture_pack::release_date`), the first with a picture
+  for a texture wins, and a pack that has none (no key, a blank line, or a PNG it does not ship or
+  that does not decode) leaves it to the next (`oag_texture::replacer::Stack`). The front end keeps its pack on from boot, or from the MODS switch, until
   it is switched off, so the menus' 3D models (the Ship Select craft included) and the PS2 loading
   screen's wave draw it too; a race
   load uses its own and puts the menus' back, and a load without mods (a benchmark) draws the disc's
-  and then restores. On Pure the front end's faces and sheet stay the disc's (their palette is
-  rewritten at run time) and Pure's menus draw no textured model (its Team Selection craft is a
-  still). A PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
+  and then restores. On Pure the front end's faces stay the disc's (their palette is
+  rewritten at run time) while its menu pictures draw the pack; Pure's menus draw no textured
+  model (its Team Selection craft is a still). A PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
   by the name PCSX2 gives them; a PPSSPP pack: a `.vex` texture (hulls, tracks) by its key, and the whole-image `.mip`
   textures the load reads for flares, clouds and mist, the race HUD's sprite sheet and the HUD
   the fonts it draws with, each at the picture's own size (a pack picture is a PNG or a PPSSPP `.zim`);
   the PNG is read the first time its
-  texture is decoded, under a 192 MiB cache cap (a single picture past the cap is read each time
-  and never kept; only the pack in use holds any). The front end's faces (menu rows, ticker, loading
+  texture is decoded, under a 192 MiB cache cap per pack (a single picture past the cap is read
+  each time and never kept; only the packs in use hold any). On a Pure race with both fetched packs
+  on, NR74W's peaked at 189 MB and reTokyo's at 2 MB (2026-12-25). The front end's faces (menu rows, ticker, loading
   line) and its art (the menu frame, footer, arrows, the logo) draw from it too; a switch on the
   MODS page applies at once, without a restart. Off, a frame is byte-identical to
   the game without the mod. Rendering only: nothing reaches `World`, a snapshot or the LAN
@@ -364,7 +369,7 @@ time = 2.5
 - **What happens.** The value replaces the attribute on the disc's own document before the one
   decoder reads it, so every other value is the disc's and the mod ships none of it. A patch
   never adds an attribute: one the block does not author (or a weapon the table does not hold) is
-  not applied. Of two mods setting one attribute, the first in search order wins. The load report
+  not applied. Of two mods setting one attribute, the first in [load order](#mod-order) wins. The load report
   (`debug`) names every value set, with the disc's, and every one that was not applied.
 - **Where.** (A simulation module's, `[effects]`, `[shaders]`, `[sounds]` and `[icons]` follow the
   same rule: on a cross-disc race the craft's title is matched, not the circuit's.) The titles the mod's `titles` admit (empty: every title), matched on a cross-disc
@@ -411,7 +416,7 @@ lead = 0          # aim where the rival is, not where it will be
   degrades from: Elite (the default) and Ace fly them as set, Skilled and Novice scale
   `pull`, `lead`, `patience` and `lead-miss`
   (`oag_ai::Difficulty::aim_skill`: a share of the first three, a wider `lead-miss`), and a campaign cell's skill scale and an autopilot's
-  level start from them too. Of two mods setting one value, the first in search order wins.
+  level start from them too. Of two mods setting one value, the first in [load order](#mod-order) wins.
   The load report (`debug`) names each value with its mod (`ai aim: <id> sets rocket.pull =
   0.5`).
 - **Where.** In every race of the titles the mod's `titles` admit (empty: every title) that our
@@ -439,7 +444,7 @@ The value of that setting (saved pick, else the row's `default`) names one of th
 With no mod on, or any other value (a `warn` names the mod), the title's own rule stands: Pulse's
 original keeps the field, grids the opponents by points and starts the person last
 ([grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30));
-HD/Fury, Omega and 2048 inherit it. The first mod in search order that is on, admits the title and
+HD/Fury, Omega and 2048 inherit it. The first mod in [load order](#mod-order) that is on, admits the title and
 picks a known rule wins. The first leg is the title's own grid. The tie order is **chosen, not
 measured**; before the first `advance` it is slot order with the person behind the opponents.
 
@@ -479,7 +484,7 @@ trail = { file = "fx/trail.toml", as = ["trail-hitship", { trigger = "trail-hits
   manifest's `titles`, a `platform` that title has no pressing for (only Pulse has `ps2`), an empty
   list, and two claims on one trigger with the same title and platform.
 - **Which wins.** Within a mod the most specific claim: title and platform, then title, then platform,
-  then neither. Between mods the first in search order that claims the trigger for this title and
+  then neither. Between mods the first in [load order](#mod-order) that claims the trigger for this title and
   platform; the load report names each one left out.
 - **Pictures.** A `texture` path is a file of the mod (a PNG, or an `OAGMASK` text mask); one the mod
   does not hold is looked up in the race's archives, which is how a `fallback/<title>/` entry answers.
@@ -565,7 +570,7 @@ by its path under the folder: `fallback/wipeout-pulse/Data/XML/Foo.xml` is Pulse
 
 An entry answers only a name **no disc or DLC holds**: it is searched after the DLC packs and
 before this project's own embedded fallback, and a player's `overrides/<title>/` file wins
-over it. Several mods holding one name: the first in search order wins. The load report
+over it. Several mods holding one name: the first in [load order](#mod-order) wins. The load report
 names every entry a mod answered. A mod cannot replace disc data this way. The MODS detail
 page's ADDS line reads **GAME FILES** for a mod that is on and holds entries for the running
 title.
@@ -616,21 +621,41 @@ mod files until `git submodule update`. Two lines make that visible:
   when the build was given its hash, an AppImage or `just test-data`):
   `assets/mods/official is at c6cd38a, this build's commit pins 0d2c1da: ...`.
 
+## Mod order
+
+Where two mods set one thing, the first in **load order** wins: a texture's picture, a weapon or AI
+aim value, a craft, a string, an effect's trigger, a tournament grid, a fallback entry. A campaign's
+own mod still wins over a title-wide one.
+
+Without a choice it is the search order, with the texture packs trading places among themselves so
+the newest dated leads (`oag_game::mods::order::arrange`). No file date is read. The player changes
+it on [the MODS page](#the-mods-page) with the ORDER row; it is kept by mod id in `[mods] order`
+of the settings file, one order for every title. A mod the list does not name (installed since)
+stands where it would have by default, and an id no installed mod has does nothing. The built-in
+mod takes no place in it.
+
+A network race does not use it: every machine mounts the race's mods in id order, so the order a
+room's players chose cannot make two machines simulate differently, and it is no part of what a
+room compares. A replay records the load order its race mounted (`Header::active_mods`) and
+rebuilds in that.
+
 ## The MODS page
 
 Every title's main menu has a **MODS** row under OPTIONS (added by `oag-extras` like any mod row,
-after RECORDS and before QUIT). It opens a list with one row per mod, name and `ON`/`OFF`, the
-mods that are on first; accept opens a mod's detail page and Square toggles it. The list, its
+after RECORDS and before QUIT). It opens a list with one row per mod, name and `ON`/`OFF`, in
+[load order](#mod-order) under the built-in; accept opens a mod's detail page and Square toggles it. The list, its
 controls, its order and the pointer are in [the MODS page](../ui/mods-page.md).
 
 The detail page has a **MOD** row that steps through the mods (built-in first, then each mod in
-search order, then what was left out); an **ENABLED** row that turns the mod MOD is on on or off;
+load order, then what did not open); an **ENABLED** row that turns the mod MOD is on on or off;
+an **ORDER** row, `2 OF 7`, whose step moves that mod in the [load order](#mod-order) among the mods
+listed (there only for an installed mod with another to be ordered against);
 a **SETTINGS** row that opens that mod's settings page, there only while the mod is on and its
 `menu.toml` names one (`settings`, below); and under them the lines for that mod: id, version
 (marked BUILT IN for `oag-extras`), authors, licence (**NO LICENSE STATED** when the manifest has
 neither `license` nor `license-file`; `see <file>` for a `license-file`) and what it added. Values
 over 22 characters are cut with `...`. Where the page has no room for every line (Pulse: four
-under the three rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
+under the four rows), AUTHORS goes first, then VERSION, then LICENSE, then SENDS and HEARS, and ID last (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
 
 **Network races** ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
 A mod changes a race (a **race mod**) when it has `network-races` (absent: `true`) and one of: a

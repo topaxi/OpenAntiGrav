@@ -31,7 +31,7 @@ pub(super) fn resolve(
     title: &'static oag_title::Title,
     team: &str,
     asked: Option<&str>,
-    mode: Mode,
+    (mode, circuit_hull): (Mode, Option<&'static str>),
     report: &mut Vec<String>,
 ) -> Option<String> {
     let asked = asked?;
@@ -49,7 +49,7 @@ pub(super) fn resolve(
         return None;
     }
     if let Some(name) = asked.strip_prefix(PREFIX) {
-        return own(title, team, name, mode, report);
+        return own(title, team, name, (mode, circuit_hull), report);
     }
     // An Eliminator forces its own skin on every craft, whatever was asked: see [`forced`].
     if mode == Mode::Eliminator && title.race.eliminator_skin.is_some() {
@@ -68,12 +68,14 @@ fn own(
     title: &'static oag_title::Title,
     team: &str,
     name: &str,
-    mode: Mode,
+    (mode, circuit_hull): (Mode, Option<&'static str>),
     report: &mut Vec<String>,
 ) -> Option<String> {
     let skins = title.race.player_skins?;
-    match oag_livery::user_skin::find(&oag_livery::user_skin::roots(), skins, team, name) {
-        Ok(path) if oag_livery::user_skin::info_at(&path).fits(mode) => {
+    let hull = skins.own_hull(circuit_hull);
+    let painted = title.race.eliminator_skin.is_some();
+    match oag_livery::user_skin::find(&oag_livery::user_skin::roots(), skins, team, name, hull) {
+        Ok(path) if oag_livery::user_skin::info_at(&path).fits(mode, painted) => {
             Some(oag_livery::user_skin::entry(&path))
         }
         Ok(_) => {

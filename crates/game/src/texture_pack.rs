@@ -50,16 +50,10 @@ pub fn packs_for(
                 .map_or("", |pack| pack.format.emulator())
         );
     }
-    // The load uses the first pack that names the disc: the newest-dated pack leads, the
-    // undated follow, and packs of one date keep the order they were found in.
-    let mut on: Vec<_> = mods
-        .player_on(title, platform)
+    // The load asks the packs in this order and the first with a picture wins: the load order
+    // of the mods (`crate::mods::order`).
+    mods.player_on(title, platform)
         .filter(|module| module.manifest.texture_pack.is_some())
-        .collect();
-    on.sort_by_key(|module| {
-        std::cmp::Reverse(oag_mod::texture_pack::release_date(&module.manifest.name))
-    });
-    on.into_iter()
         .map(|module| {
             let label = module.label();
             oag_mod::Mod::open(Path::new(&label))

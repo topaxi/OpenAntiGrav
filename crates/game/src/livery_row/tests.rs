@@ -40,7 +40,7 @@ fn row(team: &str, loyalty: u32, mode: Mode) -> Livery {
         &oag_ui::language::StringTable::default(),
         &records,
         &crate::unlock::ModelGate::none(),
-        mode,
+        (mode, None),
     )
 }
 
@@ -202,6 +202,7 @@ fn the_players_pictures_follow_the_teams_variants() {
         path: "/skins/Loud.png".into(),
         stamp: Default::default(),
         info: Default::default(),
+        hull: None,
     };
     oag_livery::user_skin::publish([("Assegai".to_string(), vec![found])].into());
 

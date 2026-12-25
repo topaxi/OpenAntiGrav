@@ -239,6 +239,9 @@ impl RaceView {
         evaluated: &Evaluated,
     ) {
         let model_matrix = self.ship_model_matrix_of(core, slot);
+        self.contact
+            .shake
+            .set_craft_scale(core.sim.hit_shake.craft_scale[slot]);
         self.contact.advance(
             &self.handles,
             &self.collision_fx,

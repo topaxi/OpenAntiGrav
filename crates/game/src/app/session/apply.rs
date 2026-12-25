@@ -1173,6 +1173,13 @@ impl Session {
                 self.switch_selected_mod(text == "on");
                 return;
             }
+            // Saved by the move itself, into `[mods] order`, and rebuilt live.
+            crate::mods::ORDER => {
+                if let Ok(place) = text.parse() {
+                    self.move_selected_mod(place);
+                }
+                return;
+            }
             // A row of the MODS list, toggled in place.
             other if crate::mods::item_of(other).is_some() => {
                 if let Some(id) = crate::mods::item_of(other) {

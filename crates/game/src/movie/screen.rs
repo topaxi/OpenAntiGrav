@@ -11,7 +11,7 @@ use oag_video::mp4::{Index, ReadAt};
 use oag_video::packets::{Codec, Mp4Stream};
 
 use crate::launcher::backdrop::i420_rgba;
-use oag_ui_screens::shell::launcher::art::box_average;
+use oag_texture::box_average::box_average;
 
 #[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
 use super::libav;

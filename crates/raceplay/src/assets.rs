@@ -877,12 +877,12 @@ pub(super) fn load_weapon_ai(
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
-    (mode, track): (Mode, &str),
+    (mode, track, add_on_campaign): (Mode, &str, Option<&str>),
     layering: &oag_source::layers::Layering,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
     use oag_tables::weapons::patch::Table;
-    let tables = title.weapon_tables(track);
+    let tables = title.weapon_tables(track, add_on_campaign);
     // The file read, and the name a mod's patches give it (none for Detonator's own).
     let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator

@@ -287,7 +287,7 @@ fn check(
         return Checked::Already(rows);
     }
     let verdict = launcher::verdict(files, target, installed, words, &teams);
-    if let launcher::Verdict::Unteamed(pictures) = verdict {
+    if let launcher::Verdict::Unteamed(mut pictures) = verdict {
         // One already in a team's folder is listed where it lies.
         let listed = pictures.iter().all(|picture| {
             under(&picture.file, &folders.skins)
@@ -303,6 +303,7 @@ fn check(
         return if listed {
             Checked::Placed
         } else {
+            launcher::offer_downloadable(&mut pictures, folders);
             Checked::Teams {
                 files: files.to_vec(),
                 pictures,
@@ -579,7 +580,9 @@ fn add_sources(
         let mut asked = false;
         if let launcher::Verdict::Unteamed(pictures) = &verdict {
             asked = true;
-            let answers = choose(pictures.clone());
+            let mut asked_of = pictures.clone();
+            launcher::offer_downloadable(&mut asked_of, folders);
+            let answers = choose(asked_of);
             let mut known = known;
             let mut left_out = Vec::new();
             for (n, picture) in pictures.iter().enumerate() {

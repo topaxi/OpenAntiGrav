@@ -24,13 +24,13 @@ use oag_ui_screens::shell::launcher::{
 };
 
 mod packs;
-mod recognise;
+pub(crate) mod recognise;
 mod skin;
 mod team;
 mod update;
 pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
-pub use skin::{into_team, settle as settle_skins, with_info};
+pub use skin::{into_team, offer_downloadable, settle as settle_skins, with_info};
 pub use team::{Choice, Choices, Unteamed};
 pub use update::{Update, updates_beside};
 
@@ -194,7 +194,7 @@ pub fn verdict(
         .collect();
     // A Vita package is a zip too: the game reader names it first.
     for file in files.iter().filter(|f| !oag_disc::vpk::is_package(f)) {
-        match recognise::extra(file, words) {
+        match recognise::extra(file, installed, words) {
             Some(Ok(extra)) => found.push(match (extra, chosen.get(file)) {
                 (recognise::Extra::Nameless(skin), Some(choice)) => {
                     recognise::Extra::teamed(skin, choice)
@@ -1159,12 +1159,11 @@ impl Launcher {
             ),
             Step::Team(questions) => (
                 say("OAG_ADD_ASK_HEAD").replace("{game}", &questions.name().to_uppercase()),
-                // The game list asks itself.
-                if questions.lists_teams() {
-                    vec![say("OAG_ADD_SKIN_WHICH_TEAM")]
+                vec![say(if questions.lists_teams() {
+                    "OAG_ADD_SKIN_WHICH_TEAM"
                 } else {
-                    Vec::new()
-                },
+                    "OAG_ADD_SKIN_WHICH_GAME"
+                })],
             ),
             Step::Report { lines, .. } => (String::new(), lines.clone()),
         }
@@ -1284,6 +1283,24 @@ impl Launcher {
 
     /// Where the button reading `label` is, for a test's pointer.
     #[cfg(test)]
+    pub(crate) fn set_phone(&mut self, phone: bool) {
+        self.add.phone = phone;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn focused_button(&self) -> (String, [f32; 4]) {
+        self.all_buttons().swap_remove(self.add.focus)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn all_buttons(&self) -> Vec<(String, [f32; 4])> {
+        self.button_rects(self.buttons_top())
+            .into_iter()
+            .map(|(action, rect)| (self.button_label(action), rect))
+            .collect()
+    }
+
+    #[cfg(test)]
     pub(crate) fn button_at(&self, label: &str) -> Option<[f32; 4]> {
         let top = self.buttons_top();
         self.button_rects(top)
@@ -1293,7 +1310,7 @@ impl Launcher {
     }
 
     /// A tick of keys and pad on the add screen. The source to start, when a finished add plays.
-    pub(super) fn update_add(&mut self, input: &mut Input, back: Button) -> Option<String> {
+    pub(crate) fn update_add(&mut self, input: &mut Input, back: Button) -> Option<String> {
         if input.take(back) && self.escape_add() {
             return None;
         }
@@ -1302,7 +1319,8 @@ impl Launcher {
             return None;
         }
         if matches!(&self.add.step, Step::Team(q) if q.lists_teams()) {
-            self.add.focus = team::step(self.add.focus, actions.len(), input);
+            let buttons = self.button_rects(self.buttons_top());
+            self.add.focus = team::step(self.add.focus, &buttons, input);
         } else {
             if input.take(Button::Down) {
                 self.add.focus = (self.add.focus + 1) % actions.len();

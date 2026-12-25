@@ -235,6 +235,43 @@ fn a_leach_beam_on_a_shielded_target_bulges_the_shell_through_its_linger() {
     );
 }
 
+/// A real beam's drain on the person in slot 1: whether their camera shook, under the title's
+/// LeachBeam rule.
+fn a_real_beam_shakes_the_target(leach_shakes: bool) -> bool {
+    let mut race = leach_duel([false, false]);
+    race.core.sim.hit_shake.leach_shakes = leach_shakes;
+    race.set_seat(Some(1));
+    let mut buttons = Buttons::new();
+    let mut shook = false;
+    for tick in 0..30 {
+        let snapshot = buttons.tick(if tick == 1 { SQUARE } else { 0 });
+        race.tick(&PlayerInputs::single(snapshot));
+        shook |= race.view.contact.shake.active();
+    }
+    assert!(
+        race.core.sim.world.ships[1].physics.shield < 100.0,
+        "the beam never drained the target"
+    );
+    shook
+}
+
+#[test]
+fn a_real_leach_beam_shakes_only_where_the_title_shakes_for_one() {
+    for (title, shakes) in [
+        (oag_pulse::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_2048::TITLE, false),
+        (oag_omega::TITLE, false),
+    ] {
+        assert_eq!(
+            a_real_beam_shakes_the_target(title.weapons.leach_hit_shakes.value),
+            shakes,
+            "{}",
+            title.name
+        );
+    }
+}
+
 /// `LeachBeam_Drain` returns on the owner's own Shield, so nothing is posted to the target.
 #[test]
 fn a_leach_beam_from_a_shielded_owner_leaves_the_targets_shell_at_rest() {

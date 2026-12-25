@@ -7,7 +7,9 @@ use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::menu::Skin;
 use oag_ui::screen::{Text, argb_to_rgba};
 
-use super::{Details, Kind, Layout, Picker, Rating, entry_rows, fill_draw, is_title, wrap_name};
+use super::{
+    Details, Kind, Layout, Picker, Rating, entry_rows, fill_draw, is_title, selector, wrap_name,
+};
 
 /// Everything under the title: the panel, its rows, the arrows and the
 /// counter, in the XML's own paint order - fills, then images, then texts.
@@ -247,6 +249,20 @@ pub(super) fn body(
         let value = text.glow_stamp(picker.text_seconds());
         if value > 0 {
             out.push(Draw::GlowText { value });
+        }
+    }
+    if picker.kind() == Kind::Ship
+        && let Some((row, words)) = selector::row(picker, layout)
+    {
+        let width = measure(&words) * row.scale * layout.face_scale(&row.font);
+        let mut shown = row.clone();
+        shown.scale *= (selector::room(layout) / width).min(1.0);
+        out.push(text_draw(&shown, &words, layout));
+        if let Some(draw) = picker
+            .credit()
+            .and_then(|credit| super::credit::draw(&row, credit, layout))
+        {
+            out.push(draw);
         }
     }
     // The team's own name sits where the disc's `List` puts its rows - the

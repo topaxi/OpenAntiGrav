@@ -13,8 +13,8 @@ use std::path::Path;
 use oag_core::math::Mat4;
 
 use crate::mesh_render::{
-    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, UNIFORMS_SIZE, build, write_uniforms,
-    write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Light, NodeAnims, Scene, UNIFORMS_SIZE, build,
+    write_uniforms, write_uniforms_raw,
 };
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
@@ -146,6 +146,7 @@ pub fn capture_pixels_through(
 }
 
 /// Where a capture looks from.
+#[derive(Clone, Copy)]
 enum Camera {
     Orbit { yaw: f32, pitch: f32 },
     Matrix(Mat4),
@@ -169,6 +170,71 @@ fn capture_pixels(
         &crate::mesh_render::device_descriptor("oag-view mesh", &adapter),
     ))
     .context("requesting the device")?;
+    let target = Target {
+        width,
+        height,
+        light: None,
+    };
+    let views = [(camera, [0.06, 0.07, 0.09])];
+    let device = (&device, &queue);
+    capture_on(device, model, target, &views, anisotropy, seconds)?
+        .pop()
+        .context("no frame")
+}
+
+/// The device and queue a capture renders on.
+pub type On<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
+
+/// What [`capture_on`] draws into.
+struct Target {
+    width: u32,
+    height: u32,
+    /// The rig in place of `mesh.wesl`'s stand-in.
+    light: Option<Light>,
+}
+
+/// The model through each of the caller's matrices over the colour beside it, on the caller's
+/// device, unshaded (its textures as they are): a menu's flat pictures of a hull. The camera sees
+/// the model centred on its own centre. One frame per view, in order.
+///
+/// # Errors
+///
+/// A pipeline that will not build or a readback that fails.
+pub fn capture_flat_on(
+    device: On<'_>,
+    model: &Model,
+    (width, height): (u32, u32),
+    views: &[(Mat4, [f64; 3])],
+) -> Result<Vec<Vec<u8>>> {
+    let target = Target {
+        width,
+        height,
+        light: Some(Light {
+            enabled: 1.0,
+            ambient: [1.0; 3],
+            ..Light::stand_in()
+        }),
+    };
+    let views: Vec<_> = views
+        .iter()
+        .map(|&(matrix, clear)| (Camera::Matrix(matrix), clear))
+        .collect();
+    capture_on(device, model, target, &views, Anisotropy::default(), 0.0)
+}
+
+fn capture_on(
+    (device, queue): On<'_>,
+    model: &Model,
+    target: Target,
+    views: &[(Camera, [f64; 3])],
+    anisotropy: Anisotropy,
+    seconds: f32,
+) -> Result<Vec<Vec<u8>>> {
+    let Target {
+        width,
+        height,
+        light,
+    } = target;
 
     // **Raw, because the shader now writes gamma-space values and nothing may
     // encode them a second time.** See
@@ -229,7 +295,7 @@ fn capture_pixels(
         materials: _,
         bindless: _,
         fog_bind,
-        fog_buffer: _,
+        fog_buffer,
         zone_vis_texture: _,
         zone_rebind: _,
         anim_bind,
@@ -248,8 +314,8 @@ fn capture_pixels(
         uniform_layout: _,
         anim_layout: _,
     } = build(
-        &device,
-        &queue,
+        device,
+        queue,
         model,
         BuildOptions {
             anisotropy,
@@ -260,6 +326,13 @@ fn capture_pixels(
             ..BuildOptions::new(format)
         },
     )?;
+    if let Some(light) = light {
+        let scene = Scene {
+            light,
+            ..Scene::off()
+        };
+        queue.write_buffer(&fog_buffer, 0, bytemuck::bytes_of(&scene));
+    }
 
     let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("uniforms"),
@@ -267,186 +340,188 @@ fn capture_pixels(
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    match camera {
-        Camera::Orbit { yaw, pitch } => {
-            write_uniforms(
-                &queue,
-                &uniform_buffer,
-                model,
-                width as f32 / height as f32,
-                // The capture path frames the whole model from its centre; panning is
-                // an interactive affordance and there is no cursor here.
-                Orbit {
-                    yaw,
-                    pitch,
-                    ..Orbit::default()
-                },
-            );
-        }
-        Camera::Matrix(view_projection) => write_uniforms_raw(
-            &queue,
-            &uniform_buffer,
-            view_projection,
-            Mat4::from_translation(-oag_core::math::Vec3::from_array(model.centre)),
-        ),
-    }
-
-    queue.write_buffer(
-        &anim_buffer,
-        0,
-        bytemuck::bytes_of(&TexAnims::sample(model, seconds)),
-    );
-    // The same clock moves the scenery. A capture of a track at `seconds` has
-    // to place its `Anim Transform` nodes at `seconds` too, or the still is of
-    // a circuit that never existed.
-    queue.write_buffer(
-        &node_anim_buffer,
-        0,
-        bytemuck::bytes_of(&NodeAnims::sample(model, seconds)),
-    );
-
-    // The bind group must reference the buffer we just filled.
-    let bind_group_layout = pipeline.get_bind_group_layout(0);
-    let bind_group = {
-        let _ = bind_group;
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("uniforms"),
-            layout: &bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform_buffer.as_entire_binding(),
-            }],
-        })
-    };
-
-    let colour_view = colour.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-
-    let unpadded = width as usize * 4;
-    let padded = oag_gpu::texture::padded_bytes_per_row(&device, unpadded as u32, 4) as usize;
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: (padded * height as usize) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("mesh"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("mesh"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &colour_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.06,
-                        g: 0.07,
-                        b: 0.09,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        // `Buffer::slice` panics on a zero-length buffer, so a model with no
-        // geometry has to skip every command below rather than binding one. The
-        // pass still runs, so the clear above lands and a valid frame comes out;
-        // deciding whether an empty model is worth capturing at all belongs to
-        // the caller, not here.
-        if !model.vertices.is_empty() && !model.indices.is_empty() {
-            pass.set_pipeline(&pipeline);
-            pass.set_bind_group(0, &bind_group, &[0]);
-            // Group 2 never changes within a pass and survives `set_pipeline`, so it
-            // is bound once here rather than per draw call. The capture path leaves
-            // it at `Fog::off`.
-            pass.set_bind_group(2, &fog_bind, &[0]);
-            pass.set_bind_group(3, &anim_bind, &[]);
-            let mut cursor = geometry.cursor(&mut pass);
-            pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-
-            // One draw per material run. Slot 0 is the white fallback, so a texture
-            // index of n binds slot n + 1 - and an index past the end **falls back
-            // to slot 0** rather than to the last bind.
-            //
-            // Clamping to `len - 1` is what this did until finding R2 of the
-            // 2026-08-18 review, and it painted an inconsistent model with
-            // whichever texture happened to be last instead of with the
-            // documented, visible white. An arbitrary texture reads as a
-            // deliberate one; white reads as "this slot is missing", which is
-            // the honest answer and the one every other path here gives.
-            let bind = |draw: &oag_mesh::mesh::DrawCall| {
-                let slot = draw.texture.map_or(0, |t| t + 1);
-                &texture_binds[if slot < texture_binds.len() { slot } else { 0 }]
-            };
-
-            for draw in &model.draws {
-                pass.set_bind_group(1, bind(draw), &[]);
-                cursor.draw(&mut pass, &draw.range);
+    let mut frames = Vec::with_capacity(views.len());
+    for &(camera, clear) in views {
+        match camera {
+            Camera::Orbit { yaw, pitch } => {
+                write_uniforms(
+                    queue,
+                    &uniform_buffer,
+                    model,
+                    width as f32 / height as f32,
+                    // The capture path frames the whole model from its centre; panning is
+                    // an interactive affordance and there is no cursor here.
+                    Orbit {
+                        yaw,
+                        pitch,
+                        ..Orbit::default()
+                    },
+                );
             }
-
-            // Cutout draws want `fs_main_alpha_test`, not a hardcoded alpha of
-            // 1.0; transparent draws are blended and last so opaque and cutout
-            // depth is already resolved (`crate::exhaust::Pipeline` pairs an
-            // opaque and a blended pipeline the same way).
-            crate::mesh_render::draw_cutout_then_transparent(
-                &mut pass,
-                &mut cursor,
-                model,
-                crate::mesh_render::CutoutPipelines {
-                    default: &alpha_test_pipeline,
-                    by_reference: &cutout_pipelines,
-                },
-                crate::mesh_render::TransparentPipelines {
-                    alpha_over: &blend_pipeline,
-                    additive: &additive_pipeline,
-                    unblended: &unblended_pipeline,
-                    authored: &authored_pipelines,
-                },
-                bind,
-            );
+            Camera::Matrix(view_projection) => write_uniforms_raw(
+                queue,
+                &uniform_buffer,
+                view_projection,
+                Mat4::from_translation(-oag_core::math::Vec3::from_array(model.centre)),
+            ),
         }
-    }
-    encoder.copy_texture_to_buffer(
-        colour.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(padded as u32),
-                rows_per_image: Some(height),
+
+        queue.write_buffer(
+            &anim_buffer,
+            0,
+            bytemuck::bytes_of(&TexAnims::sample(model, seconds)),
+        );
+        // The same clock moves the scenery. A capture of a track at `seconds` has
+        // to place its `Anim Transform` nodes at `seconds` too, or the still is of
+        // a circuit that never existed.
+        queue.write_buffer(
+            &node_anim_buffer,
+            0,
+            bytemuck::bytes_of(&NodeAnims::sample(model, seconds)),
+        );
+
+        // The bind group must reference the buffer we just filled.
+        let bind_group_layout = pipeline.get_bind_group_layout(0);
+        let bind_group = {
+            let _ = bind_group;
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("uniforms"),
+                layout: &bind_group_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform_buffer.as_entire_binding(),
+                }],
+            })
+        };
+
+        let colour_view = colour.create_view(&Default::default());
+        let depth_view = depth.create_view(&Default::default());
+
+        let unpadded = width as usize * 4;
+        let padded = oag_gpu::texture::padded_bytes_per_row(device, unpadded as u32, 4) as usize;
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("readback"),
+            size: (padded * height as usize) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("mesh"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &colour_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: clear[0],
+                            g: clear[1],
+                            b: clear[2],
+                            a: 1.0,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            // `Buffer::slice` panics on a zero-length buffer, so a model with no
+            // geometry has to skip every command below rather than binding one. The
+            // pass still runs, so the clear above lands and a valid frame comes out;
+            // deciding whether an empty model is worth capturing at all belongs to
+            // the caller, not here.
+            if !model.vertices.is_empty() && !model.indices.is_empty() {
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind_group, &[0]);
+                // Group 2 never changes within a pass and survives `set_pipeline`, so it
+                // is bound once here rather than per draw call. The capture path leaves
+                // it at `Fog::off`.
+                pass.set_bind_group(2, &fog_bind, &[0]);
+                pass.set_bind_group(3, &anim_bind, &[]);
+                let mut cursor = geometry.cursor(&mut pass);
+                pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+
+                // One draw per material run. Slot 0 is the white fallback, so a texture
+                // index of n binds slot n + 1 - and an index past the end **falls back
+                // to slot 0** rather than to the last bind.
+                //
+                // Clamping to `len - 1` is what this did until finding R2 of the
+                // 2026-08-18 review, and it painted an inconsistent model with
+                // whichever texture happened to be last instead of with the
+                // documented, visible white. An arbitrary texture reads as a
+                // deliberate one; white reads as "this slot is missing", which is
+                // the honest answer and the one every other path here gives.
+                let bind = |draw: &oag_mesh::mesh::DrawCall| {
+                    let slot = draw.texture.map_or(0, |t| t + 1);
+                    &texture_binds[if slot < texture_binds.len() { slot } else { 0 }]
+                };
+
+                for draw in &model.draws {
+                    pass.set_bind_group(1, bind(draw), &[]);
+                    cursor.draw(&mut pass, &draw.range);
+                }
+
+                // Cutout draws want `fs_main_alpha_test`, not a hardcoded alpha of
+                // 1.0; transparent draws are blended and last so opaque and cutout
+                // depth is already resolved (`crate::exhaust::Pipeline` pairs an
+                // opaque and a blended pipeline the same way).
+                crate::mesh_render::draw_cutout_then_transparent(
+                    &mut pass,
+                    &mut cursor,
+                    model,
+                    crate::mesh_render::CutoutPipelines {
+                        default: &alpha_test_pipeline,
+                        by_reference: &cutout_pipelines,
+                    },
+                    crate::mesh_render::TransparentPipelines {
+                        alpha_over: &blend_pipeline,
+                        additive: &additive_pipeline,
+                        unblended: &unblended_pipeline,
+                        authored: &authored_pipelines,
+                    },
+                    bind,
+                );
+            }
+        }
+        encoder.copy_texture_to_buffer(
+            colour.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded as u32),
+                    rows_per_image: Some(height),
+                },
             },
-        },
-        size,
-    );
-    queue.submit(Some(encoder.finish()));
+            size,
+        );
+        queue.submit(Some(encoder.finish()));
 
-    let slice = readback.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .context("waiting for the GPU")?;
-    let mapped = slice.get_mapped_range().context("mapping readback")?;
-    let mut pixels = Vec::with_capacity(unpadded * height as usize);
-    for row in mapped.chunks(padded).take(height as usize) {
-        pixels.extend_from_slice(&row[..unpadded]);
+        let slice = readback.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .context("waiting for the GPU")?;
+        let mapped = slice.get_mapped_range().context("mapping readback")?;
+        let mut pixels = Vec::with_capacity(unpadded * height as usize);
+        for row in mapped.chunks(padded).take(height as usize) {
+            pixels.extend_from_slice(&row[..unpadded]);
+        }
+        drop(mapped);
+        readback.unmap();
+
+        frames.push(pixels);
     }
-    drop(mapped);
-    readback.unmap();
-
-    Ok(pixels)
+    Ok(frames)
 }

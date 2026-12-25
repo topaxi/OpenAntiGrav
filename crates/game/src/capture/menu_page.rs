@@ -567,6 +567,7 @@ pub(super) fn menu_page(
     let reserve_note = oag_raceplay::pilots::page_reserves_axis_preview(model.page())
         || model.reserves_unavailable_note();
     model.set_visible_rows(oag_ui::menu::visible_rows(skin, frame, reserve_note));
+    model.set_lines_below(crate::mods::table_for(&model, &mods, strings).map_or(0, |t| t.len()));
     // The file's own table, not the built-in default: a settings file that
     // rebound a key should show that key here too. See
     // `crate::settings::Controls::live_bindings`.
@@ -1171,7 +1172,10 @@ pub(super) fn picker_page(
                         strings,
                         &saved,
                         model_gate,
-                        mode,
+                        (
+                            mode,
+                            crate::livery_row::circuit_hull(title, tracks, &settings.race.track),
+                        ),
                     )
                     .variants;
                     let join = title.race.join_for(&team.id);
@@ -1206,10 +1210,8 @@ pub(super) fn picker_page(
                 .unzip()
         }
     };
-    let skinned = teams
-        .iter()
-        .find(|team| team.id == settings.race.team)
-        .is_some_and(|team| !team.skins.is_empty());
+    let skinned =
+        crate::livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (

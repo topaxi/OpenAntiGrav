@@ -10,7 +10,7 @@ use oag_texture::replacer::{self, Files, Replacements};
 use oag_ui::frontend::Draw;
 
 use crate::Sprite;
-use crate::sprite::Sheet;
+use crate::sprite::{DecodedImage, Sheet};
 
 struct Memory(HashMap<String, Vec<u8>>);
 
@@ -37,16 +37,22 @@ fn mip() -> Vec<u8> {
 /// A pack whose one picture, `64x64` (4x the `.mip`), is transparent in its top left quarter
 /// and opaque elsewhere, so which texel a lookup lands on shows in the alpha.
 fn pack_for(blob: &[u8]) -> Arc<Replacements> {
+    pack_of(blob, 64)
+}
+
+/// [`pack_for`] with its picture `side` pixels square.
+fn pack_of(blob: &[u8], side: u32) -> Arc<Replacements> {
     let key = Stored::from_mip(blob)
         .unwrap()
         .replacement()
         .unwrap()
         .key
         .unwrap();
-    let rgba: Vec<u8> = (0..64u32 * 64)
+    let half = side / 2;
+    let rgba: Vec<u8> = (0..side * side)
         .flat_map(|at| {
-            let (x, y) = (at % 64, at / 64);
-            [200, 100, 50, if x < 32 && y < 32 { 0 } else { 255 }]
+            let (x, y) = (at % side, at / side);
+            [200, 100, 50, if x < half && y < half { 0 } else { 255 }]
         })
         .collect();
     let ini = format!(
@@ -54,7 +60,7 @@ fn pack_for(blob: &[u8]) -> Arc<Replacements> {
     );
     let files = Memory(HashMap::from([(
         "hud.png".to_string(),
-        encode_rgba(64, 64, &rgba),
+        encode_rgba(side, side, &rgba),
     )]));
     Arc::new(Replacements::new("test", &ini, Box::new(files)).unwrap())
 }
@@ -83,10 +89,10 @@ fn uv_of(draw: Draw) -> [f32; 4] {
 #[test]
 fn a_pack_picture_is_drawn_larger_and_the_layouts_rects_follow_it() {
     let blobs = [("hud".to_string(), mip())];
-    replacer::install(Some(pack_for(&blobs[0].1)));
+    replacer::install(vec![pack_for(&blobs[0].1)]);
     let mut report = Vec::new();
     let sheet = Sheet::build_replaced(&blobs, Vec::new(), &mut report);
-    replacer::install(None);
+    replacer::install(Vec::new());
 
     assert_eq!(
         (sheet.width, sheet.height),
@@ -164,9 +170,64 @@ fn with_no_pack_on_the_sheet_and_its_draws_are_the_disc_own() {
 #[test]
 fn the_plain_build_never_asks_the_pack() {
     let blobs = [("hud".to_string(), mip())];
-    replacer::install(Some(pack_for(&blobs[0].1)));
+    replacer::install(vec![pack_for(&blobs[0].1)]);
     let sheet = Sheet::build_with(&blobs, Vec::new(), &mut Vec::new());
-    replacer::install(None);
+    replacer::install(Vec::new());
     assert_eq!((sheet.width, sheet.get("hud").unwrap().width), (16, 16));
     assert_eq!(sheet.scale("hud"), [1.0, 1.0]);
+}
+
+/// A transparent picture of its own size, to make a sheet large.
+fn filler(src: &str, width: u32, height: u32) -> DecodedImage {
+    DecodedImage {
+        src: src.to_string(),
+        width,
+        height,
+        rgba: vec![0; (width * height * 4) as usize],
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    }
+}
+
+#[test]
+fn a_large_sheet_takes_a_pack_picture_at_four_times_the_discs_at_most() {
+    let blobs = [("hud".to_string(), mip())];
+    replacer::install(vec![pack_of(&blobs[0].1, 128)]);
+    let small = Sheet::build_replaced(&blobs, Vec::new(), &mut Vec::new());
+    let large = Sheet::build_replaced(&blobs, vec![filler("f", 8, 4200)], &mut Vec::new());
+    let extended = Sheet::build_with(&[], vec![filler("f", 8, 4200)], &mut Vec::new())
+        .extended_replaced(&blobs, &mut Vec::new());
+    replacer::install(Vec::new());
+
+    assert_eq!(
+        small.scale("hud"),
+        [8.0, 8.0],
+        "a small sheet keeps the pack's own"
+    );
+    assert_eq!(large.scale("hud"), [4.0, 4.0]);
+    assert_eq!(extended.scale("hud"), [4.0, 4.0]);
+}
+
+#[test]
+fn pictures_that_would_pass_the_largest_texture_are_the_discs_own() {
+    let blobs = [("hud".to_string(), mip())];
+    let base = Sheet::build_with(&[], vec![filler("f", 8150, 8190)], &mut Vec::new());
+    replacer::install(vec![pack_of(&blobs[0].1, 128)]);
+    let mut report = Vec::new();
+    let extended = base.extended_replaced(&blobs, &mut report);
+    replacer::install(Vec::new());
+
+    assert_eq!(extended.scale("hud"), [1.0, 1.0]);
+    assert!(
+        extended.width <= replacer::MAX_ATLAS_SIDE,
+        "{}",
+        extended.width
+    );
+    assert!(
+        report
+            .iter()
+            .any(|line| line.contains("larger than a texture may be")),
+        "{report:#?}"
+    );
 }

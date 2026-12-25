@@ -124,6 +124,7 @@ impl Race {
             free_lap_turbo,
             grid_frame_from_sample,
             slot_teams,
+            hit_shake,
             row_teams,
             sight,
             capture_zone,
@@ -815,6 +816,7 @@ impl Race {
                 #[cfg(feature = "hud")]
                 incoming: Vec::new(),
                 sim: RaceSim {
+                    hit_shake,
                     run_stats: Default::default(),
                     recorder: None,
                     extensions: crate::extensions::Extensions::new(modules).seeded(seed),

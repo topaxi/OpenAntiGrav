@@ -733,6 +733,7 @@ pub fn load_shell(
     block_textures.extend(logos.iter().map(String::as_str));
     let emblems = screens::track_emblems(track_box.is_some(), &tracks);
     block_textures.extend(emblems.iter().map(String::as_str));
+    fonts::engage_pack_after_faces(front_end, title, options, &archives, &mut report);
     let sprites = sprites::load(
         &mut archives,
         &std::iter::once(&screens)
@@ -746,7 +747,6 @@ pub fn load_shell(
         &mut report,
     );
     let sprites = campaign2048::with_tile_icons(sprites, &extra_tiles, title, &mut report);
-    fonts::engage_pack_after_art(front_end, title, options, &archives, &mut report);
     steps.lap("sprites");
     report.extend(archives.take_layer_report());
     // Which step the boot opens on, from this title's own chain. `--reel`

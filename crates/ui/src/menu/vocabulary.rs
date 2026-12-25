@@ -465,6 +465,8 @@ pub enum ValueSource {
     /// dimmed value with the reason for a mod that cannot be switched (the built-in, a
     /// candidate that never opened). Re-supplied each time the MOD row moves.
     ModSwitch,
+    /// The places a mod may take in the load order, supplied for the mod the MODS page is on.
+    ModOrder,
     /// One row per installed mod, on the MODS list (`Definition::expand_rows`).
     ModList,
     /// One row per component the build links or carries, on the LICENCES list
@@ -537,6 +539,7 @@ impl ValueSource {
             Self::Weapons => "weapons",
             Self::Mods => "mods",
             Self::ModSwitch => "mod_switch",
+            Self::ModOrder => "mod_order",
             Self::ModList => "mod_list",
             Self::LicenceList => "licence_list",
             Self::MusicPool => "music_pool",
@@ -582,6 +585,7 @@ impl ValueSource {
             "weapons" => Some(Self::Weapons),
             "mods" => Some(Self::Mods),
             "mod_switch" => Some(Self::ModSwitch),
+            "mod_order" => Some(Self::ModOrder),
             "mod_list" => Some(Self::ModList),
             "licence_list" => Some(Self::LicenceList),
             "music_pool" => Some(Self::MusicPool),
