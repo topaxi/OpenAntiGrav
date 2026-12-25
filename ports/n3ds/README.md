@@ -62,6 +62,25 @@ about 2 to 3 GB.
 
 `same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
 
+## Sound
+
+A race plays the desktop's effects and announcer, mixed by the engine's own fixed-point mixer
+(`integer-playhead`) into one stereo `ndsp` channel at 32,728 Hz, four buffers of 512 frames,
+on a thread of its own (the New 3DS's second application core; else core 1, else core 0).
+The banks are read from `disc/` in the data folder, so a folder converted before sound was
+added runs silent and says so in the report lines. Music is not played.
+
+`ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
+does not ship. Without it the race is silent and one line says why.
+
+Left out against the desktop, because only the drawing half of the race works them out: weapon
+hits, the leech beam, the missile lock warning and the point the Quake wave has reached.
+
+The log's `sound:` line carries the core, the buffers played, the time the mixer takes, the
+underruns and what a tick costs the race's thread. `echo <ticks> > <folder>/mix` in a RomFS
+test build writes `mix.wav` instead, which `n3ds-check`'s `mix` tool reproduces on a PC:
+`mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate] [tuning=<weapon-mods.txt>]`.
+
 ## Picture for speed
 
 The console may give up faithfulness to the original's picture for performance. Each such change
