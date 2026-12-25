@@ -1129,7 +1129,7 @@ pub fn capture(
         race.force_boost_state(age, options.pose_intensity, options.pose_speed);
     }
     if let Some(pose) = start_pose {
-        pose.restore(&mut race);
+        pose.restore_for_frame(&mut race);
     }
     pose_lean::apply_all(options.pose_lean, &options.field_lean, &mut race);
     pose_flaps::apply(options.pose_flaps, &mut race);
