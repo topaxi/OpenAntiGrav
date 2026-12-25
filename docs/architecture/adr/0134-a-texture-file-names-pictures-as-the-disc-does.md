@@ -22,7 +22,7 @@ version = "1.0.0"
 [wipeout-pulse]
 "data/fe/images/pulse_logo" = "art/logo.png"
 "data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/left.png"
-"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"
+"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # proven on PSP only
 "#F47C198E" = "art/big-picture.png"
 
 [wipeout-pure]
@@ -35,14 +35,16 @@ version = "1.0.0"
    `wipeout-omega-collection`. Two tables may point at one PNG.
 2. **The name** is the disc's path. Capitals do not matter, `/` and `\` are the same, and the file
    ending is left off. So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
-   on the others.
-3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures.
+   on the others. Omega's `texturesps4` folder counts as `textures`.
+3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures. The
+   model is a path or, when it has no known name, its `#` number.
 4. **`#` and eight digits** is for a picture with no known name. It is the number the disc stores
    instead of the name. It works on one platform, because the file ending is part of it.
 5. **A skin block** (the alternative and Eliminator ship paint) is `name:1` to `name:4`.
 6. **A platform table** such as `[wipeout-pulse.ps2]` beats the title's table. Only needed when the
    PSP and PS2 layouts differ.
-7. **Pictures** are PNG with normal alpha, at most 4096 a side and 16 MiB (a chosen limit). Keep
+7. **Pictures** are PNG with normal alpha, at most 4096 a side and 16 MiB (chosen; player skins
+   stop at 2048 and must be square, but disc pictures are not and packs go larger). Keep
    the shape of the original. Sheets and fonts need a whole multiple of the original size. We build
    the smaller copies (mips).
 
@@ -77,7 +79,7 @@ files and from a list of names we ship. The rest show as `#` numbers with their 
 | HD/Fury, 2048, Omega | no hook yet. The code already holds the path where it decodes `.gtf`, `.gxt`, `.gnf`: models, particles, HUD and menu sheets, about 20 places | M to L |
 | Listing tool | walk the archives, decode, write the page | S to M |
 
-Pure's HUD and menu fonts keep the disc's picture, as they do with emulator packs. Particle
+Pure's menu fonts keep the disc's picture, as they do with emulator packs. Particle
 (`.pob`) pictures have no hook. On HD, 2048 and Omega a PNG takes several times the video memory
 of the disc's compressed picture, which may limit large sets on small machines.
 
@@ -105,9 +107,12 @@ pictures by their pixels. The other three count file names.
   finds may be chance.
 - Every picture without a name has a `#` number that means only that picture. EU and USA agree on
   every number both discs have.
-- `name@model` tells apart every ambiguous PSP picture. 5 Pure pictures share a name inside one
-  model and cannot be told apart. On PS2 the 31 pictures with only ambiguous names need the model
-  too, by name or number; that path is not proven yet.
+- `name@model` tells apart every ambiguous picture on PSP and Pure. 5 of the Pure ones need the
+  model's `#` number. On PS2 31 pictures have only ambiguous names; `name@model` for them is not
+  proven yet.
+- Omega has 2 names (in Modesto Heights) with one picture in `textures` and another in
+  `texturesps4`. A line that writes `texturesps4` finds only that one. The other cannot be picked
+  alone yet.
 - A match on pixels would not replace names: only 795 of PSP's 2,671 pictures are pixel for pixel
   on PS2. Many PS2 pictures are another size under the same name.
 - **2048 and Omega: checked.** They share 3,553 names, so one line often serves both. **HD:
@@ -115,7 +120,7 @@ pictures by their pixels. The other three count file names.
   `data/art/published/hdships/...`. All three share 806 names, mostly menu and effect pictures and
   adverts.
 - Pulse and Pure share only 69 names, and 43 of those have the same pixels.
-- Not counted: font atlases and pictures stored inside other files on HD, 2048 and Omega, and 169
+- Not counted: font atlases and pictures stored inside other files on HD, 2048 and Omega, and 102
   pictures inside PS2 `.vex` files (the engine reads PS2 model textures from separate sets).
 
 ## Consequences
