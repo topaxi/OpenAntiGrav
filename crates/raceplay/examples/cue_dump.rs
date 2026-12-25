@@ -72,6 +72,9 @@ fn main() {
             &mut Vec::new(),
         );
         race.hear(&sounds);
+        for line in race.load_hull_locators(&mut archives, opened.title) {
+            eprintln!("{line}");
+        }
         race
     };
     let grants = [
@@ -158,7 +161,13 @@ fn autopilot(source: &str, track: &str, team: &str, ticks: u64, mode: oag_race::
     let mut race = {
         let l = race::load_sim(&options).expect("load");
         let view = race::ViewSetup::headless_on(&options, &l.circuit);
-        race::Race::start(l.setup, view, l.modules)
+        let mut race = race::Race::start(l.setup, view, l.modules);
+        let mut opened =
+            oag_source::title::open_source(source, Vec::new(), Vec::new()).expect("source");
+        for line in race.load_hull_locators(&mut opened.archives, opened.title) {
+            eprintln!("{line}");
+        }
+        race
     };
     race.core
         .sim
