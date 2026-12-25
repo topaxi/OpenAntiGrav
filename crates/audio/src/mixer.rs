@@ -266,6 +266,12 @@ impl Sound {
         self.pan_volume_gain
     }
 
+    /// The decoded samples, interleaved by channel, for a host that mixes them itself.
+    #[must_use]
+    pub fn samples(&self) -> &[i16] {
+        &self.samples
+    }
+
     /// Frames, meaning sample groups, not individual samples.
     #[must_use]
     pub fn frames(&self) -> usize {
