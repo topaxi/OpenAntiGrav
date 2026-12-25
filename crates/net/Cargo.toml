@@ -85,6 +85,7 @@ oag-ext-abi.workspace = true
 oag-mod.workspace = true
 oag-modhost.workspace = true
 semver = "1"
+oag-io = { workspace = true, features = ["crash-hook"] }
 oag-tables.workspace = true
 oag-testdata.workspace = true
 # The guests of `module_race_ground_truth`, in the text format.

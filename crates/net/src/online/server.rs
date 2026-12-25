@@ -19,6 +19,7 @@ use super::hostkey;
 use super::moderation::{BanFile, subnet};
 use super::race_proc::{Handle, Runner, Status};
 use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms, names};
+use super::visits::Visits;
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
 use crate::online::notes;
@@ -181,6 +182,8 @@ pub struct Server {
     /// The player-hosted races under way, by room.
     hosted: BTreeMap<u32, hosting::HostedRace>,
     bans: BanFile,
+    /// What is counted each day.
+    visits: Visits,
     /// Reports against player hosts, and their judging.
     referee: referee::Referee,
 }
@@ -261,8 +264,20 @@ impl Server {
             join_budgets: BTreeMap::new(),
             hosted: BTreeMap::new(),
             bans: BanFile::new(config.ban_file),
+            visits: Visits::default(),
             referee: referee::Referee::default(),
         }
+    }
+
+    /// Keeps the day's counts in `visits` ([`super::visits`]) instead of in memory only.
+    pub fn count_into(&mut self, visits: Visits) {
+        self.visits = visits;
+    }
+
+    /// The day's counts.
+    #[must_use]
+    pub fn visits(&self) -> &Visits {
+        &self.visits
     }
 
     /// The address the lobby listens on.
@@ -305,6 +320,7 @@ impl Server {
     /// One non-blocking pass: new connections, messages, the clock, the race, and the sends.
     pub fn poll(&mut self) {
         self.listener.refresh();
+        self.visits.poll(self.clients.len());
         self.accept();
         self.read();
         let now = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -313,7 +329,13 @@ impl Server {
         self.watch_races();
         self.watch_hosted();
         self.watch_referee();
+        self.count_rooms();
         self.flush();
+    }
+
+    fn count_rooms(&mut self) {
+        let tally = self.rooms.take_tally();
+        self.visits.rooms(tally.opened, tally.closed_without_race);
     }
 
     /// Polls until `stop` says so.
@@ -549,6 +571,7 @@ impl Server {
                 self.note(|server| {
                     format!("lobby: {:?} joined as client {id}", server.rooms.name(id))
                 });
+                self.visits.connection(self.clients.len());
                 self.welcome(id);
             }
         }
@@ -812,6 +835,8 @@ impl Server {
                 running.up = Some((port, cert_hash));
                 if !running.handed_off {
                     running.handed_off = true;
+                    self.visits.race_started(false);
+                    self.rooms.raced(running.room);
                     for (id, name, token) in &running.seats {
                         // Whoever left the room while the race loaded is not sent into it.
                         if self.rooms.room_of(*id) != Some(running.room) {
@@ -838,6 +863,10 @@ impl Server {
                 // The handle goes first: its drop reaps the process, which frees the port
                 // before the slot is handed to the next room.
                 let never_up = running.up.is_none();
+                // A board is a result: a crash or a race that never came up has none.
+                if !never_up && !ended.board.rows.is_empty() {
+                    self.visits.race_finished();
+                }
                 self.races[slot] = None;
                 // A race that never came up failed on this machine: a port still held, a
                 // process that died loading.

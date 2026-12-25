@@ -379,6 +379,8 @@ impl Server {
             return;
         }
         race.up = true;
+        self.visits.race_started(true);
+        self.rooms.raced(room);
         if let Some(case) = self.referee.races.get_mut(&room) {
             case.up = Some(Instant::now());
         }
@@ -397,7 +399,9 @@ impl Server {
         if self.hosted.get(&room).is_none_or(|race| race.host != id) {
             return;
         }
-        self.hosted.remove(&room);
+        if self.hosted.remove(&room).is_some_and(|race| race.up) && !board.rows.is_empty() {
+            self.visits.race_finished();
+        }
         // The host's own words: a newline in them must not start a line of this log.
         log::info!(
             "host-log: room {room}'s hosted race is over: {}",
