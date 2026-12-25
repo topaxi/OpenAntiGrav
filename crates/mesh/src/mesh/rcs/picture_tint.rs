@@ -36,6 +36,9 @@ use super::super::ModelTexture;
 /// every Tech de Ra instance, and stay unlisted until one of them does not.
 const PICTURE_TINT: &[(&str, u32)] = &[
     ("lambert_spec_mult", 0x6d01_78af),
+    // `outersurround01` compiles the same program with `Colour` in `ColourMult`'s place
+    // (`docs/rendering/shader-census.md`, "One program under two file names").
+    ("outersurround01", 0x02ab_9f07),
     ("cf_uvanim_emssive_glowtint", 0xe8bc_d7f5),
     ("cf_uvanim_emssive_glowtint_alpha", 0xe8bc_d7f5),
 ];

@@ -142,6 +142,11 @@ struct Row {
 }
 
 /// The families whose lit blocks are traced above.
+const PLAIN_PANE: &str = "glass_texture";
+
+/// The program key `glass_texture_customr` compiles.
+const PANE_KEY: u64 = 0x3354_86f4_5bf8_8892;
+
 const FAMILIES: &[Row] = &[
     Row {
         family: "dc_windows_a",
@@ -161,6 +166,16 @@ const FAMILIES: &[Row] = &[
     },
     Row {
         family: "glass_texture_customr",
+        weight: Some(0xab31_c2b1),
+        picture: Some(TEXTURE1),
+        mode: Mode::Pane,
+        glow: None,
+        specular: None,
+    },
+    // The pane's program, under a file name whose other programs are other laws: admitted by
+    // the program ([`PANE_KEY`]).
+    Row {
+        family: PLAIN_PANE,
         weight: Some(0xab31_c2b1),
         picture: Some(TEXTURE1),
         mode: Mode::Pane,
@@ -293,6 +308,11 @@ pub(super) fn window_glass(
             .or_insert_with(|| textures(&format!("/{}", material.name)))
             .clone();
         let Some(blob) = blob else { continue };
+        if row.family == PLAIN_PANE
+            && oag_rcs::program_key::hd_fragment(&blob, variant.fragment.offset) != Some(PANE_KEY)
+        {
+            continue;
+        }
         let Some(declared) = rcsmaterial::Declared::parse(&blob, variant.fragment.offset) else {
             continue;
         };

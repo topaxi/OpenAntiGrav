@@ -27,6 +27,8 @@ use crate::mesh::{ModelTexture, slots};
 /// One admitted material: its glow-table slot (entry index plus one) and its second picture.
 pub(super) struct Blend {
     pub slot: u32,
+    /// The picture at weight 0, which a file may list after the other.
+    pub first: String,
     pub second: Arc<ModelTexture>,
 }
 
@@ -50,6 +52,11 @@ impl Plan {
     /// Whether any material rides the third binding.
     pub fn any(&self) -> bool {
         self.blends.iter().any(Option::is_some)
+    }
+
+    /// The picture drawn as this material's colour.
+    pub fn first(&self, material: Option<usize>) -> Option<&str> {
+        self.of(material).map(|b| b.first.as_str())
     }
 
     /// The second picture this material binds third.
@@ -135,7 +142,11 @@ pub(super) fn plan(
             report.vertex_blend_unread += 1;
             continue;
         };
-        out.blends[index] = Some(Blend { slot, second });
+        out.blends[index] = Some(Blend {
+            slot,
+            first: named.first.to_string(),
+            second,
+        });
         crate::mesh::rcs::census::claim(
             index,
             "vertex_blend",

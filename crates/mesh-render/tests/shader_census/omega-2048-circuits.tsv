@@ -110,8 +110,8 @@ b03a52f05cb47985	matcher:glow_layer
 b37b113fc3ad513e	generic
 b7f3985c5aecc5c2	generic
 ba77a142ab58fb94	generic
-bb2d438308e8c0ed	generic
 bb2d438308e8c0ed	matcher:alpha_emissive
+bb2d438308e8c0ed	matcher:emissive_add
 bd5b63fa640a7308	matcher:emissive_add
 bd5b63fa640a7308	matcher:emissive_add+pad_bars
 bdf94a30a4fd5fbd	generic
@@ -119,8 +119,8 @@ be2ed27a50a9540c	generic
 be83589a07498745	generic
 bfc9a45c356e6a86	generic
 c041089dcb539238	generic
-c1ef4fe96298347e	generic
 c1ef4fe96298347e	matcher:alpha_emissive
+c1ef4fe96298347e	matcher:emissive_add
 c26de1185c83806e	matcher:zone_colour
 c307286f3bc6c442	generic
 c55cd03834a3c305	generic

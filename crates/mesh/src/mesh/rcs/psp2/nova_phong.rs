@@ -73,6 +73,22 @@ const FAMILIES: &[Family] = &[
         fourth: None,
     },
     Family {
+        file: "01_normal_diffuse_specularonalpha",
+        colour: "Texture1",
+        normal: "Texture2",
+        exponent: None,
+        tint: None,
+        fourth: None,
+    },
+    Family {
+        file: "dc_diffusenormalspecular",
+        colour: "Diffuse_SpecularInAlpha",
+        normal: "NormalTexture",
+        exponent: Some("Constant1"),
+        tint: None,
+        fourth: None,
+    },
+    Family {
         file: "diffuse_normal_specularnew",
         colour: "diff_SpcFromAlpha",
         normal: "norm",

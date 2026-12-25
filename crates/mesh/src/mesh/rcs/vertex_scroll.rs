@@ -93,6 +93,35 @@ fn beam_rate(blob: &[u8], variant: rcsmaterial::Variant) -> Option<[f32; 2]> {
     (clock.from == 1).then_some([0.0, clock.rate])
 }
 
+/// The unnamed rate both holograms author.
+const HOLOGRAM_RATE: u32 = 0x5beb_1759;
+
+/// `dc_hologramsigns` adds `time * rate` to `u`, `dc_hologramstars` takes it from `v`: one
+/// hash, two shapes, so the file name picks (`docs/rendering/shader-census.md`, "One program
+/// under two file names").
+fn hologram_rate(
+    family: &str,
+    blob: &[u8],
+    variant: rcsmaterial::Variant,
+    material: &rcsmodel::Material,
+) -> Option<[f32; 2]> {
+    let (u, v) = match family {
+        "dc_hologramsigns" => (1.0, 0.0),
+        "dc_hologramstars" => (0.0, -1.0),
+        _ => return None,
+    };
+    let declared = rcsmaterial::Declared::parse(blob, variant.vertex.offset)?;
+    if !declared.parameters.contains(&TIME) || !declared.parameters.contains(&HOLOGRAM_RATE) {
+        return None;
+    }
+    let rate = material
+        .parameters
+        .iter()
+        .find(|p| p.hash == HOLOGRAM_RATE)?
+        .value[0];
+    (rate.is_finite() && rate != 0.0).then_some([u * rate, v * rate])
+}
+
 /// One measured shape: the `u` and `v` rate parameter a vertex block adds
 /// `time` times to the primary coordinate, either half absent.
 struct Shape {
@@ -193,7 +222,8 @@ pub(super) fn vertex_scroll(
             if beam || sign {
                 beam_rate(&blob, variant)
             } else {
-                authored_rate(&blob, variant, material)
+                hologram_rate(family, &blob, variant, material)
+                    .or_else(|| authored_rate(&blob, variant, material))
             }
         });
         let Some(rate) = rate else {

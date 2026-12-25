@@ -3,6 +3,7 @@
 use oag_rcs::rcsmodel::psp2::{self, lineage_blend};
 
 use crate::mesh::material::{Material as Described, Surface};
+use crate::mesh::rcs::Textures;
 
 /// Where a Vita hull program's lobe takes its exponent from, and whether it reflects the probes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -115,11 +116,7 @@ pub(super) fn vita_ship_paint_slots(
 const EMISIVE_TINT_HASH: u32 = 0x7e05_dea4;
 
 fn is_emistint(material: &psp2::material::Material) -> bool {
-    material
-        .name
-        .rsplit(['/', '\\'])
-        .next()
-        .is_some_and(|f| f.eq_ignore_ascii_case("fc01_emissive_alpha_emistint.rcsmaterial"))
+    file_is(&material.name, "fc01_emissive_alpha_emistint")
 }
 
 /// `cf_chenghou_sign`, one pair: every colour-writing fragment program is
@@ -129,12 +126,30 @@ pub(super) fn is_vertex_tinted_sign(material: &psp2::material::Material) -> bool
     file_is(&material.name, "cf_chenghou_sign")
 }
 
+/// The program key `cf_chenghou_sign` compiles, and `cf_treetrunk` on Moa Therma.
+const SIGN_KEY: u64 = 0xab0b_13e1_3b31_d57e;
+
+/// Per material, whether its program is the one-pair sign's `fog(VertexColour1 * T1^2)`.
+/// `cf_treetrunk` compiles other programs on other circuits, so its own is asked.
+pub(super) fn vertex_tinted(decoded: &psp2::Model, ps4: bool, textures: Textures<'_>) -> Vec<bool> {
+    decoded
+        .materials
+        .iter()
+        .map(|material| {
+            !ps4 && (is_vertex_tinted_sign(material)
+                || (file_is(&material.name, "cf_treetrunk")
+                    && super::emissive_add::program_of(material, textures) == Some(SIGN_KEY)))
+        })
+        .collect()
+}
+
 /// Assigns `Program::VitaTintedEmissive` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
 /// materials, deduplicated by `emisiveTint` (a material that authors no tint gets no slot), and
 /// one slot to the signs that take their tint from the vertex.
 pub(super) fn vita_emistint_slots(
     decoded: &psp2::Model,
     ps4: bool,
+    vertex_tinted: &[bool],
     emissive: &mut Vec<crate::mesh::material::Material>,
 ) -> Vec<u32> {
     if ps4 {
@@ -145,7 +160,7 @@ pub(super) fn vita_emistint_slots(
         .iter()
         .enumerate()
         .map(|(index, material)| {
-            let per_vertex = is_vertex_tinted_sign(material);
+            let per_vertex = vertex_tinted.get(index) == Some(&true);
             let tint = if per_vertex {
                 [1.0; 3]
             } else if is_emistint(material) {
