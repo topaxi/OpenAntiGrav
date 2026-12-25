@@ -400,7 +400,10 @@ game type `DAT_08b30fb4` is 0 campaign, 1 racebox, 2 adhoc, 3 online:
 
 It then picks `rand() % count` and walks forward, wrapping, while the chosen
 widget refuses (so the draw is biased towards a record that follows many
-refused ones). It copies the chosen entry into
+refused ones). The reimplementation seeds its draw once per launch, outside the simulation,
+and holds it fixed for a replay watch and a `--loading-screen` capture.
+
+The original copies the chosen entry into
 `g_loading_tip` (`0x08af25c0`, a 0x80-byte name buffer with the rest of the
 record following):
 

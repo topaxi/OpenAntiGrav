@@ -120,6 +120,8 @@ pub(crate) struct RaceLoadingArgs<'a> {
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
     pub(crate) assets: &'a loading::Assets,
     pub(crate) draw: u64,
+    /// The seed the title's tip is drawn with.
+    pub(crate) tip_draw: u64,
     /// The source executable's mode id for the race being loaded, which picks the loading
     /// screen's feature deck. See `loading::Screen::for_mode`.
     pub(crate) mode: Option<u32>,
@@ -279,6 +281,7 @@ impl Stage {
             sprites,
             assets,
             draw,
+            tip_draw,
             mode,
             trace,
             language,
@@ -298,7 +301,7 @@ impl Stage {
         // A track file's own loading screen wins over the title's tip.
         let tip_sheet = match (&tip, track) {
             (Some(tip), None) => {
-                screen.show_tip(assets, tip, draw, font, title_font.unwrap_or(font))
+                screen.show_tip(assets, tip, tip_draw, font, title_font.unwrap_or(font))
             }
             _ => None,
         };

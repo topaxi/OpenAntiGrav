@@ -851,6 +851,11 @@ impl Session {
                 sprites: &shell.sprites,
                 assets: &self.loading_assets,
                 draw: self.races_launched,
+                tip_draw: crate::race_seed::tip_draw(
+                    self.tip_seed,
+                    self.races_launched,
+                    self.watching.is_some(),
+                ),
                 mode: crate::loading::executable_mode(options_mode),
                 trace: self.trace,
                 language: self.settings.language.as_deref(),
