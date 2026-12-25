@@ -476,15 +476,20 @@ impl Race {
                 field,
                 yaw_ceiling: Some(oag_ai::hull_yaw_ceiling(&ship.handling, &ship.physics.body)),
                 airbrakes: None,
-                plan: super::routes::plan_for(
-                    &self.core.sim.routes,
-                    self.core.sim.speed_plan.as_deref(),
-                    super::speed_plan::hull_of(
-                        &self.core.sim.hull_plans,
-                        self.core.sim.hull_index(slot),
-                    ),
-                    route,
-                ),
+                // The original's driver follows none, and a race it flies learns none.
+                plan: (!self.core.sim.original_ai_active())
+                    .then(|| {
+                        super::routes::plan_for(
+                            &self.core.sim.routes,
+                            self.core.sim.speed_plan.as_deref(),
+                            super::speed_plan::hull_of(
+                                &self.core.sim.hull_plans,
+                                self.core.sim.hull_index(slot),
+                            ),
+                            route,
+                        )
+                    })
+                    .flatten(),
             };
             let ticks = simple.time * 60.0;
             // What holds this hull to the road over a crest and what pulls it down off one,

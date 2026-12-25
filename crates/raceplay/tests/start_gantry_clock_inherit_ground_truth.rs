@@ -213,7 +213,7 @@ fn hds_clock_is_found_on_the_loader_path_a_race_really_takes() {
             queue,
             scene: None,
         }),
-        false,
+        race::PlansAhead::No,
     )
     .join()
     .expect("a worker that was joined once")

@@ -16,6 +16,10 @@
 //! `OAG_CENSUS_THREADS` is how many races run at once, `OAG_CENSUS_OUT` a file for the rows,
 //! `OAG_CENSUS_EVENTS` prints every put-back too, and `OAG_CENSUS_TRACE=<slot>,<from>,<to>,<every>`
 //! one craft's state over a stretch of ticks.
+//!
+//! `OAG_CENSUS_FORKED` keeps the circuits with a fork, and `OAG_CENSUS_WEAPONS=off` races
+//! without pickups. Each race also prints a `RACE` row (the state hash where it ended, and the
+//! field's wall ticks and put-backs) and, on a fork, a `ROUTE` row per way round it.
 
 use std::io::Write as _;
 use std::sync::Mutex;
@@ -50,7 +54,18 @@ struct Job {
     seed: Option<u64>,
 }
 
+/// What the field did on one way round a fork, summed over its craft.
+#[derive(Default, Clone)]
+struct RouteTally {
+    visits: u32,
+    ticks: u64,
+    walls: u64,
+    respawns: u64,
+}
+
 struct Craft {
+    /// The route the craft is on, with the tick, wall ticks and put-backs it came onto it with.
+    on_route: Option<(u16, u64, u32, u32)>,
     respawns: u32,
     back_at: Vec3,
     back_tick: u64,
@@ -191,12 +206,22 @@ fn fly(job: &Job, events: bool) -> Flown {
         difficulty: job.level,
         track: Some(job.entry.clone()),
         seed: job.seed,
+        weapons_override: (std::env::var("OAG_CENSUS_WEAPONS").as_deref() == Ok("off"))
+            .then_some(false),
         ..race::Options::default()
     }) {
         Ok(loaded) => loaded,
         Err(e) => return Flown::failed(format!("NOLOAD\t{head}\t{e:#}")),
     };
     let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
+    let routes = race.core.sim.route_count();
+    if std::env::var_os("OAG_CENSUS_FORKED").is_some() && routes == 0 {
+        return Flown {
+            rows: Vec::new(),
+            craft: Vec::new(),
+        };
+    }
+    let mut tally = vec![RouteTally::default(); routes + 1];
     if job.player {
         race.core.sim.set_autopilot(true);
     } else {
@@ -210,6 +235,7 @@ fn fly(job: &Job, events: bool) -> Flown {
     let mut out = Vec::new();
     let mut craft: Vec<Craft> = (0..count)
         .map(|slot| Craft {
+            on_route: None,
             respawns: 0,
             back_at: Vec3::ZERO,
             back_tick: 0,
@@ -247,6 +273,18 @@ fn fly(job: &Job, events: bool) -> Flown {
             let live = ship.physics.craft_state == oag_physics::CraftState::Racing
                 && !ship.standing.finished();
             racing |= live;
+            let route = ship.driver.branching.route;
+            let walls = sim.wall_contact_ticks_of(slot);
+            if craft.on_route.map_or(0, |(on, ..)| on) != route {
+                if let Some((on, from, walls_then, respawns_then)) = craft.on_route {
+                    let row = &mut tally[usize::from(on)];
+                    row.visits += 1;
+                    row.ticks += tick - from;
+                    row.walls += u64::from(walls - walls_then);
+                    row.respawns += u64::from(respawns - respawns_then);
+                }
+                craft.on_route = (route != 0).then_some((route, tick, walls, respawns));
+            }
             if ship.standing.lap != craft.lap {
                 if craft.lap > 0 {
                     craft.lap_shields.push(ship.physics.shield);
@@ -325,6 +363,22 @@ fn fly(job: &Job, events: bool) -> Flown {
             ship.physics.shield,
         ));
     }
+    let sum = |of: fn(&race::RaceSim, usize) -> u32| -> u32 {
+        (first..count).map(|slot| of(sim, slot)).sum()
+    };
+    out.push(format!(
+        "RACE\t{head}\thash {:016x}\tended {last}\twalls {}\tput-backs {}\tlaps {}",
+        sim.state_hash(),
+        sum(race::RaceSim::wall_contact_ticks_of),
+        sum(race::RaceSim::respawns_of),
+        sum(|sim, slot| sim.world.ships[slot].standing.lap),
+    ));
+    for (route, row) in tally.iter().enumerate().skip(1) {
+        out.push(format!(
+            "ROUTE\t{head}\t{route}\tvisits {}\tticks {}\twalls {}\tput-backs {}",
+            row.visits, row.ticks, row.walls, row.respawns,
+        ));
+    }
     Flown {
         rows: out,
         craft: craft.split_off(first),
@@ -395,6 +449,57 @@ fn stuck_census() {
             });
         }
     });
+}
+
+/// Which ways round a fork this project's driver has a speed plan for, on every forked circuit
+/// of every title: a row per route with whether its plan verified. `OAG_CENSUS_TITLES`,
+/// `OAG_CENSUS_CIRCUITS`, `OAG_CENSUS_CLASSES` and `OAG_CENSUS_SEEDS` narrow it.
+#[test]
+#[ignore = "a sweep: set OAG_SWEEP"]
+fn fork_plan_census() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let only = list("OAG_CENSUS_CIRCUITS", "");
+    for title in list("OAG_CENSUS_TITLES", "pulse,pulse-ps2,pure,hd,2048,omega") {
+        let Some(source) = source_of(&title) else {
+            println!("MISSING\t{title}");
+            continue;
+        };
+        for (id, entry) in circuits(&source) {
+            if !only.is_empty() && !only.contains(&id) {
+                continue;
+            }
+            for class in list("OAG_CENSUS_CLASSES", "VENOM,FLASH,RAPIER,PHANTOM") {
+                for seed in list("OAG_CENSUS_SEEDS", "1") {
+                    let loaded = match race::load_sim(&race::Options {
+                        source: source.clone(),
+                        class: class.clone(),
+                        mode: oag_race::Mode::SingleRace,
+                        track: Some(entry.clone()),
+                        seed: seed.parse().ok(),
+                        ..race::Options::default()
+                    }) {
+                        Ok(loaded) => loaded,
+                        Err(e) => {
+                            println!("NOLOAD\t{title}\t{id}\t{class}\t{e:#}");
+                            continue;
+                        }
+                    };
+                    let mut race = race::Race::start(
+                        loaded.setup,
+                        race::ViewSetup::headless(),
+                        loaded.modules,
+                    );
+                    if race.core.sim.route_count() == 0 {
+                        break;
+                    }
+                    let clean = race.core.plan_steps().routes_clean.clone();
+                    println!("PLANS\t{title}\t{id}\t{class}\t{seed}\t{clean:?}");
+                }
+            }
+        }
+    }
 }
 
 /// What [`no_craft_gets_stuck`] lets one craft do.

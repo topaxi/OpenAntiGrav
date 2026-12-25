@@ -20,6 +20,9 @@ fail too.
 
 ## Open
 
+- **The original's driver is offered this road since 2026-12-25 and gets held there.** 76 of 1,920 craft
+  never finished (0 before), nearly all at line index 2420 and 2480 (07) or 2400 and 2460 (23): full speed,
+  no movement, no hull contact, so neither rescue fires (`docs/gameplay/ai.md`, "Who is offered which route").
 - **Is the original's opponent on this road at all, and where across it?** The original locates an AI craft
   with its excluded path (path 0 here), so its hold reads the same lower-road section and would snap it the
   same way if it rides the ramp foot. Nobody has watched an original opponent take Outpost 7's lower road.

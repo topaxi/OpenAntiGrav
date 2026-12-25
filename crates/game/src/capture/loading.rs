@@ -141,7 +141,12 @@ pub fn loading(
     // frame the capture stops on is a moment of that load. Detached when the
     // capture returns, as a window's own worker is.
     let mut worker = options.live.clone().map(|race| {
-        oag_raceplay::LoadWorker::spawn(race, options.progress.current.clone(), None, false)
+        oag_raceplay::LoadWorker::spawn(
+            race,
+            options.progress.current.clone(),
+            None,
+            oag_raceplay::PlansAhead::No,
+        )
     });
     for _ in 0..options.ticks {
         let finished = match &worker {

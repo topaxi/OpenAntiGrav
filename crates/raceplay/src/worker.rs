@@ -64,6 +64,38 @@ pub struct LoadWorker {
     stages: LoadStages,
 }
 
+/// Whether the load thread starts learning a forked circuit's speed plans, before the launch
+/// has seated the race and chosen its driver. A race left out learns them at the hand-over,
+/// behind the loading screen, if it reads any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlansAhead {
+    /// The launch will change who flies which craft: a network host's race, split seating.
+    No,
+    /// The launch asks for this project's driver, which reads them.
+    OurDriver,
+    /// The launch asks for the original's driver, which reads none: only where the load finds
+    /// that it cannot fly and this project's does.
+    OriginalDriver,
+}
+
+impl PlansAhead {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn wanted(self, loaded: &Loaded) -> bool {
+        match self {
+            Self::No => false,
+            Self::OurDriver => true,
+            // The driver's tables did not read, or a 2048 event that authors no AI.
+            Self::OriginalDriver => {
+                loaded.setup.original_tables.is_none()
+                    || loaded
+                        .campaign_2048_event
+                        .as_ref()
+                        .is_some_and(|event| event.ai.is_none())
+            }
+        }
+    }
+}
+
 impl LoadWorker {
     /// Starts the load in the background.
     ///
@@ -77,16 +109,15 @@ impl LoadWorker {
     /// one: every texture is then uploaded as it is decoded instead of being
     /// held for the scene - see [`super::TextureSink`].
     ///
-    /// `plan_ahead` starts the race on this thread once the circuit is read and
-    /// begins learning its speed plans there ([`crate::SimRace::begin_speed_plans_ahead`]),
-    /// for a launch that will seat no one else and take no network host's race:
-    /// the menus' own. The scene build then takes the started race
-    /// ([`Loaded::started`]).
+    /// Where `plan_ahead` says that the race will read speed plans, it is started on
+    /// this thread once the circuit is read and begins learning them there
+    /// ([`crate::SimRace::begin_speed_plans_ahead`]). The scene build then takes the
+    /// started race ([`Loaded::started`]).
     pub fn spawn(
         options: Options,
         label: Option<String>,
         sink: Option<TextureSink>,
-        plan_ahead: bool,
+        plan_ahead: PlansAhead,
     ) -> Self {
         Self::spawn_ahead(options, label, sink, plan_ahead, None)
     }
@@ -99,7 +130,7 @@ impl LoadWorker {
         options: Options,
         label: Option<String>,
         sink: Option<TextureSink>,
-        plan_ahead: bool,
+        plan_ahead: PlansAhead,
         prefetch: Option<crate::Prefetch>,
     ) -> Self {
         // No sink on the web: the load runs on a worker there, and wgpu's web
@@ -129,7 +160,7 @@ impl LoadWorker {
         event: String,
         label: Option<String>,
         sink: Option<TextureSink>,
-        plan_ahead: bool,
+        plan_ahead: PlansAhead,
     ) -> Self {
         #[cfg(target_arch = "wasm32")]
         return {
@@ -150,7 +181,7 @@ impl LoadWorker {
 
     fn spawn_with(
         label: Option<String>,
-        plan_ahead: bool,
+        plan_ahead: PlansAhead,
         load: impl FnOnce() -> anyhow::Result<Box<Loaded>> + Send + 'static,
     ) -> Self {
         let current = Arc::new(Mutex::new(label));
@@ -187,7 +218,7 @@ impl LoadWorker {
                         .course
                         .as_ref()
                         .is_some_and(|course| !course.routes().is_empty());
-                    if plan_ahead && forked {
+                    if forked && plan_ahead.wanted(&loaded) {
                         let mut race = crate::Race::start(
                             loaded.setup.clone(),
                             loaded.view.clone(),

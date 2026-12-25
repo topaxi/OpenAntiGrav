@@ -974,8 +974,7 @@ pub struct Loaded {
     /// [`crate::Race::start`] (the AI's speed plans, 0.65 s for an HD circuit
     /// in the browser) so the page's thread does not (docs/tools/web.md,
     /// "Threads"). Natively the load worker starts one on a forked circuit when
-    /// asked to learn the speed plans ahead ([`crate::LoadWorker::spawn`]'s
-    /// `plan_ahead`).
+    /// asked to learn the speed plans ahead ([`crate::PlansAhead`]).
     /// `None` from [`crate::load`]; the scene build starts one itself then.
     pub started: Option<Box<crate::Race>>,
     /// The disc's serial (`UCES-00465`), which names the pressing; `None` where the source
