@@ -311,8 +311,11 @@ fn check(
     }
     let folder = extra_folder(verdict.kind(), folders);
     // Anywhere under the skins folder is read where it lies.
+    // One the player just named a team for has still to go to that team's folder.
     let placed = if verdict.kind() == Some(Kind::Skin) {
-        files.iter().all(|f| under(f, &folders.skins))
+        files
+            .iter()
+            .all(|f| under(f, &folders.skins) && !teams.contains_key(f))
     } else {
         folder.is_some_and(|folder| files.iter().all(|f| inside(f, folder)))
     };
@@ -671,8 +674,9 @@ fn add_sources(
             skipped,
         } => {
             put_in_teams(&mut placed, &chosen.into_inner(), &folders.skins);
-            // Only a picked document is dropped this late, and this is our copy of it.
-            for i in dropped.into_inner() {
+            // Only a picked document is dropped this late, and this is our copy of it: a file
+            // of the player's is never removed.
+            for i in dropped.into_inner().into_iter().filter(|_| from_document) {
                 if let Err(why) = std::fs::remove_file(&placed[i]) {
                     log::warn!("{}: not removed: {why}", placed[i].display());
                 }

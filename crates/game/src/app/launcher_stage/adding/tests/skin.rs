@@ -348,3 +348,35 @@ fn a_mod_with_pictures_in_it_is_still_a_mod() {
     };
     assert_eq!(kind, Kind::Mod);
 }
+
+#[test]
+fn a_picture_lying_beside_the_team_folders_is_moved_into_the_one_picked() {
+    let root = oag_testdata::scratch::dir("adding-skin-loose");
+    let folders = folders(root.path());
+    let beside = folders.skins.join("wipeout-pulse");
+    std::fs::create_dir_all(&beside).unwrap();
+    let loose = file(&beside, "holiday.png", &png());
+    let mut launcher = asking(std::slice::from_ref(&loose), &folders);
+    click(&mut launcher, "Feisar");
+    run_check(&mut launcher, &folders);
+    let outcome = answered_copy(&mut launcher, &folders, Mode::Move);
+    assert!(matches!(outcome, Added::Done { .. }), "{outcome:?}");
+    assert_eq!(listed(&folders, "Feisar"), ["holiday"]);
+}
+
+#[test]
+fn a_zip_and_a_picture_picked_together_are_both_listed_whichever_comes_first() {
+    let root = oag_testdata::scratch::dir("adding-skin-order");
+    let zip = root.join("pack.zip");
+    zip_of(&zip, &[("Qirex/Dawn.png", png())]);
+    let picture = file(root.path(), "Dusk.png", &png_naming("Feisar"));
+    let orders = [[zip.clone(), picture.clone()], [picture, zip]];
+    for (n, files) in orders.into_iter().enumerate() {
+        let folders = folders(&root.join(n.to_string()));
+        let mut launcher = asking(&files, &folders);
+        let outcome = answered_copy(&mut launcher, &folders, Mode::Copy);
+        assert!(matches!(outcome, Added::Done { .. }), "{outcome:?}");
+        assert_eq!(listed(&folders, "Qirex"), ["Dawn"], "order {n}");
+        assert_eq!(listed(&folders, "Feisar"), ["Dusk"], "order {n}");
+    }
+}
