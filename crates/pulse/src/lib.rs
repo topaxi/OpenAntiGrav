@@ -246,6 +246,8 @@ pub const TITLE: &Title = &Title {
         ),
         // `Ship_Damage` passes the two literals (`0x088439ac`).
         hit_shakes_from_table: oag_title::pre_race::Sourced::measured(false),
+        // `Ship_Damage` (`0x088439ac`) arms on every weapon kind.
+        leach_hit_shakes: oag_title::pre_race::Sourced::measured(true),
     },
     weapon_models: race::WEAPON_MODELS,
     effects: effects::EFFECTS,

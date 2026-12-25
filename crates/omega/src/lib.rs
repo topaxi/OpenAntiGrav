@@ -365,6 +365,8 @@ pub const TITLE: &Title = &Title {
             oag_title::weapons::OpponentFire::OMEGA,
         ),
         hit_shakes_from_table: oag_title::pre_race::Sourced::measured(true),
+        // `0x0131fab0` steps over kind 7 before it looks at the mode.
+        leach_hit_shakes: oag_title::pre_race::Sourced::measured(false),
     },
     weapon_models: weapons::WEAPON_MODELS,
     // Omega's executable carries HD's weapon-spark, damage-smoke, absorb and bomb-ray

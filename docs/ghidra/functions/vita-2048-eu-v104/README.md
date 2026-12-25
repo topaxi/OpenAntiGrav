@@ -92,6 +92,8 @@ full comparison.
   threshold, cited by address only).
 - [archive-mount.md](archive-mount.md) - the five PSARCs, their mount order, and
   which copy answers a path the base and the patch both carry.
+- [camera-shake.md](camera-shake.md) - a weapon hit's camera shake, the weapon table per mode and
+  the craft's `camera_shake_multiplier`.
 - [hull-shake.md](hull-shake.md) - the drawn hull's random shake is HD's, constant for
   constant; where it is called, and what switching it off in Vita3K does.
 - [race-load.md](race-load.md) - what a race load draws (the event card, a game tip, the mode page) and the

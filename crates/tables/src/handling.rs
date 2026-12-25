@@ -878,6 +878,10 @@ pub struct Stats {
     /// takes, seconds. `None` where the file authors none, which leaves the title's default
     /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Per title").
     pub eliminator_flip_time: Option<f32>,
+    /// `<BespokeStats><Misc camera_shake_multiplier/>`: what the craft multiplies every camera
+    /// shake's size by. `None` where the file authors none, which is `1`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/camera-shake.md`).
+    pub camera_shake_multiplier: Option<f32>,
     /// `<BespokeStats><Misc regenerate_health>`: shield per second a craft regains while racing,
     /// `None` where the file authors none (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
     pub regenerate_health: Option<f32>,
@@ -1035,6 +1039,13 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
         {
             Some(node) => optional_number(node, Misc::ELEMENT, "eliminator_flip_time")?,
+            None => None,
+        },
+        camera_shake_multiplier: match stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
+        {
+            Some(node) => optional_number(node, Misc::ELEMENT, "camera_shake_multiplier")?,
             None => None,
         },
         regenerate_health: match stats
