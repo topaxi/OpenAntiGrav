@@ -3369,6 +3369,13 @@ the panel shows the countdown card that `TrackStartup.xml` names in slot 8. `oag
 reads `videobillboard8` as slot 8 and the video screens skip it. Red test first:
 `wipeout_2048_park_plays_its_own_board`. All ten native 2048 circuits show a board at tick 100.
 
+**The six native `trackZone` models bind it too** (`altima`, `bridge`, `cathedral`, `park`, `sol`, `subway`; a
+census of the Vita archives' track models). Among the racing `track` models only Park does. So a Zone race on those
+six now shows the Zone board on that quad where it played the Zone movie. That follows the load-time bind. The
+executable's Zone, Zone Battle and Detonator updates (`FUN_812c4408`, `ZoneBattle_UpdateRacing`, `FUN_8117e9c2`)
+later rebind the same pointer to the Zone texture, or to none on a native circuit, once a state at `+0x6e50` reads 1;
+that state is unread, so ours keeps the board for the whole race.
+
 **Omega: checked, applies.** Its executable has the same walk (`FUN_013bc180`,
 [2048-status.md](../formats/2048-status.md), "Video screens"); its Park copy ships `billboard8.gnf`, and all 22
 circuits show a board. **HD: not applicable**, it ships no `videobillboard` stub.

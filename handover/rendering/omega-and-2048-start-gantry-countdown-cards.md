@@ -19,6 +19,9 @@ categories: [rendering]
   countdown"). Its lap windows, `FINAL LAP` and the flag are HD's, not read or captured on 2048. Omega inherits.
 - **Park's screen-quad board rests on the executable read alone** ([start-gantry.md](../../docs/rendering/start-gantry.md),
   "2048's Park board is its screen quad"); a Vita3K capture of the Park grid would measure it.
+- **Zone modes rebind the board mid-race** (`FUN_812c4408` and its siblings write `0x81519384`'s slot when
+  `+0x6e50` reads 1: the Zone texture, or none on a native circuit). What that state is, and so when the board goes,
+  is unread; ours shows it for the whole race.
 - The mode boards' 210 ticks are still chosen.
 
 ## Next Steps
