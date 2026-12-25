@@ -820,7 +820,9 @@ fn surface_row(surface: &Surface) -> Emissive {
             },
             [
                 match kind {
-                    AddKind::EmissiveAdd | AddKind::VertexTinted => PROGRAM_EMISSIVE_ADD,
+                    AddKind::EmissiveAdd | AddKind::VertexTinted | AddKind::MaskByBaseAlpha => {
+                        PROGRAM_EMISSIVE_ADD
+                    }
                     AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
                     AddKind::PictureAdd
                     | AddKind::PictureByAlpha
@@ -831,6 +833,7 @@ fn surface_row(surface: &Surface) -> Emissive {
                 },
                 match kind {
                     AddKind::PictureByAlpha | AddKind::VertexTinted => 1.0,
+                    AddKind::MaskByBaseAlpha => 2.0,
                     AddKind::PictureAlpha => 2.0,
                     AddKind::OwnPicture => 3.0,
                     _ => 0.0,

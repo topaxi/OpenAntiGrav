@@ -374,7 +374,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // program does not read.
     let wall_tint = vec3<f32>(in.lightmap_texcoord.zw, in.specular_exponent);
     let wall_tinted = material_row(in.slots) != 0u
-        && ((program_in(row_scale.z, 8u, 8u) && row_scale.w > 0.5)
+        && ((program_in(row_scale.z, 8u, 8u) && row_scale.w > 0.5 && row_scale.w < 1.5)
             || (program_in(row_scale.z, 20u, 20u) && row_scale.w > 1.5 && row_scale.w < 2.5));
     if wall_tinted {
         in.specular_exponent = 32.0;
@@ -1556,6 +1556,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
         if wall_tinted {
             emissive_add *= wall_tint * (1.0 - zone_program);
+        }
+        // A mask weighed by the first picture's alpha (`fc07_diffuse_glow_asEmissive`, second
+        // lane 2).
+        if program_in(glow_program, 8u, 8u) && row_scale.w > 1.5 {
+            emissive_add *= first.a;
         }
     }
     // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.

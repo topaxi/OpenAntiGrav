@@ -144,6 +144,16 @@ const SHAPES: &[(&str, Shape)] = &[
             stems: &["emissive_bloom", "emissive_lights", "2048_ship_lights"],
         },
     ),
+    // `dc_hologramsigns` and `dc_hologramstars`: one unnamed float, on `u` (blocks #1 to #7,
+    // `MAD o[TC0].w, time, rate, v[2].x`).
+    (
+        "dc_hologram",
+        Shape {
+            u: Some(0x5beb_1759),
+            v: None,
+            stems: &["dc_hologramsigns", "dc_hologramstars"],
+        },
+    ),
     // `uv_anim_diffuse_alpha`: one unnamed float, on `u`.
     (
         "uv_anim_diffuse_alpha",
