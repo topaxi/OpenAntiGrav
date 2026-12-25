@@ -56,6 +56,27 @@ main { flex:1; min-width:0; padding:12px 16px 40px; }
 .credits { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:6px; max-width:1600px; font-size:12px; color:var(--dim); }
 .credits span b { color:var(--fg); font-weight:600; }
 .credits[hidden] { display:none; }
+nav a.home { font-weight:600; }
+.home-game h2 { font-size:18px; margin:18px 0 8px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+.tile { display:block; background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; color:var(--fg); text-decoration:none; }
+.tile:hover { border-color:var(--acc); }
+.tile img { display:block; width:100%; aspect-ratio:30/17; object-fit:cover; background:#000; }
+.tile div { padding:6px 8px; font-size:12px; color:var(--dim); } .tile div b { display:block; font-size:14px; color:var(--fg); }
+.sections { font-size:13px; margin:10px 0 0; } .sections h3 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:10px 0 2px; }
+.sections a { color:var(--acc); margin-right:14px; display:inline-block; padding:2px 0; text-decoration:none; }
+.circuit { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; margin:0 0 10px; }
+.circuit h2 { margin:0; font-size:18px; flex-basis:100%; }
+.circuit h2 span { font-size:13px; font-weight:400; color:var(--dim); margin-left:10px; }
+.circuit h2 a { color:var(--acc); text-decoration:none; }
+.map { width:190px; height:150px; flex:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+.map polyline { fill:none; stroke:var(--dim); stroke-width:2; vector-effect:non-scaling-stroke; }
+.map circle { fill:var(--fg); cursor:pointer; } .map circle.on { fill:var(--acc); }
+.places { display:flex; flex-wrap:wrap; gap:8px; flex:1; min-width:0; }
+.places a { width:150px; font-size:12px; color:var(--dim); text-decoration:none; border:2px solid transparent; border-radius:6px; overflow:hidden; background:var(--panel); }
+.places a.on { border-color:var(--acc); color:var(--fg); }
+.places img { display:block; width:100%; aspect-ratio:30/17; object-fit:cover; }
+.places span { display:block; padding:3px 6px; }
 .rights { margin:28px 0 0; padding-top:12px; border-top:1px solid var(--line); max-width:900px; font-size:12px; line-height:1.5; color:var(--dim); }
 .warn { margin-top:8px; padding:6px 10px; border-left:3px solid #e0a030; background:#2a2316; max-width:900px; }
 @media (max-width:760px) {
@@ -80,6 +101,9 @@ main { flex:1; min-width:0; padding:12px 16px 40px; }
     <label style="grid-area:pair">Pair<select id="pairsel"></select></label>
     <button type="button" id="next" style="grid-area:next" aria-label="Next pair">&#9654;</button>
   </div>
+  <div id="home" hidden></div>
+  <div id="viewer">
+  <div class="circuit" id="circuit"></div>
   <div class="bar">
     <div class="seg" id="pairs"></div>
     <div class="seg" id="views"></div>
@@ -88,6 +112,7 @@ main { flex:1; min-width:0; padding:12px 16px 40px; }
   <div class="credits" id="credits"></div>
   <div class="onion" id="onion" hidden><span>A</span><input type="range" id="opacity" min="0" max="100" value="50"><span>B</span><output id="opout">50%</output></div>
   <div class="cap" id="cap"></div>
+  </div>
   <footer class="rights" id="rights"><!--STATEMENT--></footer>
 </main>
 <script>
@@ -113,16 +138,36 @@ const GAMES = [...new Set(DATA.entries.map(e => e.game))];
 // The entry last shown per title, so a tab returns to where it was left.
 const lastOf = {};
 
-// One tab per title; the sidebar lists the selected title's pairs only.
+const gameSlug = g => g.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const circuitHash = e => "c/" + gameSlug(e.game) + "/" + e.group.circuit;
+const rmseOf = e => parseFloat((e.caption.environment || {}).rmse);
+const pairTitle = e => e.group.circuit ? e.group.name + ": " + (e.group.at ? e.group.place : e.title) : e.title;
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+// A title's circuits and sections, in the order of the entries.
+function groups(game) {
+  const circuits = new Map(), sections = new Map();
+  for (const e of DATA.entries.filter(x => x.game === game)) {
+    const into = e.group.circuit ? circuits : sections, key = e.group.circuit || e.group.section;
+    if (!into.has(key)) into.set(key, []);
+    into.get(key).push(e);
+  }
+  return {circuits, sections};
+}
+
+function worstOf(list) {
+  const scored = list.filter(e => !isNaN(rmseOf(e)));
+  return scored.length ? scored.reduce((a, b) => rmseOf(b) > rmseOf(a) ? b : a) : null;
+}
+
+// One tab per title; the sidebar lists the selected title's circuits and sections.
 function buildTabs() {
   const tabs = $("tabs"); tabs.innerHTML = "";
   for (const g of GAMES) {
-    const b = document.createElement("button"); b.setAttribute("role", "tab"); b.dataset.game = g;
-    const n = document.createElement("span"); n.textContent = DATA.entries.filter(x => x.game === g).length;
-    b.append(g, n);
-    b.onclick = () => openGame(g);
+    const b = el("button", {onclick: () => openGame(g)}); b.setAttribute("role", "tab"); b.dataset.game = g;
+    b.append(g, el("span", {textContent: DATA.entries.filter(x => x.game === g).length}));
     tabs.append(b);
-    const o = document.createElement("option"); o.value = g; o.textContent = g + " (" + n.textContent + ")"; $("gamesel").append(o);
+    $("gamesel").append(el("option", {value: g, textContent: g}));
   }
   // Left and right move between tabs, as a tablist does.
   tabs.onkeydown = ev => {
@@ -151,10 +196,105 @@ function buildNav(game) {
   nav.dataset.game = game;
   nav.querySelector("h1").textContent = DATA.title;
   nav.querySelector("p").textContent = DATA.intro;
-  const h = document.createElement("h2"); h.textContent = game; nav.append(h);
-  for (const e of DATA.entries.filter(x => x.game === game)) {
-    const a = document.createElement("a"); a.href = "#" + e.id; a.textContent = e.title; a.dataset.id = e.id; nav.append(a);
+  nav.append(el("a", {href: "#", className: "home", textContent: "All circuits"}));
+  const {circuits, sections} = groups(game);
+  if (circuits.size) nav.append(el("h2", {textContent: game + ": circuits"}));
+  for (const list of circuits.values()) {
+    const a = el("a", {href: "#" + list[0].id, textContent: list[0].group.name}); a.dataset.group = circuitHash(list[0]); nav.append(a);
   }
+  for (const [name, list] of sections) {
+    nav.append(el("h2", {textContent: name}));
+    for (const e of list) { const a = el("a", {href: "#" + e.id, textContent: e.title}); a.dataset.id = e.id; nav.append(a); }
+  }
+}
+
+// The front page: every title's circuits as tiles with the worst place's difference, then its sections.
+function buildHome() {
+  const home = $("home"); if (home.childElementCount) return;
+  for (const g of GAMES) {
+    const block = el("section", {className: "home-game"}, el("h2", {textContent: g}));
+    const {circuits, sections} = groups(g);
+    const tiles = el("div", {className: "tiles"});
+    for (const list of circuits.values()) {
+      const worst = worstOf(list), shown = worst || list[0], grp = list[0].group;
+      const count = list.length + (list.length === 1 ? " place" : " places");
+      const score = worst ? "worst RMSE " + rmseOf(worst).toFixed(3) + " (" + worst.group.place + ")" : "no score";
+      const a = el("a", {className: "tile", href: "#" + circuitHash(list[0])},
+        el("img", {src: shown.thumb, alt: "", loading: "lazy"}),
+        el("div", {}, el("b", {textContent: grp.name}), count + (grp.ship ? ", " + grp.ship : ""), el("br", {}), score));
+      tiles.append(a);
+    }
+    block.append(tiles);
+    const more = el("div", {className: "sections"});
+    for (const [name, list] of sections) {
+      more.append(el("h3", {textContent: name}));
+      for (const e of list) more.append(el("a", {href: "#" + e.id, textContent: e.title}));
+    }
+    block.append(more);
+    home.append(block);
+  }
+}
+
+// A circuit's head: its map, its places in lap order and the same circuit in other titles.
+function buildCircuit(e) {
+  const box = $("circuit"); box.innerHTML = ""; box.hidden = !e.group.circuit;
+  if (!e.group.circuit) return;
+  const list = groups(e.game).circuits.get(e.group.circuit);
+  const head = el("h2", {textContent: e.group.name});
+  const others = GAMES.filter(g => g !== e.game).map(g => groups(g).circuits.get(e.group.circuit)).filter(Boolean);
+  if (others.length) {
+    const span = el("span", {textContent: "also in "});
+    others.forEach((o, i) => span.append(i ? ", " : "", el("a", {href: "#" + circuitHash(o[0]), textContent: o[0].game})));
+    head.append(span);
+  }
+  box.append(head);
+  const mapped = list.find(x => x.group.line);
+  if (mapped) box.append(mapOf(mapped.group.line, list, e));
+  const places = el("div", {className: "places"});
+  for (const p of list) {
+    const score = isNaN(rmseOf(p)) ? "" : ", RMSE " + rmseOf(p).toFixed(3);
+    places.append(el("a", {href: "#" + p.id, className: p.id === e.id ? "on" : ""},
+      el("img", {src: p.thumb, alt: "", loading: "lazy"}), el("span", {textContent: p.group.place + score})));
+  }
+  box.append(places);
+}
+
+function mapOf(data, list, e) {
+  const NS = "http://www.w3.org/2000/svg";
+  const xs = data.line.map(p => p[0]), zs = data.line.map(p => p[1]);
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, h = Math.max(...zs) - z0, m = 0.08 * Math.max(w, h);
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "map"); svg.setAttribute("viewBox", [x0 - m, z0 - m, w + 2 * m, h + 2 * m].join(" "));
+  const line = document.createElementNS(NS, "polyline");
+  line.setAttribute("points", [...data.line, data.line[0]].map(p => p.join(",")).join(" "));
+  svg.append(line);
+  for (const p of list) {
+    const at = data.places[p.group.at]; if (!at) continue;
+    const c = document.createElementNS(NS, "circle"), title = document.createElementNS(NS, "title");
+    c.setAttribute("cx", at[0]); c.setAttribute("cy", at[1]); c.setAttribute("r", Math.max(w, h) * (p.id === e.id ? 0.045 : 0.03));
+    if (p.id === e.id) c.setAttribute("class", "on");
+    c.onclick = () => select(p.id); title.textContent = p.group.place; c.append(title); svg.append(c);
+  }
+  return svg;
+}
+
+function showHome() {
+  st.id = null;
+  $("viewer").hidden = true; $("home").hidden = false;
+  document.title = DATA.title;
+  buildHome();
+  if (!$("nav").dataset.game) buildNav(GAMES[0]);
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("on"));
+}
+
+function route() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (!hash) return showHome();
+  if (hash.startsWith("c/")) {
+    const first = DATA.entries.find(e => e.group.circuit && circuitHash(e) === hash);
+    return first ? select(first.id) : showHome();
+  }
+  if (hash !== st.id) select(hash);
 }
 
 function select(id) {
@@ -168,19 +308,23 @@ function select(id) {
 
 function render() {
   const e = entry();
+  if (!e) return;
+  $("home").hidden = true; $("viewer").hidden = false;
   document.title = e.title + " - " + DATA.title;
   lastOf[e.game] = e.id;
   if ($("nav").dataset.game !== e.game) {
     buildNav(e.game);
     const ps = $("pairsel"); ps.innerHTML = "";
-    for (const x of DATA.entries.filter(y => y.game === e.game)) { const o = document.createElement("option"); o.value = x.id; o.textContent = x.title; ps.append(o); }
+    for (const x of DATA.entries.filter(y => y.game === e.game)) ps.append(el("option", {value: x.id, textContent: pairTitle(x)}));
   }
   document.querySelectorAll("#tabs button").forEach(b => { const on = b.dataset.game === e.game; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
-  document.querySelectorAll("nav a").forEach(a => a.toggleAttribute("aria-current", a.dataset.id === e.id));
+  const current = a => a.dataset.id === e.id || (e.group.circuit && a.dataset.group === circuitHash(e));
+  document.querySelectorAll("nav a").forEach(a => a.toggleAttribute("aria-current", !!current(a)));
   $("gamesel").value = e.game; $("pairsel").value = e.id;
   const i = DATA.entries.findIndex(x => x.id === e.id);
   $("prev").disabled = i === 0; $("next").disabled = i === DATA.entries.length - 1;
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.id === e.id));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", !!current(a)));
+  buildCircuit(e);
   const ps = pairsOf(e);
   $("pairs").innerHTML = "";
   for (const p of ps) {
@@ -280,17 +424,17 @@ const ENV_FIELDS = [
 ];
 
 addEventListener("keydown", ev => {
-  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT" || !st.id) return;
   if (ev.key === "ArrowDown" || ev.key === "j") step(1);
   else if (ev.key === "ArrowUp" || ev.key === "k") step(-1);
   else if (ev.key >= "1" && ev.key <= "4") { st.view = VIEWS[+ev.key - 1][0]; render(); }
   else if (ev.key === "ArrowLeft" && st.view === "split") { st.split = Math.max(0, st.split - 2); render(); }
   else if (ev.key === "ArrowRight" && st.view === "split") { st.split = Math.min(100, st.split + 2); render(); }
 });
-addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id !== st.id) select(id); });
+addEventListener("hashchange", route);
 { const q = new URLSearchParams(location.search); if (VIEWS.some(v => v[0] === q.get("view"))) st.view = q.get("view"); if (q.get("split")) st.split = +q.get("split"); }
 buildTabs();
-select(location.hash.slice(1));
+route();
 </script>
 </body>
 </html>
