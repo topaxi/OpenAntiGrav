@@ -2416,9 +2416,11 @@ The arcs' scroll is not read off these lit variants: `glow2`'s final scale and `
 (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). Held still and unlit they read as blue arcs, where the original
 shows them brighter with white cores.
 
-**Omega: checked, applies, not wired.** Its census draws all of these files `generic` (`fc01_emissive_simple_alpha` 541
-submeshes); their GCN pixel programs were not read. **HD: checked, differs.** HD draws these circuits through its own programs
-(`track_wall`, billboards and `cf_plasma_glow2` are claimed by HD readers).
+**Omega: same files, programs not read, not wired.** Its census draws all of these files `generic`
+(`fc01_emissive_simple_alpha` 541 submeshes), so whether the laws hold there is not established.
+**HD, per file, from its census:** `track_wall` and `cf_plasma_glow2` are claimed by HD readers;
+`cf_plasma_glow3` (8 submeshes, Anulpha) and `cf_alpha4emissive` (6, Chenghou) draw `generic`, not wired;
+`fc01_emissive_simple_alpha` and `fc06_lambert_alphaemis_multiply` are not in HD's census.
 
 ## The holographic billboard runs HD's program (2026-12-25)
 
