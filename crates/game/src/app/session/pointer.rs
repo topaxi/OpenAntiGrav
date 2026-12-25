@@ -114,7 +114,7 @@ pub(super) fn menu_pointer(
         return Vec::new();
     }
     // A click is a confirm or a back, which a running page change drops; hover still moves.
-    let mut pointer = pointer.clone();
+    let mut pointer = *pointer;
     if stage.drops_presses() {
         pointer.clicked = false;
         pointer.back = false;
