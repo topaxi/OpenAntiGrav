@@ -279,6 +279,15 @@ impl Draw {
         }
     }
 
+    /// `self`, a text, wrapped to `width` when there is one.
+    #[must_use]
+    pub fn wrapped_within(mut self, width: Option<f32>) -> Self {
+        if let Self::Text { wrap_width, .. } | Self::FacedText { wrap_width, .. } = &mut self {
+            *wrap_width = width;
+        }
+        self
+    }
+
     /// One unbordered line in the plain menu face: [`Self::in_role`] with no
     /// role.
     #[must_use]

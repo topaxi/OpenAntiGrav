@@ -464,22 +464,41 @@ fn draw_text_rows(
     // in practice, since `Menu::scroll` keeps the selection inside the
     // window, but this is the same defensive bound the rows above and the
     // note below already apply to their own row.
+    //
+    // A settings screen authors no help line and its rows are closer than the
+    // offset, so there it goes under the rows, wrapped between the margins, and
+    // gives way to a note (`docs/ui/menus-original.md`, "Where the help line
+    // goes on a settings page").
     let selected_row = menu.selected();
     if let (Some(subtitle), Some(Some(text))) = (skin.help_text(), page.subtitles.get(selected_row))
         && (first..first + visible).contains(&selected_row)
+        && !(settings.is_some() && noted.is_some())
     {
+        let (y, width) = match settings {
+            Some(_) => (
+                column(menu, skin, frame).below(skin),
+                Some(skin.space().size.0 - 2.0 * margin_x),
+            ),
+            None => (
+                first_row_y + (selected_row - first) as f32 * row_height + subtitle.offset_y,
+                None,
+            ),
+        };
         // `Default`-role, not the row face this column otherwise draws in -
         // see `oag_title::HelpText::scale`'s own doc for why the atlas
         // changed under this widget rather than its scale.
-        out.push(Draw::in_role(
-            Some(crate::language::roles::DEFAULT),
-            margin_x,
-            first_row_y + (selected_row - first) as f32 * row_height + subtitle.offset_y,
-            subtitle.scale,
-            subtitle.color,
-            Align::Left,
-            text.clone(),
-        ));
+        out.push(
+            Draw::in_role(
+                Some(crate::language::roles::DEFAULT),
+                margin_x,
+                y,
+                subtitle.scale,
+                subtitle.color,
+                Align::Left,
+                text.clone(),
+            )
+            .wrapped_within(width),
+        );
         if let Some(glow) = skin.glow() {
             out.push(Draw::GlowText { value: glow.help });
         }

@@ -292,6 +292,7 @@ fn panel(team: &str, award: u32, total: u32) -> Rewards {
             team_name: team.to_string(),
             award,
             total,
+            reveal: Default::default(),
         }),
     }
 }

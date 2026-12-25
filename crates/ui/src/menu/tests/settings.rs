@@ -238,3 +238,49 @@ fn the_pointer_follows_the_new_rows_and_the_arrows_step() {
 }
 
 use crate::menu::pointer::hit;
+
+/// The help line of a settings page goes under its rows, which are too close for
+/// [`oag_title::HelpText::offset_y`], and wraps between the margins.
+#[test]
+fn the_help_line_goes_under_the_rows() {
+    let menu = Menu::new(
+        Definition::parse(
+            r#"
+            toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+            root = "race"
+            [[page]]
+            id = "race"
+            title = "RACE"
+            [[page.entry]]
+            kind = "choice"
+            label = "MODE"
+            setting = "race.mode"
+            values = ["a", "b"]
+            subtitle = "what the mode is"
+            [[page.entry]]
+            kind = "choice"
+            label = "CLASS"
+            setting = "race.class"
+            values = ["a", "b"]
+            "#,
+            &crate::language::StringTable::default(),
+        )
+        .expect("the fixture parses"),
+    );
+    let help = |list: Vec<Draw>| {
+        list.into_iter().find_map(|d| match d {
+            Draw::FacedText {
+                y,
+                wrap_width,
+                text,
+                ..
+            } if text == "what the mode is" => Some((y, wrap_width)),
+            _ => None,
+        })
+    };
+    let below_the_rows = 35.0 + 2.0 * 23.0 + skin().message_gap();
+    assert_eq!(
+        help(draw(&menu, &frame())),
+        Some((below_the_rows, Some(480.0 - 2.0 * 50.0)))
+    );
+}

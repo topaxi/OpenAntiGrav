@@ -661,7 +661,10 @@ Korean, TraditionalChinese), and `ID="Portuguese" String="Portugus"`. `P??????`
 which the loader reads instead, and the picker's `helv.fnt` has no Cyrillic, so
 Russian is not offered there (2026-10-09, checked against HD: same bytes).
 Omega's `Portugus` is the same class of loss (the `ê` is absent from the file)
-and is left as the disc wrote it.
+and reads `Português` from its own table's `OPT_PORTUGUESE`; a name that only
+drops the table's accented letters counts as lost. `portuguesebr` names itself
+by its id and takes the project language's `Português (Brasil)` (2026-12-25;
+2048's `Portuguese` likewise, HD's is whole).
 
 `just play omega` boots the front end, reads `data09.psarc`'s ten `FEGlobals`,
 the boot chain and the string table, and stops on **Language Selection** - the

@@ -303,3 +303,60 @@ fn omega_eu_reaches_fourteen_lists_its_own_brazilian_portuguese_and_assumes_its_
     };
     check_at("ps4", &path, None, "CUSA-05670", OMEGA_EU);
 }
+
+/// Omega's Portuguese definitions lost their own names: one dropped the accented
+/// letter, one states only its id. Both read as HD's picker does.
+#[test]
+#[ignore = "needs data/images"]
+fn omegas_two_portuguese_plugins_name_themselves() {
+    let Some(path) = oag_testdata::image("omega-ps4-eu.pkg") else {
+        return;
+    };
+    let opened =
+        oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+            .expect("the source opens");
+    let mut archives = opened.archives;
+    let front_end = opened.title.front_end.expect("a front end");
+    let serial = archives.layout.serial.clone();
+    let languages = oag_ui::language::load::load_languages(
+        &mut archives,
+        front_end.offered_languages(serial.as_deref()),
+        None,
+        &mut Vec::new(),
+    );
+    let native = |name: &str| {
+        languages
+            .iter()
+            .find(|language| language.name.eq_ignore_ascii_case(name))
+            .map(|language| language.native_name.as_str())
+    };
+    assert_eq!(native("Portuguese"), Some("Português"));
+    assert_eq!(native("portuguesebr"), Some("Português (Brasil)"));
+    assert_eq!(native("English"), Some("English"));
+}
+
+/// 2048's Portuguese definition lost the same letter as Omega's.
+#[test]
+#[ignore = "needs data/extracted/vita"]
+fn two_thousand_forty_eights_portuguese_names_itself() {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let opened =
+        oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+            .expect("the source opens");
+    let mut archives = opened.archives;
+    let front_end = opened.title.front_end.expect("a front end");
+    let serial = archives.layout.serial.clone();
+    let languages = oag_ui::language::load::load_languages(
+        &mut archives,
+        front_end.offered_languages(serial.as_deref()),
+        None,
+        &mut Vec::new(),
+    );
+    let portuguese = languages.iter().find(|l| l.name == "Portuguese");
+    assert_eq!(
+        portuguese.map(|l| l.native_name.as_str()),
+        Some("Português")
+    );
+}

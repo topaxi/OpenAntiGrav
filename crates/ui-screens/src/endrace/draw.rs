@@ -17,6 +17,7 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Layers, Picture, Skin};
 use oag_ui::screen::{Fill, Image, Text, argb_to_rgba};
 
+use super::reveal::Stage;
 use super::table::{LapCell, Shown, lap_cell, table_layers};
 use super::{EndRaceMenu, Headline, Layout, Results, Rewards, TournamentResults, TournamentRow};
 
@@ -241,6 +242,27 @@ pub fn split_rewards_draw_list(
     )
 }
 
+/// The `RewardLine2` of the panel `owner` belongs to.
+fn line_two(screen: &oag_ui::screen::Screen, owner: Option<u8>) -> Option<&Text> {
+    screen.texts.iter().find(|text| {
+        text.name.as_deref().is_some_and(|name| {
+            let (name, of) = super::table::split_suffix(name);
+            name == "RewardLine2" && of == owner
+        })
+    })
+}
+
+/// `color` (ARGB) with the alpha a reason has `timer` units into its turn.
+fn faded(color: u32, timer: f32) -> u32 {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to a byte"
+    )]
+    let alpha = (255.0 - timer * 25.0).clamp(0.0, 255.0) as u32;
+    (color & 0x00ff_ffff) | (alpha << 24)
+}
+
 /// What a widget in a screen of several people's panels belongs to, given the owner
 /// of the one before it: a `_n` name starts person `n`'s widgets, an unsuffixed name
 /// belongs to none, and an anonymous widget is nested in whatever named widget came
@@ -294,16 +316,19 @@ fn rewards_layers(
         if name == "MedalImg" && !model.shows_no_medal_glyph() {
             continue;
         }
+        let done = model
+            .loyalty
+            .as_ref()
+            .is_some_and(|loyalty| loyalty.reveal.stage() == Stage::Done);
         if name == "loyaltybg" {
-            if model.loyalty.is_some()
-                && let Some(placed) = sprites(&image.src)
-            {
+            if done && let Some(placed) = sprites(&image.src) {
                 out.push(image_draw(image, placed));
             }
             continue;
         }
         if name == "loyaltybar" {
-            if let (Some(loyalty), Some(placed)) = (&model.loyalty, sprites(&image.src)) {
+            if let (Some(loyalty), Some(placed), true) = (&model.loyalty, sprites(&image.src), done)
+            {
                 // `loyaltybar`'s fill is `total / 100000` of the authored width, in
                 // **pixels**, not a fraction: `EndRaceRewards_Update` (`0x088dd2b8`)
                 // writes it into the widget's width (`+0x9c`) and its U extent
@@ -340,26 +365,54 @@ fn rewards_layers(
             .name
             .as_deref()
             .map_or("", |name| super::table::split_suffix(name).0);
-        let content =
-            match name {
-                "RewardLine1" => Some(medal_award_text(model.medal, model.tier.as_ref(), strings)),
-                "RewardLine2" => model.loyalty.as_ref().map(|loyalty| {
-                    format!("{} {}", loyalty.team_name, strings.get_or_id("ER_LOY"))
-                }),
-                "RewardLoyaltyActive" => model
-                    .loyalty
-                    .as_ref()
-                    .map(|loyalty| format!("{} {}", loyalty.award, strings.get_or_id("ER_POINTS"))),
-                "loyaltynum" => model.loyalty.as_ref().map(|loyalty| {
-                    format!("{} {}", strings.get_or_id("ER_TOT_LOY"), loyalty.total)
-                }),
-                // `BigPos` (a finishing-position figure this model carries no
-                // place for) - drawn nothing, per the module doc.
-                "BigPos" => None,
-                _ => text.string.clone(),
-            };
+        let stage = model.loyalty.as_ref().map(|loyalty| loyalty.reveal.stage());
+        let content = match name {
+            "RewardLine1" => Some(medal_award_text(model.medal, model.tier.as_ref(), strings)),
+            "RewardLine2" => model
+                .loyalty
+                .as_ref()
+                .filter(|_| stage != Some(Stage::Waiting))
+                .map(|loyalty| loyalty.line(strings)),
+            "RewardLoyaltyActive" => model.loyalty.as_ref().and_then(|loyalty| match stage? {
+                Stage::Waiting => None,
+                Stage::Reason { id, .. } => Some(strings.get_or_id(id).to_string()),
+                Stage::Done => Some(format!(
+                    "{} {}",
+                    loyalty.award,
+                    strings.get_or_id("ER_POINTS")
+                )),
+            }),
+            "loyaltynum" => model
+                .loyalty
+                .as_ref()
+                .filter(|_| stage == Some(Stage::Done))
+                .map(|loyalty| format!("{} {}", strings.get_or_id("ER_TOT_LOY"), loyalty.total)),
+            // `BigPos` (a finishing-position figure this model carries no
+            // place for) - drawn nothing, per the module doc.
+            "BigPos" => None,
+            _ => text.string.clone(),
+        };
         let Some(content) = content else { continue };
-        out.push(headed(skin, text, text_draw(text, &content, layout)));
+        let mut text = text.clone();
+        if name == "RewardLoyaltyActive"
+            && let Some(loyalty) = &model.loyalty
+        {
+            // The original puts the text just after the loyalty line, whatever
+            // the layout says: 138 for the PSP's line at 130, 178 for the PS2's
+            // at 173 (`docs/ui/endrace-screens.md`, "The loyalty row is
+            // revealed").
+            let lines = skin.space().size.1;
+            let gap = if lines > 272.0 { 5.0 } else { 8.0 };
+            if let (Some(width), Some(line)) = (loyalty.reveal.line_width, line_two(screen, owner))
+            {
+                text.x = line.x + width * line.scale * face_scale(layout, &line.font) + gap;
+            }
+            if let Some(Stage::Reason { timer, .. }) = stage {
+                text.y -= timer * lines / 272.0;
+                text.color = faded(text.color, timer);
+            }
+        }
+        out.push(headed(skin, &text, text_draw(&text, &content, layout)));
     }
     layers.body = out;
     layers

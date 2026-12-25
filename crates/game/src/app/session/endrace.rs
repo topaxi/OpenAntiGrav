@@ -9,8 +9,8 @@ use oag_ui_screens::endrace::{Event, LapTable, MenuOption, ZoneRun};
 
 use crate::app::race_stage::endrace::{
     EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, elimination_results, headline,
-    loyalty_award, loyalty_lap_terms, menu_options, to_campaign_medal, tournament_results,
-    voice_for, zone_results,
+    loyalty_award, loyalty_lap_terms, loyalty_reasons, menu_options, to_campaign_medal,
+    tournament_results, voice_for, zone_results,
 };
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
@@ -207,19 +207,23 @@ impl Session {
         let zone_race = &own.state;
         let (loyalty_laps, perfect_laps, perfect_zones) =
             loyalty_lap_terms(zone_race, laps_flown, own.stats.perfect_zones);
-        let award = if forfeited {
-            0
+        let loyalty_inputs = LoyaltyInputs {
+            mode,
+            laps: loyalty_laps,
+            perfect_laps,
+            kills: standing.kills,
+            zones: u32::from(zone_race.zone),
+            perfect_zones,
+            difficulty: None,
+            suggested_ship: false,
+        };
+        let (award, reasons) = if forfeited {
+            (0, Vec::new())
         } else {
-            loyalty_award(LoyaltyInputs {
-                mode,
-                laps: loyalty_laps,
-                perfect_laps,
-                kills: standing.kills,
-                zones: u32::from(zone_race.zone),
-                perfect_zones,
-                difficulty: None,
-                suggested_ship: false,
-            })
+            (
+                loyalty_award(loyalty_inputs),
+                loyalty_reasons(loyalty_inputs),
+            )
         };
 
         let mut strings = shell.strings.clone();
@@ -282,6 +286,10 @@ impl Session {
                     team_name: team,
                     award,
                     total,
+                    reveal: oag_ui_screens::endrace::reveal::Reveal::new(
+                        reasons,
+                        observation.campaign_medal.is_some(),
+                    ),
                 }
             });
             Some(oag_ui_screens::endrace::Rewards {
@@ -376,6 +384,7 @@ impl Session {
                                 team_name: strings.get_or_id(team).to_string(),
                                 award,
                                 total,
+                                reveal: Default::default(),
                             }
                         });
                         split_rewards.push(oag_ui_screens::endrace::Rewards {

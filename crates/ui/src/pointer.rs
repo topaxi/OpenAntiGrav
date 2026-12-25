@@ -142,9 +142,10 @@ impl Pointer {
 /// where the ink is answers what the player sees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowInk {
-    /// First row of the cell with any coverage, over `A`..=`Z`.
+    /// First row of the cell with any coverage, over `A`..=`Z`, in layout
+    /// units below the pen at scale 1.
     pub top: f32,
-    /// One past the last such row.
+    /// One past the last such row, in the same units.
     pub bottom: f32,
 }
 
@@ -161,8 +162,8 @@ impl RowInk {
             bottom = bottom.max(end);
         }
         (bottom > 0).then_some(Self {
-            top: top as f32,
-            bottom: bottom as f32,
+            top: top as f32 * atlas.texel_scale,
+            bottom: bottom as f32 * atlas.texel_scale,
         })
     }
 
@@ -339,6 +340,16 @@ mod tests {
             RowInk::baseline(&atlas.with_texel_scale(0.5)),
             Some(baseline * 0.5)
         );
+    }
+
+    /// A face whose texels are finer than a layout unit (a PS4 glyph page)
+    /// must not put the band twice as far down.
+    #[test]
+    fn row_ink_is_in_layout_units_not_texels() {
+        let atlas = crate::font::Atlas::build();
+        let ink = RowInk::measure(&atlas.clone().with_texel_scale(0.5)).expect("inked");
+        let full = RowInk::measure(&atlas).expect("inked");
+        assert_eq!((ink.top, ink.bottom), (full.top * 0.5, full.bottom * 0.5));
     }
 
     #[test]

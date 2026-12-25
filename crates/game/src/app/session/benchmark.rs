@@ -81,6 +81,13 @@ impl State {
         crate::settings::save(settings)
     }
 
+    /// [`Self::save`] on the settings' writer thread, for a change made while a frame is drawn.
+    pub(crate) fn save_in_background(&self, settings: &crate::settings::Settings) {
+        if !self.holds_settings() {
+            crate::settings::background::save_in_background(settings);
+        }
+    }
+
     /// Whether the race being launched is a benchmark that loads none of the player's mods.
     pub(crate) fn runs_without_mods(&self) -> bool {
         self.launching

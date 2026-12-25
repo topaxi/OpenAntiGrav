@@ -295,6 +295,7 @@ fn rewards_draws_the_loyalty_row_once_the_model_carries_an_award() {
             team_name: "Assegai".to_string(),
             award: 90,
             total: 90,
+            reveal: Default::default(),
         }),
     };
     let layers = rewards_draw_list(
@@ -319,6 +320,76 @@ fn rewards_draws_the_loyalty_row_once_the_model_carries_an_award() {
     assert_eq!(sprite_count(&layers), 4, "{:?}", layers.body);
 }
 
+/// The reveal's three stages on the screen: nothing of the row while it waits,
+/// the reason raised and faded in its turn, then the points, total and bar.
+#[test]
+fn rewards_keeps_the_loyalty_row_back_until_its_reveal_is_over() {
+    let draw = |ticks: u32| {
+        let mut reveal = crate::endrace::reveal::Reveal::new(vec!["ER_LOY"], true);
+        for _ in 0..ticks {
+            reveal.tick();
+        }
+        reveal.line_width = Some(100.0);
+        let model = Rewards {
+            tier: None,
+            medal: None,
+            campaign: true,
+            loyalty: Some(crate::endrace::Loyalty {
+                team_name: "Assegai".to_string(),
+                award: 90,
+                total: 90,
+                reveal,
+            }),
+        };
+        rewards_draw_list(
+            &model,
+            &rewards_layout(),
+            &skin(),
+            &Frame::default(),
+            &strings(),
+            None,
+            false,
+            &|_| placed(),
+        )
+    };
+    let text_of = |layers: &oag_ui::menu::Layers, wanted: &str| {
+        layers.body.iter().find_map(|draw| match draw {
+            Draw::Text {
+                x, y, color, text, ..
+            } if text == wanted => Some((*x, *y, color[3])),
+            _ => None,
+        })
+    };
+
+    let waiting = draw(1);
+    let texts_waiting = texts(&waiting);
+    assert!(
+        !texts_waiting
+            .iter()
+            .any(|t| t.starts_with("Assegai") || t.contains("Total") || t.contains("Points")),
+        "{texts_waiting:?}"
+    );
+    // `LoyaltyImg` and the hex-dash glyph only, no bar.
+    assert_eq!(sprite_count(&waiting), 2, "{:?}", waiting.body);
+
+    // Tick 93: 3 ticks into the reason, one unit up and 25 off the alpha.
+    let reason = draw(93);
+    let (x, y, alpha) = text_of(&reason, "Loyalty:").expect("the reason is on screen");
+    let (_, line_y, _) = text_of(&reason, "Assegai Loyalty:").expect("the line is up");
+    assert!((line_y - y - 1.0).abs() < 1e-4, "{line_y} {y}");
+    assert!((alpha - 230.0 / 255.0).abs() < 1.0 / 255.0, "{alpha}");
+    assert_eq!(sprite_count(&reason), 2);
+
+    let done = draw(200);
+    let (done_x, ..) = text_of(&done, "90 Points").expect("the award");
+    assert!(
+        (done_x - x).abs() < 1e-4,
+        "the reason and the points share one x"
+    );
+    assert!(texts(&done).contains(&"Total loyalty: 90".to_string()));
+    assert_eq!(sprite_count(&done), 4, "{:?}", done.body);
+}
+
 /// The `loyaltybar` sprite of a rewards draw list: the `10`-tall one drawn at
 /// full alpha (`loyaltybg` is the same rectangle at half alpha).
 fn loyalty_bar(layers: &oag_ui::menu::Layers) -> Option<([f32; 4], [f32; 4])> {
@@ -339,6 +410,7 @@ fn rewards_bar_at(total: u32) -> Option<([f32; 4], [f32; 4])> {
             team_name: "Assegai".to_string(),
             award: 90,
             total,
+            reveal: Default::default(),
         }),
     };
     loyalty_bar(&rewards_draw_list(

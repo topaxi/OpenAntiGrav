@@ -515,9 +515,55 @@ at `90`, `50000` and `100000`. **Confidence 88, raised to 93 on 2026-10-02
 against the predicted 124.2 and 49.8 (within one pixel), cropped mid-segment exactly as
 ours is at 50080 - see [the decompile page's
 measurement](../ghidra/functions/psp-pulse-usa/endrace-screens.md#the-slope-measured-at-two-totals-2026-10-02-pulse-cursor-live).
-No code change was needed. **Also unchased:** the original sets the bar, its
-background and `loyaltynum` visible only once the ticker finishes, this build draws
-them from the first frame.
+No code change was needed. When the bar, its background and `loyaltynum` appear is the next section.
+
+## The loyalty row is revealed
+
+`EndRaceRewards_OnEnter` (`0x088dbbd4`) hides `loyaltynum`, `loyaltybar` and
+`loyaltybg` and empties `RewardLine2` and `RewardLoyaltyActive`;
+`EndRaceRewards_Update` (`0x088dd2b8`) fills them. Nothing counts up.
+
+1. A wait of 1.5 s after a medal; none without one (the elapsed time starts at
+   1.5). Only `RewardLine1` and `LoyaltyImg` are on screen.
+2. `RewardLine2` (`"<team> Loyalty:"`) appears and each bonus reason
+   (`MSC_LOY_LAP30`, "1 lap +30 points") takes `RewardLoyaltyActive` for one
+   turn, one per unit earned: its timer climbs 20 a second to 10 (31 frames at
+   60 Hz), the text rising `timer` PSP units and its alpha falling `25 * timer`.
+3. Then the award (`"30 Points"`), `loyaltynum`, `loyaltybg` and `loyaltybar`
+   appear together.
+
+`RewardLoyaltyActive` is not drawn at the layout's `x`: `OnEnter` sets it to the
+loyalty line's text width plus 138 (the line starts at 130).
+
+**Confidence 95** (decompile plus runtime): PPSSPP, `pulse-psp-usa.chd`,
+software renderer, 2026-12-25. A breakpoint at `Update` read elapsed, the reason
+index and the timer each frame: the timer stepped 0.333 a frame and the index
+moved on frame 31; with the elapsed time written back to 0 (a poke, standing in
+for a medal) the row stayed empty until 1.5 s, showed the reason sliding and
+fading, then all at once the points, total and bar. One race (one lap, one
+reason); several reasons and holding Cross (which speeds the ticker up) were not
+run.
+
+**PS2** (`SCES_547.48`): the same law, ported. `OnEnter` `0x001b4178` and
+`Update` `0x001b3ac8` hold the same wait, timer and thresholds; the line's offset
+is 178 (its line starts at 173) and the slide is scaled to 448 lines and
+truncated to whole PSP units (ours is not truncated). **Pure**: differs, no
+loyalty strings in its executable. **HD** shows loyalty on `Results`, not here.
+
+What this build does not do: `MSC_LOY_MULT` and the difficulty and
+suggested-ship reasons (neither multiplier is applied here). The two-player
+`EndRace Rewards Split` panels show the finished row at once.
+
+Read in the original and deliberately not taken (2026-12-25): keeping `Continue`
+hidden until the ticker ends, and the faster ticker while Cross is held. A
+confirm leaves at any time, the `Confirm` prompt is up from the start, and the
+whole award is already paid and saved, once, when the screen is built
+(`leaving_the_loyalty_reveal_early_still_pays_the_whole_award_once`).
+
+Not matched: the run of the original above reached `EndRace Rewards` after a
+Time Trial started outside the campaign (by which menu path was not checked);
+this build shows `Rewards` for campaign and split-screen races.
+
 
 ## Open
 

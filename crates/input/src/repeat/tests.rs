@@ -180,3 +180,24 @@ fn a_repeat_is_a_press_edge_and_only_that() {
     assert!(fires.iter().any(|&f| f == Button::Left.bit()));
     assert!(fires.iter().all(|&f| f & !Button::Left.bit() == 0));
 }
+
+/// Two seats' pads: the second's held d-pad repeats, its stick presses once on entry, and a d-pad
+/// press is not doubled, the pad's own event being it.
+#[test]
+fn each_device_repeats_and_takes_the_stick_on_its_own() {
+    let mut nav = DeviceNav::<u8>::default();
+    let right = Button::Right.bit();
+    let down = Button::Down.bit();
+    assert_eq!(
+        nav.step(0.1, &[(1, 0, (0.0, 0.0)), (2, right, (0.0, 0.0))]),
+        []
+    );
+    let mut fired = Vec::new();
+    for _ in 0..6 {
+        fired.extend(nav.step(0.1, &[(1, 0, (0.0, 0.0)), (2, right, (0.0, 0.0))]));
+    }
+    assert_eq!(fired[0], (2, right), "{fired:?}");
+    assert!(fired.iter().all(|press| *press == (2, right)), "{fired:?}");
+    assert_eq!(nav.step(0.1, &[(2, 0, (0.0, -1.0))]), [(2, down)]);
+    assert_eq!(nav.step(0.1, &[(2, 0, (0.0, -1.0))]), []);
+}
