@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-25). Nothing is built.
+Accepted (2026-12-25). All titles come in one release: nothing merges before every title reads
+its table.
 
 ## Context
 
@@ -22,7 +23,7 @@ version = "1.0.0"
 [wipeout-pulse]
 "data/fe/images/pulse_logo" = "art/logo.png"
 "data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/left.png"
-"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # PSP only so far
+"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # PSP and Pure only
 "#F47C198E" = "art/big-picture.png"
 
 [wipeout-pure]
@@ -37,8 +38,9 @@ version = "1.0.0"
    ending is left off. So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
    on the others. Omega's `texturesps4` folder counts as `textures`.
 3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures. The
-   model is a path or, when it has no known name, its `#` number. **PSP and Pure only** until it is
-   proven on PS2.
+   model is a path or, when it has no known name, its `#` number. **PSP and Pure only.** A PS2
+   texture set is decoded before any model asks for it, so a PS2 line with `@model` is refused with
+   a message.
 4. **`#` and eight digits** is for a picture with no known name. It is the number the disc stores
    instead of the name. It works on one platform, because the file ending is part of it.
 5. **A skin block** (the alternative and Eliminator ship paint) is `name:1` to `name:4`.
@@ -46,7 +48,7 @@ version = "1.0.0"
    PSP and PS2 layouts differ.
 7. **Pictures** are PNG with normal alpha, at most 4096 a side and 16 MiB (chosen; player skins
    stop at 2048 and must be square, but disc pictures are not and packs go larger). Keep
-   the shape of the original. Sheets and fonts need a whole multiple of the original size. We build
+   the shape of the original. A font needs a whole multiple of the original size. We build
    the smaller copies (mips).
 
 The engine needs no list of names to run. It compares what you wrote with the path a model
@@ -138,4 +140,5 @@ pictures by their pixels. The other three count file names.
 - One form for all titles, and a modder needs no emulator.
 - Names are not one for all titles. A mod for two titles usually writes two tables.
 - We must keep the name rule stable: changing it breaks mods.
-- Until the HD, 2048 and Omega hooks exist, their tables do nothing, and the load must say so.
+- PSP hull paint is in `texture1` to `texture4`, PS2's is one `all_textures` sheet and Pure's is in
+  `..._shinemap` pictures, so a mod that repaints a ship on several of them writes each name.

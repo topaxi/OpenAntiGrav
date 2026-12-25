@@ -19,7 +19,10 @@ fn a_written_name_finds_every_spelling_of_the_path() {
     ] {
         assert_eq!(names.file(&Picture::path(path)), Some("logo"), "{path}");
     }
-    assert_eq!(names.file(&Picture::path("data/fe/images/pulse_logo2.mip")), None);
+    assert_eq!(
+        names.file(&Picture::path("data/fe/images/pulse_logo2.mip")),
+        None
+    );
 }
 
 #[test]
@@ -35,8 +38,14 @@ fn a_number_finds_the_entry_and_the_path_that_hashes_to_it() {
     let hash = wad::hash_name(r"data\fe\images\hex_bg.mip");
     let names = names(&[(&format!("#{hash:08X}"), "hex")]);
     assert_eq!(names.file(&Picture::entry(hash)), Some("hex"));
-    assert_eq!(names.file(&Picture::path("Data/FE/Images/hex_bg.mip")), Some("hex"));
-    assert_eq!(names.file(&Picture::path("Data/FE/Images/hex_bg.pct")), None);
+    assert_eq!(
+        names.file(&Picture::path("Data/FE/Images/hex_bg.mip")),
+        Some("hex")
+    );
+    assert_eq!(
+        names.file(&Picture::path("Data/FE/Images/hex_bg.pct")),
+        None
+    );
 }
 
 #[test]
@@ -77,7 +86,10 @@ fn a_skin_block_is_its_own_picture() {
 #[test]
 fn omegas_texture_folder_is_the_others() {
     let names = names(&[("data/a/texturesps4/sign", "sign")]);
-    assert_eq!(names.file(&Picture::path("data/a/textures/sign.gnf")), Some("sign"));
+    assert_eq!(
+        names.file(&Picture::path("data/a/textures/sign.gnf")),
+        Some("sign")
+    );
 }
 
 #[test]

@@ -29,7 +29,8 @@ fn file<'a>(read: &'a Read, path: &str) -> Option<&'a str> {
 
 #[test]
 fn a_title_table_serves_its_title_and_no_other() {
-    let body = "[wipeout-pulse]\n\"data/a\" = \"art/a.png\"\n[wipeout-pure]\n\"data/b\" = \"art/b.png\"\n";
+    let body =
+        "[wipeout-pulse]\n\"data/a\" = \"art/a.png\"\n[wipeout-pure]\n\"data/b\" = \"art/b.png\"\n";
     let read = read_for(body, PSP);
     assert_eq!(file(&read, "data/a.mip"), Some("art/a.png"));
     assert_eq!(file(&read, "data/b.mip"), None);
@@ -39,7 +40,10 @@ fn a_title_table_serves_its_title_and_no_other() {
 #[test]
 fn a_platform_table_beats_the_title_table() {
     let body = "[wipeout-pulse]\n\"data/a\" = \"art/both.png\"\n[wipeout-pulse.ps2]\n\"data/a\" = \"art/ps2.png\"\n";
-    assert_eq!(file(&read_for(body, PSP), "data/a.mip"), Some("art/both.png"));
+    assert_eq!(
+        file(&read_for(body, PSP), "data/a.mip"),
+        Some("art/both.png")
+    );
     let ps2 = read_for(body, PS2);
     assert_eq!(file(&ps2, "data/a.pct"), Some("art/ps2.png"));
     assert!(ps2.problems.is_empty(), "{:?}", ps2.problems);
@@ -83,7 +87,11 @@ fn a_model_is_refused_on_ps2_and_read_on_psp() {
 #[test]
 fn a_file_that_is_not_toml_or_has_no_header_is_refused_whole() {
     let holds = |_: &str| true;
-    let broken = parse(&format!("{HEADER}[wipeout-pulse]\ndata/a = \"x.png\"\n"), PSP, &holds);
+    let broken = parse(
+        &format!("{HEADER}[wipeout-pulse]\ndata/a = \"x.png\"\n"),
+        PSP,
+        &holds,
+    );
     assert!(broken.is_err_and(|why| why.contains("line 5")));
     assert!(parse("[wipeout-pulse]\n", PSP, &holds).is_err());
 }

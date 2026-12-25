@@ -13,10 +13,14 @@ Both layers exist: [asset-layers.md](../../docs/architecture/asset-layers.md), A
 
 ## Open
 
-- **Replacing one picture by its disc name (maintainer's decision).** Drafted, nothing built:
-  [ADR-0135](../../docs/architecture/adr/0135-a-texture-file-names-pictures-as-the-disc-does.md)
-  (Proposed) has the file form, the census and what each title needs. Its `#` number spelling is
-  the one a hash-addressed override (below) would use.
+- **Replacing one picture by its disc name.**
+  [ADR-0135](../../docs/architecture/adr/0135-a-texture-file-names-pictures-as-the-disc-does.md):
+  `oag-textures.toml` is read on Pulse PSP, Pulse PS2 and Pure
+  (`crates/raceplay/tests/texture_file_ground_truth.rs`,
+  `crates/game/tests/drive_ground_truth/texture_file.rs`). Open before any of it merges: the hooks
+  for HD/Fury, 2048 and Omega (their video memory and load time unmeasured), the listing tool with
+  `--check`, mods.md, the mod author skill and an example mod. Its `#` number spelling is the one a
+  hash-addressed override (below) would use.
 - **Records and ghosts of a modded race (maintainer's call).** Replay and ghost headers list the
   active mods (`docs/formats/replay-file.md`, "Active mods"); `records.toml` does not, and a ghost
   set with a data mod on replaces the vanilla one. Options: (a) tag only, add the list to the

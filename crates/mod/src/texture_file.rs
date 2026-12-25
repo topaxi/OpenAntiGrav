@@ -165,8 +165,7 @@ impl Reading<'_> {
 
     fn say(&mut self, at: usize, why: String) {
         let line = self.line(at);
-        self.said
-            .push((line, format!("{FILE} line {line}: {why}")));
+        self.said.push((line, format!("{FILE} line {line}: {why}")));
     }
 
     /// The name lines of one table, in the order written; subtables are the caller's.

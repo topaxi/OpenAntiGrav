@@ -365,7 +365,9 @@ impl Sheet {
                     let (image, logical) = match pictures {
                         Pictures::Disc => (image, None),
                         Pictures::Pack => image.replaced_by_pack(src, blob, None),
-                        Pictures::CappedPack => image.replaced_by_pack(src, blob, Some(PACK_FACTOR)),
+                        Pictures::CappedPack => {
+                            image.replaced_by_pack(src, blob, Some(PACK_FACTOR))
+                        }
                     };
                     decoded.push(Staged {
                         src: src.clone(),

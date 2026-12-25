@@ -143,7 +143,7 @@ out to be wrong.
 | [0132](0132-the-resolution-budget-subtracts-every-pass-it-can-time.md) | The resolution budget subtracts every pass it can time | **Accepted** (2026-12-23); extends ADR-0042, replaces ADR-0044's cap on the whole reserve |
 | [0133](0133-a-port-draws-the-engines-data-with-its-own-renderer.md) | A port draws the engine's data with its own renderer | **Accepted** (2026-12-23); supersedes steps 6 to 8 of ADR-0123 |
 | [0134](0134-the-mods-list-is-in-load-order.md) | The MODS list is in load order | **Accepted** (2026-12-25); supersedes ADR-0098 decision 3 |
-| [0135](0135-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Proposed |
+| [0135](0135-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Accepted |
 
 ## Format
 

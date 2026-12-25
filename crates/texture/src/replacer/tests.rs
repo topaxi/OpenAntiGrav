@@ -325,7 +325,11 @@ fn the_first_pack_with_a_picture_wins_and_the_next_is_asked_for_what_it_lacks() 
     let stack = Stack {
         packs: vec![first, next],
     };
-    let grey = |texture: &Stored| stack.find(&Picture::unnamed(), texture).map(|image| image.rgba[0]);
+    let grey = |texture: &Stored| {
+        stack
+            .find(&Picture::unnamed(), texture)
+            .map(|image| image.rgba[0])
+    };
     assert_eq!(grey(&shared), Some(40), "the first pack wins");
     assert_eq!(grey(&second), Some(80), "a key only the next pack has");
     assert_eq!(grey(&blank), Some(80), "a blank line has no picture");
@@ -348,8 +352,7 @@ fn the_higher_mod_wins_by_name_or_key_and_inside_one_mod_the_name_does() {
     let key = texture.replacement().unwrap().key.unwrap();
     let line = [format!("{key} = a.png")];
     // Grey 40 is `a.png`, grey 80 `b.png`.
-    let ini_pack =
-        || Replacements::new("ini", &ini(&line), files(&["a.png", "b.png"])).unwrap();
+    let ini_pack = || Replacements::new("ini", &ini(&line), files(&["a.png", "b.png"])).unwrap();
     let names = || named(&[("data/x", "b.png")]);
     let toml_pack = || Replacements::by_name("toml", names(), files(&["a.png", "b.png"]));
     let picture = Picture::path("data/x.mip");
@@ -368,7 +371,11 @@ fn the_higher_mod_wins_by_name_or_key_and_inside_one_mod_the_name_does() {
 
 #[test]
 fn a_named_picture_past_the_limit_or_missing_is_left_to_the_next_table() {
-    let wide = encode_rgba(MAX_NAMED_SIDE + 1, 1, &vec![9; (MAX_NAMED_SIDE as usize + 1) * 4]);
+    let wide = encode_rgba(
+        MAX_NAMED_SIDE + 1,
+        1,
+        &vec![9; (MAX_NAMED_SIDE as usize + 1) * 4],
+    );
     let files = Box::new(Memory(HashMap::from([("wide.png".to_string(), wide)])));
     let pack = Replacements::by_name(
         "toml",

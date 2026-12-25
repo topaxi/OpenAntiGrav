@@ -260,12 +260,9 @@ fn apply_ps2_atlas(
         }
     };
     let (width, height) = (u32::from(texture.width), u32::from(texture.height));
-    let replacement = sibling_blob
-        .as_deref()
-        .ok()
-        .and_then(|blob| {
-            oag_texture::replacer::ps2(&oag_texture::replacer::Picture::path(&name), blob)
-        });
+    let replacement = sibling_blob.as_deref().ok().and_then(|blob| {
+        oag_texture::replacer::ps2(&oag_texture::replacer::Picture::path(&name), blob)
+    });
     let applied = match &replacement {
         Some(image) => mesh::ship_skin::apply_ps2_atlas_replaced(hull, (width, height), image),
         None => mesh::ship_skin::apply_ps2_atlas(hull, width, height, &texture.to_rgba()),

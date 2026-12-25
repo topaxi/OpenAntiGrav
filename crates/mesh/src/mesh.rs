@@ -1276,8 +1276,7 @@ pub fn embedded_texture_slots(model: &str, data: &[u8]) -> Result<TextureSlots> 
                 // at the depth it declares; `.max(1)`: a 0 would upload no
                 // base level at all.
                 let chained = t.levels.len() + 1 == usize::from(t.mip_count.max(1));
-                let mut texture = if let Some(image) = replacement(index, t.asset_path.as_deref())
-                {
+                let mut texture = if let Some(image) = replacement(index, t.asset_path.as_deref()) {
                     ModelTexture::replaced(label, &image, (width, height), t.mip_count, chained)
                 } else if chained {
                     ModelTexture::chain(label, width, height, t.levels_rgba())

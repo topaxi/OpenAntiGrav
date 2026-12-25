@@ -112,9 +112,17 @@ fn the_mods_page_switches_a_texture_files_pictures_at_once() {
     for (shot, marked) in [(&on, true), (&off, false), (&again, true)] {
         let (craft, bar) = (magenta(shot, CRAFT), magenta(shot, TITLE_BAR));
         if marked {
-            assert!(craft > 0.05 && bar > 0.5, "{}: {craft} {bar}", shot.display());
+            assert!(
+                craft > 0.05 && bar > 0.5,
+                "{}: {craft} {bar}",
+                shot.display()
+            );
         } else {
-            assert!(craft < 0.005 && bar < 0.005, "{}: {craft} {bar}", shot.display());
+            assert!(
+                craft < 0.005 && bar < 0.005,
+                "{}: {craft} {bar}",
+                shot.display()
+            );
         }
     }
 }
