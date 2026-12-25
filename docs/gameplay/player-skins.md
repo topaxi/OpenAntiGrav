@@ -60,6 +60,13 @@ team = "Feisar"              # only needed outside a team folder
 modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten
 ```
 
+`description` is read and checked, and no screen shows it.
+
+The author's line stands in the panel's empty row under Loyalty, at the size of the skin's name. A
+line wider than the loyalty bar is clipped to it and scrolls as a long menu value does
+(`oag_ui::anim::marquee_offset`), from the last selection; on a split screen each half does so.
+Without an author the row stays empty.
+
 `--skin-template` writes a filled-in one beside its picture, and leaves one
 that is already there. A file is at most 16 KiB. A field that is unknown, too
 long or holds control characters is left out with one warning naming the file
