@@ -207,6 +207,10 @@ pub(crate) struct PickerStage {
     requested: Option<(usize, Option<String>)>,
     /// The worker reading `requested` (or the request before it) off the disc.
     pending: Option<Pending>,
+    /// The entry [`Self::pending`] is painting a player's look for.
+    painting: Option<usize>,
+    /// The stills on screen are the disc's and the player's look is to be drawn into them.
+    owes_paint: bool,
     /// A read started before this screen opened, for its first request to adopt.
     opening: Option<OpeningRead>,
     /// Whether the first request has been made, which is the one a frame may wait for.
@@ -300,6 +304,8 @@ impl PickerStage {
             built_for: None,
             requested: None,
             pending: None,
+            painting: None,
+            owes_paint: false,
             opening,
             asked: false,
             stale: 0,
@@ -415,6 +421,13 @@ impl PickerStage {
         self.model.kind() == picker::Kind::Ship
             && self.built_for != self.requested
             && self.stale > STALE_TICKS
+            && !self.holds_last_picture()
+    }
+
+    /// Whether the last picture stays until the next is ready, however long that takes: a craft
+    /// screen that paints a player's look, whose stat bars are part of the slideshow.
+    fn holds_last_picture(&self) -> bool {
+        read::paints_stills(&self.previews, self.model.kind())
     }
 
     fn finish(&mut self, pending: Pending) {
@@ -427,6 +440,7 @@ impl PickerStage {
             None => {
                 warn!("the preview worker panicked - the preview keeps its last picture");
                 self.built_for = self.requested.clone();
+                self.owes_paint = false;
             }
         }
     }
@@ -435,18 +449,28 @@ impl PickerStage {
     /// Called every tick and by [`Self::refresh_preview`].
     pub(crate) fn poll_preview(&mut self, gpu: &Gpu) {
         if let Some(pending) = &mut self.pending {
-            if !pending.finished() {
+            if pending.finished() {
+                let Some(pending) = self.pending.take() else {
+                    return;
+                };
+                self.painting = None;
+                self.finish(pending);
+            } else if self.painting.is_some_and(|entry| {
+                self.requested
+                    .as_ref()
+                    .is_some_and(|(next, _)| *next != entry)
+            }) {
+                // The next entry's drawings do not wait for a paint the cursor has left.
+                self.pending = None;
+                self.painting = None;
+            } else {
                 return;
             }
-            let Some(pending) = self.pending.take() else {
-                return;
-            };
-            self.finish(pending);
         }
         let Some(key) = self.requested.clone() else {
             return;
         };
-        if self.built_for.as_ref() == Some(&key) && !self.reread {
+        if self.built_for.as_ref() == Some(&key) && !self.reread && !self.owes_paint {
             return;
         }
         self.reread = false;
@@ -463,6 +487,7 @@ impl PickerStage {
             &self.previews,
             entry_changed,
         );
+        self.painting = (facts.paint == read::Paint::Now).then_some(facts.key.0);
         let builder = Builder::of(gpu, self.anisotropy);
         let adopted = self
             .opening
@@ -480,10 +505,17 @@ impl PickerStage {
     }
 
     fn land(&mut self, read: Read) {
-        let Read { key, show, preview } = read;
-        if self.built_for.as_ref() == Some(&key) {
+        let Read {
+            key,
+            show,
+            preview,
+            owes_paint,
+        } = read;
+        // The paint that follows a new entry's own drawings is its first, not a repaint.
+        if self.built_for.as_ref() == Some(&key) && !self.owes_paint {
             self.repaints += 1;
         }
+        self.owes_paint = owes_paint;
         self.built_for = Some(key);
         self.stale = 0;
         match show {
@@ -542,6 +574,9 @@ impl PickerStage {
         self.built_for
             .as_ref()
             .filter(|_| (self.preview.is_some() || self.slideshow.is_some()) && !self.outdated())
+            .filter(|_| {
+                !self.holds_last_picture() || (self.built_for == self.requested && !self.owes_paint)
+            })
             .and_then(|(index, _)| self.model.entries().get(*index))
             .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
     }

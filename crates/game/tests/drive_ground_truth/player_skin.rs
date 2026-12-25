@@ -290,3 +290,88 @@ fn a_skin_is_drawn_in_pures_ship_select_on_the_eu_disc() {
 fn a_skin_is_drawn_in_pures_ship_select_on_the_usa_disc() {
     drive_a_pure_skin("data/images/pure-psp-usa.chd", "skin-pure-usa");
 }
+
+/// The pixels in `area`, as fractions of the picture (left, top, right, bottom), that are not the
+/// page's white.
+fn inked(profile: &std::path::Path, name: &str, area: [f32; 4]) -> usize {
+    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    let at = |share: f32, of: u32| (share * of as f32) as u32;
+    let [left, top, right, bottom] = area;
+    (at(top, image.height)..at(bottom, image.height))
+        .flat_map(|y| (at(left, image.width)..at(right, image.width)).map(move |x| (x, y)))
+        .filter(|(x, y)| image.rgba[((y * image.width + x) * 4) as usize] < 235)
+        .count()
+}
+
+/// Pure's Ship Select while a player's look is being painted: every frame has its stat bars and a
+/// picture, after a step through the looks, after coming back to a team by the list, and under
+/// quick presses of both.
+fn drive_without_a_blank(image: &str, tag: &str) {
+    const BARS: [f32; 4] = [0.52, 0.66, 0.96, 0.76];
+    const PICTURE: [f32; 4] = [0.52, 0.22, 0.98, 0.52];
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    let shot = |name: &str| scratch.join(name).display().to_string();
+    let quick_looks = "press right; ticks 2; press left; ticks 2; press right; ticks 30";
+    let quick_teams = "press down; ticks 2; press up; ticks 2; press down; ticks 2; press up; \
+                       ticks 30";
+    // A screenshot without a wait for `screen.preview` is taken while the paint is under way.
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
+         ticks 120; screenshot {disc}; press right; ticks 30; expect screen.preview=none; \
+         screenshot {look}; until screen.preview=Feisar within 100000; press down; ticks 30; \
+         until screen.preview=Auricom within 100000; press up; ticks 30; \
+         expect screen.preview=none; screenshot {team}; \
+         until screen.preview=Feisar within 100000; {quick_looks}; screenshot {looks}; \
+         {quick_teams}; screenshot {teams}; until screen.preview=Feisar within 100000",
+        disc = shot("disc.png"),
+        look = shot("look.png"),
+        team = shot("team.png"),
+        looks = shot("looks.png"),
+        teams = shot("teams.png"),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let bars = inked(&run.profile, "disc.png", BARS);
+    let picture = inked(&run.profile, "disc.png", PICTURE);
+    for name in ["look.png", "team.png", "looks.png", "teams.png"] {
+        let (now_bars, now_picture) = (
+            inked(&run.profile, name, BARS),
+            inked(&run.profile, name, PICTURE),
+        );
+        assert!(
+            now_bars > bars * 3 / 4 && now_picture > picture / 2,
+            "{name}: stat bars {now_bars} of {bars}, picture {now_picture} of {picture}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_never_blanks_while_it_paints_on_the_eu_disc() {
+    drive_without_a_blank("data/images/pure-psp-eu.chd", "skin-blank-eu");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_never_blanks_while_it_paints_on_the_usa_disc() {
+    drive_without_a_blank("data/images/pure-psp-usa.chd", "skin-blank-usa");
+}
