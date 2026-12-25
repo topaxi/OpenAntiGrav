@@ -31,7 +31,21 @@ pub(super) type Plans<'a> = (
 /// missing archive entry costs one lookup rather than one per submesh.
 pub(super) fn bind_textures(
     decoded: &psp2::Model,
-    (glow, twin, normals, emissive_add, tarmac, chevron, clocked, blend, snow, cells, phong, sea, holo): Plans<'_>,
+    (
+        glow,
+        twin,
+        normals,
+        emissive_add,
+        tarmac,
+        chevron,
+        clocked,
+        blend,
+        snow,
+        cells,
+        phong,
+        sea,
+        holo,
+    ): Plans<'_>,
     mut diffuses: Pictures,
     model: &mut Model,
     report: &mut Report,

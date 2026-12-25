@@ -94,11 +94,7 @@ pub fn billboard_rates(file: &[u8]) -> Option<Billboard> {
         !p.is_fragment()
             && declares(
                 p,
-                &[
-                    "scanlineSpeed",
-                    "scanlineuvscale",
-                    "cellTileUVs_diffuseUVs",
-                ],
+                &["scanlineSpeed", "scanlineuvscale", "cellTileUVs_diffuseUVs"],
             )
     };
     if programs.iter().any(parameters) {

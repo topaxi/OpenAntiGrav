@@ -19,11 +19,7 @@ use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::census::{self, Outcome};
 
 /// The sampler names, advert, scanlines and second layer.
-const SAMPLERS: [&str; 3] = [
-    "BillboardDiffuseImage",
-    "smokeTexture",
-    "cellTileTexture",
-];
+const SAMPLERS: [&str; 3] = ["BillboardDiffuseImage", "smokeTexture", "cellTileTexture"];
 
 /// What one admitted material binds.
 struct Board {
@@ -81,12 +77,15 @@ impl Plan {
 /// The vertex index (1 based) of the two consecutive entries `pair`, shared where a board
 /// already made them.
 fn pair_slot(emissive: &mut Vec<Described>, pair: &[Described; 2]) -> Option<u32> {
-    let at = emissive.windows(2).position(|seen| seen == pair).or_else(|| {
-        (emissive.len() + 2 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
-            emissive.extend(pair.iter().cloned());
-            emissive.len() - 2
-        })
-    })?;
+    let at = emissive
+        .windows(2)
+        .position(|seen| seen == pair)
+        .or_else(|| {
+            (emissive.len() + 2 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+                emissive.extend(pair.iter().cloned());
+                emissive.len() - 2
+            })
+        })?;
     u32::try_from(at + 1).ok()
 }
 

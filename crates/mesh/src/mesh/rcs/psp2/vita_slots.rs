@@ -409,6 +409,19 @@ mod tests {
     }
 
     #[test]
+    fn the_hd_lineage_boards_and_plasma_arcs_are_unlit() {
+        for file in [
+            "fc01_emissive_simple_alpha",
+            "fc01_emissive_simple_alpha_singlesided",
+            "cf_plasma_glow2",
+            "cf_plasma_glow3",
+        ] {
+            let m = material(&format!("{file}.rcsmaterial"), &[]);
+            assert!(is_vita_unlit_emissive(&m), "{file}");
+        }
+    }
+
+    #[test]
     fn a_zone_circuits_screen_is_unlit_like_the_race_screen() {
         let screen = Material {
             name: "data/art/published/environments/shared/objectlibrary/materials/ZoneMaterials/\

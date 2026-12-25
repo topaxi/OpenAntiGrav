@@ -673,6 +673,13 @@ mod tests {
                 AddKind::PictureByAlpha,
             ),
             ("cf_alpha4glow", None, None, AddKind::PictureByAlpha),
+            (
+                "fc06_lambert_alphaemis_multiply",
+                None,
+                None,
+                AddKind::PictureByAlpha,
+            ),
+            ("cf_alpha4emissive", None, None, AddKind::PictureByAlpha),
         ] {
             let name = named(&format!("x/materials/{file}.rcsmaterial"));
             let wall = kind_of(&name, false).expect("admitted");

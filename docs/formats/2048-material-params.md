@@ -1227,8 +1227,9 @@ rgb   = fog(light * D^2 + E + liveLighting0specular * T * G * L.a * max(0, R.Ldi
 | `track_coloured_specular_alpha4glow` (Sebenco) | DLC1 | `Texture1`, `NormalMap` | 32 | 1 | `Specular.rgb^2` | `D^2 * D.a` |
 
 The 32 is the program's literal word 2 (`0x5000` as a half), as on `diffuse_normal_specular`. Amphiseum's own `track_wall` binds
-`Texture1`, `Texture2` and `EmissiveTexture`: another file under the same name, not admitted (it is `D.a`, 32 and
-`EmissiveTexture^2`, read and not wired).
+`Texture1`, `Texture2` and `EmissiveTexture`: another file under the same name, with its own row (`D.a`, 32, tint 1 and
+`EmissiveTexture^2`), admitted by its sampler names (2026-12-25). Until then ours drew the wall with the emissive picture as its
+albedo, black. Confidence 90.
 
 The other permutations of a file (`vita-usse.py`, `fc16_phong_AlphaSpec_Normal_Emissive`) differ in the light alone:
 
@@ -1255,7 +1256,7 @@ Measured on the pairs, ours re-rendered with each pair's recorded flags on a cop
 
 **Left:** ours adds the `s.w` lobe times `L.rgb` unsquared on every draw, the track-bit form. Squaring it everywhere moves
 `modesto-heights` by 0.09 and the other two by under 0.01, so the split by the track bit is worth less than that. Files of the
-same shape not admitted: Amphiseum's `01_normal_diffuse_specularonalpha` and `track_wall`,
+same shape not admitted: Amphiseum's `01_normal_diffuse_specularonalpha`,
 Moa Therma's `dc_diffusenormalspecular`, `fc15_phong_alpha_spec_normal_specpow`.
 
 **Chenghou's `diffuse_normal_specularNEW`** (2026-12-25) is the road and right-hand walls (80 of the circuit's submeshes): #16
@@ -2398,3 +2399,43 @@ stands), RMSE against the original moving by at most 0.00008 either way.
 `fc01_emissive_alpha_emistint` the same state 45 (8 blocks); its trees' `fc06_lambert_alpha` are 57, without the bit
 (`psp2_material_dump`, 7 blocks). The loader keeps Omega on the cull bit alone until the reader that applies the word in
 Omega's executable is read; the open work is the handover thread on Omega's blended depth-write bit.
+
+## The HD-lineage boards, walls and arcs that stayed dark (2026-12-25)
+
+Programs read off `scripts/vita-usse.py disasm` of the DLC materials (confidence 88 unless a row says otherwise: the listings are
+complete and the pairs agree; no register was read out live). Each file was drawn by no reader before, so ambient lit it or it
+kept the wrong picture.
+
+| File, circuits | Program | Ours now |
+| --- | --- | --- |
+| `fc01_emissive_simple_alpha`, `..._singlesided` (Amphiseum's PIRANHA boards and about 700 other submeshes) | `fog(D^2)`, alpha `D.a`, no ambient or sun, no `time` in any block | unlit |
+| `fc06_lambert_alphaemis_multiply`, `cf_alpha4emissive` (Anulpha's GOTEKI boards, Metropia, Ubermall, Moa, Chenghou) | `D^2 * (light + D.a)` | the picture-by-alpha add |
+| `cf_plasma_glow2`, `cf_plasma_glow3` (Anulpha's arcs) | `D^2` added unlit, plus a rim term and a `time` scroll | unlit only; rim and scroll not wired |
+
+The arcs' scroll is not read off these lit variants: `glow2`'s final scale and `glow3`'s register roles are open
+(`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). Held still and unlit they read as blue arcs, where the original
+shows them brighter with white cores.
+
+**Omega: checked, applies, not wired.** Its census draws all of these files `generic` (`fc01_emissive_simple_alpha` 541
+submeshes); their GCN pixel programs were not read. **HD: checked, differs.** HD draws these circuits through its own programs
+(`track_wall`, billboards and `cf_plasma_glow2` are claimed by HD readers).
+
+## The holographic billboard runs HD's program (2026-12-25)
+
+`nr_billboardholographicscanlines` and `wes_billboardholographicscanlines` compile HD's combine
+(`oag_mesh::mesh::rcs::holo_billboard`, `docs/formats/rcsmaterial.md`), with each tap squared by the Vita's gamma 2 decode:
+`base = D^2 * cell^2`, `B = smoke(P + drift * t, plus smoke.g^2 on v)^2`, `out = 2 base B` below `0.5`, else
+`1 - 2 (1 - base)(1 - B)`, then fog, additive. The samplers are `BillboardDiffuseImage`, `cellTileTexture` and
+`smokeTexture` (HD's three hashes); the vertex programs write `cellTileUVs` and `diffuseUVs` from one four-half attribute and
+`smokeUVs` from another, which the reader now decodes. Confidence 85: instruction listing and literal tables, one pair agreeing.
+
+Two shapes, as on HD:
+
+- **literal** (Amphiseum): the unlit fragment programs carry `0.5` (threshold, word 6), `(2, 2)` (word 7) and the drift `0.25`
+  (word 8); the vertex programs carry `5.625` (word 2), subtracted from `cellTile`'s `v`;
+- **parameters** (Modesto Heights): `TimeConstant1` (drift), `scanlineSpeed` (added to `v`) and `scanlineuvscale`, the three
+  parameter hashes HD reads.
+
+Read by `oag_rcs::gxp::holo_billboard`, drawn by HD's surface (`oag_mesh::mesh::rcs::psp2::holo_billboard`). Test:
+`psp2_holo_billboard_ground_truth`. The Vita's alpha is `A.z^2` where HD's is `A.z`; the blend is additive, so it reaches
+nothing. **Omega: checked, applies, not wired** (same files, GCN programs unread). **HD: the source of the law.**
