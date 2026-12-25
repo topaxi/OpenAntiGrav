@@ -1,6 +1,6 @@
 //! The MODS list (`oag_game::mods::expand` on the shipped `mods` page): one row per mod with
-//! its switch, the mods that are on first, Square writing the switch, and the detail page a row
-//! opens. The rows' mechanics are `oag_ui`'s (`menu/tests/items.rs`).
+//! its switch, in load order, Square writing the switch, and the detail page a row opens, with
+//! its ORDER row. The rows' mechanics are `oag_ui`'s (`menu/tests/items.rs`).
 //!
 //! The listings are built here rather than read off a mods directory, so nothing touches disk.
 
@@ -98,16 +98,16 @@ fn shown(model: &Menu, id: &str) -> (String, String) {
 }
 
 #[test]
-fn the_list_has_a_row_per_mod_with_the_mods_that_are_on_first() {
+fn the_list_has_a_row_per_mod_in_load_order() {
     let mut model = model(&five());
     assert!(model.open(mods::PAGE));
     assert_eq!(
         ids(&model),
         [
             oag_mod::extras::ID,
+            "test.off",
             "test.on",
             "test.long",
-            "test.off",
             "test.also-off",
             "broken.oagmod"
         ]
@@ -195,41 +195,89 @@ fn cross_opens_the_rows_mod_and_back_returns_to_it_or_to_the_mod_the_page_moved_
     assert_eq!(focused(&model), "test.off");
 }
 
-/// The page on a rebuilt tree: the toggle rebuilds the menus, and the order the list was
-/// entered with is carried onto them.
-#[test]
-fn a_rebuild_after_a_toggle_keeps_the_order_and_the_next_entry_sorts_it() {
-    let mut listing = five();
-    let mut old = model(&listing);
-    assert!(old.push(mods::PAGE));
-    old.point_item(mods::PAGE, "test.on");
-    let before = ids(&old);
+/// The ORDER row's value and whether it is on the detail page of the mod `id`.
+fn order_row(listing: &[Listing], id: &str) -> Option<String> {
+    let strings = StringTable::default();
+    let mut model = model(listing);
+    mods::open_item(&mut model, id, listing, &strings);
+    model
+        .page()
+        .entries
+        .iter()
+        .find(|entry| entry.setting() == Some(mods::ORDER))
+        .map(|entry| match entry.value() {
+            Some(Value::Text(label)) => label,
+            other => panic!("{id}: {other:?}"),
+        })
+}
 
-    listing[2].enabled = Some(false);
-    let orders = old.item_orders();
+#[test]
+fn the_order_row_names_the_place_among_the_installed_mods() {
+    let listing = five();
+    assert_eq!(order_row(&listing, "test.off").as_deref(), Some("1 OF 4"));
+    assert_eq!(
+        order_row(&listing, "test.also-off").as_deref(),
+        Some("4 OF 4")
+    );
+    for fixed in [oag_mod::extras::ID, "broken.oagmod"] {
+        assert_eq!(order_row(&listing, fixed), None, "{fixed}");
+    }
+    assert_eq!(order_row(&listing[..2], "test.off"), None, "one mod alone");
+}
+
+/// A move rebuilds the menus; the cursor stays on the ORDER row, which a rebuilt tree only
+/// offers once its MOD row is set.
+#[test]
+fn a_rebuild_after_a_move_keeps_the_cursor_on_the_order_row() {
+    let listing = five();
+    let strings = StringTable::default();
+    let mut old = model(&listing);
+    mods::open_item(&mut old, "test.on", &listing, &strings);
+    let on_order =
+        |menu: &Menu| menu.page().entries[menu.selected()].setting() == Some(mods::ORDER);
+    while !on_order(&old) {
+        press(&mut old, Button::Down);
+    }
     let trail = old.trail();
     let mut rebuilt = model(&listing);
-    rebuilt.set_item_orders(&orders);
-    assert!(rebuilt.restore_trail(&trail));
-    assert_eq!(rebuilt.page().id, mods::PAGE);
-    assert_eq!(ids(&rebuilt), before, "nothing moves under the cursor");
-    assert_eq!(focused(&rebuilt), "test.on");
-    assert_eq!(shown(&rebuilt, "test.on").1, "OFF");
+    assert!(mods::restore(
+        &mut rebuilt,
+        &trail,
+        Some("test.on"),
+        &listing,
+        &strings
+    ));
+    assert!(on_order(&rebuilt));
+}
 
-    press(&mut rebuilt, Button::Circle);
-    assert!(rebuilt.push(mods::PAGE));
+#[test]
+fn a_move_remembers_the_listed_mods_and_leaves_the_others_in_place() {
+    let listing = five();
+    let mut switches = oag_game::settings::Mods {
+        order: ["test.long", "other.title", "test.off"]
+            .map(String::from)
+            .to_vec(),
+        ..Default::default()
+    };
+    assert!(mods::reorder(&mut switches, &listing, "test.also-off", 1));
     assert_eq!(
-        ids(&rebuilt),
+        switches.order,
         [
-            oag_mod::extras::ID,
-            "test.long",
+            "test.also-off",
+            "other.title",
             "test.off",
             "test.on",
-            "test.also-off",
-            "broken.oagmod"
+            "test.long"
         ],
-        "on first, each group in the listing's order"
+        "the built-in and the unopened candidate are left out; a mod not listed stays"
     );
+    assert!(!mods::reorder(&mut switches, &listing, "test.off", 1));
+    assert!(!mods::reorder(
+        &mut switches,
+        &listing,
+        oag_mod::extras::ID,
+        2
+    ));
 }
 
 /// A front end whose rows scroll the selected label keeps a long mod name whole, in the list

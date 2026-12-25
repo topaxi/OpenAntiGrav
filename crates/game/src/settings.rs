@@ -249,6 +249,10 @@ pub struct Mods {
     /// takes its own default; an id is in at most one of the two.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub enabled: std::collections::BTreeSet<String>,
+    /// The load order the player chose on the MODS page, the winning mod first
+    /// (`crate::mods::order`). Empty until they move one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
 }
 
 /// `[replay]`: whether a race that can be recorded is, and written to `auto/` when it ends

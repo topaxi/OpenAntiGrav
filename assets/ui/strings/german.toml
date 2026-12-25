@@ -414,6 +414,9 @@ OAG_MODS_EFFECTS = { text = "EFFEKTE", human = false }
 OAG_MODS_WEAPON_TUNING = { text = "WAFFENWERTE", human = false }
 OAG_MODS_BUILT_IN = { text = "EINGEBAUT", human = false }
 OAG_MODS_ENABLED = { text = "AKTIVIERT", human = false }
+OAG_MODS_ORDER = { text = "REIHENFOLGE", human = false }
+OAG_MODS_ORDER_HINT = { text = "Ändern zwei Mods dasselbe, gewinnt der obere", human = false }
+OAG_MODS_ORDER_OF = { text = "%s VON %s", human = false }
 OAG_MODS_SETTINGS = { text = "EINSTELLUNGEN", human = false }
 OAG_MODS_ON = { text = "AN", human = false }
 OAG_MODS_OFF = { text = "AUS", human = false }

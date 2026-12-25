@@ -18,7 +18,6 @@ impl Menu {
         let Some(at) = self.definition.pages.iter().position(|page| page.id == id) else {
             return false;
         };
-        self.sort_items(at);
         self.walked_in = None;
         self.stack = vec![at];
         self.snap_focus();
@@ -33,7 +32,6 @@ impl Menu {
         let Some(at) = self.definition.pages.iter().position(|page| page.id == id) else {
             return false;
         };
-        self.sort_items(at);
         self.stack.push(at);
         self.snap_focus();
         true
