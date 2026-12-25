@@ -74,7 +74,7 @@ pub struct DrawCall {
     /// sphere honest enough to be safe would swallow most of the circuit and
     /// cull nothing anyway. The authored **PVS mask still applies**: it keys
     /// on the draw's node, not on its position, and the original's own frame
-    /// omits the moving meshes its sections hide (`oag_render::pvs::visible`).
+    /// omits the moving meshes its sections hide (`oag_mesh::pvs::visible`).
     ///
     /// 474 of a circuit's ~6,800 meshes carry it, so what this costs is about
     /// 7% of the geometry drawn past the frustum - against a moving object
@@ -176,7 +176,7 @@ pub struct DrawCall {
     /// `vex::nodes` of the file the model was built from, or `None` for
     /// synthetic geometry (ribbons, collision overlays, fixtures).
     ///
-    /// This is what lets `oag_render::pvs` place a draw call in its *authored*
+    /// This is what lets `oag_mesh::pvs` place a draw call in its *authored*
     /// section - the section node sharing its ancestor group - instead of
     /// guessing from world-space bounds. Only meaningful while the model maps
     /// to one file; [`merge`] keeps the per-source values, which are ambiguous

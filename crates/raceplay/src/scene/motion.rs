@@ -52,11 +52,11 @@ pub(super) const PORTAL_HISTORY: usize = HISTORY_COUNT - 1;
 /// The history of the split-screen view that follows `slot` as `eye` draws it (mono and the
 /// left eye share one): seats are unique across a race, so the views of one window and the views
 /// of a plain split never share one, and neither do two seats or two eyes.
-pub(super) fn split_history(slot: usize, eye: Option<crate::stereo::Side>) -> usize {
+pub(super) fn split_history(slot: usize, eye: Option<oag_mesh::stereo::Side>) -> usize {
     let seat = slot.min(MAX_HISTORIES - 1);
     match eye {
-        Some(crate::stereo::Side::Right) => RIGHT_EYE_HISTORY + 1 + seat,
-        Some(crate::stereo::Side::Left) | None => MAX_HISTORIES + seat,
+        Some(oag_mesh::stereo::Side::Right) => RIGHT_EYE_HISTORY + 1 + seat,
+        Some(oag_mesh::stereo::Side::Left) | None => MAX_HISTORIES + seat,
     }
 }
 

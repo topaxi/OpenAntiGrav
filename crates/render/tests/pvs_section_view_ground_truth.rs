@@ -4,7 +4,7 @@
 //! **`#[ignore]`d and never run in CI**: it needs a disc image in `data/images/`.
 //! `just test-data` runs it.
 //!
-//! The test itself is `oag_render::pvs::sections_in_view`; what only the disc can
+//! The test itself is `oag_mesh::pvs::sections_in_view`; what only the disc can
 //! say is whether the authored boxes behave under it. Two things must hold on
 //! every circuit, from a camera placed the way a chase camera is on the racing
 //! line:
@@ -21,7 +21,7 @@
 //! original's own frames, which is the evidence that the test is the original's.
 
 use oag_core::math::{Vec3, camera};
-use oag_render::pvs::sections_in_view;
+use oag_mesh::pvs::sections_in_view;
 use oag_vex::pvs::TrackPvs;
 use oag_vex::{track, vex};
 

@@ -73,9 +73,9 @@ pub(super) struct Viewpoints {
     portal: Cell<Option<Mat4>>,
     /// The stereo eye being drawn, applied over whichever camera is live; `None` draws mono.
     /// Set through `&Race`, so a [`Cell`].
-    eye: Cell<Option<crate::stereo::Eye>>,
+    eye: Cell<Option<oag_mesh::stereo::Eye>>,
     /// The stereo eye the HUD's world-anchored items are drawn for; see [`crate::RaceView::set_hud_eye`].
-    hud_eye: Cell<Option<crate::stereo::Eye>>,
+    hud_eye: Cell<Option<oag_mesh::stereo::Eye>>,
     /// Indexed by slot. Slot 0 stays `None`: the player's camera is
     /// `RaceView::camera`.
     cams: [Option<Cam>; MAX_SHIPS],
@@ -649,10 +649,10 @@ impl RaceView {
     }
 
     /// Draws the next views as stereo eye `eye` sees them: [`Self::view`] and
-    /// [`Self::projection`] offset by the eye's law ([`crate::stereo::Eye`]). **Put back with
+    /// [`Self::projection`] offset by the eye's law ([`oag_mesh::stereo::Eye`]). **Put back with
     /// `None`** once the eyes are drawn, as [`Self::reset_viewpoint`] is: the HUD's reticle and
     /// the listener mean the mono camera.
-    pub fn set_eye(&self, eye: Option<crate::stereo::Eye>) {
+    pub fn set_eye(&self, eye: Option<oag_mesh::stereo::Eye>) {
         self.viewpoints.eye.set(eye);
     }
 
@@ -660,17 +660,17 @@ impl RaceView {
     /// ([`Race::drawn_sight`](crate::Race::drawn_sight)), the player tags and the score popups,
     /// each moved to its craft's depth. Nothing else reads it: the flat HUD stays at screen
     /// depth. **Put back with `None`** once that eye's HUD is drawn.
-    pub fn set_hud_eye(&self, eye: Option<crate::stereo::Eye>) {
+    pub fn set_hud_eye(&self, eye: Option<oag_mesh::stereo::Eye>) {
         self.viewpoints.hud_eye.set(eye);
     }
 
     /// The eye [`Self::set_hud_eye`] last set.
-    pub(super) fn hud_eye(&self) -> Option<crate::stereo::Eye> {
+    pub(super) fn hud_eye(&self) -> Option<oag_mesh::stereo::Eye> {
         self.viewpoints.hud_eye.get()
     }
 
     /// The eye [`Self::set_eye`] last set.
-    pub(super) fn drawing_eye(&self) -> Option<crate::stereo::Eye> {
+    pub(super) fn drawing_eye(&self) -> Option<oag_mesh::stereo::Eye> {
         self.viewpoints.eye.get()
     }
 

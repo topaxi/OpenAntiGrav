@@ -568,7 +568,7 @@ pub fn unlit_sky(sky: &mut Model, report: &mut Vec<String>) {
 ///
 /// Separate from [`build`]'s track model on purpose, and not because it is a
 /// different kind of draw: it is the same pipeline and the same textures. The
-/// track model's draw calls are what `oag_render::pvs` indexes its per-section
+/// track model's draw calls are what `oag_mesh::pvs` indexes its per-section
 /// visibility against, and pads belong to no `section`, so folding them in would
 /// put geometry into that mapping that the mapping cannot describe.
 ///

@@ -79,6 +79,9 @@ pub struct Screen {
     /// A transition is running and presses are not taken yet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub busy: bool,
+    /// Which way the zoom of the page change in flight runs, `forward`, `back` or `none`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<&'static str>,
     /// The line under a join screen's rows (a room's settings, and on 2048 the player's ship).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub footnote: Option<String>,
@@ -388,7 +391,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `footnote` (the line under a join screen's rows), `background_reads` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.zoom` (`forward`, `back` or `none` while a page change runs), `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `footnote` (the line under a join screen's rows), `background_reads` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -403,6 +406,7 @@ impl State {
             "screen" => one(screen.map(|s| s.kind.clone())),
             "screen.id" => one(screen.map(|s| s.id.clone())),
             "screen.window" => one(screen.and_then(|s| s.window.clone())),
+            "screen.zoom" => one(screen.and_then(|s| s.zoom).map(str::to_string)),
             "screen.help" => one(screen.and_then(|s| s.help).map(str::to_string)),
             "screen.help_text" => one(screen.and_then(|s| s.help_text.clone())),
             "screen.preview" => one(screen.and_then(|s| s.preview.clone())),
@@ -514,6 +518,7 @@ impl State {
                 | "page"
                 | "screen"
                 | "screen.id"
+                | "screen.zoom"
                 | "screen.help"
                 | "screen.help_text"
                 | "screen.window"

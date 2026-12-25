@@ -1005,12 +1005,19 @@ step, the emulator was restarted cold, the game autoloaded the profile, and the 
 Confidence **85** (a runtime reading in one binary, one run per row). Whether a **confirmed** single-player pick
 survives a reboot was not tried.
 
-Ours: `Session::shared_rows`, one per half, written on every move and confirm, and kept for the run of the game
-only, as the original does. The first half's pick reaches the race through a copy of the
-settings, so `race.team` stays the single-player pick. The one-screen-per-seat flow is unchanged. Pinned by
-`drive_ground_truth::screens::the_ps2s_shared_ship_select_keeps_its_own_rows_and_shows_back_alone` and its PSP
-twin (a stored Feisar, both halves on Assegai, rows kept over a leave, both picks in the race, the setting
-unchanged).
+Ours: `Session::shared_rows`, one per half, written on every move and confirm and kept for the run of the game.
+The first half's pick reaches the race through a copy of the settings, and a moved half leaves the settings
+alone. The one-screen-per-seat flow is unchanged.
+
+**Departure from the original across a restart (decided 2026-12-25).** Once both halves confirm, the first
+half's pick (team and livery) is stored as the player's own, as a confirmed single-player Ship Select stores it,
+and after a restart the first half opens on the stored pick (`Session::stored_lead`, read once as the game
+starts, so a pick made later in the run does not move the page). The second half stores nothing and still opens
+on the first row. There is one stored pick, so a single-player pick also shows on the first half after a restart,
+as it does on a one-screen-per-seat page. Pinned by `drive_ground_truth::ship_pick_saved` (PSP and PS2, over a
+quit) and `drive_ground_truth::screens::the_ps2s_shared_ship_select_keeps_its_own_rows_and_shows_back_alone`
+with its PSP twin (a stored Feisar on the first half, rows kept over a leave, both picks in the race, the
+setting moved only by the two confirms).
 
 #### The footer
 

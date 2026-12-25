@@ -73,7 +73,7 @@ of it the same day; see `frame-audit.md`.
   2026-10-01.** The roofs are draws 1479..1494 (four animated slab transports,
   `track.vex` nodes 789, 793, 804, 806), not 1381..1391; the original's GE list
   never contains them (`psp-ge-dump.py`, seven dumps, four poses, two boots), and
-  `oag_render::pvs::visible` had exempted every moving draw from the section mask
+  `oag_mesh::pvs::visible` had exempted every moving draw from the section mask
   as well as the frustum. The mask now applies (`frame-audit.md` section 3). The
   repeat on Metropia (three poses) and Tech De Ra (four) finds **no moving draw
   the original submits that our mask drops** (0 at all seven, 8 when the craft's
@@ -83,7 +83,7 @@ of it the same day; see `frame-audit.md`.
   no far plane), and a moving draw's section is static. Against 22 dumps: 0 of
   2,004 draws in a rejected section are submitted (control: 73 and 135 with the
   view turned), 64 % of the static and 47 % of the moving twinless draws are in
-  one. Ported as `oag_render::pvs::sections_in_view`/`VisibleSet::within_view`
+  one. Ported as `oag_mesh::pvs::sections_in_view`/`VisibleSet::within_view`
   (seven 480x272 poses pixel-identical). The "recurring" Metropia node 225 and Tech
   De Ra 1076/1078 were a census artifact (a double-sweep diameter 8 % short of the
   exact one) and are not culled by anything. Evidence:

@@ -42,7 +42,28 @@ const fn mix(mut x: u64) -> u64 {
 /// asserts of the records still holds; a release build has no such way to pick an official race.
 #[must_use]
 pub fn for_launch(named: Option<u64>) -> u64 {
-    named.or_else(given).unwrap_or_else(fresh)
+    named
+        .or_else(|| {
+            let seed = given()?;
+            log::debug!("race seed: {seed} given for a test");
+            Some(seed)
+        })
+        .unwrap_or_else(fresh)
+}
+
+/// What a run's loading tips are drawn from ([`tip_draw`]): the seed a test gives, else a fresh
+/// draw. No race runs on it, so it is not logged as a race's seed.
+#[must_use]
+pub fn for_tips() -> u64 {
+    given().unwrap_or_else(fresh)
+}
+
+/// The seed a race load draws its tip with: `launch` is this run's own ([`for_tips`], so
+/// the first race differs from launch to launch), `race` counts its races. A replay watch
+/// shows the same tip every time.
+#[must_use]
+pub const fn tip_draw(launch: u64, race: u64, replay: bool) -> u64 {
+    if replay { 0 } else { launch.wrapping_add(race) }
 }
 
 fn given() -> Option<u64> {
@@ -51,7 +72,6 @@ fn given() -> Option<u64> {
         .ok()
         .and_then(|seed| seed.parse().ok())
     {
-        log::debug!("race seed: {seed} given for a test");
         return Some(seed);
     }
     None
@@ -64,6 +84,22 @@ mod tests {
     #[test]
     fn two_launches_get_different_seeds() {
         assert_ne!(for_launch(None), for_launch(None));
+    }
+
+    #[test]
+    fn each_launch_draws_its_own_tips_and_a_replay_a_fixed_one() {
+        let first_race = |launch| tip_draw(launch, 1, false);
+        assert_ne!(first_race(for_tips()), first_race(for_tips()));
+        assert_eq!(tip_draw(for_tips(), 1, true), tip_draw(3, 9, true));
+    }
+
+    /// The session draws its tip through [`tip_draw`], seeded once per launch.
+    #[test]
+    fn the_race_load_is_seeded_per_launch() {
+        let load = include_str!("app/session/load.rs");
+        assert!(load.contains("tip_draw: crate::race_seed::tip_draw("));
+        let window = include_str!("app/handler.rs");
+        assert!(window.contains("tip_seed: crate::race_seed::for_tips(),"));
     }
 
     #[test]

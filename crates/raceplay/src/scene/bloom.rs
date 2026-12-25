@@ -165,7 +165,7 @@ impl Scene {
     /// Which stereo eye the next [`Scene::composite_bloom`] and [`Scene::closing`] are for. `None` (mono)
     /// adds the whole picture's. A frame's eyes are recorded before either is composited, so
     /// whoever draws the HUD over an eye says which one it is.
-    pub fn set_glow_eye(&self, eye: Option<crate::stereo::Side>) {
+    pub fn set_glow_eye(&self, eye: Option<oag_mesh::stereo::Side>) {
         self.glow_eye.set(eye);
     }
 
@@ -265,7 +265,10 @@ impl Scene {
         let Lanes { first, rects, area } = lanes;
         let mut pending = self.bloom_views.borrow_mut();
         // A right eye keeps the left eye's glow, owed until the HUD is drawn over it.
-        let eye = self.stereo_eye.get().map_or(0, crate::stereo::Side::index);
+        let eye = self
+            .stereo_eye
+            .get()
+            .map_or(0, oag_mesh::stereo::Side::index);
         pending.retain(|owed| eye == 1 && owed.eye == 0);
         if (self.bloom.is_none() && self.ps2_bloom.is_none()) || self.bloom_off.get() {
             return false;

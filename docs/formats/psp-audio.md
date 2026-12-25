@@ -1867,3 +1867,81 @@ questions already on this page rather than to anything new:
   Confidence 99. One of those strings, `"THIS SYSTEM ONLY SUPPORTS ADPCM VOICE
   DATA"`, independently corroborates the codec above. See
   [the sound engine](../ghidra/functions/psp-pulse-usa/sound.md).
+
+## Air brake and magstrip on Pulse
+
+`oag-wad sounds` over `pulse-psp-eu.chd:PSP_GAME/USRDIR/Data.wad` (2026-12-25, every bank in
+the archive):
+
+- **No cue is named for a magstrip** (no `magstr` in any bank), and the title builds no magstrip
+  wake, so no magstrip cue is expected from Pulse. Confidence 90 (one archive of one pressing).
+- **No `flaps_l`/`flaps_r`** (those are 2048's), **but `hud.bnk` ships `~AIRBRAKE_MONO`**:
+  three waveforms, one looping, at 8247, 13092 and 18529 Hz. This engine decodes it and
+  plays it nowhere. When the original plays it has **not been read**: an open question, not a
+  measured silence.
+
+## Mixing on the PSP
+
+This is the engine's own mixer (ADR-0018), not the original's `sceSas`. A PSP has no
+double-precision unit, so on it (and under `oag-audio`'s `integer-playhead` feature, for
+comparison) the playhead is 32.32 fixed point and the limiter's average 10.22 fixed point
+(`crates/audio/src/mixer/playhead.rs`, `crates/audio/src/limiter/sum.rs`). A voice at no gain
+is moved without being read, and a plain mono voice takes a shorter loop.
+
+Measured 2026-12-25 on PPSSPP headless at 333 MHz, muted, replaying the live effect voices of
+a 3,000-tick desktop race and Eliminator (13 and 14.5 voices on average; no music, no speech,
+no volume-group or rear filters beyond what Pulse uses). **PPSSPP's timing is not a PSP's**:
+treat microseconds times 333 as a rough instruction count, not a promise.
+
+| mean per 60 Hz tick | race | Eliminator |
+| --- | --- | --- |
+| 44.1 kHz, `f64` playhead | 24.1 ms | 26.8 ms |
+| 44.1 kHz, fixed point | 5.2 ms | 5.7 ms |
+| 44.1 kHz, fixed point, both savings | 1.34 ms (8.0 % of a picture) | 1.57 ms (9.4 %) |
+| 22.05 kHz, both savings | 0.68 ms | 0.78 ms |
+
+The worst single tick at 44.1 kHz was 3.5 ms and 4.6 ms (6.9 ms and 7.6 ms while the
+limiter folded its whole 88-frame window for each frame it worked on; it now keeps a running
+minimum, `crates/audio/src/limiter/window.rs`, and the means are 1.29 ms and 1.48 ms, the
+output unchanged). Fixed point against `f64` differs by
+at most one step of 16 bit, voices end on the same ticks, and the PSP's output is bit-equal to
+a desktop's with the feature. Confidence 90 for the equalities (both recordings, three rates),
+40 for the times as a PSP's.
+
+**Sample memory is open.** The mixer plays decoded PCM16: the sounds these two races played
+are 2.3 MB and 3.3 MB. Keeping PS-ADPCM and decoding while mixing is not written. The decode
+alone ran at 92 ns a sample; audible voices consume 2,660 (race) to 3,200 samples a tick on
+average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
+
+### The seam: the engine decides, a port mixes
+
+Pulse mixes through `sceSas` (its imports name the whole `__sceSas` family,
+`docs/ghidra/captures/psp-pulse-usa/ppsspp-detected.tsv`), and the banks are the PS-ADPCM it
+plays as it is. Which of the two a PSP port uses is open until the real console's figures are
+in. Either way the shared code decides, per 60 Hz tick and per voice:
+
+| decided by the engine | our mixer | `sceSas` (public homebrew API) |
+| --- | --- | --- |
+| waveform | decoded `Sound` | `SetVoice` with the bank's ADPCM |
+| start | `play`, delay in frames | `SetKeyOn`; a start inside a tick moves to a grain boundary |
+| pitch | rate ratio times pitch | `SetPitch`, `0x1000` = 44.1 kHz, at most `0x4000`; the bank's own word applies directly |
+| left and right level | gain and pan | `SetVolume`, `0..=0x1000` each |
+| stop | `stop` | `SetKeyOff` |
+
+What our mixer does that `sceSas` has no counterpart for, and what a `sceSas` port would do
+(proposals, none built):
+
+| ours | proposal |
+| --- | --- |
+| master and group look-ahead limiters | drop them, lower the voice levels by a fixed headroom; `sceSas` clips |
+| 256-frame release and closing fades | the voice's ADSR release for the first; nothing for the second |
+| loop points | the ADPCM block flags, which the banks already carry |
+| more than 32 voices | the engine ranks and drops the quietest before the port sees them |
+| stereo sources | none in the Pulse banks; music goes another way (`sceAtrac`) |
+| rear low-pass, HRTF | not used by Pulse; drop |
+| levels above unity | clamp |
+
+A cost test for the real console mixes 8, 16 and 24 looping voices of the Pulse banks both
+ways at 333 and 222 MHz (our side decoding the ADPCM it consumes, then mixing PCM; `sceSas`
+keyed with the same waveforms). PPSSPP's `sceSas` timing is emulation, not a cost.
+

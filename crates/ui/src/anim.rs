@@ -94,11 +94,20 @@ impl Tween {
     /// next one.
     #[must_use]
     pub fn eased_back(&self, back: f32) -> f32 {
-        let earlier = Self {
+        self.earlier(back).eased()
+    }
+
+    /// [`Self::progress`] as it stood `back` seconds ago.
+    #[must_use]
+    pub fn progress_back(&self, back: f32) -> f32 {
+        self.earlier(back).progress()
+    }
+
+    fn earlier(&self, back: f32) -> Self {
+        Self {
             elapsed: (self.elapsed - back.max(0.0)).max(0.0),
             duration: self.duration,
-        };
-        earlier.eased()
+        }
     }
 
     /// `from` to `to`, along [`Self::eased`].

@@ -30,7 +30,7 @@
 //! sees (the digit glyph mesh and its backdrop panel); materials 1/3/4's
 //! curves are real and replay correctly too, but their own geometry (the
 //! chequered-flag state, slot 7's embedded `fx350` art, and `FINAL LAP`) is
-//! removed from every frame by `oag_render::gantry::clip_to_panel`/
+//! removed from every frame by `oag_mesh::gantry::clip_to_panel`/
 //! `::strip_fx350_art` before a draw ever reaches this test's own model. This
 //! test asserts the count of four because that is what the byte layout
 //! authors and what the shader table should hold - it does not, and was

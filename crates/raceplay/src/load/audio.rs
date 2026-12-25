@@ -5,6 +5,7 @@
 
 use super::*;
 
+#[cfg(feature = "view")]
 /// What [`BanksJob`] needs to read the sound banks: nothing that waits on the track model, the
 /// textures or the pads.
 pub(super) struct BanksInputs {
@@ -24,6 +25,7 @@ pub(super) struct BanksInputs {
     pub no_effects: bool,
 }
 
+#[cfg(feature = "view")]
 /// The banks and announcers as [`banks_and_announcers`] returns them, with the report lines they
 /// wrote and the layer answers their reads recorded.
 pub(super) struct BanksLoaded {
@@ -34,6 +36,7 @@ pub(super) struct BanksLoaded {
     layer_hits: Vec<oag_assets::layers::Hit>,
 }
 
+#[cfg(feature = "view")]
 /// The circuit's sound banks and announcers, read on a thread of their own with their own
 /// [`oag_assets::Archives`] while the load goes on with the track model, and handed back where
 /// the serial load read them. The bytes are the same either way: the second handle is the same
@@ -47,6 +50,7 @@ pub(super) struct BanksJob {
     task: oag_thread::Task<Option<BanksLoaded>>,
 }
 
+#[cfg(feature = "view")]
 impl BanksJob {
     /// Starts reading. `options` is what the load was given.
     #[cfg(not(target_arch = "wasm32"))]
@@ -93,6 +97,7 @@ impl BanksJob {
     }
 }
 
+#[cfg(feature = "view")]
 impl BanksInputs {
     #[cfg(not(target_arch = "wasm32"))]
     fn clone_for_thread(&self) -> Self {
@@ -112,12 +117,13 @@ impl BanksInputs {
 
 /// Whether the circuit's own `<VrFx>` is on. A Zone race takes `FUN_08847a54`'s own branch and
 /// never reads the flag, though `Data\Zone\01_Zone` authors it.
-pub(super) fn circuit_vr_fx(archives: &mut oag_assets::Archives, track: &str, mode: Mode) -> bool {
+pub(crate) fn circuit_vr_fx(archives: &mut oag_assets::Archives, track: &str, mode: Mode) -> bool {
     mode != Mode::Zone
         && oag_sound::sfx::circuit_manifest(archives, track)
             .is_some_and(|manifest| manifest.vr_fx_on())
 }
 
+#[cfg(feature = "view")]
 fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> BanksLoaded {
     let vr_fx = inputs
         .vr_fx
@@ -151,7 +157,7 @@ fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> Bank
 /// [`oag_sound::sfx::Banks`], [`oag_sound::sfx::Announcer`] and
 /// [`oag_sound::sfx::ClassAnnouncer`], each loaded on the same "never
 /// fails, an empty result costs nothing to carry" terms.
-pub(super) fn banks_and_announcers(
+pub(crate) fn banks_and_announcers(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
     mode: Mode,
@@ -500,7 +506,7 @@ impl SoundCfg {
 /// rather than by title: one disc's twelve tracks author twelve different sets
 /// and a Zone circuit authors none, where the bank table is one per release.
 /// See [`oag_sound::sfx::TrackEmitters`].
-pub(super) fn track_emitters(
+pub(crate) fn track_emitters(
     archives: &mut oag_assets::Archives,
     banks: &oag_title::SoundBanks,
     track: &str,

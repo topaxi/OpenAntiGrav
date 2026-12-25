@@ -86,6 +86,7 @@ pub mod shield_flash;
 mod sight_draw;
 pub mod split_hud;
 pub mod sprite;
+pub mod start_countdown;
 pub mod start_word;
 mod sub_weapon;
 pub mod svg;

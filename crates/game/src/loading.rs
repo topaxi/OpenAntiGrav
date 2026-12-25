@@ -5,7 +5,7 @@
 //! own reels several seconds on every start, and a window that draws nothing
 //! for either is indistinguishable from a hang. This is the screen that says
 //! otherwise: the original's own procedural wave from [`oag_render::loading`],
-//! one of the disc's 30 loading tips, and - the part that actually does the
+//! one of the disc's loading tips, and - the part that actually does the
 //! job - the counts.
 //!
 //! Both waits are counted and [`Phase`] says which one is being counted; they
@@ -25,12 +25,9 @@
 //! out of `Data\Plugins\loading\Definition.xml` and resolved through the chosen
 //! language's string table.
 //!
-//! **The layout is ours.** The original's `<PI_LoadingScreen>` entries carry a
-//! title, a body string and a weapon render (`ImageSrc`), positioned by the
-//! screen's own widgets; nothing on this screen is loading a weapon, so a
-//! progress bar and a pair of counts sit where that artwork would. The per-tip
-//! `ImageSrc` is deliberately not drawn: it belongs to the original's screen and
-//! would be decoration on ours.
+//! A race load on a title that draws tip cards ([`tip_card`]) shows the original's
+//! own screen: the picked tip's picture, the wave, then its title, body and word.
+//! The centred layout below is this build's own, for the waits no release has.
 
 use oag_render::loading::{Quad, Wave};
 
@@ -178,6 +175,8 @@ pub struct Screen {
     /// The paragraph under it, which takes the tip line's place on a title that
     /// has features rather than tips.
     feature_text: Option<String>,
+    /// The one tip a race load shows over its picture, on a title that draws tip cards.
+    tip_card: Option<tip_card::ShownTip>,
     /// The disc's own word for this wait, when it has one.
     caption: Option<String>,
     /// What every text scale below is multiplied by, so a disc's own face draws
@@ -287,6 +286,7 @@ impl Screen {
             walked: Vec::new(),
             rng: oag_core::rng::Rng::new(WAVE_SEED),
             tips: assets.tips.clone(),
+            tip_card: None,
             illustration: shown
                 .and_then(|at| {
                     assets
@@ -359,6 +359,30 @@ impl Screen {
         scale * self.font_scale
     }
 
+    /// Picks the tip a race load shows, as `race` allows it, and returns the sheet its picture
+    /// is in, which the renderer is then built with. `None` leaves the sheet the caller had:
+    /// no tip card, or a tip whose picture does not decode.
+    pub fn show_tip(
+        &mut self,
+        assets: &Assets,
+        race: &TipRace,
+        draw: u64,
+        body_face: &Atlas,
+        title_face: &Atlas,
+    ) -> Option<oag_hud::sprite::Sheet> {
+        let (shown, sheet) =
+            tip_card::ShownTip::new(assets.tip_card.as_ref()?, race, draw, body_face, title_face)?;
+        log::debug!("loading screen: tip {}", shown.name());
+        self.tip_card = Some(shown);
+        sheet
+    }
+
+    /// The `name` of the tip card on show.
+    #[must_use]
+    pub fn tip_name(&self) -> Option<&str> {
+        self.tip_card.as_ref().map(tip_card::ShownTip::name)
+    }
+
     /// Steps one frame.
     ///
     /// `finished` is the worker's own flag. Once it is set the wave is frozen
@@ -401,6 +425,13 @@ impl Screen {
                 card.show_mode_page();
             }
         }
+    }
+
+    /// The rectangle of `viewport` the wave is drawn across: flush with the bottom of a
+    /// window taller than the screen (`oag_ui::bands`).
+    #[must_use]
+    pub fn wave_viewport(&self, viewport: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+        oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport)
     }
 
     /// Whether the fade has run out and the window can be handed on.
@@ -448,7 +479,7 @@ impl Screen {
     ///
     /// **A title's feature description where it has one, its rotating tips
     /// otherwise**, and never both: they are the same slot on the screen and no
-    /// title in hand ships both. Pulse rotates its 26 on
+    /// title in hand ships both. Pulse's rotate on
     /// [`TIP_FRAMES`]; a feature does not rotate: one is drawn per screen from
     /// the mode's deck - see [`feature::pick`].
     #[must_use]
@@ -524,13 +555,29 @@ impl Screen {
     ) -> Vec<Draw> {
         let reach = oag_ui::bands::Reach::unframed(self.space(), viewport);
         let mut list = self.list(phase, progress, atlas, reach.extra);
-        for draw in &mut list {
-            reach.content(draw);
+        // A tip card keeps its own shape: its words sit on marks in the picture, so the ground
+        // grows over the window and the card carries itself to the edges.
+        if phase == Phase::Race
+            && let Some(tip) = &self.tip_card
+        {
+            if let Some(ground) = list.first_mut() {
+                reach.content(ground);
+            }
+            tip.fit(&mut list, viewport);
+        } else {
+            for draw in &mut list {
+                reach.content(draw);
+            }
         }
         list
     }
 
     fn list(&self, phase: Phase, progress: &Progress, atlas: &Atlas, extra: f32) -> Vec<Draw> {
+        if phase == Phase::Race
+            && let Some(tip) = &self.tip_card
+        {
+            return tip.draw_list(self.opacity());
+        }
         if self.is_laid_out() {
             return self.laid_out_list(phase, progress, atlas, extra);
         }
@@ -783,11 +830,13 @@ mod feature;
 pub mod icon;
 mod layout;
 mod stereo;
+pub mod tip_card;
 pub mod track;
 mod wording;
 pub(crate) use assets::pick_style;
 pub use assets::{Art, Assets, Feature, Labels, ModeIcon, tips};
 pub use feature::executable_mode;
+pub use tip_card::{GameKind, TipRace};
 pub use track::TrackLoading;
 use wording::{counted, counts, estimated_fraction, fraction, heading, percentage, step_line};
 

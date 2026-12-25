@@ -134,8 +134,8 @@ culled by anything.
 
 ## Implemented
 
-`oag_render::pvs::sections_in_view` and `VisibleSet::within_view`
-(`crates/render/src/pvs/section_view.rs`), wired in
+`oag_mesh::pvs::sections_in_view` and `VisibleSet::within_view`
+(`crates/mesh/src/pvs/section_view.rs`), wired in
 `oag_raceplay::scene::frame` (the unjittered view-projection) through
 `Visibility::set`. **Chosen, not measured**: the test is made against this
 camera's view-projection, where the original hard-codes `480/272` into its own

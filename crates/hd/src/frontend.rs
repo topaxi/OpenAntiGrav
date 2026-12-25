@@ -181,6 +181,8 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // across eleven distinct values where Pulse uses four, so "dominant" carries
     // much less than it did there.
     transition_secs: 0.5,
+    page_zoom: oag_title::PageZoom::Assumed,
+    change_drops_presses: false,
     // **HD's main menu is horizontal, and this is the widget that says so.**
     // Read off `Data\Plugins\Frontend\Gui\MainMenu_Definition.xml`, whose one
     // `<HorizMenu name="Mode">` is the screen's only menu widget:

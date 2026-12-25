@@ -670,6 +670,8 @@ pub struct Menu {
     pause_screen: bool,
     /// The stack depth under the page [`Menu::walk_in`] opened.
     walked_in: Option<usize>,
+    /// A page was popped since the last [`Menu::take_step`].
+    stepped_back: bool,
     /// The button that backs out of a page. See [`Self::set_roles`].
     roles: crate::roles::Roles,
     /// The pause screen's music list. See [`Self::set_music_list`].
@@ -735,6 +737,7 @@ impl Menu {
             square_actions: Vec::new(),
             pause_screen: false,
             walked_in: None,
+            stepped_back: false,
             roles: crate::roles::Roles::default(),
             music: None,
         };
@@ -1295,7 +1298,7 @@ mod skin;
 mod strip;
 
 pub use frame::{Frame, read as read_frame, settings::Layout as SettingsLayout};
-pub use layers::{Layers, Transition};
+pub use layers::{Layers, Pose, Step, Transition};
 pub(crate) use skin::selected_ink;
 pub use skin::{List, Skin, Strip, visible_rows};
 

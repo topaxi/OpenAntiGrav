@@ -263,9 +263,6 @@ pub struct RaceView {
     /// HD's absorb shell fade per craft, `craft+0x7a50..+0x7a5c` - see
     /// `oag_fx::absorb_shell`.
     pub(super) absorb_shell: [oag_fx::absorb_shell::AbsorbShell; MAX_SHIPS],
-    /// The tick of each craft's last Zone Battle ABSORB that [`RaceView::play_zone_absorbs`] has
-    /// played.
-    pub(super) zone_absorbs_seen: [Option<u64>; MAX_SHIPS],
     /// Origin-to-nozzle distance per craft, world units - the trail-hit reach.
     pub(super) hull_reach: [f32; MAX_SHIPS],
     /// `--trail-sparks`: see [`crate::RaceView::force_trail_sparks`].
@@ -299,12 +296,6 @@ pub struct RaceView {
     /// because the original's shield object hangs off the ship entity. See
     /// [`oag_fx::shield`].
     pub(super) shield: [ShipShield; MAX_SHIPS],
-    /// Whether the player's shield was up on the previous tick.
-    ///
-    /// The latch behind `shieldactive`'s rising edge. Kept here rather than in
-    /// the audio layer so that every cue *edge* is raised from one place - see
-    /// [`Race::tick`] - and out of the hash like the rest of this group.
-    pub(super) shield_was_up: bool,
     /// Each slot's HUD bar state: the shield bar's flash and blink, HD's twin of
     /// them, 2048's lagging bar and thrust chase, and a display-only reticle for
     /// a split-screen view. Indexed by slot; the primary slot's is the one the

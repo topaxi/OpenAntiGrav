@@ -604,7 +604,7 @@ pub struct Graphics {
     ///
     /// What *is* this project's own is which section a render mesh belongs to -
     /// sections attach to spline control points, not to meshes, and no read of
-    /// either binary has recovered the association. `oag_render::pvs` therefore
+    /// either binary has recovered the association. `oag_mesh::pvs` therefore
     /// decides it, by intersecting each draw call's bounding sphere with the
     /// authored boxes and keeping every section it reaches.
     ///
@@ -614,7 +614,7 @@ pub struct Graphics {
     /// counts, every combination of the two tiers - come out byte-identical to
     /// culling nothing. An earlier and cheaper association rule, placing a draw
     /// call by the single section containing its centre, did **not**: it lost
-    /// scenery wider than a section, which is recorded in `oag_render::pvs` so
+    /// scenery wider than a section, which is recorded in `oag_mesh::pvs` so
     /// the cheaper rule is not reintroduced as an optimisation.
     ///
     /// **The saving is modest and track-dependent.** Measured across all 40

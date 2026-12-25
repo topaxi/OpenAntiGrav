@@ -6,8 +6,8 @@ use super::scene_build::{livery, scene_over, test_gpu, triangle};
 use super::split_blur::{AREA, pixels, target};
 use super::split_exposure::{Chain, scene_of};
 use super::*;
-use crate::stereo::{EyePair, Side};
 use oag_display::display::{Fov, MotionBlur, Shadows};
+use oag_mesh::stereo::{EyePair, Side};
 
 /// Moves every craft forward and ticks, so the camera has travelled since the last frame and
 /// the blur has something to smear.

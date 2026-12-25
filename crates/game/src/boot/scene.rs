@@ -35,7 +35,7 @@ impl SceneAssets {
         &self,
         seconds: f32,
         aspect: f32,
-        eye: Option<oag_raceplay::stereo::Eye>,
+        eye: Option<oag_mesh::stereo::Eye>,
     ) -> [[f32; 4]; 4] {
         let world = vex::world_transforms_at(&self.data, &self.nodes, seconds)
             .get(self.camera)
@@ -52,7 +52,7 @@ impl SceneAssets {
 }
 
 /// `projection * view`, each moved to stereo eye `eye` when there is one.
-fn combined(view: Mat4, projection: Mat4, eye: Option<oag_raceplay::stereo::Eye>) -> Mat4 {
+fn combined(view: Mat4, projection: Mat4, eye: Option<oag_mesh::stereo::Eye>) -> Mat4 {
     match eye {
         Some(eye) => eye.projection(projection) * eye.view(view),
         None => projection * view,
@@ -152,7 +152,7 @@ pub(super) fn load(
 mod tests {
     use super::*;
     use oag_core::math::Vec4;
-    use oag_raceplay::stereo::{Strength, eyes, pair};
+    use oag_mesh::stereo::{Strength, eyes, pair};
 
     /// HD's backdrop pair, from its title data, and the disparity it gives the menu's scene at
     /// 1280 wide: `2 * (65 / 900) * 0.2 * 640`, about 18.5 px at infinity, and a nearer point

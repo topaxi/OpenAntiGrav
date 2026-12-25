@@ -95,6 +95,8 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // the same wide way HD's does (`0.4`, `0.5` and others all appear in the
     // files this module reads), and no capture exists to pick a dominant one.
     transition_secs: 0.5,
+    page_zoom: oag_title::PageZoom::Assumed,
+    change_drops_presses: false,
     // `mainmenu_definition.xml`'s own `<HorizMenu name="Mode" focus="true"
     // transition="0.4" delay="0.2"><Values align="left" x="160" y="125"
     // color="0xff705070">` - read directly, matches HD's to the digit.

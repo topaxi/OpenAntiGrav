@@ -26,7 +26,7 @@ spectator camera modes are measured and ported for Pulse PSP:
   `(-137.5, -31.0, -142.1)`, radius 45; neighbours nodes 518, 527, 530, 535, 537 at `x` about
   `-137` and `-52`, `z` about `-146`). Ruled out: the section mask (both read section 11, row
   `08000003f0003c02`), PVS off, the near plane, node-545 meshes, mirrored transforms (all
-  identity). Candidates: the second-tier section box test (`oag_render::pvs::section_view`), a
+  identity). Candidates: the second-tier section box test (`oag_mesh::pvs::section_view`), a
   state mesh the original hides by animation, a draw flag.
 - **Race End Photo leftovers**: photo mode (`forward="select"` to `InGame Photo`), why the fade is
   0.7 s, the real `Pulse_14.fnt` atlas (ours is the menu face narrowed by a chosen 0.90).

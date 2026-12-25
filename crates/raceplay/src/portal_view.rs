@@ -6,8 +6,8 @@
 use crate::RaceSim;
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Vec3, Vec4};
+use oag_mesh::pvs::UNPLACED;
 use oag_render::camera::portal::{self, Face};
-use oag_render::pvs::UNPLACED;
 
 use crate::Race;
 use crate::extensions::PortalRequest;

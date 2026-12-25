@@ -682,9 +682,12 @@ impl Race {
                 // Eliminator, which returned above: the `ABSORB` cue, then the
                 // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
                 // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
+                self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+                    oag_gameplay::cue::Cue::Absorb,
+                    slot,
+                ));
                 #[cfg(feature = "view")]
-                self.core
-                    .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, true));
+                self.view.play_absorb_feedback(slot, true);
                 #[cfg(all(feature = "fx", not(feature = "view")))]
                 if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
                     window.start();

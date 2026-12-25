@@ -1106,3 +1106,7 @@ OAG_ONLINE_NOTE_NOT_UP = { text = "THE RACE DID NOT COME UP WITHIN %sS", human =
 OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED; EVERYBODY HAS LEFT", human = false }
 OAG_ONLINE_NOTE_NOT_LOADED = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED WITHIN %sS", human = false }
 OAG_ONLINE_NOTE_TIMED_OUT = { text = "TIMED OUT AFTER %sS WAITING FOR %s", human = false }
+# Pulse's two loading tips that pointed at a web site which is gone.
+OAG_TIP_SHIP_SKIN_BODY = { text = "Create your own ship skins with the Pulse Ship Skin Editor by thp (thp.io/2021/shipedit), or paint a PNG yourself, and take them into the game!", human = true }
+OAG_TIP_MODS_TITLE = { text = "MODS", human = true }
+OAG_TIP_MODS_BODY = { text = "Get more out of the game with mods made by the community. Find them at openantigrav.pages.dev/mods!", human = true }

@@ -16,9 +16,9 @@ use std::sync::Arc;
 
 use oag_thread::Task;
 
-#[cfg(all(target_os = "linux", not(target_os = "android")))]
+#[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
 mod graph;
-#[cfg(all(target_os = "linux", not(target_os = "android")))]
+#[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
 mod live;
 
 /// What kind of output the sound is going to.
@@ -44,6 +44,7 @@ pub struct Route {
 }
 
 /// A port type or form factor that names headphones.
+#[cfg(feature = "device")]
 fn names_headphones(word: &str) -> bool {
     matches!(
         word.to_ascii_lowercase().as_str(),
@@ -52,6 +53,7 @@ fn names_headphones(word: &str) -> bool {
 }
 
 /// A port type or form factor that names a loudspeaker or a screen.
+#[cfg(feature = "device")]
 fn names_speakers(word: &str) -> bool {
     matches!(
         word.to_ascii_lowercase().as_str(),
@@ -66,7 +68,7 @@ pub fn probe() -> Route {
     probe_platform()
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(all(feature = "device", target_os = "windows"))]
 fn probe_platform() -> Route {
     use cpal::traits::{DeviceTrait, HostTrait};
     let Some(device) = cpal::default_host().default_output_device() else {
@@ -89,7 +91,7 @@ fn probe_platform() -> Route {
 // Linux is pushed by `live`. macOS, Android, iOS and the browser: nothing is
 // read yet, so the answer is `Unknown` and `auto` is the rear cue. The
 // per-platform queries are listed in the spatial audio handover thread.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(all(feature = "device", target_os = "windows")))]
 fn probe_platform() -> Route {
     Route::default()
 }
@@ -102,7 +104,7 @@ pub struct RouteWatcher {
     task: Option<Task<Route>>,
     last: Option<Route>,
     /// A source that pushes changes; when set, `probe` is never run.
-    #[cfg(all(target_os = "linux", not(target_os = "android")))]
+    #[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
     live: Option<live::Live>,
 }
 
@@ -125,13 +127,13 @@ impl RouteWatcher {
         if cfg!(target_arch = "wasm32") {
             return Self::with_probe(Arc::new(Route::default), u32::MAX);
         }
-        #[cfg(all(target_os = "linux", not(target_os = "android")))]
+        #[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
         {
             let mut watcher = Self::with_probe(Arc::new(Route::default), u32::MAX);
             watcher.live = Some(live::Live::start());
             watcher
         }
-        #[cfg(not(all(target_os = "linux", not(target_os = "android"))))]
+        #[cfg(not(all(feature = "device", target_os = "linux", not(target_os = "android"))))]
         Self::with_probe(Arc::new(probe), Self::POLL_EVERY)
     }
 
@@ -145,7 +147,7 @@ impl RouteWatcher {
             countdown: 0,
             task: None,
             last: None,
-            #[cfg(all(target_os = "linux", not(target_os = "android")))]
+            #[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
             live: None,
         }
     }
@@ -153,7 +155,7 @@ impl RouteWatcher {
     /// Call once a frame. Returns the new route when the probe's answer differs
     /// from the last one (the first answer always counts), and never waits.
     pub fn poll(&mut self) -> Option<Route> {
-        #[cfg(all(target_os = "linux", not(target_os = "android")))]
+        #[cfg(all(feature = "device", target_os = "linux", not(target_os = "android")))]
         if let Some(live) = &self.live {
             let route = live.latest()?;
             return (self.last.as_ref() != Some(&route)).then(|| {

@@ -290,7 +290,7 @@ impl RaceView {
         let section = self
             .station_camera_section(core)
             .unwrap_or_else(|| self.section_of_framed(core));
-        let section = if section == oag_render::pvs::UNPLACED {
+        let section = if section == oag_mesh::pvs::UNPLACED {
             self.scenery_fx.weather().section()
         } else {
             i32::from(section)
@@ -369,7 +369,7 @@ impl RaceView {
             return false;
         };
         let section = core.sim.section_of(index, point);
-        section != oag_render::pvs::UNPLACED
+        section != oag_mesh::pvs::UNPLACED
             && self
                 .scenery_fx
                 .weather()

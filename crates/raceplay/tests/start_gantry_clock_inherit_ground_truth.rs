@@ -77,7 +77,7 @@ fn lit_white(model: &mesh::Model, hidden: &[u32], seconds: f32) -> u32 {
         &model.transparent_draws,
     ];
     for draw in lists.into_iter().flatten() {
-        if hidden.contains(&oag_render::gantry::panel::key(draw)) {
+        if hidden.contains(&oag_mesh::gantry::panel::key(draw)) {
             continue;
         }
         let Some(texture) = draw.texture.and_then(|t| model.textures.get(t)?.as_ref()) else {
@@ -388,7 +388,7 @@ fn lit_vertices(model: &mesh::Model, hidden: &[u32], seconds: f32) -> Vec<u32> {
         &model.transparent_draws,
     ];
     for draw in lists.into_iter().flatten() {
-        if hidden.contains(&oag_render::gantry::panel::key(draw)) {
+        if hidden.contains(&oag_mesh::gantry::panel::key(draw)) {
             continue;
         }
         let Some(texture) = draw.texture.and_then(|t| model.textures.get(t)?.as_ref()) else {

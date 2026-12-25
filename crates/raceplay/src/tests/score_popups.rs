@@ -177,8 +177,8 @@ fn a_pulse_fury_eliminator_floats_the_persons_awards() {
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn hd_popup_sits_at_its_victims_depth_in_each_eye() {
-    use crate::stereo::{Eye, EyePair, Side};
     use oag_core::math::Vec4;
+    use oag_mesh::stereo::{Eye, EyePair, Side};
 
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;

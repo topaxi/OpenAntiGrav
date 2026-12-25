@@ -368,6 +368,12 @@ impl std::fmt::Debug for NetPlay {
 }
 
 impl NetPlay {
+    /// How this machine came to the race it is joined to.
+    #[must_use]
+    pub(crate) fn venue(&self) -> Venue {
+        self.venue
+    }
+
     /// Connects and waits for the server's welcome: the seat and the race.
     ///
     /// # Errors

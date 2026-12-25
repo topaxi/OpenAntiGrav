@@ -179,7 +179,7 @@ pub(super) struct Drawable {
     /// Each weapon pad's own position in HD's colour cycle - see
     /// [`Self::glow_weapon_pads`]. Empty on every drawable but HD's pads.
     pad_glow: std::sync::Mutex<pad_glow::PadGlow>,
-    /// Draws left out this frame, by [`oag_render::gantry::panel::key`]:
+    /// Draws left out this frame, by [`oag_mesh::gantry::panel::key`]:
     /// the start gantry's states off its panel ([`Self::set_hidden`]).
     /// Empty on everything else.
     /// The same in every view of a frame (a function of the race clock).
@@ -1073,7 +1073,7 @@ impl Shows<'_> {
     pub(super) fn draw(&self, draw: &DrawCall) -> bool {
         self.lod.shows(self.groups, draw)
             && (self.hidden.is_empty()
-                || !self.hidden.contains(&oag_render::gantry::panel::key(draw)))
+                || !self.hidden.contains(&oag_mesh::gantry::panel::key(draw)))
     }
 }
 

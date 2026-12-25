@@ -66,7 +66,8 @@ pub(crate) struct LoadingArgs {
     /// original draws a feature at random each time the screen goes up
     /// (`LoadingScreen_Construct`, `Libc_Rand`), so a capture that sits beside one of its frames
     /// names the draw the frame showed: the position in the mode's deck, modulo what the deck
-    /// holds, of this seed's first number. Prints the feature it drew.
+    /// holds, of this seed's first number. Prints the feature it drew. A title that draws tips
+    /// uses the same seed for the tip, and prints that too.
     #[arg(long, default_value_t = 0, requires = "loading_screen")]
     pub(crate) loading_draw: u64,
 }

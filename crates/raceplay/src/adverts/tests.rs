@@ -378,7 +378,7 @@ fn served_v(source: &str) -> Option<Vec<(u32, f32)>> {
     })
     .expect("loading the race");
     let model = &loaded.track_model;
-    let slots = oag_render::gantry::placeholder_texture_slots(model);
+    let slots = oag_mesh::gantry::placeholder_texture_slots(model);
     let served: Vec<u32> = loaded.billboards.adverts.iter().map(|c| c.slot).collect();
     let mut out = Vec::new();
     for draw in [
@@ -1089,7 +1089,7 @@ fn hd_zone_race_keeps_slots_1_to_7_for_the_stage_target() {
     };
     let slots = &loaded.billboards.zone_equaliser;
     assert!(!slots.is_empty() && !slots.contains(&8), "{slots:?}");
-    let kept = oag_render::gantry::placeholder_texture_slots(&loaded.track_model);
+    let kept = oag_mesh::gantry::placeholder_texture_slots(&loaded.track_model);
     assert!(
         slots
             .iter()

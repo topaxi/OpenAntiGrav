@@ -657,6 +657,9 @@ pub(crate) struct Session {
     /// screen draws with is this, and two runs that launch the same races in
     /// the same order see the same features. See `loading::Screen::new`.
     pub(crate) races_launched: u64,
+    /// Drawn at launch, so the first race's loading tip differs from run to run
+    /// ([`crate::race_seed::tip_draw`]).
+    pub(crate) tip_seed: u64,
     /// Set when a menu asks to quit, read by the event loop.
     pub(crate) quit: bool,
     /// The graphics device was lost and the session has saved what it could
@@ -907,9 +910,11 @@ pub(crate) struct Session {
     /// `oag_raceplay::Options::seat_picks`. Empty outside a split-screen race box.
     pub(crate) split_picks: Vec<picker::SeatChoice>,
     /// The two halves of the shared Ship Select as they were last left (see `picker::seat`).
-    /// In memory only: a restart opens both on the first row, as the original does
-    /// (`docs/ui/selection-screens.md`, "What a seat opens on").
+    /// In memory only (`docs/ui/selection-screens.md`, "What a seat opens on").
     pub(crate) shared_rows: [Option<picker::SharedRow>; 2],
+    /// The stored race settings as the game started, `None` with no team picked: what the first
+    /// half of the shared page opens on until it is moved.
+    pub(crate) stored_lead: Option<oag_raceplay::settings::Race>,
     /// Where the `Classic` circuits a Pure campaign event races are, by
     /// `PI_Track` name: the shell's catalogue lists only the ordinary ones.
     /// Filled when the list opens, read by `launch_campaign_cell`.

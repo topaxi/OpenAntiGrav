@@ -120,6 +120,8 @@ pub(crate) struct RaceLoadingArgs<'a> {
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
     pub(crate) assets: &'a loading::Assets,
     pub(crate) draw: u64,
+    /// The seed the title's tip is drawn with.
+    pub(crate) tip_draw: u64,
     /// The source executable's mode id for the race being loaded, which picks the loading
     /// screen's feature deck. See `loading::Screen::for_mode`.
     pub(crate) mode: Option<u32>,
@@ -135,6 +137,8 @@ pub(crate) struct RaceLoadingArgs<'a> {
     pub(crate) track: Option<&'a loading::TrackLoading>,
     /// The launched event's card or the attract demo's still, on a title that draws one.
     pub(crate) backdrop: loading::LoadBackdrop,
+    /// What the race is, for the title's tip rules.
+    pub(crate) tip: Option<loading::TipRace>,
 }
 
 impl Stage {
@@ -261,7 +265,7 @@ impl Stage {
     /// the boot's movies and a prefetch are this build's own, and a race load is the
     /// one every release covers with something. So this is where a title's own
     /// loading presentation is drawn - Wipeout HD's full-screen still and its
-    /// `FE_LOADINGDOT` caption, Pulse's wave and one of its 26 tips.
+    /// `FE_LOADINGDOT` caption, Pulse's wave and one of its tips.
     ///
     /// Takes the font and sheet rather than a `boot::Shell`, because by this
     /// point there is no boot shell left: the running session has the menus'
@@ -277,6 +281,7 @@ impl Stage {
             sprites,
             assets,
             draw,
+            tip_draw,
             mode,
             trace,
             language,
@@ -284,6 +289,7 @@ impl Stage {
             safe_area,
             track,
             backdrop,
+            tip,
         } = args;
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
@@ -291,11 +297,20 @@ impl Stage {
         let clip = loading::icon::clip(assets, mode);
         // The track's own picture goes under the title's sheet when it supplies one.
         let own_sheet = track.and_then(|track| track.sheet(assets));
+        let mut screen = loading::Screen::for_mode(assets, font.line_height, draw, language, mode);
+        // A track file's own loading screen wins over the title's tip.
+        let tip_sheet = match (&tip, track) {
+            (Some(tip), None) => {
+                screen.show_tip(assets, tip, tip_draw, font, title_font.unwrap_or(font))
+            }
+            _ => None,
+        };
         // The illustration's own sheet where the title ships one; see `Stage::loading`, which
         // chooses the same way and for the same reason.
         let sheet = own_sheet
             .as_ref()
             .map(|(sheet, _)| sheet)
+            .or(tip_sheet.as_ref())
             .or(assets.art.as_ref().map(|art| &art.sheet))
             .unwrap_or(sprites);
         let mut renderer = Renderer::new(
@@ -312,7 +327,6 @@ impl Stage {
             title_font.cloned(),
             title_font.map(|_| "Title"),
         );
-        let mut screen = loading::Screen::for_mode(assets, font.line_height, draw, language, mode);
         screen.set_safe_area(safe_area);
         screen.set_backdrop(backdrop, assets, sheet, draw);
         if let Some(track) = track {

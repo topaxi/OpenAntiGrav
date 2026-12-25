@@ -176,3 +176,16 @@ fn pulses_pitch_rule_matches_the_captures() {
     assert!((pulse().row_pitch(22.0, 0.0) - 28.0).abs() < 0.001);
     assert!((pulse().row_pitch(17.0, 0.0) - 23.0).abs() < 0.001);
 }
+
+/// The measured zoom reaches past the screen: a step back starts the arriving page at over twice
+/// its size (`docs/ui/menus-original.md`, "The transition").
+#[test]
+fn pulses_step_back_starts_the_arriving_page_past_the_screen() {
+    let (_, arriving) = oag_ui::menu::Transition::default().poses(
+        &oag_ui::anim::Tween::new(0.5),
+        0.0,
+        oag_ui::menu::Step::Back,
+        pulse().page_zoom,
+    );
+    assert!(arriving.scale > 2.2, "{}", arriving.scale);
+}

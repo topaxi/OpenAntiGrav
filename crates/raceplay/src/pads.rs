@@ -168,9 +168,7 @@ impl Race {
                 if slot == self.core.sim.recorder_slot()
                     && self.core.sim.world.controllers[slot].is_human()
                 {
-                    #[cfg(feature = "view")]
                     let lap = self.core.sim.world.race[slot].lap;
-                    #[cfg(feature = "view")]
                     self.core.sim.run_stats.count_boost(lap);
                 }
                 // Zone mode only. `Ship_ApplySpeedupPad` raises its flag under

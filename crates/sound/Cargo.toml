@@ -7,6 +7,12 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["device"]
+# An output device and the HRTF convolver (`oag-audio`'s features); off, a host renders the mixer
+# itself.
+device = ["oag-audio/device", "oag-audio/binaural"]
+
 [dependencies]
 oag-assets.workspace = true
 oag-audio.workspace = true

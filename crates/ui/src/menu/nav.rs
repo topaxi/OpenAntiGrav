@@ -85,6 +85,16 @@ impl Menu {
         std::mem::take(&mut self.nav.0)
     }
 
+    /// Which way the last page change went, and forgets it. Taken after every batch of input,
+    /// so a pop that changed no drawn page cannot turn the next step forward into a step back.
+    pub fn take_step(&mut self) -> super::Step {
+        if std::mem::take(&mut self.stepped_back) {
+            super::Step::Back
+        } else {
+            super::Step::Forward
+        }
+    }
+
     /// Logs a sound for something over the menu that is not a row, a pause
     /// screen's card.
     pub fn note_nav(&mut self, nav: Nav) {
@@ -403,6 +413,7 @@ impl Menu {
             .push(if resumes { Nav::Accept } else { Nav::Decline });
         if self.stack.len() > 1 {
             self.stack.pop();
+            self.stepped_back = true;
             self.snap_focus();
             if self.walked_in == Some(self.stack.len()) {
                 self.walked_in = None;
