@@ -92,3 +92,6 @@ pub(super) fn push(
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
