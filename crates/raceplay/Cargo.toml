@@ -91,6 +91,9 @@ default = ["view"]
 # tick, the load of what the simulation reads, the results - which is what the
 # headless server (`oag-net`'s `oag-server`) links. See
 # docs/architecture/workspace-layout.md, "The lean race".
+# A port's front menu without what draws it (`src/front.rs`): the offer, the picks and what
+# the settings keep of them. No desktop build turns it on; the tests do.
+front = ["dep:oag-ui"]
 # Where each craft's shadow falls (`src/craft_shadow.rs`): `view`'s, and a port's that draws
 # with its own renderer. Not the server's (`check-dependency-rules.py`, rule 6).
 craft-shadow = ["dep:oag-mesh"]
@@ -155,7 +158,7 @@ workspace = true
 
 [dev-dependencies]
 # The written-out plans' test (`baked-plans`, which no desktop build turns on).
-oag-raceplay = { path = ".", default-features = false, features = ["baked-plans"] }
+oag-raceplay = { path = ".", default-features = false, features = ["baked-plans", "front"] }
 oag-audio = { workspace = true, features = ["device", "binaural"] }
 oag-omega.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }

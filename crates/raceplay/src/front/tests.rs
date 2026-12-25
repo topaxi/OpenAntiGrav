@@ -1,0 +1,76 @@
+use super::*;
+
+const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
+                       mode\ttime_trial\tTIME TRIAL\n\
+                       mode\tsingle_race\tSINGLE RACE\n\
+                       kills\t5\t5\n\
+                       kills\t10\t10\n\
+                       circuit\t16_Track\tTALON\ttrack.vex\n\
+                       circuit\t03_Track\tMOA\ttrack.vex\n\
+                       team\tAssegai\tASSEGAI\n\
+                       team\tFeisar\tFEISAR\n\
+                       class\tVENOM\tVENOM\n\
+                       class\tFLASH\tFLASH\n\
+                       weapons\tOn\tON\n\
+                       weapons\tOff\tOFF\n";
+
+fn offer() -> Offer {
+    Offer::parse(CHOICES).expect("choices")
+}
+
+#[test]
+fn the_picks_come_back_from_the_settings_they_were_kept_in() {
+    let offer = offer();
+    let pick = Pick {
+        mode: "single_race".into(),
+        kills: "10".into(),
+        circuit: "03_Track".into(),
+        team: "Feisar".into(),
+        class: "FLASH".into(),
+        weapons: "Off".into(),
+        driver: "openantigrav".into(),
+        difficulty: "ace".into(),
+    };
+    let mut kept = Kept::default();
+    pick.store(&mut kept.race, &mut kept.ai);
+    let back = Kept::read(&kept.text().expect("writes")).expect("reads");
+    assert_eq!(Pick::kept(&offer, &back.race, &back.ai), pick);
+    assert_eq!(back.race.class, "flash");
+}
+
+#[test]
+fn a_port_without_the_driver_row_leaves_the_files_driver() {
+    let offer = offer();
+    let mut kept = Kept::default();
+    kept.ai.driver = "openantigrav".into();
+    let mut pick = Pick::kept(&offer, &kept.race, &kept.ai);
+    pick.driver.clear();
+    pick.store(&mut kept.race, &mut kept.ai);
+    assert_eq!(kept.ai.driver, "openantigrav");
+}
+
+#[test]
+fn a_kept_value_the_data_does_not_offer_gives_the_first_one() {
+    let offer = offer();
+    let mut kept = Kept::default();
+    kept.race.mode = "eliminator".into();
+    kept.race.track = "99_Track".into();
+    kept.race.team = "Nobody".into();
+    let pick = Pick::kept(&offer, &kept.race, &kept.ai);
+    assert_eq!(
+        (&*pick.mode, &*pick.circuit, &*pick.team),
+        ("time_trial", "16_Track", "Assegai")
+    );
+    assert_eq!(pick.weapons, "On");
+}
+
+#[test]
+fn a_time_trial_has_no_driver_to_choose() {
+    let offer = offer();
+    let mut pick = offer.first();
+    pick.driver = "openantigrav".into();
+    pick.mode = "time_trial".into();
+    assert!(!pick.ai_ours(offer.title()));
+    pick.mode = "single_race".into();
+    assert!(pick.ai_ours(offer.title()));
+}

@@ -1,0 +1,289 @@
+//! The front menu a port runs before a race: what the data on the machine offers, what is
+//! picked, how a row's change moves the picks, and what a settings file keeps of them.
+//!
+//! No drawing, input device or file is here: a port reads and writes the files and draws the
+//! page (ADR-0133). The desktop supplies the same rows from its own catalogue in
+//! `oag_game`, which adds unlocks, rooms and variants.
+
+pub mod tuning;
+
+use oag_ui::language::StringTable;
+use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
+use serde::{Deserialize, Serialize};
+
+use crate::settings::{Ai, Race};
+use tuning::Tuning;
+
+/// One entry of `choices.txt`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    pub id: String,
+    pub label: String,
+    /// A circuit's `.vex` entry; empty for the rest.
+    pub entry: String,
+}
+
+/// What the data folder can race.
+#[derive(Debug, Default)]
+pub struct Offer {
+    /// Whose disc the folder was made from; [`Offer::parse`] refuses one without it.
+    title: Option<&'static oag_title::Title>,
+    /// The MODE row's, as the desktop offers them for this disc.
+    pub modes: Vec<oag_race::Mode>,
+    /// The disc's `Eliminations` list, the KILLS row's.
+    pub kills: Vec<Item>,
+    pub circuits: Vec<Item>,
+    pub teams: Vec<Item>,
+    pub classes: Vec<Item>,
+    /// The disc's own values of the `Weapons` list, `On` and `Off`.
+    pub weapons: Vec<Item>,
+    /// The folder's `weapon-mods.txt`, set by the host after [`Offer::parse`].
+    pub tuning: Tuning,
+}
+
+impl Offer {
+    /// # Errors
+    ///
+    /// A line that is not `kind`, id, name (and a circuit's entry), tab-separated, or a kind
+    /// with no line.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut offer = Self::default();
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            let mut parts = line.split('\t');
+            let (Some(kind), Some(id), Some(label)) = (parts.next(), parts.next(), parts.next())
+            else {
+                return Err(format!("choices.txt: {line}"));
+            };
+            let item = Item {
+                id: id.to_string(),
+                label: label.to_string(),
+                entry: parts.next().unwrap_or_default().to_string(),
+            };
+            match kind {
+                "mode" => offer.modes.push(
+                    oag_race::Mode::from_name(&item.id)
+                        .ok_or_else(|| format!("choices.txt: {line}"))?,
+                ),
+                "title" => {
+                    offer.title = Some(
+                        oag_source::title::ALL
+                            .into_iter()
+                            .find(|title| title.name == item.id)
+                            .ok_or_else(|| format!("choices.txt: {line}"))?,
+                    );
+                }
+                "kills" => offer.kills.push(item),
+                "circuit" => offer.circuits.push(item),
+                "team" => offer.teams.push(item),
+                "class" => offer.classes.push(item),
+                "weapons" => offer.weapons.push(item),
+                _ => return Err(format!("choices.txt: {line}")),
+            }
+        }
+        if offer.title.is_none()
+            || offer.circuits.is_empty()
+            || offer.modes.is_empty()
+            || offer.kills.is_empty()
+            || offer.teams.is_empty()
+            || offer.classes.is_empty()
+            || offer.weapons.is_empty()
+        {
+            return Err("choices.txt offers no race".to_string());
+        }
+        Ok(offer)
+    }
+
+    /// Whose disc the folder was made from.
+    #[must_use]
+    pub fn title(&self) -> &'static oag_title::Title {
+        self.title
+            .expect("`parse` refuses a folder without a title")
+    }
+
+    /// The circuit, team and class the menu opens on with nothing kept.
+    #[must_use]
+    pub fn first(&self) -> Pick {
+        Pick {
+            mode: self.modes[0].name().to_string(),
+            kills: self.kills[0].id.clone(),
+            circuit: self.circuits[0].id.clone(),
+            team: self.teams[0].id.clone(),
+            class: self.classes[0].id.clone(),
+            weapons: self.weapons[0].id.clone(),
+            driver: Ai::default().driver,
+            difficulty: oag_ai::Difficulty::default().name().to_string(),
+        }
+    }
+}
+
+/// What is picked, by the ids the data folder's files are named after.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pick {
+    /// The MODE row's token.
+    pub mode: String,
+    /// The KILLS row's value.
+    pub kills: String,
+    pub circuit: String,
+    pub team: String,
+    pub class: String,
+    /// `On` or `Off`.
+    pub weapons: String,
+    /// The AI DRIVER row's token; empty on a port that serves no such row.
+    pub driver: String,
+    /// The AI DIFFICULTY row's token.
+    pub difficulty: String,
+}
+
+impl Pick {
+    /// What the settings say was picked last, where the data still offers it.
+    #[must_use]
+    pub fn kept(offer: &Offer, race: &Race, ai: &Ai) -> Self {
+        let kept = |items: &[Item], wanted: &str, or: String| {
+            items
+                .iter()
+                .find(|item| item.id.eq_ignore_ascii_case(wanted))
+                .map_or(or, |item| item.id.clone())
+        };
+        let first = offer.first();
+        let mode = offer
+            .modes
+            .iter()
+            .find(|mode| mode.name() == race.mode)
+            .map_or_else(|| first.mode.clone(), |mode| mode.name().into());
+        let weapons = if race.weapons.is_empty() {
+            "On"
+        } else {
+            &race.weapons
+        };
+        Self {
+            mode,
+            kills: kept(&offer.kills, &race.kill_target, first.kills),
+            circuit: kept(&offer.circuits, &race.track, first.circuit),
+            team: kept(&offer.teams, &race.team, first.team),
+            class: kept(&offer.classes, &race.class, first.class),
+            weapons: kept(&offer.weapons, weapons, first.weapons),
+            driver: ai.driver.clone(),
+            difficulty: ai.difficulty.clone(),
+        }
+    }
+
+    /// Puts the picks into the settings' sections. An empty driver leaves the file's own word.
+    pub fn store(&self, race: &mut Race, ai: &mut Ai) {
+        race.mode.clone_from(&self.mode);
+        race.class = self.class.to_lowercase();
+        race.team.clone_from(&self.team);
+        race.track.clone_from(&self.circuit);
+        race.kill_target.clone_from(&self.kills);
+        race.weapons.clone_from(&self.weapons);
+        ai.difficulty.clone_from(&self.difficulty);
+        if !self.driver.is_empty() {
+            ai.driver.clone_from(&self.driver);
+        }
+    }
+
+    #[must_use]
+    pub fn mode(&self) -> oag_race::Mode {
+        oag_race::Mode::from_name(&self.mode).unwrap_or_default()
+    }
+
+    /// Whether the race picked flies this project's driver: the AI DRIVER row, where the mode
+    /// and class leave a choice.
+    #[must_use]
+    pub fn ai_ours(&self, title: &oag_title::Title) -> bool {
+        crate::ai_driver::drivers_to_choose(title, self.mode(), &self.class)
+            && crate::ai_driver::setting_is_ours(&self.driver)
+    }
+
+    /// Takes a row's new `value` for `setting`. `false` for a setting this menu does not hold,
+    /// which is a port's own. A mode or class moves the AI DRIVER row's values, supplied
+    /// to `menu` again.
+    pub fn change(
+        &mut self,
+        menu: &mut Menu,
+        title: &'static oag_title::Title,
+        setting: &str,
+        value: String,
+    ) -> bool {
+        match setting {
+            "race.mode" => self.mode = value,
+            "race.class" => self.class = value,
+            "race.kill_target" => self.kills = value,
+            "ai.driver" => self.driver = value,
+            "ai.difficulty" => self.difficulty = value,
+            "race.team" => self.team = value,
+            "race.weapons" => self.weapons = value,
+            "race.track" => self.circuit = value,
+            _ => return false,
+        }
+        if matches!(setting, "race.mode" | "race.class") {
+            self.supply_drivers(menu, title);
+        }
+        true
+    }
+
+    fn supply_drivers(&self, menu: &mut Menu, title: &'static oag_title::Title) {
+        menu.supply(
+            ValueSource::AiDrivers,
+            &crate::ai_driver::driver_choices(title, self.mode(), &self.class),
+        );
+    }
+
+    /// Supplies the rows' values from `offer`, puts the picks on their rows and settles.
+    pub fn supply(&self, menu: &mut Menu, offer: &Offer, strings: &StringTable) {
+        let rows = |items: &[Item]| -> Vec<Row> {
+            items
+                .iter()
+                .map(|item| Row::labelled(&item.id, item.label.clone()))
+                .collect()
+        };
+        menu.supply(
+            ValueSource::RaceModes,
+            &oag_ui::menu::mode_choices(strings, &offer.modes),
+        );
+        menu.supply(ValueSource::KillTargets, &rows(&offer.kills));
+        menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
+        menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
+        menu.supply(ValueSource::Teams, &rows(&offer.teams));
+        menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
+        self.supply_drivers(menu, offer.title());
+        for (setting, value) in [
+            ("race.mode", &self.mode),
+            ("race.kill_target", &self.kills),
+            ("race.class", &self.class),
+            ("race.weapons", &self.weapons),
+            ("race.team", &self.team),
+            ("race.track", &self.circuit),
+            ("ai.driver", &self.driver),
+            ("ai.difficulty", &self.difficulty),
+        ] {
+            menu.seed(setting, &Value::Text(value.clone()));
+        }
+        menu.settle();
+    }
+}
+
+/// The `[race]` and `[ai]` sections of a port's `settings.toml`.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Kept {
+    #[serde(default)]
+    pub race: Race,
+    #[serde(default)]
+    pub ai: Ai,
+}
+
+impl Kept {
+    /// What `text` holds; `None` for a file that does not read.
+    #[must_use]
+    pub fn read(text: &str) -> Option<Self> {
+        toml::from_str(text).ok()
+    }
+
+    /// The file's text, or `None` where it does not write.
+    #[must_use]
+    pub fn text(&self) -> Option<String> {
+        toml::to_string(self).ok()
+    }
+}
+
+#[cfg(test)]
+mod tests;
