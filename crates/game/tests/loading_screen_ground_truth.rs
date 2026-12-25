@@ -772,7 +772,7 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     );
 
     // Stereo draws this list once for each eye, so both show the same tip at screen depth.
-    use oag_raceplay::stereo::Side;
+    use oag_mesh::stereo::Side;
     let eye = |screen: &mut Screen, side| {
         let _ = screen.eye_quads(Some((side, 1.0)));
         format!(
