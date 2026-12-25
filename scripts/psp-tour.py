@@ -321,8 +321,9 @@ def main():
             for place, share in todo:
                 for attempt in range(args.attempts):
                     started = time.monotonic()
-                    # One jump first; a place the game throws the craft back from is reached by hops on the next attempt.
-                    hops = [at[h] for h in hop_shares(share)] if share is not None and attempt > 0 else []
+                    # Hops first: the game throws a craft back from some single jumps (most on the Black layouts). The next
+                    # attempt is the one jump.
+                    hops = [at[h] for h in hop_shares(share)] if share is not None and attempt % 2 == 0 else []
                     try:
                         take_pair(args, emu, doc, circuit, place, None if share is None else at[share], state, hops)
                         log("%s %s: ok in %.0f s" % (circuit["id"], place, time.monotonic() - started))

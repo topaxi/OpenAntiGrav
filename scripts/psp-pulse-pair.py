@@ -341,11 +341,17 @@ def place_craft(port, args, pair):
     drive = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(drive)
     dbg = Debugger(port)
-    craft = race_field_module().Field(dbg).player["craft"]
+    field = race_field_module()
+    player = field.Field(dbg).player
+    craft = player["craft"]
+    shield = dbg.read_f32(player["entity"] + field.SHIELD)
     for hop in args.via or ():
         # Hops along the line keep the game's own track tracking on the craft, which one long jump can lose.
         drive.hold_at(dbg, craft, hop[:3], hop[3:6], hop[6:], VIA_TICKS)
+    # A hop can clip a wall: the shield the state had is put back before the settle and after it.
+    dbg.write_f32s(player["entity"] + field.SHIELD, (shield,))
     at = drive.hold_at(dbg, craft, args.place, args.tangent, args.up, args.place_ticks)
+    dbg.write_f32s(player["entity"] + field.SHIELD, (shield,))
     pair.rec["original"]["placed"] = {"asked": list(args.place), "forward": list(args.tangent), "up": list(args.up),
                                       "held_ticks": args.place_ticks, "after_hold": list(at),
                                       "hops": len(args.via or ()), "ticks_per_hop": VIA_TICKS if args.via else 0}
@@ -739,6 +745,7 @@ def main():
         run(uv + [HERE / "psp-trace.py", "--port", args.port, "--ticks", args.run_ticks], stdout=subprocess.DEVNULL)
     if args.place:
         place_craft(args.port, args, pair)
+        args.ram_write.append("player shield (entity+0x88)=the state's own:put back after the hops")
         args.ram_write.append("player rigid body (basis, position, velocity)=placed at %s:a tour place, held %d ticks"
                               % (",".join("%.2f" % c for c in args.place), args.place_ticks))
     if args.field or args.zone or args.hud_readout:
