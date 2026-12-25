@@ -134,8 +134,11 @@ The words sit on marks in the picture, so the card keeps its shape and carries i
   bottom row turns into the ground over 40 of the picture's 256 rows, blurring as it goes. The
   ground is each column's median over every tip's bottom row, which a ship reaching the foot of
   a few pictures does not move. The wave is flush with the window's bottom, as above.
-- **Centring the card and moving the tab alone was not taken:** the tab is part of the picture,
-  and several pictures have artwork behind it.
+- **Not tried:** centring the card and moving the tab alone to the top. The tab is part of each
+  picture, with artwork behind it on Quake, Airbrakes, Online and Ship Skin, so moving it means
+  repainting what is under it. A square window keeps about 40 % of plain ground under the card.
+- Where artwork reaches the picture's left side (Quake, Airbrakes, Online, Ship Skin), a wider
+  window shows it fading to black over a short span.
 
 A window within 1 % of the grid's shape is left as it was. Checked 2026-12-25 on every tip of the
 PSP (USA) and PS2 (EU) discs at 4:3 and 21:9.
