@@ -4,7 +4,7 @@
 //! A campaign's medal and difficulty are the caller's to add, as is the place a title gives a
 //! wreck ([`SimRace::wrecked_place`]): each needs the campaign event the run was launched on.
 
-use oag_records::{Observation, ZoneRun};
+use oag_records::{Counted, Key, Observation, Store, ZoneRun};
 
 use crate::SimRace;
 
@@ -41,6 +41,24 @@ impl SimRace {
             campaign_difficulty: None,
             zone: self.zone_run(),
         }
+    }
+
+    /// Files the run as it stands under `key`, the way a port does at the finish and at a
+    /// leave: a finished Zone or Detonator run has its score judged first, the only way a
+    /// Detonator's reaches the row. `counted` is this run's share of the lifetime figures.
+    pub fn file_record(&self, store: &mut Store, key: Key, counted: &mut Counted) {
+        let observed = self.observation();
+        if self.sim.finished() {
+            let score = self
+                .sim
+                .detonator_score()
+                .map(|score| u32::try_from(score).unwrap_or(0))
+                .or_else(|| observed.zone.map(|zone| zone.score));
+            if let Some(score) = score {
+                store.judge_score(&key, score, true);
+            }
+        }
+        store.record_run(key, observed, counted);
     }
 
     /// The player's Zone run so far, `None` in every other mode.
@@ -88,5 +106,33 @@ mod tests {
         let observed = race.core.observation();
         assert!(!observed.finished);
         assert_eq!(observed.best_lap_ticks, None);
+    }
+
+    /// A run left early files its best lap and no total; finished, the same run adds the total.
+    #[test]
+    fn a_filed_run_keeps_the_lap_at_a_leave_and_the_total_at_the_finish() {
+        let mut race = race_with_a_grid();
+        let laps = race.core.sim.world.laps_target().expect("a lap race");
+        let key = oag_records::Key::new("pulse", Some("t.vex"), "single_race", "venom");
+        race.core.sim.world.ships[0].standing.best_lap_ticks = Some(1_500);
+        let mut store = oag_records::Store::default();
+        let mut counted = oag_records::Counted::default();
+        race.core.file_record(&mut store, key.clone(), &mut counted);
+        let row = store.get(&key).expect("filed");
+        assert_eq!(
+            (row.best_lap_ticks, row.best_total_ticks),
+            (Some(1_500), None)
+        );
+
+        let standing = &mut race.core.sim.world.ships[0].standing;
+        standing.lap = laps + 1;
+        standing.finish_tick = Some(5_000);
+        race.core.sim.world.primary_race_mut().finished = true;
+        race.core.file_record(&mut store, key.clone(), &mut counted);
+        let row = store.get(&key).expect("filed");
+        assert_eq!(
+            row.best_total_ticks,
+            Some(5_000 - oag_race::COUNTDOWN_TICKS)
+        );
     }
 }

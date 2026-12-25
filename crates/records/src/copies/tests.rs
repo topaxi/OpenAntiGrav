@@ -41,7 +41,9 @@ impl Card for Fake {
         if self.dead {
             return false;
         }
-        let taken = self.budget.map_or(bytes.len(), |left| left.min(bytes.len()));
+        let taken = self
+            .budget
+            .map_or(bytes.len(), |left| left.min(bytes.len()));
         *self.file(which) = Some(bytes[..taken].to_vec());
         if let Some(left) = &mut self.budget {
             *left -= taken;
