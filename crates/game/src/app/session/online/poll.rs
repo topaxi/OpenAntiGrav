@@ -271,6 +271,11 @@ impl Session {
             dial = Some(handoff);
         }
         if let Some(handoff) = dial {
+            online.player_hosted_race = online
+                .lobby
+                .as_ref()
+                .and_then(|lobby| lobby.room.as_ref())
+                .is_some_and(|room| room.player_hosted);
             online.seat_names = online
                 .lobby
                 .as_ref()
@@ -307,7 +312,9 @@ impl Session {
                         Ok(()) => launch = Some(net),
                         Err(e) => {
                             let strings = self.shell.as_ref().map(|shell| &shell.strings);
-                            online.race_unjoined(&format!("{e:#}"), strings);
+                            online.race_refused(&e, strings, |id, english| {
+                                self.online_say(id, english)
+                            });
                         }
                     }
                 }
@@ -320,7 +327,7 @@ impl Session {
                 }
                 Err(e) => {
                     let strings = self.shell.as_ref().map(|shell| &shell.strings);
-                    online.race_unjoined(&format!("{e:#}"), strings);
+                    online.race_refused(&e, strings, |id, english| self.online_say(id, english));
                 }
             }
         }

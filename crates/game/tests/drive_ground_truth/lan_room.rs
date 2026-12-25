@@ -153,3 +153,33 @@ fn a_lan_joiner_whose_last_ship_the_host_lacks_is_not_ready_until_they_pick() {
         other.join().expect("the joiner");
     });
 }
+
+/// The host leaves its room: the joiner is back on the list, told so.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn a_lan_joiner_is_told_that_the_host_left_the_room() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("lan-room-left-no-packs");
+    let ports = (free_port(), free_port());
+    let host = format!(
+        "{TO_LAN}; select lan_host; press cross; until page=race; set race.mode=single_race; \
+         select launch_race; press cross; until screen=picker; press cross; \
+         until rows=ship within 6000; until rows=seat(1) within 20000; wait 3000; \
+         press circle; until screen=page within 600; wait 8000"
+    );
+    let joiner = format!(
+        "{TO_LAN}; wait 6000; select lan_join; press cross; until screen=join; \
+         select empty; press cross; until screen=prompt; type 127.0.0.1; press start; \
+         select seat(0) within 6000; press cross; until rows=ship within 6000; \
+         until footnote=\"THE HOST LEFT THE GAME\" within 20000"
+    );
+    let none = none.display().to_string();
+    std::thread::scope(|scope| {
+        let image = &image;
+        let other = scope.spawn(|| play(image, "lan-room-left-joiner", &joiner, &none, None, ports));
+        play(image, "lan-room-left-host", &host, &none, None, ports);
+        other.join().expect("the joiner");
+    });
+}

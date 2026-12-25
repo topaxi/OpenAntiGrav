@@ -50,6 +50,7 @@ mod hosting {
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
+            player_hosted_race: false,
             offer: None,
             rejoined: false,
             host_wanted: true,
@@ -877,6 +878,25 @@ mod hosting {
             crate::lan_list::failure_line(&refused, &strings),
             "refused: the race is full"
         );
+    }
+
+    /// A link that closed before the race's welcome is told by who ran the race, never in the
+    /// transport's words.
+    #[test]
+    fn a_race_whose_link_closed_is_not_told_in_the_transports_words() {
+        for (player_hosted, expected) in [
+            (true, "THE HOST LEFT THE GAME"),
+            (false, "CAN'T REACH THE RACE: TRY AGAIN"),
+        ] {
+            let (mut online, mut server) = in_a_room();
+            server.send_lobby(&room());
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.player_hosted_race = player_hosted;
+            let error = anyhow::anyhow!("the connection closed: reliable stream: finished early");
+            online.race_refused(&error, None, |_, english| english.to_string());
+            let said = online.notice.as_ref().map(|(said, _)| said.as_str());
+            assert_eq!(said, Some(expected), "{player_hosted}");
+        }
     }
 
     fn held() -> crate::online_screen::Held {

@@ -86,8 +86,11 @@ impl Session {
     ) {
         let link = match ended {
             Some(Ok(Ok(link))) => link,
+            // The host ran the leg before: one that no longer answers has left.
             Some(Ok(Err(e))) => {
-                return self.lan_dial_failed(browser, &e);
+                log::warn!("lan: the next leg's dial failed: {e:#}");
+                let why = self.lan_host_left_line();
+                return self.back_to_browse(browser, &why);
             }
             _ => {
                 error!("lan: the connection thread stopped");

@@ -399,6 +399,7 @@ impl State {
             "screen.craft_zoom" => one(screen.and_then(|s| s.craft_zoom.clone())),
             "screen.craft_turn" => one(screen.and_then(|s| s.craft_turn.clone())),
             "title" => one(screen.map(|s| s.title.clone())),
+            "footnote" => one(screen.and_then(|s| s.footnote.clone())),
             "photo" => one(self.photo.clone()),
             "photo_fx" => one(self.photo_fx.clone()),
             "photo_job" => one(self.photo_job.clone()),
@@ -507,6 +508,7 @@ impl State {
                 | "screen.craft_zoom"
                 | "screen.craft_turn"
                 | "title"
+                | "footnote"
                 | "focus"
                 | "photo"
                 | "photo_fx"

@@ -290,6 +290,15 @@ fn is_dial_error(error: &anyhow::Error) -> bool {
         })
 }
 
+/// What a player is told of a host that is no longer there.
+pub(crate) const HOST_LEFT: (&str, &str) = ("OAG_NET_HOST_LEFT", "THE HOST LEFT THE GAME");
+
+/// [`HOST_LEFT`] in the player's language.
+#[must_use]
+pub fn host_left_line(strings: &StringTable) -> String {
+    strings.get_or_fallback(HOST_LEFT.0, HOST_LEFT.1).to_string()
+}
+
 /// What the player reads of an `error` that ended a join.
 #[must_use]
 pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
@@ -298,6 +307,10 @@ pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
     if is_dial_error(error) {
         let (id, english) = NO_ANSWER;
         return strings.get_or_fallback(id, english).to_string();
+    }
+    // The link's own words name the transport, which is no player's business.
+    if oag_net::ended::host_gone(&format!("{error:#}")) {
+        return host_left_line(strings);
     }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
@@ -658,6 +671,79 @@ mod tests {
             ship: String::new(),
         };
         assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
+    }
+
+    /// The joiner's words for a room whose host left it: the link's own, over a real one.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_room_whose_host_left_says_so_and_not_what_the_link_said() {
+        use oag_net::client::Client;
+        use oag_net::lan::{Config, Hosted};
+        use web_time::{Duration, Instant};
+
+        let strings = oag_ui::strings::project_table(None);
+        let params = oag_net::wire::RaceParams {
+            title: "t".into(),
+            people: 1,
+            ..Default::default()
+        };
+        let (hosted, own) = Hosted::spawn(Config {
+            half: None,
+            mount: None,
+            source: "none".into(),
+            params,
+            name: "ada".into(),
+            track_label: "16".into(),
+            port: 0,
+            platform: "PSP".into(),
+            build: "test".into(),
+            content: 0,
+            discovery_port: 0,
+            legs: Vec::new(),
+            share: None,
+        })
+        .expect("hosts");
+        let to = format!("127.0.0.1:{}", hosted.port());
+        let link = oag_net::wt::connect(&to, hosted.hash()).expect("connects");
+        let mut bob = Client::connect(Box::new(link), "bob");
+        let until = Instant::now() + Duration::from_secs(20);
+        while hosted.status().names.is_empty() {
+            assert!(Instant::now() < until, "bob in the room");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop((hosted, own));
+        let error = loop {
+            match bob.poll_welcome() {
+                Ok(welcome) => assert!(welcome.is_none(), "no race"),
+                Err(e) => break e,
+            }
+            assert!(Instant::now() < until, "the link never closed");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(
+            format!("{error:#}").contains("reliable stream"),
+            "{error:#}"
+        );
+        assert_eq!(failure_line(&error, &strings), "THE HOST LEFT THE GAME");
+    }
+
+    /// A host that died, and one gone while the mods question was up. A refusal stays one.
+    #[test]
+    fn every_way_a_host_is_gone_reads_the_same() {
+        let strings = oag_ui::strings::project_table(None);
+        for why in [
+            "the connection closed: timed out".to_string(),
+            oag_net::sentences::host_went_away("reliable stream: finished early"),
+        ] {
+            let error = anyhow::anyhow!(why.clone());
+            assert_eq!(
+                failure_line(&error, &strings),
+                "THE HOST LEFT THE GAME",
+                "{why}"
+            );
+        }
+        let refused = anyhow::anyhow!("refused: the race is full");
+        assert_ne!(failure_line(&refused, &strings), "THE HOST LEFT THE GAME");
     }
 
     /// Why a join failed is still on the screen once the hosts are back: a highlighted row's
