@@ -34,7 +34,7 @@ const GLINT_EDGE: f32 = 0.5 / 64.0;
 fn is_pure_sea(slots: u32) -> bool {
     let entry = material_row(slots);
     let row = emissive_scale(entry);
-    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 10.5;
+    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 10.5 && row.w < 11.5;
 }
 
 // Whether the vertex's entry is the open sea drawn as enhanced water (kind 5 with the header's

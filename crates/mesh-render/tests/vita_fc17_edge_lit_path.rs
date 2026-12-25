@@ -16,12 +16,18 @@
 //! The light is 2048's lightmapped one and the highlight's colour is the circuit's authored sun
 //! specular colour (`docs/rendering/water.md`, "The Altima light"): two more tests hold those.
 //!
+//! The downloadable circuits' sea and shore (kinds 12 and 13, "2048's Vineta K") ride the same
+//! fixture: the sea's two taps over a map of two leaning texels against the program's sum worked
+//! out here, and the shore's scrolled picture under its still gradient.
+//!
 //! Skips when there is no adapter. Runs in `just test`.
 
 use std::sync::Arc;
 
 use oag_mesh::mesh::material::{Material, Surface};
-use oag_mesh::mesh::rcs::{Tap, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_WATER_KIND};
+use oag_mesh::mesh::rcs::{
+    Tap, VITA_DC_SEA_KIND, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_SHORE_KIND, VITA_WATER_KIND,
+};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
@@ -173,8 +179,16 @@ fn the_highlight_is_the_authored_sun_specular_colour() {
     scene.light.sun = [0.0; 3];
     scene.light.ambient = [0.0; 3];
     scene.light = scene.light.with_sun_specular([0.3, 0.0, 0.1]);
-    for kind in [VITA_SEA_KIND, VITA_WATER_KIND, VITA_EDGE_KIND] {
-        let mut model = model(kind, 0.2, 1.0, 255, [0.0, 1.0]);
+    // Kinds 12 and 13 read the map's alpha as the normal's `x`: 128 is flat.
+    for (kind, map_alpha) in [
+        (VITA_SEA_KIND, 255),
+        (VITA_WATER_KIND, 255),
+        (VITA_EDGE_KIND, 255),
+        (VITA_DC_SEA_KIND, 128),
+        (VITA_SHORE_KIND, 128),
+    ] {
+        let mut model = model(kind, 0.2, 1.0, map_alpha, [0.0, 1.0]);
+        model.wave_maps = vec![texture("gradient", [0, 0, 0, 255])];
         for at in [1, 2] {
             let Surface::WaterTap { specular, .. } = &mut model.materials[at].surface else {
                 panic!("the entry after the header is a tap");
@@ -272,6 +286,122 @@ fn the_edge_alpha_is_vc_y_times_opacity_minus_x_plus_x() {
     );
     // Between, the lerp: 0.5 * (0.8 - 0.5) + 0.5 = 0.65.
     near(alpha(0.8, 255, [0.5, 0.5]), 0.65, "the lerp");
+}
+
+/// `fixture` with the taps `taps` and no highlight.
+fn with_taps(mut model: Model, taps: [Tap; 2]) -> Model {
+    for (at, tap) in taps.iter().enumerate() {
+        model.materials[at + 1] = Material::of(Surface::WaterTap {
+            scale: tap.scale,
+            scroll: tap.scroll,
+            weight: tap.weight,
+            specular: [0.0, 0.0],
+        });
+    }
+    model
+}
+
+fn wide(label: &str, size: [u32; 2], texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
+    Some(Arc::new(ModelTexture {
+        label: label.into(),
+        width: size[0],
+        height: size[1],
+        texels: Texels::Rgba8(texels.concat()),
+        mip_count: None,
+        lod_code: 0.0,
+    }))
+}
+
+/// `dc_seawater` fragment `@5` to `@39`: `N = normalize(n(u + 0.05 t, v) + n(1.15 (0.05 t - u,
+/// v)))`, the light `N.L`. The map leans one way in one texel and the other way in the next, so
+/// each tap's place shows in the light.
+#[test]
+fn the_sea_sums_two_normals_at_the_programs_coordinates() {
+    let Some((device, queue, mut scene)) = stage() else {
+        return;
+    };
+    const LEAN: [u8; 2] = [188, 68];
+    let slant = 0.5f32.sqrt();
+    scene.light.direction = [slant, 0.0, slant];
+    scene.light.ambient = [0.0; 3];
+    let mut drawn = |taps, time: f32| {
+        let mut model = with_taps(model(VITA_DC_SEA_KIND, 0.8, 0.0, 0, [0.0; 2]), taps);
+        model.pad_masks = vec![wide("waves", [2, 1], &LEAN.map(|a| [0, 128, 0, a]))];
+        scene.time[0] = time;
+        f32::from(draw(&device, &queue, &model, scene)[0])
+    };
+    // The linear, repeating read of the two texels, decoded, dotted with the sun.
+    let normal = |u: f32| {
+        let at = (u * 2.0 - 0.5).rem_euclid(2.0);
+        let (low, part) = (at.floor() as usize % 2, at.fract());
+        let a = f32::from(LEAN[low]) * (1.0 - part) + f32::from(LEAN[1 - low]) * part;
+        let x = a / 255.0 * 2.0 - 1.0;
+        [x, (1.0 - x * x).sqrt()]
+    };
+    let lit = |us: &[f32]| {
+        let [x, z] = us.iter().fold([0.0, 0.0], |[x, z], &u| {
+            let n = normal(u);
+            [x + n[0], z + n[1]]
+        });
+        (x + z) * slant / x.hypot(z)
+    };
+    let two = Tap::vita_dc_sea(Some((0.05, 1.15)));
+    let still = Tap::vita_dc_sea(None);
+    let base = drawn(still, 0.0);
+    assert!(base > 60.0, "the sea draws nothing: {base}");
+    let reference = lit(&[0.5]);
+    let near = |got: f32, want: f32, what: String| {
+        let got = (got / base).powf(2.2) * reference;
+        assert!((got - want).abs() < 0.03, "{what}: {got}, want {want}");
+    };
+    let mut span = [f32::MAX, f32::MIN];
+    for time in [0.0f32, 3.0, 5.0, 8.0, 12.0] {
+        let want = lit(&[0.5 + 0.05 * time, 1.15 * (0.05 * time - 0.5)]);
+        span = [span[0].min(want), span[1].max(want)];
+        near(drawn(two, time), want, format!("two taps at {time} s"));
+        near(drawn(still, time), reference, format!("still at {time} s"));
+    }
+    assert!(span[1] - span[0] > 0.2, "the map's lean shows: {span:?}");
+}
+
+/// `reflectplane_dc_seawateredging`: the picture moves at `(u, v + 0.2 t)`, the alpha is the
+/// fourth binding's at the still coordinate and nothing else's.
+#[test]
+fn the_shores_picture_scrolls_under_its_still_gradient() {
+    let Some((device, queue, scene)) = stage() else {
+        return;
+    };
+    let at = |time: f32, gradient: [u8; 2]| {
+        let mut model = with_taps(
+            model(VITA_SHORE_KIND, 1.0, 0.0, 0, [0.0; 2]),
+            Tap::vita_water(0.2),
+        );
+        model.textures = vec![wide("foam", [1, 2], &[[60, 60, 60, 9], [180, 180, 180, 9]])];
+        let gradient = gradient.map(|a| [0, 0, 0, a]);
+        model.wave_maps = vec![wide("gradient", [2, 1], &gradient)];
+        for v in &mut model.vertices {
+            v.texcoord = [0.25, 0.25];
+            v.colour[3] = 0.0;
+        }
+        let mut scene = scene;
+        scene.time[0] = time;
+        f32::from(draw(&device, &queue, &model, scene)[0])
+    };
+    let (dark, bright) = (at(0.0, [255, 255]), at(2.5, [255, 255]));
+    assert!(dark > 20.0, "the shore draws nothing: {dark}");
+    assert!(
+        bright > 2.0 * dark,
+        "2.5 s move the picture half its height: {dark}, {bright}"
+    );
+    let back = at(5.0, [255, 255]);
+    assert!(
+        (back - dark).abs() < 3.0,
+        "5 s move it whole: {dark}, {back}"
+    );
+    for time in [0.0, 2.5] {
+        let share = at(time, [102, 255]) / at(time, [255, 255]);
+        assert!((share - 0.4).abs() < 0.03, "the gradient's alpha: {share}");
+    }
 }
 
 /// Identity camera and model, so clip space is model space.

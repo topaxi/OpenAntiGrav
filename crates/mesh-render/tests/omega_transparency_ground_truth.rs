@@ -884,23 +884,42 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
             "fc06_phong_alphaemis_alpha",
         ],
     );
-    // The DLC circuits' seas are HD's `reflectplane_dc_seawater` and `dc_seawater`, two taps
-    // each: not 2048's one-tap law, so none is classified as it. The patch re-ships Park, whose
-    // four `fc17` batches are the base circuit's.
-    let park = psp2::water::Census {
-        submeshes: 4,
-        drawn: 4,
-        fc17_drawn: 4,
-        ..Default::default()
-    };
-    assert!(
-        seas.iter().all(|(path, sea)| {
-            *sea == if path.contains("/environments/park/") {
-                park.clone()
-            } else {
-                Default::default()
+    // The patch re-ships Park, whose four `fc17` batches are the base circuit's; the downloadable
+    // circuits' seas are `dc_seawater` and its siblings: (batches, of which shore, of which the
+    // program adds a planar reflection this engine does not draw).
+    let want = |path: &str| {
+        let dc = |dc, shore, planar| psp2::water::Census {
+            dc,
+            dc_drawn: dc,
+            dc_shore_drawn: shore,
+            dc_without_planar: planar,
+            ..Default::default()
+        };
+        let path = path.to_ascii_lowercase();
+        let reversed = path.contains("_reversed");
+        let on = |circuit: &str| path.contains(&format!("/{circuit}/"));
+        if on("park") {
+            psp2::water::Census {
+                submeshes: 4,
+                drawn: 4,
+                fc17_drawn: 4,
+                ..Default::default()
             }
-        }),
-        "{seas:?}"
-    );
+        } else if on("vineta_k") {
+            dc(6, 1, 0)
+        } else if on("moa_therma") {
+            dc(34, 0, if reversed { 28 } else { 19 })
+        } else if on("ubermall") {
+            dc(17, 0, 16)
+        } else if on("chenghou_project") {
+            dc(3, 0, 3)
+        } else {
+            Default::default()
+        }
+    };
+    let off: Vec<_> = seas
+        .iter()
+        .filter(|(path, sea)| *sea != want(path))
+        .collect();
+    assert!(off.is_empty(), "{off:#?}");
 }

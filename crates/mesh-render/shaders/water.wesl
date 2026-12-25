@@ -6,10 +6,11 @@ import package::texture_lod::{MATERIAL_PAD_MASK, material_sample};
 
 // The entry's family, `program[1]`: 1 the sea, 2 Amphiseum's pool, 3 `water_test_2`,
 // 4 `water_noref`, 5 `enhanced`, 6 to 8 2048's own seas, 9 and 10 Omega's reflective sea and
-// its blended edge (`mesh::rcs::psp2::water`); 0 where the entry is not a water entry.
+// its blended edge, 12 and 13 the sea and the shore of 2048's downloadable circuits
+// (`mesh::rcs::psp2::water`); 0 where the entry is not a water entry.
 fn water_kind(entry: u32, row_scale: vec4<f32>) -> f32 {
     // Kind 11 is Pure's open sea, which `pure_sea.wesl` draws without the lit path.
-    if entry != 0u && program_in(row_scale.z, 17u, 17u) && row_scale.w < 10.5 {
+    if entry != 0u && program_in(row_scale.z, 17u, 17u) && (row_scale.w < 10.5 || row_scale.w > 11.5) {
         return row_scale.w;
     }
     return 0.0;
@@ -50,8 +51,8 @@ fn water_specular_colour(entry: u32) -> vec3<f32> {
 // decodes RGB (`MAD R0.xyz, tap, 2, -1`). Three taps, unrolled; the sea's third weighs zero.
 fn water_normal(entry: u32, kind: f32, uv: vec2<f32>, n: vec3<f32>, tangent: vec4<f32>) -> vec3<f32> {
     // Vineta K and 2048's seas decode the map's RGB (`MAD R0.xyz, tap, 2, -1`); Omega's
-    // reflective sea decodes `.ag` and rebuilds `z` as HD's does (`reflectplane_mid` pixel
-    // `@0x1b4`..`@0x200`).
+    // reflective sea (`reflectplane_mid` pixel `@0x1b4`..`@0x200`) and 2048's `dc_seawater`
+    // (`@9`..`@32`) decode `.ag` and rebuild `z` as HD's does.
     let rgb = (kind > 2.5 && kind < 4.5) || (kind > 5.5 && kind < 8.5);
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < 3u; i = i + 1u) {

@@ -23,7 +23,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | HD Vineta K (`water_test_2`, `water_noref`) | vertex colour times light, three wave taps | three scales and rates per material | `paraboloidReflectionTex` (the sky) | 90 |
 | HD Amphiseum (`water`) | flat colour, two wave taps | as the sea, in the fragment program | `paraboloidReflectionTex` | 85 |
 | 2048 own circuits (`fc15`/`fc17_effects_vscroll_water`) | flat colour, **one** wave normal map (RGB, through the tangent frame), sun diffuse and Phong specular weighted by the map's alpha | `u + 0.05 t` (`fc15`); `v + Speed t` (`fc17`) | none | 85 (`fc15`), 85 (`fc17` colour, specular, scroll, alpha chain), 75 (which lanes feed it, below) |
-| 2048 HD circuits | HD's programs, recompiled | as HD | Moa Therma and Ubermall: planar | 80 |
+| 2048's downloadable circuits (`dc_seawater`, `reflectplane_dc_seawater`, `dc_seawater_cheap`, `ref_dc_seawater_noref-nospec`) | HD's sea compiled for the Vita with another highlight: flat colour, two `.ag` wave-normal taps, sun diffuse, Phong in the sun's specular colour ("2048's Vineta K") | `u + 0.05 t` and `s (0.05 t - u)`, `s` 1.15 or 1 | Moa Therma, Ubermall and Chenghou: planar, **not drawn**; Vineta K: none | 95 (taps, colour, highlight), 80 (planar term as read) |
 | Omega 2048 circuits (`reflectplane_mid`, `_edge`, `_pond`, `_dc_seawater_new`, `_dc_seawater_tow`) | `Watercolour` times light, two `.ag` taps of the wave normal map, Phong sun highlight, Fresnel-weighted **planar reflection** | `u + 0.05 Speed t` and `-u + 0.05 Speed t` (`Speed` 0.5 or 0.6) | `screenSpaceReflectionTex` at weight `Strength (Min + Scale (1 - N.V)^Power)`, fed by `wohdmeshreflect` meshes | 90 (taps, scroll), 85 (decode, light, highlight, weight), 80 (projection as read) |
 | Omega HD circuits | HD's materials | as HD | as HD; Amphiseum reads a cube instead | 75 |
 
@@ -888,8 +888,116 @@ declares no material sampler and `ColourConstant`, and one of whose vertex progr
 name). That is `fc15_effects_vscroll_water` and nothing else on the disc: Altima 5
 submeshes (two materials, lightmapped and vertex-lit), Mall 3, Tower 4, Square 4, 16 in
 all, pinned by `omega_transparency_ground_truth` (`the_2048_seas_are_the_fc15_batches`).
-The DLC and patch circuits' seas (`reflectplane_dc_seawater`, `dc_seawater`) declare two
-samplers and are not matched. A PS4 model is never matched: its programs are not GXP.
+The downloadable circuits' seas (`reflectplane_dc_seawater`, `dc_seawater`) declare two
+samplers and are another law ("2048's Vineta K"). A PS4 model is never matched: its programs are not GXP.
+
+### 2048's Vineta K
+
+Read and measured 2026-12-25. Four of 2048's downloadable circuits carry Studio Liverpool's
+`dc_seawater` family, HD's sea compiled for the Vita. It drew here as a flat dark blue sheet: both
+of its samplers are the **wave normal map** (`waves2.gxt` on Vineta K, bound to `DiffuseTexture` and
+`DiffuseTexture1`), and no reader took them for one.
+
+**The sea, `dc_seawater.rcsmaterial`, fragment #3 (`Directional`) and #14 (the lightmapped one)**
+(`python3 scripts/vita-usse.py disasm
+data/extracted/vita/PCSF00007/dlc1/PSP2/dlc1.psarc:Vineta_K/materials/dc_seawater.rcsmaterial 14`),
+confidence 95 (two permutations, one shape, and the frames below):
+
+| Step | #3 | #14 |
+| --- | --- | --- |
+| first tap at `(u + 0.05 t, v)`, `Uv1` | `@5`..`@7` | `@5`..`@7` |
+| second tap at `1.15 (0.05 t - u, v)` | `@11`..`@13` | `@11`..`@13` |
+| each tap `x = 2a - 1`, `y = 2g - 1`, `z = sqrt(1 - x^2 - y^2)` | `@9`, `@15` | `@9`, `@15`..`@32` |
+| `N = normalize((x1 + x2) T + (y1 + y2) B + (z1 + z2) N0)` | `@33`..`@39` | `@33`..`@39` |
+| `R = 2 (N.V) N - V` | `@40`..`@46` | `@40`..`@46` |
+| light: `ambient + sun sat(N.L)`; #14 is Altima's ("The Altima light") | `@50` | `@50`..`@54` |
+| `light * ColourConstant`, the uniform as it is | `@51` | `@55` |
+| `+ liveLighting0specular * SpecularColour * sat(R.L)^SpecularPower`, in #14 times the lightmap's alpha and the shadow | `@52` | `@56`..`@60` |
+
+Then the fog lerp. The output is opaque. Vineta K authors `ColourConstant` (0.0415, 0.2969, 0.5200),
+`SpecularColour` (0.3064, 0.5591, 0.6885) and `SpecularPower` 6.887, a lobe so wide that it lights
+most of the sea on the sun's side.
+
+**Against HD's `reflectplane_dc_seawater`.** The same: the two taps, their `.ag` decode, 0.05, 1.15,
+the tangent frame, `ColourConstant`. Different: no planar reflection on Vineta K, a Phong lobe
+(`R.L`) where HD has `N.H`, no `sat(8 N.L)` gate, and the highlight in the circuit's authored
+`Sun specular colour` where HD uses the sun's diffuse.
+
+**The shore, `reflectplane_dc_seawateredging.rcsmaterial`, #3 and #14**, confidence 88 (two
+permutations; its part of the frame is a few pixels): the picture (`DiffuseTexture`,
+`and_waterfoam_blend`) and the normal map (`NormalMapTexture`, `dc_waterdiffuse`, one tap, `.ag`) are
+both read at `(u, v + 0.2 t)`; the colour is the picture squared times the light, plus the sea's
+highlight with this material's own colour and power (0.693, 0.699, 0.514; 65); the alpha is
+`GradientTexture.a` (`dc_watergrad_blend`) at the coordinate that does not move (#3 `@42`, #14 `@50`).
+No constant colour and no reflection.
+
+**No player sees the shore from above the water, on the original either.** Its 50 triangles and
+two of the sea's five batches (2517 and 2518) face down, and their mesh objects are named
+`...wohdsecondaryfog__wohdmeshrefractShape`: they are the surface seen from the tunnel, drawn into the refraction target alone
+("Refraction target" below). Under the water outside the tunnel both games show the sky there.
+
+**The other circuits** (`oag_rcs::gxp::dc_sea`; `cargo run -p oag-rcs --example gxp_sea_census --
+<archives>` prints this off the files):
+
+| Circuit | Material | Submeshes / triangles | Law |
+| --- | --- | --- | --- |
+| Vineta K | `dc_seawater` | 5 / 716 | 0.05, 1.15, highlight |
+| | `reflectplane_dc_seawateredging` | 1 / 50 | the shore |
+| Moa Therma | `reflectplane_dc_seawater` | 19 / 438 (28 submeshes reversed) | 0.05, 1.15, highlight, planar |
+| | `dc_seawater_cheap` | 15 / 36 (6 submeshes reversed) | one still tap, no highlight |
+| Ubermall | `reflectplane_dc_seawater` | 16 / 655 | 0.05, second tap unscaled, highlight, planar |
+| | `ref_dc_seawater_noref-nospec` | 1 / 200 | 0.05, second tap unscaled, no highlight |
+| Chenghou Project | `reflectplane_dc_seawater` | 3 / 43 | as Ubermall's |
+
+The planar term is `Reflectivity * tex(screenSpaceReflectionTex, 0.5 + projected)^2`, the coordinate
+bent by `distortion` (Ubermall #3 `@42`..`@66`, confidence 80). The target behind it is not drawn on
+this title, so those seas are drawn without it and the loader report counts them; none of the
+three has been held against an original frame. Water-like programs that are not this law:
+Modesto Heights' `fc06_lambert_simple` on `dc_waternormalmap`, Bridge's
+`fc01_effects_vscroll_emissive`, and the plain pictures of Arena, Cathedral, Subway, Mall and
+Tower (the census above). Ubermall's `vanim_diffusealpha_emissive` has no reader and is unread.
+
+**Drawn** as kinds 12 and 13 of the water entry (`mesh::rcs::psp2::water`, `VITA_DC_SEA_KIND`,
+`VITA_SHORE_KIND`), the taps, highlight and planar flag off each file's own programs, the shore's
+gradient as the fourth binding. Under `off` they stay as they were. Pinned by
+`vita_fc17_edge_lit_path` (the summed normals at the program's coordinates over five times, the
+shore's scroll and its still alpha), by `omega_transparency_ground_truth`'s downloadable walk (the
+batches) and by `psp2_sampler_use_ground_truth` (the literals, off the disc).
+
+**Against the original** (Vita3K, two boots, 960x544, exposure held at 1.15, craft placed at the
+pose, mean RGB over the settled frames of a pose). The emulator ran at twice the Vita's resolution,
+so its normal map is one mip level sharper than a Vita's; ours is drawn at 1920x1088 and halved to
+match it, and the last column is ours at 960x544:
+
+| Pose, box `x0,y0,x1,y1` | Original | Before | Now | Worst channel | At 960x544 |
+| --- | --- | --- | --- | ---: | ---: |
+| `-659,37,-238` racing line, sea left of the ship `5,192,90,235` | 43.8 / 75.7 / 83.7 | 23.4 / 37.0 / 49.4 | 43.5 / 75.8 / 83.7 | 0.3 | 0.8 |
+| `-659,60,-100` to the bay, open sea `170,117,255,190` | 49.3 / 82.3 / 88.8 | 21.1 / 35.1 / 47.4 | 49.3 / 82.7 / 89.0 | 0.3 | 0.7 |
+| the same, towards the sun `745,149,894,202` | 92.8 / 132.3 / 128.0 | 15.3 / 29.9 / 41.5 | 95.5 / 136.4 / 131.1 | 4.1 | 6.3 |
+| the same, near `276,351,350,468` | 34.4 / 71.0 / 79.1 | 6.0 / 25.9 / 38.5 | 34.6 / 71.3 / 79.4 | 0.4 | 0.4 |
+| the same, the ship's shadow `319,250,500,282` | 14.0 / 32.0 / 40.6 | 5.7 / 12.0 / 19.6 | 13.5 / 31.8 / 40.5 | 0.4 | 0.5 |
+| `-659,60,-100` out to sea `21,148,266,265` | 30.6 / 65.0 / 73.4 | 13.7 / 29.6 / 41.5 | 30.5 / 65.2 / 73.6 | 0.3 | 0.4 |
+| the same, near, in the sun `745,409,870,467` | 65.1 / 105.2 / 106.6 | 5.8 / 25.5 / 37.3 | 64.6 / 104.8 / 106.3 | 0.4 | 0.9 |
+| `-697,40,-140`, towards the sun `681,167,851,220` | 121.2 / 167.4 / 157.0 | 14.7 / 30.0 / 41.9 | 124.0 / 171.4 / 160.2 | 4.0 | 7.2 |
+| the same, near `176,327,276,390` | 29.0 / 65.7 / 74.8 | 6.1 / 25.7 / 38.4 | 29.7 / 67.0 / 76.0 | 1.3 | 0.8 |
+| the shore side, from above `650,55,935,280` | 35.3 / 71.3 / 77.8 | 5.3 / 24.0 / 35.1 | 35.8 / 71.9 / 78.0 | 0.5 | 0.3 |
+| the same, second pose `405,120,900,290` | 26.1 / 63.3 / 71.7 | 4.7 / 24.5 / 36.0 | 24.3 / 62.0 / 70.3 | 1.8 | 2.2 |
+| the sun's glitter `570,35,880,275` | 58.4 / 96.4 / 98.1 | 4.9 / 23.8 / 35.1 | 59.1 / 97.3 / 99.1 | 1.0 | 0.6 |
+| the tunnel's window, the surface through the glass `700,170,760,260` | 8.8 / 22.3 / 31.5 | 8.0 / 17.4 / 22.7 | 8.3 / 20.7 / 29.2 | 2.3 | 2.7 |
+
+The far water towards the sun is the one place where the resolution shows. A 14 x 20 pixel sliver of
+the bay behind the ship on the racing line (`-575,51,-245`) reads 6.2 over in its single settled
+frame, 1.9 at 960x544. Fog is not the cause: the Vita computes it per vertex and this engine
+per pixel, and over those triangles the two differ by less than one percent.
+
+**Frame time** (1920x1080, Radeon RX 7800 XT, median of 350 frames, three interleaved runs each): the
+pose out to sea 0.131 to 0.206 ms of GPU time, the shore side from above 0.115 to 0.140 ms.
+
+**Its movement.** The high-passed picture of our sea at a run of clocks, correlated with single frames
+of the original: at the pose to the bay the first and the fourth frame, 3.8 s apart, both peak at a
+clock offset of -10.7 s (0.75 and 0.73), and at another pose 43 s later both peak at -10.8 s (0.64
+and 0.60). The offset is that boot's shader clock against its scenery clock. The rate is therefore
+the original's to about 0.3 percent.
 
 ### Omega (PS4)
 
@@ -1068,6 +1176,7 @@ the place to start.
 | HD `water` (Amphiseum) | under `original`: the two taps, `light * ColourConstant + Reflectivity * probeTint(sky)`; under `off`, generic | nothing known |
 | 2048 `fc15_effects_vscroll_water` | under `original`: the constant colour, unsquared, times light through one RGB normal map scrolled `u + 0.05 t` and the tangent frame, plus the map-alpha-weighted Phong highlight (`mesh::rcs::psp2::water`, kind `VITA_SEA_KIND`, HD's `sea_block` layout with the second tap at weight zero); under `off`, the flat colour | Altima's lake is within 5 levels of the original in every box, its sparkles sharper ("Against the original"); no other circuit's sea is compared |
 | 2048 `fc17_*` (Altima's edge sheets, Park) | under `original`: the authored `Watercolour`, unsquared, times light through the normal map scrolled `v + Speed t`, plus `SpecularColour` Phong; the edge blended by `vc.y * Opacity + (1 - vc.y) a vc.x` (`mesh::rcs::psp2::water`, kinds 7 and 8); under `off`, the normal map drawn as a picture (`VITA_FAULTS`) | Altima's edge is within 2.5 levels of the original on three of four boxes, Park's sea is not compared |
+| 2048's downloadable seas (Vineta K, Moa Therma, Ubermall, Chenghou) | under `original`: `ColourConstant`, unsquared, times light through the two `.ag` taps, plus the `SpecularColour` Phong highlight; Vineta K's shore as a scrolled picture under its gradient's alpha (`mesh::rcs::psp2::water`, kinds 12 and 13); under `off`, the flat colour | the planar reflection of the three `reflectplane` seas; only Vineta K's is compared ("2048's Vineta K") |
 | Omega reflective seas (`reflectplane_mid`, `_edge`, `_pond`, `_dc_seawater_new`, `_tow`) | under `original`: `Watercolour` times light through the two `.ag` taps scrolled `+-u + 0.05 Speed t`, the `SpecularColour` Phong highlight in the sun's specular colour, the sky at the mapped normal times the program's Fresnel weight, the edge blended by `VertexColour1.y * Opacity` (`mesh::rcs::psp2::water`, kinds 9 and 10); under `off`, what was drawn before (a flat sheet in the colour slot's map) | the planar reflection (the sky stands in), the Fresnel's own normal `Nf` |
 | Omega Zone models' `fc17` edge | under `original`: the Zone permutation's alpha chain over the scrolled map's alpha (kind 8, no mapped normal, no highlight); built and pinned, not seen on a frame (the Zone race does not load `trackZone.rcsmodel`) | the lit program's `Reflectivity * cubeReflectionTex` |
 | Omega `reflectplane_dc_seawater` (Park, HD circuits), `water`, `reflectplane_rt_seawateredging` | the constant colour times light, flat (`psp2::lighting_only`) on the families whose instance is 2048's | HD's law through `psp2` (checked, applies, not wired) |
@@ -1775,14 +1884,15 @@ exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolutio
 
 | Finding | 2048 | Omega | HD |
 | --- | --- | --- | --- |
-| Sea law (two taps, planar reflection) | checked, applies on its HD circuits (`reflectplane_dc_seawater` declares `screenSpaceReflectionTex` and `time`), not wired: its draw goes through `psp2`, which classifies by the GXP program's interface and has no tap reader; the `0.05` and `1.15` literals are not checked in the GXP | checked, applies (HD's interface exactly), not wired: same `psp2` path, the literals unread in the GCN program | taps drawn without the planar term (`mesh::rcs::water`) |
+| Sea law (two taps, planar reflection) | **ported** ("2048's Vineta K"): the taps and colour are HD's, the highlight is not, the planar term is not drawn | checked, applies (HD's interface exactly), not wired: same `psp2` path, the literals unread in the GCN program | taps drawn without the planar term (`mesh::rcs::water`) |
 | Reflect set (bit 3 / `wohdmeshreflect`) | checked, applies (name tag, 353 and 52), not wired | checked, applies (268 and 73), not wired | measured here |
+| 2048's Vineta K sea and shore (`dc_seawater`, `reflectplane_dc_seawateredging`) | measured and drawn here | **checked, differs**: its circuit draws HD's `water_test_2_castnoshipshadows`, `temp_water_castnoshipshadows` and `water_edge_temp`; the `reflectplane_DC_SeaWater` and `_SeaWaterEdging` files ship beside them and no submesh binds one | another highlight and a planar reflection (`reflectplane_dc_seawater`) |
 | 2048 own water (`fc15`/`fc17`) | `fc15` and `fc17` measured and drawn here; the colour uniform multiplies the light unsquared (Altima's edge and basin against a Vita3K frame) | the unsquared constant: **checked, applies, not wired** (Omega's programs multiply `Watercolour` raw too and kinds 9 and 10 still decode it; no Omega sea frame). The materials: **checked, differs**: Omega's 2048 mode replaces both with `reflectplane_*` on the same meshes, read and drawn ("Omega (PS4)"); Omega's Zone models keep `fc17`'s edge and no `fc15` ships there: **ported** as its Zone permutation's reading (the GCN programs read, 5 batches pinned, not seen on a frame) | not applicable |
 | 2048's waterfall (`fc06_effects_vscroll_emissive_alpha`: `+ D.a * Constant1`) | measured and drawn here | **checked, differs**: Altima's falls are `waterfall_new` and `waterfall_new_start`, whose pixel programs declare two pictures, a normal map, a sun lobe and no `Constant1` (`gcn_dump --summary`, base and patch) | not applicable (`mr_waterfall` and `cf_waterfall` are other programs) |
 | 2048's water light (`Sun specular colour`, `s.w` of the baked light) | measured and drawn here | the specular colour: **ported** already (kinds 9 and 10); the `s.w` terms: **checked, differs** (Altima's Omega file authors no `ShadowLight diffuse nova scale`, but a `ShadowLight specular power scale` of `12 4`; that factor on the seas is not drawn and has no frame) | not applicable |
 | Omega reflective sea (`reflectplane_mid` and siblings) | **checked, applies, not wired** as the `omega` choice: the meshes carry what the law reads, but no lender's archive is opened in a race load and 2048 has no sky map ("Omega (PS4)", "The 2048 side") | measured and drawn here | not applicable (HD's sea is the older law: `1.15` on the second tap, a constant `Reflectivity`, a `sat(8 N.L)` gate) |
 | Amphiseum `water` | not checked (the Vita's Amphiseum shows no water material by name) | checked, differs (cube probe) | drawn (`mesh::rcs::water`) |
-| Vineta K scroll table | checked, differs (`dc_seawater`) | checked, applies (`water_test_2_castnoshipshadows`), `water_noref` replaced by `temp_water`, not wired | drawn (`mesh::rcs::water`) |
+| Vineta K scroll table | checked, differs (`dc_seawater`, measured and drawn here) | checked, applies (`water_test_2_castnoshipshadows`), `water_noref` replaced by `temp_water`, not wired | drawn (`mesh::rcs::water`) |
 | `enhanced` (own generated map and planar reflection, Pulse and Pure only) | checked, differs: nothing is offered (`Title::water.enhanced` empty); its seas are drawn through `psp2`, no `.vex` batches | checked, differs: same, and Omega's own law is the planned one | not applicable (HD's `original` is the law `enhanced` follows) |
 | Target resolution row (`graphics.reflection_resolution`) | **ported**: its refraction target, 480x272 original, 240x136 half and 120x68 quarter (Vineta K, disc-backed) | **ported**: 960x540, 480x270 and 240x135 (Vineta K, disc-backed) | measured and drawn here (glass 640x360, sea 960x540) |
 | Pulse caustic pass | not applicable | not applicable | HD ships `data/tex/caustics/` and `wo_underwater_godrays.pob`; consumer not looked for |
@@ -1797,6 +1907,7 @@ exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolutio
    target's frame cost at 800p and 4K (1080p on a desktop: "The reflection target's resolution").
 2. Vostok Reef on PCSX2 or PPSSPP (with the download pack): a frame of the
    caustic pass to compare against ours (batch state `0x202`'s blend is read: additive by alpha).
+3. The planar reflection of 2048's Moa Therma, Ubermall and Chenghou seas, and an original frame of each.
 4. Omega: what `reflectProject` holds (the program hands it `eye - P`), `distortion`, and the
    reflection camera (a live value, or `TrackPass_FilterSubmesh` kind 1 in Ghidra); a frame of
    Omega's own sea to set the stand-in against; HD's law through `psp2` for

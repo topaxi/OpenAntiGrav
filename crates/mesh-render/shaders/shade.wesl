@@ -410,8 +410,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // lit path, `Watercolour` for the colour and `SpecularColour` for a Phong highlight, with
     // two `.ag` taps and the reflection added below; kind 10, the blended edge, takes its
     // alpha from `VertexColour1.y * Opacity`.
-    let omega_sea = water_raw > 8.5;
-    let omega_edge = water_raw > 9.5;
+    let omega_sea = water_raw > 8.5 && water_raw < 10.5;
+    let omega_edge = water_raw > 9.5 && water_raw < 10.5;
+    // **2048's downloadable seas** (kinds 12 and 13, `mesh::rcs::psp2::water`): kind 7's light,
+    // colour and highlight with HD's two `.ag` taps; kind 13, the shore, draws a picture scrolled
+    // with its normal map and takes its alpha from the fourth binding, the gradient.
+    let vita_shore = water_raw > 12.5;
     let water = select(water_raw, 0.0, vita_water);
     let n = normalize(in.normal);
     // **Omega's panel-map road** (`Emissive::program` mode 15, `mesh::rcs::psp2::panel_map`): the
@@ -1349,7 +1353,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if bubble_alpha >= 0.0 {
         coverage = vec4<f32>(bubble_alpha);
     }
-    if vita_water {
+    // The shore's picture moves with its normal map (`reflectplane_dc_seawateredging` fragment
+    // `@1`, `@34`); the gradient whose alpha it writes (`@50`) stays.
+    if vita_shore {
+        let foam = material_sample(MATERIAL_ALBEDO, water_tap_uv(water_entry, water_raw, 0u, in.texcoord));
+        picture = vec4<f32>(foam.rgb, material_sample(MATERIAL_WAVE_MAP, in.texcoord).a);
+        coverage = vec4<f32>(picture.a);
+    } else if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
         // and `fc17` `@23`, lightmapped `@24`: `mul light.xyz, ColourConstant` or `Watercolour`),
         // where a picture is squared first: `encode` hands the entry's constant to the `decode`
@@ -2404,7 +2414,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let shaded = vec4<f32>(
         shaded_rgb,
         select(
-            select(texel.a * in.colour.a, edge_alpha, vita_edge),
+            select(texel.a * select(in.colour.a, 1.0, vita_shore), edge_alpha, vita_edge),
             in.lightmap_texcoord.w * row_tint.w,
             omega_edge,
         ),

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-24
+updated: 2026-12-25
 summary: "Water: Omega/2048 planar reflection, borrowed laws on Pulse and Pure (lane 8), Omega Zone model and several frame checks open"
 categories: [rendering, frontend]
 size: XL (60)
@@ -158,6 +158,11 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
   skin the REFLECTION RESOLUTION label runs into the row's arrows, as SCREEN FILTER STRENGTH's does
   there: a label-fit question for the skin.
 
+- **2048's Moa Therma, Ubermall and Chenghou seas miss their planar reflection** (`Reflectivity *
+  tex(screenSpaceReflectionTex)^2`, water.md, "2048's Vineta K"): taps, colour and highlight are drawn, the target is
+  not, and none of the three has an original frame (Moa Therma's pools show from the racing line at tick 1000).
+  `vanim_diffusealpha_emissive` (Ubermall) has no reader.
+
 ## Next Steps
 
 Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane numbers.
@@ -166,7 +171,8 @@ Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane
   - Under `off` the non-lightmapped seas add `DiffuseTexture1` (a normal map) as a glow; kept, since `off` must stay
     today's look.
   - `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`): the generic specular stands in.
-  - 2048 and Omega seas draw through `psp2`, which has no HD tap reader, and the literals are unread in GXP and GCN.
+  - 2048's downloadable seas read their two taps now (`oag_rcs::gxp::dc_sea`, water.md, "2048's Vineta K"); Omega's
+    copies of HD's law still have no reader in `psp2`, and their literals are unread in GCN.
 - **Lane 2 leftovers (setting).** The front-end capture route (`capture.rs`) reads no water setting. A choice is
   hidden until its law is drawn (`mesh::rcs::water::is_drawn`): lane 8 flips `Hd`, `Vita2048` and `Omega` when their
   first borrower draws, and the menu test `with_every_lender_present_only_drawn_laws_are_offered` grows its list.

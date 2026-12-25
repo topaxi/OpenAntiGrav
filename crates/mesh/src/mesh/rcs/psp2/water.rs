@@ -40,21 +40,28 @@
 //! weighing nothing in the normal, no highlight); its lit permutation, which adds
 //! `Reflectivity * cubeReflectionTex`, is read and not drawn.
 //!
+//! **The downloadable circuits' seas** (`dc_seawater` on Vineta K, `reflectplane_dc_seawater`,
+//! `dc_seawater_cheap` and `ref_dc_seawater_noref-nospec` elsewhere; `docs/rendering/water.md`,
+//! "2048's Vineta K") are HD's `dc_seawater` compiled for the Vita: `DiffuseTexture` is the wave
+//! normal map. [`oag_rcs::gxp::dc_sea`] reads the taps, the highlight and the planar reflection
+//! off the programs; the reflection is not drawn, its target being unmeasured on this title, and
+//! is counted. The shore binds its normal map third and its gradient fourth.
+//!
 //! Classified by the programs' declared interface, not by name: a Vita material by its GXP
 //! programs, a PS4 material by its GCN programs. Under `off` nothing is laid, so the draw is
 //! the flat colour it was.
 
 use std::sync::Arc;
 
-use oag_rcs::gxp::sampler_use;
+use oag_rcs::gxp::{DcSea, dc_sea, sampler_use};
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2;
 
 use super::{Report, glow, normal_map, twin_blend};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::{
-    Fresnel, OMEGA_EDGE_KIND, OMEGA_SEA_KIND, Tap, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_WATER_KIND,
-    lay, reflective_block, sea_block,
+    Fresnel, OMEGA_EDGE_KIND, OMEGA_SEA_KIND, Tap, VITA_DC_SEA_KIND, VITA_EDGE_KIND, VITA_SEA_KIND,
+    VITA_SHORE_KIND, VITA_WATER_KIND, lay, reflective_block, sea_block,
 };
 use crate::mesh::{ModelTexture, slots};
 
@@ -88,6 +95,8 @@ enum Law {
     /// Omega's copy of [`Law::Edge`] on its Zone models, drawn as its Zone permutation reads
     /// it: the scrolled map's alpha in the chain, no mapped normal and no highlight.
     ZoneEdge,
+    /// A downloadable circuit's sea or shore, as its programs read.
+    Dc(DcSea),
 }
 
 impl Law {
@@ -98,6 +107,8 @@ impl Law {
             Self::Edge | Self::ZoneEdge => VITA_EDGE_KIND,
             Self::Reflective(sea) if sea.opacity => OMEGA_EDGE_KIND,
             Self::Reflective(_) => OMEGA_SEA_KIND,
+            Self::Dc(DcSea::Open { .. }) => VITA_DC_SEA_KIND,
+            Self::Dc(DcSea::Shore { .. }) => VITA_SHORE_KIND,
         }
     }
 
@@ -107,7 +118,16 @@ impl Law {
         match self {
             Self::Edge | Self::ZoneEdge => true,
             Self::Reflective(sea) => sea.opacity,
-            Self::Pond | Self::Water => false,
+            Self::Pond | Self::Water | Self::Dc(_) => false,
+        }
+    }
+
+    /// The sampler that is this law's normal map.
+    fn normal_map(&self) -> &'static str {
+        match self {
+            Self::Dc(DcSea::Open { .. }) => "DiffuseTexture",
+            Self::Dc(DcSea::Shore { .. }) => "NormalMapTexture",
+            _ => "NormalMap",
         }
     }
 
@@ -157,6 +177,13 @@ pub struct Census {
     /// ones drawn with the alpha chain; counted in none of the above.
     pub zone_edge: usize,
     pub zone_edge_drawn: usize,
+    /// Submeshes of a downloadable circuit's sea or shore ([`DcSea`]), counted in none of the
+    /// above; of those the ones drawn, the ones of them that are shore, and the ones drawn
+    /// without the planar reflection their program adds.
+    pub dc: usize,
+    pub dc_drawn: usize,
+    pub dc_shore_drawn: usize,
+    pub dc_without_planar: usize,
 }
 
 impl Census {
@@ -181,6 +208,12 @@ impl Census {
                 self.zone_edge_drawn, self.zone_edge
             );
         }
+        if self.dc != 0 {
+            line += &format!(
+                "; 2048's downloadable sea: {} of {} submesh(es) draw their scrolled normal maps ({} shore, {} without the planar reflection)",
+                self.dc_drawn, self.dc, self.dc_shore_drawn, self.dc_without_planar
+            );
+        }
         line
     }
 }
@@ -190,6 +223,7 @@ impl Census {
 pub(super) struct Plan {
     entry: Vec<u32>,
     edge: Vec<bool>,
+    gradient: Vec<Option<Arc<ModelTexture>>>,
 }
 
 impl Plan {
@@ -198,6 +232,16 @@ impl Plan {
         index
             .and_then(|i| self.entry.get(i))
             .map_or(0, |&e| e << slots::MATERIAL_SHIFT)
+    }
+
+    /// Whether any material binds a gradient fourth.
+    pub(super) fn any_gradient(&self) -> bool {
+        self.gradient.iter().any(Option::is_some)
+    }
+
+    /// The shore's `GradientTexture`, bound fourth.
+    pub(super) fn gradient(&self, index: Option<usize>) -> Option<&Arc<ModelTexture>> {
+        self.gradient.get(index?)?.as_ref()
     }
 
     /// Whether material `index` is the blended edge, whose vertices carry
@@ -223,8 +267,8 @@ pub(super) fn plan(
     let mut plan = Plan {
         entry: vec![0; decoded.materials.len()],
         edge: vec![false; decoded.materials.len()],
+        gradient: vec![None; decoded.materials.len()],
     };
-    let normal_map = name_hash("NormalMap");
     // One reading per material file: instances share them, and a PS4 file is some ninety
     // programs, so only a file that names the reflection's weight is decoded at all.
     let mut read: std::collections::HashMap<&str, Option<Law>> = std::collections::HashMap::new();
@@ -236,7 +280,9 @@ pub(super) fn plan(
                 .or_insert_with(|| {
                     let blob = textures(&m.name)?;
                     if !ps4 {
-                        return sampler_use::sampler_use(&blob).and_then(|uses| Law::of(&uses));
+                        return sampler_use::sampler_use(&blob)
+                            .and_then(|uses| Law::of(&uses))
+                            .or_else(|| dc_sea(&blob).map(Law::Dc));
                     }
                     let names = |marker: &[u8]| blob.windows(marker.len()).any(|w| w == marker);
                     if names(b"ReflectivityStrength") {
@@ -266,26 +312,30 @@ pub(super) fn plan(
             if !drawn {
                 return false;
             }
-            let picture = material
-                .samplers
-                .iter()
-                .find(|(hash, _)| *hash == normal_map)
-                .map(|(_, path)| path.as_str());
             let free = glow.role(Some(index)) == 0 && twin.of(Some(index)).is_none();
-            let map = picture.filter(|_| free).and_then(|path| {
+            let mut bound = |sampler: &str| {
+                let hash = name_hash(sampler);
+                let (_, path) = material.samplers.iter().find(|(h, _)| *h == hash)?;
                 pictures
-                    .entry(path)
+                    .entry(path.as_str())
                     .or_insert_with(|| super::picture_memo::picture(path, textures, report))
                     .clone()
-            });
+            };
+            let map = free.then(|| bound(law.normal_map())).flatten();
+            let shore = matches!(law, Law::Dc(DcSea::Shore { .. }));
+            let gradient = shore.then(|| bound("GradientTexture")).flatten();
             let (Some(block), Some(map)) = (block(law, material), map) else {
                 return false;
             };
+            if shore && gradient.is_none() {
+                return false;
+            }
             let Some(at) = lay(&mut glow.emissive, &block) else {
                 return false;
             };
             plan.entry[index] = u32::try_from(at + 1).unwrap_or(0);
             plan.edge[index] = law.blended_edge();
+            plan.gradient[index] = gradient;
             normals.bind(index, map);
             true
         });
@@ -308,6 +358,15 @@ pub(super) fn plan(
             Law::ZoneEdge => {
                 report.sea.zone_edge += 1;
                 report.sea.zone_edge_drawn += usize::from(laid);
+                continue;
+            }
+            Law::Dc(sea) => {
+                report.sea.dc += 1;
+                report.sea.dc_drawn += usize::from(laid);
+                report.sea.dc_shore_drawn +=
+                    usize::from(laid && matches!(sea, DcSea::Shore { .. }));
+                report.sea.dc_without_planar +=
+                    usize::from(laid && matches!(sea, DcSea::Open { planar: true, .. }));
                 continue;
             }
             Law::Pond | Law::Water | Law::Edge => {}
@@ -335,8 +394,31 @@ fn block(
         };
         Some([r, g, b])
     };
+    if let Law::Dc(sea) = law {
+        let (colour, taps, highlight) = match *sea {
+            DcSea::Open {
+                taps, highlight, ..
+            } => (rgb(COLOUR_CONSTANT)?, Tap::vita_dc_sea(taps), highlight),
+            // The picture is the draw's own, read at the first tap's coordinate.
+            DcSea::Shore { rate } => ([1.0; 3], Tap::vita_water(rate), true),
+        };
+        let (power, specular) = if highlight {
+            (scalar(SPECULAR_POWER)?, rgb(SPECULAR_COLOUR)?)
+        } else {
+            (1.0, [0.0; 3])
+        };
+        return Some(sea_block(
+            law.kind(),
+            colour,
+            0.0,
+            power,
+            specular,
+            [&taps[0], &taps[1]],
+        ));
+    }
     let power = scalar(SPECULAR_POWER)?;
     match law {
+        Law::Dc(_) => None,
         Law::Pond => {
             let taps = Tap::vita_sea();
             Some(sea_block(
