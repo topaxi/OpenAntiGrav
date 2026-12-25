@@ -203,7 +203,8 @@ fn a_skin_picked_in_ship_select_flies_on_ps2() {
     drive_a_picked_skin("data/images/pulse-ps2-eu.chd", "player-skin-ps2");
 }
 
-/// Pure's Ship Select draws a player's look on the team's hull, and Left takes it off again.
+/// Pure's Ship Select draws a player's look on the team's hull, redraws it when the picture is
+/// saved, and Left takes it off again.
 fn drive_a_pure_skin(image: &str, tag: &str) {
     let Some(image) = oag_testdata::image(image) else {
         return;
@@ -212,18 +213,32 @@ fn drive_a_pure_skin(image: &str, tag: &str) {
     let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
     std::fs::create_dir_all(&folder).expect("the skin folder");
     save(&folder.join("Loud.png"), [255, 20, 200]);
+    let shot = scratch.join("painted.png");
     let script = format!(
         "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
          select launch_race; press cross; until screen.id=track-select within 600; press cross; \
          until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
          ticks 120; screenshot {disc}; press right; ticks 30; \
          until screen.preview=Feisar within 100000; ticks 120; screenshot {painted}; \
+         until screen.repaints>=1 within 100000; ticks 30; \
+         until screen.preview=Feisar within 100000; ticks 120; screenshot {saved}; \
          press left; ticks 30; until screen.preview=Feisar within 100000; ticks 120; \
          screenshot {back}",
         disc = scratch.join("disc.png").display(),
-        painted = scratch.join("painted.png").display(),
+        painted = shot.display(),
+        saved = scratch.join("saved.png").display(),
         back = scratch.join("back.png").display(),
     );
+    let painter = std::thread::spawn(move || {
+        let waited = std::time::Instant::now();
+        while waited.elapsed() < std::time::Duration::from_secs(240) {
+            if shot.is_file() {
+                save(&folder.join("Loud.png"), [20, 40, 220]);
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
     let run = super::drive_in(
         scratch,
         "state.jsonl",
@@ -235,7 +250,19 @@ fn drive_a_pure_skin(image: &str, tag: &str) {
         &["--no-audio", "--no-effects", "--no-intro"],
         false,
     );
+    painter.join().expect("the painter");
     assert!(run.output.status.success(), "{}", run.why_not_success());
+    // The craft may be caught mid-crossfade, so the blue counted is a blended one.
+    let blue = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[2] > 190 && p[0] < 180 && p[1] < 180
+        })
+    };
+    let (painted_blue, saved_blue) = (blue("painted.png"), blue("saved.png"));
+    assert!(
+        saved_blue > painted_blue + 3000,
+        "blue pixels before and after the save: {painted_blue}, {saved_blue}"
+    );
     let magenta = |name: &str| {
         pixels_of(&run.profile, name, |p| {
             p[0] > 180 && p[2] > 120 && p[1] < 80
