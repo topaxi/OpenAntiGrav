@@ -566,7 +566,7 @@ impl RaceSim {
             return;
         }
         self.wall_racing_ticks[slot] += 1;
-        // The floor too: a craft standing on its tail touches nothing else.
+        // The floor too: a craft lying on it is as held as one at a wall.
         if wall.contacts > 0 {
             self.pinned[slot].touched(self.world.ships[slot].physics.body.position);
         }

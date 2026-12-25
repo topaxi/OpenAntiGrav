@@ -7,10 +7,10 @@
 //! wrecked there. This one asks how far the craft has got instead
 //! (`docs/gameplay/ai.md`, "A craft pinned in one place").
 //!
-//! It counts only while the hull is touching the track's walls or floor, which a hovering
-//! craft does not. So a craft that other craft are holding up on the open road is left to
-//! them, and so is one that a weapon is stunning or slowing, that is waiting on the grid, or
-//! that has finished.
+//! It counts only while the hull is touching the track's walls or floor, or the hover probes
+//! find no road: neither is so of a craft that hovers. So a craft that other craft are
+//! holding up on the open road is left to them, and so is one that a weapon is stunning or
+//! slowing, that is waiting on the grid, or that has finished.
 
 use oag_core::math::Vec3;
 
@@ -32,7 +32,7 @@ pub struct Pinned {
 }
 
 impl Pinned {
-    /// The scenery touched the craft at `position` this tick.
+    /// The scenery is holding the craft at `position` this tick.
     pub(crate) fn touched(&mut self, position: Vec3) {
         if self.hold == 0 {
             *self = Self {
@@ -75,6 +75,10 @@ impl RaceSim {
         let pinned = &mut self.pinned[slot];
         if held || ship.standing.finished() {
             *pinned = Pinned::default();
+        } else if physics.time_airborne > 0.0 {
+            // Nothing under the hover probes: a craft that gets nowhere like this is not
+            // flying, it is standing on its nose or its tail.
+            pinned.touched(physics.body.position);
         }
         pinned.stay(
             physics.body.position,

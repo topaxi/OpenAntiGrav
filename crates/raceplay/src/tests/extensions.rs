@@ -89,8 +89,9 @@ fn fold(hashes: &[u64]) -> u64 {
 /// ring"), and with a repeat reset staggered within the tick (`docs/gameplay/ai.md`, "A put-back
 /// does not replay a miss"): the fixture's craft are reset twice from one crumb. That is also why
 /// the count of falls at one place moved it (`crate::repeat_falls`): the race is the same one,
-/// tick for tick, and the count is hashed.
-const VANILLA_FOLD: u64 = 0x9632_f392_faf2_83e9;
+/// tick for tick, and the count is hashed. So is how long the scenery has been holding a craft
+/// (`crate::pinned`), which moved it the same way: nothing is under the fixture's flying craft.
+const VANILLA_FOLD: u64 = 0x919d_644f_d58b_6025;
 
 #[test]
 fn a_vanilla_race_hashes_the_same_with_the_feature_on_or_off_and_builds_no_engine() {
