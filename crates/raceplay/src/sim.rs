@@ -175,6 +175,9 @@ pub struct RaceSim {
     /// by [`RaceSim::set_ai_pilot`] (`--autopilot-pilot`) or the Autopilot
     /// pickup - otherwise inert.
     pub(super) ai_pilots: Arc<[oag_ai::Pilot; oag_gameplay::MAX_SHIPS]>,
+    /// The trigger each opponent's weapon decisions use instead of its pilot's, where it has
+    /// one ([`crate::eliminator_trigger`]). Fixed for the race.
+    pub(super) trigger_floor: [Option<oag_ai::Span>; oag_gameplay::MAX_SHIPS],
     /// [`RaceSim::autopilot_controls`]'s own tuning, for `--autopilot-skill`.
     ///
     /// `None` outside that flag - every ordinary race, and every existing

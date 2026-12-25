@@ -242,9 +242,9 @@ impl Difficulty {
     #[must_use]
     pub fn aim_skill(self, weapon: Unguided) -> AimSkill {
         match (self, weapon) {
-            // A novice never fires (`aggression` is zero), so this only states what
-            // the aim would be: none. With no patience its trigger never waits, so
-            // `miss_widen` is never read.
+            // A novice fires only in an Eliminator (`aggression` is zero), and does not
+            // aim there. With no patience its trigger never waits, so `miss_widen` is
+            // never read.
             (Self::Novice, _) => AimSkill {
                 lead: 0.0,
                 pull: 0.0,
