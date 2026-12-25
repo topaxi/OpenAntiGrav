@@ -1456,7 +1456,8 @@ from the pen covered the gap above one row and the ink of the next, and
 pointing at DEUTSCH lit ESPAÑOL - reproduced on 2026-09-14 with `xdotool`
 at window pixel (200, 290) of a 1600x900 window, the drawn cursor's tip
 inside DEUTSCH. `oag_ui::pointer::RowInk::measure` reads the first and
-last inked row of `A`..=`Z` off the atlas the renderer actually draws
+last inked row of `A`..=`Z`, in layout units (texels times the atlas's
+`texel_scale`: without it Omega's band sat half a row low), off the atlas the renderer actually draws
 `Draw::Text` with, and the language picker (`Frontend::set_row_ink`, from
 `Stage::frontend`) and the selection screens (`menu::Skin::set_row_ink`, from
 `Session::open_menus`) centre each row's band on that. The menu pages do

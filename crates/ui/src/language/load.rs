@@ -127,20 +127,34 @@ pub fn is_lossy_name(name: &str) -> bool {
     name.contains('?') || name.contains('\u{fffd}')
 }
 
-/// Replaces a lossy native name with the one the same plugin's own string table
-/// authors: `OPT_<ID>`, which the Russian `entries.xml` spells `Русский`.
+/// Whether the definition wrote `name` as `own` with its accented letters
+/// dropped: Wipeout Omega's Portuguese plugin spells itself `Portugus`.
+fn lost_its_accents(name: &str, own: &str) -> bool {
+    own != name && own.chars().filter(char::is_ascii).eq(name.chars())
+}
+
+/// Replaces a native name the plugin's definition lost with the one the same
+/// plugin's own string table authors: `OPT_<ID>`, which the Russian
+/// `entries.xml` spells `Русский` and the Portuguese one `Português`.
 ///
-/// Only a name [`is_lossy_name`] says is lost is touched. When the table has no
-/// such entry the name stays as the disc wrote it, and [`pickable`] then leaves
-/// the language out of a picker rather than draw question marks.
+/// Lost is a name [`is_lossy_name`] says is, or one the table's spells with more
+/// accented letters ([`lost_its_accents`]). A definition that states no name of
+/// its own (Omega's `portuguesebr` names itself by its id) takes the
+/// [`PROJECT_LANGUAGES`] one for that language.
 fn repair_native_name(
     archives: &mut oag_assets::Archives,
     mut language: Language,
     report: &mut Vec<String>,
 ) -> Language {
-    if !is_lossy_name(&language.native_name) {
+    if language.native_name == language.name
+        && let Some(project) = PROJECT_LANGUAGES
+            .iter()
+            .find(|project| project.name.eq_ignore_ascii_case(&language.name))
+    {
+        language.native_name = project.native_name.to_string();
         return language;
     }
+    let lossy = is_lossy_name(&language.native_name);
     let key = format!("OPT_{}", language.name.to_uppercase());
     let own = language
         .entries
@@ -150,7 +164,7 @@ fn repair_native_name(
         .and_then(|xml| StringTable::from_xml(&xml).get(&key).map(str::to_string))
         .filter(|name| !name.is_empty() && !is_lossy_name(name));
     match own {
-        Some(name) => {
+        Some(name) if lossy || lost_its_accents(&language.native_name, &name) => {
             report.push(format!(
                 "language plugin {}: native name {:?} is lost in the file itself, \
                  drawn as {name:?} from its own table's {key}",
@@ -158,10 +172,11 @@ fn repair_native_name(
             ));
             language.native_name = name;
         }
-        None => report.push(format!(
+        None if lossy => report.push(format!(
             "language plugin {}: native name {:?} is lost in the file and its table has no {key}",
             language.plugin, language.native_name
         )),
+        _ => {}
     }
     language
 }
