@@ -539,7 +539,7 @@ impl Sheet {
         extra: Vec<DecodedImage>,
         report: &mut Vec<String>,
     ) -> Self {
-        self.grown(blobs, extra, true, report)
+        self.grown(blobs, extra, Pictures::Pack, report)
     }
 
     fn grown(
