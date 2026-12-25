@@ -53,6 +53,7 @@ import csv
 import math
 import struct
 import sys
+from dataclasses import dataclass
 import threading
 import time
 from pathlib import Path
@@ -87,6 +88,24 @@ BODY_OMEGA = 0x150
 BODY_AVEL = 0x160
 BODY_SPEED = 0x398
 
+@dataclass(frozen=True)
+class CraftLayout:
+    """Where a title's craft update and rigid body keep what a hold writes. The basis rows (`+0x00`, `+0x10`, `+0x20`),
+    the position (`+0x30`) and `craft+0x1cc` (the body) are the same on both titles."""
+
+    update: int
+    transpose: int
+    velocity: int
+    omega: int
+    avel: int
+
+
+PULSE = CraftLayout(SHIP_UPDATE_CRAFT, BODY_TRANSPOSE, BODY_VELOCITY, BODY_OMEGA, BODY_AVEL)
+# Pure's body is Pulse's shifted by 0x40 after the inverse inertia: `Body_Integrate` (0x089345e8) loads the velocity from
+# `+0x180` and the angular pair from `+0x190` and `+0x1a0`, and stores the transposed basis at `+0x100`
+# (docs/ghidra/functions/psp-pure-usa/craft-physics.md).
+PURE = CraftLayout(0x0892D214, 0x100, 0x180, 0x190, 0x1A0)
+
 # PSP cycles per displayed frame. The CPU counter runs at 222 MHz and the
 # hardware's vblank at 59.94 Hz - both confirmed live here (`gpu.stats.get`
 # reports a 59.94 target and an actual within 0.02 of it).
@@ -119,14 +138,14 @@ def frame_of(dbg):
     return int(dbg.call("cpu.status")["ticks"] / CYCLES_PER_FRAME)
 
 
-def find_craft(dbg, timeout=60.0):
+def find_craft(dbg, timeout=60.0, layout=None):
     """The craft's address, learned from a single breakpoint hit.
 
     A restart moves the craft, so this runs after `restart` rather than once per
     session. The CPU is stopped for one hit and then resumed; nothing else in a
     drive stops it.
     """
-    for _, _ in dbg.each_hit(SHIP_UPDATE_CRAFT, 1, timeout=timeout):
+    for _, _ in dbg.each_hit(layout.update if layout else SHIP_UPDATE_CRAFT, 1, timeout=timeout):
         registers = dbg.call("cpu.getAllRegs")
         gpr = next(c for c in registers["categories"] if c["name"] == "GPR")
         craft = dict(zip(gpr["registerNames"], gpr["uintValues"]))[CRAFT_REGISTER]
@@ -749,7 +768,7 @@ def basis(tangent, up):
     return _cross(row1, row2), row1, row2
 
 
-def write_body(dbg, body, rows, position, velocity):
+def write_body(dbg, body, rows, position, velocity, layout=PULSE):
     """Write a pose into the rigid body at `body`: the basis rows, their transpose, position, velocity and zero angular
     state. The caller holds the CPU at a tick boundary, so no frame integrates a half-written body."""
     row0, row1, row2 = rows
@@ -759,10 +778,10 @@ def write_body(dbg, body, rows, position, velocity):
     dbg.write_f32s(body + BODY_POSITION, position)
     # The transpose's columns are the rows' components, row-major at 0x10 stride like the rows themselves.
     for slot in range(3):
-        dbg.write_f32s(body + BODY_TRANSPOSE + 0x10 * slot, (row0[slot], row1[slot], row2[slot]))
-    dbg.write_f32s(body + BODY_VELOCITY, velocity)
-    dbg.write_f32s(body + BODY_OMEGA, (0.0, 0.0, 0.0))
-    dbg.write_f32s(body + BODY_AVEL, (0.0, 0.0, 0.0))
+        dbg.write_f32s(body + layout.transpose + 0x10 * slot, (row0[slot], row1[slot], row2[slot]))
+    dbg.write_f32s(body + layout.velocity, velocity)
+    dbg.write_f32s(body + layout.omega, (0.0, 0.0, 0.0))
+    dbg.write_f32s(body + layout.avel, (0.0, 0.0, 0.0))
 
 
 #: How far along the surface normal a held craft may settle from its place before it is put back: the hover's own
@@ -781,17 +800,17 @@ def hold_step(position, target, down):
     return tuple(t + d * sink for t, d in zip(target, down))
 
 
-def hold_at(dbg, craft, position, tangent, up, ticks):
+def hold_at(dbg, craft, position, tangent, up, ticks, layout=PULSE):
     """Put `craft` at `position` facing `tangent` and hold it there at rest for `ticks` of its own updates, so the chase
     camera, the hover and the render node settle on the place. Returns where the craft stands after the last tick."""
     rows = basis(tangent, up)
     down = tuple(-c for c in rows[1])
     body = dbg.read_u32(craft + BODY_POINTER)
-    write_body(dbg, body, rows, position, (0.0, 0.0, 0.0))
+    write_body(dbg, body, rows, position, (0.0, 0.0, 0.0), layout)
     seen = 0
-    for _ in dbg.each_hit(SHIP_UPDATE_CRAFT, ticks * 8, timeout=60, condition="a0 == 0x%08x" % craft):
+    for _ in dbg.each_hit(layout.update, ticks * 8, timeout=60, condition="a0 == 0x%08x" % craft):
         at = struct.unpack("<3f", dbg.read(body + BODY_POSITION, 12))
-        write_body(dbg, body, rows, hold_step(at, position, down), (0.0, 0.0, 0.0))
+        write_body(dbg, body, rows, hold_step(at, position, down), (0.0, 0.0, 0.0), layout)
         seen += 1
         if seen >= ticks:
             break
