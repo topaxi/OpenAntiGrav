@@ -62,6 +62,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     stats_font: None,
     snapped_pens: false,
     bearing_pens: false,
+    one_pass_text: false,
     default_face_is_row_face: true,
     // Not authored, on HD's own terms: Omega's main menu is the same
     // `<HorizMenu>` idiom HD's is (see `strip` below), so there is no

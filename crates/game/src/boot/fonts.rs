@@ -77,6 +77,7 @@ pub fn install_faces(
     renderer.set_buttons_atlas(device, queue, third, third_role);
     renderer.set_snapped_pens(skin.snapped_pens);
     renderer.set_bearing_pens(skin.bearing_pens);
+    renderer.set_one_pass_text(skin.one_pass_text);
 }
 
 /// Puts the menu face into the second glyph slot of a boot-sequence renderer, for a title whose

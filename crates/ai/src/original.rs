@@ -43,7 +43,7 @@ pub use cruise::{
     zone_speed,
 };
 pub use field::{Field, OriginalDriver, Output, SLOTS, Standings, Tick};
-pub use lane::{PlanInput, Planner, Ring};
+pub use lane::{PlanInput, Planner, Ring, band_lanes};
 pub use laws::{Laws, RING_RATE, event_ring_rate};
 pub use pack::{Wander, race_fraction, shuffle};
 pub use rail::{Rail, RailCorrection, RailSwitch};

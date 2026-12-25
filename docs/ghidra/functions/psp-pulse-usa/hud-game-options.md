@@ -108,8 +108,8 @@ bars 10 vertices against 4 (`0x001368e4`..); the image draw (`0x001934dc`) runs 
 35.0 at `0x00282ab0`, the centre row `FUN_001e4fe0` (screen height `/ 2`) and the frequency `FUN_001e5000`
 (`pi / ` screen width), both from the display globals `0x00284fe0`/`0x00284fe4` (512 and 512 in the image, written
 at run time by `FUN_00215c80`; not read live). The executable compares `FE_FLAT` though its list does not offer it.
-Confidence 80 for "the same law, 35 grid units on the PS2's own screen"; the PS2 grid's size at run time is
-unmeasured. Not renamed on the PS2 binary.
+Confidence 80 for "the same law, 35 pixels of the PS2's own raster", which is 512x512 at 50 Hz and 640x448 at
+60 Hz, both read live ([hud-text.md](../ps2-pulse-eu/hud-text.md)). Not renamed on the PS2 binary.
 
 **HD and Omega.** Checked, absent: neither executable carries `Dynamic HUD`, `FE_CONCAVE` or `FE_FLAT`
 (`search_strings` on `EBOOT-ps3-hdfury-eu.elf` and `eboot-ps4-omega-eu.bin`), and HD's options list has no such

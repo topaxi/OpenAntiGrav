@@ -99,6 +99,12 @@ geometry differs, and **mostly** by one ratio: `SpeedBarBg` is
 `x=8 y=16 w=224 h=43` where the PSP has `x=6 y=10 w=168 h=26`, which is
 640/480 horizontally and 448/272 vertically.
 
+**Those five are not what a PS2 race draws.** Its modes load a numbered copy,
+`Arcade_HUD0.xml` and so on, with the columns 16 units further in and the small
+text at `0.8`, and set the text by a law of their own
+([hud-text.md](../ghidra/functions/ps2-pulse-eu/hud-text.md)). Ours reads those.
+The comparison below is of the plain copies.
+
 **Not every coordinate follows it**, which is why the PS2 sweep below needed
 more than swapping in the PS2's grid size. Measured across `Arcade_HUD.xml`'s
 141 raw `x`/`y` attribute values on both discs, keyed by tree path rather than
@@ -121,7 +127,7 @@ both grids.
 
 **The PS2 layout is now checked for a dropped `<Item>` offset, the same way the
 PSP's has been from the start.** `every_widget_lands_on_screen_on_the_ps2`
-reads `Data\XML\*_HUD.xml` unshortened - the PS2 pressing does not run these
+reads the numbered layouts and `MPTag_HUD.xml` unshortened - the PS2 pressing does not run these
 through the `fexml` dictionary - and checks every composed rect against the
 PS2's 640x448 rather than the PSP's 480x272. It passes: 187 screen-positioned
 widgets checked, the same count as the PSP sweep, none of them off the PS2's

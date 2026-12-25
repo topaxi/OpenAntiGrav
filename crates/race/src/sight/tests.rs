@@ -57,6 +57,20 @@ fn a_lock_takes_eight_tenths_of_a_second_of_holding_it() {
     );
 }
 
+/// What a caller without the screen reads is what the update returned.
+#[test]
+fn the_state_read_back_is_what_the_update_returned() {
+    let mut sight = Sight::default();
+    assert_eq!(sight.state(), State::Absent);
+    let mut returned = State::Absent;
+    for _ in 0..120 {
+        returned = sight.update(DT, Some(centred()));
+        assert_eq!(sight.state(), returned);
+    }
+    assert_eq!(returned, State::Locked);
+    assert_eq!(sight.update(DT, None), sight.state());
+}
+
 /// A target that leaves the screen resets the hold, so the next one starts over.
 #[test]
 fn losing_the_target_resets_the_hold() {

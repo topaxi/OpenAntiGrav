@@ -21,7 +21,8 @@ use oag_rcs::rcsmodel::psp2::material::Material;
 use super::refraction::file_stem;
 
 /// The `.rcsmaterial` stems whose lit programs light the albedo's alpha.
-const FAMILIES: [&str; 5] = [
+const FAMILIES: [&str; 6] = [
+    "chevron_pulse",
     "reversed_diffuse_specular_normal",
     "cf_chevron_pulse",
     "cf_chevron_pulse_time",

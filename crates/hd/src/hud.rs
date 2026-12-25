@@ -135,6 +135,7 @@ pub const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     text_shadow: None,
     text_outline_alpha: None,
     whole_pixel_text: None,
+    raster_text: None,
     half_unit_glyph_quads: false,
     ceiled_pens: false,
     bar_tip: None,
@@ -289,6 +290,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     )),
     text_outline_alpha: None,
     whole_pixel_text: None,
+    raster_text: None,
     // **Concentric sprites, not brackets.** HD's arcade HUD composes to zero
     // `<Mode3D>` models; its reticle is six `<Image>` widgets off
     // `Data\HUD\Textures\missile_reticule.gtf`, authored at 128, 108, 80 and

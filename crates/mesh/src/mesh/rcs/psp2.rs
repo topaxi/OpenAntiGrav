@@ -574,8 +574,10 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
-    let vita_emistint = vita_slots::vita_emistint_slots(&decoded, ps4, &mut glow.emissive);
+    let vita_emistint =
+        vita_slots::vita_emistint_slots(&decoded, ps4, &vertex_tinted, &mut glow.emissive);
     // Weapon pads' bars: an entry per pad.
     let pad_bars = circuit_pads::PadBars::plan(
         &decoded,
@@ -781,11 +783,9 @@ fn build_scanned(
         // multiplies the albedo - **no constant ambient** (docs/formats/2048-material-params.md,
         // "Vertex-lit and lightmapped combines"). The marker rides `sun_mask`, which
         // `shade.wesl` reads as `2 + mask`.
-        let vertex_sign = !ps4
-            && submesh
-                .material
-                .and_then(|m| decoded.materials.get(m))
-                .is_some_and(vita_slots::is_vertex_tinted_sign);
+        let vertex_sign = submesh
+            .material
+            .is_some_and(|m| vertex_tinted.get(m) == Some(&true));
         let nova_vertex = !ps4
             && !vertex_sign
             && lit > 0.5

@@ -21,6 +21,7 @@ mod psys_layer_order;
 mod sun_flare_draw;
 mod target;
 mod wake_bends_the_scene;
+mod weapon_quads_draw;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.

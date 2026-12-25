@@ -39,6 +39,14 @@ pub(crate) struct CannonDraw {
     pub(crate) muzzles: Vec<[Option<Mat4>; 2]>,
 }
 
+impl CannonDraw {
+    /// Whether the two quads write depth. Pulse's do not
+    /// (`cannon-quake-leachbeam.md`, "What draws a Cannon round").
+    pub(crate) fn writes_depth(&self) -> bool {
+        self.look.is_some_and(|look| look.quad_depth_write)
+    }
+}
+
 impl Race {
     /// Where each Cannon model is drawn this frame.
     ///
@@ -118,6 +126,7 @@ impl Race {
         use oag_fx::weapon_quads::{geometry, random};
         let dt = TickRate::DEFAULT.dt();
         let tick = self.core.sim.world.tick as u32;
+        let (bolt_start, flash_start) = (bolt.len(), flash.len());
         for projectile in &self.core.sim.world.projectiles.slots {
             if projectile.kind != Some(oag_tables::weapons::Weapon::Cannon) {
                 continue;
@@ -160,6 +169,13 @@ impl Race {
             flash.extend(geometry::flash_vertices(
                 centre, right, up, half_size, rotation, alpha,
             ));
+        }
+        if let Some(look) = draw.look {
+            geometry::scale_rgb(&mut bolt[bolt_start..], look.quad_rgb_scale);
+            geometry::scale_rgb(&mut flash[flash_start..], look.quad_rgb_scale);
+            if look.bolt_u_from_rear {
+                geometry::mirror_u(&mut bolt[bolt_start..]);
+            }
         }
     }
 }

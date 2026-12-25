@@ -39,8 +39,8 @@
 
 use serde::Deserialize;
 
-use crate::draw::top_edge;
 use crate::screen_layout::{Anchor, SCHEMA_KIND, SCHEMA_MAJOR, Screen, pair};
+use crate::text_rules::rise;
 use crate::{Layout, Placement};
 
 /// Most views a race shows, `oag_render::viewport::MAX_VIEWPORTS`.
@@ -360,7 +360,7 @@ pub fn arrange(rule: &Rule, layout: &Layout, heights: LineHeights) -> Vec<Piece>
                     crate::Font::Default => heights.default,
                     crate::Font::Skin => heights.skin,
                 };
-                let top = top_edge(label, line);
+                let top = label.y - rise(label, line);
                 bounds.add_rect([label.x, top, 0.0, line * label.scale]);
                 piece.labels.push(label.clone());
             }

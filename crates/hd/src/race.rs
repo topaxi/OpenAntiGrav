@@ -500,7 +500,6 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     cannon_lights: true,
     emp_light: true,
     emp_borrows_repulsor: false,
-    ps2_hud: None,
     // `DetonatorMine_AnimateToMusic`'s `phase = 4.0 * age` (TOC `-0x2bcc`), read live
     // (`detonator-mine-draw.md`, "The spin").
     mine_spin: Some(4.0),
@@ -1064,6 +1063,13 @@ pub const CANNON_LOOK: oag_title::weapons::CannonLook = oag_title::weapons::Cann
     bolt_near_fraction: 0.0,
     flash_size_range: (0.25, 1.0),
     gift_flash_size_range: None,
+    // Both quads bind `psys_simplegeom`, whose vertex program halves the colour before the
+    // 2.2 power: half the encoded value.
+    quad_rgb_scale: 0.5,
+    // The draws leave the depth mask off (`cannon.md`, "The quads' GPU state").
+    quad_depth_write: false,
+    // The draws put `u = 0` on the previous position (`cannon.md`, "The quads' GPU state").
+    bolt_u_from_rear: true,
     body: oag_title::weapons::CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

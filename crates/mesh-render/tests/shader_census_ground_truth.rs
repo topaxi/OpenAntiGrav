@@ -334,6 +334,98 @@ fn table(rows: &Rows) -> String {
     out
 }
 
+const STILL: &str = "its vertex program takes no `time`, so the matcher's clock is not in it";
+
+const SCROLLS: &str = "it scrolls, and its glow held still scores no better against the original";
+
+/// `(title, file stem, reason)`: the files a matcher's program may draw `generic` under
+/// (`docs/rendering/shader-census.md`, "One program under two file names").
+const GENERIC_UNDER_A_CLAIMED_PROGRAM: &[(&str, &str, &str)] = &[
+    (
+        "2048",
+        "jd_uvanim_emissivealphamultiply",
+        "it scrolls, which the add does not",
+    ),
+    ("2048", "aimi_text", SCROLLS),
+    ("2048", "basic_uv_scroll", SCROLLS),
+    ("2048", "cf_uvanim_emssive", SCROLLS),
+    ("hd", "alpha_emissive", STILL),
+    ("hd", "cf_alpha4glow", STILL),
+    ("hd", "cf_billboard1", STILL),
+    ("hd", "cf_blimplights_anim", STILL),
+    ("hd", "cf_treetrunk", STILL),
+    (
+        "hd",
+        "cf_offset_animated_lights",
+        "it steps the glow by `loops_per_sec`, a law not read",
+    ),
+    ("hd", "dc_emissivetexture", STILL),
+    ("hd", "emissivetexture", STILL),
+    ("hd", "grass_overlay", STILL),
+    ("hd", "hd_bomb_emissive", STILL),
+    ("hd", "lambert_alpha_02", STILL),
+    ("hd", "mt_additive_glow", STILL),
+    ("hd", "sign_emissive", STILL),
+    ("hd", "sign_emissive_alpha", STILL),
+    ("hd", "signcl_emissive_glow", STILL),
+    (
+        "hd",
+        "mr_uvanim_em_alpha",
+        "these instances author a scroll rate of zero",
+    ),
+    (
+        "hd",
+        "diffuse_emissive",
+        "`Constant1`, the glow's colour, is zero",
+    ),
+    (
+        "omega",
+        "diffuse_emissive",
+        "`Constant1`, the glow's colour, is zero",
+    ),
+    (
+        "omega",
+        "diffusenormal",
+        "static scenery, and the eye frame its programs need is not read",
+    ),
+    (
+        "omega",
+        "crowd_diffuse_normal_normalizets",
+        "a plain crowd file is admitted only with a rig's eye frame, which these lack",
+    ),
+];
+
+/// Fails on a file drawn `generic` under a program another file's matcher claims, unless
+/// [`GENERIC_UNDER_A_CLAIMED_PROGRAM`] says why. Sees one census part at a time.
+fn no_unexplained_generic_twin(title: &str, rows: &Rows) {
+    let mut unexplained = Vec::new();
+    for ((key, status), row) in rows {
+        if status != "generic" {
+            continue;
+        }
+        let claimed: BTreeSet<&String> = rows
+            .iter()
+            .filter(|((k, s), _)| k == key && s.starts_with("matcher"))
+            .flat_map(|(_, r)| &r.materials)
+            .collect();
+        if claimed.is_empty() {
+            continue;
+        }
+        for name in row.materials.iter().filter(|n| !claimed.contains(n)) {
+            let stated = GENERIC_UNDER_A_CLAIMED_PROGRAM
+                .iter()
+                .any(|(t, n, _)| *t == title && n == name);
+            if !stated {
+                unexplained.push(format!("{key} {name} (claimed as {claimed:?})"));
+            }
+        }
+    }
+    assert!(
+        unexplained.is_empty(),
+        "{title}: claimed under one file name and generic under another: {unexplained:#?}"
+    );
+}
+
 fn check(
     title: &str,
     archives: Archives,
@@ -366,6 +458,7 @@ fn check(
         models, expected_models,
         "{name}: models an ordinary race draws"
     );
+    no_unexplained_generic_twin(title, &rows);
     let got: BTreeSet<&str> = Box::leak(baseline_text(&rows).into_boxed_str())
         .lines()
         .collect();
