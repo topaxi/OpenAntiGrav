@@ -159,6 +159,15 @@ Confidence **85** for the copy and the accumulate (bodies read, writers
 named live), **75** for `Spline_SampleSegment`'s role (the basis constants
 and the call order are read; the caller that selects the segment is not).
 
+**A posed capture has to place the craft on the course again** (2026-12-25). `--pose-hold` runs the countdown and
+puts the craft back for the written frame, but its `course_index` was left where it had drifted to, so the hull took
+that place's scales. On Pulse PSP's Tech de Ra White, lap 33, the craft slid 380 units during 955 ticks to spline
+points that author about 99; the posed place authors 250, which is what `Craft_ApplyHullLightScale` reads live there,
+and the original's hull is lit by directionals at about 250/255 of the authored colour. The capture now locates the
+held pose (`pose_hold::StartPose::restore_for_frame`, test
+`pose_hold_ground_truth::a_held_frame_takes_the_hull_light_of_its_own_place`). A race does not do this: it keeps the
+index every tick.
+
 ## The point and spot lights (2026-10-20, `pulse-pair-diffs`)
 
 Found by reading the grid hull's list on Tech de Ra live (PPSSPP, the Time Trial

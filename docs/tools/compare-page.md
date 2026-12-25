@@ -219,6 +219,8 @@ HUD clock, exhaust), and the craft is put back on the fed pose for the frame and
 pair made before it): Pulse PSP Talon's Junction White, refused at 0.777 units, passes at 0.000 units and 0.000
 degrees (edge correlation 0.34 before, 0.36 after); HD Talon's after `Restart Race` at 17.1 s is 0.000 units and
 0.088 degrees in one run, against 4.085 degrees without the hold (edge correlation 0.24 on the old pair, 0.25).
+The held frame also finds the craft's place on the course again, which is where the hull's light scale comes from
+([scene-light.md](../ghidra/functions/psp-pulse-usa/scene-light.md), "The scales").
 `--ticks 0` with an imposed `--hud-state`, the race shots' route, was tried for the grid pairs and dropped: the
 trackside GO board renders dark and the exhaust glow is missing at tick 0.
 
