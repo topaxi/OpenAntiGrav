@@ -17,7 +17,7 @@ use std::string::String;
 use std::vec::Vec;
 
 use glam::Mat4;
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
@@ -25,6 +25,7 @@ use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_ui::frontend::Draw;
 use power::Power;
+use settings::Settings;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
 #[path = "../../../n3ds/app/src/camera.rs"]
@@ -53,12 +54,14 @@ mod pads;
 mod painter;
 mod parts;
 mod platform;
+mod play;
 mod power;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
 mod scene;
 mod script;
+mod settings;
 mod sight;
 mod texels;
 mod weapons;
@@ -368,10 +371,10 @@ struct Session {
 }
 
 impl Session {
-    fn new(camera: &[u8], source: &str, weapons: bool) -> Result<Self, String> {
+    fn new(camera: &[u8], source: &str, choice: &Choice) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load(source, &choice(weapons))?;
+        let mut field = Field::load(source, choice)?;
         // Nothing reads speed plans while the original's driver flies a circuit without
         // forks. The autopilot flag would still have the first tick learn them, which
         // takes minutes here, so the race is told it has its (empty) plans.
@@ -393,7 +396,7 @@ impl Session {
             buttons: Input::default(),
             look_back: false,
             slot,
-            weapons,
+            weapons: choice.weapons,
         })
     }
 
@@ -424,7 +427,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    let mut session = match Session::new(camera, source, true) {
+    let mut session = match Session::new(camera, source, &choice(true)) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -938,8 +941,10 @@ fn race(
     course: &Course,
 ) -> bool {
     mark_free();
-    let weapons = !has_word("noweapons");
-    let mut session = match Session::new(camera, &course.source, weapons) {
+    let mut choice = course.choice.clone();
+    choice.weapons &= !has_word("noweapons");
+    let weapons = choice.weapons;
+    let mut session = match Session::new(camera, &course.source, &choice) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -1147,7 +1152,8 @@ fn race(
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {
             busy(40_000);
         }
-        if !board {
+        // The measuring figures are for a run that measures, not a player's race.
+        if !board && !course.label.is_empty() {
             figures(&font, said, manual, shown.off(), course.label);
         }
         here[7] = lap_of(&mut from);
@@ -1301,6 +1307,8 @@ fn race(
 
 /// What is raced, and what the top line calls it.
 struct Course {
+    /// What is raced; the converted folder's race is [`choice`]'s.
+    choice: Choice,
     source: String,
     from_iso: bool,
     label: &'static str,
@@ -1308,10 +1316,9 @@ struct Course {
 }
 
 /// The player team's handling file, which the camera's numbers are in, as the disc has it.
-fn camera_of(source: &str) -> Result<Vec<u8>, String> {
+fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
-    let team = oag_pulse::race::DEFAULT_TEAM;
     let dir = oag_pulse::TITLE.race.handling_dir_for(team);
     disc.archives
         .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))
@@ -1319,7 +1326,11 @@ fn camera_of(source: &str) -> Result<Vec<u8>, String> {
 }
 
 /// The hull of each of `teams`, in their order.
-fn hulls_of(source: &str, teams: &[String]) -> Result<Vec<disc::Circuit>, String> {
+fn hulls_of(
+    source: &str,
+    mode: oag_race::Mode,
+    teams: &[String],
+) -> Result<Vec<disc::Circuit>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
     teams
@@ -1327,7 +1338,7 @@ fn hulls_of(source: &str, teams: &[String]) -> Result<Vec<disc::Circuit>, String
         .map(|team| {
             let model = disc
                 .archives
-                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                .read_name(&n3ds_drive::field::hull_entry(&oag_pulse::TITLE, mode, team))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })
@@ -1381,7 +1392,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     loaded_step(&mut report, "circuit loaded");
     picture.weapons = weapons::Models::disc(&found, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
-    picture.disc_hulls = match hulls_of(&found, &picture.teams) {
+    picture.disc_hulls = match hulls_of(&found, oag_race::Mode::SingleRace, &picture.teams) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
     };
@@ -1392,7 +1403,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     ));
     let hulls_done = now();
     let after = free();
-    let camera = match camera_of(&found) {
+    let camera = match camera_of(&found, oag_pulse::race::DEFAULT_TEAM) {
         Ok(camera) => camera,
         Err(error) => report.stop(&error),
     };
@@ -1424,6 +1435,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         source: found,
         from_iso: true,
         label: "race 2 of 2, from the ISO",
+        choice: choice(true),
         power,
     };
     while race(&mut report, camera, picture, false, &course) {}
@@ -1534,7 +1546,7 @@ fn run() {
     };
     report.say(NAME.into());
     // This line is written again once the choice is made.
-    let mut power = Power::kept();
+    let mut power = Settings::kept().power();
     report.say(format!("choice: {}", power.name()));
     report.say(format!("clock found at start: {found} MHz"));
     if has_word("console") {
@@ -1546,8 +1558,9 @@ fn run() {
         start.0, start.1
     ));
     report.say("loading...".into());
-    if has_word("front") {
-        menu_only(&mut report);
+    // The measuring words go straight to the recorded races; a player has the menu.
+    if std::fs::metadata("quick.txt").is_err() || has_word("front") {
+        play::menu(&mut report);
     }
     let camera = read(&mut report, c"handling.xml");
     let recording = read(&mut report, c"field.bin");
@@ -1590,12 +1603,15 @@ fn run() {
     report.say("START pauses (QUIT there writes the figures); SELECT starts again.".into());
     report.save();
     let manual = choose(&mut power);
-    power.keep();
+    let mut kept = Settings::kept();
+    kept.set_power(power);
+    kept.keep();
     report.lines[1] = format!("choice: {}", power.name());
     let course = Course {
         source: game_path(),
         from_iso: false,
         label: "race 1 of 2",
+        choice: choice(true),
         power,
     };
     // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
@@ -1616,43 +1632,6 @@ fn run() {
             }
             held = next;
         }
-    }
-}
-
-/// The disc's main and RACE pages until HOME, for a look at them.
-fn menu_only(report: &mut Report) -> ! {
-    let Some(source) = iso::find(report) else {
-        report.stop("no Wipeout Pulse ISO in ms0:/ISO");
-    };
-    let before = (now(), free());
-    let mut lines = Vec::new();
-    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
-        Ok(front) => front,
-        Err(error) => report.stop(&error),
-    };
-    for line in lines {
-        report.say(line);
-    }
-    let after = free();
-    report.say(format!(
-        "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
-        now().wrapping_sub(before.0) / 1000,
-        front.bytes(),
-        after.0,
-        after.1
-    ));
-    report.save();
-    let mut screen = gu::Gpu::new();
-    screen.vsync = true;
-    screen.flush();
-    let mut input = Input::default();
-    loop {
-        recorded(&pad()).snapshot(&mut input);
-        front.menu.update(&mut input);
-        screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
-        front.draw();
-        screen.end_frame();
-        screen.show(true);
     }
 }
 

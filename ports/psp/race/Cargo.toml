@@ -29,3 +29,5 @@ oag-race = { path = "../../../crates/race" }
 oag-ai = { path = "../../../crates/ai", features = ["tick-span"] }
 oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"

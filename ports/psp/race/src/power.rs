@@ -1,12 +1,10 @@
-//! The player's choice between a fast processor and a long battery, kept in `settings.toml`
-//! beside `EBOOT.PBP`, and the processor's clock, which goes back to what it was on leaving.
+//! The player's choice between a fast processor and a long battery, and the processor's
+//! clock, which goes back to what it was on leaving.
 
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicI32, Ordering};
 
 use psp::sys::{self, ThreadAttributes};
-
-const FILE: &core::ffi::CStr = c"settings.toml";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Power {
@@ -17,43 +15,6 @@ pub enum Power {
 }
 
 impl Power {
-    /// The choice kept on the card; [`Power::Performance`] where there is none to read.
-    pub fn kept() -> Self {
-        let text = std::fs::read_to_string("settings.toml").unwrap_or_default();
-        let battery = text.lines().any(|line| {
-            line.split_once('=').is_some_and(|(key, value)| {
-                key.trim() == "power" && value.trim().trim_matches('"') == "battery"
-            })
-        });
-        if battery {
-            Self::Battery
-        } else {
-            Self::Performance
-        }
-    }
-
-    /// Writes the choice to the card. A card that takes nothing leaves the choice for this
-    /// run alone.
-    pub fn keep(self) {
-        let word = match self {
-            Self::Performance => "performance",
-            Self::Battery => "battery",
-        };
-        let text = std::format!("power = \"{word}\"\n");
-        // SAFETY: the path ends in a nul and the handle is closed.
-        unsafe {
-            let file = sys::sceIoOpen(
-                FILE.as_ptr().cast(),
-                sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
-                0o777,
-            );
-            if file.0 >= 0 {
-                sys::sceIoWrite(file, text.as_ptr().cast(), text.len());
-                sys::sceIoClose(file);
-            }
-        }
-    }
-
     pub fn other(self) -> Self {
         match self {
             Self::Performance => Self::Battery,

@@ -7,10 +7,15 @@ use alloc::vec::Vec;
 use std::format;
 use std::string::String;
 
-use n3ds_drive::menu::{Item, Offer};
+use n3ds_drive::field::Choice;
+use n3ds_drive::menu::{Item, Offer, Pick};
 use n3ds_drive::ui::Screen;
+use oag_core::buttons::Input;
 use oag_ui::font::Atlas;
-use oag_ui::menu::{Choice as Row, Frame, Menu, Skin, Value, ValueSource, draw_list, read_frame};
+use oag_ui::frontend::{Align, Draw};
+use oag_ui::menu::{
+    Choice as Row, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list, read_frame,
+};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::triangles::{Texture, Vertex};
 use oag_ui::quads::{Faces, HudStretch};
@@ -21,6 +26,8 @@ use psp::sys::{self, GuState, TexturePixelFormat};
 
 use crate::gu;
 use crate::painter::{self, Corner, Picture};
+use crate::power::Power;
+use crate::settings::Settings;
 
 /// A band of a page's rows: the GE reads no page higher than [`painter::MOST`].
 struct Band {
@@ -45,7 +52,12 @@ pub struct Front {
     frame: Frame,
     skin: Skin,
     pens: oag_ui::font::Pens,
-    pub menu: Menu,
+    menu: Menu,
+    offer: Offer,
+    pick: Pick,
+    settings: Settings,
+    /// Why the last race did not start, drawn over the page.
+    note: Option<String>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
     screen: Screen,
@@ -127,8 +139,12 @@ impl Front {
         }
         let sheet = sheet_bands(&sheet)?;
         let offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
+        let settings = Settings::kept();
+        let pick = picked(&offer, &settings);
         let mut menu = Menu::new(definition);
-        supply(&mut menu, &offer, &strings);
+        supply(&mut menu, &offer, &pick, &strings);
+        let power = settings.power().short();
+        menu.seed("power.mode", &Value::Text(power.into()));
         menu.settle();
         Ok(Self {
             sheet,
@@ -140,9 +156,69 @@ impl Front {
             skin,
             pens: fonts::pens_of(menu_skin),
             menu,
+            offer,
+            pick,
+            settings,
+            note: None,
             legend,
             screen: Screen::default(),
         })
+    }
+
+    /// A line drawn over the page until the next press.
+    pub fn say(&mut self, note: String) {
+        self.note = Some(note);
+    }
+
+    /// One frame's presses; `Some` when START is taken, the picks kept on the card.
+    pub fn update(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        self.skin.tick_pulse(1.0 / 60.0);
+        for event in self.menu.update(input) {
+            self.note = None;
+            match event {
+                MenuEvent::Changed {
+                    setting,
+                    value: Value::Text(value),
+                } => match setting.as_str() {
+                    "race.mode" => self.pick.mode = value,
+                    "race.class" => self.pick.class = value,
+                    "race.kill_target" => self.pick.kills = value,
+                    "ai.driver" => self.pick.driver = value,
+                    "ai.difficulty" => self.pick.difficulty = value,
+                    "race.team" => self.pick.team = value,
+                    "race.weapons" => self.pick.weapons = value,
+                    "race.track" => self.pick.circuit = value,
+                    "power.mode" => self.settings.set_power(if value == Power::Battery.short() {
+                        Power::Battery
+                    } else {
+                        Power::Performance
+                    }),
+                    _ => {}
+                },
+                MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
+                    self.keep();
+                    return Some((self.pick.choice(&self.offer), self.settings.power()));
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn keep(&mut self) {
+        let pick = &self.pick;
+        let race = &mut self.settings.race;
+        race.mode.clone_from(&pick.mode);
+        race.class = pick.class.to_lowercase();
+        race.team.clone_from(&pick.team);
+        race.track.clone_from(&pick.circuit);
+        race.kill_target.clone_from(&pick.kills);
+        race.weapons.clone_from(&pick.weapons);
+        self.settings.ai.driver.clone_from(&pick.driver);
+        self.settings.ai.difficulty.clone_from(&pick.difficulty);
+        let power = self.settings.power();
+        self.settings.set_power(power);
+        self.settings.keep();
     }
 
     /// The pages' bytes on the GE's side.
@@ -195,6 +271,18 @@ impl Front {
             hud: HudStretch::default(),
         };
         self.screen.clear();
+        if let Some(note) = &self.note {
+            list.push(Draw::Text {
+                x: 240.0,
+                y: 222.0,
+                scale: 1.0,
+                color: [1.0; 4],
+                border: None,
+                wrap_width: None,
+                align: Align::Centre,
+                text: note.clone(),
+            });
+        }
         self.screen.set(&list, &faces, 0);
         self.submit();
     }
@@ -324,8 +412,40 @@ impl Key<'_> {
     }
 }
 
-/// The rows' values, and the first of each picked.
-fn supply(menu: &mut Menu, offer: &Offer, strings: &oag_ui::language::StringTable) {
+/// What the card says was picked last, where the disc still offers it.
+fn picked(offer: &Offer, settings: &Settings) -> Pick {
+    let kept = |items: &[Item], wanted: &str, or: String| {
+        items
+            .iter()
+            .find(|item| item.id.eq_ignore_ascii_case(wanted))
+            .map_or(or, |item| item.id.clone())
+    };
+    let first = offer.first();
+    let race = &settings.race;
+    let mode = offer
+        .modes
+        .iter()
+        .find(|mode| mode.name() == race.mode)
+        .map_or_else(|| first.mode.clone(), |mode| mode.name().into());
+    let weapons = if race.weapons.is_empty() {
+        "On"
+    } else {
+        &race.weapons
+    };
+    Pick {
+        mode,
+        kills: kept(&offer.kills, &race.kill_target, first.kills.clone()),
+        circuit: kept(&offer.circuits, &race.track, first.circuit.clone()),
+        team: kept(&offer.teams, &race.team, first.team.clone()),
+        class: kept(&offer.classes, &race.class, first.class.clone()),
+        weapons: kept(&offer.weapons, weapons, first.weapons.clone()),
+        driver: settings.ai.driver.clone(),
+        difficulty: settings.ai.difficulty.clone(),
+    }
+}
+
+/// The rows' values and picks.
+fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &oag_ui::language::StringTable) {
     let rows = |items: &[Item]| -> Vec<Row> {
         items
             .iter()
@@ -341,7 +461,6 @@ fn supply(menu: &mut Menu, offer: &Offer, strings: &oag_ui::language::StringTabl
     menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
     menu.supply(ValueSource::Teams, &rows(&offer.teams));
     menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-    let pick = offer.first();
     menu.supply(
         ValueSource::AiDrivers,
         &oag_raceplay::ai_driver::driver_choices(offer.title(), pick.mode(), &pick.class),
