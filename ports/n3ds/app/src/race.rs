@@ -1152,7 +1152,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         owed = step.map_or(owed + passed, |step| f64::from(step) * tick_seconds);
         // This project's driver has the circuit to learn before the first tick: a picture
         // saying so goes up first.
-        let learning = menu.is_none() && pass.is_none() && !session.ready() || std::fs::metadata("romfs:/force-learning").is_ok();
+        let learning = menu.is_none() && pass.is_none() && !session.ready();
         // A paused race is owed nothing when it goes on.
         if learning || paused.is_some() || menu.is_some() || still {
             owed = 0.0;
