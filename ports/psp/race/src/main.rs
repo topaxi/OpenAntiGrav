@@ -1309,6 +1309,8 @@ fn race(
         seconds.iter().map(|s| s.late).sum::<u32>(),
     ));
     if again {
+        // Or the new race starts under this one's results.
+        pausing.close();
         report.say("again".into());
         report.save();
         return true;
