@@ -21,7 +21,8 @@ pub(crate) struct LeachPulse {
     pub(crate) chain: Chain,
     /// Whether this tick ran the pulse block.
     pub(crate) pulsed: bool,
-    /// Where the energy sits, `None` past the end of the chain.
+    /// Where the energy sits, `None` past the end of the chain. Without a picture, found on a
+    /// pulse only.
     pub(crate) point: Option<Vec3>,
 }
 
@@ -43,7 +44,11 @@ impl Race {
             let pulsed = chain.step((target - owner).length(), beam.range);
             let chain = *chain;
             let spline = &self.core.sim.spline;
-            let point = chain.energy_point(owner, target, beam.range, &|p| spline.tube_frame(p));
+            // The effect follows the point every tick; the cue needs it on a pulse only, and
+            // each link of the chain is a search of the spline.
+            let point = (cfg!(feature = "view") || pulsed)
+                .then(|| chain.energy_point(owner, target, beam.range, &|p| spline.tube_frame(p)))
+                .flatten();
             if pulsed && let Some(point) = point {
                 let cue = CueEvent::at_point(Cue::LeachEnergy, point);
                 self.core.sim.cues.push(cue);
