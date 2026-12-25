@@ -24,9 +24,12 @@
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
 //! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
-//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`),
+//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`; so does
+//! `fc06_effects_vscroll_emissive_alpha`, the scrolled waterfalls, with `Constant1`),
 //! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
 //! by the picture's alpha (`AddKind::PictureByAlpha`).
+//! Of the four, `fc06_lambert_emissive` is also read on Omega (`docs/formats/rcsmaterial.md`,
+//! "Omega's `fc06_lambert_emissive`") and applies there.
 //!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
 //! glow-table entry of `AddKind::EmissiveAdd`, and `shade.wesl` joins the term to the pad glow
@@ -347,13 +350,27 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc06_effects_vscroll_emissive_alpha") {
+        // Altima's waterfalls and the foam where they land: `D^2 * light + D.a * Constant1` on every
+        // race permutation, `D` the scrolled `EmissiveMap` (`docs/rendering/water.md`, "The
+        // waterfalls and their foam").
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("Constant1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
+        // Omega's pixel programs end the same way (`docs/formats/rcsmaterial.md`, "Omega's
+        // `fc06_lambert_emissive`"); Omega Tower's gantry quad is one of them.
         Some(Kind {
             mask: None,
             kind: AddKind::OwnPicture,
             colour: None,
             tint: None,
-            ps4: false,
+            ps4: true,
             scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha") {
@@ -611,6 +628,12 @@ mod tests {
                 Some("Tint"),
                 AddKind::PictureAlpha,
             ),
+            (
+                "fc06_effects_vscroll_emissive_alpha",
+                None,
+                Some("Constant1"),
+                AddKind::PictureAlpha,
+            ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),
             (
                 "fc06_phong_alphaemis_alpha",
@@ -627,7 +650,9 @@ mod tests {
                 "{file}"
             );
             assert_eq!(kind.reads_vertex_tint(), tint.is_some(), "{file}");
-            assert!(kind_of(&name, true).is_none_or(|k| !k.ps4), "{file}");
+            // Of these, Omega's programs are read for the plain own-picture file alone.
+            let omega = kind_of(&name, true).is_some_and(|k| k.ps4);
+            assert_eq!(omega, kind == AddKind::OwnPicture, "{file}");
         }
     }
 

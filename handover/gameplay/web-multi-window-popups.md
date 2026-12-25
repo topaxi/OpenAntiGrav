@@ -1,18 +1,17 @@
 ---
-status: blocked-hardware
+status: ready-to-wire
 titles: [all]
-updated: 2026-10-14
-summary: "Web multi-window: wire a popup canvas after desktop multi-window lands; real pad, hidden opener, second monitor, Firefox"
+updated: 2026-12-25
+summary: "Web multi-window: wire a popup canvas (desktop code landed); hidden opener, real pad, second monitor, Firefox"
 categories: [frontend, rendering]
 ---
 
 # Web multi-window: a second canvas in a popup, spike done, wiring open
 
-2026-10-14, maintainer's request. The spike ran the same day and answers both
-Open items: **it works**, with one design constraint (the opener's frame loop,
-below). Nothing is wired into the game: `--windows` is still refused on wasm,
-and the in-game run needs an edit to `open_screens` in `session/windows.rs`, the
-desktop multi-window lane's file (see "Wiring", below).
+The 2026-10-14 spike answers the two questions: a popup canvas works with one device, with one
+design constraint (the opener's frame loop, below). Nothing is wired: `--windows` is refused on
+wasm. Desktop multi-window has landed (`Session::open_screens` in `session/windows.rs`), so the
+wiring is unblocked; only a real pad, a second monitor, Firefox and Safari need other hardware.
 
 ## The idea
 
@@ -189,9 +188,7 @@ make COOP sever the opener link.
    `Session::open_screens` -> `Gpu::open_output(event_loop, Look, modes)`, which
    builds window 2 with `window::attributes`, then
    `instance.create_surface(window.clone())`. Reading it, the changes are small
-   but the hook point, `open_screens`, lives in `session/windows.rs`, the desktop
-   multi-window lane's file, so none was made (the spike's brief kept it to the
-   web entry point, the page and a probe):
+   but the hook point, `open_screens`, lives in `session/windows.rs`, so none was made:
    - drop the `cfg(not(wasm32))` from `open_screens`, `open_output`,
      `seat_placement` (monitors are empty on the web, so it returns
      `(None, None)` on its first lookup), `seat_mode`, `window_title` and
@@ -239,12 +236,11 @@ drives both canvases from one loop.
 ## Open
 
 - A real pad (the spike used a virtual one on uinput).
-- The in-game run, once the desktop multi-window code lands (Wiring, 1).
+- The in-game run (Wiring, 1).
 - Whether `ControlFlow::Poll` keeps the game running with a hidden opener.
 - A second monitor at a different refresh rate, and `getScreenDetails()`.
 - Firefox and Safari (Chromium only here; Firefox draws slowly, web.md).
 
 ## Next Steps
 
-- After desktop `multi-window` merges: wiring 1 and 3 above, then the in-game run
-  on Pure with two windows, then settle point 2.
+- Wiring 1 and 3 above, then the in-game run on Pure with two windows, then settle point 2.

@@ -266,7 +266,7 @@ oag-game <image> --race --mode single_race --seed 1 --autopilot --no-audio --tic
   frame's drawables, so keeping it between frames needs its lifetime erased. One a view.
 - **The split's `noted` list and `timestamp_clones`** (`viewports.rs`, `split_record.rs`): left
   while the split-recording lane owned those files. One each a split frame.
-- **`ChunkSet::around`'s bits** (`oag_render::pvs`, HD) and **`order_blended`**
+- **`ChunkSet::around`'s bits** (`oag_mesh::pvs`, HD) and **`order_blended`**
   (`oag_mesh::mesh::order`): an API change for one list each.
 - **HUD**: `runtime::tinted` copies a sprite per tinted widget (8 a view on HD); `text_for`'s
   `String` per label is owned by `Draw::Text` (structural); HD four views still makes 837

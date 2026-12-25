@@ -20,6 +20,9 @@ to Vita models.
 - Which function of Omega's `eboot.bin` turns a material's state word into GNM depth state, and whether bit
   `0x4` is its depth write.
 - Census done: Omega's `bridge` ring carries state 45 as 2048's does; its trees are 57 (no depth write).
+- State bit 7 (alpha-to-coverage, confidence 80, wired on HD through `Looks::material_render_state`,
+  `material-state.md`) is checked, applies, not wired on Omega and 2048
+  (`docs/rendering/hd-track-tone.md`, "Moa Therma's trees").
 
 ## Next Steps
 

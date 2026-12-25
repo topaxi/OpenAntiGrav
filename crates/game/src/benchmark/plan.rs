@@ -50,6 +50,7 @@ pub fn pin(options: &mut Options) {
     options.difficulty = oag_ai::Difficulty::default();
     options.skill_level = None;
     options.laps_override = None;
+    options.campaign_board = None;
     options.weapons_override = None;
     options.eliminator_kill_target = None;
     options.eliminator_score_target = None;

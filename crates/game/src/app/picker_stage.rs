@@ -256,7 +256,7 @@ pub(crate) struct PickerStage {
     /// HD's fly-by clip for the selected circuit - see [`fly_by`].
     fly_by: Option<fly_by::FlyBy>,
     /// The stereo eye the craft is drawn for - see [`stereo`].
-    eye: Option<oag_raceplay::stereo::Eye>,
+    eye: Option<oag_mesh::stereo::Eye>,
 }
 
 impl PickerStage {
@@ -842,7 +842,8 @@ pub(crate) fn read_preview(
         (&source, skin.filter(|s| !s.is_empty()))
         && let Some((_, entry)) = skins.iter().find(|(id, _)| id == skin)
     {
-        for line in crate::preview::paint(archives, entry, &name, &mut model) {
+        let player = previews.title.and_then(|title| title.race.player_skins);
+        for line in crate::preview::paint(archives, entry, &name, &mut model, player) {
             debug!("preview {name}: {line}");
         }
     }

@@ -252,7 +252,7 @@ fn graded_billboard_vertices(loaded: &race::Loaded) -> (usize, usize) {
             .texture
             .and_then(|t| model.textures.get(t))
             .and_then(Option::as_ref)
-            .and_then(|t| oag_render::gantry::slot_number(&t.label));
+            .and_then(|t| oag_mesh::gantry::slot_number(&t.label));
         if slot.is_none() {
             continue;
         }

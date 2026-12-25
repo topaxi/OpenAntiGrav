@@ -68,6 +68,7 @@ mod people;
 pub mod photo;
 pub mod pointer;
 pub mod pure;
+pub mod reveal;
 mod split;
 mod table;
 pub mod touch;
@@ -439,7 +440,7 @@ pub struct Rewards {
 /// confirmed on two live Time-Trial/Speed-Lap races; the Race/Zone/
 /// Eliminator branches are decompiled under the same law but not
 /// independently live-verified - see that page's own "Still open".
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Loyalty {
     /// The team's own display name (e.g. `"Assegai"`) - `RewardLine2`'s own
     /// `"%s %s"` of this and `ER_LOY` is built at draw time, not stored
@@ -453,6 +454,16 @@ pub struct Loyalty {
     /// `loyaltynum`'s `"%s %d"` of `ER_TOT_LOY` and this, and `loyaltybar`'s
     /// own fill width in pixels (`total * 0.00124`, not a fraction).
     pub total: u32,
+    /// Where the screen's reveal of this row stands; a default one is finished.
+    pub reveal: reveal::Reveal,
+}
+
+impl Loyalty {
+    /// `RewardLine2`'s text: the team's name and the disc's `ER_LOY`.
+    #[must_use]
+    pub fn line(&self, strings: &oag_ui::language::StringTable) -> String {
+        format!("{} {}", self.team_name, strings.get_or_id("ER_LOY"))
+    }
 }
 
 /// Wipeout HD/Fury's own `EndRace Rewards` - see [`hd::hd_rewards_draw_list`]

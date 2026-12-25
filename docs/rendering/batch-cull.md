@@ -28,7 +28,7 @@ forward, `5.04` reversed), the four arch boards at `(250,62,366)`, `(120,52,405)
 All three batches carry `pass_mask & 0x20 == 0` (`oag_vex::vex::Batch::is_culled`, `GU_CULL_FACE` on:
 [mesh-draw.md](../ghidra/functions/psp-pulse-usa/mesh-draw.md), "The plume is two-sided", confidence 90) and
 `depth_bias 0`. The craft's own PVS mask in sections 47 and 48 names both 57 and 63, so **both copies are in
-the visible set in the original too**: this is not a visibility toggle, and `oag_render::pvs::SwapConflicts`
+the visible set in the original too**: this is not a visibility toggle, and `oag_mesh::pvs::SwapConflicts`
 does not (and should not) treat 57 and 63 as alternatives, because it needs bit-identical vertices.
 
 ## Why it flickered

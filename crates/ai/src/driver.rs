@@ -460,8 +460,8 @@ impl Driver {
                 // A plan learned on a quicker-turning hull is followed at the
                 // share this one can carry (`SpeedPlan::share_for`), in corners
                 // only: the speed a gap needs is the gap's, whatever the hull
-                // turns at.
-                if run_up {
+                // turns at. A gap too short to be a takeoff needs its speed too.
+                if run_up || line.is_gap_approach(index) {
                     target
                 } else {
                     target * plan.share_for(ctx.yaw_ceiling)
@@ -642,12 +642,6 @@ impl Driver {
         if ctx.line.takeoff_within(self.index as usize, stretch) {
             return false;
         }
-        if gravity.is_some_and(|gravity| {
-            ctx.line
-                .flight_strays(self.index as usize, stretch, peak, gravity)
-        }) {
-            return false;
-        }
         let plan_allows = ctx
             .plan
             .filter(|plan| plan.len() == ctx.line.len())
@@ -655,7 +649,14 @@ impl Driver {
                 let lowest = plan.target_ahead(self.index as usize, peak, ticks, planned::PLAN_DT);
                 lowest * plan.share_for(ctx.yaw_ceiling) >= peak
             });
-        plan_allows && self.allows_speed(ctx, peak, stretch)
+        // The flights last: they cost many times the other tests together, and a craft that
+        // waits with a Turbo asks every tick.
+        plan_allows
+            && self.allows_speed(ctx, peak, stretch)
+            && gravity.is_none_or(|gravity| {
+                !ctx.line
+                    .flight_strays(self.index as usize, stretch, peak, gravity)
+            })
     }
 
     /// The steering command, as a turn-rate error.

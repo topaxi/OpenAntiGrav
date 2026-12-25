@@ -93,6 +93,19 @@ Rows sit at 32, 60, 88, 116, 144, 172, 200; the seven `helptext` widgets at 50,
 the selected row's is drawn, which is why two columns authored at the same `x`
 never collide.
 
+### Where the help line goes on a settings page
+
+Read off `Data.wad`'s front-end XML (Pulse PSP EU, 2026-12-25, confidence 95):
+the `helptext` widgets exist only in `MainMenu_Definition.xml`. The settings
+screens (`Single Player` in `RaceBox_Definition.xml`, `Settings` in
+`Additional_Definition.xml`) author none, and their rows are 23 apart, closer
+than the 18-unit help offset leaves room for. So a settings page of this build
+draws its help line, and the MUSIC page its disc path, under the last row (the
+note's place), wrapped between the label column and the same margin on the
+right; a path too wide for the line breaks after its separators. A row note
+(warning) takes the place instead. Chosen, since the original has no such line
+there. `Main Menu` and the other bare-column pages keep the measured offset.
+
 ## Colours
 
 **Confidence 90.**
@@ -189,6 +202,18 @@ layer, not a direction of travel.
 - the outgoing page **scales up and fades out**
 - the incoming page **scales up from smaller and fades in**, at the same time
 - the chrome - top bar title, footer - **crossfades in place without zooming**
+
+**Back runs the zoom the other way.** Confidence 90 (2026-12-25, USA disc, PPSSPP software renderer, one frame per
+`Gfx_PresentFrame` hit, one press each way with `scripts/psp-menu-transition-burst.py`, `--button circle` from
+`Grid Selection` and `--button cross` from `Main Menu`):
+
+| | page being left | page arriving |
+| --- | --- | --- |
+| forward (`cross`) | grows past the screen and fades out | grows in from smaller |
+| back (`circle`) | shrinks and fades out | shrinks in from larger than the screen |
+
+So the deeper page always sits behind the one above it. Ours draws the forward pair for both
+(`menu::Transition`, `crates/ui/src/menu/layers.rs`).
 
 The front end presents at **30 Hz**: the median gap between `Gfx_PresentFrame`
 hits is 41.0 ms including a websocket round trip of roughly 8 ms. 60 Hz would

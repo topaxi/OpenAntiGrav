@@ -30,6 +30,8 @@ struct Shipped {
     model_chunks: usize,
     /// The raw bytes, for the padding-bit assertion the parser does not make.
     blob: Vec<u8>,
+    /// The sibling `.vex`, where the circuit's directory has one of the same name.
+    vex: Option<Vec<u8>>,
 }
 
 fn every_pvs() -> Vec<Shipped> {
@@ -56,11 +58,13 @@ fn every_pvs() -> Vec<Shipped> {
                 .unwrap_or_else(|| panic!("{model_path}: the sibling model reads"))
                 .meshes
                 .len();
+            let vex = open.read_path(&path.replace(".pvs", ".vex")).ok();
             out.push(Shipped {
                 path,
                 pvs,
                 model_chunks,
                 blob,
+                vex,
             });
         }
     }
@@ -94,6 +98,33 @@ fn every_declared_chunk_count_is_the_sibling_models() {
         );
         assert!(file.pvs.cells() > 0, "{}: no cells", file.path);
     }
+}
+
+/// **The chunk file is a circuit's only partition.** Every `.vex` beside a `.pvs` keeps its
+/// geometry outside the file, so a race never places draws in `section` nodes and never looks
+/// for swap pairs among them.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn every_circuit_keeps_its_geometry_outside_the_vex() {
+    if image().is_none() {
+        return;
+    }
+    let shipped = every_pvs();
+    let mut seen = 0;
+    for file in &shipped {
+        let Some(vex) = &file.vex else { continue };
+        assert!(
+            oag_vex::vex::geometry_is_external(vex),
+            "{}: its .vex carries geometry of its own",
+            file.path,
+        );
+        seen += 1;
+    }
+    println!(
+        "{seen} of {} .pvs files have a .vex beside them",
+        shipped.len()
+    );
+    assert_eq!(seen, SHIPPED);
 }
 
 /// **A cell's bitmap is `ceil(chunks / 8)` bytes, and the disc proves it by

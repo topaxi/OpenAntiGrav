@@ -55,6 +55,20 @@ Vita's small, separate `SimpleMesh_Load`/`SimpleMesh_Construct` pair, which
 reads as heavier inlining rather than a clean 1:1 match, and so was left
 unnamed rather than forced.
 
+## Subsystem census
+
+`search_strings("\.cpp")` returns 357 debug-tag paths (2026-09-15), by top-level directory:
+
+| Directory | Count | What |
+| --- | ---: | --- |
+| `Frontend/` | 189 | Menu items (90), screens (40), general and plugin scaffolding |
+| `Backend/` | 76 | Race and mode managers, collision, ships, weapons, world |
+| `System/` | 59 | Render (importers, 50+), sound, system, particles |
+| `Network/` | 8 | `Community`, `raknet`, `Unity` |
+| `GameModes/` | 3 | A directory of its own beside `Backend/General` ([weapons.md](weapons.md)) |
+| `Game/` | 4 | `GameRoot`, `Profile`, `GloryMoment`, `FunkLayer` |
+| SDK and platform loaders | about 18 | Third-party scaffolding |
+
 ## Pages
 
 - [shockwave.md](shockwave.md) - the shockwave rings write a ripple into the distortion buffer: the
@@ -100,6 +114,8 @@ unnamed rather than forced.
   table for 83 of 117 named functions and 15 data anchors, the data anchors checked live.
 - [colorscale.md](colorscale.md) - the 1.07 composite's `ColorScale`: handle, source global, rests at (1,1,1); gate unread.
 - [endrace-loyalty.md](endrace-loyalty.md) - 1 function: the loyalty award, HD's law repeated.
+- [weapon-tables.md](weapon-tables.md) - which of the five weapon tables each mode reads (1.07): 2048's pair on the 2048
+  circuits; no `names.tsv` rows.
 - [weapons.md](weapons.md) - 30 functions: nine weapon-manager constructors
   transferred from `ps3-hdfury-eu/weapons.md` by `.cpp` tag (plus the finding
   that `WeaponExplosions_Construct`, a separate function on `ps3-hdfury-eu`,

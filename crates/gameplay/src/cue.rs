@@ -600,6 +600,9 @@ pub enum Cue {
     SpeedLapSilver,
     /// `"bronze_med_shrt"`. See [`Self::SpeedLapGold`].
     SpeedLapBronze,
+    /// The wrong-way warning lighting: `"WRONGWAY"`, once per blink, played dry at `0x400`
+    /// with the HUD's own bank (`Hud_UpdateWrongWay`, `docs/gameplay/wrong-way.md`).
+    WrongWay,
     /// The HUD's message line sounding: `"MESSAGE"` in `hud.bnk` (0.34 s), played
     /// dry (`Sound_PlayNamedInSlot`, `0x400`) by `Hud_UpdateMessages`
     /// (`0x0881f148`) the tick a slot starts showing. Decompiled, not yet heard
@@ -1030,9 +1033,10 @@ impl Cue {
         Self::ShipOnFire,
     ];
 
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 44] = [
         Self::SpeedupPad,
         Self::Message,
+        Self::WrongWay,
         Self::Turbo,
         Self::Collision,
         Self::Absorb,

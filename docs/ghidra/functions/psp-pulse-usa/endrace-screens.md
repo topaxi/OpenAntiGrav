@@ -735,8 +735,8 @@ endrace-rewards-gold` with the page's hardcoded award and total temporarily set 
 next to the capture: ten full segments and a half-cut 11th in both, the same edge to within a pixel. Preconditions that are pokes, not the game's own path: the
 record's `+8` was written, and `g_race_laps` was shortened; the displayed total therefore says nothing about earning
 50000 points. Each point was seen once (one race each). Confidence **93**
-for the width law and slope (a runtime trace, one binary); the pre-ticker visibility below is still unchased.
+for the width law and slope (a runtime trace, one binary).
 
 Visible bit: `loyaltybar`, `loyaltybg` and `loyaltynum` get `+0x2c |= 4` only inside the
-end-of-ticker branch (`cycle == reasonCount`), so the original probably keeps them hidden
-until the ticker finishes; this build draws them from the first frame. Not chased.
+end-of-ticker branch (`cycle == reasonCount`). Confirmed at runtime 2026-12-25; the whole
+reveal is in `docs/ui/endrace-screens.md`, "The loyalty row is revealed".

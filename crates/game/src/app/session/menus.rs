@@ -134,6 +134,7 @@ impl Session {
             .context("this run has no menus: nothing loaded a font or a sprite sheet")?;
         // Everything below this is a load, and a load is not a frame time.
         self.stalled = true;
+        self.rescan_skins();
         // The skin decides the row pitch, and the pitch decides how many rows a
         // page shows - so the window has to be told before anything scrolls.
         // The face the rows will be drawn in, which is also the face whose
@@ -733,6 +734,7 @@ impl Session {
         race_options.eliminator_score_target = None;
         race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
+        race_options.campaign_board = None;
         // Resolved before the circuit below, and out of its usual
         // order beneath the class and difficulty rows: which list a
         // stored circuit is checked against - the race one or the

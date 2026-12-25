@@ -753,3 +753,122 @@ fn with_pulse_detonator_mod() -> Option<std::path::PathBuf> {
     oag_source::layers::register_mod_folder(&root, "oag.detonator-pulse");
     Some(root)
 }
+
+/// The player's own picture reaches the textures the hull samples, on both Pulse discs.
+///
+/// Three solid quadrants, so the assertion is on which colour landed where rather than on a slot
+/// count: the PSP hull's three textures, the PS2 hull's atlas quadrants.
+fn a_picture_reaches_the_hull(path: &str) {
+    let Some(image) = oag_testdata::image(path) else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::TimeTrial,
+        team: Some("Feisar".to_string()),
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let mut hull = loaded.liveries[0].hull.clone();
+
+    const COLOURS: [[u8; 4]; 3] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+    let mut picture = vec![0u8; 256 * 256 * 4];
+    for (colour, (column, row)) in COLOURS.iter().zip([(0, 0), (1, 0), (0, 1)]) {
+        for y in row * 128..(row + 1) * 128 {
+            for x in column * 128..(column + 1) * 128 {
+                picture[(y * 256 + x) * 4..][..4].copy_from_slice(colour);
+            }
+        }
+    }
+    let scratch = oag_testdata::scratch::dir("player-skin-hull");
+    let file = scratch.join("Quadrants.png");
+    let png = oag_texture::png::encode_rgba(256, 256, &picture);
+    std::fs::write(&file, png).expect("writing the picture");
+
+    let title = oag_source::title::open_source(&image.display().to_string(), vec![], vec![])
+        .expect("opening the disc");
+    let mut archives = title.archives;
+    let mut report = Vec::new();
+    oag_livery::ship_skin::apply(
+        &mut archives,
+        &oag_livery::user_skin::entry(&file),
+        "Data\\Ships\\Feisar\\Ship.vex",
+        &mut hull,
+        title.title.race.player_skins,
+        &mut report,
+    );
+
+    let ps2 = hull
+        .textures
+        .iter()
+        .flatten()
+        .any(|slot| oag_mesh::mesh::ship_skin::is_ps2_atlas(&slot.label));
+    let at = |label: &dyn Fn(&str) -> bool, u: f32, v: f32| -> [u8; 4] {
+        let slot = hull
+            .textures
+            .iter()
+            .flatten()
+            .find(|slot| label(&slot.label))
+            .unwrap_or_else(|| panic!("no such slot on the hull: {report:?}"));
+        let base = oag_mesh::mesh::ship_skin::base_level(slot).expect("an RGBA slot");
+        let x = (u * base.width as f32) as usize;
+        let y = (v * base.height as f32) as usize;
+        base.rgba[(y * base.width as usize + x) * 4..][..4]
+            .try_into()
+            .expect("a pixel")
+    };
+    if ps2 {
+        // Feisar's atlas order: texture1 bottom left, texture2 bottom right, texture3 top left.
+        let atlas = |label: &str| oag_mesh::mesh::ship_skin::is_ps2_atlas(label);
+        assert_eq!(at(&atlas, 0.25, 0.75), COLOURS[0], "{report:?}");
+        assert_eq!(at(&atlas, 0.75, 0.75), COLOURS[1], "{report:?}");
+        assert_eq!(at(&atlas, 0.25, 0.25), COLOURS[2], "{report:?}");
+    } else {
+        for (index, colour) in COLOURS.iter().enumerate() {
+            let name = format!("texture{}", index + 1);
+            let slot = |label: &str| label.to_ascii_lowercase().contains(&name);
+            assert_eq!(at(&slot, 0.5, 0.5), *colour, "{name}: {report:?}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_player_picture_reaches_a_psp_hull() {
+    a_picture_reaches_the_hull("data/images/pulse-psp-eu.chd");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_player_picture_reaches_a_ps2_hull() {
+    a_picture_reaches_the_hull("data/images/pulse-ps2-eu.chd");
+}
+
+/// A network race flies the team's normal paint whatever the player picked: nobody else holds
+/// the file, so the loader does not even look for it.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_network_race_leaves_the_player_skin_alone() {
+    let Some(image) = image() else {
+        return;
+    };
+    let report = |network: bool| {
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            team: Some("Feisar".to_string()),
+            skin: Some("user:no-such-picture".to_string()),
+            network,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+        .report
+    };
+    let looked_for = |report: &[String]| report.iter().any(|line| line.contains("player skin"));
+    assert!(looked_for(&report(false)), "offline, the pick is resolved");
+    assert!(!looked_for(&report(true)), "on the network it is dropped");
+}

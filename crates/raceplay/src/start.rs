@@ -226,6 +226,7 @@ impl Race {
             wreck_blast_carry,
             magstrip_wake,
             magstrip_pob,
+            water,
             leach_strip,
             missile_trail,
             wingtip,
@@ -852,6 +853,7 @@ impl Race {
                     last_respawn_cause: [None; oag_gameplay::MAX_SHIPS],
                     cage_reset: [false; oag_gameplay::MAX_SHIPS],
                     breadcrumbs,
+                    repeat_falls: Default::default(),
                     weapons_on,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
@@ -883,6 +885,7 @@ impl Race {
                     beneath_ticks: [0; oag_gameplay::MAX_SHIPS],
                     beneath_wide: [false; oag_gameplay::MAX_SHIPS],
                     stalled_ticks: [0; oag_gameplay::MAX_SHIPS],
+                    pinned: Default::default(),
                     distant_ticks: [0; oag_gameplay::MAX_SHIPS],
                     rescue_distance,
                     player_rescue_distance,
@@ -1158,6 +1161,7 @@ impl Race {
                         magstrip_wake::Wakes::new(anchors)
                     }
                 }),
+                water_tails: super::water_tail::WaterTails::new(&water),
                 leach_strip: leach_strip.map(crate::leach_strip::Strip::new),
                 quake_point: None,
                 quake_surface: None,

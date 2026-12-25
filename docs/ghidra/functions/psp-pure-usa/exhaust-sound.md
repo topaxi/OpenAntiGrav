@@ -165,7 +165,7 @@ constants than any other cue this thread has found so far.
 
 ## History
 
-- **2026-09-04.** Written answering `every-sfx-trigger-is-a-pulse-reading-applied.md`'s
+- **2026-09-04.** Written answering the Pure SFX trigger pass's
   `Engine` cue for Pure.
 - **2026-09-23.** Added `Exhaust_UpdateEngineSound`, `Exhaust_Update` and
   `ExhaustFlare_OnSpeedupPad`, closing the "not verified" bullet on the

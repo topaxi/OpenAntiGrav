@@ -1,6 +1,6 @@
 use super::*;
-use crate::stereo::{EyePair, eyes};
 use oag_display::stereo::Layout;
+use oag_mesh::stereo::{EyePair, eyes};
 
 /// A whole HD picture on a circuit with the planar sea, the eye 20 units up.
 fn hd_sea(glass: Option<GlassFacts>, frame_work: bool) -> FrameFacts {

@@ -27,7 +27,7 @@ resolution controller (`crates/present/src/drs`), which does nothing while the G
   compare pairs re-rendered (`just compare-rerender-ours`) not worse.
 - **No simulation change.** Render side only; determinism hashes untouched.
 - **Acceptance on the Deck.** Before/after `frame-phases` totals and `submit` on HD Anulpha Pass in a
-  moving race (recipe in `the-decks-60-fps-is-anulpha-pass-submit-cost.md` in this directory), plus HD and
+  moving race (recipe in `the-deck-holds-90-on-hd-anulpha-pass-what-is-left.md` in this directory), plus HD and
   Pulse default circuits; workstation numbers as corroboration. A lane that does not move the Deck number
   reports that honestly.
 - **At most one lane in `crates/mesh` at a time**; these run in order.

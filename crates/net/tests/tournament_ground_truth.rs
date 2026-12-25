@@ -404,7 +404,10 @@ pub(crate) fn fly_lan(clients: &mut [oag_net::client::Client], sources: &[&str])
             LanEnd {
                 seat: welcome.seat,
                 params: welcome.params,
-                board: client.final_board().expect("told").clone(),
+                board: client
+                    .final_board()
+                    .unwrap_or_else(|| panic!("no final board: {:?}", client.phase()))
+                    .clone(),
                 moved: grid
                     .iter()
                     .zip(places(race))

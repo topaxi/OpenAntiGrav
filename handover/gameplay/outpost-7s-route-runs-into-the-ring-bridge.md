@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-31
+updated: 2026-12-25
 summary: "07's route line runs into the ring bridge; capture what an original opponent does there before any line of ours"
 size: M (40)
 difficulty: medium (40)
@@ -29,6 +29,10 @@ fail too.
   progress test is off (`NEVER_STUCK`). A no-progress limit on route plans only (learning and
   verification) would end 07's parked runs early and change no verdict, since a parked run never laps.
   Do not extend it to ring plans: `01_Track` PHANTOM's note on `Run::best` says why.
+
+- **Outpost 7 reversed, the original's field (2026-12-25):** a craft that misses the bridge's ramp lands on
+  the lower road and now re-commits onto it and drives on (`stuck_census`,
+  `a_craft_under_outpost_7s_bridge_takes_the_lower_road`). It used to steer at the bridge from under it.
 
 ## Next Steps
 

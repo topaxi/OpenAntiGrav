@@ -34,6 +34,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         label,
         track_classes,
         nodes,
+        water,
         foreign_art: track_art,
         stats,
         stats_name,
@@ -770,7 +771,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             report.push(line);
         }
     }
-
     oag_assets::load_trace::phase("gantry and visibility");
     // Before the visibility build, as the billboard placeholders' strip is: a screen with
     // nothing to show leaves the draw list.
@@ -802,6 +802,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         gantry_visibility::zone_shares_texture(title, options.mode, fallback),
         fallback.is_some(),
         options.mode,
+        options.campaign_board.as_deref(),
         start_position.as_ref(),
         screens.as_mut(),
         &mut report,
@@ -1270,6 +1271,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         sight,
         magstrip_wake: magstrip_wake.anchors,
         magstrip_pob: wm.magstrip_pob,
+        water,
         leach_strip: magstrip_wake.leach_anchors,
         missile_trail: magstrip_wake.missile_trail,
         wingtip: magstrip_wake.wingtip,

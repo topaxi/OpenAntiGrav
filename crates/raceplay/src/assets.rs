@@ -99,10 +99,10 @@ pub(super) fn leach_beam_texture(
 
 #[cfg(feature = "fx")]
 /// [`particle_effect`] with the per-effect laws a title lists for `name`
-/// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates}`). `walk` is the
+/// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates, spawn_frames}`). `walk` is the
 /// colour walk and `owner` the effects of the title whose archive `dir` is in, which is not
 /// always the one `effects` is: the particle update's own laws
-/// (`oag_title::Effects::{flipbooks, size_ramps, rolled_quads}`) are read from it.
+/// (`oag_title::Effects::{flipbooks, size_ramps, stepped_size, half_rate_particles, rolled_quads}`) are read from it.
 pub(super) fn listed_particle_effect(
     archives: &mut oag_assets::Archives,
     dir: &str,
@@ -135,9 +135,17 @@ pub(super) fn listed_particle_effect(
             capped: effects.capped_bars.contains(&name),
         },
     )?;
+    if let Some(&(_, rows)) = effects
+        .spawn_frames
+        .iter()
+        .find(|(listed, _)| *listed == name)
+    {
+        effect.frame_scale = rows;
+    }
     if effects.turbulence.contains(&name) {
         effect.with_turbulence();
     }
+    effect.half_rate = owner.half_rate_particles.is_some();
     if let Some(pool) = owner.particle_pool {
         effect.share_pool(pool.particles);
     }
@@ -146,7 +154,7 @@ pub(super) fn listed_particle_effect(
         oag_title::ColourWalk::LightBlend => psys::ColourLaw::LightBlend,
     });
     if let Some(program) = owner.particle_program {
-        effect.with_mode3_gain(program.mode3_gain);
+        effect.with_linear_colour(program.mode3_gain);
     }
     Ok((effect, note))
 }
@@ -863,14 +871,18 @@ pub(super) fn load_weapon_ai(
     }
 }
 
+/// The weapon table a race of `mode` on `track` reads ([`oag_title::Title::weapon_tables`]). A named
+/// table that is missing or does not parse leaves the race with none, and a report line says so:
+/// another family's would race on the wrong numbers.
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
-    mode: Mode,
+    (mode, track): (Mode, &str),
     layering: &oag_source::layers::Layering,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
     use oag_tables::weapons::patch::Table;
+    let tables = title.weapon_tables(track);
     // The file read, and the name a mod's patches give it (none for Detonator's own).
     let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator
@@ -879,19 +891,19 @@ pub(super) fn load_weapons(
         // damage, and the Cannon block its recharge.
         (entry, None)
     } else if mode == Mode::Eliminator {
-        match title.weapons.elimination {
+        match tables.elimination {
             Some(entry) => (entry, Some(Table::Elimination)),
             None => {
                 report.push(format!(
                     "{}: this title ships no Eliminator weapon table; racing on \
                      its ordinary one instead",
-                    title.weapons.race
+                    tables.race
                 ));
-                (title.weapons.race, Some(Table::Race))
+                (tables.race, Some(Table::Race))
             }
         }
     } else {
-        (title.weapons.race, Some(Table::Race))
+        (tables.race, Some(Table::Race))
     };
     let blob = match archives
         .read_name(entry)
@@ -913,6 +925,7 @@ pub(super) fn load_weapons(
             return None;
         }
     };
+    keep_the_titles_hit_shakes(title, &mut stats);
     report.push(format!(
         "{entry}: {} weapon(s) with an absorb value, {} pickup table(s)",
         stats.absorb.len(),
@@ -941,6 +954,17 @@ pub(super) fn load_weapons(
         ));
     }
     Some(stats)
+}
+
+/// Drops the camera shakes a table authors where the title's program is not known to read them
+/// ([`oag_title::weapons::Weapons::hit_shakes_from_table`]): a hit then shakes by the literal.
+pub(super) fn keep_the_titles_hit_shakes(
+    title: &oag_title::Title,
+    stats: &mut oag_tables::weapons::WeaponStats,
+) {
+    if !title.weapons.hit_shakes_from_table.value {
+        stats.hit_shakes.clear();
+    }
 }
 
 /// The table in `blob` with the enabled mods' patches set on it (`docs/tools/mods.md`,

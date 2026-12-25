@@ -1,129 +1,33 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-10-27
-summary: "USSE stream is classified and listed (scripts/vita-usse.py, oag_rcs::gxp::usse); ldst/sop2m and the name binding stay open"
+updated: 2026-12-25
+summary: "GXP: ldst and sop2m are refused, eight header words are unnamed, and no program is bound to its shader name"
 ---
 
-# 2048's GXP containers decode and the USSE stream is listed; ldst and sop2m and the name binding are open
+# 2048's GXP programs: what the reader does not say
 
-`docs/rendering/shadows.md` was blocked on tooling rather than on evidence:
-this repository had a PS3 fragment-microcode decoder and no Vita equivalent,
-so not one of 2048's shader programs could be read. The container half is now
-done - [`docs/formats/gxp.md`](../../docs/formats/gxp.md),
-[`scripts/vita-gxp.py`](../../scripts/vita-gxp.py), `oag_rcs::gxp`,
-`crates/rcs/tests/gxp_ground_truth.rs` - at **97,899 of 97,899 programs
-decoding over 22,056 files**, header, code extents, tables and the parameter
-table with its names.
-
-**2026-10-27: the stream is read** (`scripts/vita-usse.py`, `oag_rcs::gxp::usse`; all 5,883,746
-words classified, 97,799 of 97,899 programs listed, the 178 eboot programs in full; Canvas3D's
-lattice shaders read, `fc01_dummy`'s fog corrected: [gxp.md](../../docs/formats/gxp.md#the-instruction-stream)).
-What follows is the 2026-09 state. The instruction stream was **located, its opcode field found, and
-no opcode named** - the last of those is where this stops being
-comparable to the PS3 side. **2026-09-04**: `scripts/vita-gxp.py opcodes`
-swept both regions' full corpus (323,937 programs, 19.3M instructions) and
-found the primary and secondary op1 field is a **variable-width prefix, not
-one fixed width** - at 5 bits, 8 of 9 dominant groups (89.9% of primary
-instructions) close cleanly, but the largest (`00000`, 10.1%) is not one
-opcode there and keeps splitting through at least 8 bits, evidence of a real
-variable-length instruction-group selector rather than a single N-bit field
-- and that secondary code's last instruction sets bit 50 with a full
-corpus-wide closure by two independent tests, holding even when
-single-instruction blocks are excluded. Primary code has no equally clean
-end bit by either test, consistent with its own end flag moving with the
-variable-width format selector. See
-[`docs/formats/gxp.md`](../../docs/formats/gxp.md)'s "The opcode field is
-located" section for the numbers and the license reasoning: Vita3K's own
-USSE decoder (GPL-2.0-or-later) was read as an **oracle** to check these two
-findings after they were derived from the bytes, never as a source to
-transcribe from - this project's own license bar rules a GPL decoder's
-tables out of an MIT/Apache-2.0 tree, so naming an actual opcode from here
-needs an independently-derived reading, not a port. (A first pass here also
-claimed "5 bits is where the field closes" outright and was wrong - caught
-by following each dominant group to its own children rather than trusting a
-monotone coverage statistic; see `gxp.md`'s own note on the trap.)
+The containers and the USSE instruction stream are read
+([gxp.md](../../docs/formats/gxp.md), `scripts/vita-gxp.py`, `scripts/vita-usse.py disasm`,
+`oag_rcs::gxp`).
 
 ## Open
 
-- ~~**The USSE instruction stream.**~~ **Read 2026-10-27**, see the top. `ldst` (288 words) and `sop2m` (28) in 100 programs are refused by name; `tst`'s sign/zero fields and `branch`'s offset unit are raw. Older text: both programs' extents close on their own
-  declared counts and the width is fixed at 8 bytes by `+0x74` agreeing with
-  `+0x40 + 8 * +0x3c` on all 97,899. **2026-09-04**: the op1 field's *bit
-  position* is now found (top 5 bits, both primary and secondary; secondary's
-  end bit at bit 50 closes corpus-wide by two independent tests) - see above.
-  **Still open, and this is the harder half**: no opcode is *named*. This is
-  the piece that would turn "`track_proximity_shadow_fp` binds no shadow
-  sampler" into "here is what it computes", and it needs the sixteen-plus op1
-  values this pass found to each be tied to a real operation - likely via the
-  same kind of route `ps3-microcode.py` used for NV40 (an independently
-  re-derivable structural argument, not a transcription), since Vita3K's own
-  GPL-licensed decoder can be checked against but not copied from. Naming a
-  single opcode this way, end to end, is probably a session's work by itself.
-- **Which of an executable's programs is which name.** In the **v1.04 patch**
-  the 67 `_vp`/`_fp` strings and the 67 containers agree in count *and* in
-  their 32 / 35 split - but the **base** build embeds **111** containers
-  against the same 67 names, so the correspondence is not structural and the
-  count match is worth 40 at most. Within the patch build, the parameters of
-  the first fifteen line up persuasively with the names
-  in address order - `quantize`/`invWvp`/`depthTex`/`colourTex` reads exactly
-  like `Zone2048_Voxelize_vp`, `mainScaleBias`/`bloomScaleBias` like the
-  `wo_composite_*` family. **It stops lining up around the twentieth**:
-  ordinal 20 is `globalAmbient`/`lightColour`/`Ka`/`Kd`, which reads like
-  `RenderPrimitives_AmbientDiffuse_vp` and not like `psys_normal_vp`. The
-  containers are also grouped by type (27 vertex, then 29 fragment, then a
-  mixed run of 11) while the names are not, so any correspondence is per-type
-  at best. **Confidence 40, nothing named on it**, per
-  [ADR-0005](../../docs/architecture/adr/0005-ghidra-conventions.md).
-- **The pointer chase that would settle it.** There is no `.data` word holding
-  either a name's or a blob's address: the Vita eboot is a **relocatable SCE
-  ELF** (type `0xfe00`), and its third program header, `LOOS+0xfffff01` at
-  file offset `0x540ae0`, is 0x3e13 bytes of relocation table nobody here has
-  parsed. Parsing it, or reading the ARM `MOVW`/`MOVT` pairs that materialise
-  the two addresses in the registration code, is the way to a real binding.
-  Untried.
-- **Eight header words carry non-constant values and have no recovered
-  meaning**: `+0x2c`, `+0x30`, `+0x38`, `+0x5c`, `+0x64`, `+0x68`, `+0x98`,
-  `+0xa8`. `+0x64` correlates with a value inside the container records on the
-  three programs read by hand, which is a lead and not a reading.
+- `ldst` (288 words) and `sop2m` (28) are refused by name, in 100 programs; `tst`'s sign and zero
+  fields and `branch`'s offset unit are raw.
+- Header words `+0x2c`, `+0x30`, `+0x38`, `+0x5c`, `+0x64`, `+0x68`, `+0x98`, `+0xa8` vary and have
+  no meaning. `+0x64` correlates with a value in the container records on three programs.
+- Which of an executable's programs is which name (confidence 40, nothing named). The base eboot
+  embeds 111 containers against 67 names; the v1.04 patch's counts agree but the order stops matching
+  around the twentieth.
+
+- `track_proximity_shadow_fp` was never read from its listing
+  ([shadows.md](../../docs/rendering/shadows.md) knows only that it binds no parameter named
+  "shadow"). The road's shadow law is measured without it, so this is curiosity, not a picture.
 
 ## Next Steps
 
-1. ~~**Decode the USSE stream**, on the model of `scripts/ps3-microcode.py`.~~ **Done 2026-10-27.**
-   **The opcode field's location is done, 2026-09-04**: a variable-width
-   prefix, 5-6+ bits depending on the instruction, both primary and
-   secondary, plus secondary's end bit at bit 50 - see above. **What's left
-   is naming a single op1 value.** `scripts/vita-gxp.py opcodes` gives the
-   field and the corpus to check any candidate against
-   (17.4M primary / 2.0M secondary instructions, both regions); `Vita3K`'s
-   own USSE translator remains the external corroboration to check a reading
-   against, never to transcribe from, per the license reasoning above.
-2. **Read `track_proximity_shadow_fp`** (the listing exists now: `scripts/vita-usse.py disasm`) and settle what 2048 actually
-   draws for a ship shadow. The container half already narrowed it: it binds
-   no parameter whose name contains "shadow", so whatever it does it does not
-   sample a named shadow texture.
-4. **Parse the SCE relocation segment** if the name binding matters. It would
-   also serve `handover/tooling/2048s-vita-eboots-are-imported-re-not-started.md`,
-   which has the same problem from the Ghidra side.
-
-## Two traps worth carrying forward
-
-- **A field that is constant over a sample is not a constant.** `+0x20` is
-  zero on all 44,603 programs in one eboot and `data.psarc` and carries `1`
-  or `0x112` on 24 programs in the two DLC archives. A first pass named it
-  `always_zero` and *enforced* it, which reads as a clean two-thirds pass and
-  a mysterious failure on the rest. Sweep every archive - and **both eboots**,
-  which is the same trap at file scale: 111 programs against 67.
-- **`docs/formats/gxp.md` already existed and was nearly overwritten.** It
-  carried the 2026-08-30 Zone-composite read, traced bind sites and all, and a
-  `Write` of a "new" page silently replaced it; `git status` showing `M`
-  rather than `??` is what caught it. The two readings are merged now and the
-  older one turned out to be the **cross-check** that lifts the header's
-  confidence, not content to be preserved out of politeness. Check `git
-  status` before assuming a docs page is new.
-- **A vacuously-true candidate survives a weak test.** `+0x20` and `+0x24`
-  both pass "the parameter table lands inside the program", because zero
-  parameters fit anywhere. The closure that separates them - the last name's
-  NUL landing on the declared size - decides it 3,540 to 0. `is_ok()` proves
-  nothing here for exactly the reason
-  `crates/vex/tests/shadow_occluder_ground_truth.rs` says it proves
-  nothing there.
+1. To bind names, parse the SCE relocation segment (third program header, `LOOS+0xfffff01` at file
+   offset `0x540ae0`, `0x3e13` bytes) or read the `MOVW`/`MOVT` pairs in the registration code. The
+   Ghidra side has the same need
+   ([2048s-vita-eboots-are-imported-re-not-started.md](2048s-vita-eboots-are-imported-re-not-started.md)).

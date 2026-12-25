@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-24
-summary: "Open: Rocket hit fire, mode 3 gain unconfirmed live, Missile hit, Omega casings, flipbooks, plasma sphere"
+updated: 2026-12-25
+summary: "Open: Rocket hit's olive smoke, weapon pairs to recapture, unlisted 2048 effects, Omega casings, flipbooks, plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -64,18 +64,15 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    `oag_pob` reads HD's offsets and Omega's record is 8 bytes longer from `+0xc84`
    ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "The atlas
    frame").
-9. **The Rocket hit's white fire** (M (40), medium (35)): with the colour walk fixed
-   ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md)) ours
-   draws the black core, but not the original's bright fire on its lower right at 0.2 s. The
-   craft-hit path spawns only `WO_ROCKET_EXPLO`; a second Rocket of the volley ending on a wall
-   is the untested source. The yellow card there is the original's too, but ours is brighter at
-   the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
-   card"). Also open there: whether a race runs the job update path. The mode 3 gain does not supply the fire.
-10. **The gain of colour mode 3 emitters** (S (60), easy (60)): wired on 2048 from static reading,
-    unconfirmed on a running draw
-    ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The
-    colour gain of mode 3 emitters"): poke the word `0x814d3024` from 2.0 to 1.0 on a frozen Rocket
-    frame. Omega sets the same flag and is not wired.
+9. **The Rocket hit's olive smoke** (S (55), medium (50)): ours plays `BANG_GLOW`'s yellow over the black
+   smoke, where the original's mode 2 template keeps the colour its pool slot last held
+   ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md), "Open: the
+   olive smoke"). Next read: the order `Psys_AllocTemplateParticle` (`0x812a648a`) hands slots out in.
+   It is the same leftover as item 11's flash, so one answer serves both.
+10. **Recapture the weapon pairs on Vita3K 4285** (S (60), easy (65)): the stored originals are from 4095,
+    which draws mode 3 emitters too bright
+    ([vita3k-capture.md](../../docs/reverse-engineering/vita3k-capture.md), "Vita3K 4095 does not clamp a
+    vertex colour"). The six Rocket pairs first. Omega sets the same gain and is not wired.
 11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the release flash is drawn, with
     a paler edge than the original's, whose colour is a pool leftover (same page, "Templates of mode
     2"; whether ours should copy that is open); the travelling ring is
@@ -89,17 +86,12 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     ([cannon-casings.md](../../docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md)).
     Omega needs a per-event HD or 2048 mode, and its flipbook offsets (item 8) checked. The wall
     hit's second effect (`0x811ddde4`, round state 5, fourcc `0x43424f57`) is unread.
-13. **The Missile hit** (M (35), medium (35)): compared at matched pose 2026-12-24 (rival held
-    25 units ahead by a scratch capture hack, not committed; the stored pair still holds 60).
-    Two differences, causes unread: at 0.05 s ours draws a radial starburst from
-    `WO_MISSILE_EXPLO`'s `FASTSPARKS` and spark emitters (shape 4, velocity mode 0, which ours
-    reads as radial) where the original shows short vertical yellow lines; at 0.46 s the
-    original still glows around the struck craft and ours has faded. Ruled out: the sprite
-    templates (unmuting the effect barely changes the frame), and the ten streaks (they start,
-    and are presumed to be the orange beams in both). At 0.46 s `WO_MISSILE_EXPLO` and `WO_DAMAGE_MILD` both still
-    draw in ours (removing either changes the frame), but only as faint smoke and a few embers, with
-    nothing as bright as the original's glow; the light is under 1 % by then. Next: a Vita3K capture at the hit tick and the particle
-    spawn's shape-4 direction in 2048; `0x811f75fe` spawns the effect with a camera-facing frame.
+13. **2048's effects outside `far_bars` and `extents`** (S (55), medium (45)): both laws belong to the
+    executable's builders and hold for every emitter
+    ([particle-bars.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md), "Wired"), but the
+    lists still name effects one by one. Pair the unlisted ones, then replace the lists by the law.
+    Also unread there: the thin white ring round a Missile's hit and the launch smoke ours leaves over
+    the nose ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The hits on a craft").
 14. **2048's laid Bomb hull is too dark, and so is the craft in a Bomb blast** (M (35), hard (30)): the
     hull's own GXP program is unread.
 15. **Omega's Quake press and wave start** are unread; it runs 2048's
@@ -120,7 +112,7 @@ rings, frames and colours were wired after the ranked table was taken):
 1. Item 11, the Plasma.
 2. Item 10, the Mine's halo: HD's program is read
    ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)), 2048's and Omega's are not.
-3. Item 13, the Missile hit's picture.
+3. Item 9, the Rocket hit's olive smoke.
 4. Omega: item 8 (flipbooks), then item 3 (plasma sphere, Missile explosion), then item 2.
 5. The `ours.png` of the Quake, Bomb, Rocket and start beam pairs in the comparison repository are older
    than these fixes: `just compare-rerender-ours --only 2048-vita`.

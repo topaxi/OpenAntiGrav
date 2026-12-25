@@ -147,7 +147,7 @@ impl LauncherStage {
         {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
-            let words = launcher.words();
+            let words = launcher.words().clone();
             let documents = jobs.documents.clone();
             jobs.check = Some(Task::spawn("check-files", move || {
                 check(&files, &folders, &installed, &words, &documents)
@@ -194,7 +194,7 @@ impl LauncherStage {
         if let Some((files, mode, game, total)) = launcher.take_copy_request() {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
-            let words = launcher.words();
+            let words = launcher.words().clone();
             documents::keep_awake(true);
             let progress = Arc::new(Progress::default());
             let shared = progress.clone();
@@ -233,7 +233,7 @@ fn check(
     files: &[PathBuf],
     folders: &Folders,
     installed: &[String],
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     let target = folders.games.as_path();
@@ -317,7 +317,7 @@ fn stand_ins(picked: Vec<Document>) -> (Vec<PathBuf>, HashMap<PathBuf, Document>
 fn check_documents(
     files: &[PathBuf],
     target: &std::path::Path,
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     let docs: Vec<&Document> = files.iter().filter_map(|f| documents.get(f)).collect();
@@ -344,14 +344,17 @@ fn check_documents(
 }
 
 /// `trouble` as the error whose text ends up in the player's failure line.
-fn spoken(trouble: Trouble, words: &launcher::package::Words) -> std::io::Error {
+fn spoken(
+    trouble: Trouble,
+    words: &oag_ui_screens::shell::launcher::package::Words,
+) -> std::io::Error {
     std::io::Error::other(launcher::trouble_reason(trouble, words))
 }
 
 /// A document's stream, its failures in the player's words and the system's in the log.
 struct Spoken<R> {
     reader: R,
-    words: launcher::package::Words,
+    words: oag_ui_screens::shell::launcher::package::Words,
 }
 
 impl<R: std::io::Read> std::io::Read for Spoken<R> {
@@ -367,7 +370,7 @@ impl<R: std::io::Read> std::io::Read for Spoken<R> {
 fn sources_for(
     files: &[PathBuf],
     documents: &HashMap<PathBuf, Document>,
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
 ) -> Vec<Box<dyn Source>> {
     files
         .iter()
@@ -405,7 +408,7 @@ fn listed(path: &std::path::Path) -> bool {
 struct Adding<'a> {
     folders: &'a Folders,
     installed: &'a [String],
-    words: &'a launcher::package::Words,
+    words: &'a oag_ui_screens::shell::launcher::package::Words,
     documents: &'a HashMap<PathBuf, Document>,
     /// Asks the player whether a staged mod or DLC pack, found in a picked document, goes in
     /// (what it is could not be said before the copy). Called on the worker; it waits.
@@ -500,7 +503,7 @@ fn add_sources(
     };
     match oag_install::add_into(&job, staging_in) {
         Outcome::Added {
-            files,
+            files: placed,
             left_behind,
             skipped,
         } => {
@@ -525,19 +528,24 @@ fn add_sources(
                 Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
                 _ => Kind::Game,
             };
+            // A mod is named by where it lies now, not by where it was staged.
+            let settled = (kind == Kind::Mod).then(|| {
+                let originals = if from_document { &[][..] } else { files };
+                launcher::settle_packs(originals, placed.clone())
+            });
+            let added_names = settled.as_deref().and_then(launcher::placed_names);
             let (rows, for_game) = match &verdict {
                 Some(launcher::Verdict::Dlc { game, .. }) => (Vec::new(), Some(*game)),
                 Some(launcher::Verdict::Mod { .. }) => (Vec::new(), None),
                 _ => {
-                    let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
+                    let paths: Vec<PathBuf> = placed.into_iter().filter(|f| listed(f)).collect();
                     (launcher::survey(&paths), None)
                 }
             };
             Added::Done {
                 kind,
-                game: verdict
-                    .as_ref()
-                    .map(|v| v.name().to_string())
+                game: added_names
+                    .or_else(|| verdict.as_ref().map(|v| v.name().to_string()))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| game.to_string()),
                 rows,

@@ -49,6 +49,7 @@ mod hints;
 mod hosted_map;
 mod join;
 mod join_raced;
+mod skins;
 // The browser build takes the module named below instead (`lan_web.rs`,
 // `online_web.rs`): a different file under the same module name, which only
 // `#[path]` expresses.
@@ -698,7 +699,7 @@ pub(crate) struct Session {
     /// `app.rs`) and threading one through costs more than a second survey,
     /// which happens once per windowed boot, not per frame. See
     /// `crate::launcher::{survey, distinct_titles}`.
-    pub(crate) titles: Vec<crate::launcher::Candidate>,
+    pub(crate) titles: Vec<oag_ui_screens::shell::launcher::Candidate>,
     /// A two-title race page's CUSTOM tracks. See [`crate::custom_tracks`].
     pub(crate) custom_tracks: crate::custom_tracks::Scan,
     /// What each craft disc holds of a mode's data, for a two-title race page's MODE row.

@@ -33,14 +33,14 @@ fn click_on(launcher: &mut Launcher, label: &str) -> Option<String> {
         .draw_add()
         .iter()
         .filter_map(|d| match d {
-            Draw::Fill { rect, .. } if rect[3] == BUTTON_HEIGHT * launcher.scale() => Some(*rect),
+            Draw::Fill { rect, .. } if rect[3] == HEIGHT * launcher.scale() => Some(*rect),
             _ => None,
         })
         .collect();
     let shown: Vec<String> = launcher
         .actions()
         .iter()
-        .map(|a| launcher.indexes.words.say(a.id()))
+        .map(|a| launcher.words().say(a.id()))
         .collect();
     assert_eq!(
         drawn.len(),
@@ -589,8 +589,8 @@ fn the_desktops_screens_fit_the_screen_in_every_language() {
         }
         let note = ask.move_note();
         let rects = ask.button_rects(100.0);
-        let note_end = rects[0].1[1] + BUTTON_HEIGHT + 3.0 + super::super::ROW * note.len() as f32;
-        assert!(note.len() > 1 && note_end <= rects[1].1[1] + super::super::ROW);
+        let note_end = rects[0].1[1] + HEIGHT + 3.0 + ROW * note.len() as f32;
+        assert!(note.len() > 1 && note_end <= rects[1].1[1] + ROW);
     }
 }
 
@@ -741,9 +741,9 @@ fn a_click_on_a_game_boots_it_and_moving_off_the_button_unfocuses_it() {
     let button = centre(launcher.add_button_rect());
     hover(&mut launcher, button, false);
     assert!(launcher.add_button_focused());
-    hover(&mut launcher, (200.0, super::super::FIRST_ROW + 2.0), false);
+    hover(&mut launcher, (200.0, FIRST_ROW + 2.0), false);
     assert!(!launcher.add_button_focused());
-    let picked = hover(&mut launcher, (200.0, super::super::FIRST_ROW + 2.0), true);
+    let picked = hover(&mut launcher, (200.0, FIRST_ROW + 2.0), true);
     assert_eq!(picked.as_deref(), Some("games/a.chd"));
 }
 
@@ -782,9 +782,20 @@ fn the_button_is_not_offered_where_the_add_screen_or_a_notice_is() {
     assert!(!first().shows_add_button(), "the first screen has its own");
     assert!(!Launcher::not_found(vec!["x".into()]).shows_add_button());
     let mut asking = chooser(false);
+    assert!(asking.reach_add_button(), "the chooser offers it");
+    let label = asking.add_button_focus().expect("focused");
     asking.dropped(Path::new("x.txt"));
     asking.take_check_request();
-    assert!(!asking.shows_add_button(), "the add flow is the screen");
+    assert_eq!(
+        asking.add_button_focus(),
+        None,
+        "the add flow is the screen"
+    );
+    assert!(
+        !crate::launcher::draw_list(&asking)
+            .iter()
+            .any(|draw| matches!(draw, Draw::Text { text, .. } if *text == label))
+    );
 }
 
 #[test]

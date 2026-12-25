@@ -115,6 +115,7 @@ const TITLE: &Title = &Title {
         // Unread here too: nothing in this crate reads the Zone ladder.
         zone_announcer: None,
         eliminator_skin: None,
+        player_skins: None,
         countdown_voice: None,
         look_back_hides_hud: oag_title::pre_race::Sourced::chosen(true),
         look_back_rig: oag_title::look_back::LookBackRig::PSP,
@@ -215,6 +216,7 @@ const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::chosen(
             oag_title::weapons::OpponentFire::PULSE,
         ),
+        hit_shakes_from_table: oag_title::pre_race::Sourced::chosen(false),
     },
     // Unread on the same terms as `weapons` above: this fixture is about
     // archive discovery, not about any weapon's own model.
@@ -312,6 +314,7 @@ const TITLE: &Title = &Title {
         message_slots: false,
         lap_hud: None,
         incoming_warnings: false,
+        wrong_way: oag_title::hud::WrongWayArt::LINEAGE,
         runtime: None,
         lap_one_shift: None,
         trailing_one_shift: None,

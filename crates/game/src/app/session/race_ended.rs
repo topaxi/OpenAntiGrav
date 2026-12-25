@@ -8,7 +8,7 @@ use super::Session;
 /// The string id and English of what is said of `early`.
 fn words(early: Early) -> (&'static str, &'static str) {
     match early {
-        Early::HostLeft => ("OAG_NET_HOST_LEFT", "THE HOST LEFT THE GAME"),
+        Early::HostLeft => crate::lan_list::HOST_LEFT,
         Early::WithoutYou => ("OAG_NET_WITHOUT_YOU", "THE RACE STARTED WITHOUT YOU"),
         Early::NotLoaded => ("OAG_NET_NOT_LOADED", "THE RACE COULD NOT BE LOADED"),
         Early::Ended => ("OAG_NET_ENDED_EARLY", "THE RACE ENDED EARLY"),
@@ -21,6 +21,14 @@ impl Session {
         // Without a lobby another player's machine runs it.
         let hosted = self.online.is_none();
         self.net.as_ref().and_then(|_| Early::read(reason, hosted))
+    }
+
+    /// [`Self::race_ended_early`] for a race still waiting to start.
+    pub(crate) fn race_ended_before_start(&self, reason: &str) -> Option<Early> {
+        let players = self.race_is_a_players();
+        self.net
+            .as_ref()
+            .and_then(|_| Early::read_before_start(reason, players))
     }
 
     /// Says it once the menus are up: in the room the player is back in, else over the menus.

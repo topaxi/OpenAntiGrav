@@ -214,6 +214,7 @@ mod vertex_chunks;
 mod view_squeeze;
 mod viewer;
 mod viewpoint;
+mod way_back;
 mod weapons;
 mod who_pays;
 mod windowed;
@@ -222,6 +223,7 @@ mod wreck_finished;
 mod wreck_fx;
 mod wreck_place;
 mod wreck_voice;
+mod wrong_way;
 mod xp_edges;
 mod xp_feed;
 mod zone_end;
@@ -553,6 +555,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         wreck_blast_carry: None,
         magstrip_wake: None,
         magstrip_pob: false,
+        water: Vec::new(),
         leach_strip: None,
         missile_trail: None,
         wingtip: None,

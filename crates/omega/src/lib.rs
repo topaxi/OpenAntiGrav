@@ -285,10 +285,8 @@ pub const TITLE: &Title = &Title {
             oag_title::pre_race::Sourced::inherited(oag_title::demo::Exit::AnyInput, "HD"),
         )
     },
-    // Unread, on `oag_2048::TITLE`'s own terms: this crate never opened
-    // either weapon-stats table this lane, so nothing here can say which of
-    // Omega's copies (HD's own two, or a fourth `_2048`-suffixed pair the way
-    // 2048 ships) is the one Omega reads from.
+    // The three an HD mode picks (v1.07 `0x012b6ac1`, `0x012befc1`, `0x012bb731`); a 2048 circuit's
+    // pair is in `race::LINEAGES` (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`).
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: Some(r"Data\XML\WeaponStats_Elimination.xml"),
@@ -366,6 +364,7 @@ pub const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),
+        hit_shakes_from_table: oag_title::pre_race::Sourced::measured(true),
     },
     weapon_models: weapons::WEAPON_MODELS,
     // Omega's executable carries HD's weapon-spark, damage-smoke, absorb and bomb-ray
@@ -680,6 +679,12 @@ const EFFECTS: oag_title::Effects = {
         // locators on every hull and authors both effect files, and its executable carries
         // the same strings. The trigger sites are unread here
         // (`docs/gameplay/weapon-lineage.md`).
+        // The spray over water: 2048's switch, number for number, at `0x017b3d39`
+        // (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`, "Omega").
+        .with(
+            Trigger::WaterTail,
+            EffectSpec::new(engine_effects::WATER_TAIL_EFFECT, Origin::Measured),
+        )
         // The Detonator cannon round's wall death: this title's own `PulseBullet` update spawns
         // it on the last wall only, in HD's frame (`FUN_013644c0`).
         .with(

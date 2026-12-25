@@ -1,5 +1,5 @@
-//! The size channel stepped one baked segment per update, as HD's, Pulse's and Pure's particle
-//! updates run it.
+//! The size channel stepped one baked segment per update, as every measured title's particle
+//! update runs it.
 //!
 //! Read off HD's PS3 `EBOOT.elf` (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`):
 //!
@@ -16,8 +16,9 @@
 //!   skipped when the first update already passes its end: a fast early shrink comes out
 //!   shallower than the keys.
 //!
-//! Omega's CPU update, Pulse PSP's and Pure's are the same bake and step
-//! (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`,
+//! Omega's CPU update, Pulse PSP's, Pure's and 2048's are the same step
+//! (`docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md`,
+//! `docs/ghidra/functions/ps4-omega-eu/particle-channels.md`,
 //! `docs/ghidra/functions/psp-pulse-usa/particle-channels.md`,
 //! `docs/ghidra/functions/psp-pure-usa/particle-channels.md`).
 //!
@@ -99,6 +100,23 @@ impl SizeSteps {
     pub(super) fn seed(&self, particle: &mut Particle) {
         particle.stepped_size = self.start;
         particle.size_segment = 0;
+    }
+
+    /// One tick of `particle`, its age going over `ages` by `d_age`. A half-rate title's update
+    /// covers two ticks and draws the value it holds before it adds to it, so the update's own
+    /// step falls on the first tick of the next frame ([`super::half_rate`]).
+    pub(super) fn advance(
+        &self,
+        particle: &mut Particle,
+        (before, after): (f32, f32),
+        d_age: f32,
+        half_rate: bool,
+    ) {
+        if !half_rate {
+            self.step(particle, after, d_age);
+        } else if particle.updates > 1 && !particle.updates.is_multiple_of(2) {
+            self.step(particle, before, 2.0 * d_age);
+        }
     }
 
     /// One update of `particle`, whose age is now `age` after growing by `d_age`.

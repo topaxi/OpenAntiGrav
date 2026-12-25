@@ -138,6 +138,10 @@ use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
 #[cfg(feature = "view")]
+use oag_mesh::pvs::{
+    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
+};
+#[cfg(feature = "view")]
 use oag_mesh_render::mesh_render;
 #[cfg(feature = "view")]
 use oag_mesh_render::mesh_render::Anisotropy;
@@ -154,10 +158,6 @@ use oag_render::camera::chase::Chase;
 use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
-#[cfg(feature = "view")]
-use oag_render::pvs::{
-    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
-};
 #[cfg(feature = "view")]
 use oag_render::track as track_render;
 use oag_tables::handling;
@@ -191,6 +191,8 @@ pub mod craft_fx;
 pub mod craft_shadow;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+mod pinned;
+mod repeat_falls;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
@@ -408,7 +410,6 @@ mod split_gap;
 mod stage;
 mod stages;
 mod start;
-pub mod stereo;
 #[cfg(feature = "view")]
 mod taken_effects;
 mod takeoff_line;
@@ -436,6 +437,9 @@ mod visibility;
 #[cfg(feature = "view")]
 mod wake;
 #[cfg(feature = "view")]
+mod water_tail;
+mod way_back;
+#[cfg(feature = "view")]
 mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
@@ -443,6 +447,7 @@ pub mod wingtip;
 #[cfg(feature = "view")]
 mod wreck_fx;
 mod wrong_way_kill;
+pub use wrong_way_kill::WRONG_WAY_DOT;
 #[cfg(feature = "view")]
 mod zone_end;
 #[cfg(feature = "view")]

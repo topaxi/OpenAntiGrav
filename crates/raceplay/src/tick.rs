@@ -95,6 +95,8 @@ impl Race {
             if let Some(cue) = self.view.message_cue(&self.core) {
                 self.core.sim.cues.push(cue);
             }
+            let cues = self.view.wrong_way_cues(&self.core);
+            self.core.sim.cues.extend(cues);
         }
         // Before anything steps, so the perfect start's edge is a change
         // across this tick - see `race::perfect_start`.
@@ -443,6 +445,7 @@ impl Race {
             // Same one-tick order, for the Bomb's own hemisphere/shockwave pool.
             self.view.advance_bomb_blast_models(self.core.sim.dt);
             self.view.advance_mag_floor_fx(&self.core);
+            self.view.advance_water_tails(&self.core);
         }
         if !self.quiet {
             self.advance_magstrip();

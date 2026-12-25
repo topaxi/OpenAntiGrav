@@ -580,7 +580,7 @@ impl Session {
                 titles
                     .iter()
                     .find(|c| c.source == source)
-                    .and_then(crate::launcher::Candidate::playable)
+                    .and_then(oag_ui_screens::shell::launcher::Candidate::playable)
                     .or_else(|| oag_source::title::identify(source))
             },
             || titles.clone(),
@@ -1035,7 +1035,7 @@ impl Session {
                 Ok(false) => return Ok(()),
                 Err(e) => {
                     error!("cannot start a race: {e:#}");
-                    let early = self.race_ended_early(&format!("{e:#}"));
+                    let early = self.race_ended_before_start(&format!("{e:#}"));
                     self.open_menus()?;
                     self.say_race_ended(early);
                     return Ok(());

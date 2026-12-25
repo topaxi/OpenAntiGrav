@@ -1,8 +1,8 @@
 ---
-status: re-first
+status: measure
 titles: [pulse, hd]
-updated: 2026-10-26
-summary: "Pulse's pre-race voice-over is unplayed; HD's song start and bar tint are read, not watched"
+updated: 2026-12-24
+summary: "HD's song start and bar tint are read, not watched; FE_CONCAVE, FE_FLAT and Omega's display are unread"
 ---
 
 # Now-playing display: all five titles wired, what is left
@@ -15,9 +15,6 @@ How and what differs: `docs/formats/now-playing.md`. Evidence:
 
 ## Open
 
-- Pulse's fly-over plays a pre-race voice-over through the music player
-  (`MusicPlayer_StartPreRaceDialogue`, `Data\Sound\PreRaceDialogue\%d\...`); it is not played
-  here, so the fly-over is silent (`docs/gameplay/race-intro.md`).
 - The playlist resumes mid-track at the green light after a visit to the menus; the originals
   start the next song (**deliberate: the maintainer's resume decision**,
   `docs/architecture/race-music-resume.md`). A resume is not a new song, so the marquee depends on

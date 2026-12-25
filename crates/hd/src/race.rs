@@ -55,6 +55,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: None,
+    player_skins: None,
     // The cues and triggers are measured, the 180 tick spacing is Pulse's: see `COUNTDOWN_VOICE`.
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Zone's race manager clears the HUD's draw gate (`hud+0x115`) on the grid and sets it in

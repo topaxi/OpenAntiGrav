@@ -6,7 +6,7 @@ use super::{Category, Program, programs, usse};
 
 /// The sampler names one program's `smp`s read, in code order; `None` for a sample whose state
 /// register names no dependent sampler.
-fn tapped(own: &[u8], program: &Program) -> Option<Vec<String>> {
+pub(super) fn tapped(own: &[u8], program: &Program) -> Option<Vec<String>> {
     let t = tables(own)?;
     usse::words(own, &program.primary)
         .filter_map(|w| sample(w).map(|(.., state)| state))

@@ -450,6 +450,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         },
     }),
     incoming_warnings: false,
+    wrong_way: oag_title::hud::WrongWayArt::VITA,
     runtime: None,
     lap_one_shift: None,
     trailing_one_shift: None,

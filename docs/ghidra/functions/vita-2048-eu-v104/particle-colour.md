@@ -48,8 +48,7 @@ from the end drew a white ball there; the forward walk draws the black core. Con
 forward on emitters (instruction, table and frame agree).
 
 The same pair's error over its effect region fell from 39.1 to 36.4. The Rocket wall burst's
-`BIG_BANGS` table is white in all 256 entries, so the walk's direction cannot change it: its
-late smoke being darker than the original's is not a colour-order fault.
+`BIG_BANGS` table is white in all 256 entries, so the walk's direction cannot change it.
 
 ## Which path runs, and what the job path does
 
@@ -115,27 +114,62 @@ particle `+0x54`. The record's own table is not read. Live, Vita3K r4095, 2026-1
 no file and no single frame gives one. This is a choice, not a measurement, and it is why the original's
 flash can be a deeper blue than ours at its edge, and its charge glow with it.
 
-## The colour gain of mode 3 emitters
+## The program on a running draw
 
-`SpriteBatcher_Flush` (`0x8128aa8c`) writes `kColourScale` for the particle class as `2.0` where the
-batch's flag is set and `1.0` otherwise (the words at `0x814d3024` and `0x814d3020`), and vertex program
-#25 multiplies the vertex RGB by it, not the alpha. `0x812a6556` sets the flag where an emitter's
-`+0xbc == 3` (`0x812a6574`..`0x812a657c`, stored at `0x812a65ac`). A template's batch never has it
-(`0x812a65dc`). So 2048's 31 mode 3 emitters, `WO_ROCKET_EXPLO`'s root among them, would draw at twice
-their table's colour. Omega sets the same flag the same way
-([heat-haze.md](../ps4-omega-eu/heat-haze.md), "`kColourScale` is authored per emitter"). Confidence 75:
-static, no constant was read from a running draw. HD's gain is 1.0 on the emitters read there.
+`scene = texel^2 * min(colour * kColourScale, 1)`, alpha `texel.a * colour.a`. Confidence **95**: read
+statically, then measured on Vita3K (v0.2.1, 4285-885f9168) on 2026-12-25.
 
-**The colour reaches it unchanged.** `Particle_PushQuadBatch` (`0x8128e100`) packs the particle's
-`+0x6c` bytes into the vertex colour R, G, B as they are (only alpha takes the near fade), and vertex
-program #25 does `rgb * sa16.x` with alpha passed through.
+- **The gain.** `SpriteBatcher_Flush` (`0x8128aa8c`) writes `kColourScale` as `2.0` where the batch's flag
+  is set and `1.0` otherwise (the words at `0x814d3024` and `0x814d3020`), and vertex program #25
+  multiplies the vertex RGB by it, not the alpha. `0x812a6556` sets the flag where an emitter's
+  `+0xbc == 3` (`0x812a6574`..`0x812a657c`, stored at `0x812a65ac`); a template's batch never has it
+  (`0x812a65dc`).
+- **The clamp.** The product leaves the vertex program as `COLOR0`, which the Vita's hardware clamps to
+  `0..1` before it is interpolated.
+- **The texel alone is squared.** `psys_normal_fp` (`0x8152ab74`, program #54):
 
-**Wired** as `Effects::particle_program`, `ParticleProgram::mode3_gain`, on the emitters' table
-entries (templates keep `1.0`). Six mode 3 emitters are loaded by a race: the roots of
+  ```text
+  1  mul.f16 pa0.xyzw, pa2.xyzw, pa0.xyzw     texel * colour
+  2  mul.f16 pa0.xyzw, pa2.xyz1, pa0.xyzw     times the texel's rgb again, alpha untouched
+  ```
+
+- `Particle_PushQuadBatch` (`0x8128e100`) packs the particle's `+0x6c` bytes into the vertex colour R, G, B
+  as they are (only alpha takes the near fade).
+
+**Live.** The sprite material of `g_SpriteBatcher` binds #25 and #54. On a frozen frame of a Rocket's hit
+(Photo Mode), `0x814d3024` moved from `2.0` to `1.0` dims the fire, `0` blacks it, and back at `2.0` no
+pixel differs. Then one particle's colour byte and the gain were poked together. Green on the display, and
+the two candidate laws through the composite ([exposure.md](exposure.md), `sqrt(c * L / (1 + L))`), each
+scaled to the last column:
+
+| `min(colour * gain, 1)` | 0.125 | 0.251 | 0.376 | 0.502 | 0.627 | 0.753 | 1.0 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| live | 0.098 | 0.186 | 0.267 | 0.345 | 0.420 | 0.492 | 0.631 |
+| scene linear in it | 0.103 | 0.196 | 0.282 | 0.361 | 0.435 | 0.505 | 0.631 |
+| scene linear in its square | 0.013 | 0.053 | 0.115 | 0.197 | 0.293 | 0.400 | 0.631 |
+
+The free fit is the power `1.06`. Byte `0x80` at gain 2 and at gain 3, and byte `0xff` at gain 1 and at
+gain 2, all give `0.631`: nothing above `1` shows. The composite takes a root of a product that is itself
+quadratic in a dark scene, so a display value that looks linear in the colour is a scene linear in it.
+
+**A capture taken on Vita3K 4095 is too bright here.** Vita3K clamps `COLOR0` and `COLOR1` since its
+change #4306 (`c5f7c750`, 2026-10-23, for a game whose colours reach `255.0`). The stored weapon pairs are
+from 4095, which passed `2.0` through, so their white mode 3 emitters are drawn at twice the light. The same
+moment on both: the grey smoke of a Rocket's hit at 0.77 s has a median of 57 on 4095 and of 38 to 41 on four
+shots on 4285.
+
+**Wired** as `Effects::particle_program`: ours' shader squares its `texel * colour` product, so each table
+entry is held as the root of `min(entry * gain, 1)`, templates with gain `1`. It moves every 2048 effect. The
+Mine's halo, mode 0 throughout, is a check on the colour's power that no gain touches: green over red over its
+ring goes from 0.45 to 0.54, the original's 0.54. Six mode 3 emitters are loaded by a race: the roots of
 `WO_ROCKET_EXPLO` and `WO_SHIP_EXPLOSION`, `BIG_BANGS` of `WO_ROCKET_EXPLO_TRACK`, `launch_smoke` of
 `WO_ROCKET_FLARE`, `smoke` of `WO_DAMAGE_MODERATE` and `WO_ROCKET_SMOKE` of
-`WO_SHIP_DEATH_DAMAGE_PLUME`. Of the stored weapon pairs it moves only the Rocket's. **Not confirmed
-on a running draw.**
+`WO_SHIP_DEATH_DAMAGE_PLUME`.
+
+**Open: the olive smoke.** `WO_ROCKET_EXPLO`'s `BANG_GLOW` is a mode 2 template 60 units wide, so in the
+original it keeps the colour its pool slot last held (violet in the session above, which is why the road
+turns purple). Ours plays the file's own yellow over the black smoke. The next read is the order in which
+`Psys_AllocTemplateParticle` (`0x812a648a`) hands slots back out.
 
 ## Census
 
@@ -150,6 +184,8 @@ are not one colour are the roots of `WO_ROCKET_EXPLO`, `WO_SHIP_EXPLOSION` and
   the list at `+0x230` and `Psys_UpdateParticles` (`0x016ddf70`), the plain forward walk, for the
   emitter's own particles. There is no separate emitter update for `Data\particles2048`.
   Confidence 75: static, and no Omega frame was matched.
+- Omega, the fragment program: **checked, differs**. `psys_normal_fp` is the plain product there
+  ([heat-haze.md](../ps4-omega-eu/heat-haze.md)).
 - Omega, the gain: **checked, applies, not wired**. Omega's vertex program also multiplies by
   `kColourScale`, and it sets the flag the same way; its CPU value is read only as far as
   [heat-haze.md](../ps4-omega-eu/heat-haze.md) says.

@@ -1,101 +1,51 @@
 ---
 status: re-first
-titles: [hd]
-updated: 2026-10-20
-summary: "HD per-material shader path: the RigidBody class hardcode in skin variants() remains; two general rules were refuted"
+titles: [hd, 2048]
+updated: 2026-12-25
+summary: "HD material gaps: glass probe tint, track normal maps, specular 0.0 bucket, ship glows, Omega/2048 blend laws"
 ---
 
-# HD needs a per-material shader path, and two general rules for finding one have been refuted
+# HD per-material shading: what is still unread or unwired
 
-2026-08-20. The RE is on [rcsmaterial.md](../../docs/formats/rcsmaterial.md) - "What selects a variant", "The permutation word is read", "The fragment microcode decodes in Rust" - and in [renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md)'s lit-material sections. This row keeps only what is not there. **Where it stands.** `mesh.wgsl` has one lit path for all HD geometry and the disc does not: `track_surface` lights with `(pow(lightmap, power) * scale + f[TC1]) * albedo - bias`, `detonator_ship_rich_iridescent` adds a view-driven dodge/burn and an environment lookup, and **neither has a Lambert diffuse**. `ship.rcsmodel` is 57 meshes with 4 colour sets and no `lightmapUV`, so 53 fall to `albedo * ambient` and the hull renders dark: a missing material, not a missing light. **Built and verified**: `fragment::Program` decodes **37,461 of 37,461 blocks** disc-wide, agreeing with `scripts/ps3-microcode.py`; `skin::variants` resolves a variant per slot (**283 of 301 drawn materials, 913 of 978 chunks**) onto `Model::material_variants`. That is still not read for a per-material *lighting* branch - a one-off render shows **0 pixels** moved by the variant itself - though its vertex half now is, for the coordinate flip below. **Two general rules tried and rejected; do not look for a third.** (1) Splitting families on what a `SHO` header *declares* puts 447 of 978 drawn chunks in a "neither" bucket alongside `track_wall` and `glasstest`, because a surface lit only by the interpolated term declares neither - both its light sources are **interpolators, not uniforms**. (2) A dataflow over the microcode (`output_lit_by`) is a correct primitive but a poor classifier: 745/168, with `cf_billboard1` landing **lit** because a billboard is modulated by an interpolated scroll too. **Which interpolator carries scene light is a per-material fact** (`f[TC1]` on `track_surface`, `f[TC0]` on `bluemetal`), not a property of the program's shape. Seven materials read that way (renderer.md, "The sun is real and it is masked") show five of them - **275 chunks against `track_surface`'s 15** - carrying a **Lambert sun diffuse** gated by a sun-occlusion scalar, and **the colour set's fourth byte is that scalar** (confidence 86). The sun removal was therefore a crude fix for a missing mask; the faithful fix landed the same day and moves 88.6 % of a fixed-tick frame, mean brightness 128.7 -> 137.3, not yet checked against RPCS3 pixel-for-pixel. A bug fixed in passing: `output_lit_by` read the taint on the *final* instruction, and most lit programs end on `MOV H0.w, {const}`. **Inputs the renderer still lacks**: a tangent frame, a **paraboloid** reflection map, shadow maps. The specular exponent is a labelled stand-in at 32; the disc uses 5, 10, 32, 26.156, 40 and 300.
+Do not look for a general rule that splits lit families: two were tried and refuted
+(SHO-declared families, `output_lit_by` dataflow). Which interpolator carries scene light is a
+per-material fact ([renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md)).
+Formats: [rcsmaterial.md](../../docs/formats/rcsmaterial.md);
+hull findings: [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md).
 
 ## Open
 
-- **"No per-material lighting branch" was the wrong diagnosis for the ship hull's flatness, and the 2026-09-13 hull-shading lane measured why.** `mesh::rcs::skin::roles` already reads and correctly wires `NO_AMBIENT`/`NO_SUN`/`specular_exponent`/`ALBEDO_FROM_SECOND`/`ALPHA_FROM_SECOND`/`SECOND_IS_LIGHTMAP` per material, and the per-material term table for every `feisar_c1/Ship.vex` material confirms all of it reads correctly on this hull - see [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md). What was actually wrong: `mesh::rcs::emissive::emissive` added a ship hull's own normal map to its albedo as a full-weight, untinted glow. **Fixed 2026-09-13**, in a separate lane from this one - see [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md), "Finding 1, resolved", for the full census, the two rejected attempts this bullet used to describe, and why the correct fix reads the role of the texture `Pick::aux` actually loads rather than of whatever a `Declared` cross-reference says sits at hardware unit 1 (the two disagree on `tunnel_fx_noalpha`, and asking about hardware unit 1 there would have repeated the first attempt's regression). Also settled in that pass: the earlier claim that `nitro_body_new` adds "a different diffuse texture, not a normal map" was itself measured off the wrong texture (`Pick::aux`'s naive ordinal-1 guess) - resolved by its own declared sampler, `nitro_body_new` adds its normal map exactly like the other eight affected families, 13 distinct paths, zero exceptions. What is **still** open: three ship-hull families (`carbonfibre`, `nitro_body_new`, `glass_texture_n`) genuinely add a texture this project has no settled role for (a plain diffuse or a `Texture2`-hashed normal map, per family) and are deliberately left glowing rather than guessed at; the same shape recurs on 80 circuit slots (mostly window/glass materials sharing the ship hull's own shader family) - see the doc page's own updated numbers. **2026-09-14: one of those was Tech De Ra's mountain range** (`tech_de_ra_rocks`, slot 343, the one rock slot with no lightmap path, adding `rocks_01_normal_alpha.gtf` as a glow and drawing cyan/purple) - closed by the same disc-wide bind census. The follow-up census by *pixels* over every accumulating slot on the disc found 29 more normal maps added as glows on 16 (family, hash) pairs - none refusable by hash alone, all unambiguous keyed on the material family too - so `emissive.rs`'s `CIRCUIT_SURFACE_MAP_SAMPLERS` is a `(family, hash)` table now; Zone's floor goes lavender -> black (its diffuse is a 1x1 black texel, the Zone shader being unread), the ship glass (`glass_texture_n`) no longer glows either. Numbers and the per-circuit before/after are on the doc page under Finding 1, resolved. A second, lower-confidence (50, flagged not asserted) finding from the same pass: `VertexColour1` may feed vertex output register `o[7]` (`TC0`, the diffuse UV) rather than `o[8]` (`TC1`, the per-vertex-light register this project's `vertex_light` assumes) on a hull material - unconfirmed because the vertex microcode reader does not currently expose a destination write mask, and still unconfirmed.
-- **The `RigidBody` hardcode is still real, just for a different consumer.** `crates/mesh/src/mesh/rcs/skin.rs`'s `variants()` now tries every `Class` in `Class::ALL`'s order (`Static` first) rather than only `Static`, which resolves `Data\FE\FrontEndScene\FrontEndScene_HD_ATG.vex`'s `basic_vertexemissive.rcsmaterial` (one `RigidBody`-only variant, 56 chunks) - see [hds-strip-tabs-have-no-shape-and-no-scene-behind-them.md](../frontend/hds-strip-tabs-have-no-shape-and-no-scene-behind-them.md) - and changes no ship's shading, per the fragment-sharing measurement above.
-- Two general classification rules (SHO-declared families, `output_lit_by` dataflow) were tried and rejected as classifiers
-- Specular exponent is **wired per material now, 2026-09-01 - see below.** `mesh.wgsl`'s shared `32` remains only the fallback, for a material the decoder could not resolve, or a literal `0.0` neither patched from `SpecularPower` nor authored by the model - see the next bullet for the case that used to fall back and no longer does.
-- **The tangent frame gap is narrower than "missing input" suggests: the normal map's own unpack is traced, only the world-space reconstruction is not.** `track_surface`'s `ds_floor_n_rh.gtf` binds `0x739a786e` at unit 1, and its variant's `TEX R4.xyz, R0 unit1` is followed twice by `MAD R4.w, R4.yyyy, {2,-1}` - an ordinary `[0,1] -> [-1,1]` tangent-space unpack - which then feeds block #7's `DP3_SAT R2.z, R3, R2` specular dot against a patched light direction (both read on [rcsmaterial.md](../../docs/formats/rcsmaterial.md#corrected-hours-later-the-hash-belongs-to-a-different-path-and-there-is-no-second-slot-at-all) and [renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md#the-lit-track-material-read-there-is-no-sun-in-the-diffuse-path-2026-08-20)). What is missing is the renderer building a tangent basis per vertex to rotate that unpacked vector into world space before the dot - a shader/vertex-format change, not more microcode reading. A paraboloid reflection map and shadow maps remain unread as well as unbuilt. **2026-10-20 (`hd-hull-reflection`): the paraboloid maps are measured for the ship hull** - the original's hull variant is `HalfBrightIBLSunShadowMapSpot0SVC1`, its ambient is `4 * paraboloidIblTex[n]` and both maps are live runtime textures (law, units and numbers in [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md), "Finding 4"); still unbuilt.
-- **Resolved 2026-09-17, `lane-hd-glass`, and it was neither of the two live hypotheses.** `etched_glass_tech`'s block #7 (Talon's Junction's glass floor) is a view-angle sheen: `TEX H2.xyz, -R2.wwww unit2` at `dot(V, N)`, combined as `vertexLight * (ramp + c) + ramp`, plus the etched grid texture's red as an additive term and (unbuilt, see below) a `paraboloidReflectionTex` tint weighted by that same red, with the grid's RGB never sampled and its red the output alpha. **The grid binds `Texture1`, never `lightmap`** - read directly off the disc (`hd_glass_sheen_census.rs --params etched_glass_tech`), not inferred: the `lightmap`-hash entry this bullet used to point at is real but carries no path, an ordinary empty declared-and-unbound entry, and the earlier claim that the grid names `lightmap` was stale, superseded the same day it was written by the pairing correction a few sections earlier on the same doc page and never updated to match it. The real gap was downstream, in `mesh::rcs::skin::picks`: this material's colour lane is `Texel::Mixed`, so the albedo fallback picked the grid for *both* of this renderer's bindings and the ramp - the material's own primary texture - was bound nowhere, a `Pick` collision rather than a hash mismatch. **Fixed and shipped**: `crates/mesh/src/mesh/rcs/glass_sheen.rs` classifies the shape by fact (declared samplers exactly `{Texture1, one facing-ramp hash, paraboloidReflectionTex}`, colour `Mixed`, alpha at `Texture1`'s unit) and routes `picks()` to bind the ramp and the grid instead of the grid twice; `mesh.wgsl` implements the traced combine, gated by a new `slots::FACING_RAMP_SHEEN` bit. Swept disc-wide: 6 materials, 15 chunks, three circuits (`etched_glass_tech` on Talon's Junction and `tech_de_ra`, `etched_glass` on `modesto_heights`). Full read, evidence and confidence: [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The glass floor's routing question is settled, and it was neither open hypothesis". **Left open by this same change**: the per-material constant `c` (measured `0.26562`, real, not wired - needs `GpuVertex` plumbing the touched files had no line budget left for this pass), `vertexLight`'s exact `f[TC0]+f[TC1]` composition (approximated as `in.colour.rgb`; the sun-diffuse third summand is read and wired), and the paraboloid reflection tint (no probe, not invented, per `CLAUDE.md`). `mag_effect_loop_opaque.rcsmaterial` does **not** classify into this combine - its own resolved block is a genuinely different five-unit program (a fourth real texture, different unit assignments, a fog wrapper, an untraced alpha) and implementing it from `etched_glass_tech`'s reading would be inventing one this project has not read; it stays undrawn, with its measured shape recorded on the same doc page for whoever reads it properly next. Verified strictly additive: `oag-game` at the `talons-matched/03` recovered pose (which frames the *magstrip* panel, not this material) renders byte-identical before and after.
-- **Zone draws the wave family without its wave (2026-10-05, `hd-zone-magfloor`)** - gated off in `mesh.wgsl`, evidence and census in [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "A Zone race draws the magstrip family without its wave". Open: an RPCS3 Zone frame of the strip to compare the grid/reflection terms.
-- **`mag_effect_loop_opaque`'s own combine is read and wired 2026-10-05** (`lane/magstrip-floor-anim`, [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The magstrip floor scrolls a wave texture off the engine clock"), with the wave scroll it carries; the paraboloid probe (unit 2) stays open. Older text follows: **The paraboloid probe and `mag_effect_loop_opaque`'s own combine remain open** - see the doc section linked above for the measured five-unit shape (`ds_mag_wave_c.gtf` at unit 3, grid at unit 1, ramp at unit 4, a fog-idiom wrapper, `Texel::Untraced` alpha) as the starting point for whoever traces it next, rather than re-deriving the unit census from scratch.
-- **Unblocked 2026-09-13**: the capture harness's camera pick is now fixed (`docs/reverse-engineering/rpcs3-capture.md`, "The pick is fixed, and a rendered overlay confirms it"), so checking the Lambert sun diffuse fix against RPCS3 pixel-for-pixel no longer needs anything built first - a same-camera Talon's Junction pair is reproducible with `scripts/rpcs3-drive.py capture` plus `oag-game --camera-pose`/`--camera-fov`. Not done here (out of this session's scope): the three pairs taken this session were for the projection/handedness question, not a tone/lighting comparison, and none happens to frame `track_surface`'s own lit chunks close enough to judge by eye.
-- **The `0.0` bucket is closed for the fifth of it `SpecularPower` explains, 2026-09-02 - the other four fifths are still an open question.** `fragment::Program::patches`/`specular_exponent_slot` port the `patch fslot` to `const@slot` chain into Rust, and `mesh::rcs::skin::roles` checks a resolved `0.0`'s own code slot against `SPECULAR_POWER`'s patch list before discarding it - where it is patched, the model's own parameter table supplies the real value (30 to 100 on the 62 materials measured, non-round, a different population from the six shared literals). Verified disc-wide (`crates/render/examples/hd_specular_patch_census.rs`, which also checked that no two distinct parameters of a resolved block ever patch the same code slot - 0 collisions over 4,586 blocks, so the check above is unambiguous) and pinned (`crates/rcs/tests/specular_power_ground_truth.rs`) before being trusted - every one of the 62 materials whose `0.0` chain is patched this way authors a non-zero value, and none of the other 233 does. **That leaves those 233 - 79 % of the sampled bucket - as a real gap, not a rounding error**: this page's original framing called the whole `0.0` bucket "the strongest candidate for `SpecularPower` patched at draw time", and the census shows that hypothesis accounts for only a fifth of it. What the other four fifths are is unread; the `0.0` literal is faithful to the file for them, and they still fall back to the shared `32`.
-- **`200`/`250`/`260`/`35` traced 2026-09-03 over five drafts - population and Zone checks hold and are the load-bearing findings; the operand-shape trace never got to a checked conclusion, but its last check found a real, separate bug worth fixing - left wired at confidence 80 (unmoved).** `Program::specular_exponent_dp3()` names the winning chain's own `DP3`; sweeping every `.rcsmaterial` directly (not through a circuit's model-variant table, which reaches none of these four values at all) finds all 84 occurrences on eight files, ruled out as a Zone-rim artifact directly (unlike `5`/`10`, only 4 of 84 declare a `zone*` parameter) - both solid. **The operand-shape classifier went through five drafts, each kept in renderer.md's own history rather than corrected away silently**: a naive last-writer search; a lane-aware one that still mis-sized `DP3`'s three-lane read; a clobber-checked one that used the confirmed `32` bucket as an invalid control; a fourth that computed a real, lane-correct `Sum`/`Normalize`/`Neither` split (`82`/`58`/`28` of 168) and claimed it was calibrated against the ship's documented `pow(N.H, 40)`; and a fifth (`hd_specular_calibration_check.rs`) that found the calibration block (`detonator_ship_rich_iridescent.rcsmaterial`, file offset `0x3a00`) **is** the documented one - byte-exact on six details - but `specular_exponent()` itself never resolves it: its `LG2` is fed by an unnamed `0x3b` instruction, not a literally-named `DP3`, which `Program::dp3_feeding`'s gate requires. A confirmed false negative in shipped code (`mesh::rcs::skin::roles` calls this path), independent of the `200`/`250`/`260`/`35` question the drafts set out to answer. Full history, the byte-exact match table and the worked transcript are in [renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md), "Ships have no Lambert diffuse either".
-
-**2026-09-01: wired.** `fragment::Program::specular_exponent()` reimplements
-the sweep (`crates/rcs/src/rcsmaterial/fragment.rs`), gated on a
-saturated-dot-fed `LG2`, on the chain reaching the program's output, and -
-found while validating the disc-wide numbers - on the exponent literal not
-being `log2(e)` (the `exp(x)` idiom sharing the same three instructions,
-matched exactly rather than by magnitude). A disc-wide re-sweep with all
-three gates does not reproduce the six originally published counts and says
-why not: `5`/`10` turn out to be entirely Zone's `rim^10`/`rim^5` (nothing
-survives excluding Zone-declaring blocks), and the largest surviving bucket
-(`0`, 573 blocks) reads as `SpecularPower` patched at draw time rather than a
-real value - `pow(x, 0) = 1` is not a plausible authored shininess. Full
-numbers and reasoning in
-[renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md), the
-paragraph after the original sweep.
-
-**`mesh::rcs::skin::roles` now calls `specular_exponent()` per material slot
-and `mesh.wgsl` reads `in.specular_exponent` instead of a literal `32.0`** -
-`GpuVertex::specular_exponent`, threaded through `Surface` exactly as
-`slots`/`roles` already are. Every resolved non-zero value is wired as read,
-following CLAUDE.md's "recovered and faithful values/wiring is always
-preferred" rather than held back a second time for an uncertainty (some of
-`200`/`250`/`260`/`35` might be a Fresnel term, not a shininess) already
-priced into the confidence-80 label. A literal `0.0` and an unresolved
-material both fall back to the shared `32` stand-in
-(`mesh::DEFAULT_SPECULAR_EXPONENT`).
-
-**Verified against real disc data two ways, and a screenshot is the weaker
-of the two here.** Building every `.rcsmodel`/`.vex` pair on the disc through
-the real `mesh::rcs::build` path (643 checked) finds exactly **two** with a
-resolved exponent other than `32.0`: `tech_de_ra/track.vex` and its reversed
-twin, each carrying one material -
-`materials/adverts/nr_greyscale2colour.rcsmaterial` - at `300.0`, on 2 chunk
-surfaces. Talon's Junction and the `assegai` ship (`ship.vex`) both resolve
-**every** material slot to exactly `32.0`, so a same-camera before/after
-screenshot of either is pixel-identical - not because the wiring is inert
-(the numeric check above proves it threads a real value through end to end),
-but because `32.0` is genuinely the disc's own commonest value and the
-fallback happens to equal it on both assets checked visually. A screenshot of
-`tech_de_ra`'s advert billboard would show a real difference and was tried,
-not found: `--race --track /data/environments/tech_de_ra/track.vex` at the
-start line does not frame it, and `oag-view --mesh ... --only
-nr_greyscale2colour` matches nothing - `--only` filters on node name or
-texture label, neither of which is the material name, and `--draws` finds no
-`greyscale`/`advert` string either, so the 2 chunk surfaces this material
-covers may not be reachable from this circuit's node tree at all (the
-"unresolved node phenomenon" `rcsmodel_ground_truth.rs` already tracks
-disc-wide). Not chased further - a two-chunk advert billboard is not worth
-the node-tree archaeology this would take. An isolated 40.0-vs-32.0 shader
-literal on the ship's hull
-(not the real per-material path, a scoped one-line experiment made and
-reverted the same session) did show a real, if subtle, difference - 0.06 % of
-a frame's pixels (732 of 1,175,040, 1440x816), concentrated on
-specular-highlight edges - which is the shape a correct wiring's visible
-effect should have when it does land on a non-default value.
+- **Glass floor reflection tint.** `etched_glass_tech`'s `paraboloidReflectionTex` term (weight
+  `0xe93dfe2c`: 1 on the glass, 0.6 on the magstrip floor) is not drawn, and `glass_sheen.rs`
+  says no probe exists. A probe now exists (`mesh::sky_paraboloid`), so this is wiring.
+  `mag_effect_loop_opaque`'s probe (unit 2) is the same gap. `vertexLight`'s `f[TC0]+f[TC1]`
+  composition is approximated by `in.colour.rgb`.
+- **Track normal maps.** Hulls use a tangent frame; a track vertex carries none, so
+  `track_surface`'s unit-1 normal map is not applied in world space.
+- **Tone gap on the glass floor** (Talon's Junction): ours clips 21% of pixels to white against the
+  original's 15% (measured before the camera harness was fixed, not re-measured on a matched pair).
+- **Zone draws the wave family without its wave** (gated in the shader); no RPCS3 Zone frame of
+  the strip to compare the grid and reflection terms.
+- **Specular exponent.** The `0.0` literal bucket was 79% unexplained by `SpecularPower`
+  patching; `specular_exponent_parameter` (hulls patch `0x4232e459`) postdates that count, so
+  re-measure. The `0x3b` op (probably `NRM`, about 70) feeds chains `dp3_feeding` rejects; an
+  RPCS3 register watch would settle it. 540 blocks have an `LG2` not fed by a saturated `DP3`
+  (about 1.2%). The ship block's `N.H` cross-dot was not re-derived (`@0x24` decodes as a self dot).
+- **Three ship families keep a glow from a texture with no settled role:** `carbonfibre`,
+  `nitro_body_new`, `glass_texture_n` (the same shape on 80 circuit slots).
+- **Lambert sun diffuse** (86: the colour set's fourth byte is the sun occlusion) not checked
+  against RPCS3 pixel for pixel; a same-camera Talon's Junction pair is reproducible with
+  `scripts/rpcs3-drive.py capture` plus `oag-game --camera-pose`/`--camera-fov`.
+- **Omega and 2048:** where their per-material blend equation lives (neither authors a factor
+  pair; 70 names inherit HD's, the rest draw alpha-over, chosen). The 2048 model-material pass
+  calling `sceGxmShaderPatcherCreateFragmentProgram` is not located (the 22 callers of
+  `FUN_812f6bee` are not it). Read the GCN pixel programs for the real alpha source. 16 2048
+  materials with state mode 3 (`fc06_lambert_alpha`) draw opaque. 2048 Tower's lit floor
+  saturates (`Lighting.Exposure*` authored, no consumer). Priority bits 9 to 11 are unused for draw
+  order. Omega's `etched_glass_tech` sheen and `Transparency` param unread; HD not retuned.
 
 ## Next Steps
 
-- **The fallback-breakdown retally and the whole specular-exponent population narrative (0-bucket, `200`/`250`/`260`/`35`, the `SpecularPower` patch census) all moved again once `dp3_feeding` itself was fixed, and re-deriving them was split into its own thread 2026-09-04.** **Closed 2026-09-10** (thread audit note): the split-off thread's own work is done - population and orthogonality are now measured disc-wide (1,632 files, 76,358 variants) and folded into `specular_exponent`'s own doc comment in [`crates/rcs/src/rcsmaterial/fragment.rs`](../../crates/rcs/src/rcsmaterial/fragment.rs); its thread file (`hd-specular-exponent-population-needs-re-measuring.md`) was deleted as fully closed. The one thing it left open - confirming the per-variant Zone-mode toggle against the game's own render-path code via Ghidra - is unclaimed; pick it up from `fragment.rs`'s doc comment rather than a now-gone thread file.
-- Check the Lambert sun diffuse fix against RPCS3 pixel-for-pixel - the harness blocker is gone (see Open above), so this is a same-camera comparison away rather than blocked on anything
-- **Resolved 2026-09-03: `Program::dp3_feeding` stays `DP3`-only, not relaxed to accept `0x3b`.** Not for lack of a hypothesis - `renderer.md` already reads `0x3b` as `NRM` at confidence ~70 - but that is this project's own line for a rename without crossing it, a deliberate prior decision, and a second `op3B` usage shape found while tracing this (both operands the same register, no preceding self-`DP3`, unlike the pattern the confidence-70 reading names) shows `0x3b`'s semantics are not uniform even under the hypothesis. Relaxing the gate now would trade one confirmed false negative for an unknown rate of false positives. What would actually resolve `0x3b`: an RPCS3 register-state watch at one of its call sites, or a disc material that uses it in a more decomposable context - `renderer.md`'s own words for the same ceiling on the glass-family reading, unchanged here
-- Trace what feeds `200`/`250`/`260`/`35`'s own `Sum` operands' two `ADD` sources - superseded by the population move above, moved to the new thread rather than done against a population that just doubled
-- Separately: `renderer.md`'s own `@0x24 DP3 R2.z, normalize(half), normal` reads as a raw self-dot (`DP3(R2, R2)`, computing `|half|²`) once decoded exactly - not a contradiction (the transcript names semantic values, not raw operands, the same way `@0x17` names a raw register `normalize(f[TC1])`), but the actual `N.H` cross-dot in this block was not re-derived this pass and is worth doing properly rather than assumed
-- The unsaturated-`DP3` slice moved too (now `540` blocks in the fixed gate's `Lg2NotDp3Fed` bucket, still ~1.2 %) - still the narrower, better-founded candidate if the gate is ever widened further, still not cleanly sampled (the one block checked, `amphiseum/base_diffusespecular.rcsmaterial`, has four differently-fed `LG2`s in one program). Tracked alongside the population re-measurement in the new thread rather than here
-
-## 2026-10-05, `transparent-floors`: Omega and 2048 transparency
-
-Omega (header `+0x22`) and 2048 (`+0x12`) author HD's state word; blended and alpha-tested draws now leave the
-opaque list (see `docs/formats/rcsmaterial.md`, "Omega and 2048 draw their see-through materials off the state
-word"). **Open:** where Omega's and 2048's own per-material blend equation lives (neither authors a factor pair; 2026-10-05
-`omega-2048-materials` inherits HD's pair by name for 70 names and draws the rest alpha-over, chosen; the
-2048 model-material pass that calls `sceGxmShaderPatcherCreateFragmentProgram` is not located, 22 callers of
-`FUN_812f6bee` are not it); read the GCN pixel programs for the real alpha source; 16 2048 materials carry state
-mode 3 (`fc06_lambert_alpha`) and draw opaque; 2048 Tower's lit floor still saturates (`Lighting.Exposure*`
-authored, no consumer found); use the priority
-bits (9 to 11) for draw order; Omega's `etched_glass_tech` sheen and `Transparency` param; HD retune not done
-(no HD code touched, no comparison taken).
+1. Wire the glass reflection tint from the existing sky paraboloid.
+2. Compare the sun diffuse with a matched RPCS3 pair.
+3. Re-count the specular `0.0` bucket with `specular_exponent_parameter`.

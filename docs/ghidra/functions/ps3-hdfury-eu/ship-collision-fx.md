@@ -334,21 +334,9 @@ it stops it (`0x000ed0cc`), then clears the byte. The same block decays the cont
 
 ## Open
 
-- **What names the plain `WO_SHIP_COLL_SPARK_DAMAGE` and
-  `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` variants on *this* binary is still
-  unfound**, though the shape of the answer is no longer a mystery -
-  `ps4-omega-eu/ship-collision-fx.md` found the equivalent names owned by
-  three sibling functions there, and HD/Fury very plausibly has the same
-  shape. `ShipCollisionFx_Trigger`'s four `kind` values (0-3, all read) do
-  not cover them here either way. Finding this binary's own three sibling
-  functions - not just assuming the PS4 answer transfers - is the actual
-  next step.
-- **`WO_SHIP_SPARK_DAMAGE_WEAPON` is a newly found name**, referenced only
-  from `ShipCollisionFx_Trigger`'s `kind == 1` branch. Not cross-checked
-  against the disc's own `.pob` inventory (`psys_inventory_ground_truth.rs`'s
-  `hd` module) - do that before deciding whether it needs a
-  `NO_TRIGGER_RECOVERED`-style entry or is already covered under a name
-  variant this repo already lists.
+- **`WO_SHIP_SPARK_DAMAGE_LEACHBEAM` and the plain `WO_SHIP_COLL_SPARK_DAMAGE` are named**
+  (2026-10-06 and 2026-10-07): [particle-triggers.md](particle-triggers.md), "Census". HD's
+  `WO_DAMAGE_*` smoke is named there too.
 - **Whether this binary's own switch has the PS4 build's extra `kind`
   values (4, a no-op; 5, `WO_FORCE_FIELD`, unrelated to collision sparks)**
   is unchecked - not found in this pass's read, but this pass did not
@@ -356,13 +344,7 @@ it stops it (`0x000ed0cc`), then clears the byte. The same block decays the cont
   narrower, that would favour the "PS4 inlines more aggressively" reading
   over "PS4 combines HD+2048 logic" - see `ps4-omega-eu/ship-collision-fx.md`'s
   own open pair of hypotheses, neither resolved yet.
-- **HD may have a shield-state damage smoke that Pulse lacks.** The EBOOT
-  names `WO_DAMAGE_MILD`, `WO_DAMAGE_MODERATE` and `WO_DAMAGE_CRITICAL`
-  (`0x0079be40`..`0x0079be68`, path strings at `0x007a1a20`..`0x007a1a68`).
-  Pulse has no such names, and a Pulse craft at low shield draws nothing.
-  Their consumer is unread: the only xref is a data pointer at `0x008b2fa0`,
-  so the TOC-displacement search above is the way in. Also unread: whether
-  HD's `Ship_Damage` throws hull sparks the way Pulse's does.
+- **Whether HD's `Ship_Damage` throws hull sparks the way Pulse's does** is unread.
 - **Index 11 is now identified as the Cannon's craft hit** (2026-09-24,
   above); the table's key is still unread.
 - **What `0x00875800`'s reaction table is keyed by, and what index 11

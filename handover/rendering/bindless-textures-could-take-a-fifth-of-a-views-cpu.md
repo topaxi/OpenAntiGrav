@@ -12,7 +12,7 @@ categories: [rendering]
 `docs/tools/render-bench.md` "Bindless textures", `docs/rendering/split-screen.md` "Cost".
 Related: [wgpu-levers-for-per-view-cpu-none-used-yet.md](wgpu-levers-for-per-view-cpu-none-used-yet.md)
 (its lever 4) and
-[split-screen-cpu-is-the-drivers-encoder-finish-now.md](split-screen-cpu-is-the-drivers-encoder-finish-now.md).
+[split-screen-cpu-and-per-view-effects-owe-deck-numbers.md](split-screen-cpu-and-per-view-effects-owe-deck-numbers.md).
 
 Landed: on a device with `TEXTURE_BINDING_ARRAY`, `PARTIALLY_BOUND_BINDING_ARRAY` and `IMMEDIATES`,
 every race drawable binds group 1 once (its distinct textures and samplers as binding arrays) and

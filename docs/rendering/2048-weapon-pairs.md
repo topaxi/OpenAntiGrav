@@ -184,11 +184,8 @@ templates"), which binds only within about 30 units and leaves the pairs as they
 A hit posed 8 units ahead shows it: 6 ticks in, the frame's mean colour goes from 116, 94, 61 to
 95, 75, 55.
 
-**The white fire on the blast's lower right is unexplained.** `WO_ROCKET_EXPLO`'s three emitters
-and one template all draw. A craft hit (`0x81206a9e`) spawns only that effect, at the struck
-craft lowered by 2.5, and `WO_DAMAGE_MILD` on the struck craft adds a small glow at its engine
-only. The wall burst `WO_ROCKET_EXPLO_TRACK` (`0x81204248`, a rocket meeting a wall) has fire of
-the right look when posed there by hand, but nothing read shows one spawned at this moment.
+**The white fire is the blast's own root**, and where it stands is a random draw per shot
+([particle-bars.md](../ghidra/functions/vita-2048-eu-v104/particle-bars.md), "What is spawned at a hit").
 
 ## The Plasma and the Mine again (2026-12-24)
 
@@ -268,7 +265,46 @@ mode 3 emitters"; `BIG_BANGS` of the wall burst is one). Box means, original / b
 | `rocket-hit-late` | 70, 57, 49 | 62, 51, 42 | 70, 59, 51 |
 | `rocket-hit` | 164, 155, 143 | 90, 78, 43 | 93, 81, 47 |
 
-It closes the darker late smoke of the wall burst. The craft hit's fire is still missing.
+**Superseded on 2026-12-25** by "The hits on a craft": the originals here are from Vita3K 4095, which draws
+mode 3 at up to twice the light the hardware's clamp allows, and the law lacked that clamp and the colour's
+linear step.
+
+## The hits on a craft (2026-12-25)
+
+Both hits again, on Vita3K 4285, whose vertex colour is clamped as the hardware's is
+([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The program on a running
+draw"). Same pose, the rival held 25 units ahead. Mean absolute difference over a fixed box round the
+effect, and the box's mean colour; "shots" is how many original shots each row averages.
+
+| pair | shots | original | before | after | difference before / after |
+| --- | --- | --- | --- | --- | --- |
+| `rocket-flight` | 3 | 58, 54, 51 | 105, 101, 98 | 66, 62, 59 | 47.9 / 17.2 |
+| `rocket-wall` | 3 | 196, 181, 174 | 193, 182, 164 | 188, 173, 147 | 42.0 / 35.2 |
+| `rocket-wall-mid` | 3 | 145, 130, 108 | 173, 158, 136 | 126, 106, 78 | 57.0 / 45.1 |
+| `rocket-wall-late` | 3 | 46, 40, 38 | 67, 61, 61 | 56, 46, 42 | 24.9 / 15.8 |
+| `rocket-hit` | 4 | 119, 90, 86 | 128, 102, 63 | 152, 130, 86 | 48.0 / 60.1 |
+| `rocket-hit-late` | 4 | 80, 59, 48 | 84, 65, 53 | 74, 58, 47 | 19.1 / 17.2 |
+| `missile-hit` | 2 | 154, 133, 106 | 158, 137, 96 | 138, 117, 82 | 48.6 / 40.1 |
+| `missile-hit-late` | 1 | 129, 97, 70 | 78, 59, 47 | 129, 97, 67 | 44.5 / 37.3 |
+
+The laws are on [particle-bars.md](../ghidra/functions/vita-2048-eu-v104/particle-bars.md): the half rate,
+the life, the size step, the Missile's quarter frame, and the colour. By eye, at 0.05 s the starburst is
+gone and the Missile's hit is short upright yellow lines; at 0.46 s the craft still glows; the Rocket's
+hit has a white fire and large soft yellow streaks.
+
+**The Rocket at 0.2 s scores worse and is not further off by kind.** Its fire is six particles thrown at
+random, and the original differs from itself by 46.6 between four shots. Over eight seeds of ours the
+difference goes from 50.8 to 54.8. What is really wrong there is the smoke: the original has dark smoke
+(8 % of the box under 30), ours has none, because the yellow `BANG_GLOW` is drawn over it
+(particle-colour.md, "Open: the olive smoke").
+
+**The Rocket originals stored in the comparison repository (rows 3, 6, 10, 11, 19 and 20) are from
+4095** and too bright wherever a mode 3 emitter draws. They want recapturing on 4285 before they rank
+anything.
+
+**Still different by eye, causes unread.** The original's Missile hit at 0.05 s has a thin white ring round
+the craft, about its own length out, that ours does not show. Ours' Rocket leaves a column of white launch
+smoke over the nose at 0.6 s, before and after, where the original's nose is clear.
 
 ## The charge ring's width (2026-12-24)
 

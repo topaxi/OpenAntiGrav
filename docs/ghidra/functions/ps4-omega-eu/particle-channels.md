@@ -18,9 +18,9 @@ race frames are not trusted.
 
 So Omega's law is HD's term for term, and `oag_title::Effects::stepped_size` is
 set for Omega. It is one function for every emitter, whichever of
-`Data\particles` and `Data\particles2048` the effect came from, unlike 2048's
-own executable, which walks the keys at the age
-([HD's page](../ps3-hdfury-eu/particle-channels.md), "The other titles").
+`Data\particles` and `Data\particles2048` the effect came from. 2048's own
+executable takes the same step at 30 Hz
+([particle-bars.md](../vita-2048-eu-v104/particle-bars.md)).
 
 ## `Psys_BakeChannels` (`0x016d6f40`)
 

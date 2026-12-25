@@ -161,5 +161,5 @@ structural difference, not assumed to be equivalent.
   side-by-side structural match. The same chain's other call sites turned up
   `SpeedupPad` and `Disengaging` too - written up in `dry-play-cues.md`
   rather than here, since this page stays scoped to `Shield`/`ShieldActive`.
-- **2026-09-04.** Written answering `every-sfx-trigger-is-a-pulse-reading-applied.md`'s
+- **2026-09-04.** Written answering the Pure SFX trigger pass's
   `Shield`/`ShieldActive` pair for Pure.

@@ -180,3 +180,34 @@ fn an_instance_nothing_relights_keeps_the_stand_in() {
     assert!(!rgb.is_empty());
     assert!(rgb.iter().all(|c| *c == LIGHT), "{rgb:?}");
 }
+
+/// 2048's draw, measured on one particle with its colour byte and the gain poked: only
+/// `min(colour * gain, 1)` shows, and the scene is linear in it, where this engine's shader
+/// squares the entry.
+#[test]
+fn a_linear_colour_program_clamps_the_gain_and_holds_the_root() {
+    let mut built = (*effect("probe", false, 1.0)).clone();
+    for (mode, gained) in [(3, true), (2, false)] {
+        built.emitters[0].authored_colour_mode = mode;
+        *built.emitters[0].palette = [[0.25, 0.4, 0.75, 0.5]; 256];
+        built.with_linear_colour(2.0);
+        let want: [f32; 3] = if gained {
+            [0.5, 0.8, 1.0]
+        } else {
+            [0.25, 0.4, 0.75]
+        };
+        let entry = built.emitters[0].palette[7];
+        for (got, want) in entry.iter().zip(want) {
+            assert!((got * got - want).abs() < 1e-6, "mode {mode}: {entry:?}");
+        }
+        assert_eq!(entry[3], 0.5, "alpha is not touched");
+    }
+    built.emitters[0].authored_colour_mode = 3;
+    built.emitters[0].template = true;
+    *built.emitters[0].palette = [[0.25; 4]; 256];
+    built.with_linear_colour(2.0);
+    assert_eq!(
+        built.emitters[0].palette[0][0], 0.5,
+        "a template takes no gain"
+    );
+}

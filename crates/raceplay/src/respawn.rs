@@ -101,6 +101,8 @@ impl RaceSim {
     /// line over a deck the field drops under, inside the corridor, onto a road
     /// that climbs back to it (`docs/gameplay/ai.md`, "A road under the line
     /// is a failure").
+    /// A craft pushed over the corridor's edge for a moment on the way down is
+    /// told from a lost one by the road it is on ([`Self::road_leads_back`]).
     ///
     /// Advances the dwell counter and the corridor latch as a side effect, so
     /// it must be called once per craft per tick and not conditionally - a
@@ -127,10 +129,17 @@ impl RaceSim {
         // counter so the dwell is still measured while they hold. The original's
         // driver gets the original's four triggers only: `Beneath` is this
         // project's (ADR-0111).
-        !self.racing_line.is_empty()
+        let lost = !self.racing_line.is_empty()
             && self.original_ai.is_none()
             && self.armed(slot, self.reset_triggers.beneath)
-            && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks
+            && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks;
+        // A push over the corridor's edge on the way down says nothing about the road the
+        // craft is on now; where that road goes does. Asked again a whole dwell later.
+        if lost && self.road_leads_back(slot) {
+            self.beneath_ticks[slot] = 0;
+            return false;
+        }
+        lost
     }
 
     /// Whether `trigger` may fire for this craft now: on, and past the gates it honours.
@@ -194,6 +203,7 @@ impl RaceSim {
         } else {
             0
         };
+        let pinned = self.pinned_too_long(slot);
         // The same two guards the other two triggers apply, applied *after* the
         // counter so the dwell is still measured while they hold. No emptiness
         // check on the racing line here: unlike `beneath_too_long` this
@@ -201,7 +211,7 @@ impl RaceSim {
         // so the guard stays where it is needed.
         !self.racing_line.is_empty()
             && self.armed(slot, self.reset_triggers.stalled)
-            && self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks
+            && (pinned || self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks)
     }
 
     /// Whether a `Reset` contact this tick (`contact`, [`Self::reset_zone_contact`])
@@ -388,6 +398,9 @@ impl Race {
     /// A reset from the crumb the last one took is staggered within the tick
     /// ([`crate::breadcrumbs::stagger`]), so it does not replay that reset's miss.
     ///
+    /// An AI craft's third fall at one place puts it down past the place instead
+    /// ([`crate::repeat_falls`]).
+    ///
     /// Falls back to [`Self::respawn`] at `sample_index` on a track with no
     /// samples to locate on.
     pub(super) fn reset(&mut self, slot: usize, sample_index: Option<usize>) {
@@ -396,6 +409,9 @@ impl Race {
         let speed = crumbs.launch_speed();
         let crumb = crumbs.take_oldest();
         let repeats = crumbs.repeats();
+        if self.reset_past_the_fall(slot, crumb, speed) {
+            return;
+        }
         let dt = self.core.sim.dt;
         match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
             Some(placed) => {
@@ -410,6 +426,28 @@ impl Race {
             }
             None => self.respawn(slot, sample_index),
         }
+    }
+
+    /// Counts AI craft `slot`'s fall, whose reset would take `crumb`, and on one too many at
+    /// one place puts it down past the place ([`crate::repeat_falls`]), at the reset's own
+    /// height and launch `speed`. Returns whether it did. Its crumbs start again from there,
+    /// so its next reset does not carry it back over the fall.
+    fn reset_past_the_fall(&mut self, slot: usize, crumb: Vec3, speed: f32) -> bool {
+        let sim = &mut self.core.sim;
+        let lap = sim.world.ships[slot].standing.lap;
+        if sim.world.person_flown(slot) || !sim.repeat_falls[slot].fell(crumb, lap) {
+            return false;
+        }
+        let Some(placed) = sim
+            .past_the_fall(slot)
+            .and_then(|past| crate::breadcrumbs::relocate(&sim.spline, past, speed))
+        else {
+            return false;
+        };
+        sim.repeat_falls[slot].forget();
+        sim.breadcrumbs[slot].start_from(placed.pose.position);
+        self.put_back(slot, placed.pose, placed.velocity);
+        true
     }
 
     /// Whether the straight move `from` to `to` meets any track surface, `Reset` included: a
@@ -459,6 +497,7 @@ impl Race {
         self.core.sim.beneath_ticks[slot] = 0;
         self.core.sim.beneath_wide[slot] = false;
         self.core.sim.stalled_ticks[slot] = 0;
+        self.core.sim.pinned[slot] = crate::pinned::Pinned::default();
         self.core.sim.distant_ticks[slot] = 0;
 
         // Otherwise the ribbon spans the teleport: ten samples of history from

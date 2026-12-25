@@ -2,7 +2,7 @@
 
 use oag_core::math::Vec3;
 
-/// One live particle. Dead when [`Particle::life`] reaches zero.
+/// One particle. A slot is free where [`Particle::alive`] says so.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Particle {
     pub(super) position: Vec3,
@@ -60,6 +60,10 @@ pub(super) struct Particle {
     /// The size block's value and baked segment under [`super::EmitterSpec::size_steps`].
     pub(super) stepped_size: f32,
     pub(super) size_segment: u8,
+    /// Updates run, its parity kept past the top of the range, and where the head was two ticks
+    /// back: a half-rate title's step ([`super::half_rate`]).
+    pub(super) updates: u8,
+    pub(super) two_ticks_ago: Vec3,
 }
 
 impl Particle {
@@ -84,10 +88,14 @@ impl Particle {
         spin_sample: 0.0,
         stepped_size: 0.0,
         size_segment: 0,
+        updates: 0,
+        two_ticks_ago: Vec3::ZERO,
     };
 
+    /// Whether the slot holds a particle. [`Particle::life`] cannot say: a half-rate title draws
+    /// one past the end of its life ([`super::half_rate::grace_ticks`]).
     pub(super) fn alive(self) -> bool {
-        self.life > 0.0
+        self.max_life > 0.0
     }
 }
 

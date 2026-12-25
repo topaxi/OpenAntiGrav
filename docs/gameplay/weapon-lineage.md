@@ -93,10 +93,10 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 
 | Axis | Pulse (PSP, PS2) | Pure | HD / Fury | 2048 | Omega |
 | --- | --- | --- | --- | --- | --- |
-| `weapons.race` | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats.xml` - measured | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats_Race_2048.xml` - chosen | `Data\XML\WeaponStats_Race.xml` - chosen |
-| `weapons.elimination` | `Data\XML\WeaponStats_Elimination.xml` - measured | `none` - measured | `Data\XML\WeaponStats_Elimination.xml` - measured | `Data\XML\weaponstats_Elimination_2048.xml` - chosen | `Data\XML\WeaponStats_Elimination.xml` - chosen |
+| `weapons.race` | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats.xml` - measured | `Data\XML\WeaponStats_Race.xml` - measured | `Data\XML\weaponstats_Race_2048.xml` - chosen | `Data\XML\WeaponStats_Race.xml` - measured |
+| `weapons.elimination` | `Data\XML\WeaponStats_Elimination.xml` - measured | `none` - measured | `Data\XML\WeaponStats_Elimination.xml` - measured | `Data\XML\weaponstats_Elimination_2048.xml` - chosen | `Data\XML\WeaponStats_Elimination.xml` - measured |
 | `weapons.gift_cannon_table` | `none` - absent | `none` - absent | `none` - absent | `none` - measured | `Data\XML\WeaponStats_Race_2048.xml` - chosen |
-| `weapons.detonator` | `Data\XML\DetonatorLayouts_Pulse\WeaponStats_Detonator.xml` - chosen | `none` - measured | `Data\XML\WeaponStats_Detonator.xml` - measured | `Data\XML\weaponstats_Detonator.xml` - chosen | `Data\XML\WeaponStats_Detonator.xml` - chosen |
+| `weapons.detonator` | `Data\XML\DetonatorLayouts_Pulse\WeaponStats_Detonator.xml` - chosen | `none` - measured | `Data\XML\WeaponStats_Detonator.xml` - measured | `Data\XML\weaponstats_Detonator.xml` - chosen | `Data\XML\WeaponStats_Detonator.xml` - measured |
 | `weapons.ai` | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIStats2048.xml` - chosen | `Data\XML\WeaponAIstats.xml` - chosen |
 | `weapons.leach_drain` | `PerTick` - measured | `PerTick` - absent | `PerTrip` - measured | `PerTrip` - inherited | `PerTrip` - inherited |
 | `weapons.blast_push` | `Posted` - measured | `Posted` - inherited | `Posted` - measured | `Immediate` - chosen | `Immediate` - chosen |
@@ -118,6 +118,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.plasma_fall` | `AlongCarriedNormal` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured |
 | `weapons.missile_endings` | `PULSE` - measured | `PURE` - measured | `HD` - measured | `VITA_2048` - measured | `VITA_2048` - measured |
 | `weapons.opponent_fire` | `PULSE` - measured | `PULSE` - measured | `HD` - measured | `OMEGA` - measured | `OMEGA` - measured |
+| `weapons.hit_shakes_from_table` | `none` - measured | `none` - inherited | `none` - inherited | `none` - chosen | `set` - measured |
 | `weapon_models.rocket` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.mine` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.bomb` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
@@ -162,10 +163,11 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 
 Notes on the cells the code does not explain by itself:
 
-- **`weapons.race` on 2048 and Omega is chosen.** 2048 ships HD's three tables
-  and two suffixed `_2048` ones; the suffix is the only evidence the race reads
-  the latter, and no executable read says which file the race opens. Omega
-  names HD's unsuffixed file for the same reason in reverse. Both decode
+- **`weapons.race` on 2048 is chosen, on Omega measured.** 2048 ships HD's three tables
+  and two suffixed `_2048` ones, and the suffix is its evidence. Omega's executable picks HD's
+  files for HD's modes and the `_2048` pair for 2048's, so a race on one of its 2048 circuits
+  reads the pair through `CircuitLineage::weapon_tables`
+  ([weapon-tables.md](../ghidra/functions/ps4-omega-eu/weapon-tables.md)). Both decode
   (`docs/formats/weapon-stats.md`, "Omega checks against HD").
 - **`weapons.elimination` is read.** `Weapons::elimination`'s own doc comment,
   and the HD and Pure comments in their `lib.rs`, still say nothing opens it;
@@ -403,7 +405,9 @@ the Missile's end spawn are read and not wired
 **M** for ranges and colours, with the Bomb's phases and the Plasma detonation's colour the
 HD-lineage ones (every race here is such a mode), I:HD for the Bomb's phase timing.
 
-**The particle colour program** (`oag_title::Effects::particle_program`, 2026-12-24). 2048 **M** (static): emitters of colour mode 3 draw at twice their table's colour ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The colour gain of mode 3 emitters"). Omega: checked, applies, not wired.
+**The particle colour program** (`oag_title::Effects::particle_program`, 2026-12-25). 2048 **M** (live): the scene takes `texel^2 * min(colour * gain, 1)`, the gain 2 on emitters of colour mode 3 and 1 elsewhere ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The program on a running draw", 95). Omega: the program is a plain product (checked, differs), the gain is set the same way (checked, applies, not wired).
+
+**The particle frame** (`oag_title::Effects::half_rate_particles`, `spawn_frames`, 2026-12-25). 2048 **M** (live): particles are emitted, moved and drawn once per 30 Hz frame, so a streak has no length on its first and stands upright, and one born without life is never drawn; the Missile's explosion is spawned through a frame a quarter long ([particle-bars.md](../ghidra/functions/vita-2048-eu-v104/particle-bars.md), 90-95). That is the Missile's short yellow lines on a struck craft. HD and Omega: checked, differs.
 
 **Every weapon's particles near the camera** (`oag_title::Effects::near_law`, 2026-11-25): HD,
 2048 and Omega **M** a billboard law the executables run, cull under 1 unit of view depth, fade
@@ -442,7 +446,7 @@ as HD's bar on the shell the file authors
 ([particle-fill.md](../rendering/particle-fill.md#the-bombs-and-the-missiles-explosions-paired)); the
 rest are unpaired but the Rocket flare and track blast, whose streaks draw as HD's bar
 ([particle-fill.md](../rendering/particle-fill.md#a-rocket-on-the-wall-paired)), and the Quake, Mine blast,
-Missile head, Missile bounce and LeachBeam absorb, whose streaks draw as the bar too ([the weapon effects](../rendering/particle-fill.md#the-weapon-effects-streaks-against-the-original)). Every HD particle's size steps one baked segment per update, as HD's update does (M: [particle-channels.md](../ghidra/functions/ps3-hdfury-eu/particle-channels.md), 90); that is what let the bounce and the absorb shrink at the original's rate. Pulse's update steps the same way (M: read live on PPSSPP, [particle-channels.md](../ghidra/functions/psp-pulse-usa/particle-channels.md), 95; wired, PS2 inherits), Omega's update is HD's step term for term and takes it too (M: static, [particle-channels.md](../ghidra/functions/ps4-omega-eu/particle-channels.md), 88; no live capture), 2048 reads the keys at the age (checked, differs), Pure's update steps the same way (M: read live on PPSSPP, about 30 updates a second, [particle-channels.md](../ghidra/functions/psp-pure-usa/particle-channels.md), 95; wired). Their other streaks, and the all-streak Repulser field, LeachBeam, weapon spark,
+Missile head, Missile bounce and LeachBeam absorb, whose streaks draw as the bar too ([the weapon effects](../rendering/particle-fill.md#the-weapon-effects-streaks-against-the-original)). Every HD particle's size steps one baked segment per update, as HD's update does (M: [particle-channels.md](../ghidra/functions/ps3-hdfury-eu/particle-channels.md), 90); that is what let the bounce and the absorb shrink at the original's rate. Pulse's update steps the same way (M: read live on PPSSPP, [particle-channels.md](../ghidra/functions/psp-pulse-usa/particle-channels.md), 95; wired, PS2 inherits), Omega's update is HD's step term for term and takes it too (M: static, [particle-channels.md](../ghidra/functions/ps4-omega-eu/particle-channels.md), 88; no live capture), 2048's update steps the same way at 30 Hz (M: read live on Vita3K, [particle-bars.md](../ghidra/functions/vita-2048-eu-v104/particle-bars.md), 95; wired), Pure's update steps the same way (M: read live on PPSSPP, about 30 updates a second, [particle-channels.md](../ghidra/functions/psp-pure-usa/particle-channels.md), 95; wired). Their other streaks, and the all-streak Repulser field, LeachBeam, weapon spark,
 no-damage spark, critical damage and welder effects, draw the procedural strip.
 
 **2048 and Omega streaks.** Both draw HD's bar on the streak emitters of the effects HD lists, where

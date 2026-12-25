@@ -54,7 +54,7 @@ const SCROLL_SPEED: u32 = 0xf0d9_0109;
 
 /// Glow-table entries left free for the readers that run after material setup: the circuit's pad
 /// masks (`pads::bind_scene_pad_masks`, up to three) and the advert cards' Zone exemption
-/// (`oag_render::gantry`, one). Without them Modesto Heights' light bars go dark.
+/// (`oag_mesh::gantry`, one). Without them Modesto Heights' light bars go dark.
 const LATER_READERS: usize = 4;
 
 /// Which of the two laws a family's program runs.

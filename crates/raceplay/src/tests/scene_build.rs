@@ -486,7 +486,7 @@ fn built_race_scene(image: &std::path::Path) -> Option<BuiltRace> {
         .cloned()
         .collect();
     let served: Vec<u32> = loaded.billboards.adverts.iter().map(|c| c.slot).collect();
-    let wanted = oag_render::gantry::placeholder_texture_slots(&loaded.track_model)
+    let wanted = oag_mesh::gantry::placeholder_texture_slots(&loaded.track_model)
         .iter()
         .filter(|(_, number)| served.contains(number))
         .count();

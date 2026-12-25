@@ -1,23 +1,15 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-09-25
+updated: 2026-12-25
 summary: "PS2 BackendController task cases 0-3 (Launch, Kill, Pause, Run) unread; search WADS2.WAD for another route in"
 ---
 
-# The PS2's backend task table has four unread cases, and the 60 Hz answer's lifetime is unknown
+# The PS2's backend task table: four unread cases
 
-Split out of the closed thread "The PS2 PAL/NTSC selector's ultimate trigger",
-whose question is answered in
-[refresh-mode.md](../../docs/ghidra/functions/ps2-pulse-eu/refresh-mode.md):
-`g_refresh_mode` (`0x0027a85c`) is written only by `Video_SetRefreshMode`, which
-is reached from cases 4 and 5 of `BackendController_RunTask`'s six-entry jump
-table, and those two cases are the task names `Switch50` and `Switch60` that the
-disc's own front-end XML authors on `RefreshTestScreen` and `RefreshTestFail`.
-
-Two things that read left behind. Neither blocks anything: the 60 Hz cut is
-already what `oag_pulse::movies::LOOSE_MOVIES` prefers, per the maintainer's
-2026-09-08 directive, and the switch itself is deliberately not reimplemented.
+`g_refresh_mode` and the two read cases, `Switch50` and `Switch60`, are on
+[refresh-mode.md](../../docs/ghidra/functions/ps2-pulse-eu/refresh-mode.md). Nothing here blocks: we
+already play the 60 Hz cut, and do not reimplement the switch.
 
 ## Open
 

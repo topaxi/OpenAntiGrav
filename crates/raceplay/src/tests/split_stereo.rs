@@ -6,8 +6,8 @@ use super::scene_build::test_gpu;
 use super::split_blur::{AREA, pixels, rows, target};
 use super::split_exposure::{Chain, scene_of};
 use super::*;
-use crate::stereo::{Eye, EyePair, Side, eyes};
 use oag_display::display::{Fov, MotionBlur, Shadows};
+use oag_mesh::stereo::{Eye, EyePair, Side, eyes};
 
 /// HD's race pair at full power.
 const PAIR: EyePair = EyePair {

@@ -2723,6 +2723,97 @@ same save made after the script's connection closed was a bad state that never r
   released at the load: row 0 reads 100, the row the frame shows 91.6, and ours draws row 0's 100. (3) This is a new moment (race clock 37.91, HUD 27.99 s,
   359 km/h), not the stored pair's 38.41 s, so 4.66 is not like-for-like with that pair's 2.35.
 
+## Circuit tours (2026-12-25, `circuit-pages-2048`)
+
+A circuit has a page of its own: the start grid and places along the lap, so a fault away from the grid shows.
+The page reads the pairs from their own records, `tours/<title>/<circuit>/<place>/pair.json` beside the
+manifests; no manifest lists them. Publishing takes only the `tours/` beside the curated manifests.
+
+**The list** is `scripts/tour-places-2048.json`: per circuit its track entry, the campaign that reaches it and
+the one ship of its tour. A place is named by its share of the lap (`lap-17`), at `k / divisions` along the
+circuit's line, so a finer division keeps the coarse places; a circuit may add named places in `extras`.
+`crates/raceplay/examples/circuit_places.rs` turns a share into a pose on the line at ride height.
+
+```sh
+python3 scripts/vita-2048-tour.py                        # every missing place, one boot per circuit
+python3 scripts/vita-2048-tour.py --circuit sol-2 --places lap-50   # take one again
+python3 scripts/compare_circuits.py lines --image data/extracted/vita/PCSF00007   # the maps' lines
+just compare-page
+```
+
+**How a 2048 circuit is reached.** A DLC circuit is flown as a solo Time Trial: the HD Campaign's open Time
+Trial node, with its grid cell records renamed to the circuit. A circuit of the game's own is flown as the
+first Single Player Campaign event, a Race on `tower` (Empire Climb), with `tower`'s grid cell records renamed
+to it (`altima`, `arena`, `bridge`, `cathedral`, `park`, `sol`, `square`, `subway`); at the places each
+rival's body is held far under the track, and ours is drawn in the same mode. The craft is picked on Select
+Team and checked against the craft in memory on every boot.
+
+**The locked 2048 craft** (2026-12-25, one boot read by eye, then every boot's craft check). A fresh save opens
+Feisar Speed only. With `--craft-tap X Y` the pair script answers `ShipModelData_IsUnlocked` (`0x812d16f6`,
+[campaign-unlocks.md](../ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md)) with yes in the running
+guest (`movs r0, #1; bx lr`, host address = guest + `0x400000000`), before the campaign is opened; the Team
+screen then offers all twenty, and the pick (Home, Team, the cell, two confirm ticks) is what the next event
+races. The save file is not patched, but the game autosaves the pick, so a tour runs on a private copy of the
+save restored before each circuit. The cell is `(56 + 82 column, 190 + 67 row)`: columns Feisar, AG Systems,
+Qirex, Auricom, Piranha; rows speed (`\3`), combat (`\1`), agility (`\2`), prototype (`\4`)
+([team-grid.md](../ghidra/functions/vita-2048-eu-v104/team-grid.md), "Geometry"). The eight circuits fly AG
+Systems, Qirex, Auricom and Piranha, two craft each, one of each class twice. Ours needs no pick: `--team`
+takes the same id.
+
+- **Grid cell records** hold the opponent count at `+0xE0` beside the track name at `+0xEA` (read by
+  diffing records; confidence 40). Writing zero there did not take the field off a race, so it is not used.
+- **The scenery clock** in a solo race has fewer node pairs than the scan's default asks for, so the tour
+  lowers the minimum to 8 (`--clock-min-nodes`) and dates the grid frame's reading back.
+- **A place taken straight after the boot** holds longer (`vita-2048-tour.py`, 6 s; the pair script refuses 6.5 s and more, the guest pulls a held body about every 8 s): the countdown still
+  pins the craft to the grid and pulls it back about 4 s after the first write (see "Queens Mall" below).
+- **The craft's place** is written into the player's body and held while the camera settles
+  (`vita-2048-pair.py --place`). Ours is drawn with its own chase camera at tick 0
+  (`--place-camera chase`), which put the hull where the original's did where the rigid rig did not
+  (Vineta K, 17 %: RMSE 0.114 against 0.152).
+
+**Ours is drawn again after the capture** (`scripts/tour_rerender.py`, ours only):
+
+- the race clock and the grid's countdown tick are fitted to the original's frame, because a RAM read that
+  follows the grab by the scan's time put ours about 0.6 s ahead; the pair script now reads the race clock
+  beside each grab;
+- a place is drawn with ours' own chase camera;
+- where the original ran a race, so does ours;
+- with WEAPONS off: the campaign event the native circuits are flown as says NO WEAPONS, and a `--track` race
+  has no event to take that from. With them on, ours drew weapon pads the original does not. A capture writes
+  its own `settings.toml` without a `[race]` table, so a redraw keeps a private copy, and refuses a picture
+  unless the settings that run rewrote still read `weapons = "Off"` (Downtown 17 %, 2026-12-25: pads without the
+  row, the stored picture with it);
+
+```sh
+python3 scripts/tour_rerender.py --circuit sol-2     # needs XDG_CONFIG_HOME under a private profile
+```
+
+**The ranking** scores a toured place with the HUD's four corners blacked out on both pictures.
+
+**Queens Mall, 67 % of the lap** (2026-12-25, confidence 80) has no pair: the game takes a craft held there back to
+the grid slot, about 732 units away. With the settle at 3 s it was refused on four boots, pulled 4.01 s after the
+first write; with the settle at 6 s (one boot, 2,349 writes) it was pulled twice, at 4.2 s and 8.19 s, so the
+pull repeats about every 4 s. The grabs follow the settle and the scenery-clock scan, so they do not fit before the
+first one. It is the craft's own return to the track (the pose is not one the game accepts), not the countdown;
+why that pose and no other is not read. The place `lap-63` (`extras`, the same ship) stands beside it.
+
+**Score colours** on the front page and the places: under 0.05 green, under 0.1 yellow, under 0.15 orange, 0.15
+and up red. The limits are chosen, not measured (`RMSE_BANDS` in `scripts/compare-page.html`).
+
+**"Also in"** links the same circuit in the other titles with their platforms. Pulse sells a circuit as a White
+and a Black entry; both link to the titles with one entry, and a link to the opposite layout says "(other
+direction)". Which colour is the forward layout differs per circuit ([track.md](../formats/track.md#white-and-black)).
+The forward layout is the one HD races: its start and lap line are Pulse's forward ones on all five shared
+circuits (Moa Therma, Talon's Junction, Tech de Ra: White; Metropia, The Amphiseum: Black), and Omega's on the
+three compared (Talon's Junction, Tech de Ra, The Amphiseum). 2048's line was not compared.
+
+**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
+differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
+HUD does not draw even with `--hud-pickup Turbo`; and a campaign event prints its medal target (`GOLD`) where
+ours, launched by `--track`, has no event to take it from and prints `TOTAL`.
+
+Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no memory readout.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on
@@ -2810,6 +2901,10 @@ resolve into the reference pairs: both workstations pull one list, and no image 
 the set was a 1.7 GB directory, `data/compare-curated/`, copied between hosts by hand, and the two
 copies drifted (one host published pairs the other lacked). `[page] images` works in any manifest: a
 path relative to the manifest's directory, `.` when absent.
+
+**Circuit pages are picked by circuit.** `[page] tours = ["2048/altima", "2048/sol"]` in a curated
+manifest publishes those circuits' tours from `<images>/tours/`; a tour nobody listed stays off the
+public page, and a name with no finished pair refuses the build.
 
 The curated set picks the pairs and may reword them; `just compare-rerender-all` writes only into
 `data/reference/compare-page/`. So with no argument, publishing first carries newer re-renders across.

@@ -30,7 +30,9 @@
 
 use std::sync::Arc;
 
+use oag_texture::replacer::Image;
 use oag_texture::ship_skin;
+use oag_texture::skin_picture;
 use oag_vex::vex;
 
 use super::{Model, ModelTexture, Texels};
@@ -104,6 +106,12 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
         *slot = Some(Arc::new(texture));
         applied += 1;
     }
+    repose(hull);
+    applied
+}
+
+/// The codes of the vertices, after a slot's picture changed size.
+fn repose(hull: &mut Model) {
     // The vertices carry the code of the picture they were built under, which a texture pack
     // may have drawn several times the skin's width.
     crate::mesh::assign_lod_codes(
@@ -115,7 +123,79 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
             .chain(&hull.alpha_tested_draws)
             .chain(&hull.transparent_draws),
     );
+}
+
+/// Puts a player's three textures on `hull`'s `texture1`..`texture3` slots and the original's
+/// quarter atlas of them on `texture4` ([`skin_picture::quarter_atlas`]), in place. Returns how
+/// many slots were replaced.
+pub fn apply_picture(hull: &mut Model, textures: &[Image; 3]) -> usize {
+    let mut applied = 0;
+    for slot in &mut hull.textures {
+        let Some(existing) = slot else { continue };
+        let Some(index) = slot_of(&existing.label) else {
+            continue;
+        };
+        let (image, disc) = match textures.get(index) {
+            Some(image) => (image.clone(), (128, 128)),
+            None => {
+                let Some(base) = base_level(existing) else {
+                    continue;
+                };
+                (skin_picture::quarter_atlas(textures, &base), (64, 64))
+            }
+        };
+        let mut texture = ModelTexture::replaced(
+            existing.label.clone(),
+            &image,
+            disc,
+            authored_levels(existing, disc.0),
+            matches!(existing.texels, Texels::Chain(_)),
+        );
+        texture.lod_code = rescaled(existing.lod_code, existing.width, texture.width);
+        *slot = Some(Arc::new(texture));
+        applied += 1;
+    }
+    repose(hull);
     applied
+}
+
+/// [`apply_picture`] for a PS2 hull's one atlas: each texture into its quadrant of the atlas,
+/// whose other pixels stay the hull's own. Returns how many atlas slots were replaced.
+pub fn apply_picture_ps2(hull: &mut Model, textures: &[Image; 3], order: [(u8, u8); 3]) -> usize {
+    let tile = textures[0].width;
+    let Some((disc, base)) = hull
+        .textures
+        .iter()
+        .flatten()
+        .filter(|slot| is_ps2_atlas(&slot.label))
+        .find_map(|slot| Some(((slot.width, slot.height), base_level(slot)?)))
+    else {
+        return 0;
+    };
+    let mut atlas = skin_picture::resized(&base, tile * 2);
+    for (texture, (column, row)) in textures.iter().zip(order) {
+        skin_picture::paste(
+            &mut atlas,
+            texture,
+            (u32::from(column) * tile, u32::from(row) * tile),
+        );
+    }
+    apply_ps2_atlas_replaced(hull, disc, &atlas)
+}
+
+/// The base level of a slot that holds it as RGBA.
+#[must_use]
+pub fn base_level(slot: &ModelTexture) -> Option<Image> {
+    let rgba = match &slot.texels {
+        Texels::Rgba8(rgba) => rgba,
+        Texels::Chain(levels) | Texels::Authored(levels) => levels.first()?,
+        _ => return None,
+    };
+    Some(Image {
+        width: slot.width,
+        height: slot.height,
+        rgba: rgba.clone(),
+    })
 }
 
 /// The levels the disc's own texture declares, behind a slot that a texture pack may have

@@ -402,6 +402,31 @@ impl Online {
         self.race_unjoined(&said, strings);
     }
 
+    /// The race was not joined for `error`, said as a player reads it: a link that closed
+    /// names a player host that left, or a race server that does not answer.
+    pub(super) fn race_refused(
+        &mut self,
+        error: &anyhow::Error,
+        strings: Option<&StringTable>,
+        say: impl Fn(&str, &str) -> String,
+    ) {
+        log::warn!("online: the race was not joined: {error:#}");
+        let text = format!("{error:#}");
+        let said = if oag_net::ended::host_gone(&text) {
+            let (id, english) = if self.player_hosted_race {
+                crate::lan_list::HOST_LEFT
+            } else {
+                crate::lan_list::NO_ANSWER
+            };
+            say(id, english)
+        } else {
+            strings.map_or(text, |strings| {
+                crate::lan_list::failure_line(error, strings)
+            })
+        };
+        self.race_unjoined(&said, strings);
+    }
+
     /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
     /// room under it, out of the room, which the lobby would otherwise hold this person in and
     /// refuse them another.

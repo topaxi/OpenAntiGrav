@@ -228,7 +228,7 @@ fn a_layout_with_no_widgets_draws_nothing_from_a_full_readout() {
                 race_ticks: 5000,
                 lap_ticks: 1200,
                 best_lap_ticks: Some(1100),
-                wrong_way: true,
+                wrong_way_lit: true,
                 zone: 4,
                 score: 10,
                 zone_stage: 1,

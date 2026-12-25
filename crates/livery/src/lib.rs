@@ -65,6 +65,7 @@ pub use flare::{Scale, Spike};
 mod shield;
 pub mod ship_debris;
 pub mod ship_skin;
+pub mod user_skin;
 pub mod wreck;
 pub mod zone_end;
 pub mod zone_livery;
@@ -748,7 +749,14 @@ fn one(
     // `hull` wholesale, so a skin applied earlier would be thrown away with
     // the model it was painted onto.
     if let Some(skin) = skin {
-        ship_skin::apply(archives, skin, &hull_name, &mut hull, report);
+        ship_skin::apply(
+            archives,
+            skin,
+            &hull_name,
+            &mut hull,
+            ctx.race.player_skins,
+            report,
+        );
     }
     // Before every model built off the hull below (its shield, overlays and shine pass).
     let own = own_hull::for_host(archives, ships, ctx.mode, &hull_name, &blob)

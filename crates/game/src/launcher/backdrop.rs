@@ -9,6 +9,7 @@
 //! logo sits on black.
 
 use crate::movie::VideoFrame;
+use oag_ui_screens::shell::launcher::art::box_average;
 
 /// The card's raster, `title_screen`'s in `oag-source`.
 #[cfg(oag_libavcodec)]
@@ -72,35 +73,6 @@ pub(crate) fn i420_rgba(frame: &VideoFrame) -> Option<Vec<u8>> {
     Some(rgba)
 }
 
-/// `src` (`sw`x`sh` RGBA) box-averaged to exactly `dw`x`dh`: each output pixel
-/// the mean of the source pixels its cell covers. The same approach as
-/// `launcher::art::downscale`, which calls this too.
-pub(crate) fn box_average(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
-    let span = |at: u32, from: u32, to: u32| {
-        let start = (u64::from(at) * u64::from(from) / u64::from(to)) as u32;
-        let end = (u64::from(at + 1) * u64::from(from) / u64::from(to)) as u32;
-        start..end.max(start + 1).min(from)
-    };
-    let mut out = Vec::with_capacity((dw * dh * 4) as usize);
-    for y in 0..dh {
-        for x in 0..dw {
-            let mut sum = [0u32; 4];
-            let mut count = 0u32;
-            for sy in span(y, sh, dh) {
-                for sx in span(x, sw, dw) {
-                    let at = ((sy * sw + sx) * 4) as usize;
-                    for (total, value) in sum.iter_mut().zip(&src[at..at + 4]) {
-                        *total += u32::from(*value);
-                    }
-                    count += 1;
-                }
-            }
-            out.extend(sum.map(|total| ((total + count / 2) / count) as u8));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,25 +106,5 @@ mod tests {
     fn the_planes_must_cover_the_picture() {
         assert!(i420_rgba(&frame(2, 2, vec![0; 3])).is_none());
         assert!(i420_rgba(&frame(2, 2, vec![0; 6])).is_some());
-    }
-
-    #[test]
-    fn a_picture_is_averaged_into_the_card_size() {
-        // 4x2 split down the middle: black on the left, white on the right.
-        let src = [
-            [0, 0, 0, 255],
-            [0, 0, 0, 255],
-            [255, 255, 255, 255],
-            [255, 255, 255, 255],
-            [0, 0, 0, 255],
-            [0, 0, 0, 255],
-            [255, 255, 255, 255],
-            [255, 255, 255, 255],
-        ]
-        .concat();
-        let out = box_average(&src, 4, 2, 2, 1);
-        assert_eq!(out.len(), 8);
-        assert_eq!(&out[..4], &[0, 0, 0, 255]);
-        assert_eq!(&out[4..], &[255, 255, 255, 255]);
     }
 }

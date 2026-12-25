@@ -446,6 +446,7 @@ fn endrace_page(
                     team_name: "Assegai".to_string(),
                     award: 90,
                     total: 90,
+                    reveal: Default::default(),
                 }),
             };
             // `screens.rewards` is always `Some` on this arm: the early
@@ -632,6 +633,7 @@ fn endrace_page(
                     team_name: team.to_string(),
                     award,
                     total,
+                    reveal: Default::default(),
                 }),
             };
             let layout = screens

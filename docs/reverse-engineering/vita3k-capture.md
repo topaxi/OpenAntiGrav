@@ -618,6 +618,19 @@ for the ids and one press for the button (seen once). Confidence 85 on the ids, 
   compare pairs", which lists the boxes of each compare pair that cannot be trusted). Check that table before chasing a
   colour only the emulator shows.
 
+## Vita3K 4095 does not clamp a vertex colour (2026-12-25, `2048-ship-hits`)
+
+Vita3K clamps `COLOR0` and `COLOR1` to `0..1`, as the hardware does, only since its change #4306
+(`c5f7c750`, 2026-10-23). A frame from 4095 draws every particle whose vertex colour passes `1` too bright:
+on 2048 the emitters of colour mode 3, which is the white smoke and fire of the Rocket and of a wreck.
+Capture effects on 4285 or later. The proof is on
+[particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The program on a running
+draw".
+
+**A frozen effect to poke.** Photo Mode, opened from the pause menu in the middle of an effect, stops the
+particles and keeps drawing them, so a uniform or a particle's colour byte can be changed and compared on
+the same frame, pixel for pixel.
+
 ## What a frame is, legally
 
 A screenshot of the running game is game content, so no frame is committed.

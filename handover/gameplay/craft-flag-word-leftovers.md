@@ -20,12 +20,8 @@ Dead in the original and left out on purpose: `0x10`, `0x20`, `0x40`, `0x80`, `0
 - **`0x2000` live.** The wrong-way kill is a static read (82). Watch `craft+0x1c0` in an
   Elimination race on PPSSPP, turn the craft round, and check the bit, the zero thrust and
   the full airbrakes. Needs an Elimination save state (none under `data/saves/pulse-psp/`).
-- ~~**HD's flag word**~~ mapped 2026-10-21 (`hd-throttle-and-flags`):
-  [ps3-hdfury-eu/craft-flags.md](../../docs/ghidra/functions/ps3-hdfury-eu/craft-flags.md).
-  From `0x20` up HD's bits are Pulse's shifted right by four; the sideshift grid gate, the
-  Turbo laws, the doubling and the drag are measured on HD; **HD has no wrong-way kill**
-  (`0x200` has no writer; live, an Eliminator craft flipped backwards keeps its engine), so
-  HD, 2048 and Omega turned it off. Left open from that read:
+- **HD's leftovers** ([ps3-hdfury-eu/craft-flags.md](../../docs/ghidra/functions/ps3-hdfury-eu/craft-flags.md);
+  HD has no wrong-way kill, so HD, 2048 and Omega have it off):
   - **HD's Eliminator flip** (L1, "Flip your ship", about `0.15 s` for a half turn) is a
     player control ours does not have. Its code is unread.
   - **HD's `T += 100`** in `Craft_UpdateThrottle` while `craft+0x2e0 > 0` and grounded

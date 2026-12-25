@@ -18,7 +18,7 @@ Already written down, cited and not re-reported: the 4K and FSR cost, the Deck's
 ([high-resolution-cost.md](../../docs/rendering/high-resolution-cost.md), "Steam Deck, 4K"); HD's
 bloom floor and half-resolution blur ([hd-gpu-cost.md](../../docs/rendering/hd-gpu-cost.md));
 the split-screen encoder and uniform uploads
-([split-screen-cpu-is-the-drivers-encoder-finish-now.md](split-screen-cpu-is-the-drivers-encoder-finish-now.md));
+([split-screen-cpu-and-per-view-effects-owe-deck-numbers.md](split-screen-cpu-and-per-view-effects-owe-deck-numbers.md));
 bindless on the Deck ([bindless-textures-could-take-a-fifth-of-a-views-cpu.md](bindless-textures-could-take-a-fifth-of-a-views-cpu.md));
 the shadow map's GPU share, which another lane owns ([hd-gpu-cost.md](../../docs/rendering/hd-gpu-cost.md), "shadow passes").
 

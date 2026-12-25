@@ -5,7 +5,7 @@
 //! track model and the slideshow stills are flat.
 
 use oag_core::math::Mat4;
-use oag_raceplay::stereo::Eye;
+use oag_mesh::stereo::Eye;
 use oag_ui_screens::picker;
 
 use super::PickerStage;

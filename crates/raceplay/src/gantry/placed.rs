@@ -2,10 +2,11 @@
 //! [`super`] that need the disc's files or the renderer.
 
 use super::super::*;
+use super::board::panel_cull;
 use super::*;
 
+use oag_mesh::gantry::Mount;
 use oag_mesh::mesh::Bounds;
-use oag_render::gantry::Mount;
 
 /// The gantry, placed: the model and the matrix that stands it on the mount.
 ///
@@ -74,7 +75,7 @@ pub fn place(
     clock: ClockRule,
     report: &mut Vec<String>,
 ) -> Option<Placed> {
-    let Some(mount) = oag_render::gantry::mount(track_model) else {
+    let Some(mount) = oag_mesh::gantry::mount(track_model) else {
         report.push(
             "no start gantry: this circuit's track authors no 321backplate/billboard8 \
              surface, so there is nothing measured to stand one on"
@@ -108,8 +109,8 @@ pub fn place(
     }
     // Slot 7's FX-350 art is never shown on Pulse in any reference frame, and
     // what Pulse's slot 7 binds is unread: left out for the whole race.
-    let fx350 = oag_render::gantry::strip_fx350_art(&mut model);
-    let (cull, parked) = panel_cull(&model, Vec::new(), &mount, &PULSE_LAP_WINDOWS);
+    let fx350 = oag_mesh::gantry::strip_fx350_art(&mut model);
+    let (cull, parked) = model_cull(&model, Vec::new(), &mount, &PULSE_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
     report.push(format!(
         "start gantry {name} on node {:?}: centre {:?}, on a {:.1} x {:.1} surface \
@@ -143,50 +144,21 @@ pub fn place(
     })
 }
 
-/// The per-frame cull for a panel on `mount`: `countdown` plus every draw
-/// [`oag_render::gantry::clip_to_panel`] would park, hidden before the
-/// later windows, and the panel test per frame across them. Returns the cull
-/// and how many draws were parked.
-fn panel_cull(
+/// [`panel_cull`] of a model on `mount`.
+fn model_cull(
     model: &Model,
-    mut countdown: Vec<u32>,
+    countdown: Vec<u32>,
     mount: &Mount,
     windows: &LapWindows,
 ) -> (PanelCull, usize) {
-    let half_width = mount.width / 2.0;
-    // Measured on a copy, so the count and the guard against clipping
-    // everything stay `clip_to_panel`'s own.
-    let mut probe = model.clone();
-    let keep: Vec<u32> = {
-        oag_render::gantry::clip_to_panel(&mut probe, half_width, 0.0);
-        let lists = [
-            &probe.draws,
-            &probe.alpha_tested_draws,
-            &probe.transparent_draws,
-        ];
-        lists
-            .into_iter()
-            .flatten()
-            .map(oag_render::gantry::panel::key)
-            .collect()
-    };
-    let parked: Vec<u32> = [
-        &model.draws,
-        &model.alpha_tested_draws,
-        &model.transparent_draws,
-    ]
-    .into_iter()
-    .flatten()
-    .map(oag_render::gantry::panel::key)
-    .filter(|key| !keep.contains(key))
-    .collect();
-    for key in &parked {
-        if !countdown.contains(key) {
-            countdown.push(*key);
-        }
-    }
-    let cull = PanelCull::build(model, countdown, windows, half_width, mount.height / 2.0);
-    (cull, parked.len())
+    let total = model.draws.len() + model.alpha_tested_draws.len() + model.transparent_draws.len();
+    panel_cull(
+        countdown,
+        windows,
+        |seconds| oag_mesh::gantry::panel::midpoints(model, seconds),
+        total,
+        (mount.width / 2.0, mount.height / 2.0),
+    )
 }
 
 /// HD's gantry, which keeps every state it authors: the countdown's own
@@ -216,7 +188,7 @@ pub fn place_card(
             .find(|board| board.entry.eq_ignore_ascii_case(name))
             .copied()
     });
-    let Some(mount) = oag_render::gantry::mount(track_model) else {
+    let Some(mount) = oag_mesh::gantry::mount(track_model) else {
         report.push(
             "no start gantry: this circuit's track authors no billboard8 surface to show a card on"
                 .to_string(),
@@ -232,7 +204,7 @@ pub fn place_card(
             return None;
         }
     };
-    let countdown = oag_render::gantry::panel::fx350_draws(&model);
+    let countdown = oag_mesh::gantry::panel::fx350_draws(&model);
     let pulse = clock != ClockRule::HdRaceManager;
     let windows = if pulse {
         &PULSE_LAP_WINDOWS
@@ -245,11 +217,14 @@ pub fn place_card(
     let (cull, parked) = if native.is_some() {
         (PanelCull::default(), 0)
     } else {
-        panel_cull(&model, countdown, &mount, windows)
+        model_cull(&model, countdown, &mount, windows)
     };
     let clock = match (mode_board, native, pulse) {
         (Some(zone), _, _) => mode_clock(zone, name, report),
         (None, Some(board), _) => native_clock(board, name, report),
+        (None, None, true) if archives.layout.platform == oag_disc::Platform::Ps2 => {
+            Clock::PULSE_PS2
+        }
         (None, None, true) => Clock::PULSE,
         (None, None, false) => hd_clock(&model, spec.countdown_assembly_ticks, name, report),
     };
@@ -265,7 +240,7 @@ pub fn place_card(
     if spec.card_unlit {
         unlit(&mut card.model);
     }
-    let fx350 = oag_render::gantry::panel::fx350_draws(&card.model).len();
+    let fx350 = oag_mesh::gantry::panel::fx350_draws(&card.model).len();
     let inherited = matches!(spec.origin, oag_title::Origin::InheritedFrom(_));
     let evidence = if native.is_some() || inherited {
         // The clock line quotes HD's window address and measurements, so an inherited
@@ -365,9 +340,9 @@ fn place_hd(
     name: &str,
     report: &mut Vec<String>,
 ) -> Placed {
-    let countdown = oag_render::gantry::panel::fx350_draws(&model);
+    let countdown = oag_mesh::gantry::panel::fx350_draws(&model);
     let fx350 = countdown.len();
-    let (cull, parked) = panel_cull(&model, countdown, mount, &HD_LAP_WINDOWS);
+    let (cull, parked) = model_cull(&model, countdown, mount, &HD_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
     report.push(format!(
         "start gantry {name} on node {:?}: centre {:?}, on a {:.1} x {:.1} surface \
@@ -522,7 +497,7 @@ fn hd_clock(
 ///
 /// # Why this is needed at all, and why Pulse never hit it
 ///
-/// [`oag_render::pvs::visible`]'s frustum test reads [`DrawCall::bounds`]
+/// [`oag_mesh::pvs::visible`]'s frustum test reads [`DrawCall::bounds`]
 /// straight off the model and trusts it to already be in world space - true
 /// for the track, whose vertices are baked into world space at build time,
 /// and false for a standalone prop like this one, whose own bounds describe
@@ -745,7 +720,7 @@ const CLEARANCE: f32 = 1.0;
 ///
 ///    **Not the model's widest piece.** `polySurfaceShape7`, the chequered
 ///    state, is 43.25 across and overhangs `13_Track`'s 36.30 panel - but that
-///    is one of the pieces [`oag_render::gantry::clip_to_panel`] drops, so it
+///    is one of the pieces [`oag_mesh::gantry::clip_to_panel`] drops, so it
 ///    never reaches the screen. The claim is about the board being drawn, not
 ///    about the file's bounding box.
 ///

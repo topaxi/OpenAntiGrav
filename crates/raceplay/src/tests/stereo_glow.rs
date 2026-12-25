@@ -6,8 +6,8 @@ use super::scene_build::test_gpu;
 use super::split_blur::{hull_scene, pixels, sized_target};
 use super::split_exposure::{omega_params, wo_params};
 use super::*;
-use crate::stereo::EyePair;
 use oag_display::display::{Fov, MotionBlur, Msaa, Shadows};
+use oag_mesh::stereo::EyePair;
 
 /// The picture's side. Omega's levels are 540 rows whatever the picture, so a small one would
 /// show no reach at all.

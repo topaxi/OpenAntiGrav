@@ -324,6 +324,7 @@ fn wipeout_hd_loads_every_cue_but_one_and_reports_the_miss() {
         vec![
             "SPEEDUPPAD",
             "MESSAGE",
+            "WRONGWAY",
             "TURBO",
             ".COLLISIONS",
             "ABSORB",

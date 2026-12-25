@@ -20,7 +20,7 @@
 //! the start line, and whether the two co-located textures agree.
 //!
 //! It **prints** far more than it asserts, deliberately. The assertions are
-//! the ones that would invalidate `oag_render::gantry`'s design rather than
+//! the ones that would invalidate `oag_mesh::gantry`'s design rather than
 //! merely disappoint it: that the surface is a plane at all, that the two
 //! textures name the same one, and that the mount is found on more than the
 //! two circuits it was discovered on.
@@ -28,8 +28,8 @@
 use std::path::PathBuf;
 
 use oag_core::math::{Mat4, Vec3};
+use oag_mesh::gantry::{self, BACKPLATE_STEM, SLOT8_STEM};
 use oag_mesh::mesh;
-use oag_render::gantry::{self, BACKPLATE_STEM, SLOT8_STEM};
 use oag_vex::vex;
 
 /// The gantry model slot 8 names on every circuit that authors a manifest.
@@ -138,6 +138,21 @@ fn every_circuit_authors_the_same_gantry_mount() {
             continue;
         };
         found += 1;
+
+        // The same mount read off the file alone, for a build with no track
+        // `Model` (`gantry::mount_from_vex`).
+        let chosen = gantry::mount(&track).expect("a mount was found above");
+        let direct = gantry::mount_from_vex(&blob)
+            .unwrap_or_else(|| panic!("{id}: the file alone authors no mount"));
+        assert!(
+            (direct.centre - chosen.centre).length() < 1e-2
+                && direct.normal.dot(chosen.normal).abs() > 0.9999
+                && direct.up.dot(chosen.up) > 0.9999
+                && (direct.width - chosen.width).abs() < 1e-2
+                && (direct.height - chosen.height).abs() < 1e-2
+                && direct.vertices == chosen.vertices,
+            "{id}: {direct:?} against {chosen:?}"
+        );
 
         let slots: Vec<usize> = track
             .textures

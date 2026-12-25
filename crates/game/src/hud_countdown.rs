@@ -2,12 +2,12 @@
 //! drawn through the mesh pipeline in a perspective pass of its own, because they
 //! carry node and texture animation that a baked sprite
 //! ([`oag_hud::draw`]'s `model_draw`) cannot. What is shown when is
-//! `crate::start_countdown`'s; the pass is the title's
+//! `oag_hud::start_countdown`'s; the pass is the title's
 //! [`oag_title::hud::CountdownPass`]; the screen position is the block's own
 //! `OriginX`/`OriginY` from the centre, `y` up
 //! (`docs/rendering/start-gantry.md`, "The start countdown on the original").
 
-use oag_core::math::{Mat4, Vec3, camera};
+use oag_core::math::{Mat4, Vec3};
 use oag_mesh::mesh::{GpuVertex, Model};
 use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
@@ -15,17 +15,8 @@ use oag_mesh_render::mesh_render::{
     draw_cutout_then_transparent, write_uniforms_raw,
 };
 
-use oag_display::space::SCREEN;
+use oag_hud::start_countdown::place::{self, Anchor};
 use oag_title::hud::CountdownPass;
-
-/// Where a resume countdown sits in a view of a split. **Chosen, not measured.**
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Anchor {
-    /// Fraction of the way across the view the widget's centre is.
-    pub across: f32,
-    /// Fraction of the way down.
-    pub down: f32,
-}
 
 /// One frame of one model.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -108,7 +99,7 @@ impl StartModels {
         gpu: (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
         surface: Surface<'_>,
-        shown: &crate::start_countdown::Shown,
+        shown: &oag_hud::start_countdown::Shown,
         split: bool,
     ) -> bool {
         let mut drew = false;
@@ -180,7 +171,7 @@ impl Countdown {
     /// # Errors
     ///
     /// Propagates pipeline creation, the same as [`super::Overlay::new`], and
-    /// [`Self::screen_centre`]'s own error for a widget this file cannot place.
+    /// [`place::screen_centre`]'s own error for a widget this file cannot place.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -223,7 +214,7 @@ impl Countdown {
             built,
             uniform_buffer,
             bind_group,
-            centre: Self::screen_centre(widget)?,
+            centre: place::screen_centre(widget).map_err(anyhow::Error::msg)?,
             depth_z: widget.position[2],
             pass,
             depth: None,
@@ -236,54 +227,6 @@ impl Countdown {
             across: self.centre[0],
             down: self.centre[1],
         }
-    }
-
-    /// Where the widget's origin lands, as fractions of the screen.
-    ///
-    /// An orthographic block's `x`/`y` are literal HUD pixels. A countdown block
-    /// is not orthographic and authors `(0, 0)`, the optical axis of its pass,
-    /// which sits `OriginX` right and `OriginY` **up** from the screen's centre.
-    /// A nonzero `x`/`y` there is unread, so it is refused.
-    fn screen_centre(widget: &oag_hud::Model) -> anyhow::Result<[f32; 2]> {
-        let [x, y, _z] = widget.position;
-        if widget.orthographic {
-            return Ok([x / SCREEN.0, y / SCREEN.1]);
-        }
-        anyhow::ensure!(
-            x == 0.0 && y == 0.0,
-            "countdown widget {:?} authors a nonzero position ({x}, {y}) outside the \
-             orthographic <Mode3D> dialect",
-            widget.name,
-        );
-        let [origin_x, origin_y] = widget.origin;
-        Ok([0.5 + origin_x / SCREEN.0, 0.5 - origin_y / SCREEN.1])
-    }
-
-    /// The matrix the pass projects with: the title's perspective at the HUD
-    /// screen's aspect, moved so its axis lands on the widget's centre.
-    fn view_projection(&self, anchor: Option<Anchor>, viewport: (f32, f32, f32, f32)) -> Mat4 {
-        let projection = camera::perspective(
-            self.pass.fov_y,
-            SCREEN.0 / SCREEN.1,
-            self.pass.near,
-            self.pass.far,
-        );
-        let (across, down, size) = match anchor {
-            None => (self.centre[0], self.centre[1], [1.0, 1.0]),
-            // The screen is fitted into the view with one scale on both axes, so
-            // a split's strip does not stretch the glyph. **Chosen.**
-            Some(Anchor { across, down }) => {
-                let unit = (viewport.2 / SCREEN.0).min(viewport.3 / SCREEN.1);
-                (
-                    across,
-                    down,
-                    [unit * SCREEN.0 / viewport.2, unit * SCREEN.1 / viewport.3],
-                )
-            }
-        };
-        Mat4::from_translation(Vec3::new(2.0 * across - 1.0, 1.0 - 2.0 * down, 0.0))
-            * Mat4::from_scale(Vec3::new(size[0], size[1], 1.0))
-            * projection
     }
 
     /// (Re)builds the depth attachment if the viewport has changed size since
@@ -349,7 +292,7 @@ impl Countdown {
         write_uniforms_raw(
             queue,
             &self.uniform_buffer,
-            self.view_projection(pose.anchor, viewport),
+            place::view_projection(self.centre, self.pass, pose.anchor, viewport),
             Mat4::from_translation(Vec3::new(0.0, 0.0, self.depth_z + pose.advance)),
         );
 

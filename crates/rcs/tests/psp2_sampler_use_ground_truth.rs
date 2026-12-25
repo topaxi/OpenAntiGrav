@@ -29,6 +29,7 @@ use std::path::Path;
 use oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha;
 use oag_rcs::gxp::output_alpha::{output_alpha_sampler, output_alpha_sampler_dependent};
 use oag_rcs::gxp::sampler_use::sampler_use;
+use oag_rcs::gxp::{DcSea, dc_sea};
 
 /// Families, file stem lower-cased, with the colour uniform the ambient-only
 /// permutation names.
@@ -171,8 +172,15 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
     let mut alpha_kill: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let mut output_alpha: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let mut dependent_alpha: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut seas: Vec<(String, DcSea)> = Vec::new();
     for entry in entries {
         let blob = archive.read_path(&entry).expect("reads");
+        if let Some(law) = dc_sea(&blob) {
+            let mut parts = entry.rsplit('/');
+            let file = parts.next().unwrap_or_default().to_ascii_lowercase();
+            let circuit = parts.nth(1).unwrap_or_default().to_ascii_lowercase();
+            seas.push((format!("{circuit}/{file}"), law));
+        }
         let stem = entry
             .rsplit('/')
             .next()
@@ -197,6 +205,7 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
             colourless.insert(stem, uses.colour_uniform);
         }
     }
+    the_downloadable_seas_read_their_taps_off_their_programs(&seas);
     println!("{} comparable families", comparable.len());
     println!("lighting-only names: {names:?}");
     println!("colourless: {colourless:?}");
@@ -229,6 +238,44 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
         names.iter().map(String::as_str).collect::<Vec<_>>(),
         LIGHTING_ONLY_NAMES
     );
+}
+
+/// The `dc_seawater` family, and nothing else of the package, with the literals each circuit's
+/// programs carry (`docs/rendering/water.md`, "2048's Vineta K").
+fn the_downloadable_seas_read_their_taps_off_their_programs(seas: &[(String, DcSea)]) {
+    let open = |scale, highlight, planar| DcSea::Open {
+        taps: Some((0.05, scale)),
+        highlight,
+        planar,
+    };
+    let want = [
+        (
+            "chenghou_project/reflectplane_dc_seawater.rcsmaterial",
+            open(1.0, true, true),
+        ),
+        (
+            "moa_therma/dc_seawater_cheap.rcsmaterial",
+            DcSea::Open {
+                taps: None,
+                highlight: false,
+                planar: false,
+            },
+        ),
+        (
+            "moa_therma/reflectplane_dc_seawater.rcsmaterial",
+            open(1.15, true, true),
+        ),
+        ("vineta_k/dc_seawater.rcsmaterial", open(1.15, true, false)),
+        (
+            "vineta_k/reflectplane_dc_seawateredging.rcsmaterial",
+            DcSea::Shore { rate: 0.2 },
+        ),
+    ];
+    let seen: Vec<_> = seas
+        .iter()
+        .map(|(name, law)| (name.as_str(), *law))
+        .collect();
+    assert_eq!(seen, want);
 }
 
 fn root(rel: &str) -> Option<std::path::PathBuf> {

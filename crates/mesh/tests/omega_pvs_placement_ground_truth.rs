@@ -16,7 +16,7 @@
 //! the bit is constant, which is a different thing from a broken index.
 //!
 //! The world-placed half is measured here on what the **renderer** draws:
-//! `psp2::build`'s bounds, the numbers `oag_render::pvs::ChunkSet` is actually
+//! `psp2::build`'s bounds, the numbers `oag_mesh::pvs::ChunkSet` is actually
 //! tested against, with the offset correlation peaking at zero.
 //!
 //! ```sh

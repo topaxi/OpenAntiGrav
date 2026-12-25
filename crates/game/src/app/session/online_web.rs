@@ -53,6 +53,10 @@ impl Session {
 
     pub(crate) fn online_menus_opened(&mut self, _left: Option<Box<crate::net_play::NetPlay>>) {}
 
+    pub(crate) fn race_is_a_players(&self) -> bool {
+        false
+    }
+
     pub(crate) fn online_race_ended(&mut self, _said: &str) -> bool {
         false
     }

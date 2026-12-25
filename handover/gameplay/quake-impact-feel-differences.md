@@ -7,35 +7,20 @@ summary: "Quake slowdown depth and decay unattributed; take a clean-straight cap
 
 # Why a Quake hit feels stronger on the original: what differs, measured
 
-**Status: measured 2026-10-26 (`quake-feel-capture`); the two missing channels wired the same day
-(`quake-feel-wire`), the slowdown's depth still open.** The maintainer: "the impact just feels
-stronger on the original, hard to explain". An opponent's Quake reaching the player was captured per
-frame on PPSSPP and compared with ours. Evidence, method, the full table, the harness traps and what
-was wired (`.COLLISIONS` twice per struck craft, the cockpit view's `CockpitHitFx` static, the
-`--force-quake TICK:SLOT` aid, per-title results):
-[cannon-quake-leachbeam.md](../../docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md),
-sections "2026-10-26: why a Quake hit feels stronger on the original" and "Wired 2026-10-26
-(quake-feel-wire lane)". The original-side tool is `scripts/psp-quake-hit.py` (its docstring is the
-four traps).
-
-**What already matches** (do not re-open): the camera shake (12.512 degrees at impact, 36 frames,
-to 0.01 degree), the two hit sparks and their 0.8 s cooldown, the screen flash (alpha within
-0.07), the picture at the hit (mean RGB within 6 of 255 on rows +1 to +8), the energy bar going red,
-the damage (15 raw, halved with Weapons off), and the `QUAKEHIT` call (volume 1.0). Since the wiring
-lane: the `.COLLISIONS` pair and the cockpit static (band metric within the original's shape and size).
-**No FOV or HUD shake exists for a Quake**: the original's one-cycle `Hud_Update` shake starts at
-wall contacts and never on the hit.
+A Quake hit was captured on PPSSPP and compared per frame with ours, after the report that it
+feels stronger on the original. The camera shake, sparks, flash, picture, damage and cues match,
+and no FOV or HUD shake exists for a Quake. Evidence and method:
+[cannon-quake-leachbeam.md](../../docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md)
+(the two 2026-10-26 sections); original-side tool `scripts/psp-quake-hit.py`.
 
 ## Open
-
-What is left of the gaps the capture found: the slowdown.
 
 1. **The slowdown's depth and decay: open, unattributed.** The first original reading (112.3 units/s
    at the hit to 57.0 at +76, then +1.3 a frame; thrust word 0 for 78 frames) against ours (110.5
    to 62.6, +1.0 a frame; both timers 1.28 at +1 and 0 at +79) differs, and the decel laws differ
    (`0.0077 v + 1.7e-5 v^2` against `0.0007 v + 8.1e-5 v^2`). **But the save state has the
    Autopilot running**, so the original's craft was steering and airbraking throughout and the
-   reading is not a physics reference (maintainer, 2026-10-20). Next measurement: clear the bit
+   reading is not a physics reference (an Autopilot run never is). Next measurement: clear the bit
    (`scripts/psp-quake-hit.py --no-autopilot`) on a stretch of straight road at least 1.5 s long;
    this state's straight ends 5 frames after the hit, so use a state made on a long straight, or a
    shooter near enough that the hit lands in the first 10 rows. Ours: `--pilot-assist off`, the

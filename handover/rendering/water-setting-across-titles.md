@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-14
+updated: 2026-12-25
 summary: "Water: Omega/2048 planar reflection, borrowed laws on Pulse and Pure (lane 8), Omega Zone model and several frame checks open"
 categories: [rendering, frontend]
 size: XL (60)
@@ -108,8 +108,7 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
   against. **The patch re-ships the sea materials as a different compile; read the patched
   extraction.**
 - **The `omega` choice on 2048's circuits is checked, applies, not wired**: the law fits the
-  Vita meshes, but no lender's archive is opened in a race load, 2048 has no sky map and no
-  sun specular colour, and the offer is gated per law, not per borrower. Recipe: water.md,
+  Vita meshes, but no lender's archive is opened in a race load, 2048 has no sky map, and the offer is gated per law, not per borrower. Recipe: water.md,
   "Omega (PS4)", "The 2048 side". It belongs with lane 8 (the same loader).
 - **Omega's Zone `fc17` edge is wired as its Zone permutation reads it** (the scrolled alpha
   chain, 5 batches on Altima's Zone model) and **not seen on a frame**: a Zone race on an
@@ -132,11 +131,10 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
     (2026-12-23): Vita3K reads past a texture's last level**
     ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The short-level fault over the compare
     pairs"). Only the orange marks are unread; do not chase the violet in the shaders.
-  - **Altima's `track.EnvSettings` authors `Lighting.Sun specular colour`** (`1.969 1.482
-    1.042`); the highlight of kinds 6 to 8 still uses the sun's diffuse colour. No frame shows a
-    glint to set it against, and the key's consumer in the executable is unlocated.
-  - The lightmapped edge program's `shadowLightSpecularDiffuse` weights (listed in water.md) are
-    not drawn; Park's and Queens Mall's seas changed with the fix and have no original to compare.
+  - Altima's glint, scroll, waterfalls and foam are measured and drawn (2026-12-24, water.md, "Against the
+    original"). Left from it: our glint's sparkles are sharper than the original's (spread 20 against 14, up to 5 levels
+    bright), and the shore's scroll is not checked on a frame.
+  - Park's, Queens Mall's, Tower's and Square's seas take the same light and have no original to compare.
 - Pure's caustic pass on Vineta K ([caustic-pass.md](../../docs/ghidra/functions/psp-pure-usa/caustic-pass.md)). Open: a PPSSPP GE list of the tunnel seabed (the picture is confidence 70), and the `(int)(t * 30) & 0xf` binder in Pure's executable.
 - Pulse's caustic pass is read on the PSP code only (PS2 executable checked, ported; a PCSX2 frame open) and reached only by PS2
   disc data or the PSP download pack.
@@ -160,6 +158,11 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
   skin the REFLECTION RESOLUTION label runs into the row's arrows, as SCREEN FILTER STRENGTH's does
   there: a label-fit question for the skin.
 
+- **2048's Moa Therma, Ubermall and Chenghou seas miss their planar reflection** (`Reflectivity *
+  tex(screenSpaceReflectionTex)^2`, water.md, "2048's Vineta K"): taps, colour and highlight are drawn, the target is
+  not, and none of the three has an original frame (Moa Therma's pools show from the racing line at tick 1000).
+  `vanim_diffusealpha_emissive` (Ubermall) has no reader.
+
 ## Next Steps
 
 Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane numbers.
@@ -168,7 +171,8 @@ Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane
   - Under `off` the non-lightmapped seas add `DiffuseTexture1` (a normal map) as a glow; kept, since `off` must stay
     today's look.
   - `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`): the generic specular stands in.
-  - 2048 and Omega seas draw through `psp2`, which has no HD tap reader, and the literals are unread in GXP and GCN.
+  - 2048's downloadable seas read their two taps now (`oag_rcs::gxp::dc_sea`, water.md, "2048's Vineta K"); Omega's
+    copies of HD's law still have no reader in `psp2`, and their literals are unread in GCN.
 - **Lane 2 leftovers (setting).** The front-end capture route (`capture.rs`) reads no water setting. A choice is
   hidden until its law is drawn (`mesh::rcs::water::is_drawn`): lane 8 flips `Hd`, `Vita2048` and `Omega` when their
   first borrower draws, and the menu test `with_every_lender_present_only_drawn_laws_are_offered` grows its list.

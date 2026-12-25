@@ -9,10 +9,10 @@ use std::path::PathBuf;
 
 use log::{error, info, warn};
 
-use crate::launcher::Candidate;
 use crate::pending_race::raced_class;
 use oag_raceplay::{Options, catalogue};
 use oag_ui::{menu, strings};
+use oag_ui_screens::shell::launcher::Candidate;
 
 use crate::app::hints;
 use crate::settings::{self, Settings};
@@ -115,6 +115,7 @@ pub(crate) fn apply_two_source(
     race_options.eliminator_score_target = None;
     race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
     race_options.laps_override = None;
+    race_options.campaign_board = None;
     race_options.weapons_override = None;
     if let Some(mode) = oag_race::Mode::from_name(&inputs.mode) {
         race_options.mode = mode;

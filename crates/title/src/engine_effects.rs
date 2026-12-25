@@ -369,6 +369,11 @@ pub const CANNON_CASING_EFFECT: &str = "WO_SPENT_CARTRIDGE";
 /// [`CANNON_CASING_EFFECT`] for a gifted magazine (the firer's `+0x4c0` above zero).
 pub const CANNON_SUPER_CASING_EFFECT: &str = "WO_SUPER_CARTRIDGE";
 
+/// The spray a craft tows over ground the circuit marks as water: one instance per craft, built
+/// with it and switched by the surface under it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`).
+pub const WATER_TAIL_EFFECT: &str = "WO_WATER_TAIL";
+
 /// Detonator's laid mine exploding after it was darkened: every mine a craft runs into, and every
 /// mine laid on an earlier stage a cannon round hits (`DetonatorMine_Explode` `0x00138e58`, fourcc
 /// `MIED`; `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, confidence 72). HD, 2048 and

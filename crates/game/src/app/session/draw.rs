@@ -473,7 +473,9 @@ impl Session {
         let [left_views, right_views] = &mut self.eye_timing.views;
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
-                stage.render(&self.gpu, &mut encoder, ui_target, rect);
+                if !stereo {
+                    stage.render(&self.gpu, &mut encoder, ui_target, rect);
+                }
                 (None, None)
             }
             // Drawn with the rest of the interface, once per eye (`draw_ui`).
@@ -1030,12 +1032,12 @@ impl Session {
             self.forget_eye_history();
             self.draw_ui(&mut encoder, ui)?;
         } else {
-            self.set_ui_eye(Some(oag_raceplay::stereo::Side::Left));
+            self.set_ui_eye(Some(oag_mesh::stereo::Side::Left));
             let drawn = self.draw_ui(&mut encoder, ui);
             let left = std::mem::replace(&mut encoder, new_encoder("right eye"));
             oag_gpu::split_finish::submit_with_closed(&self.gpu.queue, left.finish());
             let drawn = drawn.and_then(|()| {
-                self.set_ui_eye(Some(oag_raceplay::stereo::Side::Right));
+                self.set_ui_eye(Some(oag_mesh::stereo::Side::Right));
                 self.framebuffer.swap_eyes();
                 let drawn = self.draw_ui(&mut encoder, ui);
                 self.framebuffer.swap_eyes();

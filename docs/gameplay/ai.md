@@ -2064,8 +2064,11 @@ read its spread from the tick before. Ported as `oag_ai::original::Laws` fields 
 (`oag_title::original_driver::EventAi`) resolve an event's values; **2048's campaign flies it**. On the disc
 (`crates/raceplay/tests/vita_2048_original_ai_ground_truth.rs`) the reference racer reads
 the capture's `63.0` and `74.0`, and the field finishes a race on nine of the ten
-circuits with the player parked (Arena with up to three respawns a craft). Sol loops
-every craft through respawns under this project's driver too; Super Phantom events
+circuits with the player parked (Arena with up to three respawns a craft). Sol was
+left out of that test because on 2026-10-12 every craft looped through respawns there,
+under this project's driver too; that loop was closed later under this project's
+driver ([Still open on `sol`](#still-open-on-sol)), and the original driver has not
+been run on Sol since. Super Phantom events
 fly it too since 2026-10-12 (the ten `S Phantom Challenge` races; the ten Speed Laps have no opponents; on
 Square with the player parked 3 of 7 opponents respawn once in 120 s, the Flash race there has none) and Elimination events (2048's own Eliminator thrust law,
 `0x81199800`, is unread) keep this project's driver. 2048 ticks at 30 fps and this
@@ -2310,6 +2313,12 @@ to 71.1; the Eliminator's median ticks to five kills 6943 to 6534. Tables:
 
 ### Chenghou Project: a slow craft falls off the start-line crest
 
+**No longer happens (2026-12-25).** The same race puts no craft back more than once, on the code before
+this day's changes too, so some change since took the field past it; which one was not looked for.
+Its cause was never read. If it returns, the third fall puts the craft past the crest
+([The third fall at one place](#the-third-fall-at-one-place-2026-12-25)). The test is back to two
+put-backs a craft. As found:
+
 Found 2026-11-30 (`ai-shield-fire`) in `pure_original_ai_ground_truth::the_field_finishes_chenghou_project`
 (Pure USA, Venom, seed 1, the original driver). Once opponents raise a held Shield the field differs,
 and slot 6 enters a loop in lap 3: from tick 11363 to 14219 it is rescued seven times, one every
@@ -2407,6 +2416,17 @@ ticks above 230 units a second from 466 to 219. Tests:
 `boost_tests::a_boost_that_flies_a_crest_off_a_turning_road_is_refused` and
 `a_crest_the_road_holds_or_lands_on_affords_the_boost`. Pulse's lone-craft ground truth
 runs no weapons, so it cannot see this rule; the field fixtures above are the check.
+
+**What it costs, and why it is asked last** (2026-12-25). A craft waiting with a Turbo asks
+the gate every tick, and the flights are its dear part: up to 240 ticks of flight from every
+crest that launches the craft, with 60 distances to the line in each. Asked before the plan
+and the corner model, they took most of a tick wherever a crest lay ahead of a waiting
+craft. On `03_Track` (Single Race, VENOM, Elite, eight craft, three laps) that is one place
+a lap, dearer each lap because more craft hold a Turbo by then (two in lap 1, three in lap
+2, four in lap 3): the step stuttered there on a PSP and a New 3DS. The tests are pure, so
+the flights are followed only where all the others pass. On a desktop, the tick less
+physics, driver and collision took 23 us on average in lap 1 and 109 us in the worst
+second of lap 3; with the flights last that second takes 25 us, on the same state hashes.
 
 ### Still open, with the next address
 
@@ -3576,6 +3596,27 @@ longest airtime, arms and payouts.
 No `oag-ai` term moved. A website test that needs "the field rolls at least once" should pick its
 seed by that count, not by the handling.
 
+### Airtime per circuit (2026-09-07)
+
+How much airtime a lone craft gets on each circuit-direction bounds where a roll can fit at all.
+One craft alone, 18,000 ticks, the `BALANCED` pilot tempered per tier, VENOM unless noted, all 24
+circuit-directions; windows broken by a respawn are filtered out (both cutoffs chosen, not
+measured). `crates/raceplay/tests/airtime_budget_ground_truth.rs` regenerates the table
+(`OAG_SWEEP`). The easiest threshold on the disc is Ace with the least demanding pilot, 24 ticks
+(0.40 s); Novice's floor is 58 ticks.
+
+| Circuit | Longest airborne window | Reading |
+| --- | --- | --- |
+| `03_Track` Moa Therma and its reverse `19_Track` | 11 ticks (0.18 s), VENOM and `03_Track` PHANTOM | no roll at any tier (`19_Track` not run at PHANTOM) |
+| `13_Track` and its reverse `29_Track` | 18-21 ticks where measurable | no roll; `13_Track` Novice and `29_Track` Novice cannot get round the jump at `grip_believed` 0.30 |
+| `09_Track` | 0.47-0.60 s | locks out Novice, Skilled and Elite |
+| `25_Track` (`09_Track` reversed) | 103-104 ticks, no respawn | clears every tier |
+| `17_Track` (`01_Track` reversed) | 174-176 ticks | not counted: both rows respawn-touched, Novice and Elite unmeasurable |
+| `05_Track` Novice | 73 ticks | short, respawn-touched run; wants a clean re-run |
+
+`30_Track`, `14_Track` and `10_Track` sit just under Novice's floor. Only `BALANCED` was swept;
+a pilot's line changes how it enters a jump.
+
 ### The `13_Track` Novice pathology, chased
 
 **Stale since at least 2026-10-13.** Re-run on that date, unchanged
@@ -4422,6 +4463,11 @@ samples with nothing under them (05 at driver indices 116, 634 and 159 against
 the measured run at 161-211; 07 at 2373 against 2364-2376), so the craft is put
 back and comes off again in the same place. **The line running above the surface
 is the cause and it is still open**; this bounds the symptom.
+
+2026-12-25: a craft that shuffles or bounces on one spot never met this dwell. It has one of its
+own now ([A craft pinned in one place](#a-craft-pinned-in-one-place-2026-12-25)), and a craft that
+comes off again in the same place is put down past it the third time
+([The third fall at one place](#the-third-fall-at-one-place-2026-12-25)).
 
 One limitation this buys, stated rather than discovered later: an opponent that
 ends up physically on the split's other branch now has no line beneath it at
@@ -7038,6 +7084,44 @@ pair is `an_opponent_on_the_ground_well_below_its_line_is_lost_after_the_dwell`
 and `an_opponent_under_its_line_inside_the_corridor_all_along_is_not_lost`.
 **2048 and Omega: ported**, one rule, both measured.
 
+**A push over the edge is not a way to another road (2026-12-25).** The latch alone was not
+enough: on Omega `arena` at FLASH, once its 2048 circuits read their own weapon tables, one craft
+was more than `WIDE_MARGIN` outside the corridor for a moment on the dive (slot 5, lap 1), came back
+inside it, drove the lower road at 140 units/s and was put back at sample 4675. With the rescue
+off it is back at the line at sample 4797, 160 ticks after it went under.
+
+Neither "inside the corridor again" nor speed tells this craft from a lost one: on Outpost 7
+reversed (`23_Track`) three craft were inside the corridor at 124 to 140 units/s when their
+rescue was due, on a road that ends at a wall at samples 715-717. What differs is where the
+road goes. So when the dwell is over and the craft is inside its corridor,
+`RaceSim::road_leads_back` (`crates/raceplay/src/way_back.rs`) follows the road under it along
+the line. If the road comes back up to the line within 600 units, with no gap, no wall and no
+`Reset` surface on the way, the craft is left to race and the dwell starts again. A craft
+outside its corridor is put back as before. **Chosen, not measured**, like the rescue itself,
+and its lengths too; `arena`'s lower road is 365 units long.
+
+Measured, our driver:
+
+| | what was asked | answer |
+| --- | --- | --- |
+| 2048 and Omega `arena`, VENOM and PHANTOM, latch ignored so that every pass asks | 115 passes, all inside the corridor | 115 lead back |
+| Outpost 7 and its reverse, same runs | 3 craft inside the corridor | 3 end at the wall |
+| Outpost 7 and its reverse, same runs | 5 craft outside the corridor | put back as before |
+
+`beneath_census_all_titles` (Pulse, 2048 and Omega, four classes, 176 rows) is identical before
+and after, race hashes included. It holds only one `Beneath` rescue now (`23_Track` PHANTOM), so a
+second sweep with more fields covers the circuits that have had pits: Pulse on PSP and PS2
+`05_Track`, `07_Track` and `23_Track`, 2048 and Omega `square`, `park` and `arena`, 1,800 craft.
+All 215 put-backs are identical, 7 of them `Beneath`. `square` and `park` had one there
+between them (Omega `park`), so on those two the rule rests on where the road goes: swept
+along the line's middle, no road under `park` leads back, and under `square` only samples
+2403-2444 do.
+
+Pinned by `the_omega_arena_field_is_not_rescued_from_its_own_road_at_flash` and by
+`tests::way_back`, which asks at one measured place on Outpost 7 reversed (lost) and on
+`arena` (not lost). A craft that stops on a road that leads back is the pinned rescue's.
+**2048 and Omega: ported**, one rule, asked on both.
+
 Still open: the field never takes the line's jump onto the deck at 4520-4560.
 It follows the road's dive instead (a driver or plan matter, not the
 rescue's).
@@ -7443,6 +7527,12 @@ disc-backed field test pins the hulls this section measured;
 `sol_ground_truth::combat_craft_clear_the_gap` (`OAG_REVIEW_FINDINGS=1`) is the
 open defect.
 
+2026-12-25: the mixed combat field of that test is put back 3/5/7/4/1/7/6 times where it was
+44/25/38/1/1/6/41, because a craft that has fallen at one gap three times is put past it
+([The third fall at one place](#the-third-fall-at-one-place-2026-12-25)). Every craft gets
+round, but one of seven has a flying lap inside the 12,000 ticks: each still misses the gap at 3556
+or the one at about 4325 once or twice a lap. The jump itself is not fixed.
+
 Lane `sol-gap`. 2048's and Omega's `sol` cross a gap in the road (ring
 samples 3556-3622, 101 units) after a speed pad at about 3530, at the foot of
 a descent the line runs down at a slope of -0.7. On main a field of seven at
@@ -7761,6 +7851,135 @@ AI energy turbos after the finish, where nothing is fired.
 **2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
 the seven `sol` fields.
 
+### Fields that get stuck: the census (2026-12-25)
+
+Every circuit of every title, both directions where shipped, VENOM, FLASH, RAPIER and PHANTOM,
+Novice and Elite, seed 1, each once with nobody in slot 0 and eight rivals and once with an autopilot
+there and seven: 20,640 rivals under each driver, 2,752 races of 30,000 ticks
+(`crates/raceplay/tests/stuck_census.rs`, `OAG_SWEEP=1`; `OAG_CENSUS_TITLES`, `_CIRCUITS`, `_LEVELS`,
+`_CLASSES`, `_DRIVERS`, `_FIELDS` and `_SEEDS` narrow it, `OAG_CENSUS_TRACE=slot,from,to,every`
+prints one craft). A *loop* is more than two put-backs in a row within 120 units and 1,200 ticks of
+the one before. A *stay* is time spent within 15 units of one point while racing.
+
+| 20,640 rivals a driver | original's driver, before | after | ours, before | after |
+| --- | --- | --- | --- | --- |
+| put-backs | 1,423 | 1,170 | 6,240 | 1,435 |
+| craft that never finish | 1 | 0 | 35 | 2 (neither stuck, below) |
+| craft in a loop (longest) | 67 (13) | 0 | 98 (170) | 1 (3) |
+| craft with a stay of 4 s or more | 71 | 4 | 131 | 99 |
+| craft with a stay of 6 s or more (longest, ticks) | 25 (19,378) | 0 (323) | 93 (7,372) | 3 (421) |
+| craft destroyed | 689 | 641 | 278 | 260 |
+
+The pinned rule puts a craft back at four seconds, so a stay just past that is the rule at work.
+
+Four causes, each with its own section: the original's field kept steering at a road it had fallen
+under ([The re-commit's guards](#the-re-commits-guards-2026-12-11)), a slow-turning hull met a gap too
+slowly ([A gap is approached at the plan's pace](#a-gap-is-approached-at-the-plans-pace-2026-12-10)),
+a craft was put back before the jump it cannot make for as long as it missed it
+([The third fall at one place](#the-third-fall-at-one-place-2026-12-25)), and a craft pushing at a wall
+never came to the stop the rescue waits for
+([A craft pinned in one place](#a-craft-pinned-in-one-place-2026-12-25)).
+
+**2048 and Omega: ported.** Every title runs the same code and is in the same census.
+
+Lap times and shields, before -> after, for every circuit where a level's lap
+moved by half a second or a shield by five. Mean lap of the craft
+that finished, then the mean shield **per lap** (at each lap's end) and at the **end of the run**.
+Novice laps slower than Elite on every circuit under our driver, before and after. The original's
+driver laps both levels within half a second of each other on most circuits when nobody is ahead of
+it, before and after: its level acts through the gap to the player.
+
+| Driver | Title | Circuit | Novice: lap, per-lap / end shield | Elite |
+| --- | --- | --- | --- | --- |
+| original | 2048 | Anulpha_Pass | 40.0 s, 171 / 167 -> 40.5 s, 170 / 161 | 39.9 s, 131 / 123 -> 40.3 s, 131 / 119 |
+| original | 2048 | arena | 61.4 s, 153 / 137 -> 61.2 s, 151 / 127 | 61.2 s, 115 / 94 -> 60.8 s, 113 / 91 |
+| original | 2048 | mall | 64.9 s, 159 / 141 -> 65.1 s, 160 / 146 | 64.6 s, 117 / 103 -> 64.5 s, 117 / 104 |
+| original | 2048 | sol | 67.7 s, 172 / 167 -> 66.4 s, 166 / 161 | 67.8 s, 129 / 120 -> 66.2 s, 125 / 114 |
+| original | 2048 | square | 61.2 s, 162 / 149 -> 61.0 s, 158 / 144 | 60.6 s, 118 / 105 -> 60.6 s, 119 / 109 |
+| original | 2048 | tower | 88.2 s, 152 / 136 -> 88.3 s, 150 / 136 | 87.3 s, 116 / 100 -> 87.3 s, 117 / 105 |
+| original | omega | altima | 91.5 s, 113 / 89 -> 91.0 s, 116 / 99 | 91.4 s, 84 / 70 -> 90.6 s, 85 / 71 |
+| original | omega | arena | 73.8 s, 112 / 85 -> 74.4 s, 108 / 83 | 73.0 s, 83 / 63 -> 73.9 s, 81 / 62 |
+| original | omega | mall | 77.2 s, 113 / 91 -> 77.7 s, 117 / 104 | 77.2 s, 85 / 67 -> 76.9 s, 84 / 67 |
+| original | omega | sol | 78.2 s, 122 / 106 -> 78.9 s, 122 / 109 | 77.0 s, 90 / 83 -> 77.4 s, 90 / 80 |
+| original | omega | square | 73.0 s, 118 / 98 -> 73.5 s, 117 / 102 | 73.2 s, 86 / 73 -> 72.5 s, 86 / 69 |
+| original | omega | tower | 105.3 s, 112 / 85 -> 105.5 s, 113 / 89 | 104.6 s, 86 / 68 -> 105.4 s, 87 / 69 |
+| original | pulse | 23_Track | 52.3 s, 106 / 78 -> 50.4 s, 113 / 95 | 46.0 s, 70 / 50 -> 45.1 s, 75 / 59 |
+| original | pulse-ps2 | 23_Track | 51.7 s, 106 / 77 -> 50.4 s, 107 / 94 | 47.0 s, 71 / 48 -> 44.7 s, 72 / 57 |
+| ours | 2048 | altima | 99.7 s, 176 / 176 -> 100.0 s, 176 / 175 | 84.8 s, 126 / 122 -> 84.1 s, 126 / 125 |
+| ours | 2048 | cathedral | 93.5 s, 176 / 172 -> 94.0 s, 175 / 175 | 77.1 s, 117 / 119 -> 77.1 s, 117 / 119 |
+| ours | 2048 | mall | 72.0 s, 175 / 165 -> 72.5 s, 176 / 178 | 64.8 s, 104 / 90 -> 64.9 s, 107 / 97 |
+| ours | 2048 | sol | 76.2 s, 169 / 167 -> 79.1 s, 172 / 172 | 68.6 s, 113 / 119 -> 66.6 s, 114 / 117 |
+| ours | 2048 | square | 75.7 s, 173 / 180 -> 75.8 s, 173 / 179 | 66.0 s, 112 / 106 -> 66.0 s, 114 / 111 |
+| ours | omega | arena | 94.5 s, 124 / 126 -> 93.7 s, 127 / 131 | 80.6 s, 75 / 77 -> 80.4 s, 76 / 76 |
+| ours | omega | mall | 87.4 s, 137 / 131 -> 86.7 s, 137 / 134 | 77.6 s, 72 / 59 -> 77.7 s, 70 / 58 |
+| ours | pulse | 07_Track | 79.2 s, 128 / 129 -> 78.1 s, 125 / 131 | 59.2 s, 88 / 88 -> 59.2 s, 88 / 88 |
+| ours | pulse | 23_Track | 74.3 s, 131 / 131 -> 73.5 s, 133 / 135 | 57.6 s, 81 / 82 -> 57.6 s, 81 / 81 |
+| ours | pulse-ps2 | 07_Track | 79.1 s, 125 / 126 -> 78.5 s, 127 / 129 | 59.2 s, 68 / 65 -> 59.2 s, 68 / 65 |
+| ours | pulse-ps2 | 23_Track | 75.1 s, 121 / 126 -> 74.4 s, 121 / 126 | 58.1 s, 64 / 58 -> 58.1 s, 64 / 58 |
+| ours | pure | Manor Top | 92.3 s, 98 / 94 -> 93.4 s, 97 / 98 | 78.4 s, 83 / 69 -> 77.0 s, 76 / 71 |
+
+**What is left.**
+
+- `bridge` (2048), VENOM Novice: slot 5 drives cleanly, never put back, at about 173 s a lap, so its
+  third lap ends some 2,000 ticks past the census.
+- The places where our driver runs into the scenery are the same as before; it now loses four
+  seconds there and not a minute. By how many craft stay 240 ticks or more: Pulse `23_Track` at line
+  samples 1850 and 2050 and `07_Track` at 2140 and 2370 (Novice, the turn after the climb), 2048 and
+  Omega `arena` at 2740, `mall` at 4115, `tower` at 7000, `cathedral` at 4620, `bridge` at 7780.
+  The steering that puts a craft there is not read.
+- Pure's Chenghou Project, VENOM, the original's driver: slot 6 stays 323 ticks at sample 2653 in
+  one race at each level. Not traced.
+- Our driver, one craft: Pure Sol 2, FLASH Elite, is put back three times in a row at sample 2550, the
+  third time past the place.
+
+### The third fall at one place (2026-12-25)
+
+**Ours, a rule against a loop; the count of two is chosen, not measured.** A reset puts a craft back
+on its oldest crumb ([reset-relocation.md](../ghidra/functions/psp-pulse-usa/reset-relocation.md)). An
+AI craft that has been put back twice from one place on one lap, and falls there again, is put down
+past it (`crates/raceplay/src/repeat_falls.rs`): on the first sample of its own line that has road under
+it, lies past any gap within 160 units ahead (what a full ring of crumbs spans), and does not carry
+the track's own no-crumb flag. It goes down at the reset's own height and speed. Its crumbs start again
+there, so its next fall does not take it back over the first.
+
+It does not decide *whether* a craft is reset, only where a third reset puts it, so a craft that is
+racing, stunned, held, in a pile-up or on the grid never meets it. A craft that a person flies always
+gets the original's reset. The craft loses the time of three falls and gains the length of the gap.
+
+**What it is for.** 2048's `sol` has a gap at line samples 3556-3622, and its track data puts a craft
+back at about 3274. A craft that arrives a unit or two short there misses the same jump again. On the
+title's own event ("2050 - Event 6-1", the original's driver) seven craft were put back 6 to 63
+times each, and one never finished its first lap; with the rule all seven finish and the most any is
+put back is four (`vita_2048_original_ai_ground_truth::the_field_finishes_sol`). Omega ships the same
+circuit and loops the same way.
+
+Neither 2048's reset nor Omega's has been read: this rule stands on Pulse's. HD's resetting state is
+`Ship_UpdateResetting` (`0x000e2f48`); the first addresses to try are HD's dispatcher table
+`0x000eb2e4` and 2048's `Ship_SetState` (`0x811c711e`).
+
+### A craft pinned in one place (2026-12-25)
+
+**Ours; the radius and the time are chosen from the census, not measured on an original.** The stall
+rescue takes a craft under one unit per second for two seconds. A craft pushing at a rail shuffles
+along it at one to three units per second, one that a neighbour nudges twitches, and one standing on
+its tail bounces at up to twelve. Each twitch started the two seconds again. Traced: 2048 `mall`,
+RAPIER Novice, 7,372 ticks at sample 4115, until the wall had taken its shield; Pulse `07_Track`,
+PHANTOM Novice, 525 ticks at sample 2140 at about 1.5 units per second with its nose in the wall;
+`05_Track` on the PS2 disc, RAPIER Novice, 591 ticks nose up at 0 to 12 units per second.
+
+An AI craft that keeps its throttle open for 240 ticks without getting 15 units from where the
+scenery first held it is now put back (`crates/raceplay/src/pinned.rs`, through the stall rescue's own
+cooldown and give-up). Of the stays in the Novice fields, those of 1.5 to 4 seconds thin out from 193
+to 6 per half second, craft that free themselves; from four seconds on the count stays level, craft
+that do not.
+
+**What it does not fire on.** It counts only on ticks around a touch of the track's walls or floor by
+the hull, or with nothing under the hover probes. So a craft that other craft hold up on the open
+road is not counted. A stun or a slow-down starts it again, and so does finishing; a craft on the grid
+has its throttle shut. A craft that has turned round moves, and leaves the 15 units.
+Pinned by `a_craft_bouncing_on_its_tail_is_flagged_and_one_held_up_on_the_road_is_not` and
+`stuck_census::a_craft_pinned_to_the_scenery_is_put_back`.
+
 ### A gap is approached at the plan's pace (2026-12-10)
 
 **Law (ours):** over the `TAKEOFF_RUNUP` (75 units) of road before any run of
@@ -7819,6 +8038,18 @@ Omega's park falls from 613 to 88 contact ticks; 2048 Novice lone gains 9
 respawns (57 to 66), all on sol, where that craft finished neither before nor
 after: the known loop ("Still open on `sol`" above). HD: Elite unchanged
 (2 and 1 respawns), Novice 04_Track one more respawn in a single seed.
+
+**The hull's share is a margin too (2026-12-25).** A hull that turns slower than the one the plan was
+learned on follows it at a share of its speed in corners (`share_for`). Takeoffs were exempt, short
+gaps were not: at Manor Top a slow RAPIER met the lip at 57 u/s for the plan's 90 and never got
+over (slot 3 of an Elite field, 15 put-backs in one race). A gap approach is exempt now, in the driver
+(`oag_ai::driver`) and in the check that a hull can fly the plan (`plan::adapt::verify_at`); at most
+3 put-backs a craft (`stuck_census::a_slow_turning_hull_clears_manor_tops_short_gap`).
+
+Left at Manor Top: the PHANTOM plan itself holds 77 to 78 u/s at that lip, which only just clears (236
+crossings fell and 24 cleared at that speed; at 80 and more all clear; the original's field crosses
+at 97 to 178). The plan search lowers the lip for a wall it meets at about sample 444 and settles on
+the least speed that clears. The third-fall rule bounds it.
 
 Pinned by `oag-ai`'s `an_elite_takes_the_plan_whole_into_a_gap_too_short_to_be_a_takeoff`
 and, on the disc, `pure_race_ground_truth::an_elite_opponent_clears_manor_tops_short_gap`
@@ -9137,12 +9368,20 @@ per-lap / end shield 109.7 / 114.6 -> 113.7 / 123.6; 16 seeds walls 13,337 -> 9,
 per-lap / end shield 105.9 / 109.8 -> 109.1 / 113.5. Park, before -> wired: walls 90 ->
 78, per-lap / end 51.5 / 36.0 -> 52.2 / 37.4.
 
+- **The mouth rule is our driver's only (2026-12-25).** The original's driver goes without it, in its
+  Autopilot and in its own field. On Outpost 7 reversed (`23_Track`) the lower road runs 26 units
+  under the ring, within a track width, so with the rule a craft that missed the bridge's ramp and
+  landed below kept steering at the bridge above it: up to 2,783 ticks against the pillars in
+  seeds 1-4 at VENOM Novice, and one craft of the census never finished. Without it the craft
+  takes the lower road and drives on
+  (`stuck_census::a_craft_under_outpost_7s_bridge_takes_the_lower_road`), and
+  `a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does` is a gate. What follows
+  is why our driver keeps it.
 - **The mouth rule stays, ours, for 2048 `sol`.** It hides the original's pre-merge
   re-commits on `05_Track`: without it ours re-commits ring to route at x -721 to -704,
   z 180-213, inside the original's spot, 3 in 84 craft-laps against the original's 9 in
   262 passages, and the original's driver's rate rises 0.54 -> 0.57 toward its 0.61
-  (`a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`, an open
-  defect behind `OAG_REVIEW_FINDINGS`). But on 2048 `sol` at Skilled, without it the
+  (`a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`). But on 2048 `sol` at Skilled, without it the
   re-commit moves other craft onto route 1 at ring sample 5185, where they drive its road
   (ring 20, route 1.5), and in that race slot 6 falls into the reset zone in the gap after
   the descent's speed pad (line index 3272) every 293 ticks, 20 times, and never laps
@@ -10770,3 +11009,58 @@ quoted above for ours.
   drivers is a gap between two reimplementations of the behaviour we recovered,
   and the original's lap times are not documented (see "Evidence" above).
 
+## Corner speed: the curvature span, and Outpost 7 (2026-09-06)
+
+`Tuning::curvature_span = 11` caps the span `corner_target` measures a corner over, beside the
+yaw-rate limit `v <= max_turn_rate / k`. Both are chosen; this is why, measured on a lone Ace
+(`pulse-psp-usa`, 18,000 ticks a circuit) and the two field ground-truth fixtures.
+
+**The cause on `07_Track`** (34-35 shield a lap to the wall, confidence 90 on the collision and
+line reading): the line's local curvature peaks at 0.047 (radius 21) at index 2,119, so the hull's
+ceiling of about 1.55 rad/s (`100 * 1.68 / 108`; the original measures 1.42-1.51) admits 33
+units/s where the craft arrived at 94. The long span read 0.0155-0.0186 there. Ruled out by
+measurement: the line (floor under every sample, walls where the track file says), slip and
+grip (-8.4 degrees, grounded on every tick), `lateral_accel` (260 to 90 moved the loss 24.08 to
+24.11), and the wall response: `wall::resolve`'s tangential bleed is exactly the recovered
+`0.035`, and in a held-heading graze 73 % of the cost is the bounce `-(1 + e) v_n / D` and 27 %
+the friction (`crates/physics/src/wall/tests.rs`). **Do not retune the wall response.** The
+hull-contact caps never bound on 24,000 ticks, and `FUN_0883e64c` is `Ship_State` (84), so
+opponents do take contact damage.
+
+**The sweep** (`crates/raceplay/tests/ai_span_sweep.rs`, `OAG_SWEEP_SPAN`; yaw limit on, except
+the first row). `13 end` is the shield left on `13_Track`; `untimed` must be 0; field floors are
+mean 0.70 and worst 0.45.
+
+| span | solo shield total | respawns | clean circuits | `13` end | untimed | field mean | field worst |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| no yaw limit, uncapped | 562.04 | 1 | 12 | 2.90 | - | - | - |
+| 4 | 689.31 | 3 | 11 | 13.91 | - | - | - |
+| 5 | 738.77 | 1 | 12 | 14.82 | 0 | 0.90 | 0.63 |
+| 6 | 726.01 | 1 | 12 | 13.41 | 0 | 0.78 | 0.29 |
+| 7 | 715.32 | 1 | 12 | 9.18 | 0 | 0.78 | 0.25 |
+| 8 | 709.29 | 7 | 11 | 9.89 | 1 | 0.91 | 0.78 |
+| 9 | 709.51 | 1 | 12 | 7.89 | 0 | 0.83 | 0.35 |
+| 10 | 725.91 | 1 | 12 | 8.08 | 1 | 0.84 | 0.41 |
+| 11 | 705.68 | 1 | 12 | 6.52 | 0 | 0.88 | 0.64 |
+| 12 | 704.18 | 1 | 12 | 5.34 | 0 | 0.90 | 0.63 |
+| 13 | 675.59 | 1 | 12 | 7.31 | 1 | 0.91 | 0.81 |
+| 14 | 688.94 | 1 | 12 | 4.36 | 0 | 0.83 | 0.45 |
+| 15 | 683.72 | 1 | 12 | 4.28 | 0 | 0.87 | 0.69 |
+| 16 | 669.70 | 1 | 12 | 7.97 | 0 | 0.84 | 0.57 |
+| 18 | 649.39 | 1 | 12 | 4.17 | 0 | 0.93 | 0.78 |
+| 20 | 660.42 | 1 | 12 | 6.16 | 0 | 0.88 | 0.77 |
+| 25 | 620.39 | 1 | 12 | 3.13 | 0 | 0.86 | 0.76 |
+| 32 | 620.28 | 1 | 12 | 2.16 | - | - | - |
+| uncapped | 613.52 | 1 | 12 | 2.90 | 0 | 0.83 | 0.50 |
+
+11 is a tie-break over 12 inside the band from 7 to 15, not a resolved value: 10 and 13 fail the
+field gate because one craft happened to wedge. **A span chosen on the solo board alone turns
+field tests red**, so judge an AI tuning change with `test-data`, not `just`.
+
+With span 11 and the yaw limit, `07_Track` went from 33.46/35.11 shield a lap and destroyed on lap 3
+to 28.19, 29.08 and 29.69, reaching lap 4.
+
+**What span 11 leaves**: `07`'s two remaining crashes (indices 2,158 and 2,395, arriving with 59.78
+and 74.76 units/s into the wall) are the same mechanism: the windowed curvature understates the
+true apex by 1.66x (0.01387 against 0.02305) and 1.85x (0.01273 against 0.02359). The craft is at
+full thrust into both, so `pace::trail`'s corner-entry gate has no overspeed to correct.

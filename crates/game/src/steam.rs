@@ -10,22 +10,8 @@ use std::path::{Path, PathBuf};
 
 use oag_steam::{Account, Choice, Install, Probe, Spec, Steam};
 
-use crate::launcher::Candidate;
-
-/// The id a title goes by in a shortcut and on the command line:
-/// [`oag_title::Title::slug`] and the platform in lowercase, so Pulse on PSP
-/// and on PS2 differ (`wipeout-pulse-psp`). `None` for a row that is not
-/// playable. Nothing in it depends on where the image is, so it survives an
-/// update and a moved disc.
-#[must_use]
-pub fn title_id(row: &Candidate) -> Option<String> {
-    let title = row.playable()?;
-    let slug = title.slug();
-    Some(match row.platform {
-        oag_disc::Platform::Unknown => slug,
-        platform => format!("{slug}-{}", platform.to_string().to_lowercase()),
-    })
-}
+use oag_ui_screens::shell::launcher::Candidate;
+use oag_ui_screens::shell::launcher::steam::{Report, title_id};
 
 /// Why an id names nothing to start.
 #[derive(Debug, PartialEq, Eq)]
@@ -247,41 +233,6 @@ pub fn appimage() -> Option<PathBuf> {
 #[must_use]
 pub fn started_by_steam() -> bool {
     oag_steam::running::started_by_steam(|name| std::env::var(name).ok())
-}
-
-/// What an Add or Remove came to, for a screen or a terminal.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Report {
-    /// A new shortcut. Steam shows it after a restart.
-    Added,
-    /// The shortcut was already there and was brought up to date.
-    Updated,
-    /// The shortcut was already there and right.
-    AlreadyAdded,
-    /// The shortcut is gone.
-    Removed,
-    /// There was no shortcut to remove.
-    NotAdded,
-    /// Steam is running; nothing was written.
-    SteamRunning,
-    /// Nothing was written, and why.
-    Failed(String),
-}
-
-impl Report {
-    /// The string-table id of the line a screen shows for this.
-    #[must_use]
-    pub fn string_id(&self) -> &'static str {
-        match self {
-            Self::Added => "OAG_STEAM_ADDED",
-            Self::Updated => "OAG_STEAM_UPDATED",
-            Self::AlreadyAdded => "OAG_STEAM_ALREADY",
-            Self::Removed => "OAG_STEAM_REMOVED",
-            Self::NotAdded => "OAG_STEAM_NOT_ADDED",
-            Self::SteamRunning => "OAG_STEAM_RUNNING",
-            Self::Failed(_) => "OAG_STEAM_FAILED",
-        }
-    }
 }
 
 /// Registers `row`'s title with `steam`, artwork included.

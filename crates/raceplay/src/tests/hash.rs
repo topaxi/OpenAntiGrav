@@ -87,6 +87,14 @@ fn both_recovery_dwells_move_the_race_hash() {
         race.core.sim.state_hash(),
         "the corridor latch was invisible to the gate"
     );
+
+    let after_latch = race.core.sim.state_hash();
+    race.core.sim.pinned[1].touched(oag_core::math::Vec3::X);
+    assert_ne!(
+        after_latch,
+        race.core.sim.state_hash(),
+        "the held-by-the-scenery dwell was invisible to the gate"
+    );
 }
 
 /// Where a reset would put a craft back is race state: a crumb laid a tick

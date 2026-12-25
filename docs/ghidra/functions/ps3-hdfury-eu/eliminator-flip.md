@@ -189,9 +189,10 @@ craft has flipped.
   brake; same-build play is unaffected.
 - The lean is `ShipState::steer_lean_follower`, HD's `craft+0x6a58` follower.
 - The race line's marker turns on `RaceSim::facing_back`, the test `wrong_way_kill` runs. The original's
-  frames of a flip show no `WRONG WAY`, so a race with a flip draws none; the rumble is untouched.
-  That is read off frames, not off the code: `Hud_UpdateWrongWay` (`0x00093c48`) reads `status+0x54`,
-  whose writer is not traced.
+  frames of a flip show no `WRONG WAY`, so a race with a flip draws none. 2026-12-24: read off the
+  code too. `Hud_UpdateWrongWay` (`0x00093c48`) blanks the widget in modes 8 and 20 after it has
+  played its cue and its rumble, so a craft that stays flipped for more than 1.2 s is heard and felt,
+  not shown; ours does the same ([wrong-way.md](../../../gameplay/wrong-way.md)).
 - `crates/raceplay/tests/hd_flip_ground_truth.rs`: ours reads `41.0` at `0.25 s`, `22.4` at `0.50 s`,
   `9.1` at `0.75 s` and stops at about `1.0 s`, with nothing tuned: the velocity left alone and the
   engine HD already has. **Ours stops about `0.2 s` later than the original.** The first quarter

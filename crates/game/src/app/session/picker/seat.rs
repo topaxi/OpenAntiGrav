@@ -239,6 +239,7 @@ impl Session {
             }
             let fresh_row = self.has_fresh_variant();
             super::livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
+            self.benchmark.save_in_background(&self.settings);
             self.split_picks.clear();
         } else if let Some(entry_id) = chosen {
             self.split_picks.truncate(index - 1);

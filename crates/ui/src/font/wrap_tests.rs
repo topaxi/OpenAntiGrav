@@ -23,6 +23,20 @@ fn wrapping_fits_every_line_and_keeps_every_word() {
     );
 }
 
+/// A path wider than the column breaks after its separators, and a name too long for a line
+/// breaks between its characters; nothing is lost.
+#[test]
+fn a_path_wider_than_the_column_breaks_at_its_separators() {
+    let atlas = Atlas::build();
+    let path = "/home/someone/games/roms/psp/a-very-long-disc-image-name-indeed.chd";
+    let lines = wrap(&atlas, path, 1.0, 150.0);
+    assert!(lines.len() > 1, "{lines:?}");
+    for line in &lines {
+        assert!(measure(&atlas, line) <= 150.0, "{line:?}");
+    }
+    assert_eq!(lines.concat(), path);
+}
+
 /// A word that cannot fit is left over-long rather than cut in half or
 /// dropped.
 #[test]

@@ -72,7 +72,7 @@ computed as `0x0886de1c` (using `0x08800000`), which is not a function entry
 at all - `get_function_by_address` resolves it to the *middle* of an
 unrelated function (`FUN_0886db80`, body `0x0886db80`-`0x0886de2f`). Caught
 while chasing the `Absorb` cue's own trigger for
-`every-sfx-trigger-is-a-pulse-reading-applied.md` and cross-checking this
+the Pure SFX trigger pass and cross-checking this
 page's `Sound_Play`-call formula against a second, independently-derived
 case (`0x0002dddc` -> `0x08831ddc`, the `Sound_Play` rename above).
 
@@ -332,7 +332,7 @@ the rubric's 85+ band absent a runtime trace.
 
 ## `FUN_08925e20` fires `ABSORB` and is `ShipCollisionFx_Trigger`'s own first verified caller
 
-Answers `every-sfx-trigger-is-a-pulse-reading-applied.md`'s next pick,
+Answers the Pure SFX trigger pass's next pick,
 `oag_gameplay::cue::Cue::Absorb`, and corrects the "no call site for any of
 the four functions above" claim below: with the spawn-helper correction above
 in hand, the same `off + 0x08804000` search
@@ -428,13 +428,12 @@ below stands for every other trigger on this page.
   `FUN_08840640` shape with a real (not erroneous) 8-vs-10 loop-count
   difference. This is also `ShipCollisionFx_Trigger`'s first verified caller.
 - **2026-09-04.** Added the `Sound_Play` section, answering
-  `every-sfx-trigger-is-a-pulse-reading-applied.md`'s first pick (`Collision`)
+  the Pure SFX trigger pass's first pick (`Collision`)
   for Pure: the same call site, the same `.COLLISIONS` cue name (confirmed
   against the disc's own bank data), and the same `0.8`-second cooldown as
   Pulse. `FUN_08831ddc` renamed `Sound_Play`, confidence 82.
-- **2026-09-01.** Written answering
-  `pures-particle-effects-decode-and-play-and-two.md`'s "no Pure trigger has
-  been read" and "does `WO_ROCKET_EXPLO_TRACK` spell differently" questions.
+- **2026-09-01.** Written answering the two open questions "no Pure trigger has
+  been read" and "does `WO_ROCKET_EXPLO_TRACK` spell differently".
   Both rocket explosions and the collision spark's trigger turned out to be
   readable directly, once the string- and `jal`-relocation traps documented
   on `psp-pure-eu` were worked the same way here; the track-hit effect turned

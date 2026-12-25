@@ -216,6 +216,14 @@ pub fn gated_variant_choices(
     choices
 }
 
+/// The player's own pictures for `team`, as the last scan of the skin folder found them.
+fn own_skins(title: &oag_title::Title, team: &str) -> Vec<oag_livery::user_skin::UserSkin> {
+    match title.race.player_skins {
+        Some(_) => oag_livery::user_skin::listed(team),
+        None => Vec::new(),
+    }
+}
+
 /// The livery row of `team` (`details` is its catalogue entry, when the source has one) in `mode`.
 ///
 /// `records` is read only on a title that gates ([`gates_variants`], [`ModelGate::gates`]).
@@ -267,11 +275,12 @@ pub fn ship_livery(
                 variants: vec![(skin.name.clone(), strings.get_or_id(&skin.name).to_string())],
             };
         }
-        let skins: Vec<(String, String)> = declared
+        let mut skins: Vec<(String, String)> = declared
             .iter()
             .filter(|skin| !gates || loyalty_unlocked(&skin.unlock, records, title))
             .map(|skin| (skin.name.clone(), skin.location.clone()))
             .collect();
+        let own = own_skins(title, team);
         let variants = std::iter::once((
             String::new(),
             strings.get_or_id(catalogue::BASELINE_SKIN).to_string(),
@@ -281,7 +290,13 @@ pub fn ship_livery(
                 .iter()
                 .map(|(name, _)| (name.clone(), strings.get_or_id(name).to_string())),
         )
+        // The player's own pictures, by file name: nothing to unlock.
+        .chain(own.iter().map(|skin| (skin.id(), skin.name.clone())))
         .collect();
+        skins.extend(
+            own.iter()
+                .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path))),
+        );
         return Livery {
             skinned: true,
             skins,

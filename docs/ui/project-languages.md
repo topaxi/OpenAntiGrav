@@ -28,7 +28,10 @@ stem work on every title.
 - **Omega already ships Brazilian Portuguese.** A disc language of the same name
   (case-insensitive) suppresses the project one, so Omega's own
   `Languages\portuguesebr` plugin is the base and only our `OAG_` ids are laid
-  over it. Its disc table is never replaced by ours.
+  over it. Its disc table is never replaced by ours. That plugin names itself by
+  its id (`ID="portuguesebr" String="portuguesebr"`), so the picker takes this
+  project's `Português (Brasil)`; `Portuguese` reads `Português` from its own
+  table's `OPT_PORTUGUESE`.
 
 ## Files
 
@@ -188,8 +191,8 @@ native-speaker pass: every entry is `human = false`.
 ## 2048 and Omega check
 
 Checked, differs: Omega ships `portuguesebr` itself, 2048 ships only
-`Portuguese` (European; native name `Portugus`, a Latin-1 byte the XML reader
-folds). 2048's `Portuguese` is not used as the base for PortugueseBR: it is a
+`Portuguese` (European; its definition and Omega's write the native name
+`Portugus`, the `ê` absent from the file). 2048's `Portuguese` is not used as the base for PortugueseBR: it is a
 different dialect and the project language stands on 2048's English.
 
 Checked for the disc files (2026-10-06): **ported**. 2048 and Omega share 2,642 ids

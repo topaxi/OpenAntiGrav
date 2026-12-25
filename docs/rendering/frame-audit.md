@@ -425,7 +425,7 @@ grid, 182 of 188 at `talon-mid2`, 265 of 271 on the second boot; 97 of 152 at th
 second fast dump, where the craft had drifted 5 units/s off the pose), so the
 signature reads batches when they are there.
 
-**Cause: a node-visibility difference, not depth.** `oag_render::pvs::visible`
+**Cause: a node-visibility difference, not depth.** `oag_mesh::pvs::visible`
 returned `true` at the top for a moving draw, skipping the authored section mask as
 well as the frustum. The mask keys on the draw's node, not its position, so it
 needs no trustworthy bound. Applying it to moving draws (frustum still exempt):
@@ -544,7 +544,7 @@ need no bound of their own for this: their section is static.
 | Metropia moving (8 poses) | 23 | **0** | 25 | 163 |
 | Tech De Ra moving (14) | 45 | **0** | 52 | 141 |
 
-**Ported** as `oag_render::pvs::sections_in_view` and `VisibleSet::within_view`,
+**Ported** as `oag_mesh::pvs::sections_in_view` and `VisibleSet::within_view`,
 wired in the race scene. Seven native 480x272 poses are pixel-identical before and
 after (0 differing pixels each), with 0 to 10 fewer draws submitted: the original's
 cull is conservative, so a correct port moves submissions and not pixels.
@@ -636,7 +636,7 @@ section the view reaches - 156 opaque, 22 transparent, 10 cutout - the same 188
    and for those the box tested is the dump's own PRIM box, so it needs no clock.
    The brief's acceptance - a count that drops without dropping a draw the
    original submits - cannot be met, so nothing was changed in
-   `oag_render::pvs::visible`. For opaque and cutout moving draws (123 submitted
+   `oag_mesh::pvs::visible`. For opaque and cutout moving draws (123 submitted
    outside the view, 2 missing) the own box is plainly not what the original culls
    by. For the transparent list the six are two objects (node `229`, and `117`,
    `119`, `121` at one pose), so that half is a small-sample reading and is scored

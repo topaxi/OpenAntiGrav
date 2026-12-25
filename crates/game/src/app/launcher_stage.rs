@@ -17,11 +17,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
-use crate::steam::{self, Report};
+use crate::steam;
 use oag_disc::vpk::IndexError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
+use oag_ui_screens::shell::launcher::depth;
+use oag_ui_screens::shell::launcher::steam::Report;
 
 use crate::app::gpu::Gpu;
 
@@ -42,7 +44,7 @@ pub(crate) struct LauncherStage {
     /// The cards' pictures, empty until read.
     sheet: Sheet,
     /// The read in flight.
-    art: Option<Task<art::Loaded>>,
+    art: Option<Task<oag_ui_screens::shell::launcher::art::Loaded>>,
     /// The sources a read has been started for.
     requested: Vec<String>,
     /// [`Self::sheet`] has changed and the renderer has not been told.
@@ -57,11 +59,13 @@ pub(crate) struct LauncherStage {
     pub(crate) reloaded: Option<Box<crate::mods::Mods>>,
     /// The player pressed QUIT.
     pub(crate) quit: bool,
+    /// The stereo eye this draw is for and the share of the depth it shows, `None` for mono.
+    pub(crate) eye: Option<(oag_mesh::stereo::Side, f32)>,
 }
 
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
 struct Index {
-    task: Task<Result<launcher::Candidate, IndexError>>,
+    task: Task<Result<oag_ui_screens::shell::launcher::Candidate, IndexError>>,
     done: Arc<Counter64>,
     cancel: Arc<AtomicBool>,
     total: u64,
@@ -97,6 +101,7 @@ impl LauncherStage {
             index: None,
             adding: adding::Jobs::default(),
             quit: false,
+            eye: None,
         }
     }
 
@@ -180,7 +185,11 @@ impl LauncherStage {
             .rows()
             .iter()
             .find_map(|row| match row.state {
-                launcher::State::NeedsIndex { bytes, .. } if row.source == source => Some(bytes),
+                oag_ui_screens::shell::launcher::State::NeedsIndex { bytes, .. }
+                    if row.source == source =>
+                {
+                    Some(bytes)
+                }
                 _ => None,
             })
             .unwrap_or(0);
@@ -299,7 +308,12 @@ impl LauncherStage {
                 .set_sprites(&gpu.device, &gpu.queue, &self.sheet);
         }
         self.set_viewport(viewport);
-        let mut list = launcher::draw(&self.launcher, &self.sheet);
+        let (mut list, layers) = launcher::draw_layered(&self.launcher, &self.sheet);
+        if let Some((side, share)) = self.eye {
+            let width = oag_display::space::SCREEN.0 + 2.0 * reach(viewport).side;
+            let left = side == oag_mesh::stereo::Side::Left;
+            depth::shift(&mut list, &layers, share, width, left);
+        }
         // The chooser's header and footer reach the edges of a window taller than its grid. A
         // route places itself by the view's `extra` and `side`, so it is left where it drew.
         if self.launcher.route_screen().is_none() {
@@ -318,7 +332,11 @@ impl LauncherStage {
 }
 
 /// One Add or Remove, from a fresh look at the Steam install.
-fn steam_change(id: &str, add: bool, row: Option<&launcher::Candidate>) -> Report {
+fn steam_change(
+    id: &str,
+    add: bool,
+    row: Option<&oag_ui_screens::shell::launcher::Candidate>,
+) -> Report {
     let steam = match steam::connect_here(None) {
         Ok(steam) => steam,
         Err(why) => return Report::Failed(why.to_string()),

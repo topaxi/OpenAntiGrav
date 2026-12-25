@@ -378,7 +378,7 @@ fn served_v(source: &str) -> Option<Vec<(u32, f32)>> {
     })
     .expect("loading the race");
     let model = &loaded.track_model;
-    let slots = oag_render::gantry::placeholder_texture_slots(model);
+    let slots = oag_mesh::gantry::placeholder_texture_slots(model);
     let served: Vec<u32> = loaded.billboards.adverts.iter().map(|c| c.slot).collect();
     let mut out = Vec::new();
     for draw in [
@@ -779,6 +779,10 @@ fn assert_slot_8_is_a_pulse_card(loaded: &crate::Loaded) {
 fn pulse_psp_loads_slot_8_as_a_clocked_card() {
     if let Some(loaded) = pulse_race("data/images/pulse-psp-usa.chd") {
         assert_slot_8_is_a_pulse_card(&loaded);
+        assert_eq!(
+            pre_lap_from(&loaded),
+            crate::gantry::PULSE_PRE_LAP_WINDOW.from
+        );
     }
 }
 
@@ -787,7 +791,22 @@ fn pulse_psp_loads_slot_8_as_a_clocked_card() {
 fn pulse_ps2_loads_slot_8_as_a_clocked_card() {
     if let Some(loaded) = pulse_race("data/images/pulse-ps2-eu.chd") {
         assert_slot_8_is_a_pulse_card(&loaded);
+        // PS2's first window starts later than PSP's 3.2 s; its executable's
+        // reset value is 0x405aaab9 (`docs/rendering/start-gantry.md`, "PS2's lap-0 window").
+        assert_eq!(pre_lap_from(&loaded), f32::from_bits(0x405a_aab9));
     }
+}
+
+fn pre_lap_from(loaded: &crate::Loaded) -> f32 {
+    let card = loaded.billboards.adverts.iter().find(|card| card.slot == 8);
+    let clock = card
+        .and_then(|card| card.timeline.as_ref())
+        .expect("a clocked card")
+        .clock();
+    clock
+        .window
+        .expect("Pulse holds a window before the first line")
+        .from
 }
 
 /// What Pulse's gantry card holds across its countdown, drawn on the GPU: the
@@ -1070,7 +1089,7 @@ fn hd_zone_race_keeps_slots_1_to_7_for_the_stage_target() {
     };
     let slots = &loaded.billboards.zone_equaliser;
     assert!(!slots.is_empty() && !slots.contains(&8), "{slots:?}");
-    let kept = oag_render::gantry::placeholder_texture_slots(&loaded.track_model);
+    let kept = oag_mesh::gantry::placeholder_texture_slots(&loaded.track_model);
     assert!(
         slots
             .iter()

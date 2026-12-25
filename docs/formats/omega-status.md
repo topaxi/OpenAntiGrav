@@ -661,7 +661,10 @@ Korean, TraditionalChinese), and `ID="Portuguese" String="Portugus"`. `P??????`
 which the loader reads instead, and the picker's `helv.fnt` has no Cyrillic, so
 Russian is not offered there (2026-10-09, checked against HD: same bytes).
 Omega's `Portugus` is the same class of loss (the `ê` is absent from the file)
-and is left as the disc wrote it.
+and reads `Português` from its own table's `OPT_PORTUGUESE`; a name that only
+drops the table's accented letters counts as lost. `portuguesebr` names itself
+by its id and takes the project language's `Português (Brasil)` (2026-12-25;
+2048's `Portuguese` likewise, HD's is whole).
 
 `just play omega` boots the front end, reads `data09.psarc`'s ten `FEGlobals`,
 the boot chain and the string table, and stops on **Language Selection** - the
@@ -1821,10 +1824,10 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   Instrumental Edit)`, at the music bus's 0.44 gain (correlation 0.9999999 with
   the offline mix). The front end's loop is `Game_FLOW` `Menus`, **not
   watched in a running original**. See [`wwise.md`](wwise.md#music-a-music_track-state-per-song).
-- **Sound effects are read, not played** (`omega-pvs-sound`, 2026-09-30). The banks are
-  **Audiokinetic Wwise**, bank generator version 118, not the PSP's `SBlk`, so
-  `sfx: <name> not loaded: unsupported bank version 1145588546` is still what a
-  race prints: nothing wires Wwise events to this project's cues.
+- **Race sound effects play** (2026-11-12 onwards). The banks are **Audiokinetic Wwise**, bank
+  generator version 118, not the PSP's `SBlk`, and 34 of 45 race cues play their Wwise event (pinned by
+  `omega_countdown_ground_truth`); the
+  rest and why are on [wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md).
   [`wwise.md`](wwise.md) has the container, the event-to-media chain (0
   unresolved media over `data00` and `data08`) and the `.wem`: **every one is
   Sony's ATRAC9**, and every one decodes in process (four-, six- and
@@ -1836,7 +1839,7 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   `<cue>[_PC]__<bank>`, so the start is `_321_NGP__Weapons_NGP` in `English(US)/Weapons_NGP.bnk`; the
   sixteen 32-byte banks are legacy names it never loads
   ([wwise-sound.md](../ghidra/functions/ps4-omega-eu/wwise-sound.md)). **The start plays** those two events
-  as their timelines (17 and 6 voices); no other effect does yet.
+  as their timelines (17 and 6 voices).
   **Particles play** (`omega-particles`, 2026-10-05): Omega keeps its effects in
   `Data\particles` and `Data\particles2048` (not `Data\Psys`), with `.gnf`
   sprites; a race reads `particles2048` on an `environments2048` circuit and
@@ -2323,7 +2326,7 @@ start-grid capture: placement matched (the track's own `billboard7/8` quads), th
 static red face because HD's digits are material curves (`curve_track::material_anim_tracks`) and the PS4 material
 container's curves are unread, and the side cards drew dark teal because `fx350_nomip` is a `.gnf` here. Now:
 
-- `.gxt` and `.gnf` spellings are in `oag_render::gantry` (`is_slot_placeholder`, `mount`, `is_fx350_texture`: by stem).
+- `.gxt` and `.gnf` spellings are in `oag_mesh::gantry` (`is_slot_placeholder`, `mount`, `is_fx350_texture`: by stem).
 - `adverts` is HD's pass, inherited, with `gantry_boards` naming `321Go_2048.vex` (the node-driven board: frame 0 on tick 73, so
   `GO` slides in on the release, chosen). The side cards show their logos on Vineta K.
 - The HD-lineage board `321Go_StartFinish.vex` **plays** (2026-11-10, `omega-billboards`): its digits ride UV keys

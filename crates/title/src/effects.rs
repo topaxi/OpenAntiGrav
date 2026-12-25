@@ -213,6 +213,9 @@ pub enum Trigger {
     CannonCasing,
     /// The same for the gifted magazine's rounds.
     CannonSuperCasing,
+    /// A moving craft over water: riding the ground under it while it is there (2048's own events
+    /// and Omega's).
+    WaterTail,
 }
 
 impl Trigger {
@@ -264,7 +267,7 @@ impl Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -332,6 +335,7 @@ impl Trigger {
         Self::MagstripZone,
         Self::CannonCasing,
         Self::CannonSuperCasing,
+        Self::WaterTail,
     ];
 
     /// How many there are: the length of a table indexed by trigger.
@@ -519,6 +523,9 @@ pub struct Effects {
     /// An effect not listed keeps the procedural profile for every class-7 streak; wiring one is a
     /// decision made per effect against a matched capture, never by extension to the title.
     pub capped_bars: &'static [&'static str],
+    /// Effects spawned through a matrix whose rows are not of unit length, and that length, which
+    /// scales the root's spawn offsets and speeds (`oag_fx::psys::System::set_frame_scale`).
+    pub spawn_frames: &'static [(&'static str, f32)],
     /// Effects whose sprite templates (`oag_fx::psys::Effect::add_templates`) play on a source
     /// that is not Pulse on the PSP. An effect not listed keeps its templates muted; wiring one is a
     /// decision made per effect against a matched capture, never by extension to the title.
@@ -601,8 +608,11 @@ pub struct Effects {
     /// per update rather than reading the keys at the particle's age: the segment index moves
     /// at most once an update and the value grows by the segment's rate times the age step
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
-    /// update reads the keys (2048).
+    /// update is unread.
     pub stepped_size: Option<Origin>,
+    /// Whether particles are emitted, moved and drawn once per 30 Hz frame, so one has moved, with
+    /// no streak yet, when first drawn (`docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md`).
+    pub half_rate_particles: Option<Origin>,
     /// Whether the original turns and stretches an emitter's camera-facing particle: a rectangle
     /// of half-width `aspect * size` and half-height `size`, turned by the particle's own roll
     /// (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the
@@ -769,6 +779,7 @@ impl Effects {
         far_bars: &[],
         pool_bars: &[],
         capped_bars: &[],
+        spawn_frames: &[],
         templates: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
@@ -790,6 +801,7 @@ impl Effects {
         size_ramps: None,
         stepped_size: None,
         rolled_quads: None,
+        half_rate_particles: None,
         particle_pool: None,
     };
 

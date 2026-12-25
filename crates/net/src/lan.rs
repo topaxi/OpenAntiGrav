@@ -362,8 +362,9 @@ fn run(
         lobby.poll();
         // START waits for every pick: the person who pressed it reads who on the room's line.
         // Checked after the poll, and nothing is read between the check and the load, so no
-        // pick changes a race that is starting.
-        if shared.1.swap(false, Ordering::Relaxed) {
+        // pick changes a race that is starting. A START pressed before the host's own hello has
+        // arrived stands until it has: an empty room would start without its host.
+        if !lobby.is_empty() && shared.1.swap(false, Ordering::Relaxed) {
             if lobby.waiting_for().is_empty() {
                 break;
             }
@@ -387,8 +388,6 @@ fn run(
                 track: config.track_label.clone(),
                 people: u8::try_from(names.len()).unwrap_or(u8::MAX),
                 circuit: config.params.track.clone(),
-                // Everybody picks in the room, so no ship of the host's keeps anybody out.
-                ship: String::new(),
                 family: open.map_or_else(String::new, |(half, _)| half.play().family.to_string()),
                 shared_circuit: open.map_or_else(String::new, |(_, circuit)| circuit.clone()),
             });
@@ -400,6 +399,7 @@ fn run(
     drop(responder);
     set(shared, Some(Phase::Loading), None);
     lobby.turn_away(sentences::HOST_STARTED);
+    lobby.start_taken();
     let params = config.race_of(&lobby);
     let seats = lobby
         .take()

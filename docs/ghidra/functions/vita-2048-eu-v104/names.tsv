@@ -898,3 +898,13 @@
 0x8128cc1e	function	Psys_DrawTemplateParticle	82	particle-colour.md
 0x8128c958	function	Psys_PushTemplateQuad	82	particle-colour.md
 0x812a6556	function	Psys_RegisterSpriteBatches	85	particle-colour.md
+0x81156bd6	function	Hud_UpdateWrongWay	88	hud-wrong-way.md
+
+
+0x812ca96e	function	Ship_UpdateSurfaceTrails	92	surface-trails.md
+0x812a9f0e	function	Psys_UpdateInstance	85	particle-bars.md
+0x812a9450	function	Psys_EmitParticles	80	particle-bars.md
+0x8128f60a	function	Psys_DrawInstances	85	particle-bars.md
+0x8128e580	function	Psys_DrawInstanceParticles	82	particle-bars.md
+0x8128db48	function	Particle_PushBarBatch	85	particle-bars.md
+0x811f75fe	function	MissileExplosion_Start	85	particle-bars.md

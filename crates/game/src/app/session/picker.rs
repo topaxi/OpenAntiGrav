@@ -284,6 +284,7 @@ impl Session {
     /// seat opens the same screen on their own pick (see [`seat`]) and writes
     /// nothing to the settings.
     pub(crate) fn open_ship_picker_for(&mut self, seat: usize) -> bool {
+        self.rescan_skins();
         // Before the rest: it opens the disc.
         let locked_teams = self.pure_locked_teams();
         let shared = self.pair_layouts().is_some();
@@ -397,6 +398,10 @@ impl Session {
                     crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
                 };
                 variants.retain(|(id, _)| oag_net::wire::can_fly(&flies, &craft(id)));
+                // Nobody else in a room has the file.
+                if self.picks_for_a_room() {
+                    variants.retain(|(id, _)| !oag_title::player_skin::is_player_skin(id));
+                }
                 if variants.is_empty() && !oag_net::wire::can_fly(&flies, &craft("")) {
                     return None;
                 }
@@ -875,6 +880,7 @@ impl Session {
                 if !self.picks_for_a_room() {
                     let fresh_row = self.has_fresh_variant();
                     livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
+                    self.benchmark.save_in_background(&self.settings);
                 }
                 // A campaign cell already built `self.race_options` in full
                 // (`Session::launch_campaign_cell`) - `launch_from_settings`

@@ -19,6 +19,8 @@
   replaced let a rocket leave the circuit through the barrier on both titles.
 - [2048's grid field](2048-grid-field.md) - which craft the opponents fly on 2048 and
   Omega: a grid never mixes the 2048-era and HD-derived rosters.
+- [facing back](wrong-way.md) - the wrong-way warning and kill, and which road a craft
+  is asked about where a circuit crosses itself
 - [lap counting](lap-counting.md) - how a lap is decided, and why that is **our
   convention** rather than a recovery.
 - [opponent AI](ai.md) - what drives the other seven craft in Pulse and Pure,
@@ -27,6 +29,8 @@
   rubberbanding: the original spreads the player coupling across *two* blocks
   and only one of them is called `RubberBanding`.
 
+- [player skins](player-skins.md) - a PNG in a folder as one more look of a Pulse team's ship: the
+  folder, the picture's layout and the limits
 - [weapon lineage](weapon-lineage.md) - whose law, numbers, AI use, look and sound each
   weapon has on each title (measured, inherited, chosen, absent or not investigated), and
   the per-title fields the engine adjusts it with. Update it with any weapon change.

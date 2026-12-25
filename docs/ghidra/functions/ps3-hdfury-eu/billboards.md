@@ -1067,7 +1067,7 @@ that share its texture. Materials 1/3/4's own curves are real and now
 replay correctly too, but their geometry - the chequered-flag state, slot
 7's embedded `fx350` art and the `FINAL LAP` state respectively - is removed
 from every frame by mechanisms this project already had
-(`oag_render::gantry::clip_to_panel`, `::strip_fx350_art`), so they never
+(`oag_mesh::gantry::clip_to_panel`, `::strip_fx350_art`), so they never
 reach a player's eye regardless. Confirmed by actually playing it
 (the lane's captures, scratch output not kept) and by a control render with
 every curve disabled, which drops the backdrop and the digits together -
@@ -1163,7 +1163,7 @@ candidates for "what picks a state", one is now closed without a positive
 single curve once a node-level check ran: materials 1, 3 and 4 do carry real
 curves too, but their own geometry (the chequered-flag state, slot 7's
 embedded `fx350` art, and the `FINAL LAP` state) is removed from every frame
-by `oag_render::gantry::clip_to_panel`/`::strip_fx350_art`, mechanisms this
+by `oag_mesh::gantry::clip_to_panel`/`::strip_fx350_art`, mechanisms this
 project already had before this lane. Confidence 88, from real headless
 captures across a countdown plus a curve-disabled control render
 (frames not kept), not from re-reading the curve bytes alone.
@@ -1287,13 +1287,24 @@ times `180 / 65535`, and `+0x1c`).
 (`aftermath`, `blitzed`, `corruption`, `impact`, `nuked`, `turbulance`, `voltage`,
 `vortex`; read off DATA00). **Confidence 90 for the campaign case.**
 
+**The board is authored, per grid** (2026-12-25): the string the branch reads is the grid's
+`BillboardName` attribute in `Data/Plugins/grids/grid_NN.xml`. Grids 0 to 7 (`DATA02`, `DATA04`,
+`DATA06`) name `<name>/<name>_LANDSCAPE.vex` (`uplift`, `warped`, `frenzy`, `vertigo`,
+`headrush`, `speedfreak`, `Dropzone`, `meltdown`); grids 8 to 15 (`DATA00`) name
+`<Name>/<Name>_board.vex` (`Blitzed` to `Aftermath`). A campaign race of ours now loads that model
+into slot 7 (`race::Options::campaign_board`); a replay of such a race rebuilds with `fx350`.
+
 **Outside a campaign** the branch condition (`field_0x90 != 0`) is false when no event
-id is set, so the manifest's `fx350.vex` stands, which is what this project draws.
-That is an inference from the condition, **60**, not a read: the next capture is
-`0x008b2dac@+0x90` in a race that did not come from the campaign. This project does
-not map a campaign grid to its board (`grid8` is `Blitzed`; the other seven pairings are
-unread), so an HD campaign race, once one exists, would show `fx350` where the original
-shows a board.
+id is set, so the manifest's `fx350.vex` stands. That is an inference from the condition, **60**,
+not a read: the next capture is `0x008b2dac@+0x90` in a race that did not come from the campaign.
+
+**Omega: checked, applies, inherited.** Its merged package's `grid_00.xml` carries the same
+`BillboardName` (`data09.psarc`; the other grids of that package were not seen to), and the wiring
+follows whatever the loaded grid names; Omega's constructor was not read for this branch.
+**2048: checked, applies, inherited.** Its `data.psarc` and the patch's `data2.psarc` carry the sixteen
+HD and Fury grids with the same `BillboardName` values and ship the board models, and its add-on
+campaign launches through the same function, so the board follows there too. No 2048 test or picture;
+whether 2048's executable reads the attribute is unread.
 
 ### What is wired, and what is not
 
@@ -1361,7 +1372,7 @@ engine-computed, not on the disc.
 **Not done: the content.** What the pass draws into that buffer at the start of a Zone race is unread
 (it needs a read of the texture off a running RPCS3 Zone race; the pixel above says near-black under the
 Zone grade). Painting black onto the quads would be a stand-in for a computed buffer, which
-`oag_render::gantry::strip_slot_placeholders` documents as the rule against; nothing was wired.
+`oag_mesh::gantry::strip_slot_placeholders` documents as the rule against; nothing was wired.
 Next step: one RPCS3 Zone launch, read `*(*(0x00c7dfb0 + 0x32b4)) + 0x20`'s format and a few texels,
 then serve slots 1-7 from a texture of that content in place of the strip
 (`Adverts::zone_shares_one_texture` becomes a description of the buffer).

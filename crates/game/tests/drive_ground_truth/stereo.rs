@@ -399,42 +399,63 @@ fn the_right_eye_keeps_no_old_backdrop_after_3d_off() {
     assert_eq!(halves_differ(&shot(&again)), 0, "3D on again");
 }
 
-/// The title chooser belongs to no title and follows the player's mode: both halves the same.
+/// The title chooser belongs to no title and follows the player's mode: its focused card stands in
+/// front of the screen, its heading and footer on it, and both eyes are one picture at `3D Power` 0.
+#[cfg(unix)]
 #[test]
-#[ignore = "needs a disc image under data/images"]
-fn the_title_chooser_is_packed_too() {
-    let Some(_) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
-        return;
-    };
+#[ignore = "needs the Pulse and Pure PSP images in data/images/"]
+fn the_title_chooser_has_its_focused_card_in_front() {
     let dir = oag_testdata::scratch::dir("drive-stereo-chooser");
-    let still = dir.join("chooser.png");
-    let status = super::game_binary()
-        .args(["--launcher", "--no-audio", "--no-soundtrack"])
-        .args([
-            "--drive",
-            &format!("ticks 120; screenshot {}", still.display()),
-        ])
-        .env("XDG_CONFIG_HOME", dir.join("config"))
-        .env("XDG_DATA_HOME", dir.join("data"))
-        .env("XDG_STATE_HOME", dir.join("state"))
-        .env("OAG_MODS", dir.join("no-mods"))
-        .env("OAG_TRACKS", dir.join("no-tracks"))
-        .env("OAG_STEREO", "side-by-side")
-        .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DISPLAY")
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
-        .status()
-        .expect("running oag-game");
-    assert!(status.success());
-    let image = shot(&still);
-    assert_eq!(halves_differ(&image), 0, "the chooser's halves");
-    let left_lit = image
-        .rgba
-        .chunks_exact(image.width as usize * 4)
-        .flat_map(|row| row[..image.width as usize * 2].as_chunks::<4>().0)
-        .filter(|pixel| pixel[..3].iter().any(|&c| c > 128))
-        .count();
-    assert!(left_lit > 1000, "a blank half");
+    let images = dir.join("data/images");
+    std::fs::create_dir_all(&images).expect("a library");
+    for name in ["pulse-psp-eu.chd", "pure-psp-eu.chd"] {
+        let Some(image) = oag_testdata::image(name) else {
+            return;
+        };
+        std::os::unix::fs::symlink(image, images.join(name)).expect("a link");
+    }
+    let shots = ["0", "100"].map(|power| {
+        let still = dir.join(format!("chooser-{power}.png"));
+        let status = super::game_binary()
+            .args(["--launcher", "--no-audio", "--no-soundtrack"])
+            .args([
+                "--drive",
+                &format!("wait 4000; ticks 120; screenshot {}", still.display()),
+            ])
+            .env("XDG_CONFIG_HOME", dir.join("config"))
+            .env("XDG_DATA_HOME", dir.join("data-home"))
+            .env("XDG_STATE_HOME", dir.join("state"))
+            .env("OAG_MODS", dir.join("no-mods"))
+            .env("OAG_TRACKS", dir.join("no-tracks"))
+            .env("OAG_STEREO", "side-by-side")
+            .env("OAG_STEREO_POWER", power)
+            .env_remove("OAG_IMAGE")
+            .env_remove("APPIMAGE")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
+            .current_dir(&*dir)
+            .status()
+            .expect("running oag-game");
+        assert!(status.success());
+        shot(&still)
+    });
+    let [flat, deep] = shots;
+    assert_eq!(halves_differ(&flat), 0, "3D Power 0");
+    assert!(halves_differ(&deep) > 10_000, "the focused card");
+    let height = deep.height as usize;
+    for (name, rows) in [
+        ("heading", 0..height / 5),
+        ("footer", height * 19 / 20..height),
+    ] {
+        let band = Image {
+            width: deep.width,
+            height: rows.len() as u32,
+            rgba: deep.rgba
+                [rows.start * deep.width as usize * 4..rows.end * deep.width as usize * 4]
+                .to_vec(),
+        };
+        assert_eq!(halves_differ(&band), 0, "the {name} is on the screen");
+    }
 }
 
 /// The pause screen draws its button hints over the race, so a DISPLAY page long enough to

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse, 2048]
-updated: 2026-12-11
+updated: 2026-12-25
 summary: "2048's +0x150 override writer unread, 2048's re-commit, three re-commit guards kept as ours (sol, nose pin, in-air), 05 crest jump, route pad seeking"
 ---
 
@@ -18,16 +18,9 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   route fails its verification") and have threads of their own: `outpost-7s-route-runs-into-the-ring-bridge.md`,
   `cathedrals-routes-fail-only-their-standing-start.md`. `square`'s is closed (2026-11-11: its ring plan and
   every route verify, ai.md, "A road under the line is a failure").
-  `sol` is not done. **2026-11-25 (`floor-followers`):** it now reddens
-  `sol_ground_truth::a_field_of_seven_laps_omega_sol_at_ace`, which is `#[ignore]`d behind
-  `OAG_REVIEW_FINDINGS` as an open defect. HD's parallel floor arm changed the weapon history, the
-  RNG draws shifted with it, and the fork coin put slot 1 on the route at path sample 5168. The craft
-  cannot drive it: it slows near sample 1289, falls into a reset zone near 1350, is put back at
-  sample 941 before the same fork, and repeats, 28 resets in 12,000 ticks. It holds a Cannon and is
-  never hit. Deterministic; `OAG_PERTURB` does not reach this test. **2026-12-11
-  (`recommit-guards`):** the same route is why the mouth rule stays: without it
-  `a_field_of_seven_laps_2048_sol_at_skilled` goes red (other craft re-committed onto the route
-  at ring sample 5185, slot 6 then reset at the gap, line index 3272, 20 times).
+  `sol` is not done: our craft cannot drive its route 1 (they slow near path sample 1289 and fall
+  into a reset zone near 1350). A craft that falls there three times is put past it
+  (2026-12-25), so it costs time and no longer a race.
 - **2048's per-circuit override.** `Ai_ChooseBranch` (`0x8119ae90`) can force a
   side after the coin from the circuit record's `+0x150`/`+0x154`/`+0x158`
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
@@ -36,14 +29,11 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
 - **Three re-commit guards of ours stay, each standing in for a named cause** (2026-12-11, lane
   `recommit-guards`; `docs/gameplay/ai.md`, "The re-commit's guards"). The original's scoring
   (projected own record, sibling control point) and its turn gate are wired.
-  - *Mouth rule, for 2048 sol:* without it slot 6 of the Skilled field is reset at sol's gap
-    (line index 3272) 20 times and never laps, after other craft are re-committed onto route 1.
-    It costs the original's pre-merge re-commits on 05 (rate 0.54 against 0.57 without it,
-    original 0.61); `a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does` is
-    parked behind `OAG_REVIEW_FINDINGS` until sol's route 1 and gap are drivable. The rule
-    reaches slot 6 only through the race: slot 6 falls into the gap's reset zone with the rule
-    too (tick 6135) but escapes. The real fix is a craft put back before the gap clearing it
-    (`OAG_SWEEP=1 OAG_SWEEP_CAUSES=1`).
+  - *Mouth rule, our driver only, for 2048 sol:* the original's field goes without it since
+    2026-12-25. Our driver kept it because re-commits onto sol's route 1 made the Skilled field
+    lose a craft at the gap for good; the third-fall rule now ends that loop, so the rule may no
+    longer be needed. Take it out and run `sol_ground_truth` and `recommit_board` (cathedral's nose
+    pin costs 2,448 wall ticks more without it).
   - *Airborne guard, for the in-air cause:* the original never re-commits over 05's deck in
     flight (captured deck scores 0.2-3.1), though state 2 reads no grounded flag; ours without
     the guard still scores the deck 1.8-21.6 in the air under the original's scoring. Read

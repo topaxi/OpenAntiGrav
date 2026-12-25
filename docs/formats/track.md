@@ -293,7 +293,9 @@ draws it coincident with the detailed strip, and the z-fight chops the
 magstrip's painted lines into sideways-stepping segments
 ([`magstrip_ground_truth.rs`](../../crates/render/tests/magstrip_ground_truth.rs)).
 See [ADR-0014](../architecture/adr/0014-authored-section-placement.md) for
-what the renderer does with this.
+what the renderer does with this. A separate report of tick-shaped marks at
+the magstrip's corners was not reproduced; magnification of the texture is the
+standing explanation, unverified.
 
 ## `WO Track`: the spline graph
 

@@ -5,6 +5,9 @@ track and class pickers, HD's hex grid, 2048's map, the pause menu and the end o
 a race) beyond a single press of the d-pad. One layer, `oag_input::repeat`,
 runs in `Controls::player_snapshots` for the keyboard slot's pad while a menu
 has the input (`Session::menu_has_the_pad`); no screen has a timer of its own.
+A screen that reads each device apart (split-screen Ship Select, LAN and online:
+`Controls::device_presses`) gets the same for every pad, each with its own timer
+(`repeat::DeviceNav`).
 
 | Behaviour | Value | Source |
 | --- | --- | --- |

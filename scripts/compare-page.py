@@ -4,6 +4,7 @@
     scripts/compare-page.py MANIFEST_OR_DIR... [--out DIR] [--serve [--port N]]
     scripts/compare-page.py --check-publish-lock      (used by `just publish-compare`)
     scripts/compare-page.py --check-statement         (legal.md's rights-holder text equals ADR-0074's)
+    scripts/compare-page.py --selftest
 
 MANIFEST is TOML (docs/tools/compare-page.md): a `[page]` table and one `[[entry]]`
 per review pair. Every image path is relative to the manifest. The page lands in
@@ -15,6 +16,9 @@ Each pair is normalised at build time with ImageMagick: letterbox bars trimmed
 from the original, both sides brought to one size without stretching the
 original's aspect, and a difference image precomputed (a canvas read would taint
 under file://).
+
+Circuit tours beside a manifest (`tours/<title>/<circuit>/<place>/pair.json`) need
+no entry: each circuit gets its own page with its places in lap order.
 
 A manifest this tool reads is a developer file under data/, never loaded by the
 game, so it carries no `[toml-schema]` header (ADR-0064 is for files the game or a
@@ -35,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_env  # noqa: E402  (the metric explanations live beside the metrics)
+import compare_circuits  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "data" / "compare"
@@ -234,6 +239,67 @@ def trimmed_geometry(p: Path) -> str | None:
     return out
 
 
+def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
+    """The circuit tours beside the manifests, `<manifest dir>/tours/<title>/<circuit>/<place>/pair.json`,
+    as manifest entries: each pair's own record names it, so no manifest lists them. A manifest whose
+    images lie elsewhere (the curated set) picks its circuits by name: `[page] tours = ["2048/sol"]`."""
+    docs = compare_circuits.tour_docs()
+    entries = []
+    roots = {m.parent / "tours": None for m in manifests}
+    for m in manifests:
+        page = tomllib.loads(m.read_text()).get("page", {})
+        if "tours" in page:
+            root = (image_root(m, page) / "tours").resolve()
+            roots[root] = {*(roots.get(root) or ()), *page["tours"]}
+    for i, (root, picked) in enumerate(sorted(roots.items())):
+        pairs = compare_circuits.tour_pairs(root, docs)
+        if picked is not None:
+            found = {f"{w['title']}/{w['circuit_id']}" for _, w in pairs}
+            if picked - found:
+                refuse(f"[page] tours names circuits with no finished pair under {root}: {sorted(picked - found)}")
+            pairs = [(pj, w) for pj, w in pairs if f"{w['title']}/{w['circuit_id']}" in picked]
+        if not pairs:
+            continue
+        listing = out / f"tours-{i}.toml"
+        compare_env.manifest(listing, [pj.parent for pj, _ in pairs])
+        where = {w["circuit_id"] + "/" + w["place"]: (w, pj) for pj, w in pairs}
+        for e in load_manifest(listing)["entry"]:
+            place_dir = (out / e["original"]).resolve().parent
+            w, _ = where[f"{place_dir.parent.name}/{place_dir.name}"]
+            line = compare_circuits.read_line(root, w["title"], w["circuit_id"])
+            e["_base"] = out
+            e["_tour"] = dict(w, line=line)
+            scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png")
+            e.setdefault("environment", {})["scene_rmse"] = f"{scene:.3f}"
+            entries.append(e)
+    return entries
+
+
+def group_of(entry: dict) -> dict:
+    """Where the page lists an entry: a circuit (its tour places and grid pairs) or a section."""
+    tour = entry.get("_tour")
+    if tour:
+        name = tour["circuit"]
+        short = "Start grid" if tour["share"] is None else f"{round(tour['share'] * 100)} % of the lap"
+        return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": short, "ship": tour["ship"],
+                "at": tour["place"], "line": tour["line"]}
+    section = compare_circuits.section_of(entry)
+    if section:
+        return {"section": section}
+    name = compare_circuits.grid_circuit(entry)
+    return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": "Grid pair"}
+
+
+def thumbnail(entry_id: str, src: Path, img: Path) -> str:
+    key = hashlib.sha1(f"{src}{src.stat().st_mtime_ns}".encode()).hexdigest()[:8]
+    out = img / f"{entry_id}-thumb-{key}.jpg"
+    if not out.exists():
+        tmp = img / f".{out.stem}.{os.getpid()}.tmp.jpg"
+        magick(f"{src}[0]", "-resize", "320x", "-quality", "82", str(tmp))
+        os.replace(tmp, out)
+    return f"img/{out.name}"
+
+
 def normalise(entry: dict, base: Path, img: Path) -> dict:
     """Write the entry's slots to img/ at one common size and return the page record."""
     srcs = {s: base / entry[s] for s in SLOTS if entry.get(s)}
@@ -283,7 +349,10 @@ def normalise(entry: dict, base: Path, img: Path) -> dict:
                           "-evaluate", "multiply", "2")
             diffs[f"{a}|{b}"] = f"img/{d.name}"
     caption = {k: entry[k] for k in CAPTION_KEYS if k in entry}
+    shown = files.get("original") or files.get("ours") or files["before"]
     return {
+        "thumb": thumbnail(entry["id"], shown, img),
+        "group": group_of(entry),
         "id": entry["id"],
         "game": entry["game"],
         "platform": str(entry.get("platform", "")).strip(),
@@ -309,17 +378,35 @@ def generation(game: str) -> int:
     return next((i for i, g in enumerate(GENERATIONS) if g in words), len(GENERATIONS))
 
 
+def order_records(records: list[dict]) -> None:
+    """Titles in release order, the original handheld before its port; in a title its circuits (the toured ones
+    first, in list order, lap order inside), then the sections. Ties keep the order given."""
+    circuits = {}
+    for r in records:
+        if "circuit" in r["group"]:
+            circuits.setdefault((r["game"], r["platform"], r["group"]["circuit"]), len(circuits))
+
+    def key(r):
+        group = r["group"]
+        title = (generation(r["game"]), PLATFORM_ORDER.get(r["platform"], len(PLATFORM_ORDER)), r["game"])
+        if "circuit" in group:
+            return (*title, 0, circuits[(r["game"], r["platform"], group["circuit"])])
+        return (*title, 1, compare_circuits.SECTIONS.index(group["section"]))
+
+    records.sort(key=key)
+
+
 def build(manifests: list[Path], out: Path, strict: bool = False) -> Path:
     footer = statement_html()
     doc = load_all(manifests, strict)
     img = out / "img"
     img.mkdir(parents=True, exist_ok=True)
-    records = [normalise(e, e["_base"], img) for e in doc["entry"]]
-    # Titles in the order they were released, the original handheld before its port; ties keep the manifest order.
-    records.sort(key=lambda r: (generation(r["game"]), PLATFORM_ORDER.get(r["platform"], len(PLATFORM_ORDER))))
+    entries = tour_entries(manifests, out) + doc["entry"]
+    records = [normalise(e, e["_base"], img) for e in entries]
+    order_records(records)
     # Drop images no entry references any more, so a rebuilt page carries nothing stale.
-    used = {Path(p).name for r in records for p in [*r["images"].values(), *r["diffs"].values()]}
-    for f in img.glob("*.png"):
+    used = {Path(p).name for r in records for p in [*r["images"].values(), *r["diffs"].values(), r["thumb"]]}
+    for f in [*img.glob("*.png"), *img.glob("*.jpg")]:
         if f.name not in used and not f.name.startswith("."):
             f.unlink(missing_ok=True)
     page = {"title": doc["page"]["title"], "intro": doc["page"].get("intro", ""), "entries": records,
@@ -473,6 +560,17 @@ def publish(manifests: list[Path], out: Path):
 TEMPLATE = (Path(__file__).with_name("compare-page.html")).read_text()
 
 
+def selftest():
+    grid = {"id": "2048-mall-grid", "title": "Queens Mall, grid before GO", "track": "Queens Mall"}
+    toured = dict(grid, id="t", _tour={"title": "2048", "circuit": "Queens Mall", "share": 0.5, "ship": "s", "place": "lap-50", "line": None})
+    menu = {"id": "2048-menu-map", "title": "Campaign map"}
+    records = [{"game": "Wipeout 2048 (EU)", "platform": "Vita", "group": group_of(e)} for e in (menu, toured, grid)]
+    order_records(records)
+    assert [r["group"].get("place") or r["group"]["section"] for r in records] == ["50 % of the lap", "Grid pair", "Menus and loading"]
+    assert records[0]["group"]["circuit"] == records[1]["group"]["circuit"] == "queens-mall"
+    print("compare-page selftest: ok")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("manifest", nargs="*", help="manifest files or directories of them")
@@ -480,10 +578,14 @@ def main():
     ap.add_argument("--serve", action="store_true", help="serve the built page on every interface")
     ap.add_argument("--port", type=int, default=8097)
     ap.add_argument("--check-publish-lock", action="store_true")
+    ap.add_argument("--selftest", action="store_true", help="check the grouping and order of the page")
     ap.add_argument("--publish", action="store_true", help="used by `just publish-compare` only: rebuilds strictly, then uploads")
     ap.add_argument("--strict", action="store_true", help="refuse an entry with no platform instead of warning (publishing implies it)")
     ap.add_argument("--check-statement", action="store_true", help="fail unless legal.md's rights-holder text equals ADR-0074's")
     a = ap.parse_args()
+    if a.selftest:
+        selftest()
+        return
     if a.check_publish_lock:
         why = publish_lock()
         print(why or "unlocked")

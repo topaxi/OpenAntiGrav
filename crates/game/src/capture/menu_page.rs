@@ -1153,6 +1153,12 @@ pub(super) fn picker_page(
             } else {
                 oag_records::Store::default()
             };
+            if let Some(skins) = title.race.player_skins {
+                let ids: Vec<String> = teams.iter().map(|team| team.id.clone()).collect();
+                let roots = oag_livery::user_skin::roots();
+                let listing = oag_livery::user_skin::scan(&roots, skins, &ids);
+                oag_livery::user_skin::publish(listing);
+            }
             teams
                 .iter()
                 .map(|team| {
@@ -1234,14 +1240,17 @@ pub(super) fn picker_page(
         picker.set_since_selection(since);
     }
     let skin_entry = match kind {
-        Kind::Ship => teams
-            .get(picker.index())
-            .and_then(|team| {
-                // What the row is on: the saved skin while it is offered, the forced one in an
-                // Eliminator race.
-                team.skin(picker.variant().map_or("", |(id, _)| id.as_str()))
+        Kind::Ship => teams.get(picker.index()).and_then(|team| {
+            // What the row is on: the saved skin while it is offered, the forced one in an
+            // Eliminator race.
+            let id = picker.variant().map_or("", |(id, _)| id.as_str());
+            team.skin(id).map(|skin| skin.location.clone()).or_else(|| {
+                oag_livery::user_skin::listed(&team.id)
+                    .iter()
+                    .find(|skin| skin.id() == id)
+                    .map(|skin| oag_livery::user_skin::entry(&skin.path))
             })
-            .map(|skin| skin.location.clone()),
+        }),
         Kind::Track => None,
     };
     // HD's variants each race out of a directory of their own, and the

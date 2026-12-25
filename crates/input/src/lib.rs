@@ -312,6 +312,10 @@ pub struct Controls {
     /// [`Self::set_menu_nav`].
     menu_nav: bool,
     nav: repeat::MenuNav,
+    /// What each pad holds this tick, `(device, buttons, left stick)`, and the repeat and stick
+    /// state each has for [`Self::device_presses`].
+    device_pads: Vec<(lobby::Device, u32, (f32, f32))>,
+    device_nav: repeat::DeviceNav<lobby::Device>,
 }
 
 /// What a keyboard seat after the first holds.
@@ -358,6 +362,8 @@ impl Controls {
             injected: view::ViewRaw::default(),
             menu_nav: false,
             nav: repeat::MenuNav::default(),
+            device_pads: Vec::new(),
+            device_nav: repeat::DeviceNav::default(),
         }
     }
 
@@ -840,6 +846,12 @@ impl Controls {
                 buttons,
             })
             .collect();
+        self.device_pads = self
+            .pad
+            .device_readings()
+            .iter()
+            .map(|&(id, buttons, stick)| (lobby::Device::Pad(id), buttons, stick))
+            .collect();
         let android = pad::resolve(self.android.reading(), self.pad.triggers());
         if android != pad::PadState::default() {
             let slot = self.keyboard_slot();
@@ -925,6 +937,7 @@ impl Controls {
                 buttons,
             });
         }
+        self.repeat_device_presses();
         let mut pads = pads;
         let mut repeats = 0;
         if self.menu_nav {
@@ -970,6 +983,23 @@ impl Controls {
             }
         }
         inputs
+    }
+
+    /// Adds each device's held repeats and stick directions to [`Self::device_presses`], while a
+    /// menu has the input ([`repeat`]).
+    fn repeat_device_presses(&mut self) {
+        let readings = std::mem::take(&mut self.device_pads);
+        if !self.menu_nav {
+            self.device_nav.reset();
+            return;
+        }
+        let dt = oag_core::tick::TickRate::DEFAULT.dt();
+        for (device, buttons) in self.device_nav.step(dt, &readings) {
+            match self.presses.iter_mut().find(|press| press.device == device) {
+                Some(press) => press.buttons |= buttons,
+                None => self.presses.push(lobby::Press { device, buttons }),
+            }
+        }
     }
 
     /// [`Self::merge_players`] for one pad on the slot the keyboard drives.

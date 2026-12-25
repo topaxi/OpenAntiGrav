@@ -69,7 +69,7 @@ build actually runs with.
 
 Also related and already written down elsewhere: concurrent per-view recording on
 `oag-thread` (the "Concurrency share" table in
-[split-screen-cpu-is-the-drivers-encoder-finish-now.md](split-screen-cpu-is-the-drivers-encoder-finish-now.md)),
+[split-screen-cpu-and-per-view-effects-owe-deck-numbers.md](split-screen-cpu-and-per-view-effects-owe-deck-numbers.md)),
 which levers 1 and 3 make easier because a bundle or a shared read-only uniform has no
 per-view mutable state.
 

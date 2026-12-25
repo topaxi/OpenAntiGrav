@@ -120,7 +120,7 @@ timeline 9.333 s is `Final_Lap`'s first key and 12.33 s the chequered state's
 cue sits in the `[12.35, 13.3)` branch, one lap after the window that lands
 near 9.333 s. HD's own asset timeline at those times was not walked for this
 page. These windows are the triggers for the gantry's later states, which this
-project still clips away (`oag_render::gantry::clip_to_panel`). Not wired: see
+project still clips away (`oag_mesh::gantry::clip_to_panel`). Not wired: see
 below.
 
 ### 4. `this+0x1950` is the billboard's own node
@@ -349,7 +349,7 @@ a scratch directory, not kept, sheets `sheet_w*.png`):
 Nothing shows above or beside the board in any window: the raised `GO`
 glyph and backdrop (+10 in y from 6.000 s) and the parked states stay
 hidden. Ours draws, per frame, only what stands on the mount's panel in
-both axes (`oag_render::gantry::panel::off_panel`, `PanelCull`); the
+both axes (`oag_mesh::gantry::panel::off_panel`, `PanelCull`); the
 countdown keeps the set the loader always removed. Pinned by
 `crates/raceplay/tests/start_gantry_hd_laps_ground_truth.rs`.
 

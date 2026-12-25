@@ -411,6 +411,8 @@ const NATIVE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),
+        // Its `_2048` tables author the pairs; what its program does with them is unread.
+        hit_shakes_from_table: oag_title::pre_race::Sourced::chosen(false),
     },
     // Each weapon's own body, off 2048's own constructors and root: see [`weapons`].
     weapon_models: weapons::WEAPON_MODELS,
@@ -781,6 +783,12 @@ const EFFECTS: oag_title::Effects = {
             Trigger::CannonSuperCasing,
             EffectSpec::new(engine_effects::CANNON_SUPER_CASING_EFFECT, Origin::Measured),
         )
+        // Built per ship by `NativeShip_Init` (`0x812c847a`), switched by `0x812ca96e`
+        // (`docs/ghidra/functions/vita-2048-eu-v104/surface-trails.md`).
+        .with(
+            Trigger::WaterTail,
+            EffectSpec::new(engine_effects::WATER_TAIL_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::ShieldAbsorb,
             EffectSpec::new(
@@ -886,7 +894,9 @@ const EFFECTS: oag_title::Effects = {
     // Their class-6 streaks draw as HD's view-space bar, as HD's list does. The collision
     // sparks, the Plasma's collapse and the Rocket's flare follow HD's by lineage: their streak
     // emitters match HD's in every field the bar reads (`docs/formats/pob.md`, "The 2048 and
-    // Omega check"). This title's executable has not been read for the draw.
+    // Omega check"). The bar is `Particle_PushBarBatch` (`0x8128db48`), which serves every emitter
+    // of render mode 5; the two hits' effects are read against frames
+    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md`).
     effects.far_bars = &[
         engine_effects::TRAIL_HITSHIP_EFFECT,
         engine_effects::TRAIL_HITSHIP_RED_EFFECT,
@@ -898,7 +908,14 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::BOMB_RAYS_EFFECT,
         engine_effects::DAMAGE_MODERATE_EFFECT,
         engine_effects::DAMAGE_CRITICAL_EFFECT,
+        engine_effects::MISSILE_EXPLO_EFFECT,
+        engine_effects::DAMAGE_MILD_EFFECT,
+        engine_effects::CRAFT_BLAST_EFFECT,
+        engine_effects::TRACK_BLAST_EFFECT,
     ];
+    // The camera-facing rows of `0x811f75fe`, each times `0x811f7742`'s constant (same page, "The
+    // Missile's frame").
+    effects.spawn_frames = &[(engine_effects::MISSILE_EXPLO_EFFECT, 0.25)];
     // The collision sparks' class-7 `bits`, same section.
     effects.capped_bars = &[
         engine_effects::COLLISION_SPARK_EFFECT,
@@ -908,7 +925,8 @@ const EFFECTS: oag_title::Effects = {
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed
     // and move by their noise force alone. Both lists are HD's, paired against HD only. The
     // Bomb's ring and rays stand on the ring and shell their files author, as on HD, and its
-    // two halos and the Mine's, whose emitters are the same shell, with them.
+    // two halos and the Mine's, whose emitters are the same shell, with them. The Missile's and
+    // Rocket's hits and the damage effect spawn on their shells as read live (`particle-bars.md`).
     effects.extents = &[
         engine_effects::DETONATOR_EMP_EFFECT,
         engine_effects::BOMB_SMOKERING_EFFECT,
@@ -917,12 +935,19 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::BOMB_HALO_FAST_EFFECT,
         engine_effects::MINE_HALO_EFFECT,
         engine_effects::MINE_HALO_FAST_EFFECT,
+        engine_effects::MISSILE_EXPLO_EFFECT,
+        engine_effects::DAMAGE_MILD_EFFECT,
+        engine_effects::CRAFT_BLAST_EFFECT,
+        engine_effects::TRACK_BLAST_EFFECT,
     ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
     // `Particle_PushQuadBatch` (`0x8128e100`) and the particle init (`0x812aa6ac`);
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect".
     effects.rolled_quads = Some(Origin::Measured);
+    // The emitter's frame and the size step (`0x812a80e6`): `particle-bars.md`.
+    effects.half_rate_particles = Some(Origin::Measured);
+    effects.stepped_size = Some(Origin::Measured);
     // `SpriteBatcher_Flush`'s `kColourScale` (`0x8128aa8c`):
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`.
     effects.particle_program = Some(oag_title::particle_program::ParticleProgram {

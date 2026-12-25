@@ -1,8 +1,9 @@
 # iOS
 
 `oag-game` as an `OpenAntiGrav.app` for iPhone and iPad (arm64, iOS 16+), built by
-the `ios` job of `release.yml` on a GitHub-hosted macOS runner. **It has been built
-on paper only: no iPhone has run it, and no Mac has built it.** On Linux the code
+the `ios` job of `release.yml` on a GitHub-hosted macOS runner. **The job builds it,
+and no iPhone has run it.** The `ios` job built and uploaded the `.ipa` on 2026-12-24
+(nightly run 51510400492 and the v0.5.0 release run 51581338449). On Linux the code
 type-checks for `aarch64-apple-ios` (see "Compile check"); the bundle layout is
 assembled and audited by a script that also runs off macOS. Landed 2026-10-12.
 
@@ -92,8 +93,7 @@ needs `xcrun` (`error occurred in cc-rs: failed to find tool "xcrun"`, measured
 2026-11-06), so it needs a Mac. Build `oag-game` for iOS with
 `--no-default-features`: the default `extensions` feature links `oag-modhost`, which
 refuses iOS at compile time. `release.yml`'s `ios` job built without the flag and
-went red on every nightly from 2026-10-31; the flag is added, but no Mac has run the
-job since, so what comes after that error is unknown. Where `cargo check` runs
+went red on every nightly from 2026-10-31; with the flag it passes (2026-12-24). Where `cargo check` runs
 (without a C dependency, build scripts run on the host and nothing links), it proves the Rust type-checks for the target, including `wgpu`'s
 Metal backend, `cpal`'s CoreAudio backend and `winit`'s UIKit backend. **It does
 not prove** that it links (`cargo build` needs the iOS SDK's frameworks and
@@ -117,8 +117,7 @@ has not run on one.
 
 ## Not done
 
-- No device run, no launch, no frame. Everything above the compile check is
-  unverified.
+- No device run, no launch, no frame. Everything above the build is unverified.
 - No sound check (`cpal` CoreAudio, the audio session category).
 - No gamepad, no on-screen keyboard for text entry, no safe-area insets for the
   notch (the touch overlay and HUD may sit under it).

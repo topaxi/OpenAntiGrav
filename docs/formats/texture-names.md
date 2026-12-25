@@ -46,7 +46,7 @@ those rows, exactly where it was measured. The mesh path keeps its GPU-shaped
 builders and picks between them with the same `Container`.
 
 A name **matcher** compares stems (`oag_assets::texture_name::stem`, `has_stem`).
-`oag_render::gantry` matches `321backplate` and `billboard1`..`billboard8` that way;
+`oag_mesh::gantry` matches `321backplate` and `billboard1`..`billboard8` that way;
 the 32-spelling list is gone.
 
 ## Census: HD's names on 2048 and Omega

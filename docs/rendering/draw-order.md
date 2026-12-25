@@ -15,6 +15,9 @@ carry their own scores. The function pages are
 
 ## The queue
 
+Address trap in this region: the decompiler renders call targets unrelocated (`func_0x0011a35c` is
+`0x0891e35c`, image base `0x08804000`), and `0x119dec` read as `0x08919dec` lands in a font routine.
+
 `Gfx_Enqueue` (`0x0891e35c`, confidence 92) appends one 8-byte entry to an
 array in the display object - the item pointer at `+0x00`, the key at `+0x04` -
 and bumps a count. The array is at `display+0x16a0` and the count at

@@ -249,6 +249,11 @@ impl EndRaceRuntime {
             trophies,
         } = prep;
         let frame = style.frame(&frame);
+        let mut rewards = rewards;
+        if let Some(loyalty) = rewards.as_mut().and_then(|r| r.loyalty.as_mut()) {
+            let line = loyalty.line(&strings);
+            loyalty.reveal.line_width = Some(oag_ui::font::measure(renderer.face(), &line));
+        }
         // `Race End Photo` first after a finish by the line wherever the
         // disc's screen read (Pulse), and nowhere else: Wipeout HD/Fury's
         // equivalent was not read, so its panels come up at once as they
@@ -379,11 +384,27 @@ impl EndRaceRuntime {
     /// legend's fade run off. Nothing on any other screen.
     pub(crate) fn tick_flow(&mut self) {
         self.flow.tick();
+        if self.flow.which() == Which::Rewards
+            && let Some(loyalty) = self.rewards.as_mut().and_then(|r| r.loyalty.as_mut())
+        {
+            loyalty.reveal.tick();
+        }
         if let Some(event) = &mut self.event
             && self.flow.which() == Which::Results
         {
             event.tick();
         }
+    }
+
+    /// Where the loyalty row's reveal stands, while `EndRace Rewards` is up.
+    pub(crate) fn loyalty_reveal(&self) -> Option<String> {
+        use oag_ui_screens::endrace::reveal::Stage;
+        let loyalty = self.rewards.as_ref()?.loyalty.as_ref()?;
+        (self.flow.which() == Which::Rewards).then(|| match loyalty.reveal.stage() {
+            Stage::Waiting => "waiting".to_string(),
+            Stage::Reason { id, .. } => id.to_string(),
+            Stage::Done => "done".to_string(),
+        })
     }
 
     /// The results' `Line1`, where the table has one headline.
@@ -858,6 +879,38 @@ pub(crate) fn loyalty_lap_terms(
     }
 }
 
+/// The bonus reasons `EndRace Rewards` shows in turn, one per unit earned, in
+/// `EndRaceRewards_Update`'s order (`0x088dd2b8`). The multiplier and suggested
+/// ship reasons are not listed: [`loyalty_award`] applies neither here.
+#[must_use]
+pub(crate) fn loyalty_reasons(inputs: LoyaltyInputs) -> Vec<&'static str> {
+    use oag_race::Mode;
+    let (lap, perfect_lap) = match inputs.mode {
+        Mode::SingleRace | Mode::Tournament | Mode::Head2Head => {
+            ("MSC_LOY_LAP15", "MSC_LOY_PLAP25")
+        }
+        Mode::TimeTrial | Mode::SpeedLap => ("MSC_LOY_LAP30", "MSC_LOY_PLAP50"),
+        Mode::Zone | Mode::Eliminator | Mode::Detonator | Mode::ZoneBattle => {
+            ("MSC_LOY_LAP10", "MSC_LOY_PLAP20")
+        }
+    };
+    let kill = if inputs.mode == Mode::Eliminator {
+        "MSC_LOY_ELIM30"
+    } else {
+        "MSC_LOY_ELIM15"
+    };
+    [
+        (lap, inputs.laps),
+        (perfect_lap, inputs.perfect_laps),
+        (kill, inputs.kills),
+        ("MSC_LOY_ZONE10", inputs.zones),
+        ("MSC_LOY_PZONE20", inputs.perfect_zones),
+    ]
+    .into_iter()
+    .flat_map(|(id, count)| std::iter::repeat_n(id, count as usize))
+    .collect()
+}
+
 /// What this race's own outcome feeds `loyalty_award` - one field per term
 /// `Race_ComputeLoyaltyAward` reads. `perfect_laps` and `perfect_zones` are
 /// filled for a Zone run only, from `RaceState::perfect_laps` and
@@ -976,6 +1029,37 @@ pub(crate) fn on_end_screens(finished: bool, networked: bool, endrace_built: boo
 #[cfg(test)]
 mod tests {
     #[test]
+    fn the_bonus_reasons_are_one_per_unit_at_the_modes_own_rate() {
+        let inputs = LoyaltyInputs {
+            mode: oag_race::Mode::Eliminator,
+            laps: 2,
+            perfect_laps: 1,
+            kills: 1,
+            zones: 0,
+            perfect_zones: 0,
+            difficulty: None,
+            suggested_ship: false,
+        };
+        assert_eq!(
+            loyalty_reasons(inputs),
+            [
+                "MSC_LOY_LAP10",
+                "MSC_LOY_LAP10",
+                "MSC_LOY_PLAP20",
+                "MSC_LOY_ELIM30"
+            ]
+        );
+        let trial = LoyaltyInputs {
+            mode: oag_race::Mode::TimeTrial,
+            laps: 1,
+            perfect_laps: 0,
+            kills: 0,
+            ..inputs
+        };
+        assert_eq!(loyalty_reasons(trial), ["MSC_LOY_LAP30"]);
+    }
+
+    #[test]
     fn a_network_races_end_screens_outlast_a_person_coming_back() {
         assert!(super::on_end_screens(false, true, true));
         assert!(!super::on_end_screens(false, true, false));
@@ -986,7 +1070,7 @@ mod tests {
         assert!(super::on_end_screens(true, false, false));
     }
 
-    use super::{LoyaltyInputs, loyalty_award, trophy_index};
+    use super::{LoyaltyInputs, loyalty_award, loyalty_reasons, trophy_index};
     use oag_tables::race_campaign::Medal;
     use oag_ui_screens::endrace::Headline;
     use oag_ui_screens::endrace::build::headline;

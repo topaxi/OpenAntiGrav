@@ -21,6 +21,7 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
     emitters: Some(super::emitter_ranges::EMITTER_RANGES),
     cues: &[
         ("NGP_DenyWeapon", Plays("NGP_DenyWeapon")),
+        ("WRONGWAY", Plays("WrongWay_NGP")),
         ("ABSORB", Plays("NGP_Absorb")),
         ("TURBO", Plays("NGP_Turbo")),
         ("~SHIELD", Plays("~SHIELD")),

@@ -854,14 +854,7 @@ impl Session {
                         "WAITING FOR THE HOST TO START THE RACE",
                     )),
                 ),
-                Err(e) => {
-                    let why = self.shell.as_ref().map_or_else(
-                        || format!("{e:#}"),
-                        |shell| crate::lan_list::failure_line(&e, &shell.strings),
-                    );
-                    self.back_to_browse(browser, &why);
-                    return;
-                }
+                Err(e) => return self.lan_join_failed(browser, &e),
             },
             Step::Redialing {
                 browser,
@@ -920,14 +913,20 @@ impl Session {
         }
     }
 
-    /// A dial of a LAN host failed: the list again, the raw error in the log.
-    pub(super) fn lan_dial_failed(&mut self, browser: Browser, error: &anyhow::Error) {
-        warn!("lan: the dial failed: {error:#}");
+    /// A join of a LAN host failed, at the dial or in its room: the list again, the raw
+    /// error in the log.
+    pub(super) fn lan_join_failed(&mut self, browser: Browser, error: &anyhow::Error) {
+        warn!("lan: the join failed: {error:#}");
         let why = self.shell.as_ref().map_or_else(
             || format!("{error:#}"),
             |shell| crate::lan_list::failure_line(error, &shell.strings),
         );
         self.back_to_browse(browser, &why);
+    }
+
+    fn lan_host_left_line(&self) -> String {
+        let (id, english) = crate::lan_list::HOST_LEFT;
+        self.lan_say(id, english)
     }
 
     fn back_to_browse(&mut self, browser: Browser, why: &str) {
@@ -937,10 +936,15 @@ impl Session {
             || why.to_string(),
             |shell| crate::lan_list::said_or_as_is(why, &shell.strings),
         );
-        let hint = format!(
-            "{} - {why}",
-            self.lan_say("OAG_LAN_FAILED", "COULD NOT JOIN")
-        );
+        // A host that left is the whole story: nothing was refused.
+        let hint = if self.lan_host_left_line() == why {
+            why
+        } else {
+            format!(
+                "{} - {why}",
+                self.lan_say("OAG_LAN_FAILED", "COULD NOT JOIN")
+            )
+        };
         self.browse_lan(browser, Some(hint));
     }
 

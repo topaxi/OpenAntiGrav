@@ -337,7 +337,7 @@ impl RaceSim {
     /// the ring once past the merge. `Ai_ChooseBranch`'s states 0-2.
     ///
     /// `original` is whether the original's driver flies the craft this tick
-    /// (an Autopilot): it reads no speed plan, so [`Self::recommit`]
+    /// (an Autopilot, or the original's own field): it reads no speed plan, so [`Self::recommit`]
     /// follows it onto any route, planned or not.
     pub(super) fn steer_branching(&mut self, slot: usize, original: bool) {
         if self.step_branching(slot) {
@@ -349,7 +349,8 @@ impl RaceSim {
     /// and whether the original's autopilot flies it
     /// ([`Self::opponent_autopilot_flies`]; never unless `free`, racing and
     /// not under the original's own field). The re-commit runs once, after
-    /// that is known, with the sibling rule of the driver that flies.
+    /// that is known, with the sibling rule of the driver that flies: the
+    /// original's for its autopilot and for its own field.
     ///
     /// The coin and the moves onto and off a route do not depend on which
     /// driver flies, so they run first; the run-up test reads the route they
@@ -359,7 +360,7 @@ impl RaceSim {
         let recommit = self.step_branching(slot);
         let original = free && self.opponent_autopilot_flies(slot);
         if recommit {
-            self.recommit(slot, original);
+            self.recommit(slot, original || self.original_ai_active());
         }
         original
     }
@@ -585,12 +586,14 @@ impl RaceSim {
         else {
             return;
         };
-        // **The mouth rule, ours.** A sibling point within a track width of the driver's
-        // own line point is no candidate. The original has no such test; without it, on
-        // 2048 `sol` the re-commit moves craft onto route 1 where they drive its road,
-        // and in the race that makes a craft put back before the gap after the descent
-        // fails it in a loop. The rule does not guard the gap; it keeps the field in a
-        // race where that craft escapes (`docs/gameplay/ai.md`, "The re-commit's guards").
+        // **The mouth rule, ours and for our driver.** A sibling point within a track
+        // width of the driver's own line point is no candidate. The original has no such
+        // test, and its driver goes without: on Outpost 7 the lower road runs 26 units
+        // under the ring, so the rule kept a craft that missed the bridge's ramp steering
+        // at the bridge from under it. Without it our driver, on 2048 `sol`, re-commits
+        // onto route 1 where it drives its road, and in the race that makes a craft put
+        // back before the gap after the descent fails it in a loop
+        // (`docs/gameplay/ai.md`, "The re-commit's guards").
         let mouth = record.half_width_left + record.half_width_right;
         let own_line = self
             .ai_sample_for(slot, index)
@@ -634,7 +637,7 @@ impl RaceSim {
                 return;
             }
             let at = i % order.len();
-            if (Vec3::from_array(control.pos) - own_line).length() <= mouth {
+            if !original && (Vec3::from_array(control.pos) - own_line).length() <= mouth {
                 return;
             }
             let score = fork_point_score(control, position);

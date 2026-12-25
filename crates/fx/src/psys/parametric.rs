@@ -293,6 +293,8 @@ pub fn parse(
             pool: None,
             roots,
             rides_owner_frame: true,
+            frame_scale: 1.0,
+            half_rate: false,
             skipped_templates: 0,
         },
         axis: file.axis,

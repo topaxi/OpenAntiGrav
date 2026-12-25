@@ -20,13 +20,11 @@ The AI follows a reference plan (the player's hull's, else the most agile verify
 every other hull on the grid re-learns it at race start (`oag_ai::SpeedPlan::adapt`), ring and
 routes, threaded natively; a hull whose copy does not verify follows the reference at
 `SpeedPlan::share_for`. Design, measurements, race-start cost and the shield table:
-[`ai.md`, "A plan per hull"](../../docs/gameplay/ai.md#a-plan-per-hull-2026-10-13). 13
-`ai_clean_lap_gate` rows, Black cells and the stall launch tick were regenerated for the slot-1
-craft now being Triakis, one reason per row in each file.
+[`ai.md`, "A plan per hull"](../../docs/gameplay/ai.md#a-plan-per-hull-2026-10-13).
 
 ## Open
 
-- **Pretrained plans per track, shipped** (maintainer, 2026-10-13). A plan searched from
+- **Pretrained plans per track, shipped** (decided 2026-10-13). A plan searched from
   scratch per hull is the better plan where it verifies (`02_Track` RAPIER 0 contact ticks
   against 290 adapted; 12 gate rows red against 13) but costs 12-24x a race start's CPU, so
   train ahead and ship, for every circuit including the original discs'; only custom tracks
@@ -40,7 +38,7 @@ craft now being Triakis, one reason per row in each file.
   slack). The verifying driver is neutral; the race's Ace spends a little character and the
   hull has no turn left to recover. A plan cannot fix it; the `tight` mark (wall within a unit)
   does not see it. Marking full-lock samples tight was tried: 123 ticks, not 0.
-- **Give our driver the player's Pilot Assist instead of a lane snap** (maintainer idea,
+- **Give our driver the player's Pilot Assist instead of a lane snap** (idea of
   2026-10-13, not for now). `oag_physics::pilot_assist` (HD's and 2048's own law, the yaw
   away from an approaching wall and the sideways push off a touched one, paid for in
   throttle) could fly under this project's driver as a safety net, where the original
@@ -48,15 +46,15 @@ craft now being Triakis, one reason per row in each file.
   (the 2026-09-29 decision that opponents obey the player's physics), so it may cover the
   full-lock drift below and the hulls a plan cannot save. Chosen, not measured, if done:
   which level (Normal per ship, Extreme global) and whether every opponent gets it.
-- **Pilot Assist, the original's lane snap, or both, on our driver** (maintainer,
+- **Pilot Assist, the original's lane snap, or both, on our driver** (idea of
   2026-10-13). They act at different moments: `Ai_SnapToLane` only in free flight (above
   50 u/s, within 14 units of the surface, touching nothing; dropped on contact), Pilot Assist
   near and on a wall. The snap holds the line, the assist recovers when it is lost anyway.
   Expected effects, unmeasured: the assist covers the full-lock drift at a throttle cost;
   the snap might let one reference plan serve every hull and remove most of the per-hull
   plan cost at race start. Costs: the snap bypasses physics, which reverses the 2026-09-29
-  maintainer decision that opponents obey the player's physics, so it needs the
-  maintainer's ACK; both aids hide controller weaknesses from the gates (keep an aids-off
+  decision that opponents obey the player's physics, so it needs
+  an explicit yes; both aids hide controller weaknesses from the gates (keep an aids-off
   configuration so the driver itself stays measured); a single snap target flattens
   overtaking unless each opponent snaps to its own lane offset, as the original's
   preferred lane does.
@@ -80,5 +78,5 @@ craft now being Triakis, one reason per row in each file.
 4. The aids experiment: our driver in four configurations (none, Pilot Assist, lane snap,
    both), each over the clean-lap gate, the de Konstruct board (23 seeds), the `02_Track`
    FLASH drift case, and race-start time with one shared plan against per-hull plans. The
-   numbers decide which aid ships; the snap needs the maintainer's ACK either way. Half a
+   numbers decide which aid ships; the snap needs an explicit yes either way. Half a
    day to a day.

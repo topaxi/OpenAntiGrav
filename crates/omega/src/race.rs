@@ -95,6 +95,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: None,
     eliminator_skin: None,
+    player_skins: None,
     // Omega's own start events, Pulse's spacing lent; the `Go` cue event also times the song's
     // start (`now_playing_ground_truth`).
     countdown_voice: Some(COUNTDOWN_VOICE),
@@ -301,6 +302,12 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
     damage_off_recovery: Some(oag_title::craft_laws::DamageOffRecovery {
         per_second: 10.0,
         floor: 20.0,
+    }),
+    // `GameMode_RaceManager` picks the fourth table (v1.07 `0x015d2b01`) and the Eliminators the
+    // fifth (`0x015dd81c`): `docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, confidence 92.
+    weapon_tables: Some(oag_title::race::WeaponTables {
+        race: r"Data\XML\WeaponStats_Race_2048.xml",
+        elimination: Some(r"Data\XML\WeaponStats_Elimination_2048.xml"),
     }),
 }];
 
@@ -545,6 +552,7 @@ pub const WWISE_CUES: oag_title::WwiseCues = oag_title::WwiseCues {
             },
         ),
         ("MESSAGE", posts("MESSAGE", WEAPONS)),
+        ("WRONGWAY", posts("WrongWay_NGP", WEAPONS)),
         ("TURBO", posts("NGP_Turbo", WEAPONS)),
         ("ABSORB", posts("NGP_Absorb", WEAPONS)),
         ("shieldactive", posts("shieldactive", SPEECH)),
