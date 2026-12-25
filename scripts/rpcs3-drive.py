@@ -1940,6 +1940,13 @@ def cmd_capture(args):
                         print("  %s: no race phase (%s)" % (stem, error), flush=True)
                     # The flame's boot clock in the same pause (`original.flame_clock_s` of the pair, `--flame-clock` of ours).
                     ship_pose["flame_clock_s"] = None if grab_clock is None else grab_clock.get("flame_clock_s")
+                    try:
+                        # The held pickup's state word (`rpcs3-capture.md`, "Giving the player a weapon"), -1 when empty: a
+                        # craft past the line holds a Time Trial's free Turbo, which the HUD draws.
+                        slot = struct.unpack(">I", gdb.read(player_ship + 0x5EDC, 4))[0]
+                        ship_pose["pickup_state"] = struct.unpack(">i", gdb.read(slot + 0x204, 4))[0]
+                    except Exception as error:  # noqa: BLE001 - a placed pair refuses a grab without it
+                        print("  %s: no held pickup (%s)" % (stem, error), flush=True)
                     if args.field:
                         # every craft of the field and the HUD's record, in the same pause (`rpcs3_hd_field`)
                         import rpcs3_hd_field

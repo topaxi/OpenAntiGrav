@@ -564,7 +564,7 @@ def capture_command(args, out):
         cap += ["--field", "--in-race", "--settle", "0", "--first-at-pause"]
         if not args.keep_autopilot:
             cap += ["--autopilot-timer", AUTOPILOT_AUTHORED_S]
-    elif args.place:
+    elif getattr(args, "place", None):
         cap += ["--in-race", "--settle", "0", "--place=" + args.place, "--place-settle", args.place_settle]
     elif args.zone:
         # Zone flies itself and its countdown is about 3 s: the default 12 s settle would capture the race, so the first shot
@@ -865,6 +865,18 @@ def main():
                     "the path and the heading chosen, not measured; the HUD's place, lap, "
                     "clock, speed and shield are imposed from the original's RAM (%d/8, lap %d, %.1f s), the best-lap "
                     "line, the pickup row and the sight are ours" % (hud["place"], hud["lap"], player_row["clock"]))
+    if args.place:
+        state = ship.get("pickup_state")
+        pair.rec["original"]["pickup_state"] = state
+        if not pair.check("the original's held pickup was read", state is not None, "no `pickup_state` in the capture record"):
+            pair.finish()
+        if state in PICKUP_STATES:
+            # `--hud-pickup` takes `--hud-state`: place 1, lap 1, the clock, at rest, full shield, as the original's HUD reads.
+            shown = pair.rec["ours"]["race_clock_s"]
+            field_flags = ["--hud-state", "1,1,%.4f,%.4f,0,100" % (shown, shown), "--hud-pickup", PICKUP_STATES[state]]
+            pair.caveat("the original holds pickup state %d (%s: a craft past the line has a Time Trial's free Turbo); ours is posed "
+                        "and never crossed it, so its HUD is told what to draw (`--hud-state`, `--hud-pickup`): the pickup row is not "
+                        "a comparison" % (state, PICKUP_STATES[state]))
     detonator_flags = []
     if args.detonator:
         detonator_flags = detonator_inputs(pair, out, ship, clock)
