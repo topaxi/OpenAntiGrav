@@ -76,7 +76,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     if !is_zip && kind.as_deref() != Some("oagmod") {
         return None;
     }
-    if let Some(found) = mods_in(file) {
+    if let Some(found) = super::packs::picked(file) {
         return Some(Ok(found));
     }
     if kind.as_deref() == Some("oagmod") {

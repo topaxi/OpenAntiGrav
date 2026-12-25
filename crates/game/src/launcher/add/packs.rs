@@ -5,31 +5,67 @@ use std::path::{Path, PathBuf};
 
 use super::recognise;
 
-/// Gives each `textures.zip` of `placed` a folder of its own beside it, named after the folder
-/// the player's file lay in: a pack of that name is called by its folder, and only one
-/// `textures.zip` per folder is listed. `originals` are the files the player picked, in the order
-/// of `placed`, or empty for documents that have no folder. A pack that cannot be moved stays
-/// where it was placed.
+/// Whether `file` is a pack's zip that carries no name of its own.
+fn is_bare(file: &Path) -> bool {
+    file.file_name().is_some_and(|name| {
+        name.to_string_lossy()
+            .eq_ignore_ascii_case(oag_mod::texture_pack::ZIP)
+    })
+}
+
+/// What a bare `textures.zip` is called: the games its `textures.ini` names serials of, as
+/// "Pulse and Pure textures", else "TEXTURES". Never the folder it was picked from, which is
+/// where a browser left it.
+fn bare_name(file: &Path) -> String {
+    let serials = oag_mod::Mod::open(file)
+        .ok()
+        .and_then(|module| module.manifest.texture_pack)
+        .map(|pack| pack.serials)
+        .unwrap_or_default();
+    let named: Vec<&str> = oag_source::title::ALL
+        .into_iter()
+        .filter(|title| {
+            serials.iter().any(|serial| {
+                oag_source::title::by_serial(serial).is_some_and(|found| found.name == title.name)
+            })
+        })
+        .map(|title| title.name.trim_start_matches("Wipeout "))
+        .collect();
+    if named.is_empty() {
+        "TEXTURES".to_string()
+    } else {
+        format!("{} textures", named.join(" and "))
+    }
+}
+
+/// [`recognise::mods_in`] for a file the player picked, a bare `textures.zip` under the name
+/// [`settle_packs`] will give it.
+pub(super) fn picked(file: &Path) -> Option<recognise::Extra> {
+    let mut found = recognise::mods_in(file)?;
+    if is_bare(file)
+        && let recognise::Extra::Mod { name, .. } = &mut found
+    {
+        *name = bare_name(file);
+    }
+    Some(found)
+}
+
+/// Gives each `textures.zip` of `placed` a folder of its own beside it, named for what is in it:
+/// a pack of that name is called by its folder, and only one `textures.zip` per folder is listed.
+/// `originals` are the files the player picked, in the order of `placed`, or empty for documents
+/// that have no folder. A pack that cannot be moved stays where it was placed.
 pub fn settle_packs(originals: &[PathBuf], placed: Vec<PathBuf>) -> Vec<PathBuf> {
     placed
         .into_iter()
         .enumerate()
         .map(|(at, file)| {
-            let original = originals.get(at);
-            let bare = |path: &Path| {
-                path.file_name().is_some_and(|name| {
-                    name.to_string_lossy()
-                        .eq_ignore_ascii_case(oag_mod::texture_pack::ZIP)
-                })
-            };
-            if !original.map_or_else(|| bare(&file), |o| bare(o)) {
+            if !originals
+                .get(at)
+                .map_or_else(|| is_bare(&file), |o| is_bare(o))
+            {
                 return file;
             }
-            let name = original
-                .and_then(|o| o.parent()?.file_name())
-                .map(|n| n.to_string_lossy().trim_start_matches('.').to_string())
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| "textures".to_string());
+            let name = bare_name(&file);
             match own_folder(&file, &name) {
                 Ok(moved) => moved,
                 Err(why) => {

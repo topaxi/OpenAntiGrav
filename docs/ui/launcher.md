@@ -124,9 +124,10 @@ with nothing extracted, and the question and the report name every pack in it. A
 pack this build reads is refused like any other file.
 
 A pack called `textures.zip` is named by the folder it lies in, and only one per folder is listed,
-so after it is placed it is given a folder of its own under the mods folder, named after the folder
-the player's file lay in (`launcher/add/packs.rs`). A picked document (a phone) has no folder, so
-its pack is called `textures`, then `textures (2)`.
+so ADD GAME gives it a folder of its own under the mods folder, named for the games its
+`textures.ini` names serials of ("Pulse and Pure textures"), else `TEXTURES`, then `TEXTURES (2)`
+(`launcher/add/packs.rs`). The folder the player's file lay in is never used: it is where a browser
+left it.
 
 Run on 2026-12-25, headless, through ADD GAME: the two reTokyo repositories zipped as a code host
 serves them (one top folder), NR74W's whole download (4.2 GB, moved, about a second to add),
@@ -295,7 +296,7 @@ while the art is being read.
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
 | the first screen, the question, the copy's screens, back and pointer; the chooser's button by pointer, keys and pad | `crates/game/src/launcher/add/tests.rs` |
 | each kind recognised and each refusal, with made-up files; a download of several packs | `crates/game/src/launcher/add/recognise/tests.rs` |
-| two `textures.zip` are two packs under the names asked about | `crates/game/src/app/launcher_stage/adding/tests.rs` |
+| a bare `textures.zip` is named for its games, and two are two packs | `crates/game/src/app/launcher_stage/adding/tests.rs` |
 | a DLC pack and a mod added end to end and listed by the engine's own scan; a cancel leaves nothing | `crates/game/src/app/launcher_stage/adding.rs` (tests) |
 | a real Pulse DLC zip, a real mod and a real second game added from the populated chooser | `crates/game/tests/launcher_add_ground_truth.rs` |
 | a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |

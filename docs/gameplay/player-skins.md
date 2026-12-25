@@ -75,9 +75,9 @@ oag-game <pulse disc> --skin-template Feisar --skin-template-out Feisar/Mine.png
 ```
 
 writes the team's normal paint in the layout above. It is made from your own
-disc, for your own use. `--skin-template` takes the archive's team id
-(`AG_Systems`, `EGX`, `Goteki`, `Mantis` for Mirage), not the spelled name the
-folder also accepts.
+disc, for your own use. `--skin-template` takes a team by any name its folder
+under `skins/` would be taken by (`AG Systems`, `Goteki 45`, `EG-X`, `Mirage`,
+or the id), in any case.
 
 ## The PS2 atlas
 
