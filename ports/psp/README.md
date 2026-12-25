@@ -113,9 +113,17 @@ A failed allocation appends `oom.txt` with the size wanted and the memory left. 
 the ISO lets the first race's pictures go before it loads, since a console has no room for
 both, so after it SELECT races the ISO again and not the first race.
 
-Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
-autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the
-same folder, and without one it is Performance:
+With a Wipeout Pulse ISO in `ms0:/ISO` and no `quick.txt`, the program opens on the disc's
+own menu, drawn from the desktop's menu list (`race/src/front.rs`). The race page picks the
+mode, class, weapons, difficulty, kills, team, track and POWER MODE; START loads that race
+from the ISO, and QUIT RACE in the pause list brings the menu back (`race/src/play.rs`).
+
+Where the folder also holds the converted race, a menu left alone for 15 s runs the recorded
+races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for
+15 s more the autopilot starts with the choice as it stands.
+
+`settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
+sections and the POWER MODE as `power`; without one it is Performance:
 
 | `power` | Processor | Pictures |
 | --- | --- | --- |

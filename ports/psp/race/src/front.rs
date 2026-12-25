@@ -180,8 +180,14 @@ impl Front {
                     setting,
                     value: Value::Text(value),
                 } => match setting.as_str() {
-                    "race.mode" => self.pick.mode = value,
-                    "race.class" => self.pick.class = value,
+                    "race.mode" => {
+                        self.pick.mode = value;
+                        supply_drivers(&mut self.menu, &self.offer, &self.pick);
+                    }
+                    "race.class" => {
+                        self.pick.class = value;
+                        supply_drivers(&mut self.menu, &self.offer, &self.pick);
+                    }
                     "race.kill_target" => self.pick.kills = value,
                     "ai.driver" => self.pick.driver = value,
                     "ai.difficulty" => self.pick.difficulty = value,
@@ -444,6 +450,14 @@ fn picked(offer: &Offer, settings: &Settings) -> Pick {
     }
 }
 
+/// The AI DRIVER row's values, which follow the mode and the class.
+fn supply_drivers(menu: &mut Menu, offer: &Offer, pick: &Pick) {
+    menu.supply(
+        ValueSource::AiDrivers,
+        &oag_raceplay::ai_driver::driver_choices(offer.title(), pick.mode(), &pick.class),
+    );
+}
+
 /// The rows' values and picks.
 fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &oag_ui::language::StringTable) {
     let rows = |items: &[Item]| -> Vec<Row> {
@@ -461,10 +475,7 @@ fn supply(menu: &mut Menu, offer: &Offer, pick: &Pick, strings: &oag_ui::languag
     menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
     menu.supply(ValueSource::Teams, &rows(&offer.teams));
     menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-    menu.supply(
-        ValueSource::AiDrivers,
-        &oag_raceplay::ai_driver::driver_choices(offer.title(), pick.mode(), &pick.class),
-    );
+    supply_drivers(menu, offer, pick);
     for (setting, value) in [
         ("race.mode", &pick.mode),
         ("race.kill_target", &pick.kills),

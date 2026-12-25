@@ -24,7 +24,12 @@ pub(crate) fn menu(report: &mut Report) {
         return;
     };
     let mut note = None;
-    let mut idle = WAIT_FRAMES;
+    // Only a folder with the converted race has something to run when the menu is left.
+    let mut idle = if std::fs::metadata("field.bin").is_ok() {
+        WAIT_FRAMES
+    } else {
+        u32::MAX
+    };
     loop {
         let picked = {
             let mut lines = Vec::new();
