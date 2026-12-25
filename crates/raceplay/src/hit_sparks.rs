@@ -188,20 +188,57 @@ const WEAPON_HIT_SHAKE: HitShake = HitShake {
     seconds: 0.6,
 };
 
-/// The camera shake a hit by `weapon` arms, or `None` for no shake.
-///
-/// A table that authors shakes answers for the weapons it names; one it leaves out, and every
-/// weapon under a table that authors none, gets the program's literal, and so does a hit whose
-/// weapon is not known. Under a table that authors them a LeachBeam shakes nothing: the program
-/// steps over its kind (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake").
-fn weapon_hit_shake(table: Option<&WeaponStats>, weapon: Option<Weapon>) -> Option<HitShake> {
-    let Some(table) = table.filter(|table| !table.hit_shakes.is_empty()) else {
-        return Some(WEAPON_HIT_SHAKE);
-    };
-    match weapon {
-        Some(Weapon::LeachBeam) => None,
-        Some(weapon) => table.hit_shake(weapon).or(Some(WEAPON_HIT_SHAKE)),
-        None => Some(WEAPON_HIT_SHAKE),
+/// The title's and the field's say on a weapon hit's camera shake.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitShakeRules {
+    /// [`oag_title::weapons::Weapons::leach_hit_shakes`].
+    pub leach_shakes: bool,
+    /// Each slot's craft's `camera_shake_multiplier`, `1` where it authors none.
+    pub craft_scale: [f32; oag_gameplay::MAX_SHIPS],
+}
+
+impl Default for HitShakeRules {
+    fn default() -> Self {
+        Self {
+            leach_shakes: true,
+            craft_scale: [1.0; oag_gameplay::MAX_SHIPS],
+        }
+    }
+}
+
+impl HitShakeRules {
+    /// `title`'s rule, with the player's file's factor on every slot `others` gives none
+    /// (a slot that flies the player's tuning).
+    pub(super) fn of(
+        title: &oag_title::Title,
+        player: &oag_tables::handling::Stats,
+        others: &[Option<f32>],
+    ) -> Self {
+        let player = player.camera_shake_multiplier.unwrap_or(1.0);
+        Self {
+            leach_shakes: title.weapons.leach_hit_shakes.value,
+            craft_scale: std::array::from_fn(|slot| {
+                others.get(slot).copied().flatten().unwrap_or(player)
+            }),
+        }
+    }
+}
+
+impl HitShakeRules {
+    /// The size and length a hit by `weapon` arms off `table`, before the craft's
+    /// [`Self::craft_scale`], or `None` for no shake.
+    ///
+    /// A table that authors shakes answers for the weapons it names; one it leaves out, and every
+    /// weapon under a table that authors none, gets the program's literal, and so does a hit whose
+    /// weapon is not known. A LeachBeam shakes nothing where the title's program steps over its
+    /// kind.
+    #[must_use]
+    pub fn shake(&self, table: Option<&WeaponStats>, weapon: Option<Weapon>) -> Option<HitShake> {
+        if weapon == Some(Weapon::LeachBeam) && !self.leach_shakes {
+            return None;
+        }
+        let authored = weapon.and_then(|weapon| table.and_then(|table| table.hit_shake(weapon)));
+        Some(authored.unwrap_or(WEAPON_HIT_SHAKE))
     }
 }
 
@@ -408,7 +445,7 @@ impl RaceView {
     /// 0.6, camera, 1)` (`Ship_Damage` `0x088439ac`, the end of its
     /// `source == 2` block), beside the spark and gated on `+0x368 == 0` like
     /// it. The mode is `1`, [`Side::Elsewhere`]; a table that authors its own
-    /// size and length replaces the two literals ([`weapon_hit_shake`]). Read,
+    /// size and length replaces the two literals ([`HitShakeRules::shake`]). Read,
     /// confidence 85. **The game-mode gate** (not mode 2 or 12) is
     /// not applied: neither mode is one this port races in.
     pub(super) fn arm_weapon_hit_shake(
@@ -419,7 +456,7 @@ impl RaceView {
     ) {
         use oag_render::camera::shake::Side;
         if let Some(HitShake { amount, seconds }) =
-            weapon_hit_shake(core.sim.weapon_stats(), weapon)
+            core.sim.hit_shake.shake(core.sim.weapon_stats(), weapon)
             && let Some(fx) = self.seat_contact_mut(core, slot)
         {
             fx.shake

@@ -372,6 +372,7 @@ fn shake_of(
     .expect("the fixture table must parse");
     crate::assets::keep_the_titles_hit_shakes(title, &mut table);
     setup.weapons = Some(table);
+    setup.hit_shake.leach_shakes = title.weapons.leach_hit_shakes.value;
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
     let mut hits = landed_on_player();
     hits[0].weapon = Some(weapon);
@@ -402,28 +403,43 @@ fn a_hit_shakes_the_view_as_its_weapons_table_authors() {
     assert_eq!(of(Weapon::LeachBeam), None);
 }
 
-/// A table that authors none leaves every weapon the program's `0.6` for `0.6` s.
+/// A table that authors none leaves every weapon the program's `0.6` for `0.6` s, a LeachBeam
+/// included where the title's program arms one for it.
 #[test]
 fn a_hit_under_a_table_with_no_shakes_keeps_the_programs_literal() {
-    for weapon in [Weapon::Rocket, Weapon::Cannon, Weapon::LeachBeam] {
-        let shake = shake_of(oag_omega::TITLE, weapon, "", "");
-        assert_eq!(shake, Some((0.6, 0.6)), "{weapon:?}");
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        for weapon in [Weapon::Rocket, Weapon::Cannon, Weapon::LeachBeam] {
+            let shake = shake_of(title, weapon, "", "");
+            assert_eq!(shake, Some((0.6, 0.6)), "{} {weapon:?}", title.name);
+        }
+    }
+    for title in [oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
+        assert_eq!(
+            shake_of(title, Weapon::Rocket, "", ""),
+            Some((0.6, 0.6)),
+            "{}",
+            title.name
+        );
+        assert_eq!(
+            shake_of(title, Weapon::LeachBeam, "", ""),
+            None,
+            "{}",
+            title.name
+        );
     }
 }
 
-/// A title whose program is not known to read the pair keeps the literal, though its table
-/// authors one: 2048's do.
+/// 2048 and Omega read the pair a table authors; the others keep the literal.
 #[test]
-fn only_omega_shakes_a_hit_by_its_table() {
+fn only_2048_and_omega_shake_a_hit_by_its_table() {
     let authored = r#"screen_shake_amount="0.3" screen_shake_time="0.7""#;
-    for title in [
-        oag_2048::TITLE,
-        oag_hd::TITLE,
-        oag_pulse::TITLE,
-        oag_pure::TITLE,
-    ] {
+    for title in [oag_hd::TITLE, oag_pulse::TITLE, oag_pure::TITLE] {
         let shake = shake_of(title, Weapon::Rocket, authored, authored);
         assert_eq!(shake, Some((0.6, 0.6)), "{}", title.name);
+    }
+    for title in [oag_2048::TITLE, oag_omega::TITLE] {
+        let shake = shake_of(title, Weapon::Rocket, authored, authored);
+        assert_eq!(shake, Some((0.3, 0.7)), "{}", title.name);
     }
 }
 

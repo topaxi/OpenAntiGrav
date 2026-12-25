@@ -147,6 +147,8 @@ pub struct Shake {
     magnitude: f32,
     side: Side,
     phase: f32,
+    /// The craft's factor on every arm's size, [`Self::set_craft_scale`].
+    craft_scale: f32,
 }
 
 impl Default for Shake {
@@ -165,7 +167,15 @@ impl Shake {
             magnitude: 0.0,
             side: Side::Elsewhere,
             phase: 0.5,
+            craft_scale: 1.0,
         }
+    }
+
+    /// The craft's factor on every arm's size: 2048's `camera_shake_multiplier`, which its
+    /// `Camera_ArmShake` (`0x81211592`) applies to every caller
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/camera-shake.md`).
+    pub const fn set_craft_scale(&mut self, scale: f32) {
+        self.craft_scale = scale;
     }
 
     /// Arms the shake from a collision's clamped severity (`0..1`, the same
@@ -184,7 +194,7 @@ impl Shake {
     /// (`FUN_0883e064`, `FUN_088407b0`). `rng` draws the phase as for
     /// [`Self::arm`].
     pub fn arm_with(&mut self, magnitude: f32, duration: f32, side: Side, rng: &mut Rng) {
-        self.magnitude = magnitude;
+        self.magnitude = magnitude * self.craft_scale;
         self.duration = duration;
         self.timer = duration;
         self.side = side;

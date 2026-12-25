@@ -299,6 +299,7 @@ pub(super) fn opponent_handling(
 ) -> (
     Vec<Option<oag_physics::Handling>>,
     Vec<Option<oag_weapons::armament::CraftArmament>>,
+    Vec<Option<f32>>,
 ) {
     let Shared {
         class,
@@ -308,8 +309,9 @@ pub(super) fn opponent_handling(
     } = *shared;
     let mut out = vec![None; slot_teams.len()];
     let mut counts = vec![None; slot_teams.len()];
+    let mut shakes = vec![None; slot_teams.len()];
     let Some(player) = slot_teams.first() else {
-        return (out, counts);
+        return (out, counts, shakes);
     };
     for (slot, team) in slot_teams.iter().enumerate().skip(1) {
         if team == player {
@@ -328,10 +330,12 @@ pub(super) fn opponent_handling(
                 Ok((
                     handling,
                     oag_weapons::armament::CraftArmament::from_stats(&stats),
+                    stats.camera_shake_multiplier.unwrap_or(1.0),
                 ))
             });
         match loaded {
-            Ok((handling, armament)) => {
+            Ok((handling, armament, shake)) => {
+                shakes[slot] = Some(shake);
                 out[slot] = Some(handling);
                 counts[slot] = Some(armament);
             }
@@ -340,7 +344,7 @@ pub(super) fn opponent_handling(
             )),
         }
     }
-    (out, counts)
+    (out, counts, shakes)
 }
 
 #[cfg(test)]

@@ -376,6 +376,8 @@ pub const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(oag_title::weapons::OpponentFire::HD),
         // Its tables author no pair.
         hit_shakes_from_table: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
+        // `Ship_ApplyDamage` `0x000e7b44` steps over kind 7.
+        leach_hit_shakes: oag_title::pre_race::Sourced::measured(false),
     },
     weapon_models: race::WEAPON_MODELS,
     effects: effects::EFFECTS,

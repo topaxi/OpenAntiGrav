@@ -538,7 +538,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let weapons = assets::load_weapons(
         craft_of(&mut craft, &mut archives),
         craft_title,
-        (options.mode, &track),
+        (options.mode, &track, options.add_on_campaign.as_deref()),
         &options.layering(),
         &mut report,
     );
@@ -605,7 +605,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     stages::checkpoint()?;
     // Each AI slot's own tuning where the title's variant family says it flies a
     // different team's file than the player's - see `family`.
-    let (opponent_handling, opponent_armament) = family::opponent_handling(
+    let (opponent_handling, opponent_armament, shake_scales) = family::opponent_handling(
         craft_of(&mut craft, &mut archives),
         craft_title.race,
         &slot_teams,
@@ -840,6 +840,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         free_lap_turbo: title.free_lap_turbo(&track, options.add_on_campaign.as_deref()),
         grid_frame_from_sample: extents || whole_sixth,
         slot_teams: slot_teams.clone(),
+        hit_shake: crate::hit_sparks::HitShakeRules::of(craft_title, &stats, &shake_scales),
         row_teams: slot_teams
             .iter()
             .map(|id| craft_title.team_key(id))

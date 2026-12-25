@@ -382,6 +382,10 @@ impl Race {
             let chase = Chase::snapped(target, &params);
             let view = chase.view(target, &params);
             self.view.viewpoints.contact[slot] = Some(Box::new(ContactFx::new()));
+            if let Some(fx) = self.view.viewpoints.contact[slot].as_mut() {
+                fx.shake
+                    .set_craft_scale(self.core.sim.hit_shake.craft_scale[slot]);
+            }
             self.view.viewpoints.zoom[slot] = self
                 .view
                 .zoom
@@ -563,6 +567,9 @@ impl RaceView {
         slot: usize,
     ) -> Option<&mut ContactFx> {
         if slot == core.player_slot() {
+            self.contact
+                .shake
+                .set_craft_scale(core.sim.hit_shake.craft_scale[slot]);
             return Some(&mut self.contact);
         }
         if !core.sim.world.person_flown(slot) {

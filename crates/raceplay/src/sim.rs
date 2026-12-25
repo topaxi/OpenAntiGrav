@@ -208,6 +208,8 @@ pub struct RaceSim {
     /// Zone mode's three numbers, off the disc. `None` outside Zone mode, and on
     /// a source whose `handlingstats.xml` carries no `<Global><Zone/>`.
     pub(super) zone: Option<oag_tables::handling::Zone>,
+    /// [`SimSetup::hit_shake`]; view only, outside [`Self::state_hash`].
+    pub(super) hit_shake: crate::hit_sparks::HitShakeRules,
     pub(super) dt: f32,
     /// Ticks left before a `Reset` contact can respawn each craft again.
     ///

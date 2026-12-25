@@ -176,10 +176,13 @@ pub struct Weapons {
     /// authors (`true`, `screen_shake_amount` and `screen_shake_time`), or by the program's own
     /// `0.6` for `0.6` s whatever the table says (`false`).
     ///
-    /// Omega's 2048 modes read the table (`0x0131fac3`,
-    /// `docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake"). 2048's own
-    /// tables author the same pairs and its reader of them is not known, so it keeps `false`.
+    /// The 2048 modes read the table (Omega `0x0131fac3`, 2048 `0x811c4414`); an HD or Fury
+    /// event reads HD's tables, which author no pair, so it takes the literal
+    /// (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake").
     pub hit_shakes_from_table: crate::pre_race::Sourced<bool>,
+    /// Whether a LeachBeam's hit shakes the struck player's view at all. HD, 2048 and Omega step
+    /// over its kind before arming one.
+    pub leach_hit_shakes: crate::pre_race::Sourced<bool>,
 }
 
 /// What differs between titles in the opponents' fire-or-absorb decision.
