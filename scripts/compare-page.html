@@ -57,6 +57,10 @@ main { flex:1; min-width:0; padding:12px 16px 40px; }
 .credits span b { color:var(--fg); font-weight:600; }
 .credits[hidden] { display:none; }
 nav a.home { font-weight:600; }
+.back { display:inline-block; padding:4px 0; margin:0 0 8px; color:var(--acc); text-decoration:none; font-weight:600; }
+.back:hover { text-decoration:underline; }
+.rmse-a { color:#5fd08a; } .rmse-b { color:#e6cf55; } .rmse-c { color:#f0984a; } .rmse-d { color:#ff7568; }
+.scale { color:var(--dim); font-size:13px; margin:0 0 4px; } .scale b { font-weight:600; margin-left:10px; }
 .home-game h2 { font-size:18px; margin:18px 0 8px; }
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
 .tile { display:block; background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; color:var(--fg); text-decoration:none; }
@@ -103,6 +107,7 @@ nav a.home { font-weight:600; }
   </div>
   <div id="home" hidden></div>
   <div id="viewer">
+  <a class="back" href="#">&#8592; All circuits</a>
   <div class="circuit" id="circuit"></div>
   <div class="bar">
     <div class="seg" id="pairs"></div>
@@ -142,6 +147,9 @@ const gameSlug = g => g.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$
 const circuitHash = e => "c/" + gameSlug(e.game) + "/" + e.group.circuit;
 // A toured place is scored without the HUD's corners, so a ranking names the renderer's differences.
 const rmseOf = e => { const env = e.caption.environment || {}; return parseFloat(env.scene_rmse || env.rmse); };
+// Chosen limits, not a measured standard: they split the published circuits into usable groups.
+const RMSE_BANDS = [[0.05, "rmse-a"], [0.1, "rmse-b"], [0.15, "rmse-c"], [Infinity, "rmse-d"]];
+const rmseClass = v => RMSE_BANDS.find(([limit]) => v < limit)[1];
 const pairTitle = e => e.group.circuit ? e.group.name + ": " + (e.group.at ? e.group.place : e.title) : e.title;
 const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -214,6 +222,10 @@ function buildNav(game) {
 // The front page: every title's circuits as tiles with the worst place's difference, then its sections.
 function buildHome() {
   const home = $("home"); if (home.childElementCount) return;
+  const scale = el("p", {className: "scale"}, "RMSE is the difference between the two pictures, 0 is identical:");
+  RMSE_BANDS.forEach(([limit, name], i) => scale.append(el("b", {className: name,
+    textContent: limit === Infinity ? RMSE_BANDS[i - 1][0] + " and up" : "under " + limit})));
+  home.append(scale);
   for (const g of GAMES) {
     const block = el("section", {className: "home-game"}, el("h2", {textContent: g}));
     const {circuits, sections} = groups(g);
@@ -221,7 +233,7 @@ function buildHome() {
     for (const list of circuits.values()) {
       const worst = worstOf(list), shown = worst || list[0], grp = list[0].group;
       const count = list.length + (list.length === 1 ? " place" : " places");
-      const score = worst ? "worst RMSE " + rmseOf(worst).toFixed(3) + " (" + worst.group.place + ")" : "no score";
+      const score = worst ? el("span", {className: rmseClass(rmseOf(worst)), textContent: "worst RMSE " + rmseOf(worst).toFixed(3) + " (" + worst.group.place + ")"}) : "no score";
       const a = el("a", {className: "tile", href: "#" + circuitHash(list[0])},
         el("img", {src: shown.thumb, alt: "", loading: "lazy"}),
         el("div", {}, el("b", {textContent: grp.name}), count + (grp.ship ? ", " + grp.ship : ""), el("br", {}), score));
@@ -244,10 +256,19 @@ function buildCircuit(e) {
   if (!e.group.circuit) return;
   const list = groups(e.game).circuits.get(e.group.circuit);
   const head = el("h2", {textContent: e.group.name});
-  const others = GAMES.filter(g => g !== e.game).map(g => groups(g).circuits.get(e.group.circuit)).filter(Boolean);
+  const others = GAMES.map(g => [...groups(g).circuits.values()].map(l => l[0])
+    .filter(o => o.group.family === e.group.family && circuitHash(o) !== circuitHash(e))).filter(l => l.length);
   if (others.length) {
     const span = el("span", {textContent: "also in "});
-    others.forEach((o, i) => span.append(i ? ", " : "", el("a", {href: "#" + circuitHash(o[0]), textContent: o[0].game})));
+    others.forEach((list, i) => {
+      span.append(i ? "; " : "");
+      list.forEach((o, j) => {
+        const game = o.game + (o.platform ? ", " + o.platform : ""), variant = o.group.variant;
+        const text = variant ? (j ? variant : game + ": " + variant) : game;
+        span.append(j ? ", " : "", el("a", {href: "#" + circuitHash(o), textContent: text}));
+        if (o.group.reversed !== e.group.reversed) span.append(" (other direction)");
+      });
+    });
     head.append(span);
   }
   box.append(head);
@@ -255,9 +276,9 @@ function buildCircuit(e) {
   if (mapped) box.append(mapOf(mapped.group.line, list, e));
   const places = el("div", {className: "places"});
   for (const p of list) {
-    const score = isNaN(rmseOf(p)) ? "" : ", RMSE " + rmseOf(p).toFixed(3);
+    const score = isNaN(rmseOf(p)) ? "" : el("b", {className: rmseClass(rmseOf(p)), textContent: "RMSE " + rmseOf(p).toFixed(3)});
     places.append(el("a", {href: "#" + p.id, className: p.id === e.id ? "on" : ""},
-      el("img", {src: p.thumb, alt: "", loading: "lazy"}), el("span", {textContent: p.group.place + score})));
+      el("img", {src: p.thumb, alt: "", loading: "lazy"}), el("span", {}, p.group.place + (score ? ", " : ""), score)));
   }
   box.append(places);
 }
