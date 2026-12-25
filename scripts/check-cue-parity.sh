@@ -4,16 +4,22 @@
 # `view` is a compile-time feature and the raceplay test binaries do not build without it, so this
 # is a script and not a cargo test. It needs the disc images and runs no audio.
 #
-# Weapon-hit `Collision` and `LeachEnergy` are excluded: both are still decided by the view
-# (its generator, hull locators and drawn beam ribbon).
+# Run it after a change to the cues or to raceplay's `view` (not part of `just check`: two builds).
+# It builds into the worktree's own target and writes under `target/`.
+#
+# `OPEN` names the cues still decided by the view, so a view-less race raises fewer of them
+# (weapon-hit `Collision` off the view's generator and hull locators, `LeachEnergy` off the drawn
+# beam ribbon). An entry that no recording finds differing fails the check: remove it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export OAG_NO_AUDIO=1
 . scripts/oag-tmp.sh
 out=$(oag_tmp_root)/cue-parity
 mkdir -p "$out"
+OPEN=(Collision LeachEnergy)
 failed=0
 reached=
+needed=
 
 dump() { # features label source mode [track] [first_thrust]
     local features=$1 label=$2
@@ -27,8 +33,16 @@ case_of() { # name source mode [track] [first_thrust]
     shift
     dump "" "$name-view" "$@"
     dump "--no-default-features --features sound" "$name-noview" "$@"
+    local pattern
+    pattern=$(printf ' %s \n' "${OPEN[@]}")
+    local cue
+    for cue in "${OPEN[@]}"; do
+        if ! diff <(grep " $cue " "$out/$name-view") <(grep " $cue " "$out/$name-noview") >/dev/null; then
+            needed+=" $cue"
+        fi
+    done
     for side in view noview; do
-        grep -v ' Collision \| LeachEnergy ' "$out/$name-$side" >"$out/$name-$side.kept"
+        grep -v -F "$pattern" "$out/$name-$side" >"$out/$name-$side.kept" || true
     done
     if diff "$out/$name-view.kept" "$out/$name-noview.kept" >"$out/$name.diff"; then
         echo "$name: equal, $(wc -l <"$out/$name-view.kept") lines"
@@ -53,4 +67,13 @@ for cue in Absorb Turbo ShieldActive Magstrip MagstripStop FlapLeft FlapRight Sh
     esac
 done
 grep -q "^end Perfect" "$out/pulse-race-view" || echo "not reached by any recording: a perfect start"
+for cue in "${OPEN[@]}"; do
+    case " $needed " in
+    *" $cue "*) ;;
+    *)
+        echo "open cue $cue no longer differs: remove it from OPEN"
+        failed=1
+        ;;
+    esac
+done
 exit $failed
