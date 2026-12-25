@@ -38,6 +38,7 @@
 //! the caller renders. That is what lets `--dump-audio` reproduce a real-time
 //! run rather than approximate it.
 
+mod adpcm;
 #[cfg(feature = "binaural")]
 pub mod binaural;
 #[cfg(not(feature = "binaural"))]
@@ -51,8 +52,10 @@ pub mod spatial;
 pub mod spectrum;
 pub mod wav;
 
+pub use adpcm::Adpcm;
 pub use mixer::{
     Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, Play, Sound, VoiceId,
+    VoiceNow,
 };
 #[cfg(feature = "device")]
 pub use output::Tap;
