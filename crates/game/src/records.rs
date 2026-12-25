@@ -142,18 +142,6 @@ pub fn path() -> Option<PathBuf> {
     crate::profile::config_dir().map(|dir| dir.join("oag").join("records.toml"))
 }
 
-const HEADER: &str = "\
-# OpenAntiGrav race records - best lap, best total time and the last result,
-# per circuit, mode and speed class.
-#
-# This project's own schema, not the original's save format - see
-# `crates/game/src/records.rs`'s module doc. Rewritten on every change with
-# every row present; a row missing a key this build does not recognise is
-# dropped rather than failing the file, and hand edits are not preserved
-# across a rewrite the way a pilot file's comments are.
-
-";
-
 /// Loads the records file, or starts empty when there is none yet, it cannot
 /// be read, or it will not parse.
 ///
@@ -281,10 +269,7 @@ fn write_file(store: &Store) -> Result<()> {
 }
 
 fn write_to(path: &std::path::Path, store: &Store) -> Result<()> {
-    let text = format!(
-        "{HEADER}{}",
-        toml::to_string_pretty(store).context("serialising race records")?
-    );
+    let text = store.to_text()?;
     if let Some(parent) = path.parent() {
         crate::profile::create_dir_all(parent)
             .with_context(|| format!("creating {}", parent.display()))?;

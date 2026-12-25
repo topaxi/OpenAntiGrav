@@ -1,3 +1,32 @@
+//! What a race leaves behind: the best lap, the best total time and the last result, per
+//! circuit, mode and speed class, with the campaign, loyalty, XP and lifetime tables beside
+//! them. A Zone run keeps its zone, perfect zones and score instead of any time (`zone.rs`).
+//! `records.toml`'s schema, how a race is filed into it, and its text form.
+//!
+//! # Text in, text out
+//!
+//! [`parse`] and [`Store::to_text`] are the whole file format. Finding, reading and writing the
+//! file is the caller's: the desktop's is `oag_game::records`, and what a port must do is in
+//! `docs/architecture/persistence.md`, "A port's records file". No file, thread or clock is
+//! used here.
+//!
+//! # The schema is chosen, not measured, and carries no confidence score
+//!
+//! The original stores race results in its own PSP save-data format. Nothing here loads an
+//! original save, so every field and the file format are this project's own choice. Every
+//! field is `#[serde(default)]` but a row's key, so an older file keeps loading as this grows,
+//! and there is no version key.
+//!
+//! # One malformed row does not lose the rest
+//!
+//! [`parse`] decodes each array one entry at a time and keeps every row that decodes. Only a
+//! file that is not TOML at all is an error, and a caller must not write over such a file.
+//!
+//! # No circuit list is hardcoded here, and none should ever be added
+//!
+//! [`Key::track`] is whatever entry name the race that just ran loaded, so the store is
+//! populated by racing.
+
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
@@ -35,9 +64,9 @@ pub struct Key {
     /// [`oag_title::Title::name`], lower-cased.
     pub title: String,
     /// The archive entry name of the circuit's `.vex`, exactly as
-    /// [`oag_raceplay::catalogue::Track::entry_name`] spells it, lower-cased.
+    /// `oag_raceplay::catalogue::Track::entry_name` spells it, lower-cased.
     ///
-    /// **The disc's own path, not [`oag_raceplay::catalogue::Track::id`] alone.**
+    /// **The disc's own path, not `oag_raceplay::catalogue::Track::id` alone.**
     /// The entry name already carries the reversed-direction distinction
     /// (`track.vex` against `track_reversed.vex`), so a forward and a
     /// reversed run of the same circuit are two rows rather than one
@@ -45,15 +74,15 @@ pub struct Key {
     /// drive.
     ///
     /// **Never left as the caller's own "nothing was named" value.**
-    /// A run with no `--track` files under the circuit `race::load` resolved
-    /// ([`oag_raceplay::Loaded::circuit`]), through [`Key::raced`], so
+    /// A run with no `--track` files under the circuit the load resolved
+    /// (`oag_raceplay::Loaded::circuit`), through [`Key::raced`], so
     /// `"(no circuit)"` is reached only when a source offers no circuit at all.
     /// See [`Key::new`].
     pub track: String,
     /// [`oag_race::Mode::name`] - already lower-cased with underscores, so
     /// this is carried through unchanged.
     pub mode: String,
-    /// The speed class, spelled the way [`oag_raceplay::Options::class`]
+    /// The speed class, spelled the way `oag_raceplay::Options::class`
     /// carries it, lower-cased.
     pub class: String,
 }
@@ -66,7 +95,7 @@ const NO_CIRCUIT: &str = "(no circuit)";
 
 impl Key {
     /// Builds a key, lower-casing every part - see the struct's own doc for
-    /// why. `track` is `None` only on the path [`NO_CIRCUIT`] documents.
+    /// why. `track` is `None` only on the path `NO_CIRCUIT` documents.
     #[must_use]
     pub fn new(title: &str, track: Option<&str>, mode: &str, class: &str) -> Self {
         Self {
@@ -78,7 +107,7 @@ impl Key {
     }
 
     /// The key of a race that was asked for `requested` (`None` when the run named no circuit)
-    /// and built on `circuit` ([`oag_raceplay::Loaded::circuit`]). A run that named none files
+    /// and built on `circuit` (`oag_raceplay::Loaded::circuit`). A run that named none files
     /// under the circuit it raced, which is the title's default only when the source ships it.
     #[must_use]
     pub fn raced(
@@ -92,24 +121,21 @@ impl Key {
     }
 }
 
-/// One race's outcome, read off [`oag_raceplay::Race`]'s already-public state
-/// from *outside* the tick - see the module doc's "where this is captured"
-/// section for why there are exactly two call sites and no others.
+/// One race's outcome, read off `oag_raceplay::Race`'s already-public state
+/// from *outside* the tick (`oag_raceplay::SimRace::observation`).
 ///
-/// Deliberately primitives rather than a `&Race` or a `&Board`: this keeps
-/// `records.rs` free of any dependency on `oag-race`, `oag-gameplay` or this
-/// crate's own `race` module beyond what a caller already read off public
-/// fields, which is what makes [`Store::record`] and [`laps_completed`]
-/// testable with no disc, no GPU and no simulation step at all.
+/// Deliberately primitives rather than a `&Race`: this crate depends on no race, so
+/// [`Store::record`] and [`laps_completed`] are testable with no disc, no GPU and no
+/// simulation step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Observation {
     /// Whether the race had reached its own finish condition:
-    /// [`oag_raceplay::RaceSim::finished`]'s answer, except `false` for a race the player's
-    /// craft was destroyed out of ([`oag_raceplay::SimRace::result_forfeited`]).
+    /// `oag_raceplay::RaceSim::finished`'s answer, except `false` for a race the player's
+    /// craft was destroyed out of (`oag_raceplay::SimRace::result_forfeited`).
     pub finished: bool,
     /// The player's own race position at the moment of capture, from
-    /// [`oag_raceplay::SimRace::places`]. Always `Some` for a race that had a
-    /// [`oag_raceplay::Race`] to read at all.
+    /// `oag_raceplay::SimRace::places`. Always `Some` for a race that had a
+    /// `oag_raceplay::Race` to read at all.
     pub place: Option<u8>,
     /// Laps completed - see [`laps_completed`], which is what every caller
     /// builds this field with.
@@ -130,13 +156,7 @@ pub struct Observation {
     /// campaign cell at all, and when the cell's own law says the value
     /// scored met no medal.
     ///
-    /// **Fed by a real race.** `RaceStage::observation`
-    /// (`crates/game/src/app/race_stage.rs`) calls `RaceStage::campaign_medal`,
-    /// which evaluates a real `oag_tables::race_campaign::Cell` once one is
-    /// selected - see that method's own doc for the per-mode law. Still
-    /// `None` for a race launched any other way (the ordinary RACE page,
-    /// a two-title race page, `--race`), since none of those set a campaign cell on the race's run
-    /// at all. See the module doc's "where a career system attaches" section.
+    /// `None` for any race launched without a campaign cell.
     pub campaign_medal: Option<Medal>,
     /// **Wipeout HD/Fury only.** The rung [`Self::campaign_medal`] was
     /// evaluated against - `RunContext::campaign_difficulty`'s own doc names
@@ -152,10 +172,8 @@ pub struct Observation {
 
 /// Laps completed, for the `laps_completed` field of an [`Observation`].
 ///
-/// [`oag_raceplay::scoreboard::build`]'s own rule, replicated here rather than
-/// shared: that function takes a whole `Board` this module has no business
-/// depending on - see [`Observation`]'s own doc - and the arithmetic is three
-/// lines. A finished craft's own lap counter reads one past the target by the
+/// The results board's own rule (`oag_raceplay::scoreboard::build`), restated because this
+/// crate depends on no race. A finished craft's own lap counter reads one past the target by the
 /// time its finish tick is written, which is what the cap is for.
 #[must_use]
 pub fn laps_completed(lap: u32, finished: bool, laps_target: Option<u32>) -> u32 {
@@ -171,8 +189,7 @@ pub fn laps_completed(lap: u32, finished: bool, laps_target: Option<u32>) -> u32
 /// `#[serde(default)]` on every field but the four key ones, which
 /// [`parse`] would already refuse a row missing - so a field this build adds
 /// later is absent rather than refused on a file an older version wrote, the
-/// same promise `settings.rs`'s own `Settings` makes. See the module doc's
-/// "chosen, not measured" and "where a career system attaches" sections.
+/// same promise the desktop's settings file makes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     /// See [`Key::title`].
@@ -223,7 +240,7 @@ pub struct Record {
     pub best_perfect_zones: Option<u32>,
     /// The best campaign medal ever earned on this row - never downgraded,
     /// the same "best-of" rule [`Self::best_lap_ticks`] follows, using
-    /// [`Medal::better`]. `None` until a race on this row carries an
+    /// `Medal::better`. `None` until a race on this row carries an
     /// [`Observation::campaign_medal`] - which, today, is every race: see
     /// that field's own doc for why nothing feeds it yet.
     #[serde(default)]
@@ -258,7 +275,7 @@ impl Record {
 /// What a finish transition's own results-table comparison looks like: the
 /// row's standing bests, and whether the race that just ran is the one that
 /// set them - read once, at the same capture site that persists an
-/// [`Observation`] into a [`Store`], and drawn by `crate::scoreboard`.
+/// [`Observation`] into a [`Store`], and drawn by the desktop's results table.
 ///
 /// **A pure function of a `Record` and an `Observation`, on purpose.** It
 /// mirrors [`Store::record`]'s own best-of rule rather than calling it, so a
@@ -384,7 +401,7 @@ pub struct CampaignRecord {
     /// Never a grid/cell index pair - see this struct's own doc.
     pub cell: String,
     /// The best medal ever earned on this cell - never downgraded, the same
-    /// best-of rule [`Record::best_lap_ticks`] follows, via [`Medal::better`].
+    /// best-of rule [`Record::best_lap_ticks`] follows, via `Medal::better`.
     #[serde(default)]
     pub best_medal: Option<Medal>,
     /// [`Self::best_medal`]'s points, kept alongside it for the same reason
@@ -498,15 +515,13 @@ pub struct CampaignCursorRecord {
     pub slot: Option<[u32; 2]>,
 }
 
-/// Every row [`load`] found or [`Store::record`] has added since, in one
+/// Every row [`parse`] found or [`Store::record`] has added since, in one
 /// file.
 ///
 /// `records` is private so every write goes through [`Store::record`], which
-/// is what keeps the array sorted - `save` writes it back in a stable order
-/// on every run, the same reason [`crate::settings::Settings::render_profiles`]
-/// is a `BTreeMap` rather than a `HashMap`: an unordered rewrite is a diff
-/// with nothing changed in it every single launch. [`Self::campaign`] follows
-/// the identical rule through [`Store::record_campaign`].
+/// is what keeps the array sorted, so [`Store::to_text`] writes it in a stable order: an
+/// unordered rewrite is a diff with nothing changed in it every launch. The campaign table
+/// follows the same rule through [`Store::record_campaign`].
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Store {
     /// The profile's experience total, one for the player across Wipeout 2048 and Omega's 2048
@@ -545,6 +560,16 @@ pub struct Store {
 }
 
 impl Store {
+    /// The whole file's text, header and every table: [`parse`]'s inverse.
+    ///
+    /// # Errors
+    ///
+    /// A table the TOML writer cannot serialise.
+    pub fn to_text(&self) -> Result<String> {
+        let body = toml::to_string_pretty(self).context("serialising race records")?;
+        Ok(format!("{HEADER}{body}"))
+    }
+
     /// Every row, in the file's own stable order.
     #[must_use]
     pub fn rows(&self) -> &[Record] {
@@ -564,7 +589,7 @@ impl Store {
     /// and [`Record::best_total_ticks`] only ever shrink, and the second
     /// stays untouched entirely when `obs.finished` is `false` - an
     /// abandoned race has no total time to compare. [`Record::best_medal`]
-    /// only ever improves too, via [`Medal::better`], and stays untouched
+    /// only ever improves too, via `Medal::better`, and stays untouched
     /// when `obs.campaign_medal` is `None` - no campaign cell in play is not
     /// evidence the row's standing medal should be forgotten. The `last_*`
     /// fields always take `obs`'s own values, whatever they say: that is
@@ -623,7 +648,7 @@ impl Store {
         }
         row.last_medal = obs.campaign_medal;
 
-        // Stable, so the file `save` writes is the same shape every run bar
+        // Stable, so the text [`Store::to_text`] writes is the same shape every run bar
         // the numbers that actually changed - see the struct's own doc.
         self.records.sort_by_key(Record::key);
     }
@@ -810,6 +835,19 @@ impl Store {
     }
 }
 
+/// What every written file starts with.
+const HEADER: &str = "\
+# OpenAntiGrav race records - best lap, best total time and the last result,
+# per circuit, mode and speed class.
+#
+# This project's own schema, not the original's save format - see
+# `crates/game/src/records.rs`'s module doc. Rewritten on every change with
+# every row present; a row missing a key this build does not recognise is
+# dropped rather than failing the file, and hand edits are not preserved
+# across a rewrite the way a pilot file's comments are.
+
+";
+
 /// Parses `text` as a records file, keeping every row that decodes and
 /// noting - never discarding the whole file over - one that does not.
 ///
@@ -823,7 +861,7 @@ impl Store {
 /// # Errors
 ///
 /// Only when `text` is not valid TOML *at all* - there is no `records` array
-/// to salvage rows from at that point. [`load`] is what decides what happens
+/// to salvage rows from at that point. the caller decides what happens
 /// to the file when that happens; this function only reports it.
 pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
     let table: toml::Table = text.parse().context("parsing records")?;
@@ -993,7 +1031,7 @@ pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
 /// (Pulse's PSP and PS2 grids differ), so progress is kept per pressing. The
 /// first platform in the title's archive candidates is filed under the bare
 /// `title.name`, so a single-platform title is unaffected; any other gets
-/// `"<name> (<platform>)"`, the shape [`crate::settings::profile_key`] uses. Only campaign rows are keyed this way: lap records and ghosts stay on
+/// `"<name> (<platform>)"`, the shape the desktop's per-profile settings keys use. Only campaign rows are keyed this way: lap records and ghosts stay on
 /// `title.name`, as a circuit is the same circuit on both.
 #[must_use]
 pub fn campaign_title(title: &oag_title::Title, platform: oag_disc::Platform) -> String {

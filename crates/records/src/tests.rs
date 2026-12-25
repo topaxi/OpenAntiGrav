@@ -1,8 +1,5 @@
-//! What [`super`] is asserted to do: the merge rule, the tolerant parse and
-//! the shape a fresh record takes - all through the pure functions, never
-//! [`super::load`]/[`super::save`], which touch a real config directory and
-//! would make the suite pass on one machine only. See `settings/tests.rs`,
-//! which keeps the same split for the same reason.
+//! What [`super`] is asserted to do: the merge rule, the tolerant parse and the shape a fresh
+//! record takes, all through the pure functions.
 
 use super::*;
 
@@ -257,9 +254,9 @@ fn rows_stay_sorted_regardless_of_insertion_order() {
     assert_eq!(tracks, ["01_track", "09_track", "16_track"]);
 }
 
-/// A round trip through the exact bytes [`super::save`] would write, without
+/// A round trip through the exact bytes `super::save` would write, without
 /// touching a real file - `toml::to_string_pretty` plus [`parse`], the same
-/// pairing `save`/`load` use on disk.
+/// pairing the desktop uses on disk.
 #[test]
 fn a_store_round_trips_through_its_own_written_text() {
     let mut store = Store::default();
@@ -331,7 +328,7 @@ class = "venom"
 }
 
 /// A whole file that is not TOML at all is the one case [`parse`] refuses
-/// outright - [`super::load`] is what decides to move it aside rather than
+/// outright - the caller is what decides to move it aside rather than
 /// overwrite it, which this test does not reach.
 #[test]
 fn a_document_that_is_not_toml_at_all_is_an_error() {
@@ -1178,4 +1175,33 @@ fn a_run_that_named_a_circuit_files_under_that_one() {
         ),
         Key::new("Wipeout Pulse", Some(named), "zone", "venom")
     );
+}
+
+#[test]
+fn a_file_with_every_table_is_written_back_byte_for_byte() {
+    let expected = include_str!("every_table.toml");
+    let (store, notes) = parse(expected).expect("parses");
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(store.to_text().expect("writes"), expected);
+}
+
+/// What a port does: read the whole file, file a race, write it all back. It reads none of the
+/// campaign, loyalty, found, seen or XP rows, so they have to come out as they went in.
+#[test]
+fn a_race_only_write_leaves_every_other_table_as_it_was() {
+    let before = include_str!("every_table.toml");
+    let (mut store, _) = parse(before).expect("parses");
+    store.record(
+        Key::new("pulse", Some("17_track"), "time_trial", "venom"),
+        observation_with_medal(None),
+    );
+    let after = store.to_text().expect("writes");
+    assert_ne!(after, before, "the race was filed");
+    let untouched = |text: &str| {
+        let from = text.find("[[campaign]]").expect("campaign rows");
+        let to = text.find("[[lifetime]]").expect("lifetime rows");
+        let xp = text.lines().find(|line| line.starts_with("xp = "));
+        (xp.map(str::to_string), text[from..to].to_string())
+    };
+    assert_eq!(untouched(&after), untouched(before));
 }

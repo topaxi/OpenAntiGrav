@@ -123,16 +123,14 @@ fn a_half_written_temp_file_is_ignored_on_load_and_replaced_by_the_next_save() {
     assert_eq!(load_at(&file).rows(), before.rows());
 }
 
+/// The desktop's file is the shared text, byte for byte.
 #[test]
-fn a_file_with_every_table_is_written_back_byte_for_byte() {
-    let expected = include_str!("every_table.toml");
-    let (store, notes) = parse(expected).expect("parses");
-    assert!(notes.is_empty(), "{notes:?}");
-    let dir = oag_testdata::scratch::dir("records-bytes");
-    let file = dir.join("records.toml");
+fn the_desktop_writes_the_shared_text() {
+    let store = store_with_a_gold();
+    let file = scratch_records("text");
     write_to(&file, &store).expect("writes");
     let written = std::fs::read_to_string(&file).expect("the file landed");
-    assert_eq!(written, expected);
+    assert_eq!(written, store.to_text().expect("serialises"));
 }
 
 /// Fails if the goal stays on the pass bar of an event the player holds.
