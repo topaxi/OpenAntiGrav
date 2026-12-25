@@ -31,6 +31,8 @@ pub const PICA_VERTEX: usize = 24;
 /// The data folder's format (`check/src/bin/convert.rs`), its `version` file. A program
 /// refuses any other.
 pub const DATA_VERSION: &str = "oag-n3ds-data 4";
+/// A circuit's folder of the environment Zone flies, inside its own.
+pub const ZONE_FOLDER: &str = "zone";
 pub const NO_TEXTURE: u16 = u16::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

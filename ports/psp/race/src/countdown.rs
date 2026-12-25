@@ -53,24 +53,20 @@ pub fn load(source: &str, hud: &oag_hud::Assets, mut say: impl FnMut(String)) ->
     Some(Countdown {
         art,
         pass: art.pass(),
-        digits: stood("Cockpit321Go"),
-        ring: stood("ReadyGo"),
+        digits: stood(n3ds_drive::countdown::DIGITS),
+        ring: stood(n3ds_drive::countdown::RING),
     })
 }
 
 fn stand(archives: &mut Archives, hud: &oag_hud::Assets, name: &str) -> Result<Stood, String> {
-    let widget = hud
-        .layout
-        .as_ref()
-        .and_then(|layout| layout.models.iter().find(|model| model.name == name))
-        .ok_or("the layout names no such model")?;
+    let widget = n3ds_drive::countdown::widget(hud, name)?;
     let blob = archives
         .read_name(&widget.src)
         .map_err(|e| alloc::format!("{}: {e}", widget.src))?;
     Ok(Stood {
         model: disc::Circuit::from_vex(&blob, false)?,
-        centre: place::screen_centre(widget)?,
-        depth: widget.position[2],
+        centre: widget.centre,
+        depth: widget.depth,
     })
 }
 

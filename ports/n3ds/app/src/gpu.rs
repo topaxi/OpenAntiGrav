@@ -308,6 +308,8 @@ pub struct Gpu {
     /// which of its changes the eyes draw with.
     low: Option<[*mut c3d::C3D_RenderTarget; 2]>,
     pub bench: Bench,
+    /// [`Gpu::flat`].
+    flat: bool,
 }
 
 /// What a benchmark pass changes in every eye's drawing.
@@ -392,6 +394,7 @@ impl Gpu {
                 overlap: None,
                 low: None,
                 bench: Bench::default(),
+                flat: false,
             })
         }
     }
@@ -695,7 +698,11 @@ impl Gpu {
             } else {
                 ctru_sys::GPU_WRITE_COLOR
             };
-            c3d::C3D_DepthTest(true, ctru_sys::GPU_GREATER, written);
+            if self.flat {
+                c3d::C3D_DepthTest(false, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_COLOR);
+            } else {
+                c3d::C3D_DepthTest(true, ctru_sys::GPU_GREATER, written);
+            }
             // Only for what fills the depth buffer as it stands: no blend, no alpha test.
             let early = self.bench.early
                 && writes_depth
@@ -785,6 +792,44 @@ impl Gpu {
             );
             c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, 0xff]));
         }
+    }
+
+    /// The texture times `colour`, in place of the vertex colour and alpha.
+    pub fn texture_coloured(&mut self, texture: Option<&mut Texture>, colour: [f32; 4]) {
+        let textured = texture.is_some();
+        self.texture(texture);
+        // SAFETY: state calls inside a frame, on the environment `texture` set up.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(0);
+            let first = if textured {
+                ctru_sys::GPU_TEXTURE0
+            } else {
+                ctru_sys::GPU_CONSTANT
+            };
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_Both,
+                first,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_CONSTANT,
+            );
+            c3d::C3D_TexEnvFunc(
+                env,
+                c3d::C3D_Both,
+                if textured {
+                    ctru_sys::GPU_MODULATE
+                } else {
+                    ctru_sys::GPU_REPLACE
+                },
+            );
+            let [r, g, b, a] = colour.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+            c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, a]));
+        }
+    }
+
+    /// While on, a material is drawn untested against depth and writes none.
+    pub fn flat(&mut self, on: bool) {
+        self.flat = on;
     }
 
     /// The state of what is drawn flat over the frame: no depth, both faces, blended.
