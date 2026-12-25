@@ -2949,6 +2949,34 @@ software renderer on a private memstick with a copy of the save and the packs.
 
 About 30 s a pair and 80 s to mint a circuit's state, unloaded.
 
+### Pulse (PS2) tours (2026-12-25, `tours-ps2`)
+
+`scripts/tour-places-pulse-ps2.json` lists all 32 entries of Racebox's Track Select, each with the ship of the
+same circuit on PSP. `scripts/pcsx2-tour.py` takes them and `pcsx2-pulse-pair.py --tour-from` builds each
+pair. Run it with PCSX2 booted on a private data directory and a state on Track Select in Time Trial, Venom,
+with the unlock word set, in the refresh mode wanted (the pictures here are 50 Hz, `--hud-50hz` on ours).
+
+```sh
+python3 scripts/pcsx2-tour.py --slot S --track-select-state TS.p2s --work DIR   # every missing place
+python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/pulse-ps2-eu.chd
+```
+
+- **Menus.** The cursors are read back from RAM (Track Select `0x48DFA0`, Ship Select `0x470A4C`): presses are
+  lost or doubled on a loaded machine. The PS2 ship order differs from the PSP's, and the craft the menu calls
+  Mirage is the disc's `Mantis` hull (there is no `Data/Ships/Mirage`).
+- **Placing.** The rigid body is the PSP's layout (rows, position `+0x30`, transpose `+0xC0`, velocity
+  `+0x140`), written over PINE in batches while the VM runs, held with the PSP's sink allowance, and hopped
+  along the line first. Proven by writing a pose and seeing the craft at rest there with the camera following
+  (confidence 90). A grab is refused when the craft is more than 2 units off its place or faster than 6.
+- **Clocks.** The race clock is found between two states; the HUD's lap clock is `+0x100` above it and the
+  shield percentage `+0x94` (100.0 fresh, 89.84 and 99.28 after a wall clip; confidence 75, two clips seen).
+  The presented picture trails the grabbed state by 4 frames (0.08 s at 50 Hz): without taking that off, ours'
+  lap clock and record countdown read 0.1 s ahead on most places; with it, all six places of Talon's Junction
+  match digit for digit.
+- **Pictures.** The original is widened as the other PS2 pairs are (`theirs-gs.png` is kept). The held Turbo
+  icon that appears once the craft is put past the start line is read from the frame and drawn by ours too.
+- **The start board's GO** fades in and out for the whole race, so it is judged by eye only.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on

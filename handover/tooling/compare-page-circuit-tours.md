@@ -50,6 +50,16 @@ further round the lap, such as 2048's flat water, shows up in play first.
 - 2048: ours' Time Trial HUD draws no held-pickup icon where the original holds a Turbo, and ours has no pin
   for a medal target time.
 
+- Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
+  blacks are lifted against ours at most places (as in the published PS2 grid pairs); the cause is not read.
+
+What Pulse PS2 taught, for the next titles:
+
+- PINE alone can hold a craft: batch writes while the VM runs are fast enough, no breakpoint is needed.
+- A RAM clock is ahead of the picture by the presented lag; compare the HUD's printed digits, not the two RAM
+  values.
+- A translucent HUD icon is matched by its white shape, not its colour.
+
 What Pulse PSP taught, for the next titles:
 
 - Hold the craft through the settle, keep the game's own value along the surface normal, and put it back when

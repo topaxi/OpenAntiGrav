@@ -289,12 +289,21 @@ def hold(emu, body, pose, frames, pause=False):
         emu.pause()
 
 
+#: Points on the Turbo icon's three white chevrons and in the gaps between them, within the crop `pickup_shown` takes.
+CHEVRON = ((123, 51), (96, 66), (150, 66), (123, 80), (99, 90), (147, 90), (123, 100), (105, 110), (141, 110),
+           (123, 122), (96, 135), (150, 135))
+CHEVRON_GAPS = ((123, 68), (123, 90), (123, 110), (123, 140))
+
+
 def pickup_shown(png):
-    """True when the held pickup's green hexagon is drawn at the top centre of a 1820x1024 grab."""
-    out = subprocess.run(["magick", str(png), "-crop", "240x200+790+40", "+repage", "-fx",
-                          "(g>0.55&&r<0.35&&b<0.45)?1:0", "-format", "%[fx:mean]", "info:"],
-                         capture_output=True, text=True, check=True).stdout
-    return float(out) > 0.15
+    """True when the held Turbo's chevrons are drawn at the top centre of a 1820x1024 grab. The hexagon behind them is
+    translucent and pulses, so its colour is no test."""
+    raw = subprocess.run(["magick", str(png), "-crop", "240x200+790+40", "+repage", "-depth", "8", "rgb:-"],
+                         capture_output=True, check=True).stdout
+    def white(point):
+        at = 3 * (point[1] * 240 + point[0])
+        return min(raw[at:at + 3]) > 215
+    return sum(map(white, CHEVRON)) >= 10 and sum(map(white, CHEVRON_GAPS)) <= 1
 
 
 def grab(emu, out, frames_lag):
@@ -406,11 +415,31 @@ def build(args, circuit, place, share, state, grabdir):
         raise RuntimeError("exit %d: %s" % (result.returncode, (result.stderr.strip().splitlines() or ["?"])[-1]))
 
 
+def rebuild(args, order):
+    """Build every pair that has a grab again, from the grab alone: no emulator."""
+    for circuit in order:
+        state = args.work / "states" / ("%s-%s.p2s" % (circuit["id"], circuit["ship"]))
+        for place, share in tour_places.places(args.doc, circuit):
+            grabdir = args.work / "grabs" / ("%s-%s" % (circuit["id"], place))
+            record = grabdir / "tour-capture.json"
+            if not record.is_file() or not (grabdir / "state-grab.p2s").is_file():
+                continue
+            capture_record = json.loads(record.read_text())
+            capture_record["pickup_shown"] = share is not None and pickup_shown(grabdir / "theirs-gs.png")
+            record.write_text(json.dumps(capture_record, indent=2) + "\n")
+            try:
+                build(args, circuit, place, share, state, grabdir)
+                log("%s %s: rebuilt, pickup %s" % (circuit["id"], place, capture_record["pickup_shown"]))
+            except (Exception, SystemExit) as error:  # noqa: BLE001
+                log("%s %s: rebuild failed: %s" % (circuit["id"], place, error))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--slot", type=int, required=True)
+    ap.add_argument("--rebuild", action="store_true", help="build the pairs again from the grabs under --work")
     ap.add_argument("--serial", default="SCES-54748 (F8AE6FF2)")
-    ap.add_argument("--track-select-state", type=Path, required=True)
+    ap.add_argument("--track-select-state", type=Path, help="needed unless --rebuild")
     ap.add_argument("--work", type=Path, required=True, help="states, grabs and logs")
     ap.add_argument("--circuit", action="append", help="only these circuit ids, in this order (repeatable)")
     ap.add_argument("--places", action="append", help="only these place ids (repeatable); the pair is taken again")
@@ -425,9 +454,14 @@ def main():
     args.image = ce.MAIN / ce.platform(TITLE)["image"]
     args.work = args.work.resolve()
     args.work.mkdir(parents=True, exist_ok=True)
-    emu = Emulator(args)
     by_id = {c["id"]: c for c in args.doc["circuits"]}
     order = [by_id[i] for i in args.circuit] if args.circuit else args.doc["circuits"]
+    if args.rebuild:
+        rebuild(args, order)
+        return
+    if not args.track_select_state:
+        ap.error("--track-select-state is needed to capture")
+    emu = Emulator(args)
     for circuit in order:
         todo = tour_places.missing(args.tours, args.doc, circuit)
         if args.places:
