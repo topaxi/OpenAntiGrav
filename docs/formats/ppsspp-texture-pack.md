@@ -531,9 +531,9 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   (`oag_game::campaign::pure_art`, `Sheet::extended_replaced`) ask the pack. Seven screens
   changed no pixel with either pack on before; after, reTokyo changes 29k to 153k pixels of a
   1440x816 frame on the main menu, Single Player, Class, League and Track Selection, and the
-  title screen draws the pack's logo and bar. Checked beside PPSSPP 1.20.4 with reTokyo's pack
+  title screen draws the pack's logo and bar. Checked beside PPSSPP 1.20.4 with each pack
   (OpenGL, `ReplaceTextures`; the software renderer replaces nothing): the same pictures at the
-  same place and size. NR74W's pack was compared with the disc's frames only, not in PPSSPP.
+  same place and size. NR74W's pack had to be unpacked into the folder for PPSSPP.
 
   | reTokyo's Pure pictures with a PNG | Drawn here | Asks the pack |
   | --- | --- | --- |
