@@ -1908,7 +1908,7 @@ at most one step of 16 bit, voices end on the same ticks, and the PSP's output i
 a desktop's with the feature. Confidence 90 for the equalities (both recordings, three rates),
 40 for the times as a PSP's.
 
-**Sample memory is open.** The mixer plays decoded PCM16: the sounds these two races played
+**Sample memory, for a port that mixes in software.** The mixer plays decoded PCM16: the sounds these two races played
 are 2.3 MB and 3.3 MB. Keeping PS-ADPCM and decoding while mixing is not written. The decode
 alone ran at 92 ns a sample; audible voices consume 2,660 (race) to 3,200 samples a tick on
 average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
@@ -1917,8 +1917,8 @@ average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
 
 Pulse mixes through `sceSas` (its imports name the whole `__sceSas` family,
 `docs/ghidra/captures/psp-pulse-usa/ppsspp-detected.tsv`), and the banks are the PS-ADPCM it
-plays as it is. Which of the two a PSP port uses is open until the real console's figures are
-in. Either way the shared code decides, per 60 Hz tick and per voice:
+plays as it is. **The PSP port uses `sceSas`** (decided 2026-12-25 on the cost test below).
+The shared code decides, per 60 Hz tick and per voice:
 
 | decided by the engine | our mixer | `sceSas` (public homebrew API) |
 | --- | --- | --- |
@@ -1928,20 +1928,52 @@ in. Either way the shared code decides, per 60 Hz tick and per voice:
 | left and right level | gain and pan | `SetVolume`, `0..=0x1000` each |
 | stop | `stop` | `SetKeyOff` |
 
-What our mixer does that `sceSas` has no counterpart for, and what a `sceSas` port would do
-(proposals, none built):
+### The PSP's sound chip
 
-| ours | proposal |
+`ports/psp/race/src/sound.rs`. The engine's mixer runs silent (`Mixer::set_silent`), so it
+keeps each voice's time without reading a sample, and `ports/n3ds/drive/src/voices.rs` turns
+the changes after each tick into commands to the chip: start, retune, stop. The voice of the
+chip is the mixer's pool slot (both are 32). A thread ahead of the race keys them, mixes
+768 samples at a time (17.4 ms) and hands them to `sceAudio`; it allocates nothing.
+
+What our mixer does that `sceSas` has no counterpart for:
+
+| ours | on `sceSas` |
 | --- | --- |
-| master and group look-ahead limiters | drop them, lower the voice levels by a fixed headroom; `sceSas` clips |
-| 256-frame release and closing fades | the voice's ADSR release for the first; nothing for the second |
-| loop points | the ADPCM block flags, which the banks already carry |
-| more than 32 voices | the engine ranks and drops the quietest before the port sees them |
-| stereo sources | none in the Pulse banks; music goes another way (`sceAtrac`) |
-| rear low-pass, HRTF | not used by Pulse; drop |
-| levels above unity | clamp |
+| master and group look-ahead limiters | none, and no headroom taken off (chosen, not measured): the chip saturates |
+| 256-frame release and closing fades | the simple ADSR's release on a key-off (`0x000f`, `0x1fc0`, the test's words); no closing fade |
+| loop points | the ADPCM block flags the banks carry |
+| a start inside a tick, a delayed start | the next grain boundary |
+| rear low-pass, HRTF | not used by Pulse; dropped |
+| levels above unity | clamped |
+| the announcers' stitched lines | not loaded: they are laid out from decoded samples |
 
-A cost test for the real console mixes 8, 16 and 24 looping voices of the Pulse banks both
-ways at 333 and 222 MHz (our side decoding the ADPCM it consumes, then mixing PCM; `sceSas`
-keyed with the same waveforms). PPSSPP's `sceSas` timing is emulation, not a cost.
+The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::keeping_adpcm`): about 1.1 MB for a
+circuit's race (1,070,528 B on 03_Track, 1,174,160 B on 16_Track), against 2.3 MB and more
+decoded.
 
+Proven on PPSSPP, muted, one Single Race with weapons on 03_Track flown by the autopilot to
+the results (7,478 ticks): all 400 cue lines and 264 voice starts (tick, voice, waveform,
+pitch word, left and right level, delay) equal the desktop's for the same race
+(`ports/n3ds/check/src/bin/keys.rs`), and the state hash at tick 1800 is the desktop's with
+the sound on and off. Confidence 90. How it sounds, and what it costs on a PSP, are not
+measured: PPSSPP emulates the chip.
+
+#### The cost test on a PSP (2026-12-25)
+
+24 looping voices of the Pulse banks (mean 25,707 Hz, 378 KiB of ADPCM), a PSP at 333 and
+222 MHz, microseconds a 60 Hz tick as mean/worst. "free" is what `sceSas` leaves another
+thread of that time (it works while the caller waits); ours is this mixer decoding what it
+consumes and mixing, quiet and loud voices.
+
+| MHz | voices | `sceSas` | of which free | ours quiet | ours loud |
+| --- | --- | --- | --- | --- | --- |
+| 333 | 8 | 2325/2348 | 2175 | 2904/4055 | 3513/4626 |
+| 333 | 16 | 4296/4356 | 4103 | 4911/5982 | 5602/6752 |
+| 333 | 24 | 6347/6397 | 6111 | 7208/8683 | 7917/9388 |
+| 222 | 8 | 3497/3573 | 2164 | 4380/6090 | 5297/6674 |
+| 222 | 16 | 6452/6532 | 4091 | 7389/8976 | 8421/10030 |
+| 222 | 24 | 9529/9620 | 6095 | 10845/13000 | 11908/14065 |
+
+At 222 MHz a full 24 voices of `sceSas` therefore take about 3.4 ms of a tick from the race;
+ours takes all of its own time from it.
