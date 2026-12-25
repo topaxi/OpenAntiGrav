@@ -873,7 +873,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     // A test build: one that carries its data, unless a `play` file says it is for playing.
     let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
-    println!("{}", sound());
+    let sound = sound();
+    println!("{sound}");
     println!("\n{}", menu_help(testing));
     println!(
         "version {VERSION}, PC {}",
@@ -884,6 +885,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         }
     );
     link.line(&format!("== race {VERSION} =="));
+    link.line(&sound);
     for line in &report {
         link.line(line);
     }
@@ -1095,7 +1097,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             menu_input.begin_frame(menu_held(hid.keys_held()));
             menu = Some(front(&offer, &session, disc.as_ref())?);
             touched = at;
-            println!("\x1b[2J\x1b[H{}", menu_help(testing));
+            println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
         }
         let started = start.is_some();

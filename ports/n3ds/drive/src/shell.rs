@@ -34,6 +34,8 @@ pub struct Shell {
     pub strings: StringTable,
     /// The results table and the end menu, where the disc's read.
     pub end_race: Option<Screens>,
+    /// The title's stand-ins for buttons in its strings, for a port whose buttons differ.
+    pub prompts: &'static oag_title::prompts::Prompts,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub legend: Option<NavigationLegend>,
 }
@@ -146,6 +148,7 @@ pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<She
         definition,
         strings,
         end_race: board.map(|(results, menu)| Screens { results, menu }),
+        prompts: title.prompts,
         legend,
     })
 }
