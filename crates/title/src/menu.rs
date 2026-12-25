@@ -386,6 +386,9 @@ pub struct MenuSkin {
     /// ([`Self::title`]) rather than [`Self::text`]: a title whose row text is light for the
     /// bars it stands on and whose backdrop is light too.
     pub detail_in_title_ink: bool,
+    /// The percent of its own ink a switched-off row is drawn at, unselected and selected:
+    /// higher on a front end whose rows stand as bare light text on a light ground.
+    pub off_row_percent: (u8, u8),
 }
 
 /// The glow-mask references a vertical `<Menu>`'s texts stamp (`Text_Draw`'s
@@ -664,6 +667,7 @@ mod tests {
         help_text: None,
         glow: None,
         detail_in_title_ink: false,
+        off_row_percent: (50, 75),
     };
 
     /// The four pitches measured off the original, reproduced by the rule.

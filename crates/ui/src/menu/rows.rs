@@ -107,7 +107,7 @@ fn draw_list_rows(
         let off = menu.is_off(entry);
         let ink = |color: [f32; 4]| {
             if off {
-                Skin::faded(color, selected)
+                skin.faded(color, selected)
             } else {
                 color
             }
@@ -430,7 +430,7 @@ fn draw_text_rows(
         let off = menu.is_off(entry);
         let ink = |color: [f32; 4]| {
             if off {
-                Skin::faded(color, selected)
+                skin.faded(color, selected)
             } else {
                 color
             }

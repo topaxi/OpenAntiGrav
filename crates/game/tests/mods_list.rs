@@ -368,3 +368,15 @@ fn a_mod_that_is_off_fades_its_whole_row_and_a_toggle_changes_it_at_once() {
     press(&mut menu, Button::Square);
     assert_eq!(alpha(&menu, "Off"), 1.0);
 }
+
+/// Pure's rows are bare light text on white, so its off rows fade less than the others'.
+#[test]
+fn pures_off_row_fades_less_on_its_light_ground() {
+    let skin = |front: &'static oag_title::MenuSkin| {
+        oag_ui::menu::Skin::new(front, oag_display::space::Space::PSP, 22.0)
+    };
+    let pure = skin(oag_pure::FRONT_END.menu.unwrap());
+    let pulse = skin(oag_pulse::FRONT_END.menu.unwrap());
+    assert_eq!(pure.faded([1.0; 4], false)[3], 0.68);
+    assert_eq!(pulse.faded([1.0; 4], false)[3], 0.5);
+}

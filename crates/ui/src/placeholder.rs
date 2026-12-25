@@ -82,4 +82,5 @@ pub const MENU_SKIN: MenuSkin = MenuSkin {
     help_text: None,
     glow: None,
     detail_in_title_ink: false,
+    off_row_percent: (50, 75),
 };

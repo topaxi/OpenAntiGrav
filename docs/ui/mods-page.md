@@ -40,8 +40,8 @@ top, then the candidates that did not open. A toggle moves no row. BACK from a d
 to the same row of the same list.
 
 A mod that is off fades its whole row, name and value, at once when it is switched
-(`Menu::is_off`, `Skin::faded`): the row's own ink at half its alpha, three quarters on the
-selected row, so the selection still shows. No front end authors an ink for a row that is off and
+(`Menu::is_off`, `Skin::faded`): the row's own ink at `MenuSkin::off_row_percent` of its alpha, 50 and
+75 (selected) on every title but Pure, whose bare light text on white takes 68 and 85. No front end authors an ink for a row that is off and
 can still be stepped (HD and Omega author `arrow_inert` for a disabled row's arrows only), so the
 fractions are chosen. A mod that did not load is not drawn this way: it keeps its `!` and its
 dimmed value.
