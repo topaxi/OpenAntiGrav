@@ -2693,6 +2693,31 @@ on `02_track`'s `cf_vex_billboard` is not bound~~: closed. `billboard_glass::cla
 slot carries `ADD_SECOND` and `Emissive::program` mode 1 (`picture * (glow.a + glow.rgb * light)`, `docs/formats/rcsmaterial.md`, "The gantry boards on Metropia"); pinned by
 `hd_program_glow_ground_truth::metropia_carries_its_programs_glow_masks`. Omega and 2048: **checked, applies, not wired** (same page).
 
+## Pulse: FINAL LAP and the flag on a second circuit, PSP and PS2 (2026-12-25)
+
+**Both show the boards Talon's Junction did, and ours draws them.** Moa Therma White (`03_Track`).
+
+- **PSP** (PPSSPP software renderer, `pulse-psp-usa.chd`, Time Trial, two boots): `scripts/psp-gantry-clock.py
+  --force-n LAPS-1,LAPS` on the grid. `FINAL LAP` strobing at a crossing count of 2 of 3, the chequered flag at 3.
+  Ours: `--track Data/Environments/03_Track/track.vex --anim-seconds 10.4|10.9|12.65`.
+- **PS2** (PCSX2, `pulse-ps2-eu.chd`, Single Race from the campaign grid, one boot, two runs): there is no PS2
+  lap-count poke that the board reads, so the one instruction that loads it, `0x001272f0` (`lw v1, 0xb90(v0)`), was
+  overwritten over PINE with `addiu v1, zero, N` from a grid save state and restored afterwards. `FINAL LAP`
+  strobing at 2, the flag steady at 3.
+
+The count is forced, so this is each build's window selection on screen, not a flown race. PSP against PS2 and both
+against ours were judged by eye on the panel.
+
+## PS2's lap-0 window starts at 3.41667 s (2026-12-25)
+
+**Read from `SCES_547.48`, confidence 85; not measured live.** The PS2 counterpart of `RaceManager_Update`'s window
+block is inside `FUN_00126f20`: it reads the gantry time, then the count at `+0xb90` of the player against the
+laps global `0x002dab14`. Its windows are `[3.41667, 5.5)` for a count of 0, `[9.5, 12.0)` at laps minus 1,
+`[12.4, 13.3)` at laps, `[6.0, 9.0)` otherwise. Only the first bound differs from the PSP's 3.2
+(reset value `0x405aaab9`). Ours plays it on a PS2 disc (`Clock::PULSE_PS2`, test
+`pulse_ps2_loads_slot_8_as_a_clocked_card`, red at 3.2 before). The effect is the phase of the `GO` strobe after
+the release. Whether the PSP's extra loop tick also holds on PS2 is unread.
+
 ## Pulse's gantry card against the original: sampler read, ten circuits laid (2026-10-18, `pulse-card-verify`)
 
 Follow-up to "Pulse: the gantry is a card too". **Method:** PPSSPP v1.20.4, software renderer,

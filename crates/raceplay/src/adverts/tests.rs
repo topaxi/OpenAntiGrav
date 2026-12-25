@@ -779,6 +779,10 @@ fn assert_slot_8_is_a_pulse_card(loaded: &crate::Loaded) {
 fn pulse_psp_loads_slot_8_as_a_clocked_card() {
     if let Some(loaded) = pulse_race("data/images/pulse-psp-usa.chd") {
         assert_slot_8_is_a_pulse_card(&loaded);
+        assert_eq!(
+            pre_lap_from(&loaded),
+            crate::gantry::PULSE_PRE_LAP_WINDOW.from
+        );
     }
 }
 
@@ -787,7 +791,22 @@ fn pulse_psp_loads_slot_8_as_a_clocked_card() {
 fn pulse_ps2_loads_slot_8_as_a_clocked_card() {
     if let Some(loaded) = pulse_race("data/images/pulse-ps2-eu.chd") {
         assert_slot_8_is_a_pulse_card(&loaded);
+        // PS2's first window starts later than PSP's 3.2 s; its executable's
+        // reset value is 0x405aaab9 (`docs/rendering/start-gantry.md`, "PS2's lap-0 window").
+        assert_eq!(pre_lap_from(&loaded), f32::from_bits(0x405a_aab9));
     }
+}
+
+fn pre_lap_from(loaded: &crate::Loaded) -> f32 {
+    let card = loaded.billboards.adverts.iter().find(|card| card.slot == 8);
+    let clock = card
+        .and_then(|card| card.timeline.as_ref())
+        .expect("a clocked card")
+        .clock();
+    clock
+        .window
+        .expect("Pulse holds a window before the first line")
+        .from
 }
 
 /// What Pulse's gantry card holds across its countdown, drawn on the GPU: the
