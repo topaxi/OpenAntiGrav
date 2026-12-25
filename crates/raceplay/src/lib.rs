@@ -194,6 +194,8 @@ pub mod hull_pose;
 mod pinned;
 mod repeat_falls;
 #[cfg(feature = "fx")]
+mod sections;
+#[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
 pub mod weapon_fx;
@@ -577,7 +579,7 @@ use hull_pose::{model_matrix_of, shaken_model_matrix_of};
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
-use visibility::{CAMERA_SEARCH_SAMPLES, OFF_TRACK_HALF_WIDTHS, visible};
+use visibility::visible;
 
 /// The track a race is flown on unless another is named.
 ///

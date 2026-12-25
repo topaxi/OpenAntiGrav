@@ -14,7 +14,7 @@ use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
 use oag_console_pack::craft;
 use oag_mesh::mesh::{self, DrawCall, Model, Texels};
-use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
+use oag_mesh::pvs::{DrawSections, TrackSets};
 use oag_vex::vex;
 
 /// The viewer's own camera and view test, for the counts.
@@ -273,22 +273,27 @@ fn main() -> Result<()> {
     let mut queue: Vec<oag_console_pack::moving::Queue> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let visibility = if hull || sky || gantry.is_some() {
-        None
+    let circuit = !(hull || sky || gantry.is_some());
+    let sets = if circuit {
+        TrackSets::load(&blob).map_err(anyhow::Error::msg)?
     } else {
-        let nodes = vex::nodes(&blob)?;
-        let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes)?;
-        let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
-        let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
-        let swaps = SwapConflicts::find(&pvs, &sections, &model);
-        println!(
-            "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
-            pvs.len(),
-            placement.placed,
-            placement.unplaced,
-            swaps.pair_count()
-        );
-        Some((pvs, swaps, sections))
+        None
+    };
+    let placed = match &sets {
+        Some(sets) => {
+            let nodes = vex::nodes(&blob)?;
+            let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
+            let (sections, placement) = DrawSections::place(&model, &governing, sets.pvs());
+            println!(
+                "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
+                sets.pvs().len(),
+                placement.placed,
+                placement.unplaced,
+                sets.swaps().pair_count()
+            );
+            Some(sections)
+        }
+        None => None,
     };
 
     // The pads stand in no section: they go in behind the circuit's own draws, after
@@ -298,7 +303,7 @@ fn main() -> Result<()> {
         model.alpha_tested_draws.len(),
         model.transparent_draws.len(),
     ];
-    let weapon_pads = if visibility.is_some() {
+    let weapon_pads = if circuit {
         pads::append(&mut model, &name, &blob)?
     } else {
         pads::WeaponPads::default()
@@ -310,17 +315,17 @@ fn main() -> Result<()> {
         (
             pack::List::Opaque,
             &model.draws,
-            visibility.as_ref().map(|v| &v.2.opaque),
+            placed.as_ref().map(|v| &v.opaque),
         ),
         (
             pack::List::Cutout,
             &model.alpha_tested_draws,
-            visibility.as_ref().map(|v| &v.2.alpha_tested),
+            placed.as_ref().map(|v| &v.alpha_tested),
         ),
         (
             pack::List::Transparent,
             &model.transparent_draws,
-            visibility.as_ref().map(|v| &v.2.transparent),
+            placed.as_ref().map(|v| &v.transparent),
         ),
     ];
     for ((list, calls, masks), own) in lists.into_iter().zip(own) {
@@ -527,9 +532,10 @@ fn main() -> Result<()> {
         }
     }
 
-    let path = match &visibility {
-        Some((pvs, swaps, _)) => camera_path(&blob, pvs, swaps)?,
-        None => Vec::new(),
+    let path = if circuit {
+        camera_path(&blob, sets.as_ref())?
+    } else {
+        Vec::new()
     };
     let built = pack::Pack {
         draws,
@@ -630,11 +636,7 @@ fn main() -> Result<()> {
 
 /// The closed racing ring, lifted to the hover height, with each point's up taken from the
 /// nearest spline point.
-fn camera_path(
-    blob: &[u8],
-    pvs: &oag_vex::pvs::TrackPvs,
-    swaps: &SwapConflicts,
-) -> Result<Vec<pack::PathPoint>> {
+fn camera_path(blob: &[u8], sets: Option<&TrackSets>) -> Result<Vec<pack::PathPoint>> {
     let nodes = vex::nodes(blob)?;
     let node = oag_vex::track::find_node(blob, &nodes).context("no WO Track node")?;
     let payload = blob
@@ -643,7 +645,6 @@ fn camera_path(
     let ai = oag_vex::track::parse(payload).map_err(|e| anyhow::anyhow!("{e}"))?;
     let course = oag_race::course::Course::from_track(&ai, None)
         .context("the authored paths do not close into a lap")?;
-    let padding = SectionPadding::from_track(&ai);
     let points: Vec<_> = ai.paths.iter().flat_map(|path| &path.points).collect();
     (0..course.len())
         .map(|i| {
@@ -658,8 +659,7 @@ fn camera_path(
             Ok(pack::PathPoint {
                 position: at.to_array(),
                 up: near.down.map(|v| -v),
-                visible: VisibleSet::around(pvs, &padding, swaps, near.section_id, near.section_id)
-                    .mask(),
+                visible: sets.map_or(u64::MAX, |sets| sets.path_mask(at.to_array())),
             })
         })
         .collect()

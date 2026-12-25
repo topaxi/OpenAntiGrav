@@ -720,7 +720,9 @@ pub fn visible(
 }
 
 mod section_view;
+mod track_sets;
 pub use section_view::{NEAR_REJECT_DEPTH, box_outside_view, sections_in_view};
+pub use track_sets::TrackSets;
 
 #[cfg(test)]
 mod tests;
