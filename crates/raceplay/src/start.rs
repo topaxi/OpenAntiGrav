@@ -1296,6 +1296,8 @@ impl Race {
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
             edges: Default::default(),
+            #[cfg(feature = "fx")]
+            leach_chains: Default::default(),
             #[cfg(feature = "sound")]
             wrong_way: Default::default(),
             #[cfg(feature = "sound")]

@@ -7,17 +7,17 @@
 # Run it after a change to the cues or to raceplay's `view` (not part of `just check`: two builds).
 # It builds into the worktree's own target and writes under `target/`.
 #
-# `OPEN` names the cues still decided by the view, so a view-less race raises fewer of them
-# (`LeachEnergy` off the drawn beam ribbon). An entry that no recording finds differing fails the
-# check: remove it. `Message` (the HUD's message board) is view-only too and no recording loads a
-# language, so none raises it.
+# `OPEN` names the cues still decided by the view, so a view-less race raises fewer of them; it is
+# empty. An entry that no recording finds differing fails the check: remove it. `Message` (the
+# HUD's message board) is view-only and no recording loads a language, so none raises it and the
+# check does not see it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export OAG_NO_AUDIO=1
 . scripts/oag-tmp.sh
 out=$(oag_tmp_root)/cue-parity
 mkdir -p "$out"
-OPEN=(LeachEnergy)
+OPEN=()
 failed=0
 reached=
 needed=
@@ -34,8 +34,6 @@ case_of() { # name source mode [track] [first_thrust]
     shift
     dump "" "$name-view" "$@"
     dump "--no-default-features --features sound" "$name-noview" "$@"
-    local pattern
-    pattern=$(printf ' %s \n' "${OPEN[@]}")
     local cue
     for cue in "${OPEN[@]}"; do
         if ! diff <(grep " $cue " "$out/$name-view") <(grep " $cue " "$out/$name-noview") >/dev/null; then
@@ -43,7 +41,10 @@ case_of() { # name source mode [track] [first_thrust]
         fi
     done
     for side in view noview; do
-        grep -v -F "$pattern" "$out/$name-$side" >"$out/$name-$side.kept" || true
+        cp "$out/$name-$side" "$out/$name-$side.kept"
+        for cue in "${OPEN[@]}"; do
+            sed -i "/ $cue /d" "$out/$name-$side.kept"
+        done
     done
     if diff "$out/$name-view.kept" "$out/$name-noview.kept" >"$out/$name.diff"; then
         echo "$name: equal, $(wc -l <"$out/$name-view.kept") lines"
