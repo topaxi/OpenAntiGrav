@@ -101,6 +101,9 @@ class Emulator:
         self.env = {**os.environ, "DISPLAY": "127.0.0.1:%d" % args.display, "OAG_SHOT_DISPLAY": "127.0.0.1:%d" % args.display,
                     "PP_HOME": str(self.home), "PPSSPP_EXTRA_INI": str(self.extra), "PPSSPP_START_SCRATCH": str(self.scratch),
                     "OAG_NO_AUDIO": "1", "OAG_DLC": str(ce.MAIN / "data" / "dlc")}
+        if args.emulator_dir:
+            self.env["PATH"] = "%s%s%s" % (args.emulator_dir.resolve(), os.pathsep, self.env["PATH"])
+        args.emulator = Path(shutil.which("PPSSPPSDL", path=self.env["PATH"]))
 
     def stop(self):
         subprocess.run([str(HERE / "ppsspp-start.sh"), self.args.lane, "stop"], env=self.env, stdout=subprocess.DEVNULL)
@@ -250,7 +253,10 @@ def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
             "state": "Time Trial, Venom, no opponents, craft at rest" + ("" if pose is None else ", put on the place and held")}
     cmd = ["uv", "run", "--with", "websocket-client", "python3", str(HERE / "psp-pulse-pair.py"), "--port", str(args.port),
            "--out", str(out), "--track", circuit["track_dir"], "--layout", circuit["layout"], "--team", circuit["ship"],
-           "--state", str(state), "--oag-game", str(args.oag_game), "--meta", json.dumps(meta)]
+           "--state", str(state), "--oag-game", str(args.oag_game), "--meta", json.dumps(meta),
+           "--emulator-binary", str(args.emulator)]
+    if args.emulator_patch:
+        cmd += ["--emulator-patch", args.emulator_patch]
     if pose is not None:
         position, forward, up = pose
         cmd += ["--mid-lap", "--hud-readout", "--place=" + ",".join(position), "--tangent=" + ",".join(forward),
@@ -303,6 +309,9 @@ def main():
     ap.add_argument("--oag-game", type=Path, default=ROOT / "target" / "debug" / "oag-game")
     ap.add_argument("--places-bin", type=Path, default=ROOT / "target" / "debug" / "examples" / "circuit_places")
     ap.add_argument("--place-ticks", type=int, default=180)
+    ap.add_argument("--emulator-dir", type=Path, help="the directory of the PPSSPPSDL to run (with its assets) instead of the "
+                                                      "one on PATH")
+    ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded in each pair")
     ap.add_argument("--attempts", type=int, default=2)
     args = ap.parse_args()
     if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
