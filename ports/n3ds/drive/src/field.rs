@@ -14,7 +14,7 @@ use oag_vex::shadow_occluder::Occluder;
 pub const TRACK: &str = r"Data\Environments\16_Track\track.vex";
 
 /// What a player picks in the menu.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Choice {
     pub mode: oag_race::Mode,
     /// The circuit's `.vex` entry.
@@ -34,6 +34,17 @@ pub struct Choice {
     pub tuning: oag_raceplay::front::tuning::Tuning,
     /// The language the race's strings are read in; the source's default when `None`.
     pub language: Option<String>,
+    /// The campaign cell this race was launched from.
+    pub cell: Option<Box<CellRace>>,
+}
+
+/// A grid cell as `RACE CAMPAIGN` launches it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CellRace {
+    /// The cell as its race reads it (`oag_raceplay::campaign::cell::raced_cell`).
+    pub cell: oag_tables::race_campaign::Cell,
+    pub difficulty: oag_tables::race_campaign::Difficulty,
+    pub plan: oag_raceplay::campaign::launch::CellPlan,
 }
 
 impl Default for Choice {
@@ -49,13 +60,14 @@ impl Default for Choice {
             difficulty: oag_ai::Difficulty::default(),
             tuning: oag_raceplay::front::tuning::Tuning::default(),
             language: None,
+            cell: None,
         }
     }
 }
 
 /// The race both sides load. `source` is a disc image, or the extraction made of it.
 pub fn options(source: &str, choice: &Choice) -> Options {
-    Options {
+    let mut options = Options {
         source: source.to_string(),
         server_source: true,
         // No override folder and no mod entries: the weapon values alone.
@@ -70,7 +82,19 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         difficulty: choice.difficulty,
         language: choice.language.clone(),
         ..Options::default()
+    };
+    if let Some(race) = &choice.cell {
+        oag_raceplay::campaign::cell::apply_cell(
+            &mut options,
+            &race.cell,
+            &race.plan,
+            Some(race.difficulty),
+        );
+        options.skill_level =
+            oag_raceplay::campaign::cell::campaign_skill_level(true, None, Some(race.difficulty));
+        options.campaign = true;
     }
+    options
 }
 
 /// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
@@ -181,7 +205,19 @@ impl Field {
         // original's driver flies the opponents, on the race box's default rung,
         // unless AI DRIVER says ours. Its own fallbacks keep our driver where the
         // tables do not read.
-        if !choice.ai_ours {
+        if let Some(cell) = &choice.cell {
+            let scale = oag_raceplay::campaign::cell::skill_scale(
+                &cell.cell,
+                Some(cell.difficulty),
+                stats.as_ref(),
+            );
+            oag_raceplay::campaign::cell::start_opponents(
+                &mut race.core.sim,
+                scale,
+                Some(cell.difficulty),
+                choice.ai_ours,
+            );
+        } else if !choice.ai_ours {
             race.core
                 .sim
                 .use_original_ai(None, options.difficulty.level());

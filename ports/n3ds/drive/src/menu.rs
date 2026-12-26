@@ -116,7 +116,52 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         difficulty: oag_ai::Difficulty::from_name(&pick.difficulty).unwrap_or_default(),
         tuning: offer.tuning.clone(),
         language: offer.language.clone(),
+        cell: None,
     }
+}
+
+/// The race a confirmed campaign cell asks for: the cell's circuit, mode, class and laps, on
+/// the RACE page's team.
+///
+/// # Errors
+///
+/// A cell whose mode or circuit the data folder cannot race.
+pub fn cell_choice(
+    pick: &Pick,
+    offer: &Offer,
+    cell: &oag_tables::race_campaign::Cell,
+    difficulty: oag_tables::race_campaign::Difficulty,
+) -> Result<Choice, String> {
+    let ladder = offer
+        .title()
+        .race
+        .speed_classes
+        .map_or(&[][..], |classes| classes.names);
+    let plan =
+        oag_raceplay::campaign::launch::plan_cell_for(cell, &pick.class, ladder, |mode, id| {
+            offer
+                .circuits
+                .of(mode)
+                .iter()
+                .find(|c| c.id.eq_ignore_ascii_case(id))
+                .map(|c| c.entry.clone())
+        })
+        .map_err(|refusal| format!("{}: {refusal}", cell.name))?;
+    if plan.mode == oag_race::Mode::Tournament {
+        return Err(format!("{}: a tournament cannot run here yet", cell.name));
+    }
+    let mut race = choice(pick, offer);
+    race.mode = plan.mode;
+    race.track.clone_from(&plan.leg_entries[0]);
+    race.class.clone_from(&plan.class);
+    race.weapons = cell.weapons;
+    race.kill_target = plan.eliminator_kill_target;
+    race.cell = Some(Box::new(crate::field::CellRace {
+        cell: oag_raceplay::campaign::cell::raced_cell(cell, plan.mode, Some(difficulty)),
+        difficulty,
+        plan,
+    }));
+    Ok(race)
 }
 
 /// What names a race's speed plans ([`crate::plans::parts`]).

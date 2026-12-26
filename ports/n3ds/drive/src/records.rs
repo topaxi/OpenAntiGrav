@@ -3,6 +3,7 @@
 //! through [`oag_records::copies`].
 
 use oag_hud::RecordTarget;
+use oag_raceplay::campaign::filing::CellRun;
 use oag_records::copies::{self, Card};
 use oag_records::{Counted, Key, Store};
 
@@ -15,6 +16,12 @@ pub(crate) struct Filing {
     class: String,
     title: &'static oag_title::Title,
     team: String,
+    /// The campaign cell raced, and the records' name for its campaign.
+    cell: Option<(
+        oag_tables::race_campaign::Cell,
+        oag_tables::race_campaign::Difficulty,
+        String,
+    )>,
     counted: Counted,
     filed: bool,
     /// A run nobody drives: a test's autopilot, script or handed-over weapon.
@@ -35,6 +42,13 @@ impl Filing {
             class: choice.class.clone(),
             title,
             team: choice.team.clone(),
+            cell: choice.cell.as_ref().map(|race| {
+                (
+                    race.cell.clone(),
+                    race.difficulty,
+                    oag_records::campaign_title(title, oag_assets::Platform::Psp),
+                )
+            }),
             counted: Counted::default(),
             filed: false,
             unattended: false,
@@ -95,6 +109,22 @@ impl Records {
         });
     }
 
+    /// What the card holds, for the campaign's screens.
+    #[must_use]
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// Lets `change` write on the records and returns the text to write to the card, `None`
+    /// with nothing to write.
+    pub fn edit(&mut self, change: impl FnOnce(&mut Store)) -> Option<String> {
+        change(&mut self.store);
+        if self.locked {
+            return None;
+        }
+        self.store.to_text().ok()
+    }
+
     /// Files `field`'s race, once: called at its finish and where the player leaves it. The
     /// text to write to the card, `None` with nothing to write.
     pub fn file(&mut self, field: &mut Field) -> Option<String> {
@@ -103,10 +133,22 @@ impl Records {
         }
         field.filing.filed = true;
         let key = field.filing.key.clone();
-        field
-            .race
-            .core
-            .file_record(&mut self.store, key, &mut field.filing.counted, None);
+        let run = field
+            .filing
+            .cell
+            .as_ref()
+            .map(|(cell, difficulty, title)| CellRun {
+                cell,
+                difficulty: *difficulty,
+                title,
+                counting: field.filing.title.campaign.counting_modes,
+            });
+        field.race.core.file_record(
+            &mut self.store,
+            key,
+            &mut field.filing.counted,
+            run.as_ref(),
+        );
         if field.race.core.sim.finished() {
             oag_raceplay::campaign::loyalty::bank_endrace(
                 &mut self.store,

@@ -47,6 +47,16 @@ pub struct Shell {
     pub prompts: &'static oag_title::prompts::Prompts,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub legend: Option<NavigationLegend>,
+    /// What a screen read off the disc after the menu lays itself out with.
+    pub layout: Layout,
+}
+
+/// The face scales, the design grid and the front-end root's globals of a loaded front end.
+#[derive(Debug, Clone, Default)]
+pub struct Layout {
+    pub faces: FaceScales,
+    pub grid: [f32; 2],
+    pub globals: Vec<(String, String)>,
 }
 
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
@@ -175,6 +185,14 @@ pub fn load(
     let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
     let atlases = [Some(menu_font.unwrap_or(font)), body, third];
     let placed = sheet.entries().to_vec();
+    let layout = Layout {
+        faces: scales,
+        grid,
+        globals: globals
+            .iter()
+            .map(|(key, value)| ((*key).into(), (*value).into()))
+            .collect(),
+    };
     Ok(Shell {
         title,
         sheet,
@@ -193,6 +211,7 @@ pub fn load(
         pure_pages,
         prompts: title.prompts,
         legend,
+        layout,
     })
 }
 
