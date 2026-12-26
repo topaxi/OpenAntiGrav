@@ -130,3 +130,47 @@ fn a_sequential_run_still_opens_on_the_disc_track() {
     audio.race_index = None;
     assert_eq!(audio.race_music_pick().known(&discs), Some(MUSIC_TRACK));
 }
+
+/// Every pick a session makes, for one seed: the first song, the songs after it, two steps
+/// back, the step forward again and a sequential run across the wrap.
+#[test]
+fn the_picks_of_a_seed_are_pinned() {
+    let discs = discs();
+    let mut audio = on_song(MusicOrder::Random, 0);
+    audio.race_index = None;
+    let mut trail = Vec::new();
+    let first = audio.race_music_pick().resolve_for_test(&discs, 16);
+    audio.set_race_index(first);
+    trail.push(first);
+    let mut at = first;
+    for _ in 0..20 {
+        at = exact_index(audio.take_next_race_pick(&discs, at));
+        audio.set_race_index(at);
+        trail.push(at);
+    }
+    for _ in 0..2 {
+        at = exact_index(audio.take_previous_race_pick(&discs, at).expect("earlier"));
+        audio.set_race_index(at);
+        trail.push(at);
+    }
+    for _ in 0..3 {
+        at = exact_index(audio.take_next_race_pick(&discs, at));
+        audio.set_race_index(at);
+        trail.push(at);
+    }
+    audio.set_music_order(MusicOrder::Sequential);
+    at = audio
+        .take_next_race_pick(&discs, 15)
+        .resolve_for_test(&discs, 16);
+    trail.push(at);
+    at = audio
+        .take_previous_race_pick(&discs, 0)
+        .expect("sequential")
+        .resolve_for_test(&discs, 16);
+    trail.push(at);
+    assert_eq!(trail, PINNED);
+}
+
+const PINNED: [usize; 28] = [
+    0, 1, 8, 9, 14, 12, 6, 11, 10, 13, 2, 5, 3, 15, 4, 7, 8, 5, 15, 4, 3, 4, 15, 4, 3, 1, 0, 15,
+];
