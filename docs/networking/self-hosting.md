@@ -68,6 +68,58 @@ address, key or token**, only counts, race titles, times, the build and when the
 certificate ends, so a web server may publish it as it is. A file that cannot be written is
 warned about once and does not stop the lobby.
 
+## Visitors per day
+
+The lobby counts what happens on it each UTC day. **Numbers and dates only**: no name,
+address, key, client id or hash of one reaches the counts, the file or the line, and
+none of it is in the public status file.
+
+| Field | Counts |
+|---|---|
+| `connections` | people whose hello the lobby welcomed as new. **The same person again counts again** (a second launch, a reconnect without its session token, a player's key ending its own earlier session); a session token taking its own session over does not |
+| `peak_people` | the most held at once, a lost link not yet noticed included, and whoever is still connected when a day begins |
+| `rooms_opened` | rooms made, run by the server or by a player |
+| `rooms_closed_without_race` | rooms closed that no race ever came up in (a race that failed to load is none). A room still open when the lobby stops is not closed |
+| `races_started` | races that came up and were handed to their people; each leg of a Tournament is one |
+| `races_finished` | those that ended with a result board (a crash, a cut or a race everybody left before any result has none). One that crosses midnight starts on one day and finishes on the next |
+| `player_hosted_races` | those of `races_started` a player's machine ran |
+
+**A monitor's check is a visit only if it says hello.** A connection that only completes
+the handshake, the lobby's own probe of a hosting port, the path a guest opens to its
+host, a refused hello (a ban, a full lobby, a wrong build) and `oag-server status`, which
+reads a file, count as nothing. The lobby has no check of its own that says hello.
+
+One line is logged at `info` when a day ends, and one at a clean stop:
+
+```text
+lobby: day 2026-12-26: connections=4 peak_people=2 rooms_opened=2 rooms_closed_without_race=1 races_started=1 races_finished=1 player_hosted_races=0
+lobby: stopping, so far on day 2026-12-26: connections=4 ...
+```
+
+### The file
+
+`lobby-visits.json` beside the log folder: `$XDG_STATE_HOME/oag/lobby-visits.json`
+(`~/.local/state/oag/` when unset), `~/Library/Logs/oag/` on macOS,
+`%LOCALAPPDATA%\oag\` on Windows. `--visits-file FILE` names another; `--visits-file ''`
+keeps the counts in memory and the log only. Two lobbies of one user need two files.
+
+One line of JSON, days oldest first, at most 31 of them. A day the lobby never ran on
+is absent.
+
+```json
+{"format":1,"days":[{"day":"2026-12-26","connections":4,"peak_people":2,"rooms_opened":2,"rooms_closed_without_race":1,"races_started":1,"races_finished":1,"player_hosted_races":0}]}
+```
+
+`jq -c '.days[-7:][]' FILE` prints the last seven counted days; today (UTC) is the last
+entry only if the lobby has run today.
+
+It is written atomically, at most every 5 s while something changes, when a day begins
+and at a clean stop, so a killed lobby loses at most its last 5 s. A restart goes on from
+it. It never stops the lobby: a write that fails (a full disk, a folder that cannot be
+made) is warned about once and retried, a file that does not read is kept as
+`lobby-visits.json.damaged` and counting starts afresh, and one that cannot be opened at
+all is left alone.
+
 ## Stopping and updating
 
 Ask the lobby to stop with SIGTERM or one Ctrl-C. It starts no new race, tells every room,
