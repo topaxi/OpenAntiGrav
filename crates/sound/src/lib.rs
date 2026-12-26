@@ -569,7 +569,7 @@ pub struct Audio {
     /// never reset by a visit to the menus.
     race_index: Option<usize>,
     /// `MUSIC ORDER` and the deck a random order plays by.
-    race_order: race_order::RaceOrder,
+    race_order: playlist::Playlist,
     /// What the now-playing display re-triggers on ([`Audio::now_playing`]): one more for every race
     /// song that starts, and for a source switch that lands another name. A resume, or a switch
     /// to the same name, does not count.
@@ -755,7 +755,7 @@ impl Audio {
             race_voice: None,
             race_from: None,
             race_index: None,
-            race_order: race_order::RaceOrder::new(settings.music_order),
+            race_order: playlist::Playlist::new(settings.music_order, race_order::DEFAULT_SEED),
             song_serial: 0,
             song_starts: 0,
             song: None,

@@ -1,5 +1,5 @@
 use super::*;
-use crate::playlist::random_first_index;
+use crate::playlist::{Pick, random_first_index};
 use crate::race_music::RacePick;
 
 fn discs() -> MusicDiscs {
@@ -116,7 +116,10 @@ fn a_random_run_opens_on_a_drawn_song_and_a_ps2_boot_never_on_the_menus() {
             {
                 let mut twin = on_song(MusicOrder::Random, 0);
                 twin.race_index = None;
-                twin.race_order.shuffle.draw_seed()
+                match twin.race_order.first() {
+                    Pick::Random(seed) => seed,
+                    other => panic!("a random order draws a seed, not {other:?}"),
+                }
             },
             16,
             false,
