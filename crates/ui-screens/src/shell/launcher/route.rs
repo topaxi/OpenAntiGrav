@@ -9,13 +9,8 @@ mod kit;
 pub use draw::artwork;
 pub use face::release as release_fields;
 
-/// Screen pixels a grid unit covers on the screen the desktop's art is sized for, about 1080p.
-pub const PIXELS: f32 = 4.0;
-
-/// `size`, a raster size at [`PIXELS`], for a screen of `pixels` a grid unit.
-fn sized(size: u32, pixels: f32) -> u32 {
-    ((size as f32 * pixels / PIXELS).round() as u32).max(8)
-}
+pub use super::icons::PIXELS;
+use super::icons::sized;
 
 use std::collections::BTreeMap;
 

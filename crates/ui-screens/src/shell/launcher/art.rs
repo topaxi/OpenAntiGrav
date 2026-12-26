@@ -7,6 +7,7 @@ use oag_texture::replacer::Image;
 
 use super::cards::{DISC_KEY, LOGO_LEFT, LOGO_WIDTH, logo_key, picture_key};
 use super::route::{self, luma_key};
+use super::{baked, icons};
 
 /// The widest a picture is kept. A card is at most about 600 pixels across on a
 /// 1080p screen; the 1920-wide ones are averaged down so the sheet's bilinear
@@ -23,11 +24,6 @@ fn full_width(pictures: usize) -> u32 {
     let share = (FULL_COUNT as f32 / pictures.max(1) as f32).sqrt();
     ((FULL_WIDTH as f32 * share) as u32).clamp(ART_WIDTH, FULL_WIDTH)
 }
-
-/// The disc's raster size, a good deal over its size on screen.
-const DISC_PIXELS: u32 = 48;
-
-const DISC_SVG: &[u8] = include_bytes!("../../../../../assets/ui/launcher-disc.svg");
 
 /// What came back from [`load`].
 #[derive(Debug)]
@@ -85,7 +81,7 @@ pub fn build(
             images.push(decoded(logo_key(&art.source, art.name), logo));
         }
     }
-    images.extend(disc(sized(DISC_PIXELS)));
+    images.extend(disc(icons::disc_side(pixels)));
     if route {
         images.extend(route::artwork(pixels));
     }
@@ -188,10 +184,7 @@ fn decoded(src: String, picture: Image) -> DecodedImage {
 }
 
 fn disc(side: u32) -> Option<DecodedImage> {
-    let icon = oag_hud::svg::VectorIcon::parse(DISC_KEY.to_string(), DISC_SVG)
-        .inspect_err(|e| log::warn!("the launcher's disc will not parse: {e}"))
-        .ok()?;
-    let rgba = icon.rasterise(side, side)?;
+    let rgba = baked::draw(DISC_KEY, icons::DISC_SVG, side, side)?;
     Some(decoded(
         DISC_KEY.to_string(),
         Image {
