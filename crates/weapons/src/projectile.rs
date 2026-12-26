@@ -344,6 +344,11 @@ impl Occupied {
         }
     }
 
+    fn first_free(&self) -> Option<usize> {
+        let word = self.0.iter().position(|word| *word != u32::MAX)?;
+        Some(word * 32 + self.0[word].trailing_ones() as usize)
+    }
+
     /// The slots of either.
     #[must_use]
     pub fn or(self, other: Self) -> Self {
@@ -400,6 +405,18 @@ impl Projectiles {
             occupied.0[index / 32] |= u32::from(slot.kind.is_some()) << (index % 32);
         }
         occupied
+    }
+
+    /// Counts in what was put in the air since `occupied` was asked for.
+    ///
+    /// Everything takes the first free slot, so what is new follows on in the first ones
+    /// `occupied` leaves out. One emptied since stays in it.
+    pub fn count_in(&self, occupied: &mut Occupied) {
+        while let Some(slot) = occupied.first_free()
+            && self.slots[slot].kind.is_some()
+        {
+            occupied.set(slot, true);
+        }
     }
 
     /// The slots `occupied` names, in index order. One emptied since is still handed out,
