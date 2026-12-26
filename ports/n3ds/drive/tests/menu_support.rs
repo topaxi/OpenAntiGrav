@@ -44,6 +44,7 @@ fn the_3ds_shows_these_rows() {
             "graphics: CAMERA VIEW",
             "graphics: BACK",
             "audio: SFX VOLUME",
+            "audio: ANNOUNCER VOLUME",
             "audio: MASTER VOLUME",
             "audio: BACK",
             "controls: SIDESHIFT",

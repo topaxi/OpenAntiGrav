@@ -170,3 +170,24 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     let changed = front.take_options().expect("the page was left");
     assert_eq!(changed.graphics.camera_view, CameraView::Far);
 }
+
+#[cfg(feature = "sound")]
+#[test]
+fn the_announcer_row_turns_the_speech_bus_alone() {
+    use oag_audio::Bus;
+    use oag_raceplay::front::options::Volumes;
+    let mut sound = n3ds_drive::sound::Sound::new(32_000);
+    let mut gains = |volumes: &Volumes| {
+        sound.set_mix(volumes);
+        sound
+            .mixer()
+            .with_mixer(|mixer| (mixer.bus_gain(Bus::Sfx), mixer.bus_gain(Bus::Speech)))
+    };
+    let full = gains(&Volumes::default());
+    let quiet = gains(&Volumes {
+        speech_volume: 0,
+        ..Volumes::default()
+    });
+    assert!(full.1 > 0.0, "{full:?}");
+    assert_eq!(quiet, (full.0, 0.0));
+}

@@ -42,6 +42,7 @@ fn the_psp_would_show_these_rows() {
             "graphics: CAMERA VIEW",
             "graphics: BACK",
             "audio: SFX VOLUME",
+            "audio: ANNOUNCER VOLUME",
             "audio: MASTER VOLUME",
             "audio: BACK",
             "controls: SIDESHIFT",

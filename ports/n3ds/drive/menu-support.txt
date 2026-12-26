@@ -70,7 +70,7 @@ lacks setting:audio.music_pool no music is played
 lacks setting:audio.music_source no music is played
 lacks setting:audio.music_volume no music is played
 lacks setting:audio.spatial_audio the console has one way to play
-lacks setting:audio.speech_volume no announcer is played
+serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
