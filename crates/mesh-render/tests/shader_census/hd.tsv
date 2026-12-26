@@ -115,7 +115,7 @@
 35fdb75f52c48cfd	generic
 361fe2658d5c8f7b	generic
 371c4a5e46243526	generic
-3724ed6188da406d	generic
+3724ed6188da406d	matcher:banner_art
 378c4af6fd6174b0	matcher:mag_wave
 37912a4a992fefdd	matcher:light_cone
 3791c52d31eac7b3	generic
@@ -152,7 +152,7 @@
 43cfcd7084d63ca5	matcher:layered_ground
 445f88aaf25dc517	generic
 4486eb2ecb6f8da2	generic
-454e6376273d568e	generic
+454e6376273d568e	matcher:banner_art
 45d12a910559bc7e	generic
 462a041b65378524	matcher:lightmapped_emissive
 4659052b06618ae6	generic
@@ -307,7 +307,7 @@
 8206261297ff40dc	generic
 82f4b120d253f88b	generic
 831a589a76a1a17b	generic
-836725c99387dbc2	generic
+836725c99387dbc2	matcher:banner_art
 83751110ebbf5729	generic
 83ab19f55a89315f	generic
 8410bd24bb215dff	generic
@@ -479,7 +479,7 @@ c93520056bdc1ec5	generic
 c97c314634e2a9da	matcher:lightmapped_emissive
 cb1186fe29fe480e	matcher:window_glass
 cb4fa5f985e2d984	matcher:crowd_bustle
-cbb9defdaae1cad3	generic
+cbb9defdaae1cad3	matcher:banner_art
 cc09c268df098caa	generic
 cc2f0388ece97e1c	matcher:fall
 ccbe2615c3ae8079	matcher:refraction
@@ -510,7 +510,7 @@ d5d36c68387157b6	matcher:plasma_ribbon
 d60388f9442afa8e	matcher:alpha_emissive
 d6128c9c65ccb82a	matcher:alpha_emissive
 d61f9c1bac8382a9	generic
-d6b82cc380dedfb1	generic
+d6b82cc380dedfb1	matcher:banner_art
 d77746f02f6d8e2e	generic
 d7a02f424108f422	generic
 d7b7a34a35768df5	generic
@@ -607,7 +607,7 @@ fc3096eb6a7a38fc	matcher:vertex_scroll
 fc951c3ae3e54662	generic
 fc951c3ae3e54662	matcher:vertex_scroll
 fca698c2f7c1fe9d	generic
-fcf273af2f2ddbc8	generic
+fcf273af2f2ddbc8	matcher:banner_art
 fe2df387c2364aa7	matcher:alpha_emissive
 ff0edbb44af01544	matcher:bomb_tint
 ff44ef6afe42d46a	matcher:rim_glow
