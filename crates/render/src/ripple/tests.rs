@@ -76,6 +76,7 @@ fn the_road_rises_under_the_bump_and_settles_back_exactly() {
     let (mut ripple, base) = one_span();
     let mut scratch = Vec::new();
     let wave = Wave {
+        barred: None,
         centre: 110.0,
         amplitude: 12.0,
         half_width: 40.0,
@@ -123,6 +124,7 @@ fn a_span_the_bump_does_not_reach_is_never_written() {
     let mut scratch = Vec::new();
     let mut calls = 0;
     let wave = Wave {
+        barred: None,
         centre: 500.0,
         amplitude: 12.0,
         half_width: 40.0,
@@ -138,6 +140,7 @@ fn the_bump_reaches_across_the_start_line() {
     let mut calls = 0;
     // A lap on from 110: the same place, reached only by wrapping.
     let wave = Wave {
+        barred: None,
         centre: 1110.0,
         amplitude: 12.0,
         half_width: 40.0,
@@ -151,6 +154,7 @@ fn displace_agrees_with_what_update_wrote() {
     let (mut ripple, base) = one_span();
     let mut scratch = Vec::new();
     let wave = Wave {
+        barred: None,
         centre: 112.0,
         amplitude: 9.0,
         half_width: 30.0,
@@ -199,6 +203,7 @@ fn two_spans_sharing_a_batch_add() {
     assert_eq!((built.placed, ripple.len()), (2, 1));
     let base = vec![vertex(0.0)];
     let wave = Wave {
+        barred: None,
         centre: 120.0,
         amplitude: 12.0,
         half_width: 40.0,
@@ -210,4 +215,18 @@ fn two_spans_sharing_a_batch_add() {
     // One owner puts the vertex at 115, the other at 125: 5 units either side.
     let want = 2.0 * height(5.0, 12.0, 40.0);
     assert!((y - want).abs() < 1e-4, "{y} vs {want}");
+}
+
+#[test]
+fn a_barred_route_is_left_alone() {
+    let (mut ripple, base) = one_span();
+    let wave = Wave {
+        barred: Some(0),
+        centre: 110.0,
+        amplitude: 12.0,
+        half_width: 40.0,
+    };
+    let mut written = 0;
+    ripple.update(Some(wave), &base, &mut Vec::new(), |_, _| written += 1);
+    assert_eq!(written, 0);
 }

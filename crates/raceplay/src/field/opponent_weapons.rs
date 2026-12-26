@@ -813,16 +813,22 @@ impl RaceSim {
             && let (Some(course), Some(progress)) = (self.course.as_deref(), mine.standing.progress)
         {
             let length = course.length();
-            let mut gap = (progress - wave.progress) * wave.direction;
-            if length > 0.0 {
-                while gap < 0.0 {
-                    gap += length;
+            for front in self
+                .quake_fronts_at(wave, body.position)
+                .into_iter()
+                .flatten()
+            {
+                let mut gap = (progress - front) * wave.direction;
+                if length > 0.0 {
+                    while gap < 0.0 {
+                        gap += length;
+                    }
+                    while gap >= length {
+                        gap -= length;
+                    }
                 }
-                while gap >= length {
-                    gap -= length;
-                }
+                consider(gap);
             }
-            consider(gap);
         }
         if self.world.leach_beams.iter().flatten().any(|beam| {
             usize::from(beam.target) == slot

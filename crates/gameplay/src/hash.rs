@@ -834,6 +834,7 @@ fn write_quake(hasher: &mut StateHasher, quake: &Option<Wave>) {
                 slowdown_time,
                 hit,
                 age,
+                fronts,
             } = wave;
             hasher.write_u8(*owner);
             hasher.write_f32(*progress);
@@ -844,8 +845,26 @@ fn write_quake(hasher: &mut StateHasher, quake: &Option<Wave>) {
             for latch in hit {
                 hasher.write_u8(u8::from(*latch));
             }
+            // Written only on a circuit that forks, so a wave on any other hashes as it did.
+            if let Some(fronts) = fronts {
+                write_quake_front(hasher, &fronts.lead);
+                if let Some(second) = &fronts.second {
+                    write_quake_front(hasher, second);
+                }
+            }
         }
     }
+}
+
+fn write_quake_front(
+    hasher: &mut StateHasher,
+    front: &oag_weapons::projectile::quake::fronts::Cursor,
+) {
+    let oag_weapons::projectile::quake::fronts::Cursor { path, node, past } = front;
+    hasher.write_u8(1);
+    hasher.write_u32(u32::from(*path));
+    hasher.write_u32(u32::from(*node));
+    hasher.write_f32(*past);
 }
 
 /// [`write_quake`]'s shape: a discriminant byte, then every field.

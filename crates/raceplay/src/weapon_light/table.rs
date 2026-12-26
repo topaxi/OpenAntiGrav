@@ -246,11 +246,12 @@ impl Race {
                 .map(|at| steady(at, table.leach_beam)),
         );
         if self.core.sim.world.quake.is_some() {
-            let wave = self.view.quake_surface_drawn(&self.core);
-            let point = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
-            let (left, right) = (point(wave.point_a), point(wave.point_b));
-            if left != right {
-                lights.extend(quake_records(table, left, right, point(wave.up)));
+            for wave in self.view.quake_surface_drawn(&self.core) {
+                let point = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
+                let (left, right) = (point(wave.point_a), point(wave.point_b));
+                if left != right {
+                    lights.extend(quake_records(table, left, right, point(wave.up)));
+                }
             }
         }
         lights.extend(

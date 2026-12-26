@@ -262,7 +262,7 @@ pub fn frame_of<'a>(race: &'a Race, queued: Queued) -> RaceFrame<'a> {
             listener: listener_of(race),
             internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
             sight: race.sight_state(),
-            quake_point: race.quake_point(),
+            quake_points: race.quake_points(),
         },
         queued,
     )

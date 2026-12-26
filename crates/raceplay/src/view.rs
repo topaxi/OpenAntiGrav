@@ -392,7 +392,7 @@ pub struct RaceView {
     /// wave, or `None` when no Quake is in flight. One slot, not an array,
     /// the same shape [`oag_gameplay::World::quake`] itself takes - see that
     /// field's own doc comment for why.
-    pub(super) quake_effect: Option<psys::Playing>,
+    pub(super) quake_effect: [Option<psys::Playing>; 2],
     /// The [`Trigger::DetonatorEmp`] instance riding the EMP wave's front, or `None` with no
     /// wave in flight. See `RaceView::advance_emp_visual`.
     pub(super) emp_effect: Option<psys::Playing>,
@@ -418,12 +418,12 @@ pub struct RaceView {
     /// HD's LeachBeam strip: every craft's anchor trail. `Some` only where the
     /// title draws the strip - see [`crate::leach_strip`].
     pub(super) leach_strip: Option<crate::leach_strip::Strip>,
-    /// Where the travelling wave is, on the road, for `~QUAKETRAVEL`: the
-    /// midpoint [`Self::quake_effect`] follows. `None` with no wave.
-    pub(super) quake_point: Option<oag_core::math::Vec3>,
+    /// Where each front of the travelling wave is, on the road, for `~QUAKETRAVEL`:
+    /// the midpoint [`Self::quake_effect`] follows. `None` with no such front.
+    pub(super) quake_point: [Option<oag_core::math::Vec3>; 2],
     /// The road's lift under that wave, for the surfaces the title's
     /// materials mark - see [`Race::quake_wave`]. `None` with no wave.
-    pub(super) quake_surface: Option<oag_mesh_render::mesh_render::QuakeWave>,
+    pub(super) quake_surface: [Option<oag_mesh_render::mesh_render::QuakeWave>; 2],
     /// The [`Trigger::LeachbeamEnergy`] instance riding the craft a beam is
     /// fastened to, or `None` when no link is connected: one per entry of
     /// [`oag_gameplay::World::leach_beams`], which it follows by index.

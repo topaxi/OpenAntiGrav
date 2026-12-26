@@ -176,9 +176,10 @@ bytes (leading floats, links, path and `t` range) are not decoded.
    unread; the wash is Pulse's law, inherited. The other nine kinds are unread too, so no
    Pure detonation washes the screen.
 3. **The wave's travel speed** on Pure (ours: Pulse's fixed 270, chosen).
-4. **The second instance.** The loop runs twice and `_DAT_0028b668 = 2` on a fork (a span
-   with two forward neighbours); Vineta K was not checked for a fork, and ours is a single
-   instance.
+4. **The second instance**, wired. The loop runs twice and `_DAT_0028b668 = 2` on a fork (a span
+   with two forward neighbours). Of Pure's circuits only Sinucit forks (twice; both discs), and
+   ours walks it with Pulse's two fronts
+   ([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md#forks-what-this-project-walks)).
 5. **The VR build:** `WO_QUAKE_VR` and the dropped lift (`0x08a8f604`) **wired 2026-12-08**
    (`oag_title::Effects::quake_vr`, `oag_raceplay::EffectHandles::with_vr_fx`; the circuit's
    own `<VrFx>`, off in a Zone race as for the sound banks). Not yet paired against PPSSPP.
