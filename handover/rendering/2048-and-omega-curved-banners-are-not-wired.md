@@ -17,6 +17,8 @@ sampler hashes.
 
 - What 2048 and Omega draw on these slots today against their originals is not looked at.
 - Their fragment programs (Vita GXP, PS4) are not read, so HD's law is not assumed for them.
+- Their declarations put both named pairs on the `float4`'s second half; the vertex programs
+  say which halves are really read.
 
 ## Next Steps
 

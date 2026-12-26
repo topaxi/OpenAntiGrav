@@ -5740,12 +5740,21 @@ on Ubermall and Modesto Heights; each in both directions.
 
 Measured against the original's frames at the same poses, mean absolute grey over the banner
 box, before to after: Sol 2 lap 83 % 74.4 to 4.9 and 62.7 to 2.6; Ubermall Reverse lap 33 %
-29.6 to 9.1, lap 83 % 29.3 to 22.6.
+29.6 to 9.1, lap 83 % 29.3 to 22.6. The lap 83 % figure is mostly the two captures' camera: our
+whole frame sits 5 to 8 px off the original's, static buildings included. Shifting ours by
+(7, -1) and leaving out the HUD panel takes the banner box from 26.0 to 10.6 with mean colour
+98/88/114 against 99/88/114.
 
 ### Other titles
 
 - **2048: checked, applies, not wired.** The HD circuits in the DLC packs ship
   `nr_greyscale2colour` (Metropia, Sol 2, Tech De Ra) with the same two sampler hashes. It
-  ships no `nr_lcd_strips` material. Its programs are Vita's and were not read.
+  ships no `nr_lcd_strips` material. Its Vita programs were not read.
 - **Omega: checked, applies, not wired.** It ships `NR_greyscale2colour` (and `_1`, `_2`) and
   `NR_LCD_strips_alpha` with the same sampler hashes. Its compiled programs were not read.
+- **The second coordinate: checked, differs in the declaration.** The banner chunks of 2048's
+  Sol 2 and Omega's Sol 2 and Ubermall declare the same `float4` as HD (`0x875926de`, and
+  `0x1aefe524` for the LCD strips). Where HD puts the two named pairs on its two halves
+  (offsets 10 and 14), both put **both** names on the second half (offset 24 on the Vita, 20
+  on the PS4, with the `float4` at 20 and 16). Which halves their vertex programs read is
+  therefore not known from the declaration, and HD's split is not assumed for them.
