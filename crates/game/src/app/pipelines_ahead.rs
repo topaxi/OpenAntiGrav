@@ -198,10 +198,16 @@ impl Session {
                 recording.for_race(asked.kind, asked.circuit.as_deref(), asked.guess.as_deref())
             }
         };
-        // Saved here too: a player who quits before racing keeps what was compiled.
-        let save = {
+        // On the pass's thread, once all are made. Saved here too, so a player who quits before
+        // racing keeps what was compiled; and what the driver's compiler freed goes back, since
+        // the menus would sit on it (`docs/architecture/memory.md`, "Shaders compiled in the
+        // menus").
+        let finished = {
             let device = device.clone();
-            move || oag_gpu::driver_cache::save(&device)
+            move || {
+                oag_gpu::driver_cache::save(&device);
+                crate::heap::release_freed();
+            }
         };
         let pass = Pass::start(
             &device,
@@ -209,7 +215,7 @@ impl Session {
             list,
             asked.settings,
             Pass::default_threads(),
-            save,
+            finished,
         );
         self.pipelines_ahead.running = Some((pass, asked, Arc::clone(kept)));
     }

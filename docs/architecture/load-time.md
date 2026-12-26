@@ -2625,9 +2625,10 @@ named):
 4. **Omega's loading screen**: 16 to 17 main-thread frames of 20 to 60 ms, and frame 0
    (`launch_race`) 74 to 116 ms on Omega, 75 ms on 2048. Not a regression, but the only loading
    screen that visibly hitches on the Deck.
-5. **A first launch costs 27 s** (empty Mesa cache, `race-build` 25 s): a player sees it once. A
-   pipeline warm-up while the menus idle would move it off the press of LAUNCH; the menu's own
-   preview pipelines (`menu-source`, 6 built in 2 s) already do that for the menus.
+5. **A first launch costs 27 s** (empty Mesa cache, `race-build` 25 s): a player sees it once. The
+   menus now compile the race's pipelines ahead ("A race's shaders compile while the player is in the
+   menus" below); on the workstation a cold launch then costs about what a warm one does. Not
+   measured on the Deck or a phone.
 
 6. **HD's craft pipelines start compiling at the circuit's staging**: done on the workstation
    ("Sixteenth round" below), -0.47 s cold on HD Fury, -0.8 to -1.3 s on the Deck, a wash on the
@@ -3101,6 +3102,76 @@ gain would compete with the load. Pulse stays unwired until its hull glow stamp 
 
 Safe for determinism: `oag-mesh`, `oag-raceplay`'s load and scene and `oag-game` are outside the
 simulation crates; no simulation code changes, and the tick-300 state is the same.
+
+### A race's shaders compile while the player is in the menus
+
+With an empty driver cache 86 to 87 % of a race build is the driver compiling the mesh pipelines
+(Pulse PSP, RADV). The pipelines depend on nothing the menus do not know: the title, the circuit and
+the settings. So the menus create them, and the race finds them made.
+
+**What is compiled.** Each title carries `race_pipelines.tsv`, recorded from real races by
+`scripts/record-race-pipelines.py`: every circuit in a Single Race, a Zone race, a Zone Battle and a
+Detonator race, and every craft. A line is one pipeline: the circuits that asked for it, its state and
+its overrides. The recorder races with 4x MSAA and the simplified lighting, so a line says by itself
+what follows a setting, and `recorded::Settings::apply` puts the player's MSAA, texture filter, scene
+precision and lighting back. A setting that changes starts a new pass with the new set.
+
+**In which order.** The confirmed circuit's own first; without one, the common set (what at least half
+of the title's circuits ask for), then the rest of the circuit the RACE page stands on, then the crafts'.
+2048 starts a race from that page and confirms no circuit, so the page is followed once it has stood
+on a circuit for a second (chosen, not measured); running through the circuits starts nothing.
+
+**How it stays out of the way.** One to three threads (a quarter of the hardware's), at a lower
+scheduling priority on Linux and Android. The store is locked and the shader parsed there, never on
+the frame thread. A race loading, a race on screen, the launcher or another title stops the pass.
+A server and the web build have none; a run without a window has one only with
+`OAG_PIPELINES_AHEAD=1`, and `OAG_PIPELINES_AHEAD=0` turns it off everywhere.
+
+**None is compiled twice.** A pipeline has one claim (`compile::Claim`). A race that starts early
+claims what the pass has not begun, waits for what it is compiling and uses what is done.
+`race scene pipelines planned in the menus: N not begun, M still compiling` in the log counts them.
+
+**How a new shader gets in.** Run the script again. A race that asks for a pipeline the recording
+lacks still draws and compiles it in its load, so three tests watch:
+`every_recording_is_of_this_builds_shader` fails on an entry point or an override the shader no longer
+has; `ahead_pipelines_ground_truth` races one circuit of each title and pressing, and an HD Zone race,
+and names what the recording lacks (with one line cut from HD's it reports `1 of the 101 pipelines`);
+its `a_race_after_the_menus_compiles_nothing` drives Pulse from the menus to a race that builds none.
+
+**Confirm to first race frame, ms**, workstation (RX 7800 XT, RADV, Mesa 26.3.2), scripted menus
+without a window, old and new alternating, medians of 3 (Omega and Pure 2). Cold is an empty Mesa cache
+and `OAG_PIPELINE_CACHE=0`. Every pair drew the same pixels.
+
+| Title | Cold, 20 s in the menus | Cold, 1 s in the menus | Warm | Load average |
+| --- | --- | --- | --- | --- |
+| Pulse PSP | 3,351 to 709 | 3,543 to 3,005 | 486 to 426 | 5 to 9 |
+| HD Fury | 4,871 to 1,601 | 4,446 to 3,774 (6 pairs) | 2,132 to 2,056 | 10 to 38; the 1 s pairs 6 to 9 |
+| 2048 | 7,632 to 3,188 | 12,401 to 5,701 | 1,695 to 4,478 | 18 to 86 |
+| Omega | 13,009 to 10,366 | 16,429 to 15,588 | 11,622 to 8,848 | 20 to 43 |
+| Pure | 5,297 to 1,283 | 5,002 to 3,101 | 545 to 539 | 15 to 34 |
+
+Other builds ran beside every row but Pulse's and HD's 1 s pairs, so read the rest for their
+direction only. An earlier 2048 series at load 6 to 8 read 4,125 to 1,620 with the menus' pass finished
+and 1,741 to 1,637 warm. HD's 1 s case was 0.7 to 1.2 s *slower* in three pairs while the load
+climbed from 10 to 30, and faster in all six pairs at load 6 to 9; a low-priority thread that holds
+a pipeline the race waits for is a possible cause on a full machine, not a shown one.
+
+**Menu frames**, 120 Hz in a headless compositor on the same GPU, 14 s from boot, cold, four
+alternating rounds per title at load 42 to 99, the first 0.5 s left out:
+
+| Title | p99 off, ms | p99 on, ms | Worst off, ms | Worst on, ms | Frames over 12.5 ms, off / on |
+| --- | --- | --- | --- | --- | --- |
+| Pulse PSP | 10.4 to 12.9 | 9.8 to 10.1 | 14 to 165 | 13 to 88 | 48 / 9 |
+| HD Fury | 11.1 to 16.4 | 9.3 to 14.2 | 162 to 2,673 | 96 to 1,467 | 103 / 34 |
+| 2048 | 10.3 to 17.1 | 9.5 to 10.4 | 13 to 404 | 13 to 301 | 71 / 6 |
+
+The compiles add no long frame that shows; the differences are the machine's other work.
+
+**Memory**: [memory.md](memory.md), "Shaders compiled in the menus". The recordings add 0.42 MB to a
+binary (32 KB compressed).
+
+Not covered: a race with SCENERY SORT `depth` asks for 8 more on Pulse, compiled in its load as
+before; Omega's `Zone_3` does not race yet and is not recorded.
 
 ## Reproducing
 

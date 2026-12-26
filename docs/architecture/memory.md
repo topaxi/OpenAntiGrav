@@ -62,7 +62,8 @@ where a lot was just freed, never on the frame thread:
 
 - the end of `race_build::build` (the load's decode buffers are free once the
   scene is built), on the `race-build` thread;
-- the `race-drop` thread, after it drops a parked or quit race.
+- the `race-drop` thread, after it drops a parked or quit race;
+- the end of the menus' shader compiles, on their thread ("Shaders compiled in the menus").
 
 A third trim at the race hand-off (a `heap-trim` thread in
 `Session::finish_race_loading`, for what the swap of the loading stage frees)
@@ -678,6 +679,22 @@ budget, and the pipelines kept) and
 outside a load: `oag_assets::read_memo::held_bytes`, `oag_assets::read_ahead::held_bytes`).
 The pipeline count is the one the last build or trim left; the overlay never waits on a
 build.
+
+## Shaders compiled in the menus
+
+The menus compile a race's pipelines ahead ([load-time.md](load-time.md), "A race's shaders compile
+while the player is in the menus"), and glibc keeps what the driver's compiler frees. Anonymous
+memory after 15 s in the menus, cold driver cache, workstation (RADV), one run each:
+
+| Title | Without the pass | With it, no trim | With it, trimmed | Peak RSS, without / with |
+| --- | --- | --- | --- | --- |
+| Pulse PSP | 114 MB | 502 MB | 120 MB | 185 / 573 MB |
+| HD Fury | 490 MB | 886 MB | 366 MB | 564 / 1,058 MB |
+| 2048 | 380 MB | 776 MB | 381 MB | 641 / 852 MB |
+
+So the pass ends with `release_freed` (20 to 52 ms on its own thread). Video memory grew by 0 to 7
+MiB. The peak stays below that of the race that follows, which falls where the pass had finished
+(Pulse 1,132 to 881 MB, HD 1,859 to 1,560 MB) and rises by up to 20 % where it had one second.
 
 ## Open
 

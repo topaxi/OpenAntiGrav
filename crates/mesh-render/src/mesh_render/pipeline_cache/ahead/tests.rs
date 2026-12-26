@@ -22,8 +22,9 @@ fn a_scene_takes_on_what_the_pass_has_not_begun() {
             .lock()
             .unwrap()
             .build(|| scene((&device, &queue), PLAYED, workers));
-        assert_eq!(built, 0, "every pipeline was in the store");
-        assert_eq!(met.untouched, if workers == 2 { planned } else { 0 });
+        let begun_here = if workers == 2 { planned } else { 0 };
+        assert_eq!(built, begun_here as usize, "each counts as built once");
+        assert_eq!(met.untouched, begun_here);
     }
     work(&Mutex::new(jobs), &pass);
     assert_eq!(pass.compiled.load(Ordering::Relaxed), 0, "none made twice");
@@ -93,9 +94,10 @@ fn a_scene_asks_again_for_a_pipeline_the_pass_gave_up_on() {
     let (_, pipeline) = &jobs[0];
     assert!(pipeline.claim(compile::Claim::Ahead));
     pipeline.land(None);
-    let (built, _) = kept
+    let (built, met) = kept
         .lock()
         .unwrap()
         .build(|| scene((&device, &queue), PLAYED, 2));
-    assert_eq!(built, 1);
+    assert_eq!(built, jobs.len(), "that one and those not begun");
+    assert_eq!(met.untouched as usize, jobs.len() - 1);
 }

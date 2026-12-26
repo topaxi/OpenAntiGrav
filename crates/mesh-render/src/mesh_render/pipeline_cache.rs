@@ -871,8 +871,11 @@ pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
                 }
                 let pipeline = pipeline.clone();
                 if pipeline.claim(compile::Claim::Scene) {
-                    // Planned ahead and not begun: this scene compiles it.
+                    // Planned ahead and not begun: this scene compiles it, so it counts as built.
                     cache.planned.untouched += 1;
+                    cache.pipeline_hits -= 1;
+                    cache.built += 1;
+                    cache.built_keys.push(key);
                     match cache.pool.as_mut() {
                         Some(pool) => pool.submit_into(request, &pipeline),
                         None => pipeline.land(Some(request.create())),
