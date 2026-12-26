@@ -19,6 +19,8 @@ struct Shared {
     want: AtomicU8,
     random: AtomicBool,
     errors: AtomicU32,
+    /// The soundtrack's song a race is on, counted from 1.
+    track: AtomicU32,
 }
 
 struct Reader {
@@ -103,10 +105,16 @@ impl Music {
     /// The stream's figures, in one line.
     pub fn figures(&self) -> String {
         format!(
-            "{}, {} frames starved, {} read errors",
+            "{}, {} frames starved, {} read errors, {} order, race song {}",
             self.line,
             self.stream.starved(),
-            self.shared.errors.load(Ordering::Relaxed)
+            self.shared.errors.load(Ordering::Relaxed),
+            if self.shared.random.load(Ordering::Relaxed) {
+                "random"
+            } else {
+                "sequential"
+            },
+            self.shared.track.load(Ordering::Relaxed)
         )
     }
 }
@@ -139,6 +147,8 @@ unsafe extern "C" fn run(reader: *mut core::ffi::c_void) {
         reader.jukebox.pump();
         let errors = u32::try_from(reader.jukebox.errors).unwrap_or(u32::MAX);
         reader.shared.errors.store(errors, Ordering::Relaxed);
+        let track = u32::try_from(reader.jukebox.track() + 1).unwrap_or(0);
+        reader.shared.track.store(track, Ordering::Relaxed);
         // SAFETY: sleeping is always allowed.
         unsafe { ctru_sys::svcSleepThread(WAIT_NS) };
     }
