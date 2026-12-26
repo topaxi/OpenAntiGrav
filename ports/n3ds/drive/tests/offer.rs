@@ -2,7 +2,7 @@
 //! and a Classic circuit of Pure flies its own hull.
 
 use n3ds_drive::disc_offer;
-use n3ds_drive::field::{Field, hull_entry};
+use n3ds_drive::field::{Choice, Field, hull_entry, options};
 use n3ds_drive::menu::choice;
 use n3ds_drive::pure_results::Pages;
 use oag_gameplay::input::InputSnapshot;
@@ -233,4 +233,32 @@ fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
             );
         }
     }
+}
+
+/// The ports frame a race from the player team's `handlingstats.xml` (the converter's
+/// `handling/<team>.xml`, the PSP's own read of the disc). Pulse's Zone craft is the team's own
+/// ship, so the desktop's Zone race must frame from the same five blocks
+/// (`docs/gameplay/race-modes.md`, "Pure's Zone cameras are `Zone_01`'s own").
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_pulse_zone_race_frames_from_the_file_the_ports_read() {
+    let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
+    let image = image.to_str().expect("a path");
+    let choice = Choice {
+        mode: oag_race::Mode::Zone,
+        ..Choice::default()
+    };
+    let desktop = oag_raceplay::load_sim(&options(image, &choice))
+        .expect("the Zone race loads")
+        .stats;
+    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new()).expect("opens");
+    let dir = disc.title.race.handling_dir_for(&choice.team);
+    let entry = format!(r"{dir}\{}\handlingstats.xml", choice.team);
+    let file = disc.archives.read_name(&entry).expect("the team's file");
+    let ports = oag_tables::handling::from_blob(&file).expect("the file parses");
+    assert_eq!(desktop.internal_camera, ports.internal_camera);
+    assert_eq!(desktop.backward_camera, ports.backward_camera);
+    assert_eq!(desktop.bonnet_camera, ports.bonnet_camera);
+    assert_eq!(desktop.external_camera_far, ports.external_camera_far);
+    assert_eq!(desktop.external_camera_close, ports.external_camera_close);
 }

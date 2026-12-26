@@ -14,6 +14,7 @@ pub mod licences;
 pub mod menu;
 #[cfg(feature = "sound")]
 pub mod music;
+pub mod naming;
 pub mod painter;
 pub mod plans;
 pub mod pure_results;

@@ -1,10 +1,11 @@
 //! `settings.toml` in the console's own folder on the card: the `[race]` and `[ai]` sections
 //! that say what the RACE page last chose, and the `[audio]` and `[controls]` sections the
-//! OPTIONS rows write. Two copies, written as the records are (`oag_records::copies`).
+//! OPTIONS rows write, and `[player]` with the name and tag. Two copies, written as the records are (`oag_records::copies`).
 
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::{Kept, Offer, Pick};
 use oag_records::copies;
+use oag_ui_screens::player::{Player, Section};
 
 use crate::records::SETTINGS;
 
@@ -31,6 +32,21 @@ pub fn opening(offer: &Offer) -> Pick {
 /// The OPTIONS rows the card kept.
 pub fn options() -> Options {
     Kept::read(&text()).unwrap_or_default().options
+}
+
+/// The name and tag the card kept.
+pub fn player() -> Player {
+    Section::read(&text())
+}
+
+/// Writes the name and tag to the card.
+pub fn keep_player(player: &Player) {
+    let section = Section {
+        player: player.clone(),
+    };
+    if let Some(text) = oag_raceplay::front::merged(&text(), &section) {
+        copies::save(&mut { SETTINGS }, &text).ok();
+    }
 }
 
 /// Writes `pick` and `options` to the card. A card that takes nothing leaves them for this

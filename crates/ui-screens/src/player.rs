@@ -2,8 +2,11 @@
 //!
 //! Kept automatically when the first-run prompt is accepted (modern saves: no save slot). One
 //! name serves every title; whether a title asks for it, and for a tag, is `Title::profile`.
+//! The desktop and the ports keep the section, word the prompts and take the answer here.
 
 use serde::{Deserialize, Serialize};
+
+pub mod entry;
 
 /// Longest name any title's own entry holds (`oag_title::profile::Profile::NAME_AND_TAG`,
 /// `length="10"`). The shared name is cut to the smallest limit so every title can show it.
@@ -186,6 +189,24 @@ impl Player {
     }
 }
 
+/// The `[player]` section of a settings file, alone: what a port reads and writes beside its
+/// other sections.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Section {
+    #[serde(default)]
+    pub player: Player,
+}
+
+impl Section {
+    /// What `text` holds, cleaned; empty for a file with no section or one that does not read.
+    #[must_use]
+    pub fn read(text: &str) -> Player {
+        toml::from_str::<Self>(text)
+            .map(|section| section.player.cleaned())
+            .unwrap_or_default()
+    }
+}
+
 /// What a launch should ask for before the front end is usable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
@@ -231,6 +252,19 @@ mod tests {
             name: name.into(),
             tag: tag.into(),
         }
+    }
+
+    #[test]
+    fn a_file_with_no_player_section_reads_as_nobody_named_yet() {
+        assert_eq!(
+            Section::read("language = \"English\"\n[race]\n"),
+            Player::default()
+        );
+        assert_eq!(Section::read(""), Player::default());
+        assert_eq!(
+            Section::read("[player]\nname = \"kim\"\n"),
+            stored("kim", "")
+        );
     }
 
     #[test]
@@ -349,32 +383,5 @@ mod tests {
         assert_eq!(player.footer_tag(&Profile::NAME_AND_TAG), "ZOE");
         assert_eq!(player.footer_tag(&Profile::NAME_ONLY), "");
         assert_eq!(player.footer_tag(&Profile::NEITHER), "");
-    }
-
-    #[test]
-    fn a_hand_edited_file_is_cleaned_when_it_loads() {
-        let dir = oag_testdata::scratch::dir("player-clean");
-        let file = dir.join("settings.toml");
-        std::fs::write(
-            &file,
-            "[player]\nname = \"Zo\u{eb}_!!x\"\ntag = \"a-bcd\"\n",
-        )
-        .expect("write");
-        let loaded = super::super::load_from(&file).expect("loads");
-        std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(loaded.player, stored("Zoex", "ABC"));
-    }
-
-    #[test]
-    fn a_stored_name_survives_a_restart() {
-        let dir = oag_testdata::scratch::dir("player-name");
-        let file = dir.join("settings.toml");
-        let mut first = super::super::load_from(&file).expect("a fresh profile loads");
-        assert_eq!(first.player.name(), None);
-        first.player = stored("Zoe-7", "ZOE");
-        std::fs::write(&file, super::super::render(&first).expect("renders")).expect("writes");
-        let second = super::super::load_from(&file).expect("reloads");
-        std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(second.player, stored("Zoe-7", "ZOE"));
     }
 }

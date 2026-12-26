@@ -1,12 +1,13 @@
 //! `settings.toml` beside `EBOOT.PBP`: the POWER MODE choice and, in the desktop's own
 //! sections, what the RACE page last chose (`[race]`, `[ai]`) and what the OPTIONS rows hold
-//! (`[audio]`, `[controls]`). Two copies, written as the records are.
+//! (`[audio]`, `[controls]`), and `[player]` with the name and tag. Two copies, written as the records are.
 
 use std::string::String;
 
 use oag_raceplay::front::options::Options;
 use oag_raceplay::settings::{Ai, Race};
 use oag_records::copies;
+use oag_ui_screens::player::Player;
 use serde::{Deserialize, Serialize};
 
 use crate::power::Power;
@@ -23,6 +24,8 @@ pub struct Settings {
     pub ai: Ai,
     #[serde(flatten)]
     pub options: Options,
+    #[serde(default)]
+    pub player: Player,
 }
 
 impl Settings {

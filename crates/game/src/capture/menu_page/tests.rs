@@ -23,7 +23,7 @@ fn every_prompt_the_flag_names_draws_something_and_an_unknown_one_errors() {
         let list = prompt_draws(
             kind,
             "winston",
-            &crate::settings::Player::default(),
+            &oag_ui_screens::player::Player::default(),
             &strings,
             &skin,
             None,
@@ -56,7 +56,7 @@ fn every_prompt_the_flag_names_draws_something_and_an_unknown_one_errors() {
     let error = prompt_draws(
         "qwerty",
         "winston",
-        &crate::settings::Player::default(),
+        &oag_ui_screens::player::Player::default(),
         &strings,
         &skin,
         None,
@@ -82,7 +82,7 @@ fn tag_entry_with_no_source_is_an_error_not_an_empty_picture() {
     let error = prompt_draws(
         "tag-entry",
         "winston",
-        &crate::settings::Player::default(),
+        &oag_ui_screens::player::Player::default(),
         &strings,
         &skin,
         None,
@@ -300,7 +300,7 @@ fn the_player_grids_open_on_the_stored_name_and_tag() {
         22.0,
     );
     let strings = oag_ui::language::StringTable::default();
-    let player = crate::settings::Player {
+    let player = oag_ui_screens::player::Player {
         name: "zoe".into(),
         tag: "ZOE".into(),
     };
