@@ -82,12 +82,13 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's first row.
+    // RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's second row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     assert_eq!(front.menu_mut().page().id, "audio");
+    press(&mut front, Button::Down);
     // Five steps down the row and back up one: nothing to write while the page is open.
     for button in [
         Button::Left,
@@ -103,7 +104,7 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     press(&mut front, Button::Circle);
     let changed = front.take_options().expect("the page was left");
     assert_eq!(changed.audio.sfx_volume, 25);
-    assert_eq!(changed.audio.master_volume, 100);
+    assert_eq!(changed.audio.music_volume, 100);
     assert!(front.take_options().is_none(), "one save");
     assert!(front.flush_options().is_none(), "nothing left over");
     // CONTROLS, both rows, then the program is closed with the page open.

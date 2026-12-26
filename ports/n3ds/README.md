@@ -46,9 +46,11 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
-AUDIO (SFX VOLUME, ANNOUNCER VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST), PLAYER
-NAME, PLAYER TAG (asked on the first launch a person drives, `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS
-holds LICENCES; the pause screen has no GAME OPTIONS. SELECT in a race cycles the camera view
+AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT
+ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
+`docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES; the pause screen has no GAME
+OPTIONS. There is no MASTER VOLUME row: the console has its own volume control, so the master
+stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
@@ -104,14 +106,27 @@ them as stereo PS-ADPCM to `music/` in the data folder (about 7 MB a song, 110 M
 A thread above the race's reads 16 KiB at a time into the mixer's stream
 (`drive/src/music.rs`, `oag_audio::MusicStream`), which keeps about 1.7 s. The menu's song loops
 behind the menu; a race plays the soundtrack from GO, holds it through pauses and loads, keeps
-its place for the next race, and goes on to the next song at the end of one. A song that cannot
+its place for the next race, and goes on to the next song at the end of one, in the order the
+MUSIC ORDER row picks (`oag_sound::playlist`; a change is heard from the next song). A song that cannot
 be read is tried for five seconds and then left until another is wanted. A folder without
 `music/` races without it and says so. The music's figures follow the `sound:` line of the log.
 
 Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
 0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us
 of the 15,640 a buffer lasts, the race's thread 120 us a tick (worst 1,343); pictures 16.7 ms
-mean, none late at tick 789. What eight craft cost with and without music is not measured.
+mean, none late at tick 789.
+
+Eight craft on a New 3DS, 2026-12-26 (16_Track, one lap a pass of 2,679 ticks, one run each, so
+the picture difference is near noise), music against none:
+
+| | music | none |
+|---|---|---|
+| 2D pictures (a second), late | 2,608 (58.4), 71 | 2,628 (58.9), 51 |
+| 3D pictures (a second), late | 1,993 (44.6), 695 | 2,018 (45.2), 673 |
+| mixer us a tick on core 2, worst buffer | 1,706, 5,366 | 1,613, 5,069 |
+| race thread us a tick | 237 | 227 |
+
+A buffer lasts 15,640 us. 0 underruns, 0 frames starved, 0 read errors over 16,534 buffers.
 
 `ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
 does not ship. Without it the race is silent and one line says why.

@@ -13,7 +13,8 @@ serves page:licences
 serves page:options
 serves page:race
 serves setting:ai.difficulty
-serves setting:audio.master_volume
+serves setting:audio.music_order
+serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
@@ -66,10 +67,9 @@ lacks page:touch_controls no touch screen
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
 lacks setting:ai.prototypes the console races without prototypes
 lacks setting:display.opponent_paint the field wears the original paint; no choice is wired yet
-lacks setting:audio.music_order no music is played
-lacks setting:audio.music_pool no music is played
-lacks setting:audio.music_source no music is played
-lacks setting:audio.music_volume no music is played
+lacks setting:audio.master_volume the console has its own volume control
+lacks setting:audio.music_pool the console plays the disc's soundtrack alone
+lacks setting:audio.music_source one disc, so nothing to choose
 lacks setting:audio.spatial_audio only the original placement is wired
 serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet

@@ -1161,7 +1161,8 @@ fn race(
                 .title
                 .music
                 .is_some_and(oag_title::Music::song_waits_for_go),
-            percent: course.options.audio.master_volume,
+            percent: course.options.audio.music_volume,
+            order: course.options.audio.music_order.parse().unwrap_or_default(),
         });
         stopped |= press.stopped;
         confirmed |= press.confirmed;

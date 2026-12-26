@@ -1192,6 +1192,8 @@ fn run(
             }
             if let Some(changed) = shown_menu.take_options() {
                 options = changed;
+                // A volume changed in the menu is heard in the menu.
+                audio.set_mix(&options.audio);
                 if !testing {
                     picks::keep(&session.pick, &options);
                 }

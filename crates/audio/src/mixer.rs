@@ -682,6 +682,12 @@ impl Mixer {
         self.bus_gain[bus.index()]
     }
 
+    /// Reads the master gain.
+    #[must_use]
+    pub fn master_gain(&self) -> f32 {
+        self.master_gain
+    }
+
     /// Scales everything, after the buses. Used to mute wholesale.
     pub fn set_master_gain(&mut self, gain: f32) {
         self.master_gain = gain.max(0.0);

@@ -182,8 +182,11 @@ impl Audio {
         }
     }
 
-    /// The volume rows, onto the buses the races play through.
+    /// The AUDIO page's rows, onto the buses and the playlist.
     pub fn set_mix(&mut self, volumes: &Volumes) {
+        if let Some(music) = &self.music {
+            music.set_order(volumes.music_order.parse().unwrap_or_default());
+        }
         if let Some(sound) = &mut self.sound {
             sound.set_mix(volumes);
         }
