@@ -184,6 +184,18 @@ pub fn evaluate(
     }
 }
 
+/// The airbrakes' world force without the part that would speed the craft up: a component along
+/// the travel is removed, one against it stays.
+///
+/// Omega's `Craft_Update` does this to the summed force before adding it
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own"), so a steered airbrake never
+/// thrusts there as [`evaluate`]'s forward term makes it on Pulse.
+#[must_use]
+pub fn without_push(force: Vec3, velocity: Vec3) -> Vec3 {
+    let travel = velocity.normalize_or_zero();
+    force - travel * force.dot(travel).max(0.0)
+}
+
 /// Lateral grip, as a **body-local** force along the right axis.
 ///
 /// ```text

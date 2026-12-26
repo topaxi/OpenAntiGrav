@@ -302,10 +302,10 @@ pub const TITLE: &Title = &Title {
         ai: Some(r"Data\XML\WeaponAIstats.xml"),
         // HD's law, inherited: Omega's own executable is not checkable here.
         leach_drain: oag_title::weapons::LeachDrain::PerTrip,
-        // Omega's `Rocket_HitCraft` posts HD's falloff into the slot's `+0x120`, but its drain is
-        // unread and HD's posted law reddens `omega_event_xp_ground_truth`, so the push stays
-        // immediate (`rocket-craft-blast.md`, "The other titles").
-        blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
+        // Every blast posts HD's falloff into the slot's `+0x120`, and the ship's weapon update
+        // (v1.07 `0x01322370`) drains it as HD does
+        // (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`, "The push").
+        blast_push: oag_title::pre_race::Sourced::measured(oag_title::weapons::BlastPush::Posted),
         // `0x0132694b` onwards: `vita-2048-eu-v104/missile-endings.md`, "A craft hit: who pays".
         bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).

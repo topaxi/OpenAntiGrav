@@ -740,6 +740,13 @@ pub struct SimSetup {
     /// The disc's `<Collision shipWallCofR>`, the craft-wall restitution; `None` where it
     /// authors none, which leaves the engine's ([`oag_physics::laws::Laws::wall_restitution`]).
     pub wall_restitution: Option<f32>,
+    /// The disc's `<Collision shipShipCofR>`; `None` where it authors none. Only a title whose
+    /// pair resolver reads it ([`oag_title::craft_laws::UpdateLaws::pair_restitution_from_file`])
+    /// takes it.
+    pub pair_restitution: Option<f32>,
+    /// The circuit's family shares a wall touch among the hull points that made it
+    /// ([`oag_title::race::CircuitLineage::shares_hull_contacts`]).
+    pub shares_hull_contacts: bool,
     /// The disc's `<AIShipKillBalancing>` for this race's class, `None` where the title's
     /// damage code has no AI kill floor (`oag_title::destroyed::DestroyedCraft::ai_kill_floor`)
     /// or its file authors none for the class (`crate::ai_kill_floor`).

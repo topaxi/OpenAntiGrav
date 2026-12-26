@@ -2,8 +2,10 @@
 
 Three laws `oag_omega::race::CRAFT_LAWS` carried as inherited or held, read in the base
 `eboot.bin` (Ghidra `/omega/eboot-ps4-omega-eu.bin`, x86-64, image base `0x01000000`).
-**Static reading only**: Omega has no memory readout, so every score is capped at 84
-([rubric](../../../reverse-engineering/confidence-rubric.md)). The 1.07 patch `eboot.bin` was
+**Static reading only**, so every score is capped at 84
+([rubric](../../../reverse-engineering/confidence-rubric.md)); the box mass has since been read off a
+running craft, `(17.3333, 24, 17.3333)` at `body+0xb0` with mass `1`
+([omega-handling-ground-truth.md](../../../physics/omega-handling-ground-truth.md)). The 1.07 patch `eboot.bin` was
 not searched. HD's side, with its live captures, is on
 [craft-inertia.md](../ps3-hdfury-eu/craft-inertia.md) and
 [wall-response.md](../ps3-hdfury-eu/wall-response.md); 2048's read of the same three is on
@@ -165,4 +167,5 @@ with no inner loop before the damping (`+0x4b0` at `0x013467de`, `+0x4ac` at `0x
 takes a frame in **one** Euler step, as HD does
 ([wall-response.md](../ps3-hdfury-eu/wall-response.md), "One Euler step"), not Pulse's three.
 `oag_omega::race::CRAFT_LAWS` carries `integrator_steps: 1`, confidence **84**. The function is not
-renamed here: it is HD's `Physics_StepWorld` and `Body_Integrate` in one.
+renamed here: it is HD's `Physics_StepWorld` and `Body_Integrate` in one. Read live too: a body moves by its
+opening velocity alone in a step ([craft-update.md](craft-update.md), "What is Omega's own"), confidence 95.

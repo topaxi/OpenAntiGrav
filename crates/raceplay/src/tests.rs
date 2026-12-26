@@ -216,6 +216,7 @@ mod vertex_chunks;
 mod view_squeeze;
 mod viewer;
 mod viewpoint;
+mod wall_laws;
 mod way_back;
 mod weapon_shields;
 mod weapons;
@@ -372,6 +373,8 @@ fn setup(handling: Handling) -> SimSetup {
         ai_measured: oag_ai::Tuning::default(),
         class: "VENOM".to_string(),
         wall_restitution: None,
+        pair_restitution: None,
+        shares_hull_contacts: false,
         ai_kill_floor: None,
         opponents: false,
         no_opponents: false,

@@ -13,9 +13,17 @@
 //! (`e = 0.1`) and no tangential term at all, both as in the original's same build. It also
 //! has a separating test the one-body path lacks: a pair already moving apart faster than
 //! [`SEPARATING_LIMIT`] is left alone.
+//!
+//! # Omega's resolver differs in three terms
+//!
+//! [`respond_by`] takes the title's [`crate::laws::PairLaws`]. Omega's (v1.07 `Physics_StepWorld`,
+//! `0x013463f0`, `docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`) has `e` read from
+//! the global file, applies each craft's impulse at the contact point so it spins the craft, and
+//! weights the two impulses and the push by the craft's `immovability`. The shape test is the same.
 
 use oag_core::math::Vec3;
 
+use crate::laws::Laws;
 use crate::params::Dimensions;
 use crate::ship::{Body, ShipState};
 
@@ -32,6 +40,14 @@ pub const SEPARATING_LIMIT: f32 = 0.5;
 /// whatever their masses, as the original does (hence a constant, not a mass split).
 pub const POSITIONAL_SPLIT: f32 = 0.25;
 
+/// How much of the difference in two craft's immovability a pair's impulses take away from the
+/// sturdier one: Omega's `0.8` (`0x01860324`).
+pub const IMMOVABILITY_IMPULSE: f32 = 0.8;
+
+/// How much of the difference in immovability moves the overlap's push from the sturdier craft to
+/// the other: Omega's `0.2` (`0x01860328`).
+pub const IMMOVABILITY_PUSH: f32 = 0.2;
+
 /// A resolved contact between two craft.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct PairContact {
@@ -42,8 +58,12 @@ pub struct PairContact {
     /// The contact point: the midpoint of the two box centres (see [`overlap`]), the record the
     /// original's pair contact ring entries carry for the spark dispatch.
     pub point: Vec3,
-    /// The magnitude of the impulse that was applied along the normal.
+    /// The magnitude of the impulse along the normal before any weighting.
     pub impulse: f32,
+    /// The length of the impulse craft A received: [`Self::impulse`] times its weight.
+    pub impulse_a: f32,
+    /// The length of the impulse craft B received.
+    pub impulse_b: f32,
 }
 
 /// Whether two craft are touching, and where.
@@ -203,8 +223,8 @@ pub fn hull_radius(size: &Dimensions) -> f32 {
     half_extents(size).length()
 }
 
-/// Resolves one craft-to-craft contact, moving both bodies. Returns `None` when the pair is
-/// not touching or the gate refuses it.
+/// Resolves one craft-to-craft contact, moving both bodies, by Pulse's resolver. Returns `None`
+/// when the pair is not touching or the gate refuses it.
 ///
 /// Argument order does not change the outcome (equal and opposite impulse, symmetric split),
 /// which matters because a pair loop visits each pair in *some* order.
@@ -216,6 +236,28 @@ pub fn resolve(
 ) -> Option<PairContact> {
     let (normal, point, depth) = overlap(&a.body, a_size, &b.body, b_size)?;
     respond(a, b, normal, point, depth)
+}
+
+/// One craft of a pair: its state, its hull box and its `immovability`.
+#[derive(Debug)]
+pub struct Side<'a> {
+    /// The craft.
+    pub ship: &'a mut ShipState,
+    /// Its `<Misc width height length>`.
+    pub size: &'a Dimensions,
+    /// `<BespokeStats><Misc immovability>`, `0` where the file authors none.
+    pub immovability: f32,
+}
+
+/// [`resolve`] by a title's own [`crate::laws::PairLaws`]. Same symmetry: the argument order changes nothing.
+pub fn resolve_by(laws: &Laws, a: Side<'_>, b: Side<'_>) -> Option<PairContact> {
+    let (normal, point, depth) = overlap(&a.ship.body, a.size, &b.ship.body, b.size)?;
+    respond_by(
+        laws,
+        (a.ship, a.immovability),
+        (b.ship, b.immovability),
+        (normal, point, depth),
+    )
 }
 
 /// The response half of [`resolve`], given a contact: `Body_ResolveContactPair` proper.
@@ -237,9 +279,10 @@ pub fn resolve(
 /// degrees per second of yaw in one tick at a fast, offset first contact (`vn` around `-150`),
 /// reported from play as far more spin than the originals. The original produces none.
 ///
-/// **This is the pair path only.** A craft against the *track* goes through
-/// `Body_ResolveContact` and [`crate::wall`], which pass the real contact point (`0x0884eea4:
-/// move a1,s1`) and spin the craft at the `0.1` share `wall::ANGULAR_IMPULSE_SCALE` carries.
+/// **This is the pair path only, and Pulse's.** Omega's applies each impulse at the contact
+/// point ([`crate::laws::PairLaws::spins`]). A craft against the *track* goes through `Body_ResolveContact`
+/// and [`crate::wall`], which pass the real contact point (`0x0884eea4: move a1,s1`) and spin
+/// the craft at the `0.1` share `wall::ANGULAR_IMPULSE_SCALE` carries.
 ///
 /// **The lever arm still reaches the denominator** `D`, with the full angular compliance, so
 /// `j` is solved as if all the spin were applied and then none is: the pair-path version of
@@ -264,6 +307,33 @@ pub fn respond(
     point: Vec3,
     depth: f32,
 ) -> Option<PairContact> {
+    respond_by(&Laws::PULSE, (a, 0.0), (b, 0.0), (normal, point, depth))
+}
+
+/// [`respond`] by a title's [`crate::laws::PairLaws`], each craft with its `immovability`. `contact` is the
+/// normal (from B toward A), the point and the depth [`overlap`] returns.
+///
+/// Omega's (`Physics_StepWorld`, `0x013463f0`, from `0x01348e30`), with `n` from A to B here
+/// turned round to B toward A and `d` the difference the other way about:
+///
+/// ```text
+/// v_p      = v + omega x r
+/// vn       = (v_A,p - v_B,p) . n              resolve only if vn - 0.5 <= 0
+/// D        = 1/m_A + 1/m_B + n.((I_A^-1 (r_A x n)) x r_A) + the same for B
+/// j        = -(1 + e) vn / D                  e = <Collision shipShipCofR>
+/// d        = imm_A - imm_B                    (only if either is above 0)
+/// J_A      = j n * min(1, 1 - 0.8 d)          J_B = -j n * min(1, 1 + 0.8 d)
+/// v_i     += J_i / m_i
+/// omega_i += 0.1 * I^-1 (r_i x J_i)           (spin applied at the contact point)
+/// A       += n * (0.25 - 0.2 d) depth         B -= n * (0.25 + 0.2 d) depth
+/// ```
+pub fn respond_by(
+    laws: &Laws,
+    (a, immovability_a): (&mut ShipState, f32),
+    (b, immovability_b): (&mut ShipState, f32),
+    (normal, point, depth): (Vec3, Vec3, f32),
+) -> Option<PairContact> {
+    let pair = &laws.pair;
     let r_a = point - a.body.position;
     let r_b = point - b.body.position;
     let velocity_a = a.body.velocity_at(point);
@@ -284,21 +354,60 @@ pub fn respond(
         return None;
     }
 
-    let impulse = -(PAIR_RESTITUTION_PLUS_ONE * vn) / denominator;
-    // At each body's own centre: the linear half only.
-    a.body.apply_impulse(normal * impulse);
-    b.body.apply_impulse(-normal * impulse);
+    let impulse = -(pair.restitution_plus_one * vn) / denominator;
 
-    // The positional split: a quarter of the overlap each way, mass-independent.
-    a.body.position += normal * (POSITIONAL_SPLIT * depth);
-    b.body.position -= normal * (POSITIONAL_SPLIT * depth);
+    // Immovability: the sturdier craft takes less of the impulse and is pushed less.
+    let (weight_a, weight_b, push_a, push_b) =
+        if pair.immovability && (immovability_a > 0.0 || immovability_b > 0.0) {
+            // `d` is how much sturdier A is than B.
+            let d = immovability_a - immovability_b;
+            (
+                lighter(1.0 - IMMOVABILITY_IMPULSE * d),
+                lighter(1.0 + IMMOVABILITY_IMPULSE * d),
+                POSITIONAL_SPLIT - IMMOVABILITY_PUSH * d,
+                POSITIONAL_SPLIT + IMMOVABILITY_PUSH * d,
+            )
+        } else {
+            (1.0, 1.0, POSITIONAL_SPLIT, POSITIONAL_SPLIT)
+        };
+    let on_a = normal * (impulse * weight_a);
+    let on_b = -normal * (impulse * weight_b);
+
+    // Pulse applies each at its own centre: the linear half only.
+    if pair.spins {
+        apply_at_point(&mut a.body, r_a, on_a, laws);
+        apply_at_point(&mut b.body, r_b, on_b, laws);
+    } else {
+        a.body.apply_impulse(on_a);
+        b.body.apply_impulse(on_b);
+    }
+
+    // The positional split: a quarter of the overlap each way, mass-independent unless the
+    // craft differ in immovability.
+    a.body.position += normal * (push_a * depth);
+    b.body.position -= normal * (push_b * depth);
 
     Some(PairContact {
         normal,
         depth,
         point,
         impulse,
+        impulse_a: on_a.length(),
+        impulse_b: on_b.length(),
     })
+}
+
+/// `x` capped at one: a weight that only ever takes impulse away.
+fn lighter(x: f32) -> f32 {
+    if x < 1.0 { x } else { 1.0 }
+}
+
+/// `Body_ApplyImpulseAtPoint`: the impulse through the mass and, at `lever` from the centre, the
+/// turn the wall's resolver gives ([`crate::wall::angular_kick`]).
+fn apply_at_point(body: &mut Body, lever: Vec3, impulse: Vec3, laws: &Laws) {
+    let kick = crate::wall::angular_kick(body, lever, impulse, laws.momentum_rides_body);
+    body.apply_impulse(impulse);
+    body.angular_velocity += kick;
 }
 
 fn inverse_mass(body: &Body) -> f32 {

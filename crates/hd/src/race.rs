@@ -1128,6 +1128,7 @@ pub const HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig::Hove
     downforce_unscaled: oag_title::pre_race::Sourced::measured(false),
     snap: oag_title::pre_race::Sourced::measured(None),
     brakes_off: oag_title::pre_race::Sourced::measured(false),
+    grid_damped: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
 };
 
 /// HD's Zone handling: [`oag_title::zone_handling::ZoneHandling`].
@@ -1318,6 +1319,7 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x000f8610`) calls it once per body at `0x000f8854`
     // (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step"). Confidence 95.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
+    update: oag_title::craft_laws::UpdateLaws::PULSE,
     // No cage from the track header: HD's `CollisionCageFx` module (`0x0007bf40`-`0x0007d0f0`,
     // Pulse's literals) has no static caller, the track's `collisionCageEnabled` definition
     // attribute (`+0x1b7`, default `0`) is set by no HD definition, and on Chenghou Project, the

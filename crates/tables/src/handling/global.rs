@@ -279,15 +279,17 @@ impl StartBoost {
     }
 }
 
-/// `<Collision weaponHitMassFactor shipShipCofR shipWallCofR/>`, of which the craft-wall
-/// restitution is read.
+/// `<Collision weaponHitMassFactor shipShipCofR shipWallCofR/>`, of which the two restitutions
+/// are read.
 ///
 /// Wipeout HD's `Handling_ParseCollision` (`0x000c67a8`) stores the three into
 /// `g_WeaponHitMassFactor`, `g_ShipShipCofR` and `g_ShipWallCofR`, overwriting compiled
 /// defaults (`0.4` for the wall) in the pair table `Body_ResolveContact` reads. Read live
 /// as `0.8` from `"0.80f"` (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`), so a
-/// trailing `f` is accepted as the original's parser accepts it. Confidence **92**. The
-/// other two have no consumer here: the craft-craft resolver is not read.
+/// trailing `f` is accepted as the original's parser accepts it. Confidence **92**.
+/// Omega's pair resolver reads `shipShipCofR` as its restitution
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`); `weaponHitMassFactor` has no
+/// consumer here.
 ///
 /// **HD, 2048 and Omega author it** (byte-identical files); Pulse and Pure do not, and
 /// their executables carry none of the three names.
@@ -295,6 +297,8 @@ impl StartBoost {
 pub struct Collision {
     /// `shipWallCofR`, the craft-wall restitution.
     pub ship_wall_cof_r: f32,
+    /// `shipShipCofR`, the craft-craft restitution.
+    pub ship_ship_cof_r: f32,
 }
 
 impl Collision {
@@ -303,6 +307,7 @@ impl Collision {
     fn from_node(node: &Node) -> Result<Self> {
         Ok(Self {
             ship_wall_cof_r: c_number(node, Self::ELEMENT, "shipWallCofR")?,
+            ship_ship_cof_r: c_number(node, Self::ELEMENT, "shipShipCofR")?,
         })
     }
 }

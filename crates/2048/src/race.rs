@@ -1066,6 +1066,7 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x811d41c4`) calls the integrator (`0x811d2742`) once per body at
     // `0x811d4242`, and it has no loop: one Euler step, as HD's. Confidence 84.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
+    update: oag_title::craft_laws::UpdateLaws::PULSE,
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
