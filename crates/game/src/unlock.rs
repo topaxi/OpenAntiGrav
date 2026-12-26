@@ -3,7 +3,7 @@
 //!
 //! **Pure** gates on its list campaign's rows (`Track Selection` and `Class Selection` in
 //! its own chain, `docs/formats/pure-campaign.md`, "Unlocks"): a circuit by its own and its
-//! leagues' rows at the class being raced, a class by [`pure_list::classes_offered`].
+//! leagues' rows at the class being raced, a class by [`class_open`].
 //!
 //! **Pulse** gates on its campaign grids. `TrackSelection_PopulateList` (`0x088edf3c`) keeps a
 //! `PI_Track` only when `Definition_IsUnlocked` (`0x0888e29c`) passes - a
@@ -33,10 +33,7 @@
 mod model_gate;
 pub use model_gate::ModelGate;
 
-use oag_raceplay::campaign::pure_list;
-use oag_raceplay::campaign::unlock::{Gate, Raced, campaign_medal_of, unlock_all};
-
-use oag_tables::race_campaign;
+use oag_raceplay::campaign::unlock::{Gate, Raced, class_open};
 
 use crate::records::{self};
 use oag_raceplay::catalogue::Track;
@@ -56,23 +53,15 @@ pub fn refused_hint(
 }
 
 /// The race page's speed classes: the title's own, cut to those the profile has opened
-/// ([`pure_list::classes_offered`]; only Pure gates any).
+/// ([`class_open`]; only Pure gates any).
 #[must_use]
 pub fn race_page_classes(
     title: &'static oag_title::Title,
     records: &Store,
 ) -> Vec<oag_ui::menu::Choice> {
-    let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
-    let open = pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of);
-    let gated = title.campaign.classes_at_start.is_some();
     crate::scoreboard::speed_class_choices(title)
         .into_iter()
-        .filter(|choice| {
-            !gated
-                || open
-                    .iter()
-                    .any(|class| class.title().eq_ignore_ascii_case(&choice.value))
-        })
+        .filter(|choice| class_open(title, records, &choice.value))
         .collect()
 }
 
