@@ -312,7 +312,12 @@ pub struct Flame {
 impl Flame {
     /// The disc's two textures, and each craft's nozzle off its own hull. What does not
     /// load is not drawn, and `report` says so.
-    pub fn load(race: &mut Race, teams: &[std::string::String], source: &str) -> Self {
+    pub fn load(
+        race: &mut Race,
+        teams: &[std::string::String],
+        (mode, hulls): (oag_race::Mode, &[Option<std::string::String>]),
+        source: &str,
+    ) -> Self {
         let mut report = Vec::new();
         let mut flame = Self {
             spark: None,
@@ -324,21 +329,21 @@ impl Flame {
         let Ok(mut disc) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
             return flame;
         };
-        for (slot, team) in teams.iter().enumerate() {
-            let nozzle = disc
-                .archives
-                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
-                .ok()
+        let entry = |title, slot: usize| {
+            let own = hulls.get(slot).and_then(Option::as_deref);
+            teams
+                .get(slot)
+                .map(|team| n3ds_drive::field::hull_entry(title, mode, team, own))
+        };
+        for slot in 0..teams.len() {
+            let nozzle = entry(disc.title, slot)
+                .and_then(|entry| disc.archives.read_name(&entry).ok())
                 .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
                 .map(|(position, _)| position);
             race.set_nozzle(slot, nozzle);
         }
         let player = race.core.player_slot();
-        let hull = teams.get(player).and_then(|team| {
-            disc.archives
-                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
-                .ok()
-        });
+        let hull = entry(disc.title, player).and_then(|entry| disc.archives.read_name(&entry).ok());
         if let Some(hull) = hull {
             let art = craft_fx::collision_spark_art(
                 &mut disc.archives,

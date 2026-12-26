@@ -150,11 +150,7 @@ pub(crate) fn menu(report: &mut Report) {
 }
 
 /// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
-fn show(
-    report: &mut Report,
-    front: &mut front::Front,
-    idle: &mut u32,
-) -> Option<(Choice, Power)> {
+fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
     screen.flush();
@@ -327,20 +323,23 @@ impl Picture {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
-        let (title, circuit_hull) = (loaded.title, loaded.circuit_hull);
+        let title = loaded.title;
         let teams = loaded.teams.clone();
+        let flown = loaded.slot_hulls.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
-        let mut names: Vec<String> = Vec::new();
+        let mut crafts: Vec<(String, Option<String>)> = Vec::new();
         let slots = teams
             .iter()
-            .map(|team| {
-                names
+            .zip(flown)
+            .map(|craft| {
+                let craft = (craft.0.clone(), craft.1);
+                crafts
                     .iter()
-                    .position(|name| name == team)
+                    .position(|held| *held == craft)
                     .unwrap_or_else(|| {
-                        names.push(team.clone());
-                        names.len() - 1
+                        crafts.push(craft);
+                        crafts.len() - 1
                     })
             })
             .collect();
@@ -348,7 +347,7 @@ impl Picture {
             crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, title, |line| report.say(line));
-        let disc_hulls = hulls_of(source, (choice.mode, circuit_hull), &names)?;
+        let disc_hulls = hulls_of(source, choice.mode, &crafts)?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
             crate::now().wrapping_sub(started) / 1000 - loaded_ms - circuit_ms
@@ -362,7 +361,7 @@ impl Picture {
             hulls: Vec::<scene::Scene>::new(),
             far_hulls: Vec::new(),
             disc_hulls,
-            teams: names,
+            teams: crafts.into_iter().map(|(team, _)| team).collect(),
             slots,
             disc,
             gantry,

@@ -7,6 +7,7 @@
 
 pub mod options;
 pub mod tuning;
+pub mod variants;
 
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
@@ -137,6 +138,8 @@ impl Offer {
             kills: first_id(&self.kills),
             circuit: self.circuits.of(self.modes[0])[0].id.clone(),
             team: self.teams[0].id.clone(),
+            variant: String::new(),
+            hull: String::new(),
             class: self.classes[0].id.clone(),
             weapons: first_id(&self.weapons),
             driver: Ai::default().driver,
@@ -171,6 +174,11 @@ pub struct Pick {
     pub kills: String,
     pub circuit: String,
     pub team: String,
+    /// The VARIANT row's hull stem as picked, which a settings file keeps; empty for none.
+    pub variant: String,
+    /// The stem the race flies: [`Self::variant`] where the team has it open, set by the
+    /// host that supplies the row. Empty for the team's ordinary hull.
+    pub hull: String,
     pub class: String,
     /// `On` or `Off`.
     pub weapons: String,
@@ -212,6 +220,8 @@ impl Pick {
             kills: kept(&offer.kills, &race.kill_target, first.kills),
             circuit,
             team: kept(&offer.teams, &race.team, first.team),
+            variant: race.variant.clone(),
+            hull: String::new(),
             class: kept(&offer.classes, &race.class, first.class),
             weapons: kept(&offer.weapons, weapons, first.weapons),
             driver: ai.driver.clone(),
@@ -224,6 +234,7 @@ impl Pick {
         race.mode.clone_from(&self.mode);
         race.class = self.class.to_lowercase();
         race.team.clone_from(&self.team);
+        race.variant.clone_from(&self.variant);
         race.track.clone_from(&self.circuit);
         race.kill_target.clone_from(&self.kills);
         race.weapons.clone_from(&self.weapons);
@@ -267,6 +278,7 @@ impl Pick {
             "ai.driver" => self.driver = value,
             "ai.difficulty" => self.difficulty = value,
             "race.team" => self.team = value,
+            "race.variant" => self.variant = value,
             "race.weapons" => self.weapons = value,
             "race.track" => self.circuit = value,
             _ => return false,
@@ -307,6 +319,8 @@ impl Pick {
         menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
         menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
+        // Hidden until the host supplies the values the picked team has open.
+        menu.supply(ValueSource::RaceVariant, &[]);
         menu.supply(ValueSource::Tracks, &rows(offer.circuits.of(self.mode())));
         self.supply_drivers(menu, offer.title());
         for (setting, value) in [

@@ -22,6 +22,7 @@ use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
+use n3ds_drive::variants::Variants;
 use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
@@ -127,6 +128,8 @@ pub struct Front {
     note: Option<String>,
     /// What the records file holds, for the RECORDS page.
     records: Store,
+    /// The VARIANT row's source; the row is not shown without it.
+    variants: Option<Variants>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
@@ -257,6 +260,7 @@ impl Front {
             settings,
             note: None,
             records: Store::default(),
+            variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
             legend,
             naming,
             start_held: false,
@@ -272,6 +276,13 @@ impl Front {
     /// What the records file holds now.
     pub fn set_records(&mut self, records: Store) {
         self.records = records;
+        self.offer_variants();
+    }
+
+    fn offer_variants(&mut self) {
+        if let Some(variants) = &self.variants {
+            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+        }
     }
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
@@ -286,6 +297,7 @@ impl Front {
             &self.strings,
             (&self.languages, &self.language),
         );
+        self.offer_variants();
         if self.resume_campaign.is_some() {
             self.say_loading();
             self.opening = true;
@@ -450,6 +462,9 @@ impl Front {
                             &setting,
                             value,
                         );
+                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                            self.offer_variants();
+                        }
                     }
                 }
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {

@@ -20,6 +20,8 @@ pub struct Choice {
     /// The circuit's `.vex` entry.
     pub track: String,
     pub team: String,
+    /// The player's hull stem in place of the team's ordinary one; empty for that one.
+    pub hull: String,
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
     /// The WEAPONS row's pick; a mode that fixes it ignores this.
@@ -53,6 +55,7 @@ impl Default for Choice {
             mode: oag_race::Mode::SingleRace,
             track: TRACK.to_string(),
             team: "Assegai".to_string(),
+            hull: String::new(),
             class: "VENOM".to_string(),
             weapons: true,
             kill_target: None,
@@ -74,6 +77,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         race_layering: Some(choice.tuning.layering()),
         track: Some(choice.track.clone()),
         team: Some(choice.team.clone()),
+        hull_variant: Some(choice.hull.clone()).filter(|hull| !hull.is_empty()),
         class: choice.class.clone(),
         mode: choice.mode,
         weapons_override: choice.mode.weapons_choosable().then_some(choice.weapons),
@@ -98,28 +102,28 @@ pub fn options(source: &str, choice: &Choice) -> Options {
 }
 
 /// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
-/// one (Zone), else the circuit's own hull where the title flies one on it (`circuit_hull`), as
+/// one (Zone), else the hull file named (`hull`, [`Field::slot_hulls`]), as
 /// the desktop picks it (`oag_raceplay::shadow`).
 #[must_use]
 pub fn hull_entry(
     title: &oag_title::Title,
     mode: oag_race::Mode,
     team: &str,
-    circuit_hull: Option<&str>,
+    hull: Option<&str>,
 ) -> String {
     let ships = title.race.ships_for(team);
     let craft = ships.own_craft(
         mode == oag_race::Mode::Zone,
         mode == oag_race::Mode::Detonator,
     );
-    ships.hull_entry_name(team, craft, circuit_hull)
+    ships.hull_entry_name(team, craft, hull)
 }
 
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
-pub fn hull_file(mode: oag_race::Mode, team: &str, circuit_hull: Option<&str>) -> String {
+pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
     let team = team.to_lowercase();
-    match circuit_hull {
+    match hull {
         _ if mode == oag_race::Mode::Zone => format!("ship-{team}-zone"),
         // The title's name for it is a path under the team's directory (`VR\Ship`).
         Some(hull) => {
@@ -145,6 +149,8 @@ pub struct Field {
     pub title: &'static oag_title::Title,
     /// The hull every craft flies on this circuit, where the title swaps it.
     pub circuit_hull: Option<&'static str>,
+    /// Each grid slot's hull file in place of its team's ordinary one.
+    pub slot_hulls: Vec<Option<String>>,
     /// Each grid slot's team, for its hull.
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
@@ -189,6 +195,7 @@ impl Field {
         let circuit_hull = loaded.circuit_hull;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
+        let slot_hulls = loaded.slot_hulls;
         let mut record = oag_hud::RecordTarget::new(
             choice.mode,
             &choice.class,
@@ -227,10 +234,11 @@ impl Field {
         let mut locators = Vec::with_capacity(teams.len());
         let hulls = teams
             .iter()
-            .map(|team| {
+            .zip(&slot_hulls)
+            .map(|(team, hull)| {
                 let model = disc
                     .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team, circuit_hull))
+                    .read_name(&hull_entry(disc.title, choice.mode, team, hull.as_deref()))
                     .map_err(|e| e.to_string())?;
                 locators.push(Race::hull_locators(&model));
                 Ok(Occluder::of_model(&model).map(|found| found.0))
@@ -251,6 +259,7 @@ impl Field {
             filing,
             hud,
             hulls,
+            slot_hulls,
             race,
             teams,
             report,
@@ -358,7 +367,7 @@ impl Field {
         Ok(crate::fx::load(
             &mut disc.archives,
             disc.title,
-            (choice.mode, self.circuit_hull),
+            (choice.mode, &self.slot_hulls),
             &choice.track,
             &self.teams,
             self.race.core.player_slot(),

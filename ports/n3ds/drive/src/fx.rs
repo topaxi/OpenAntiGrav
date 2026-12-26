@@ -82,21 +82,22 @@ pub struct Points {
 pub fn load(
     archives: &mut Archives,
     title: &'static oag_title::Title,
-    (mode, circuit_hull): (oag_race::Mode, Option<&str>),
+    (mode, hulls): (oag_race::Mode, &[Option<String>]),
     track: &str,
     teams: &[String],
     player: usize,
     report: &mut Vec<String>,
 ) -> (Effects, Points) {
-    let hull = |archives: &mut Archives, team: &str| {
+    let hull = |archives: &mut Archives, slot: usize| {
+        let team = teams.get(slot)?;
+        let own = hulls.get(slot).and_then(Option::as_deref);
         archives
-            .read_name(&crate::field::hull_entry(title, mode, team, circuit_hull))
+            .read_name(&crate::field::hull_entry(title, mode, team, own))
             .ok()
     };
-    let nozzles = teams
-        .iter()
-        .map(|team| {
-            hull(archives, team)
+    let nozzles = (0..teams.len())
+        .map(|slot| {
+            hull(archives, slot)
                 .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
                 .map(|(position, _)| position)
         })
@@ -106,7 +107,7 @@ pub fn load(
         spark: Vec::new(),
     };
     let mut spark = None;
-    if let Some(hull) = teams.get(player).and_then(|team| hull(archives, team)) {
+    if let Some(hull) = hull(archives, player) {
         let art = craft_fx::spark_art(archives, title, track, true, mode, report);
         spark = cut(&art);
         if spark.is_none() {

@@ -33,6 +33,7 @@ fn the_3ds_shows_these_rows() {
             "race: AI DIFFICULTY",
             "race: KILLS",
             "race: TEAM",
+            "race: VARIANT",
             "race: TRACK",
             "race: START",
             "race: BACK",

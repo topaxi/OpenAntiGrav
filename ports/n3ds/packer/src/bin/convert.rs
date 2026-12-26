@@ -265,6 +265,20 @@ fn main() -> Result<()> {
             }
         }
     }
+    // A race in each of the VARIANT row's other hulls, whose files the folder's `disc/` keeps.
+    for variant in title.race.hull_variants.into_iter().flatten().skip(1) {
+        let mut choice = choice(
+            oag_race::Mode::SingleRace,
+            &lists.circuits.race[0].entry,
+            &lists.teams[0].id,
+            &lists.classes[0].id,
+        );
+        choice.hull = variant.stem.to_string();
+        let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+        field
+            .load_effects(image, &choice)
+            .map_err(|e| anyhow!("{e}"))?;
+    }
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
     for Item { id: team, .. } in &lists.teams {
         let dir = title.race.handling_dir_for(team);
@@ -421,6 +435,7 @@ fn main() -> Result<()> {
     )
     .map_err(|e| anyhow!("{e}"))?
     .teams;
+    let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in grid {
@@ -431,7 +446,22 @@ fn main() -> Result<()> {
                 .copied()
                 .filter(|_| mode != oag_race::Mode::Zone)
                 .map(Some);
-            for hull in std::iter::once(None).chain(circuits) {
+            // And the VARIANT row's other hulls, where the team ships them.
+            let ordinary = title.race.ships_for(&team).hull;
+            let variants = title
+                .race
+                .hull_variants
+                .into_iter()
+                .flatten()
+                .map(|variant| variant.stem)
+                .filter(|stem| mode != oag_race::Mode::Zone && !stem.eq_ignore_ascii_case(ordinary))
+                .filter(|stem| {
+                    let ships = title.race.ships_for(&team);
+                    let entry = ships.hull_entry_name(&team, None, Some(stem));
+                    kept.locate(&entry).is_some()
+                })
+                .map(Some);
+            for hull in std::iter::once(None).chain(circuits).chain(variants) {
                 let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team, hull)));
                 let entry = field::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;

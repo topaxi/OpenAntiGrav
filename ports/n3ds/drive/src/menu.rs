@@ -27,6 +27,7 @@ use crate::field::Choice;
 use crate::licences;
 use crate::naming::Naming;
 use crate::screens::Overlay;
+use crate::variants::Variants;
 
 /// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
 /// desktop's page gains fails `the_3ds_races_every_mode_the_page_offers`.
@@ -120,6 +121,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         mode,
         track: entry,
         team: pick.team.clone(),
+        hull: pick.hull.clone(),
         class: mode
             .fixed_class()
             .map_or_else(|| pick.class.clone(), |class| class.as_str().to_uppercase()),
@@ -232,6 +234,8 @@ pub struct Front {
     naming: Naming,
     /// What the records file holds, for the RECORDS page.
     records: Store,
+    /// The VARIANT row's source; the row is not shown without it.
+    variants: Option<Variants>,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
 }
@@ -277,6 +281,7 @@ impl Front {
             campaign: false,
             naming: Naming::default(),
             records: Store::default(),
+            variants: None,
             strings: strings.clone(),
         })
     }
@@ -319,16 +324,32 @@ impl Front {
         self
     }
 
+    /// The menu with the VARIANT row's values.
+    #[must_use]
+    pub fn with_variants(mut self, variants: Option<Variants>) -> Self {
+        self.variants = variants;
+        self.offer_variants();
+        self
+    }
+
+    fn offer_variants(&mut self) {
+        if let Some(variants) = &self.variants {
+            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+        }
+    }
+
     /// The menu with what the records file holds.
     #[must_use]
     pub fn with_records(mut self, records: Store) -> Self {
         self.records = records;
+        self.offer_variants();
         self
     }
 
     /// The same, for a menu that outlives a race.
     pub fn set_records(&mut self, records: Store) {
         self.records = records;
+        self.offer_variants();
     }
 
     /// [`records_table`] of this menu. Asked before the page is laid out, which it makes room
@@ -419,6 +440,9 @@ impl Front {
                             &setting,
                             value,
                         );
+                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                            self.offer_variants();
+                        }
                     }
                 }
                 MenuEvent::Fired(Action::OpenCampaign) => self.campaign = true,

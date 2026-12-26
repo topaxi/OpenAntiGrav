@@ -1118,6 +1118,7 @@ fn race(
     let mut flame = flame::Flame::load(
         &mut session.field.race,
         &session.field.teams,
+        (course.choice.mode, &session.field.slot_hulls),
         &course.source,
     );
     report.say(format!(
@@ -1524,20 +1525,20 @@ fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// The hull of each of `teams`, in their order.
+/// The hull of each of `crafts`, a team and the hull file it flies, in their order.
 fn hulls_of(
     source: &str,
-    (mode, circuit_hull): (oag_race::Mode, Option<&str>),
-    teams: &[String],
+    mode: oag_race::Mode,
+    crafts: &[(String, Option<String>)],
 ) -> Result<Vec<disc::Circuit>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
-    teams
+    crafts
         .iter()
-        .map(|team| {
+        .map(|(team, hull)| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, circuit_hull))
+                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, hull.as_deref()))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })
@@ -1589,7 +1590,8 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     loaded_step(&mut report, "circuit loaded");
     picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
-    picture.disc_hulls = match hulls_of(&found, (oag_race::Mode::SingleRace, None), &picture.teams) {
+    let ordinary: Vec<_> = picture.teams.iter().map(|t| (t.clone(), None)).collect();
+    picture.disc_hulls = match hulls_of(&found, oag_race::Mode::SingleRace, &ordinary) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
     };

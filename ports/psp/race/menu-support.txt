@@ -149,7 +149,7 @@ lacks setting:pilot.selected no pilot editor
 lacks setting:race.eliminator_rules Pulse has one rule set
 lacks setting:race.score_target Pulse's Eliminator ends on kills
 lacks setting:race.tournament_races no network and no split screen
-lacks setting:race.variant no variant choice is wired yet
+serves setting:race.variant
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
 lacks setting:stereo.mode no 3D screen
