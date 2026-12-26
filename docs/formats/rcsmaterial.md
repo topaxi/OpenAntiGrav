@@ -2272,7 +2272,7 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 
 | Material | Slots / triangles | Where | Ribbons' vertex shape |
 | --- | --- | --- | --- |
-| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
+| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | yes, "The Tech De Ra gantry holograms" |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
@@ -5770,10 +5770,59 @@ The quads whose look is `Surface::HoloBillboard` now keep their own scanline and
 pictures, and only the albedo is the card (confidence 90: the program samples three units,
 and the frame matches the original).
 
-- Circuits: Tech de Ra's slots 432, 438, 445 and 455 (forward) carry this look on a card quad.
-  Only these four of the card quads at this place do; every other one reads its look as `Lit`
-  and keeps the stand-ins as before.
+- Circuits: Tech De Ra's slots 432, 438, 445 and 455 and Tech De Ra Reverse's 422, 442, 447
+  and 449 carry this look on a card quad, and no other circuit of the HD tour does. Every
+  other card quad reads its look as `Lit` and keeps the stand-ins as before.
 - Against the original's frame at the same pose, mean absolute grey over the two sign boxes
   (`320x200+540+0` and `170x200+1215+0` of 1920x1080): 28.8 to 25.6 and 23.6 to 21.5. The rest
   of the difference in those boxes is the HUD panel and the two captures' camera.
 - `hd_card_hologram_ground_truth.rs` holds it.
+- 2048 and Omega: checked, differs. Only the PS3 reader (`mesh::rcs::holo_billboard`) sets the
+  look, so their card quads never take this branch.
+
+## The Tech De Ra gantry holograms (2026-12-26)
+
+Four materials on Tech De Ra and its reverse, and on no other circuit (the loader counts 10
+material slots on each, none unread): the gantry lettering
+`cf_constantcolourglow_ramp_02`, the halo behind it `_03`, the hanging strip
+`hologram_strip` and the glass film over them `hologram_strip_spec`
+(`adverts/`, `materials/` and `materials_reversed/`). Read off fragment block #3 and vertex
+block #3 of each (`scripts/ps3-microcode.py fp-file` / `vp-file`). Confidence 85.
+
+With `(x, y)` the coordinate under attribute `0xc3602a42`, `t` the engine clock and the
+record's `b = 0x8f3d0b43`, `m = 0x68d512e9`, `p = 0x5963a112`, `a = 0xe0dcab49`:
+
+```text
+n1    = smoke(x p, y p).y
+s     = scanlines(x, y b - t m)
+n2    = smoke(x p + t a, y p + t a + n1)
+o     = overlay(s, n2)                      2 s n2 where s < 0.5, else 1 - 2 (1 - s)(1 - n2)
+_02   : rgb = probe(R) g C3 + g C1 + o C2,  g = gradient(N.V),   opaque
+_03   : rgb = C1,  alpha = o.x + B
+strip : rgb = C1,  alpha = (o.x + B) mask(Uv1).x
+```
+
+`C1 = 0x6d0178af`, `C2 = 0xbbe42ccd` (its `.x` is `B` on the blended two), `C3 =
+0xd5814b74`. `probe` is `paraboloidReflectionTex` under the engine's `iblScalePower`, and `R`
+the view reflected about the normal. `_02`'s state word `0x7c` selects no blend, so its
+alpha (a literal 0) is not read. `_02` and `_03` share a vertex program; the strip reads the
+same pair as `zw` of its four-component attribute `0x4487cbd4`, `xy` of which (`Uv1`) is the
+mask's.
+
+`hologram_strip_spec` ends `MOV H0.w, 0xef18f362`, a constant alpha of `0.031`. Its colour (a
+facing ramp divided into one, plus a sun lobe) can only move 3 % of the pixel, so it is drawn
+black at that alpha (chosen, not measured). Drawn by the generic reading it was an opaque
+olive sheet that hid the rock behind the lettering.
+
+Every tap is decoded as the holographic billboards' are (chosen, not measured; the three
+units' gamma was not read live). On the Tech De Ra Reverse 83 % frame the lettering's mean
+absolute grey error against the original falls from 48.6 to 30.3 and the logo's from 49.1
+to 18.7. **Open:** the word still reads pinker than the original: `o C2` is mostly blue and
+its strength moves with the clock and the tap decoding.
+
+2048 ships `_03`, the strip and its film (`2048-material-params.md`, the alpha census), and
+Omega re-ships the circuit: **checked, applies, not wired**. Their programs are separate
+shader builds and were not read.
+
+Pinned by `hd_gantry_hologram_ground_truth`.
+

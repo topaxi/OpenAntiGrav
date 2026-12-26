@@ -18,8 +18,8 @@
 mod hd_behind_glass_frame_ground_truth;
 mod hd_bomb_blast_ground_truth;
 mod hd_boot_ground_truth;
-mod hd_card_hologram_ground_truth;
 mod hd_campaign_ground_truth;
+mod hd_card_hologram_ground_truth;
 mod hd_cell_select_ground_truth;
 mod hd_craft_shadow_ground_truth;
 mod hd_destroyed_sound_ground_truth;
@@ -27,6 +27,7 @@ mod hd_endrace_ground_truth;
 mod hd_flyer_ground_truth;
 mod hd_fury_backdrop_ground_truth;
 mod hd_fury_ship_select_ground_truth;
+mod hd_gantry_hologram_ground_truth;
 mod hd_leach_ball_ground_truth;
 mod hd_leach_strip_ground_truth;
 mod hd_legend_flow_ground_truth;

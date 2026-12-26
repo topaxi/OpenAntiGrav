@@ -23,7 +23,13 @@ fn tech_de_ras_hanging_signs_are_red_as_the_originals_are() {
             "--camera-pose=-545.958710,26.777355,-184.911834,\
              0.300284,0.102574,-0.948318,-0.051226,0.994501,0.091348",
         )
-        .args(["--camera-fov", "59.9985", "--size", "1920x1080", "--screenshot"])
+        .args([
+            "--camera-fov",
+            "59.9985",
+            "--size",
+            "1920x1080",
+            "--screenshot",
+        ])
         .arg(&shot)
         .env("XDG_CONFIG_HOME", scratch.join("config"))
         .env("XDG_DATA_HOME", scratch.join("data"))

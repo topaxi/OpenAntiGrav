@@ -7,6 +7,7 @@ import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_
 import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
+import package::gantry::{gantry_hologram};
 import package::holo::{holo_billboard};
 import package::hull_normal::{ag_normal, hull_frame, hull_normal};
 import package::omega_rock::{OmegaRock, omega_rock};
@@ -333,6 +334,15 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
+    // Tech De Ra's gantry holograms (modes 57 and 58, `gantry.wesl`) are whole programs.
+    if zone_program == 0.0 && program_in(row_scale.z, 57u, 58u) {
+        var reflected = vec3<f32>(0.0);
+        if program_in(row_scale.z, 58u, 58u) {
+            let r = reflect(-normalize(scene.fog.camera - in.world), normalize(in.normal));
+            reflected = probe_tint(textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb);
+        }
+        return gantry_hologram(in, reflected);
+    }
     // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
     //
     //     n      = noise(uv k + rate t).g

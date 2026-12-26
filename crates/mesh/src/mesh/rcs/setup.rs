@@ -221,6 +221,16 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, holo_layers);
+    let gantry = super::gantry_hologram::gantry_hologram(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut looks),
+        (&mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, gantry);
     // A screen-grab refraction claims its slots last, for the same reason:
     // it writes an entry into the table.
     super::refraction::refraction(

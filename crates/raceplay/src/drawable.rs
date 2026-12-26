@@ -405,7 +405,10 @@ impl Drawable {
         // it is handed, so it keeps them (`docs/formats/rcsmaterial.md`, "The billboard cards
         // keep the hologram's own pictures").
         let holo = self.model.looks.get(texture_slot).is_some_and(|look| {
-            matches!(look.surface, oag_mesh::mesh::material::Surface::HoloBillboard)
+            matches!(
+                look.surface,
+                oag_mesh::mesh::material::Surface::HoloBillboard
+            )
         });
         let rest = match rest {
             Rest::Card { .. } if holo => own,
