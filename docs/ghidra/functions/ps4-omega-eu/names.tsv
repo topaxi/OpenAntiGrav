@@ -334,3 +334,4 @@
 0x014c49b0	function	RaceSummary_Update	75	race-summary.md
 0x014c7300	function	RaceSummary_SplitMedalCaption	75	race-summary.md
 0x01557230	function	EndRace_SetupResults	70	race-summary.md
+0x012f6140	function	Ship_HoldGrid	95	grid-hold.md

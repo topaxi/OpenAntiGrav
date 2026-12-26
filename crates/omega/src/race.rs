@@ -1083,6 +1083,9 @@ pub const UPDATE_LAWS: oag_title::craft_laws::UpdateLaws = oag_title::craft_laws
     pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
     pair_spins: oag_title::pre_race::Sourced::measured(true),
     pair_immovability: oag_title::pre_race::Sourced::measured(true),
+    // The ship update's grid state calls `0x01328780` after the physics
+    // (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`).
+    grid_holds: oag_title::pre_race::Sourced::measured(true),
 };
 
 /// Omega's hover probes, `Craft_HoverFourPoint` at v1.07 `0x01344e30`: Wipeout HD's four, term for
