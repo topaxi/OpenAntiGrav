@@ -131,3 +131,14 @@ fn using_a_file_in_place_ends_in_the_games_report_or_the_reason() {
     assert_eq!(launcher.add_page(), Some("launcher-add-report"));
     assert!(launcher.rows().is_empty());
 }
+
+/// The chooser opens on a gone game even as the only row, so it can be removed.
+#[test]
+fn a_lone_gone_game_still_opens_the_chooser() {
+    let gone = row("doc:content://x", "old.chd", State::Refused(Refusal::Gone));
+    assert!(oag_ui_screens::shell::launcher::shows_chooser(
+        std::slice::from_ref(&gone),
+        false
+    ));
+    assert!(Launcher::new(vec![gone]).has_selectable());
+}

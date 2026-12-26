@@ -92,7 +92,17 @@ fn use_in_place(
         .filter(|g| uris.iter().any(|uri| g.key == format!("doc:{uri}")))
         .collect();
     let paths: Vec<PathBuf> = mine.iter().map(|g| shared_games::path_of(g)).collect();
-    let rows = games_among(&paths);
+    // Not `games_among`: a file picked by hand is reported even when the player
+    // also has a copy, and a refused one says why.
+    let (rows, refused): (Vec<Candidate>, Vec<Candidate>) = launcher::survey(
+        &paths
+            .iter()
+            .filter(|p| listed(p))
+            .cloned()
+            .collect::<Vec<_>>(),
+    )
+    .into_iter()
+    .partition(Candidate::is_selectable);
     if rows.is_empty() {
         for game in mine {
             if let Err(why) = shared::forget(&game.key) {
@@ -100,7 +110,13 @@ fn use_in_place(
             }
             oag_disc::mount::unregister(&shared_games::path_of(game));
         }
-        return failed("OAG_ADD_NOT_A_GAME");
+        return match refused
+            .iter()
+            .find_map(oag_ui_screens::shell::launcher::advice)
+        {
+            Some(why) => (Vec::new(), vec![why]),
+            None => failed("OAG_ADD_NOT_A_GAME"),
+        };
     }
     (rows, Vec::new())
 }
