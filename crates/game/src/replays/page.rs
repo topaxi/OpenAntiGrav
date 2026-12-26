@@ -8,7 +8,7 @@
 //! reason, [`Context::refused`]). Nothing is ever played wrong (ADR-0087, decision 7).
 //!
 //! The pure half, shared by the live page and the `--menu-page` still the way
-//! `scoreboard::records_table` is, so the two cannot disagree about a row.
+//! `oag_ui_screens::records::records_table` is, so the two cannot disagree about a row.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ pub fn refusal(error: &anyhow::Error) -> String {
 }
 
 /// The page, and the row that holds which file the page is about. Never persisted.
-pub const PAGE: &str = "replays";
+pub const PAGE: &str = oag_ui_screens::records::REPLAYS_PAGE_ID;
 /// See [`PAGE`].
 pub const SELECTED: &str = "replays.selected";
 

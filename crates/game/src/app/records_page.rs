@@ -14,17 +14,10 @@
 //! exactly the "plausible-looking stand-in" `CLAUDE.md`'s own rule forbids;
 //! leaving the columns off is the honest absence instead.
 //!
-//! **The pure resolution lives in `crate::scoreboard::records_table`, not
-//! here.** It used to live in this module, split out the same way
-//! `oag_raceplay::pilots::axis_preview_for` is - but that kept it reachable only
-//! from this binary, and `crate::capture::menu_page` (the `--menu-page
-//! records` still, in the library crate) needed the identical resolution so
-//! the live page and its own capture cannot silently disagree about which
-//! classes exist or which column a mode draws. This module is now the thin
-//! part left behind: supplying `records_table` with the one thing that
-//! differs between the two callers, a track lookup drawn from
-//! [`Shell::tracks_for`], which carries a distinct Zone list a capture's own
-//! boot survey does not.
+//! **The pure resolution lives in `oag_ui_screens::records::records_table`**,
+//! which the `--menu-page records` still and the console ports call too. This
+//! module supplies it with the live session's track lookup,
+//! [`Shell::tracks_for`], which carries a distinct Zone list.
 //!
 //! `crate::app::menu_stage::MenuStage::render` draws the result as one
 //! `Draw::Text` pair per row, continuing the page's own row pitch straight
@@ -38,14 +31,13 @@
 //! rows is seven - exactly the row budget Pulse's own skin already fits
 //! with nothing reserved, so nothing here needs a reservation at all.
 
-use crate::scoreboard;
 use oag_records::Store;
 use oag_ui::menu;
 
 use crate::app::session::Shell;
 
 /// One `(label, time)` pair per speed class this title's ladder offers -
-/// `label` off `crate::scoreboard::speed_class_choices`, the same list
+/// `label` off `oag_ui_screens::records::speed_class_choices`, the same list
 /// the RACE page's own SPEED CLASS row is built from, so the two can never
 /// name a different set of classes. `None` off any page but RECORDS, or
 /// while nothing has resolved a track to look records up against yet -
@@ -53,14 +45,14 @@ use crate::app::session::Shell;
 /// always leaves a `choice` row on some value, but real all the same for a
 /// menu opened before a shell finished loading.
 ///
-/// This is a thin wrapper over `scoreboard::records_table`, supplying the
+/// This is a thin wrapper over `oag_ui_screens::records::records_table`, supplying the
 /// one thing that differs from `crate::capture::menu_page`'s own still of
 /// this page: `Shell::tracks_for(mode)` carries a distinct Zone track list,
 /// which a `--menu-page records` capture's own boot survey does not - see
 /// that function's own doc. Not unit-tested here for the same reason
 /// `oag_raceplay::pilots::axis_preview_for`'s own live callers are not: building
 /// a real `Shell` needs a font atlas and a sprite sheet, neither practical to
-/// fabricate in a unit test. `scoreboard::records_table`'s own tests cover
+/// fabricate in a unit test. `oag_ui_screens::records::records_table`'s own tests cover
 /// the resolution itself, with a hand-built track lookup standing in for
 /// `Shell::tracks_for`.
 #[must_use]
@@ -69,7 +61,7 @@ pub(crate) fn table_for(
     shell: &Shell,
     store: &Store,
 ) -> Option<Vec<(String, String)>> {
-    scoreboard::records_table(
+    oag_ui_screens::records::records_table(
         model,
         shell.title,
         store,

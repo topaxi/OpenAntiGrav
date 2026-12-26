@@ -205,7 +205,7 @@ fn no_other_title_cuts_its_race_page_classes() {
     ] {
         assert_eq!(
             crate::unlock::race_page_classes(title, &fresh),
-            crate::scoreboard::speed_class_choices(title),
+            oag_ui_screens::records::speed_class_choices(title),
             "{}",
             title.name
         );

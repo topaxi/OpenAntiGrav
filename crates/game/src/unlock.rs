@@ -65,7 +65,7 @@ pub fn race_page_classes(
     let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
     let open = pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of);
     let gated = title.campaign.classes_at_start.is_some();
-    crate::scoreboard::speed_class_choices(title)
+    oag_ui_screens::records::speed_class_choices(title)
         .into_iter()
         .filter(|choice| {
             !gated
