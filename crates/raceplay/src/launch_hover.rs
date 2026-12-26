@@ -221,6 +221,8 @@ impl GridHold {
 
 impl RaceSim {
     /// Before the first step, takes the pose each craft was placed at as its slot.
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn note_grid_slots(&mut self) {
         if let GridHold::Unplaced(held) = self.grid_hold {
             let slots =
@@ -240,6 +242,8 @@ impl RaceSim {
     }
 
     /// After every craft was stepped, puts those still in the grid state back on their slots.
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn hold_grid(&mut self) {
         let GridHold::Slots(held, slots) = self.grid_hold else {
             return;

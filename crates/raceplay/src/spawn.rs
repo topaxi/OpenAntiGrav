@@ -317,6 +317,8 @@ pub(crate) fn grid_ranks(
 ///
 /// A slot with no collision surface under it keeps the walked height, which is
 /// the same fallback [`spawn_pose`] already takes when a track authors no slot.
+// Out of line: inlined with its ray search, `Race::start` is longer than a MIPS branch reaches.
+#[inline(never)]
 pub(super) fn grid_poses(
     base: Pose,
     spline: &Spline,
@@ -438,6 +440,7 @@ pub(super) struct WalkedGrid {
 
 impl WalkedGrid {
     /// The walk from the authored slot, `None` where it refuses the node.
+    #[inline(never)]
     pub(super) fn lay(
         ai: &AiTrack,
         node: &StartPosition,
