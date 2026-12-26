@@ -54,7 +54,7 @@ fn stewing(driver: &mut Driver, line: &Line, field: &Field, personality: &Person
             airbrakes: None,
             plan: None,
         },
-        personality,
+        |_| personality.provocation_ticks,
     );
 }
 
