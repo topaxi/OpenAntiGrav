@@ -189,6 +189,24 @@ impl Player {
     }
 }
 
+/// The `[player]` section of a settings file, alone: what a port reads and writes beside its
+/// other sections.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Section {
+    #[serde(default)]
+    pub player: Player,
+}
+
+impl Section {
+    /// What `text` holds, cleaned; empty for a file with no section or one that does not read.
+    #[must_use]
+    pub fn read(text: &str) -> Player {
+        toml::from_str::<Self>(text)
+            .map(|section| section.player.cleaned())
+            .unwrap_or_default()
+    }
+}
+
 /// What a launch should ask for before the front end is usable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
@@ -234,6 +252,19 @@ mod tests {
             name: name.into(),
             tag: tag.into(),
         }
+    }
+
+    #[test]
+    fn a_file_with_no_player_section_reads_as_nobody_named_yet() {
+        assert_eq!(
+            Section::read("language = \"English\"\n[race]\n"),
+            Player::default()
+        );
+        assert_eq!(Section::read(""), Player::default());
+        assert_eq!(
+            Section::read("[player]\nname = \"kim\"\n"),
+            stored("kim", "")
+        );
     }
 
     #[test]

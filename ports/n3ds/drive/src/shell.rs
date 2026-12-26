@@ -47,6 +47,8 @@ pub struct Shell {
     pub prompts: &'static oag_title::prompts::Prompts,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub legend: Option<NavigationLegend>,
+    /// The title's own rows for typing a name and a tag, where the disc gives them.
+    pub names: Option<oag_ui_screens::tag_entry::Rows>,
 }
 
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
@@ -128,6 +130,13 @@ pub fn load(
         .ok()
         .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
     let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
+    let names = match oag_ui_screens::tag_entry::Rows::read(&mut archives, title) {
+        Ok(rows) => Some(rows),
+        Err(reason) => {
+            report.push(format!("name and tag are typed on the grid: {reason}"));
+            None
+        }
+    };
     let mut definition = crate::menu::tree(support, &strings, title)?;
     crate::licences::expand(&mut definition);
     let globals: Vec<(&str, &str)> = shell
@@ -193,6 +202,7 @@ pub fn load(
         pure_pages,
         prompts: title.prompts,
         legend,
+        names,
     })
 }
 

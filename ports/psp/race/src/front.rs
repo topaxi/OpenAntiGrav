@@ -14,6 +14,7 @@ use crate::settings::Settings;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::menu::choice;
+use n3ds_drive::naming::Naming;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -26,12 +27,13 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{
-    Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
+    Action, Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
+use oag_ui_screens::player::entry::Field as Named;
 use oag_ui_screens::prompt::Outcome;
 
 /// The first page of the menu with the picks on their rows.
@@ -97,6 +99,8 @@ pub struct Front {
     note: Option<String>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
+    /// The name and tag, and the prompt open for one of them.
+    naming: Naming,
     screen: Screen,
 }
 
@@ -129,6 +133,7 @@ impl Front {
             legend,
             // The disc draws this console's own buttons.
             prompts: _,
+            names,
         } = shell::load(
             source,
             support,
@@ -178,6 +183,12 @@ impl Front {
             &strings,
             (&languages, &language),
         );
+        let mut naming = Naming::new(settings.player.cleaned(), names);
+        naming.ask(title, &strings, crate::script::attended());
+        let mut legend = legend;
+        if let Some(legend) = &mut legend {
+            legend.set_tag(naming.player().footer_tag(&title.profile));
+        }
         Ok(Self {
             sheet,
             atlases,
@@ -205,6 +216,7 @@ impl Front {
             settings,
             note: None,
             legend,
+            naming,
             screen: Screen::default(),
         })
     }
@@ -248,6 +260,11 @@ impl Front {
             }
             return None;
         }
+        if self.naming.is_open() {
+            self.naming.update(input, self.offer.title(), &self.strings);
+            self.keep_name();
+            return None;
+        }
         let mut relanguage = false;
         for event in self.menu.update(input) {
             self.note = None;
@@ -279,6 +296,14 @@ impl Front {
                 }
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
                     self.open_licence(&id);
+                }
+                MenuEvent::Fired(Action::EditPlayerName) => {
+                    self.naming
+                        .edit(Named::Name, self.offer.title(), &self.strings);
+                }
+                MenuEvent::Fired(Action::EditPlayerTag) => {
+                    self.naming
+                        .edit(Named::Tag, self.offer.title(), &self.strings);
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
                     self.keep();
@@ -316,12 +341,25 @@ impl Front {
             Ok(mut next) => {
                 next.menu.restore_trail(&trail);
                 next.unwritten = core::mem::take(&mut self.unwritten);
+                next.naming = core::mem::take(&mut self.naming);
                 *self = next;
             }
             Err(error) => {
                 self.settings = kept;
                 self.say(error);
             }
+        }
+    }
+
+    /// Writes an answered name or tag to the card and puts the tag on the footer.
+    #[inline(never)]
+    fn keep_name(&mut self) {
+        if let Some(player) = self.naming.take_changed() {
+            if let Some(legend) = &mut self.legend {
+                legend.set_tag(player.footer_tag(&self.offer.title().profile));
+            }
+            self.settings.player = player;
+            self.keep();
         }
     }
 
@@ -409,6 +447,7 @@ impl Front {
                 text: note.clone(),
             });
         }
+        list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
     }
 

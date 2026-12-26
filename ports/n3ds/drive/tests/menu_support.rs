@@ -37,6 +37,8 @@ fn the_3ds_shows_these_rows() {
             "options: GRAPHICS",
             "options: AUDIO",
             "options: CONTROLS",
+            "options: PLAYER NAME",
+            "options: PLAYER TAG",
             "options: LANGUAGE",
             "options: BACK",
             "extras: LICENCES",

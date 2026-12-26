@@ -32,8 +32,8 @@ lacks action:benchmark no benchmark runs on a console yet
 lacks action:benchmark_start no benchmark runs on a console yet
 lacks action:delete_pilot no pilot editor
 lacks action:delete_replay no replays are recorded
-lacks action:edit_player_name no player profile is kept
-lacks action:edit_player_tag no player profile is kept
+serves action:edit_player_name
+serves action:edit_player_tag
 lacks action:export_replay no replays are recorded
 lacks action:keep_replay no replays are recorded
 lacks action:lan_host no network and no split screen
