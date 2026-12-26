@@ -100,3 +100,25 @@ fn a_teams_loyalty_earned_in_one_title_counts_in_another() {
         oag_omega::TITLE
     ));
 }
+
+#[test]
+fn a_fresh_pure_profile_is_offered_vector_and_venom_on_its_race_page() {
+    assert_eq!(
+        race_page_classes(oag_pure::TITLE, &Store::default()),
+        ["VECTOR", "VENOM"]
+    );
+}
+
+#[test]
+fn every_other_title_keeps_its_four_classes_and_2048_no_superphantom() {
+    let four = ["VENOM", "FLASH", "RAPIER", "PHANTOM"];
+    let store = Store::default();
+    for title in [
+        oag_pulse::TITLE,
+        oag_hd::TITLE,
+        oag_2048::TITLE,
+        oag_omega::TITLE,
+    ] {
+        assert_eq!(race_page_classes(title, &store), four, "{}", title.name);
+    }
+}

@@ -161,7 +161,10 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
     let mut store = oag_records::Store::default();
     assert_eq!(offered(&store, "venom"), ["Vineta K", "Zone 1"]);
     assert_eq!(classes(&store), ["VECTOR", "VENOM"]);
-    assert_eq!(unlock::open_class(title, &store, "phantom"), "vector");
+    assert_eq!(
+        oag_raceplay::campaign::unlock::open_class(title, &store, "phantom"),
+        "vector"
+    );
 
     for cell in [
         "race/Vineta K/Venom",
@@ -210,7 +213,7 @@ fn no_other_title_cuts_its_race_page_classes() {
             title.name
         );
         assert_eq!(
-            crate::unlock::open_class(title, &fresh, "phantom"),
+            oag_raceplay::campaign::unlock::open_class(title, &fresh, "phantom"),
             "phantom",
             "{}",
             title.name
