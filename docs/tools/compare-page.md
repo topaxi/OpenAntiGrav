@@ -2941,8 +2941,8 @@ software renderer on a private memstick with a copy of the save and the packs.
 **The PPSSPP build matters.** v1.20.4's software renderer skips the alpha test on some palette textures (fixed upstream
 since), which painted soft white columns on Fort Gale's rock walls and changed other circuits too. The set was taken
 again with v1.20.4 plus that one change (`data/tools/ppsspp-v1.20.4-clutalpha`, `--emulator-dir`, recorded per pair
-with its hash): of 192 places 75 pictures were replaced, the other 117 matched the release build's within what two
-takes of the release differ by (most pixel-identical, up to 0.045 RMSE where a load took another path).
+with its hash), and all 192 originals are that build's. Against the release build's takes of the same places, 49 with
+the same clock and view differ by more than 0.005 RMSE (HUD blacked out).
 
 - **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
   all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
@@ -2968,7 +2968,7 @@ takes of the release differ by (most pixel-identical, up to 0.045 RMSE where a l
 About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
 
 **The set**: 192 places, 32 entries times six, all in the close chase, none left refused. Ours is one debug
-`oag-game` build of `0304a2e067`. The page's score blacks out the HUD corners (`compare_circuits.HUD_BOXES`); over the
+`oag-game` build of `3feedf160a`. The page's score blacks out the HUD corners (`compare_circuits.HUD_BOXES`); over the
 192 the mean is 0.031, 24 are above 0.05 and none above 0.1.
 
 Seen in the set, not fixed here:
