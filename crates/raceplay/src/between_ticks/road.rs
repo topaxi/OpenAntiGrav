@@ -88,15 +88,22 @@ impl RaceView {
     /// start line does not run backwards for a frame.
     pub(crate) fn ripple_wave(&self, core: &SimRace) -> Option<Wave> {
         let current = core.sim.world.quake?;
+        let barred = core.sim.quake_barred_route(&current);
         let Some((previous, alpha)) = self.wave_between(core) else {
-            return Some(Wave::at(current.progress, current.direction, current.age));
+            return Some(Wave {
+                barred,
+                ..Wave::at(current.progress, current.direction, current.age)
+            });
         };
         let ring = core.sim.course.as_deref().map_or(0.0, |c| c.length());
-        Some(Wave::at(
-            along(previous.progress, current.progress, alpha, ring),
-            current.direction,
-            lerp(previous.age, current.age, alpha),
-        ))
+        Some(Wave {
+            barred,
+            ..Wave::at(
+                along(previous.progress, current.progress, alpha, ring),
+                current.direction,
+                lerp(previous.age, current.age, alpha),
+            )
+        })
     }
 
     /// The road's lift uniform at the draw alpha: what HD, 2048 and Omega's surfaces read

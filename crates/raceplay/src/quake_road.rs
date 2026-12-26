@@ -50,7 +50,11 @@ pub(crate) fn wave_sections(
     rides: bool,
 ) -> [Option<(Vec3, Vec3, Vec3)>; 2] {
     if !rides {
-        return [road_near(core, wave.progress), None];
+        let Some(fronts) = wave.fronts else {
+            return [road_near(core, wave.progress), None];
+        };
+        return [Some(fronts.lead), fronts.second]
+            .map(|front| core.sim.front_section(wave, &front?));
     }
     core.sim.quake_lanes(wave).map(|lane| {
         let line = lane?.line;

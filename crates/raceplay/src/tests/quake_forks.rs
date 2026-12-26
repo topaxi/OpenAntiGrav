@@ -184,7 +184,7 @@ fn a_split_wave_is_drawn_and_heard_on_both_routes() {
 }
 
 /// Walks a front into each of `race`'s forks: it splits, and later there is one again.
-fn splits_and_joins(race: &Race, track: &str) {
+pub(super) fn splits_and_joins(race: &Race, track: &str) {
     let spline = &race.core.sim.spline;
     let mut forks = 0;
     for path in 0..u16::MAX {

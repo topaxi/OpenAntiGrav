@@ -557,7 +557,9 @@ impl Spline {
     /// Whether any junction splits into two routes.
     #[must_use]
     pub fn has_forks(&self) -> bool {
-        self.junctions.iter().any(|j| j.next[1].is_some())
+        self.junctions
+            .iter()
+            .any(|j| j.next[1].is_some() && j.next[1] != j.next[0])
     }
 
     /// The two paths leaving the junction `path` leaves from.

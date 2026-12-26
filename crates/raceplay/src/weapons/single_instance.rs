@@ -285,17 +285,16 @@ impl Race {
             && self.core.sim.course.is_some()
         {
             match law {
+                _ if live.fronts.is_some() => {
+                    self.core.sim.walk_quake_fronts(live, speed * dt, dt);
+                }
                 oag_weapons::projectile::quake::LiftLaw::Smoothed => {
                     live.advance(speed, length, dt);
                 }
                 oag_weapons::projectile::quake::LiftLaw::Rise => {
-                    if live.fronts.is_some() {
-                        self.core.sim.walk_quake_fronts(live, speed * dt, dt);
-                    } else {
-                        match self.core.sim.quake_walked(live, speed * dt) {
-                            Some(progress) => live.advance_to(progress, dt),
-                            None => live.advance(speed, length, dt),
-                        }
+                    match self.core.sim.quake_walked(live, speed * dt) {
+                        Some(progress) => live.advance_to(progress, dt),
+                        None => live.advance(speed, length, dt),
                     }
                 }
             }
@@ -389,7 +388,8 @@ impl Race {
                 let height = match law {
                     oag_weapons::projectile::quake::LiftLaw::Smoothed => {
                         let located = course.locate(laid.position, None)?;
-                        wave.raw_lift(located.progress, length, dt)
+                        let on = self.core.sim.fronts_under(&wave, laid.position);
+                        wave.raw_lift_in(&road.lanes, on, located.progress, length, dt)
                     }
                     oag_weapons::projectile::quake::LiftLaw::Rise => {
                         let on = self.core.sim.fronts_under(&wave, laid.position);

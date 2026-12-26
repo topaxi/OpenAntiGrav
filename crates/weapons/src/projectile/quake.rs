@@ -178,6 +178,9 @@ impl Road {
 pub struct Lane {
     /// The front's line across the road.
     pub line: CrossLine,
+    /// The front's place in course progress, what the course bump ([`LiftLaw::Smoothed`])
+    /// reads.
+    pub progress: f32,
 }
 
 impl CrossLine {
@@ -348,6 +351,34 @@ impl Wave {
         }
     }
 
+    /// [`Self::raw_lift`], or on a wave with two fronts the highest over those `on` marks as
+    /// reaching the point, each bump at its own front.
+    #[must_use]
+    pub fn raw_lift_in(
+        &self,
+        lanes: &[Option<Lane>; 2],
+        on: [bool; 2],
+        progress: f32,
+        length: f32,
+        dt: f32,
+    ) -> f32 {
+        if self.fronts.is_none() {
+            return self.raw_lift(progress, length, dt);
+        }
+        lanes
+            .iter()
+            .zip(on)
+            .filter_map(|(lane, on)| lane.as_ref().filter(|_| on))
+            .map(|lane| {
+                let front = Self {
+                    progress: lane.progress,
+                    ..*self
+                };
+                front.raw_lift(progress, length, dt)
+            })
+            .fold(0.0, f32::max)
+    }
+
     /// How far a point `progress` along the course is from the bump's centre,
     /// [`LAUNCH_LEAD`] ahead of [`Self::progress`], the shortest way round.
     fn distance_to_bump(&self, progress: f32, length: f32) -> f32 {
@@ -410,7 +441,9 @@ impl Wave {
             let lift = match law {
                 LiftLaw::Smoothed => {
                     let raw = match (reached, ship.progress()) {
-                        (Some(wave), Some(progress)) => wave.raw_lift(progress, length, dt),
+                        (Some(wave), Some(progress)) => {
+                            wave.raw_lift_in(&road.lanes, on, progress, length, dt)
+                        }
                         _ => 0.0,
                     };
                     smooth_lift(ship.quake_lift(), raw, dt)

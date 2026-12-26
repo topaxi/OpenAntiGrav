@@ -46,11 +46,15 @@ pub(crate) fn line_between(
     gone: f32,
     wave: &Wave,
 ) -> CrossLine {
+    let lead = wave.direction * oag_weapons::projectile::quake::half_width(wave.age);
+    edges_between(from, to, gone, lead)
+}
+
+/// The line across the road `gone` of the way from `from` to `to`, `lead` on along the tangent.
+fn edges_between(from: &SplinePoint, to: &SplinePoint, gone: f32, lead: f32) -> CrossLine {
     let blend = |a: [f32; 3], b: [f32; 3]| Vec3::from_array(a).lerp(Vec3::from_array(b), gone);
     let lateral = blend(from.lateral, to.lateral);
-    let centre = blend(from.lifted_pos(), to.lifted_pos())
-        + blend(from.tangent, to.tangent)
-            * (wave.direction * oag_weapons::projectile::quake::half_width(wave.age));
+    let centre = blend(from.lifted_pos(), to.lifted_pos()) + blend(from.tangent, to.tangent) * lead;
     CrossLine {
         left: centre - lateral * from.half_width_left,
         right: centre + lateral * from.half_width_right,
@@ -60,7 +64,7 @@ pub(crate) fn line_between(
 impl RaceSim {
     /// Whether this race's Quake runs the walk with two fronts.
     pub(crate) fn quake_forks(&self) -> bool {
-        self.quake_hit.rides_wave() && self.spline.has_forks()
+        self.spline.has_forks()
     }
 
     /// Whether `position` stands on the road of `path`: across it, within its authored edges,
@@ -88,13 +92,36 @@ impl RaceSim {
             })
     }
 
-    /// Which of `wave`'s fronts `position` is on the road of: both on a wave that has none.
+    /// Which of `wave`'s fronts reach `position`: both on a wave that has none.
+    ///
+    /// The lift along the road asks for the front's own road. The bump along the course
+    /// (Pulse's and Pure's, `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`,
+    /// "How a bump reaches the neighbours") reaches the paths before and after a front's too,
+    /// and only the route beside it is out.
     pub(crate) fn fronts_under(&self, wave: &Wave, position: Vec3) -> [bool; 2] {
         let Some(fronts) = wave.fronts else {
             return [true; 2];
         };
-        [Some(fronts.lead), fronts.second]
-            .map(|front| front.is_some_and(|front| self.on_road(front.path, position)))
+        [Some(fronts.lead), fronts.second].map(|front| {
+            front.is_some_and(|front| {
+                let own = self.on_road(front.path, position);
+                if self.quake_hit.rides_wave() {
+                    return own;
+                }
+                own || !self
+                    .sibling_route(front.path)
+                    .is_some_and(|beside| self.on_road(beside, position))
+            })
+        })
+    }
+
+    /// The route the course bump must leave alone: the one beside a wave's only front.
+    pub(crate) fn quake_barred_route(&self, wave: &Wave) -> Option<u16> {
+        let fronts = wave.fronts?;
+        match fronts.second {
+            None => self.sibling_route(fronts.lead.path),
+            Some(_) => None,
+        }
     }
 
     /// The control point of `path` nearest `position`, and how far it stands.
@@ -126,7 +153,12 @@ impl RaceSim {
             node: u16::try_from(node).ok()?,
             past: 0.0,
         };
-        let second = self.sibling_route(path).and_then(|other| {
+        // Only the lift along the road starts on both routes; the course bump arms the firer's
+        // own path (`Quake_Init`).
+        let beside = self
+            .sibling_route(path)
+            .filter(|_| self.quake_hit.rides_wave());
+        let second = beside.and_then(|other| {
             let at = lifted(self.spline.control(path, node)?);
             let (node, apart) = self.nearest_node(other, at)?;
             let near = apart < SIBLING_SEARCH
@@ -171,14 +203,33 @@ impl RaceSim {
         Some(line_between(from, to, gone, wave))
     }
 
+    /// The two edges and up of the road `front` stands on, for the course bump's fire.
+    pub(crate) fn front_section(&self, wave: &Wave, front: &Cursor) -> Option<(Vec3, Vec3, Vec3)> {
+        let (from, to, gone) = self.front_span(wave, front)?;
+        let line = edges_between(from, to, gone, 0.0);
+        let up = (-Vec3::from_array(from.down))
+            .try_normalize()
+            .unwrap_or(Vec3::Y);
+        Some((line.left, line.right, up))
+    }
+
     /// Where each of `wave`'s fronts lifts the road.
     pub(crate) fn quake_lanes(&self, wave: &Wave) -> [Option<Lane>; 2] {
         let Some(fronts) = wave.fronts else {
-            return [self.quake_line(wave).map(|line| Lane { line }), None];
+            let line = self.quake_line(wave);
+            return [
+                line.map(|line| Lane {
+                    line,
+                    progress: wave.progress,
+                }),
+                None,
+            ];
         };
         [Some(fronts.lead), fronts.second].map(|front| {
+            let front = front?;
             Some(Lane {
-                line: self.front_line(wave, &front?)?,
+                line: self.front_line(wave, &front)?,
+                progress: self.front_progress(wave, &front).unwrap_or(wave.progress),
             })
         })
     }
@@ -221,11 +272,15 @@ impl RaceSim {
     pub(crate) fn quake_fronts_at(&self, wave: &Wave, position: Vec3) -> [Option<f32>; 2] {
         match wave.fronts {
             None => [Some(wave.progress), None],
-            Some(fronts) => [Some(fronts.lead), fronts.second].map(|front| {
-                front
-                    .filter(|front| self.on_road(front.path, position))
-                    .and_then(|front| self.front_progress(wave, &front))
-            }),
+            Some(fronts) => {
+                let under = self.fronts_under(wave, position);
+                let both = [Some(fronts.lead), fronts.second];
+                std::array::from_fn(|i| {
+                    both[i]
+                        .filter(|_| under[i])
+                        .and_then(|front| self.front_progress(wave, &front))
+                })
+            }
         }
     }
 }
