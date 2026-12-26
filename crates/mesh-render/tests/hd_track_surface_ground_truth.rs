@@ -82,14 +82,15 @@ fn tech_de_ras_lightmapped_glass_is_the_sheen_with_its_grid_bound_third() {
 /// census names (`hd_glass_sheen_census`): Talon's Junction, Tech de Ra, Modesto Heights, The Amphiseum.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
-fn every_glass_sheen_slot_carries_its_c() {
-    // Each material's own `0x512f8e65`, read off its record (`hd_glass_sheen_census --params`):
-    // Modesto Heights' `etched_glass` authors 0, The Amphiseum's `etched_glass_amph` 0.22916.
-    for (track, c) in [
-        ("/data/environments/talons_junction/track.vex", 0.26562),
-        ("/data/environments/tech_de_ra/track.vex", 0.26562),
-        ("/data/environments/modesto_heights/track.vex", 0.0),
-        ("/data/environments/amphiseum/track.vex", 0.22916),
+fn every_glass_sheen_slot_carries_its_c_and_reflection_weight() {
+    // Each material's own `0x512f8e65`, read off its record: Modesto Heights' `etched_glass`
+    // authors 0, The Amphiseum's `etched_glass_amph` 0.22916. All nine author weight 1
+    // (`0x5e5b1937`), and only The Amphiseum's program leaves the reflection ungated by the grid.
+    for (track, c, gated) in [
+        ("/data/environments/talons_junction/track.vex", 0.26562, 1.0),
+        ("/data/environments/tech_de_ra/track.vex", 0.26562, 1.0),
+        ("/data/environments/modesto_heights/track.vex", 0.0, 1.0),
+        ("/data/environments/amphiseum/track.vex", 0.22916, 0.0),
     ] {
         let Some(model) = build("DATA00.PSARC", track) else {
             return;
@@ -111,8 +112,9 @@ fn every_glass_sheen_slot_carries_its_c() {
             );
             let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
             assert!(
-                (entry.offset - c).abs() < 1e-4 && entry.tint == [0.0; 3],
-                "{track} slot {slot}: entry {entry:?} is not the sheen's c ({c}, tint 0)"
+                (entry.offset - c).abs() < 1e-4 && entry.tint == [1.0, gated, 0.0],
+                "{track} slot {slot}: entry {entry:?} is not the sheen's c ({c}) with weight 1, \
+                 gate {gated}"
             );
             assert!(
                 word & slots::ADD_SECOND == 0,
@@ -142,5 +144,54 @@ fn modesto_heights_road_carries_its_authored_tangent() {
     assert!(
         with_tangent > 10_000,
         "only {with_tangent} vertices carry a tangent: the road's chunks are not read for one"
+    );
+}
+
+/// The two-picture surfaces under the glass floors (`docs/formats/rcsmaterial.md`, "What shows
+/// through the glass floors"): Talon's cloud plate keeps its second coordinate set for the mask,
+/// and The Amphiseum's grass has its smoke map bound third.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn the_surfaces_under_the_glass_floors_carry_their_own_law() {
+    use oag_mesh::mesh::material::Surface;
+    let surfaces = |model: &mesh::Model, slot: usize| {
+        let word = model.material_slots[slot];
+        let index = slots::material_index(word) as usize;
+        assert!(index > 0, "slot {slot}: no entry");
+        model.materials[index - 1].surface
+    };
+    let Some(talons) = build(
+        "DATA00.PSARC",
+        "/data/environments/talons_junction/track.vex",
+    ) else {
+        return;
+    };
+    for slot in [398, 437] {
+        assert!(
+            matches!(surfaces(&talons, slot), Surface::CloudPlate { rate, .. } if rate == 0.08),
+            "Talon's slot {slot} is not the cloud plate"
+        );
+        let word = talons.material_slots[slot];
+        let mask: Vec<[f32; 2]> = talons
+            .vertices
+            .iter()
+            .filter(|v| v.slots == word)
+            .map(|v| v.texcoord2)
+            .collect();
+        assert!(
+            mask.iter().any(|uv| *uv != [0.0, 0.0]),
+            "Talon's slot {slot}: the mask's coordinates are not routed"
+        );
+    }
+    let Some(amphiseum) = build("DATA00.PSARC", "/data/environments/amphiseum/track.vex") else {
+        return;
+    };
+    assert!(matches!(
+        surfaces(&amphiseum, 96),
+        Surface::GrassGround { .. }
+    ));
+    assert!(
+        amphiseum.pad_masks.get(96).is_some_and(Option::is_some),
+        "the grass's smoke map is not bound third"
     );
 }

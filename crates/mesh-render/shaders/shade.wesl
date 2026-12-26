@@ -972,6 +972,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let plasma_ring = weapon_program == 32768u;
     let plasma_halo = weapon_program == 65536u;
     let plasma_sphere = weapon_program == 69632u;
+    // **HD's cloud plate** (mode 52) and **grass** (mode 38), `mesh::rcs::layered_ground`. The
+    // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
+    let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
+    let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
+    let base_uv = first_uv + select(vec2<f32>(0.0), vec2<f32>(row_tint.w * scene.time.x, 0.0), cloud_plate);
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -991,7 +996,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // reads the interpolated tangent, which is not constant across a primitive, so a fetch
         // that only the other side of it runs would have derivatives in non-uniform flow. A
         // panel pixel pays the extra fetch; every other pixel runs the one it always ran.
-        first = material_sample(MATERIAL_ALBEDO, first_uv);
+        first = material_sample(MATERIAL_ALBEDO, base_uv);
         if panel {
             first = material_sample_grad(MATERIAL_ALBEDO, panel_uv, uv_grad[0], uv_grad[1]);
         }
@@ -1007,7 +1012,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if second_read != 0.0 {
         second = material_sample(
             MATERIAL_LIGHTMAP,
-            select(in.texcoord, vec2<f32>(overlay_facing), overlay_hull),
+            select(
+                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate),
+                vec2<f32>(overlay_facing),
+                overlay_hull,
+            ),
         );
     }
     var picture = select(first, second, (in.slots & 2u) != 0u);
@@ -1306,6 +1315,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // the colour sum, halved by the program's closing `/2` (`scene.light.output_scale`), is put
     // back in the domain `picture` is decoded from below.
     var coverage = select(first, second, (in.slots & 4u) != 0u);
+    // The plate's mask is decoded, as its colour taps are. The grass is opaque, and its picture
+    // is `G (S + tint)`.
+    if cloud_plate {
+        coverage = vec4<f32>(decode(coverage.rgb), coverage.a);
+    }
+    if grass {
+        let smoke = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w);
+        picture = vec4<f32>(encode(decode(first.rgb) * (decode(smoke.rgb) + row_tint.rgb)), picture.a);
+        coverage = vec4<f32>(1.0);
+    }
     if twin_entry != 0u && program_in(row_scale.z, 7u, 7u) {
         let holo = row_tint;
         let advert = material_sample(MATERIAL_LIGHTMAP, vec2<f32>(in.texcoord.x + holo.x * scene.time.x, in.texcoord.y));
@@ -1374,15 +1393,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // (`rcsmaterial.md`, "The glass floor's gamma, curve and sun weight"):
     //
     //     light = pow(vertexColour, power) * scale + sunMask * sun * sat(N.L)
-    //     rgb   = light * (ramp + c) + ramp + grid.r,   alpha = grid.r
+    //     R     = probeTint(sky(reflect(-V, N)))
+    //     rgb   = light * (ramp + c) + ramp + grid.r + w * k * R,   alpha = grid.r
+    //
+    // `w` is the material's `0x5e5b1937` and `k` the grid's red, or 1 on
+    // `etched_glass_amph`, whose program scales `R` by `w` alone (`tint.x` and
+    // `tint.y` of the entry). `R` is read at the vertex normal, as the program
+    // reads it (`rcsmaterial.md`, "The glass floor's reflection").
     //
     // with `ramp` and `grid` sRGB-decoded (the captured draw's texture address
     // words carry gamma bits `0x7` on both) and `c` the material's
     // `0x512f8e65`, carried in the glow-table entry `glass_sheen::bias` writes.
     // The sun weight is the colour set's fourth byte (`o[TC5].x = v[3].w` in
-    // the paired vertex program), `in.sun_mask`, not the UV's `u`. Left out,
-    // named: `paraboloidReflectionTex`'s tint (weighted by the grid red),
-    // which needs a dual-paraboloid probe this renderer does not have.
+    // the paired vertex program), `in.sun_mask`, not the UV's `u`.
     // **Wipeout HD's additive glow.** Its emissive family samples unit 1 at
     // `(u, (v + a) * b + time)`, multiplies by a tint and adds the result to
     // the albedo gated by the diffuse alpha:
@@ -1439,13 +1462,23 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // and so does the output alpha (`MOV H0.w, H6.x`).
     let ramp_linear = decode(first.rgb);
     let grid_linear = decode(vec3<f32>(sheen_grid)).r;
+    // Sampled only on a glass chunk: every other fragment of the pipeline would pay the fetch.
+    var sheen_reflection = vec3<f32>(0.0);
+    if ramp_sheen {
+        let sky = probe_tint(textureSampleLevel(
+            sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-view_dir, n)), 0.0,
+        ).rgb);
+        let gate = select(1.0, grid_linear, glow_tint_offset.y > 0.5);
+        sheen_reflection = sky * (glow_tint_offset.x * gate);
+    }
     // **Times the program's output scale**, as the authored path above is: block #7 ends on
     // `ADD /2 H0.xyz, R0, H2` (read live on Tech de Ra, fragment `0x76fac0`), so the scene holds
     // half of the sum. The output alpha, `MOV H0.w, H6.x`, is not scaled.
     let sheen_linear = scene.light.output_scale
         * (vertex_light_sheen * (ramp_linear + vec3<f32>(glow_tint_offset.w))
             + ramp_linear
-            + vec3<f32>(grid_linear));
+            + vec3<f32>(grid_linear)
+            + sheen_reflection);
     // Unclamped on the linear target, whose bloom gate reads values above 1;
     // clamped and encoded on a gamma one, as the authored path does.
     let sheen_rgb = mix(
@@ -1851,6 +1884,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var albedo_linear = decode(texel.rgb);
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
+        // **The cloud plate's specular** is coloured by the material's own colour times its
+        // picture, with no gloss mask.
+        if cloud_plate {
+            specular_mask = 1.0;
+            specular_tint = albedo_linear * row_tint.rgb;
+        }
         // **Sebenco's snow-capped rock**: the snow shaded toward `pale` by `N.V` (the bumped
         // normal), the rock mixed in by the mask, and the exponent and the alpha-weighted
         // specular colour each mixed the same way - the program's `@0x29`..`@0x43`. `pale` is

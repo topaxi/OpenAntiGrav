@@ -196,7 +196,7 @@ def load_manifest(path: Path, strict: bool = False) -> dict:
                 refuse(f"{where}: `{s}` image {p} does not exist")
         if "environment" in e and not isinstance(e["environment"], dict):
             refuse(f"{where}: `environment` is a table of fields ([entry.environment]), not a string")
-        unknown = set(e) - {"_base", "id", "game", "platform", "note", "not_captured", *SLOTS, *CAPTION_KEYS}
+        unknown = set(e) - {"_base", "id", "game", "platform", "note", "place", "not_captured", *SLOTS, *CAPTION_KEYS}
         if unknown:
             refuse(f"{where}: unknown key(s) {sorted(unknown)}")
     return doc
@@ -269,7 +269,8 @@ def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
             line = compare_circuits.read_line(root, w["title"], w["circuit_id"])
             e["_base"] = out
             e["_tour"] = dict(w, line=line)
-            scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png")
+            e["note"] = " ".join(filter(None, [w["note"], e.get("note", "")]))
+            scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png", w["title"])
             e.setdefault("environment", {})["scene_rmse"] = f"{scene:.3f}"
             entries.append(e)
     return entries
@@ -287,7 +288,8 @@ def group_of(entry: dict) -> dict:
     if section:
         return {"section": section}
     name = compare_circuits.grid_circuit(entry)
-    return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": "Grid pair"}
+    return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name,
+            "place": entry.get("place", "Grid pair")}
 
 
 def thumbnail(entry_id: str, src: Path, img: Path) -> str:
@@ -567,6 +569,7 @@ def selftest():
     records = [{"game": "Wipeout 2048 (EU)", "platform": "Vita", "group": group_of(e)} for e in (menu, toured, grid)]
     order_records(records)
     assert [r["group"].get("place") or r["group"]["section"] for r in records] == ["50 % of the lap", "Grid pair", "Menus and loading"]
+    assert group_of(dict(grid, place="Race start, last place"))["place"] == "Race start, last place"
     assert records[0]["group"]["circuit"] == records[1]["group"]["circuit"] == "queens-mall"
     print("compare-page selftest: ok")
 

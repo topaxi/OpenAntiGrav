@@ -47,6 +47,8 @@ const ABSENCE: &[&str] = &[
     "(not mounted)",
     // A texture pack that is on and cannot be used (`crate::texture_pack::engage`).
     "texture pack not used",
+    // A line of a mod's texture file that names nothing usable (the same place).
+    "texture file:",
     // An update installed in part (`oag_assets::Layout::update_gap`).
     "partial update",
 ];
@@ -174,7 +176,7 @@ mod tests {
         "track audio: 7 node(s) author no bank and no cue name, an exporter default nothing was assigned to",
         r"track audio talonsj~SETREG_01: 1 node(s) are control only: ~SETREG_01 is a control cue",
         "racing on Wipeout Pulse",
-        "texture pack Pulse Upscale: 2392 key(s), pictures read as textures are decoded",
+        "texture pack Pulse Upscale: 2392 key(s), 0 name(s), pictures read as textures are decoded",
         "texture pack Pulse Upscale: 453 texture(s) replaced",
         r"slot 0: no Data\Ships\Assegai\textures\ambient_shadow.gtf - the blob shadow falls back to a generated falloff",
         "start gantry x.vex on node Some(74): 6 draw(s) parked outside the panel are not drawn: the FINAL LAP states",

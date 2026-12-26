@@ -135,6 +135,15 @@ fn a_held_pickup_pin_puts_the_pickup_row_on_the_readout_alone() {
     let readout = held.readout();
     assert_eq!(readout.pickup, Some(Weapon::Turbo));
     assert_eq!(readout.sub_weapon, None, "a held pickup shows no countdown");
+    assert_eq!(
+        (
+            readout.pickup_announcing,
+            readout.pickup_fly,
+            readout.pickup_pop
+        ),
+        (false, None, None),
+        "the pin draws settled, not on the grant animation's first frame"
+    );
     assert!((readout.speed_kmh - 165.0).abs() < 1e-3);
     let ship = &held.core.sim.world.ships[0];
     assert_eq!(

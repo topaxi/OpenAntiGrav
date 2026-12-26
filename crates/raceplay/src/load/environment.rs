@@ -1263,7 +1263,7 @@ pub(super) fn cloud_layer(
             return None;
         }
     };
-    if let Some(image) = oag_texture::replacer::mip(&blob) {
+    if let Some(image) = oag_texture::replacer::mip(CLOUD_TEXTURE, &blob) {
         report.push(format!(
             "{CLOUD_TEXTURE}: {}x{} from the texture pack - drawing {} cloud sprite(s)",
             image.width,

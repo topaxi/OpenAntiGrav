@@ -734,7 +734,7 @@ fn build_class(
     // Positional: materials name a texture by its ordinal among the `Texture`
     // nodes, so an entry this build cannot decode has to stay in place as `None`
     // rather than shift every later index.
-    let embedded = embedded_texture_slots(data)?;
+    let embedded = embedded_texture_slots(label, data)?;
     // The original resolves every `Texture` node by its own declared name,
     // never by position - see [`Ps2TextureSet::resolve`] and
     // `docs/formats/ps2-texture.md`. A node whose name resolves to nothing
@@ -1217,37 +1217,43 @@ fn build_class(
 /// A `.vex`'s embedded textures, one slot per `Texture` node in node order,
 /// `None` where this build cannot decode one: the positional table a material
 /// names its texture in. Empty slots on a PS2 file, whose textures live in the
-/// [`Ps2TextureSet`] beside it.
+/// [`Ps2TextureSet`] beside it. `model` is the entry `data` was read as, which a mod's texture
+/// file can narrow a name to.
 ///
 /// # Errors
 ///
 /// A texture block that will not walk.
-pub fn embedded_texture_slots(data: &[u8]) -> Result<TextureSlots> {
-    // The active texture pack's picture for each texture it names (`oag_texture::replacer`),
-    // looked up in node order. Nothing is read when no pack is on but one lock.
+pub fn embedded_texture_slots(model: &str, data: &[u8]) -> Result<TextureSlots> {
+    // The active packs' pictures (`oag_texture::replacer`), by name or by the key of the stored
+    // texture, which is in node order. Nothing is read when no pack is on but one lock.
     let pack = oag_texture::replacer::active();
     let tree = pack.as_ref().and_then(|_| vex::nodes(data).ok());
     let stored = tree
         .as_deref()
         .and_then(|tree| vex::stored_textures(data, tree).ok());
-    let replacements: Vec<Option<std::sync::Arc<oag_texture::replacer::Image>>> =
-        match (&pack, &stored) {
-            (Some(pack), Some(stored)) => stored
-                .iter()
-                .map(|slot| {
-                    let t = slot.as_ref()?;
-                    pack.find(&oag_texture::replacement::Stored::from_vex(
-                        (t.width, t.height),
-                        t.bits_per_pixel,
-                        t.mip_count,
-                        t.flags,
-                        t.palette,
-                        t.texels,
-                    ))
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
+    let replacement = |index: usize, path: Option<&str>| {
+        let pack = pack.as_ref()?;
+        let picture = path
+            .map_or_else(
+                oag_texture::replacer::Picture::unnamed,
+                oag_texture::replacer::Picture::path,
+            )
+            .in_model(Some(model));
+        match stored.as_ref()?.get(index)?.as_ref() {
+            Some(t) => pack.find(
+                &picture,
+                &oag_texture::replacement::Stored::from_vex(
+                    (t.width, t.height),
+                    t.bits_per_pixel,
+                    t.mip_count,
+                    t.flags,
+                    t.palette,
+                    t.texels,
+                ),
+            ),
+            None => pack.find_named(&picture),
+        }
+    };
     let lods = vex::texture_lods(data).context("reading the texture headers")?;
     Ok(vex::textures(data)
         .context("extracting textures")?
@@ -1270,8 +1276,8 @@ pub fn embedded_texture_slots(data: &[u8]) -> Result<TextureSlots> {
                 // at the depth it declares; `.max(1)`: a 0 would upload no
                 // base level at all.
                 let chained = t.levels.len() + 1 == usize::from(t.mip_count.max(1));
-                let mut texture = if let Some(Some(image)) = replacements.get(index) {
-                    ModelTexture::replaced(label, image, (width, height), t.mip_count, chained)
+                let mut texture = if let Some(image) = replacement(index, t.asset_path.as_deref()) {
+                    ModelTexture::replaced(label, &image, (width, height), t.mip_count, chained)
                 } else if chained {
                     ModelTexture::chain(label, width, height, t.levels_rgba())
                 } else {

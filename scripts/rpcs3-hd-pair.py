@@ -21,9 +21,11 @@ a record. A pair is only a pair when circuit, craft and skin match: look at `sid
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -508,6 +510,51 @@ def pickup_control(args, pair, out):
     pair.check("the control frame holds nothing", held == -1, "slot+0x204 reads %d" % held)
 
 
+#: How far the held craft may sit from the place (the game keeps up to `HOLD_SINK` along the surface normal), how fast it
+#: may move, and how far the camera's eye may move between the two shots before it counts as settled.
+PLACE_DRIFT = 2.5
+PLACE_SPEED = 1.5
+PLACE_EYE_STEP = 0.2
+
+
+def rpcs3_version():
+    """The `RPCS3 vX-Y-hash` line the lane's emulator logged, or None."""
+    log = Path(os.environ.get("XDG_CACHE_HOME", "/nonexistent")) / "rpcs3" / "RPCS3.log"
+    if not log.exists():
+        return None
+    with open(log, errors="replace") as handle:
+        match = re.search(r"RPCS3 v(\S+)", handle.read(4096))
+    return match.group(1) if match else None
+
+
+def appimage_sha256():
+    """The checksum of the AppImage `OAG_RPCS3_APPIMAGE` names, so a pair says which download took it; None without."""
+    path = os.environ.get("OAG_RPCS3_APPIMAGE")
+    if not path:
+        return None
+    with open(path, "rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def place_check(pair, out, ship):
+    """Refuse a place whose craft is not where it was put, at rest, with a settled picture and camera."""
+    placed = ship.get("placed")
+    if not pair.check("the craft was placed by the capture", placed is not None, "no `placed` in the capture record"):
+        return False
+    pair.rec["original"]["placed"] = placed
+    eyes = [json.loads((out / "capture" / ("%02d.json" % n)).read_text()).get("camera") for n in range(2)]
+    step = None if not all(eyes) else math.dist(eyes[0]["eye"], eyes[1]["eye"])
+    pair.caveat("the craft was teleported to a place on the circuit's line and held there while the camera and exposure settled "
+                "(`rpcs3_hd_hold`): it is at rest, so no blur, boost, trail or field shows")
+    return all([
+        pair.check("the craft sits on the place", placed["drift"] <= PLACE_DRIFT, "%.2f units off" % placed["drift"]),
+        pair.check("the craft is at rest", placed["speed"] <= PLACE_SPEED, "%.2f units/s" % placed["speed"]),
+        pair.check("the adapted luma had stopped moving", placed["settle"]["steady"], "%s" % placed["settle"]["adapted"]),
+        pair.check("the camera had stopped moving", step is not None and step <= PLACE_EYE_STEP,
+                   "eye moved %s units between the two shots" % (None if step is None else round(step, 3))),
+    ])
+
+
 def capture_command(args, out):
     """The `rpcs3-drive.py capture` this pair takes its frame with."""
     cap = [sys.executable, HERE / "rpcs3-drive.py", "capture", "--out", out / "capture",
@@ -517,6 +564,8 @@ def capture_command(args, out):
         cap += ["--field", "--in-race", "--settle", "0", "--first-at-pause"]
         if not args.keep_autopilot:
             cap += ["--autopilot-timer", AUTOPILOT_AUTHORED_S]
+    elif getattr(args, "place", None):
+        cap += ["--in-race", "--settle", "0", "--place=" + args.place, "--place-settle", args.place_settle]
     elif args.zone:
         # Zone flies itself and its countdown is about 3 s: the default 12 s settle would capture the race, so the first shot
         # is taken where the attach pauses it.
@@ -593,9 +642,16 @@ def main():
                     help="attached to a race: write this held state into the player's pickup slot first (4 Turbo, 0 Rocket, -1 "
                          "nothing: the control), wait for the fade, and pass ours `--hud-pickup`")
     ap.add_argument("--hold-seconds", type=float, default=5.0, help="with --hold: wall seconds the game runs after the write")
+    ap.add_argument("--place", metavar="X,Y,Z,FX,FY,FZ,UX,UY,UZ",
+                    help="attached to a race: teleport the craft to this place and hold it until the picture settles, then "
+                         "capture (`rpcs3-drive.py capture --place`); ours is posed with the craft's own attitude")
+    ap.add_argument("--place-settle", type=float, default=6.0, metavar="SECONDS", help="game seconds held before the frame")
+    ap.add_argument("--exact-pose", action="store_true",
+                    help="ours takes the original's full attitude (slot 0 of a field file), not a yaw alone; implied by --place")
     ap.add_argument("--press", default="none",
                     help="the button held while the two frames are taken; `cross` is throttle")
     args = ap.parse_args()
+    args.exact_pose = args.exact_pose or args.place is not None
     if args.countdown and not args.zone:
         ap.error("--countdown takes --zone (the one countdown frame this script pairs)")
     out = args.out.resolve()
@@ -614,9 +670,10 @@ def main():
     patch = Path(os.environ.get("XDG_CONFIG_HOME", "/nonexistent")) / "rpcs3" / "patches" / "patch.yml"
     pair.rec["original"]["hull_shake"] = ("patched out (rpcs3-hd-no-hull-shake.py)"
                                           if patch.exists() and "HullShake_Apply" in patch.read_text() else "on")
+    version = rpcs3_version()
     os.environ.update(ce.ours_env(scratch / "profile"))
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
-    pair.rec["original"]["emulator"] = dict(plat["emulator"])
+    pair.rec["original"]["emulator"] = dict(plat["emulator"], version=version, appimage_sha256=appimage_sha256())
     if args.state:
         pair.rec["original"]["state"] = {"file": args.state, **ce.state_facts(args.state)}
 
@@ -679,6 +736,8 @@ def main():
         pair.finish()
     if args.countdown and not countdown_check(pair, ship, live=not args.json):
         pair.finish()
+    if args.place and not place_check(pair, out, ship):
+        pair.finish()
     if args.countdown and ship.get("race_phase"):
         args.ours_ticks = ce.countdown_tick(GO_TICK, ship["race_phase"]["elapsed_s"])
     gantry = ship.get("gantry_seconds")
@@ -733,7 +792,7 @@ def main():
     pair.rec["original"]["scene_width"] = hd_scene_width.measure(out / "theirs.png")
     if ship.get("scene_width"):
         pair.rec["original"]["scene_width"]["at_pause"] = ship["scene_width"]
-    if args.field or args.detonator:
+    if args.field or args.detonator or args.exact_pose:
         # the player goes in as slot 0 of a field file, an exact pose: no yaw solve, no tilt left uncarried
         yaw, agree, our_up = 0.0, 1.0, (frame_rows if args.detonator else ship["rows"])[1]
     else:
@@ -806,6 +865,20 @@ def main():
                     "the path and the heading chosen, not measured; the HUD's place, lap, "
                     "clock, speed and shield are imposed from the original's RAM (%d/8, lap %d, %.1f s), the best-lap "
                     "line, the pickup row and the sight are ours" % (hud["place"], hud["lap"], player_row["clock"]))
+    if args.place:
+        state = ship.get("pickup_state")
+        pair.rec["original"]["pickup_state"] = state
+        if not pair.check("the original's held pickup was read", state is not None, "no `pickup_state` in the capture record"):
+            pair.finish()
+        # Ours' HUD is told what the original's reads at a place: place 1, lap 1, the clock, at rest (ours' own readout is
+        # the settling sim's), full shield, and the held pickup.
+        shown = pair.rec["ours"]["race_clock_s"]
+        field_flags = ["--hud-state", "1,1,%.4f,%.4f,0,100" % (shown, shown)]
+        if state in PICKUP_STATES:
+            field_flags += ["--hud-pickup", PICKUP_STATES[state]]
+            pair.caveat("the original holds pickup state %d (%s: a craft past the line has a Time Trial's free Turbo); ours is posed "
+                        "and never crossed it, so its HUD is told what to draw (`--hud-pickup`): the pickup row is not "
+                        "a comparison" % (state, PICKUP_STATES[state]))
     detonator_flags = []
     if args.detonator:
         detonator_flags = detonator_inputs(pair, out, ship, clock)
@@ -815,7 +888,7 @@ def main():
             "--pose=" + pose, "--camera-pose=" + numbers, "--camera-fov", "%.4f" % camera["fov_y_deg"]] + flags + field_flags + detonator_flags
     if args.field:
         base.remove("--pose=" + pose)
-    if args.detonator and not args.field:
+    if (args.detonator or args.exact_pose) and not args.field:
         # `--pose` carries a yaw only, so ours' hull sat on the spline's attitude: 0.7 degrees flatter than the original's body
         # (forward y 0.030 against 0.041 to 0.047) while ours' own free flight reads 0.041 at the same place
         # (`docs/tools/compare-page.md`, "The pitch the heading check refused"). The push buffer's hull attitude goes in as slot 0 of
@@ -825,7 +898,8 @@ def main():
         ce.write_field_csv(out / "field.csv", [row], with_player=True)
         pair.rec["ours"]["pose_row"] = {k: row[k] for k in ("team", "left", "up", "fwd", "pos")}
         pair.rec["ours"]["pose_row"]["source"] = ("the push buffer's hull attitude (`original.ship.hull_pb`), at the position ours' craft is "
-                                                  "put (lag-fitted when the picture lag was)")
+                                                  "put (lag-fitted when the picture lag was)" if args.detonator
+                                                  else "the body's basis rows and position read in the frame's own pause")
         base.remove("--pose=" + pose)
         base += ["--field-from", out / "field.csv"]
     if args.variant:
@@ -848,7 +922,7 @@ def main():
     still = (args.field or args.zone) and not args.countdown
     cmd = base if still else base + ["--pose-hold"] + (["--pose-hold-ticks"] if args.detonator else [])
     pair.rec["ours"]["pose_hold"] = not still
-    pair.rec["ours"]["pose_arg"] = "exact, slot 0 of field.csv" if args.field or args.detonator else pose
+    pair.rec["ours"]["pose_arg"] = "exact, slot 0 of field.csv" if args.field or args.detonator or args.exact_pose else pose
     pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]]
     run(cmd + ["--ticks", args.ours_ticks, "--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
     if args.hold is not None and args.hold in PICKUP_STATES:

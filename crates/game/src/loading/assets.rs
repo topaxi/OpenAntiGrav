@@ -389,7 +389,8 @@ impl Assets {
             match oag_pulse::read_image(&mut archives, wave.glow_strip)
                 .map_err(|e| e.to_string())
                 .and_then(|blob| {
-                    oag_render::loading::GlowStrip::decode(&blob).map_err(|e| format!("{e:#}"))
+                    oag_render::loading::GlowStrip::decode(wave.glow_strip, &blob)
+                        .map_err(|e| format!("{e:#}"))
                 }) {
                 Ok(decoded) => strip = Some(decoded),
                 Err(e) => notes.push(format!("{}: {e}", wave.glow_strip)),

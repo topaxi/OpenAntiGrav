@@ -30,6 +30,10 @@ CLOCK_TEXT_LEVEL = "92%"
 CLOCK_BACK_S = 1.2
 #: How far before the recorded tick the countdown is searched.
 COUNTDOWN_BACK_TICKS = 60
+#: The pickup slot of the 960x544 HUD, and the share of it the Turbo's disc must cover: a held one covers 0.16 to 0.51
+#: of it over the 22 circuits, an empty slot 0.00.
+PICKUP_CROP = (101, 402, 88, 88)
+HELD_TURBO_COVER = 0.1
 
 
 def value_of(flags, name):
@@ -130,12 +134,38 @@ class Ours:
         return min(scored, key=lambda s: s[0])
 
 
+def holds_turbo(picture):
+    """Whether a 2048 picture shows the Turbo's green disc in its pickup slot (`HELD_TURBO_COVER`)."""
+    x, y, w, h = PICKUP_CROP
+    r = subprocess.run(["magick", str(picture), "-resize", "960x544!", "-crop", "%dx%d+%d+%d" % (w, h, x, y), "+repage",
+                        "-fx", "(g>0.3&&g>r*2&&g>b*2)?1:0", "-format", "%[fx:mean]", "info:"],
+                       check=True, capture_output=True, text=True)
+    return float(r.stdout) > HELD_TURBO_COVER
+
+
+def redraw_exact(pair_dir, ours):
+    """A Pulse PS2 tour pair: its clocks were read from the original's own frame, so ours is drawn again from the recorded flags."""
+    record = pair_dir / "pair.json"
+    rec = json.loads(record.read_text())
+    picture = ours.draw(rec["ours"]["flags"], "redraw.png")
+    os.replace(picture, pair_dir / "ours.png")
+    subprocess.run(["magick", "montage", str(pair_dir / "theirs.png"), str(pair_dir / "ours.png"), "-tile", "2x1",
+                    "-geometry", "+2+2", str(pair_dir / "side.png")], check=True)
+    rec["ours"]["binary"] = ce.binary_record(ours.binary)
+    rec["overlap"] = ce.overlap_score(pair_dir / "theirs.png", pair_dir / "ours.png")
+    record.write_text(json.dumps(rec, indent=2) + "\n")
+    return {"redrawn": "recorded flags"}
+
+
 def rerender(pair_dir, ours, mode):
     record = pair_dir / "pair.json"
     rec = json.loads(record.read_text())
     theirs = pair_dir / "theirs.png"
     captured = rec["ours"].setdefault("flags_captured", list(rec["ours"]["flags"]))
     captured = with_value(captured, "--mode", mode)
+    held = "Turbo" if holds_turbo(theirs) else None
+    if held:
+        captured = with_value(captured, "--hud-pickup", held)
     note = {}
     if "--pose-hold" in captured and "--hud-state" in captured:
         flags = without_rig(captured)
@@ -162,6 +192,7 @@ def rerender(pair_dir, ours, mode):
             [(t, at_tick(t)) for t in range(max(0, coarse[1] - 8), min(tick, coarse[1] + 8) + 1, 4)], score)
         note = {"countdown_tick_read": tick, "countdown_tick_drawn": best, "fitted_on": "the frame without the HUD, RMSE %.4f" % score_}
         rec["ours"]["ticks"] = best
+    note["held_pickup"] = held
     os.replace(picture, pair_dir / "ours.png")
     subprocess.run(["magick", "montage", str(theirs), str(pair_dir / "ours.png"), "-tile", "2x1", "-geometry", "+2+2",
                     str(pair_dir / "side.png")], check=True)
@@ -184,14 +215,15 @@ def main():
     profile = private_profile(shared, scratch / "profile")
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
     ours = Ours(args.oag_game, args.image, env, scratch)
-    modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
+    modes = {c["id"]: "single_race" if c.get("campaign") == "single" else "time_trial"
              for c in compare_circuits.tour_docs()[args.title]["circuits"]}
     failed = []
     for pj, where in compare_circuits.tour_pairs(args.tours, compare_circuits.tour_docs()):
         if where["title"] != args.title or (args.circuit and where["circuit_id"] not in args.circuit):
             continue
         try:
-            note = rerender(pj.parent, ours, modes[where["circuit_id"]])
+            note = (redraw_exact(pj.parent, ours) if args.title == "pulse-ps2"
+                    else rerender(pj.parent, ours, modes[where["circuit_id"]]))
         except (RuntimeError, subprocess.SubprocessError, OSError, KeyError, ValueError) as e:
             failed.append("%s/%s: %s" % (where["circuit_id"], where["place"], e))
             print(failed[-1], file=sys.stderr)

@@ -99,6 +99,7 @@ oag-log = { path = "crates/log" }
 oag-net = { path = "crates/net" }
 oag-mobile = { path = "crates/mobile" }
 oag-mod = { path = "crates/mod" }
+oag-tools = { path = "crates/tools" }
 oag-modhost = { path = "crates/modhost" }
 oag-ext-abi = { path = "crates/ext-abi" }
 oag-input = { path = "crates/input" }

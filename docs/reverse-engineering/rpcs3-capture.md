@@ -1370,7 +1370,7 @@ cause is found and its fix is the held LOD-bias rule; the far band's hue is not 
    #7 (its unit 1 is the reflection probe, added as `probe * grid.r` inside the sheen's own combine), so `emissive` wrote the `tint 1, offset 0` entry
    the sweep found on slots 436, 449 and 463, and `glass_sheen::bias` left them alone. `emissive` now skips `FACING_RAMP_SHEEN` slots; `bias` writes the
    material's own `0x512f8e65` (0.26562 on `etched_glass_tech`, 0.22916 on The Amphiseum's `etched_glass_amph`, **0 on Modesto Heights' `etched_glass`**,
-   read off the records with `hd_glass_sheen_census --params`). Test: `hd_track_surface_ground_truth::every_glass_sheen_slot_carries_its_c` (the four
+   read off the records with `hd_glass_sheen_census --params`). Test: `hd_track_surface_ground_truth::every_glass_sheen_slot_carries_its_c_and_reflection_weight` (the four
    circuits, `ADD_SECOND` clear on every sheen slot). The sheen path ignores the glow add (it replaces `shaded` whole), so nothing else moves.
    Measured, Tech de Ra road box `(600,480)-(1450,640)`, before / after / original: mean HSV saturation 0.310 / **0.259** / 0.241, share over 0.30
    0.529 / **0.250** / 0.254, far pixel `(950,520)` G/R 1.24 / **1.02** / 1.01 and B/G 0.58 / 0.86 / 0.92, mid `(950,600)` G/R 0.81 / 0.85 / 0.88,

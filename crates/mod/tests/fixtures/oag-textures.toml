@@ -1,0 +1,15 @@
+[toml-schema]
+location = "https://openantigrav.pages.dev/mods/schemas/v1/textures.tosd"
+version = "1.0.0"
+
+[wipeout-pulse]
+"data/fe/images/pulse_logo" = "art/logo.png"
+"data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/feisar-left.png"
+"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"
+"#F47C198E" = "art/no-name.png"
+
+[wipeout-pulse.ps2]
+"data/fe/images/pulse_logo" = "art/logo-ps2.png"
+
+[wipeout-pure]
+"data/fe/images/fetextures" = "art/menu-sheet.png"

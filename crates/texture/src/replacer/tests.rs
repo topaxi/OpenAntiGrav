@@ -325,10 +325,64 @@ fn the_first_pack_with_a_picture_wins_and_the_next_is_asked_for_what_it_lacks() 
     let stack = Stack {
         packs: vec![first, next],
     };
-    let grey = |texture: &Stored| stack.find(texture).map(|image| image.rgba[0]);
+    let grey = |texture: &Stored| {
+        stack
+            .find(&Picture::unnamed(), texture)
+            .map(|image| image.rgba[0])
+    };
     assert_eq!(grey(&shared), Some(40), "the first pack wins");
     assert_eq!(grey(&second), Some(80), "a key only the next pack has");
     assert_eq!(grey(&blank), Some(80), "a blank line has no picture");
     assert_eq!(grey(&unshipped), Some(80), "nor does a file the pack lacks");
     assert_eq!(grey(&stored(&PALETTE, &[1; 256])), None);
+}
+
+fn named(lines: &[(&str, &str)]) -> Names {
+    let mut names = Names::default();
+    for (name, file) in lines {
+        names.add(named::Written::parse(name).expect("a name"), file);
+    }
+    names
+}
+
+/// Mod order holds whichever kind of table a mod has, and inside one mod the name beats the key.
+#[test]
+fn the_higher_mod_wins_by_name_or_key_and_inside_one_mod_the_name_does() {
+    let texture = stored(&PALETTE, &TEXELS);
+    let key = texture.replacement().unwrap().key.unwrap();
+    let line = [format!("{key} = a.png")];
+    // Grey 40 is `a.png`, grey 80 `b.png`.
+    let ini_pack = || Replacements::new("ini", &ini(&line), files(&["a.png", "b.png"])).unwrap();
+    let names = || named(&[("data/x", "b.png")]);
+    let toml_pack = || Replacements::by_name("toml", names(), files(&["a.png", "b.png"]));
+    let picture = Picture::path("data/x.mip");
+    let grey = |packs: Vec<Replacements>| {
+        let stack = Stack {
+            packs: packs.into_iter().map(Arc::new).collect(),
+        };
+        stack.find(&picture, &texture).map(|image| image.rgba[0])
+    };
+    assert_eq!(grey(vec![ini_pack(), toml_pack()]), Some(40));
+    assert_eq!(grey(vec![toml_pack(), ini_pack()]), Some(80));
+    let mut both = ini_pack();
+    both.add_names(names());
+    assert_eq!(grey(vec![both]), Some(80));
+}
+
+#[test]
+fn a_named_picture_past_the_limit_or_missing_is_left_to_the_next_table() {
+    let wide = encode_rgba(
+        MAX_NAMED_SIDE + 1,
+        1,
+        &vec![9; (MAX_NAMED_SIDE as usize + 1) * 4],
+    );
+    let files = Box::new(Memory(HashMap::from([("wide.png".to_string(), wide)])));
+    let pack = Replacements::by_name(
+        "toml",
+        named(&[("data/x", "wide.png"), ("data/y", "gone.png")]),
+        files,
+    );
+    assert!(pack.find_named(&Picture::path("data/x.mip")).is_none());
+    assert!(pack.find_named(&Picture::path("data/y.mip")).is_none());
+    assert_eq!(pack.replaced(), 0);
 }

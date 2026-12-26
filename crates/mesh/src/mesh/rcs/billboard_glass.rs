@@ -221,7 +221,9 @@ pub(super) fn second_uv(
             .is_some_and(|layer| matches!(layer.reflection, Reflection::Window { glow: true, .. }));
         // The laser-rail cap's scrolling glow (`super::cap_scroll`).
         let cap = super::cap_scroll::is_cap(roles, table);
-        (glass || window || cap || snow)
+        // The cloud plate's mask (`super::layered_ground`).
+        let cloud = matches!(surface, Some(Surface::CloudPlate { .. }));
+        (glass || window || cap || cloud || snow)
             .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
             .flatten()
     })

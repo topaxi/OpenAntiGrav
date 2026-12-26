@@ -147,6 +147,15 @@ fn decode_texture_form(path: &str, blob: &[u8]) -> Option<(ModelTexture, Option<
     }
 }
 
+/// A colour picture's texels: a mod's (ADR-0135), else the disc's. `None` when the disc's is
+/// absent or will not decode.
+fn colour_form(path: &str, textures: Textures<'_>) -> Option<(ModelTexture, Option<GnfForm>)> {
+    match ModelTexture::named(path) {
+        Some(texture) => Some((texture, None)),
+        None => decode_texture_form(path, &textures(path)?),
+    }
+}
+
 /// A diffuse decoded once per path, and the form to count again on each
 /// material that shares it, so the report reads as it did per material.
 type Decoded = (std::sync::Arc<ModelTexture>, Option<GnfForm>);
@@ -158,8 +167,13 @@ type Pictures = std::collections::HashMap<String, Result<Decoded, Unbound>>;
 
 /// One picture read and decoded, or why not.
 fn decode_picture(path: &str, textures: Textures<'_>) -> Result<Decoded, Unbound> {
-    let blob = textures(path).ok_or(Unbound::ArchiveMiss)?;
-    let (texture, form) = decode_texture_form(path, &blob).ok_or(Unbound::DecodeRefused)?;
+    let (texture, form) = match ModelTexture::named(path) {
+        Some(texture) => (texture, None),
+        None => {
+            let blob = textures(path).ok_or(Unbound::ArchiveMiss)?;
+            decode_texture_form(path, &blob).ok_or(Unbound::DecodeRefused)?
+        }
+    };
     let texture = crate::mesh::texture_offer::offer(texture);
     Ok((std::sync::Arc::new(texture), form))
 }

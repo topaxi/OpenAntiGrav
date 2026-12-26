@@ -350,6 +350,10 @@ pub struct Report {
     pub pair_signs_unread: usize,
     /// `cf_laserrail_cap` slots whose second-UV glow scroll was bound - see `super::cap_scroll`.
     pub cap_scroll_bound: usize,
+    /// Cloud plate and grass slots given their own law - see `super::layered_ground`.
+    pub layered_ground_bound: usize,
+    /// And those whose program or pictures did not read.
+    pub layered_ground_unread: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
     /// or the glow table or third binding was full or taken.
     pub cap_scroll_unread: usize,
@@ -469,6 +473,9 @@ pub struct Report {
     /// Lightmapped glass-sheen materials whose grid texture could not be read
     /// (drawn with no coverage).
     pub glass_grid_unread: usize,
+    /// Glass-sheen materials whose reflection weight or weight instruction could not be read
+    /// (drawn without the sky reflection).
+    pub glass_reflection_unread: usize,
     /// Refraction materials bound to the behind-the-glass target, and ones whose weight or table
     /// entry could not be read (drawn as an ordinary lit surface).
     pub refraction_bound: usize,
@@ -770,6 +777,9 @@ impl Report {
         } + &match self.pair_signs_unread {
             0 => String::new(),
             n => format!(", {n} sign material(s) on an unread program or picture, drawn still"),
+        } + &match self.layered_ground_unread {
+            0 => String::new(),
+            n => format!(", {n} cloud or grass slot(s) NOT DRAWN by their own law"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
@@ -920,6 +930,9 @@ impl Report {
         } + &match self.glass_grid_unread {
             0 => String::new(),
             n => format!(", {n} lightmapped glass material(s) whose grid could not be read"),
+        } + &match self.glass_reflection_unread {
+            0 => String::new(),
+            n => format!(", {n} glass material(s) whose reflection weight could not be read"),
         } + &match self.refraction_bound {
             0 => String::new(),
             n => format!(", {n} refraction material(s) reading the behind-the-glass target"),
