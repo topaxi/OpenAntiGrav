@@ -71,3 +71,34 @@ fn readers_of_one_descriptor_do_not_share_a_cursor() {
     });
     unregister(&at);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_deferred_source_opens_on_its_first_read_and_again_after_a_failure() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let scratch = oag_testdata::scratch::dir("mount-deferred");
+    let file = scratch.path().join("game");
+    std::fs::write(&file, b"abcdef").unwrap();
+    let asked = Arc::new(AtomicU32::new(0));
+    let (count, from) = (Arc::clone(&asked), file.clone());
+    let at = path("deferred/game.iso");
+    register(
+        &at,
+        Arc::new(Deferred::new(6, 9, move || {
+            if count.fetch_add(1, Ordering::SeqCst) == 0 {
+                return Err(std::io::Error::other("the provider is gone"));
+            }
+            std::fs::File::open(&from)
+        })),
+    );
+    assert!(is_file(&at));
+    assert_eq!(identity(&at), Some((6, 9)));
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+    let mut two = [0; 2];
+    assert!(open(&at).unwrap().read_exact(&mut two).is_err());
+    open(&at).unwrap().read_exact(&mut two).unwrap();
+    assert_eq!(&two, b"ab");
+    open(&at).unwrap().read_exact(&mut two).unwrap();
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+    unregister(&at);
+}

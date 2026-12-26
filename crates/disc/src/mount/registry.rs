@@ -59,6 +59,58 @@ impl Blob for std::fs::File {
 }
 
 /// Each entry: where, what, and the number of this registration.
+/// A file that is opened on its first read: a folder of hundreds of games is
+/// listed without holding a descriptor for each.
+#[cfg(unix)]
+pub struct Deferred {
+    size: u64,
+    modified: u128,
+    open: Box<dyn Fn() -> io::Result<std::fs::File> + Send + Sync>,
+    file: std::sync::OnceLock<std::fs::File>,
+}
+
+#[cfg(unix)]
+impl Deferred {
+    /// `size` and `modified` are what the lister said; `open` is asked once,
+    /// and again after it failed.
+    pub fn new(
+        size: u64,
+        modified: u128,
+        open: impl Fn() -> io::Result<std::fs::File> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            size,
+            modified,
+            open: Box::new(open),
+            file: std::sync::OnceLock::new(),
+        }
+    }
+
+    fn file(&self) -> io::Result<&std::fs::File> {
+        if let Some(file) = self.file.get() {
+            return Ok(file);
+        }
+        let opened = (self.open)()?;
+        // Another reader may have opened it meanwhile; one of the two is closed.
+        Ok(self.file.get_or_init(|| opened))
+    }
+}
+
+#[cfg(unix)]
+impl Blob for Deferred {
+    fn size(&self) -> u64 {
+        self.size
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
+        std::os::unix::fs::FileExt::read_at(self.file()?, buf, offset)
+    }
+
+    fn modified(&self) -> u128 {
+        self.modified
+    }
+}
+
 type Mounts = Vec<(PathBuf, Arc<dyn Blob>, u64)>;
 static MOUNTS: Mutex<Mounts> = Mutex::new(Vec::new());
 static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);

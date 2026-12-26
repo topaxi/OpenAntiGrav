@@ -20,6 +20,9 @@ mod registry;
 
 pub use registry::{Blob, BlobCursor, register, unregister};
 
+#[cfg(unix)]
+pub use registry::Deferred;
+
 /// The folder every path a descriptor is registered under starts with. No file
 /// system has it, so a registered path cannot shadow a real file, and one that
 /// is not registered is gone rather than looked for on disk.
