@@ -16,7 +16,7 @@ use crate::painter::{self, Corner, Page, Picture};
 /// A band of a page's rows: the GE reads no page higher than [`painter::MOST`].
 pub(crate) struct Band {
     pub(crate) top: f32,
-    page: Page,
+    pub(crate) page: Page,
     /// The texels `page` reads, where the band owns them: they do not move with it.
     owned: Option<Picture>,
 }
@@ -140,6 +140,17 @@ pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<B
         .collect()
 }
 
+/// Which of a sheet's `bands` a triangle is read from, and the row that band begins at: the
+/// last one that starts above the triangle holds all of it.
+pub(crate) fn band_of(bands: &[Band], triangle: &[Vertex]) -> (usize, f32) {
+    let highest = triangle.iter().map(|v| v.uv[1]).fold(f32::MAX, f32::min);
+    let at = bands
+        .iter()
+        .rposition(|band| band.top <= highest + 0.5)
+        .unwrap_or(0);
+    (at, bands.get(at).map_or(0.0, |band| band.top))
+}
+
 /// Draws `screen`'s triangles, laid out in a grid of `(wide, high)`, in the frame being built.
 /// `pages` are the sheet's bands and then each glyph page's, as [`Texture`] names them.
 pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band]; 4]) {
@@ -218,10 +229,7 @@ fn key<'a>(
         Texture::Face => pages[2],
         Texture::Buttons => pages[3],
     };
-    // The last band that starts above the triangle holds all of it.
-    let highest = triangle.iter().map(|v| v.uv[1]).fold(f32::MAX, f32::min);
-    let at = bands.iter().rposition(|band| band.top <= highest + 0.5);
-    let band = bands.get(at.unwrap_or(0))?;
+    let band = bands.get(band_of(bands, triangle).0)?;
     let page = &band.page;
     // A glyph's first corner is its left one, so past the line it is all past it.
     let second = page.wide() > painter::MOST && triangle[0].uv[0] > painter::MOST as f32;
