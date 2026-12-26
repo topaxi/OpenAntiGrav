@@ -7,6 +7,7 @@ use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
+use oag_hud::sprite::Sheet;
 use oag_title::prompts::{Prompt, PromptFamily, Prompts};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -47,36 +48,72 @@ fn face(atlas: &Atlas) -> Option<gpu::Texture> {
 }
 
 pub struct Pages {
-    sheet: gpu::Texture,
+    /// The sheet whole, or one texture a band of `cuts`.
+    sheets: Vec<gpu::Texture>,
+    sheet_size: (u32, u32),
+    cuts: Vec<(u32, u32)>,
     faces: [Option<gpu::Texture>; 3],
-    /// One is written while the GPU may still read the other.
-    buffers: [gpu::Linear; 2],
+    face_sizes: [(u32, u32); 3],
+    /// A page's vertices and runs. One is written while the GPU may still read another.
+    slots: Vec<(gpu::Linear, Vec<Run>)>,
     indices: gpu::Linear,
     next: usize,
     screen: Screen,
-    runs: Vec<Run>,
+}
+
+/// Rows `from..` of `sheet`, `rows` of them, as a texture.
+fn band(sheet: &Sheet, from: u32, rows: u32) -> Option<gpu::Texture> {
+    let first = (from * sheet.width) as usize;
+    picture(sheet.width, rows, 4, gpu::Texels::Rgba8, |at| {
+        let p = &sheet.rgba[(first + at) * 4..][..4];
+        [p[3], p[2], p[1], p[0]]
+    })
 }
 
 impl Pages {
     /// The textures of `shell`'s sheet and faces.
     pub fn new(shell: &Shell) -> Option<Self> {
-        let sheet = &shell.sheet;
-        let sheet = picture(sheet.width, sheet.height, 4, gpu::Texels::Rgba8, |at| {
-            let p = &sheet.rgba[at * 4..][..4];
-            [p[3], p[2], p[1], p[0]]
-        })?;
-        let faces = [ROWS, BODY, TITLE].map(|slot| shell.atlases[slot].as_ref().and_then(face));
+        let faces = [ROWS, BODY, TITLE].map(|slot| shell.atlases[slot].as_ref());
+        Self::of(&shell.sheet, faces, 2)
+    }
+
+    /// The textures of `sheet`, cut into bands where it is too tall for one, and of `atlases`,
+    /// with `slots` pages' buffers.
+    pub fn of(sheet: &Sheet, atlases: [Option<&Atlas>; 3], slots: usize) -> Option<Self> {
+        let cuts = if sheet.height > painter::TALLEST {
+            painter::cuts(sheet, painter::TALLEST)
+        } else {
+            Vec::new()
+        };
+        let sheets = if cuts.is_empty() {
+            vec![band(sheet, 0, sheet.height)?]
+        } else {
+            cuts.iter()
+                .map(|&(from, to)| band(sheet, from, to - from))
+                .collect::<Option<_>>()?
+        };
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
+        let slots = (0..slots)
+            .map(|_| Some((gpu::Linear::copy_of(&empty)?, Vec::new())))
+            .collect::<Option<_>>()?;
         Some(Self {
-            sheet,
-            faces,
-            buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
+            sheets,
+            sheet_size: (sheet.width, sheet.height),
+            cuts,
+            faces: atlases.map(|atlas| atlas.and_then(face)),
+            face_sizes: atlases
+                .map(|atlas| atlas.map_or((8, 8), |atlas| (atlas.width, atlas.height))),
+            slots,
             indices: gpu::Linear::copy_of(&indices)?,
             next: 0,
             screen: Screen::default(),
-            runs: Vec::new(),
         })
+    }
+
+    /// How many textures the sheet takes.
+    pub fn textures(&self) -> usize {
+        self.sheets.len()
     }
 
     /// Lays `list` out. Call once a frame, before drawing either eye.
@@ -94,27 +131,31 @@ impl Pages {
             substitution: &buttons,
             hud: HudStretch::default(),
         };
-        let size = |slot: usize| {
-            shell.atlases[slot]
-                .as_ref()
-                .map_or((8, 8), |atlas| (atlas.width, atlas.height))
-        };
-        let sizes = [
-            (shell.sheet.width, shell.sheet.height),
-            size(ROWS),
-            size(BODY),
-            size(TITLE),
-        ];
-        let fit = Fit::of(shell.skin.space().size, (400.0, 240.0));
         self.next = 1 - self.next;
-        let (screen, runs) = (&mut self.screen, &mut self.runs);
-        self.buffers[self.next].fill(|into: &mut [Vertex]| {
-            painter::lay_menu(screen, list, &faces, sizes, fit, into, runs)
+        self.lay_slot(self.next, shell.skin.space().size, list, &faces);
+    }
+
+    /// Lays `list`, on `grid`, set in `faces`, into the buffers of `slot`.
+    pub fn lay_slot(&mut self, slot: usize, grid: (f32, f32), list: &[Draw], faces: &Faces<'_>) {
+        let fit = Fit::of(grid, (400.0, 240.0));
+        let pictures = painter::Pictures {
+            sheet: self.sheet_size,
+            cuts: &self.cuts,
+            faces: self.face_sizes,
+        };
+        let (screen, (buffer, runs)) = (&mut self.screen, &mut self.slots[slot]);
+        buffer.fill(|into: &mut [Vertex]| {
+            painter::lay_menu(screen, list, faces, &pictures, fit, into, runs)
         });
     }
 
     /// Over everything an eye has drawn.
     pub fn draw(&mut self, screen: &mut gpu::Gpu) {
+        self.draw_slot(self.next, screen);
+    }
+
+    /// Draws what [`Self::lay_slot`] last laid into `slot`.
+    pub fn draw_slot(&mut self, slot: usize, screen: &mut gpu::Gpu) {
         screen.shift(0.0, 0.0);
         screen.matrix([
             [0.0, -1.0 / 120.0, 0.0, 1.0],
@@ -122,20 +163,21 @@ impl Pages {
             [0.0, 0.0, 0.0, -0.5],
             [0.0, 0.0, 0.0, 1.0],
         ]);
-        for run in &self.runs {
+        let (buffer, runs) = &self.slots[slot];
+        for run in runs {
             if run.count == 0 {
                 continue;
             }
             screen.over(run.additive);
             match run.page {
                 Page::Glow => continue,
-                Page::Sheet => screen.texture(Some(&mut self.sheet)),
+                Page::Sheet => screen.texture(Some(&mut self.sheets[0])),
+                Page::Band(band) => screen.texture(Some(&mut self.sheets[band])),
                 Page::Glyphs(face, border) => match &mut self.faces[face] {
                     Some(texture) => screen.glyphs(texture, u32::from_le_bytes(border)),
                     None => continue,
                 },
             }
-            let buffer = &self.buffers[self.next];
             let first = run.first * pack::PICA_VERTEX;
             screen.draw(buffer, first, &self.indices, 0, run.count as u32, None);
         }
@@ -156,17 +198,12 @@ fn nintendo(prompts: &Prompts) -> Substitution {
 
 /// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
 /// folder has none or it does not load, and the menu is then drawn over the race alone.
-pub fn disc_front(report: &mut Vec<String>) -> Option<Shell> {
+pub fn disc_front(title: &'static oag_title::Title, report: &mut Vec<String>) -> Option<Shell> {
     if std::fs::metadata("disc").is_err() {
         return None;
     }
     let mut lines = Vec::new();
-    match shell::load(
-        "disc",
-        n3ds_drive::menu::SUPPORT,
-        oag_pulse::TITLE,
-        &mut lines,
-    ) {
+    match shell::load("disc", n3ds_drive::menu::SUPPORT, title, &mut lines) {
         Ok(shell) => Some(shell),
         Err(error) => {
             report.push(format!("no disc menu: {error}"));

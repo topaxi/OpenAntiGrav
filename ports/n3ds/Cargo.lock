@@ -1931,6 +1931,8 @@ dependencies = [
  "oag-audio",
  "oag-console-pack",
  "oag-core",
+ "oag-disc",
+ "oag-display",
  "oag-fx",
  "oag-gameplay",
  "oag-hud",
@@ -1940,9 +1942,12 @@ dependencies = [
  "oag-race",
  "oag-raceplay",
  "oag-records",
+ "oag-source",
  "oag-tables",
+ "oag-texture",
  "oag-title",
  "oag-ui",
+ "oag-ui-screens",
  "oag-vex",
 ]
 

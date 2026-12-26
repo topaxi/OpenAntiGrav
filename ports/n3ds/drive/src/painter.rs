@@ -53,6 +53,8 @@ impl Fit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Sheet,
+    /// A band of a sheet cut for [`lay_menu`], by its place in [`Pictures::cuts`].
+    Band(usize),
     /// A face by its place in [`Painter::lay`]'s list, and the colour of its outline.
     Glyphs(usize, [u8; 4]),
     /// The corners' colours alone, by the indices [`Painter::lay`] wrote.
@@ -395,13 +397,32 @@ pub fn folded(width: u32, height: u32) -> (u32, u32) {
     }
 }
 
-/// A menu's `list` set in `faces`, laid into `into` as the HUD's is; `sizes` are the sheet's and
-/// then each face's picture, by the slots of [`crate::shell`]. Gives back how many vertices.
+/// The pictures [`lay_menu`]'s vertices read.
+pub struct Pictures<'a> {
+    /// The sheet's size.
+    pub sheet: (u32, u32),
+    /// Its bands, rows `from..to`, where it is too tall for one texture ([`cuts`]); empty
+    /// where it is whole.
+    pub cuts: &'a [(u32, u32)],
+    /// Each face's size, by the slots of [`crate::shell`].
+    pub faces: [(u32, u32); 3],
+}
+
+/// The band of `cuts` a triangle is read from: the last that starts above all of it.
+fn band_of(cuts: &[(u32, u32)], triangle: &[oag_ui::quads::triangles::Vertex]) -> usize {
+    let highest = triangle.iter().map(|v| v.uv[1]).fold(f32::MAX, f32::min);
+    cuts.iter()
+        .rposition(|&(from, _)| from as f32 <= highest + 0.5)
+        .unwrap_or(0)
+}
+
+/// A menu's `list` set in `faces`, laid into `into` as the HUD's is. Gives back how many
+/// vertices.
 pub fn lay_menu(
     screen: &mut Screen,
     list: &[Draw],
     faces: &oag_ui::quads::Faces<'_>,
-    sizes: [(u32, u32); 4],
+    pictures: &Pictures<'_>,
     fit: Fit,
     into: &mut [Vertex],
     runs: &mut Vec<Run>,
@@ -422,22 +443,38 @@ pub fn lay_menu(
             Texture::Face => 2,
             Texture::Buttons => 3,
         };
-        let (width, height) = sizes[slot];
+        let (width, height) = [
+            pictures.sheet,
+            pictures.faces[0],
+            pictures.faces[1],
+            pictures.faces[2],
+        ][slot];
         let on_sheet = slot == 0;
-        let (wide, high) = folded(width, height);
-        let (wide, high) = (wide as f32, high as f32);
+        let banded = on_sheet && !pictures.cuts.is_empty();
         let vertices = &screen.triangles.vertices[run.vertices.clone()];
-        for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
-            let page = if on_sheet {
-                Page::Sheet
+        let parts = vertices.chunks(if banded { 3 } else { vertices.len().max(1) });
+        for part in parts.flat_map(|part| part.chunk_by(|a, b| on_sheet || a.border == b.border)) {
+            let (page, top, rows) = if banded {
+                let band = band_of(pictures.cuts, part);
+                let (from, to) = pictures.cuts[band];
+                (Page::Band(band), from as f32, to - from)
+            } else if on_sheet {
+                (Page::Sheet, 0.0, height)
             } else {
-                Page::Glyphs(slot - 1, bytes_of(part[0].border))
+                (
+                    Page::Glyphs(slot - 1, bytes_of(part[0].border)),
+                    0.0,
+                    height,
+                )
             };
+            let (wide, high) = folded(width, rows);
+            let (wide, high) = (wide as f32, high as f32);
             let room = sheet.take(page, run.additive, part.len());
             for (into, from) in room.chunks_mut(6).zip(part.chunks(6)) {
                 // A glyph's quad goes whole into the column that has all of it.
-                let second =
-                    height > TALLEST && from.iter().any(|vertex| vertex.uv[1] > TALLEST as f32);
+                let second = !banded
+                    && height > TALLEST
+                    && from.iter().any(|vertex| vertex.uv[1] > TALLEST as f32);
                 let (right, down) = if second {
                     (width as f32, (TALLEST - OVERLAP) as f32)
                 } else {
@@ -452,7 +489,7 @@ pub fn lay_menu(
                     };
                     *into = Vertex {
                         at: fit.place(from.at),
-                        uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - down) / high],
+                        uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - top - down) / high],
                         color: bytes_of(from.color),
                     };
                 }

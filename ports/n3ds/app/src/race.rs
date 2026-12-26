@@ -15,6 +15,7 @@
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
+use n3ds_drive::folders;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
@@ -43,6 +44,7 @@ mod countdown;
 mod craft;
 mod figures;
 mod home;
+mod launcher;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
@@ -792,13 +794,10 @@ fn load_world(session: &Session) -> Result<World, String> {
 /// The data folder's choices, when it is one this program reads.
 fn offer(root: &str) -> Result<Offer, String> {
     match std::fs::read_to_string("version") {
-        Ok(version) if version == pack::DATA_VERSION => {}
         Ok(version) => {
-            return Err(format!(
-                "The game data in {root} is\n\"{version}\", this program reads\n\"{}\".\n\
-                 Convert your disc again.",
-                pack::DATA_VERSION
-            ));
+            if let Some(why) = folders::refusal(root, &version) {
+                return Err(why);
+            }
         }
         Err(_) => {
             return Err(
@@ -862,7 +861,13 @@ fn menu_held(keys: KeyPad) -> u32 {
     .fold(0, |mask, (_, button)| mask | button.bit())
 }
 
-fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<(), String> {
+fn run(
+    apt: &Apt,
+    hid: &mut Hid,
+    link: &mut link::Link,
+    mut screen: gpu::Gpu,
+    root: &str,
+) -> Result<(), String> {
     let offer = offer(root)?;
     println!("loading...");
     // The desktop's race is flown again only when asked: it costs a second load.
@@ -886,10 +891,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let (mut keeper, kept_lines) = records::Keeper::open(testing);
     report.extend(kept_lines);
     keeper.chase(&mut session.field);
-    let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
-        return Err("citro3d did not start".to_owned());
-    };
-    let mut disc = menu_gpu::disc_front(&mut report);
+    let mut disc = menu_gpu::disc_front(offer.title(), &mut report);
     let mut world = load_world(&session)?;
     if let Some(shell) = &disc {
         world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
@@ -1532,6 +1534,25 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     Ok(())
 }
 
+/// The folder of the card to play, through the launcher where it holds several, then the
+/// program on it.
+fn start(apt: &Apt, hid: &mut Hid, link: &mut link::Link, base: &str) -> Result<(), String> {
+    let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
+        return Err("citro3d did not start".to_owned());
+    };
+    let found = folders::scan(base);
+    let root = match found.as_slice() {
+        [] => base.to_string(),
+        [only] => only.path.clone(),
+        _ => match launcher::choose(apt, hid, &mut screen, link, &found)? {
+            Some(at) => found[at].path.clone(),
+            None => return Ok(()),
+        },
+    };
+    std::env::set_current_dir(&root).ok();
+    run(apt, hid, link, screen, &root)
+}
+
 fn main() {
     let apt = Apt::new().unwrap();
     let mut hid = Hid::new().unwrap();
@@ -1544,14 +1565,13 @@ fn main() {
     unsafe {
         let _ = ctru_sys::romfsMountSelf(c"romfs".as_ptr());
     };
-    let root = if std::fs::metadata("romfs:/version").is_ok() {
+    let base = if !folders::scan("romfs:/").is_empty() {
         "romfs:/"
     } else {
         "sdmc:/oag-n3ds/"
     };
-    std::env::set_current_dir(root).ok();
     let mut link = link::Link::open();
-    if let Err(why) = run(&apt, &mut hid, &mut link, root) {
+    if let Err(why) = start(&apt, &mut hid, &mut link, base) {
         link.line(&why);
         link.close();
         println!("{why}\nPress START to quit.");
