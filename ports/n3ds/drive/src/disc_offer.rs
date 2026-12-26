@@ -68,8 +68,11 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
     }
     // The circuits of the CIRCUIT row in Zone, as the desktop lists them.
     if modes.contains(&Mode::Zone) {
-        let (zone, _) =
-            oag_raceplay::catalogue::zone::tracks(&archives, title.race.zone, &documents);
+        let (zone, _) = oag_raceplay::catalogue::zone::tracks(
+            |entry| archives.locate(entry).is_some(),
+            title.race.zone,
+            &documents,
+        );
         for track in &zone {
             let label = oag_raceplay::catalogue::label(track, &names, &strings, &zone);
             choices += &format!("zone\t{}\t{label}\t{}\n", track.id, track.entry_name());

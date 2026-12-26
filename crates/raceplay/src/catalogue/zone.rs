@@ -3,11 +3,12 @@
 use super::{Track, all_tracks, all_tracks_named};
 
 /// The Zone circuits `documents` declares for a title that keeps them as `zone` says
-/// ([`oag_title::ZoneCircuit::menu_tracks`]), with how many of them have no geometry on
-/// `archives` and so are left out. The desktop's CIRCUIT row and the ports' list are this one.
+/// ([`oag_title::ZoneCircuit::menu_tracks`]), with how many of them have no geometry, so that
+/// `holds` says no to their entry, and are left out. The desktop's CIRCUIT row and the ports'
+/// list are this one.
 #[must_use]
 pub fn tracks(
-    archives: &oag_assets::Archives,
+    mut holds: impl FnMut(&str) -> bool,
     zone: oag_title::ZoneCircuit,
     documents: &[String],
 ) -> (Vec<Track>, usize) {
@@ -20,7 +21,7 @@ pub fn tracks(
     let declared_count = declared.len();
     let tracks: Vec<_> = declared
         .into_iter()
-        .filter(|track| archives.locate(&track.entry_name()).is_some())
+        .filter(|track| holds(&track.entry_name()))
         .collect();
     let missing = declared_count - tracks.len();
     (tracks, missing)
