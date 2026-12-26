@@ -1,5 +1,5 @@
 //! Wipeout 2048's curved banners (`nr_greyscale2colour`, on the HD circuits in the DLC packs) draw
-//! the art toward the cells at grazing angles, from their own program.
+//! each circuit's own law, read from its own fragment programs.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this project does not
 //! ship. Run it with `just test-data`.
