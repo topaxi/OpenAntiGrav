@@ -79,9 +79,12 @@ pub use target::{fragment_options, is_linear_target, linear_constants};
 mod anisotropy;
 pub use anisotropy::Anisotropy;
 
+mod layouts;
 mod pipeline_cache;
+#[cfg(not(target_arch = "wasm32"))]
+pub use pipeline_cache::ahead;
 pub use pipeline_cache::{
-    Early as EarlyPipelines, Kept as KeptBuildCache, Pipeline, Scope as BuildCacheScope,
+    Early as EarlyPipelines, Kept as KeptBuildCache, Pipeline, Scope as BuildCacheScope, recorded,
 };
 
 mod shadow_map;
@@ -500,24 +503,7 @@ fn build_or_request(
         constants
     });
 
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("mesh"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            // Both stages: the fragment stage reads `sun_occlusion_layer`,
-            // which picks a hull's layer of the occlusion array.
-            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-            // **A dynamic offset**, so a race keeps every drawable's matrices in one buffer
-            // with a region per view ([`UNIFORMS_STRIDE`]); a caller with one block binds
-            // offset `0`.
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: true,
-                min_binding_size: std::num::NonZeroU64::new(UNIFORMS_SIZE),
-            },
-            count: None,
-        }],
-    });
+    let layout = layouts::uniforms(device);
 
     // The per-slot groups are built against this whichever variant the pipelines
     // are; the sun-occlusion pass and the ghost bind them through it.
@@ -537,40 +523,7 @@ fn build_or_request(
     let (fog_layout, fog_buffer, fog_bind, zone_vis_texture, zone_rebind) =
         zone::scene_bind_group(device, queue, anisotropy, zone, shadow_maps);
 
-    // **Two bindings in one group, not two groups.** wgpu's downlevel limit is
-    // four bind groups and 0 to 3 are already the uniforms, the texture, the
-    // fog and this - so the node matrices ride here as binding 1 rather than
-    // claiming a fifth group, which fails shader creation outright.
-    let anim_entry = |binding| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::VERTEX,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    };
-    // Binding 2 is the glow table, and it is the one of the three the
-    // *fragment* stage reads: the sample and its tint are per pixel, where the
-    // two coordinate transforms above are per vertex.
-    let anim_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("animation"),
-        entries: &[
-            anim_entry(0),
-            anim_entry(1),
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    });
+    let anim_layout = layouts::animation(device);
 
     // Initialised to all-identity for the same reason the fog buffer is
     // initialised to `Fog::off`: a caller that never writes it draws every
@@ -620,21 +573,11 @@ fn build_or_request(
         ],
     });
 
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("mesh"),
-        bind_group_layouts: &[
-            Some(&layout),
-            Some(&group_1_layout),
-            Some(&fog_layout),
-            Some(&anim_layout),
-        ],
-        // The bindless variant's slot row (`bindless::Row`), pushed per slot change.
-        immediate_size: if bindless {
-            bindless::IMMEDIATE_SIZE
-        } else {
-            0
-        },
-    });
+    let pipeline_layout = layouts::pipeline(
+        device,
+        [&layout, &group_1_layout, &fog_layout, &anim_layout],
+        bindless,
+    );
 
     // The vertex layout never varies with the model, so it is built once and
     // shared by reference across every `create_render_pipeline` call below,

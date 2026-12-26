@@ -16,6 +16,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod absorb_mask_ground_truth;
+mod ahead_pipelines_ground_truth;
 mod ai_speed_plan_sweep;
 mod astc_quality_ground_truth;
 mod benchmark_stats_ground_truth;

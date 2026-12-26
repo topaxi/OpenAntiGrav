@@ -104,6 +104,7 @@ const NATIVE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: Some(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
     // evidence rather than a gap.

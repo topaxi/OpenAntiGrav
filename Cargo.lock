@@ -258,6 +258,9 @@ name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "as-raw-xcb-connection"
@@ -435,6 +438,9 @@ name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "bitreader"
@@ -2906,6 +2912,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
  "rustc-hash 1.1.0",
+ "serde",
 ]
 
 [[package]]
@@ -3607,6 +3614,7 @@ dependencies = [
  "pollster",
  "serde",
  "sha2 0.11.3",
+ "toml",
  "wgpu",
 ]
 
@@ -4107,6 +4115,7 @@ version = "0.6.0"
 dependencies = [
  "js-sys",
  "log",
+ "rustix 1.1.6",
  "wasm-bindgen",
 ]
 
@@ -7250,6 +7259,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
  "log",
+ "macro_rules_attribute",
  "naga",
  "naga-types",
  "num-traits",
@@ -7257,6 +7267,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 1.1.0",
  "scopeguard",
+ "serde",
  "smallvec",
  "thiserror 2.0.21",
  "wgpu-core-deps-apple",
@@ -7396,6 +7407,7 @@ dependencies = [
  "macro_rules_attribute",
  "naga-types",
  "raw-window-handle",
+ "serde",
  "static_assertions",
  "web-sys",
 ]

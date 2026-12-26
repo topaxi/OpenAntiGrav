@@ -796,6 +796,11 @@ fn state_of(session: &mut Session) -> State {
             .as_ref()
             .is_some_and(oag_raceplay::Prefetch::is_reading);
     state.background_reads = if reading { "busy" } else { "idle" };
+    state.pipelines_ahead = if session.pipelines_ahead.is_compiling() {
+        "busy"
+    } else {
+        "idle"
+    };
     state.loading_threads = oag_assets::load_trace::live::rows().len();
     state.speech_voices = Some(
         session

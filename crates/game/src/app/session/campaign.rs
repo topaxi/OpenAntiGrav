@@ -574,6 +574,12 @@ impl Session {
                 race_options.skin = None;
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let kind = self.recorded_kind(mode);
+            self.pipelines_ahead
+                .choose(race_options.track.as_deref(), kind);
+        }
         race_options.eliminator_kill_target = plan.eliminator_kill_target;
         // A disc cell, and a mod event that names none, race the title's own rules.
         race_options.eliminator_rules = extras
