@@ -2032,6 +2032,11 @@ Omega's Wwise walk), and a program that calls it links them all: 1.06 MB that a 
 it the static buffers, and 33 KB while it runs. Pure's `08_Sinucit` stands at 4,178,432 B with
 music and 4,424,704 B without.
 
+A race started after RACE CAMPAIGN was opened and left has less: `16_Track` 6,022,400 B (the same
+build with `consoles` merged, where the direct start gives 6,186,752 B). All of these hold the 5 MB
+of `quick.txt`'s `console` word: PPSSPP then has 33,247,744 B free at the program's start against
+33,241,344 B on a PSP-3000, measured on one build (test 23).
+
 Low point of the ring after the start: 11 of 16 blocks, at the
 forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
 97,280 and the next GO releases it at 99,328, one decode call on. A disk-audio capture then
