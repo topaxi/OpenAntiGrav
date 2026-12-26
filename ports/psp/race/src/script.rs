@@ -33,7 +33,7 @@ pub fn mode() -> oag_race::Mode {
             word.strip_prefix("mode=")
                 .and_then(oag_race::Mode::from_name)
         })
-        .unwrap_or_default()
+        .unwrap_or(oag_race::Mode::SingleRace)
 }
 
 /// Puts `quick.txt` aside once its races are over: what comes next, in this sitting or after
