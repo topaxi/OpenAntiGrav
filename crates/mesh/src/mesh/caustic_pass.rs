@@ -42,6 +42,9 @@ pub struct CausticDraw {
 pub struct Caustic {
     pub draws: Vec<CausticDraw>,
     pub frames: Vec<Arc<ModelTexture>>,
+    /// The frames' level selection as [`ModelTexture::lod_code`] is for a circuit texture, set by
+    /// the loader for frames that carry their own chain; 0 is the flat law.
+    pub level_code: f32,
     /// The second fog of the batches that take one (`slots::SECOND_FOG`), and, towards black,
     /// of their caustic pass: the underwater fog a loader reads off the title, or 2048's
     /// alternate pair for the main view's `wohdsecondaryfog` meshes. `None` keeps the circuit's
@@ -162,8 +165,8 @@ pub fn build(track: &Model) -> Option<Pass> {
                     [1.0; 4]
                 };
                 vertex.colour = std::array::from_fn(|i| own[i] * tint[i]);
-                // The caustic frames are not selected by the base texture's level input.
-                vertex.texcoord2[1] = 0.0;
+                // The level input is the caustic frame's, not the base texture's.
+                vertex.texcoord2[1] = track.caustic.level_code;
                 // `plain` whitens a lit vertex; the pass's colour is already final.
                 vertex.lit = 0.0;
                 vertices.push(vertex);

@@ -133,3 +133,12 @@ fn a_flagged_blended_batch_is_redrawn_after_the_opaque_ones() {
     assert_eq!((pass.per_frame, pass.blended_from, pass.skipped), (2, 1, 0));
     assert_eq!(&pass.sources[..2], &[0, 0]);
 }
+
+#[test]
+fn the_frames_level_input_replaces_the_base_textures() {
+    let mut model = flagged_triangle([[1.0; 4]; 3], [0.0; 3]);
+    model.vertices[0].texcoord2 = [0.5, 70.0];
+    model.caustic.level_code = 67.25;
+    let pass = build(&model).expect("a drawable pass");
+    assert_eq!(pass.model.vertices[0].texcoord2, [0.5, 67.25]);
+}
