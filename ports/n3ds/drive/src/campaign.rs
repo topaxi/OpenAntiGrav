@@ -56,8 +56,8 @@ pub struct Campaign {
 }
 
 impl Campaign {
-    /// The campaign of the source at `source`, on `Grid Selection`. `base` is the menu's sheet,
-    /// `globals` the front-end root's, `records` what the card holds.
+    /// The campaign of the source at `source`, on `Grid Selection`. `layout` is the loaded
+    /// menu's, `records` what the card holds.
     ///
     /// # Errors
     ///
@@ -65,11 +65,12 @@ impl Campaign {
     pub fn open(
         source: &str,
         title: &'static Title,
-        base: &oag_hud::sprite::Sheet,
         layout: &crate::shell::Layout,
         strings: &StringTable,
         records: Store,
     ) -> Result<(Self, Vec<String>), String> {
+        let mut report = Vec::new();
+        let base = crate::shell::menu_sheet(source, title, &mut report)?;
         let mut archives =
             oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
         let globals: Vec<(&str, &str)> = layout
@@ -82,7 +83,7 @@ impl Campaign {
             strings,
             layout.faces,
             layout.grid,
-            base,
+            &base,
             &globals,
             title,
         )
@@ -96,7 +97,7 @@ impl Campaign {
         if grids.is_empty() {
             return Err("the campaign has no grid".into());
         }
-        let report = screens.report.clone();
+        report.extend(screens.report.iter().cloned());
         let records_title = oag_records::campaign_title(title, oag_assets::Platform::Psp);
         let tiers = MedalTiers::standard().clone();
         let cursor = CellCursor::kept(records.campaign_cursor(&records_title));

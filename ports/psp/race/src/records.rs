@@ -216,7 +216,8 @@ impl Keeper {
         self.settle(report);
     }
 
-    fn open() -> (Self, Vec<String>) {
+    /// The card read for a menu screen that shows what it holds.
+    pub fn open() -> (Self, Vec<String>) {
         let folder = report::folder();
         let (records, lines) = match folder {
             Some(folder) => Records::open(&mut Stick {
@@ -234,6 +235,31 @@ impl Keeper {
             },
             lines,
         )
+    }
+
+    pub fn records(&self) -> &Records {
+        &self.records
+    }
+
+    /// Lets `change` write on the records and writes the card here, off any race.
+    #[inline(never)]
+    pub fn change(&mut self, change: impl FnOnce(&mut oag_records::Store)) -> Vec<String> {
+        let (Some(text), Some(folder)) = (self.records.edit(change), self.folder) else {
+            return Vec::new();
+        };
+        power::unsaved(true);
+        let lines = match copies::save(
+            &mut Stick {
+                folder,
+                name: RECORDS,
+            },
+            &text,
+        ) {
+            Ok(lines) => lines,
+            Err(why) => vec![format!("{RECORDS} not written: {why}")],
+        };
+        power::unsaved(false);
+        lines
     }
 
     /// Files the race, once, and writes the card off this thread.

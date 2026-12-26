@@ -10,10 +10,12 @@ use std::string::String;
 
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::{self, Power};
+use crate::records::Keeper;
 use crate::settings::Settings;
+use n3ds_drive::campaign::{self, Campaign};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
-use n3ds_drive::menu::choice;
+use n3ds_drive::menu::{cell_choice, choice};
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -26,13 +28,27 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{
-    Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
+    Action, Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
 use oag_ui_screens::prompt::Outcome;
+
+/// A line over the page, until the next press.
+fn note_draw(note: &str) -> Draw {
+    Draw::Text {
+        x: 240.0,
+        y: 222.0,
+        scale: 1.0,
+        color: [1.0; 4],
+        border: None,
+        wrap_width: None,
+        align: Align::Centre,
+        text: note.into(),
+    }
+}
 
 /// The first page of the menu with the picks on their rows.
 fn front_menu(
@@ -58,6 +74,15 @@ fn front_menu(
 pub enum Finished {
     Table(results::Board),
     Pure(Box<pure_results::Pages>),
+}
+
+/// `RACE CAMPAIGN`'s screens while they are up, with their own sheet's pages: the menu's and
+/// the hex grid's.
+struct CampaignPages {
+    campaign: Campaign,
+    sheet: Vec<Band>,
+    placed: Vec<(String, Placed)>,
+    card: Keeper,
 }
 
 /// The faces in the order their pages are kept: rows, body, title.
@@ -98,6 +123,14 @@ pub struct Front {
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
     screen: Screen,
+    campaign: Option<Box<CampaignPages>>,
+    /// The campaign opens on the next frame, its wait on the page already.
+    opening: bool,
+    /// The race about to run, or just run, was a campaign cell.
+    resume_campaign: bool,
+    /// What the campaign's loads found, for the report.
+    lines: Vec<String>,
+    layout: shell::Layout,
 }
 
 impl Front {
@@ -127,6 +160,7 @@ impl Front {
             end_race,
             pure_pages,
             legend,
+            layout,
             // The disc draws this console's own buttons.
             prompts: _,
         } = shell::load(
@@ -206,6 +240,11 @@ impl Front {
             note: None,
             legend,
             screen: Screen::default(),
+            campaign: None,
+            opening: false,
+            resume_campaign: false,
+            lines: Vec::new(),
+            layout,
         })
     }
 
@@ -221,6 +260,89 @@ impl Front {
             &self.strings,
             (&self.languages, &self.language),
         );
+        if self.resume_campaign {
+            self.say_loading();
+            self.opening = true;
+        }
+    }
+
+    /// What the campaign's loads found since it was last asked.
+    pub fn take_lines(&mut self) -> Vec<String> {
+        core::mem::take(&mut self.lines)
+    }
+
+    #[inline(never)]
+    fn open_campaign(&mut self) {
+        let (card, lines) = Keeper::open();
+        self.lines.extend(lines);
+        let started = crate::now();
+        let free = crate::free().1;
+        let opened = Campaign::open(
+            &self.source,
+            self.offer.title(),
+            &self.layout,
+            &self.strings,
+            card.records().store().clone(),
+        )
+        .and_then(|(campaign, lines)| {
+            let sheet = sheet_bands(campaign.sheet())?;
+            Ok((campaign, lines, sheet))
+        });
+        match opened {
+            Ok((campaign, lines, sheet)) => {
+                self.lines.extend(lines);
+                let placed = campaign.sheet().entries().to_vec();
+                self.lines.push(format!(
+                    "campaign read in {} ms; heap grew by {} B",
+                    crate::now().wrapping_sub(started) / 1000,
+                    free.saturating_sub(crate::free().1)
+                ));
+                self.note = None;
+                self.campaign = Some(Box::new(CampaignPages {
+                    campaign,
+                    sheet,
+                    placed,
+                    card,
+                }));
+            }
+            Err(error) => self.say(error),
+        }
+    }
+
+    /// The rung and cursor the screens leave, written to the card.
+    fn keep_campaign(&mut self) {
+        if let Some(pages) = &mut self.campaign {
+            let campaign = &mut pages.campaign;
+            let lines = pages.card.change(|store| campaign.keep(store));
+            self.lines.extend(lines);
+        }
+    }
+
+    /// One frame on the campaign's screens; `Some` when a cell is raced.
+    fn update_campaign(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        let pages = self.campaign.as_mut()?;
+        match pages.campaign.update(input) {
+            campaign::Outcome::Stay => None,
+            campaign::Outcome::Closed => {
+                self.keep_campaign();
+                self.campaign = None;
+                None
+            }
+            campaign::Outcome::Race { cell, difficulty } => {
+                match cell_choice(&self.pick, &self.offer, &cell, difficulty) {
+                    Ok(choice) => {
+                        self.keep_campaign();
+                        self.campaign = None;
+                        self.resume_campaign = true;
+                        Some((choice, self.settings.power()))
+                    }
+                    Err(error) => {
+                        self.say(error);
+                        None
+                    }
+                }
+            }
+        }
     }
 
     /// The disc's pause screen for a race in `mode`.
@@ -247,6 +369,17 @@ impl Front {
                 self.reading = None;
             }
             return None;
+        }
+        if core::mem::take(&mut self.opening) {
+            self.resume_campaign = false;
+            self.open_campaign();
+            return None;
+        }
+        if self.campaign.is_some() {
+            if input.pressed_mask() != 0 {
+                self.note = None;
+            }
+            return self.update_campaign(input);
         }
         let mut relanguage = false;
         for event in self.menu.update(input) {
@@ -280,7 +413,13 @@ impl Front {
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
                     self.open_licence(&id);
                 }
+                MenuEvent::Fired(Action::OpenCampaign) => {
+                    self.keep();
+                    self.say_loading();
+                    self.opening = true;
+                }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
+                    self.resume_campaign = false;
                     self.keep();
                     return Some((choice(&self.pick, &self.offer), self.settings.power()));
                 }
@@ -345,6 +484,7 @@ impl Front {
 
     /// Writes a row changed on the page in view, as the program is left.
     pub fn flush(&mut self) {
+        self.keep_campaign();
         if self.unwritten.take() {
             self.keep();
         }
@@ -388,6 +528,27 @@ impl Front {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
+        if let Some(pages) = &self.campaign {
+            let look = campaign::Look {
+                skin: &self.skin,
+                frame: &self.frame,
+                strings: &self.strings,
+            };
+            let placed = |src: &str| {
+                pages
+                    .placed
+                    .iter()
+                    .find(|(name, _)| name == src)
+                    .map(|(_, placed)| *placed)
+            };
+            let footer = pages.campaign.footer();
+            let mut list = pages.campaign.draw(&look, &placed, (rows, None), &footer);
+            if let Some(note) = &self.note {
+                list.push(note_draw(note));
+            }
+            self.paint(&list);
+            return;
+        }
         let mut list = shell::list(
             &mut self.menu,
             &self.skin,
@@ -398,16 +559,7 @@ impl Front {
             false,
         );
         if let Some(note) = &self.note {
-            list.push(Draw::Text {
-                x: 240.0,
-                y: 222.0,
-                scale: 1.0,
-                color: [1.0; 4],
-                border: None,
-                wrap_width: None,
-                align: Align::Centre,
-                text: note.clone(),
-            });
+            list.push(note_draw(note));
         }
         self.paint(&list);
     }
@@ -535,11 +687,12 @@ impl Front {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
+        let sheet = self.campaign.as_ref().map_or(&self.sheet, |c| &c.sheet);
         pages::submit(
             &self.screen,
             self.skin.space().size,
             [
-                &self.sheet,
+                sheet,
                 &self.faces[ROWS],
                 &self.faces[BODY],
                 &self.faces[TITLE],

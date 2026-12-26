@@ -111,7 +111,7 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
-        let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
+        let Some((choice, power)) = next.or_else(|| show(report, &mut front, &mut idle)) else {
             return;
         };
         flow.press(Press::Start);
@@ -133,7 +133,11 @@ pub(crate) fn menu(report: &mut Report) {
 }
 
 /// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
-fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
+fn show(
+    report: &mut Report,
+    front: &mut front::Front,
+    idle: &mut u32,
+) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
     screen.flush();
@@ -153,7 +157,11 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
                 unsafe { psp::sys::sceKernelSleepThread() };
             }
         }
-        if let Some(picked) = front.update(&mut input) {
+        let picked = front.update(&mut input);
+        for line in front.take_lines() {
+            report.say(line);
+        }
+        if let Some(picked) = picked {
             break Some(picked);
         }
         if *idle == 0 {

@@ -33,7 +33,6 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
     let (mut campaign, _) = Campaign::open(
         source,
         &title,
-        &front.sheet,
         &front.layout,
         &front.strings,
         records.store().clone(),
