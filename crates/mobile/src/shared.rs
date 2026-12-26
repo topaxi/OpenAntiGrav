@@ -91,6 +91,17 @@ pub fn use_in_place(uris: &[String], names: &[String]) -> Result<(), Error> {
     imp::use_in_place(uris, names)
 }
 
+/// Opens the system's folder picker. Its answer comes from
+/// [`crate::documents::take_picked`]: empty when nothing was chosen, else the
+/// folder, which is already kept.
+///
+/// # Errors
+///
+/// [`Error::Unsupported`] off Android.
+pub fn begin_pick_folder() -> Result<(), Error> {
+    imp::begin_pick_folder()
+}
+
 /// Takes a game off the list; its file is not touched.
 ///
 /// # Errors
@@ -191,6 +202,14 @@ mod imp {
         })
     }
 
+    pub(super) fn begin_pick_folder() -> Result<(), Error> {
+        crate::android::with_activity(|env, activity| {
+            env.call_method(activity, jni_str!("pickGamesFolder"), jni_sig!("()V"), &[])
+                .map(|_| ())
+                .map_err(sys)
+        })
+    }
+
     pub(super) fn forget(key: &str) -> Result<(), Error> {
         crate::android::with_activity(|env, activity| {
             let text = env.new_string(key).map_err(sys)?;
@@ -220,6 +239,9 @@ mod imp {
         Err(io::ErrorKind::Unsupported.into())
     }
     pub(super) fn use_in_place(_: &[String], _: &[String]) -> Result<(), Error> {
+        Err(NO)
+    }
+    pub(super) fn begin_pick_folder() -> Result<(), Error> {
         Err(NO)
     }
     pub(super) fn forget(_: &str) -> Result<(), Error> {

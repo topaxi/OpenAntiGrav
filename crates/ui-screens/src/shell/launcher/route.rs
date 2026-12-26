@@ -66,6 +66,8 @@ pub struct CardView {
     pub before: Option<Picture>,
     /// The `IN STEAM` badge's text when the title is in the library.
     pub in_steam: Option<String>,
+    /// What says the game is read where it is, when it is.
+    pub shared: Option<String>,
 }
 
 /// Everything a card screen draws.
@@ -440,6 +442,7 @@ impl Chooser {
             picture: self.picture_of(card, at),
             before,
             in_steam: self.steam_badge(row),
+            shared: self.shared_label(row),
         }
     }
 }

@@ -627,8 +627,13 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             ink.small([x, y], Align::Left, theme.text, name, room);
         }
     }
-    if card.platform_badge && !focused {
+    let badge = card.platform_badge && !focused;
+    if badge {
         ink.small([x, y + 11.0], Align::Left, theme.text, &card.platform, w);
+    }
+    if let Some(shared) = &card.shared {
+        let below = if badge { 20.0 } else { 11.0 };
+        ink.small([x, y + below], Align::Left, theme.quiet_text, shared, w);
     }
 }
 

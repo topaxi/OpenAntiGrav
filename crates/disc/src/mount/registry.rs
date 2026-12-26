@@ -70,6 +70,15 @@ pub struct Deferred {
 }
 
 #[cfg(unix)]
+impl std::fmt::Debug for Deferred {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Deferred")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(unix)]
 impl Deferred {
     /// `size` and `modified` are what the lister said; `open` is asked once,
     /// and again after it failed.

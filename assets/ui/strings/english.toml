@@ -878,6 +878,12 @@ OAG_LAUNCHER_ENCRYPTED = { text = "This PS3 image is encrypted. OpenAntiGrav nee
 OAG_ADD_HEADING = { text = "NO GAME YET", human = true }
 OAG_ADD_INTRO = { text = "Add your own copy of a Wipeout game to play it.", human = true }
 OAG_ADD_BUTTON_ADD = { text = "ADD GAME, DLC OR MOD", human = true }
+OAG_ADD_BUTTON_IN_PLACE = { text = "USE WITHOUT COPYING", human = true }
+OAG_ADD_IN_PLACE_NOTE = { text = "The file stays where it is. Keep it there.", human = true }
+OAG_ADD_BUTTON_GAMES_FOLDER = { text = "ADD GAMES FOLDER", human = true }
+OAG_CARD_NOT_COPIED = { text = "NOT COPIED", human = true }
+OAG_SHARED_GONE = { text = "File not found. Add it again.", human = true }
+OAG_SHARED_REMOVE = { text = "REMOVE FROM LIST", human = true }
 OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = true }
 OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = true }
 OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it. DLC: .zip. Mods: .zip or .oagmod. Skins: .png or .zip.", human = true }

@@ -824,7 +824,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // `source::explicit` - and only when there is a choice to make. One image
     // is not a choice, and a screen that has to be dismissed before every boot
     // would be a step added to the common case for nothing.
-    let chosen = source::explicit(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+    // A game read in place that is gone since it was remembered is not a choice.
+    let remembered = settings.source.image.as_deref().filter(|source| {
+        let path = std::path::Path::new(source);
+        !oag_disc::mount::is_virtual(path) || oag_disc::mount::is_file(path)
+    });
+    let chosen = source::explicit(cli.boot.source.as_deref(), remembered)?;
     let add_folders = || {
         launcher::Folders::resolve(
             &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
@@ -856,7 +861,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                     paths.len()
                 );
             }
-            let rows = launcher::survey(&paths);
+            let mut rows = crate::shared_games::shown(launcher::survey(&paths));
+            rows.extend(crate::shared_games::gone_rows());
             for row in &rows {
                 println!(
                     "  {:<14} {:<18} {}",

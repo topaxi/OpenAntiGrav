@@ -418,6 +418,12 @@ OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 OAG_ADD_HEADING = { text = "PAS ENCORE DE JEU", human = false }
 OAG_ADD_INTRO = { text = "Ajoutez votre propre copie d'un jeu Wipeout pour y jouer.", human = false }
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER JEU, DLC OU MOD", human = false }
+OAG_ADD_BUTTON_IN_PLACE = { text = "SANS COPIER", human = false }
+OAG_ADD_IN_PLACE_NOTE = { text = "Le fichier reste à sa place. Ne le déplacez pas.", human = false }
+OAG_ADD_BUTTON_GAMES_FOLDER = { text = "AJOUTER UN DOSSIER DE JEUX", human = false }
+OAG_CARD_NOT_COPIED = { text = "NON COPIÉ", human = false }
+OAG_SHARED_GONE = { text = "Fichier introuvable. Ajoutez-le à nouveau.", human = false }
+OAG_SHARED_REMOVE = { text = "RETIRER DE LA LISTE", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod. Skins : .png ou .zip.", human = false }

@@ -31,6 +31,7 @@ import java.util.Set;
  */
 public class OagActivity extends NativeActivity {
     private static final int PICK = 0x0A6;
+    private static final int PICK_FOLDER = 0x0A7;
 
     private final Object lock = new Object();
     private String[] picked;
@@ -57,6 +58,26 @@ public class OagActivity extends NativeActivity {
     }
 
     /**
+     * Opens the folder picker. A chosen folder is kept (to be read, never written) and
+     * takePicked answers with it, else with nothing.
+     */
+    public void pickGamesFolder() {
+        synchronized (lock) {
+            picked = null;
+        }
+        runOnUiThread(() -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                        PICK_FOLDER);
+            } catch (RuntimeException e) {
+                synchronized (lock) {
+                    picked = new String[] {"!" + e};
+                }
+            }
+        });
+    }
+
+    /**
      * The picker's answer, once: null while it is open, an empty array when it was closed
      * with nothing chosen, else the chosen documents' URIs (one entry beginning with "!" is
      * an error text instead).
@@ -71,6 +92,10 @@ public class OagActivity extends NativeActivity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == PICK_FOLDER) {
+            keepFolder(result == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
         if (request != PICK) {
             super.onActivityResult(request, result, data);
             return;
@@ -242,9 +267,20 @@ public class OagActivity extends NativeActivity {
                         + (c.isNull(2) ? -1 : c.getLong(2)) + "\n" + c.getLong(3)
                         + "\ndoc:" + document);
             }
+            if (c == null) {
+                goneFolder(out, group, tree);
+            }
         } catch (Exception e) {
-            // The folder is gone or no longer ours: it offers nothing.
+            goneFolder(out, group, tree);
         }
+    }
+
+    /** A folder that is gone or no longer ours is listed as one gone game. */
+    private static void goneFolder(ArrayList<String> out, String group, Uri tree) {
+        String last = String.valueOf(tree.getLastPathSegment());
+        String name = last.substring(Math.max(last.lastIndexOf('/'), last.lastIndexOf(':')) + 1);
+        out.add("doc\n" + group + "\n" + (name.isEmpty() ? "folder" : name)
+                + "\n-1\n0\ntree:" + tree);
     }
 
     private long modified(Uri uri) {
@@ -300,12 +336,32 @@ public class OagActivity extends NativeActivity {
         return true;
     }
 
+    private void keepFolder(Uri tree) {
+        String[] answer = new String[0];
+        if (tree != null) {
+            try {
+                getContentResolver().takePersistableUriPermission(
+                        tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                LinkedHashSet<String> entries = borrowed();
+                entries.add("tree\n" + tree);
+                store(entries);
+                answer = new String[] {tree.toString()};
+            } catch (SecurityException e) {
+                answer = new String[] {"!" + e};
+            }
+        }
+        synchronized (lock) {
+            picked = answer;
+        }
+    }
+
     /** Takes a shared game off the list, by its key; the file itself is never touched. */
     public void forgetShared(String key) {
         LinkedHashSet<String> entries = borrowed();
         entries.removeIf(entry -> {
             String[] part = entry.split("\n", -1);
-            return "doc".equals(part[0]) && key.equals("doc:" + part[2]);
+            return "doc".equals(part[0]) ? key.equals("doc:" + part[2])
+                    : key.equals("tree:" + part[1]);
         });
         store(entries);
     }

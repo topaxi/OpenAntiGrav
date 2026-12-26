@@ -32,6 +32,9 @@ pub enum Refusal {
     Encrypted,
     /// It opened and then would not start.
     Boot,
+    /// A file used where it was, which cannot be read any more. The row can be
+    /// picked, to take it off the list.
+    Gone,
 }
 
 impl Refusal {
@@ -54,6 +57,7 @@ impl Refusal {
             Self::NoFiles(_) => "OAG_VPK_NO_FILES",
             Self::Encrypted => "OAG_LAUNCHER_ENCRYPTED",
             Self::Boot => "OAG_VPK_BOOT",
+            Self::Gone => "OAG_SHARED_GONE",
         }
     }
 
@@ -90,6 +94,8 @@ pub(super) struct Indexes {
     wanted: Option<String>,
     running: Option<Indexing>,
     cancel: bool,
+    /// A gone file's row the player picked that the caller has not taken yet.
+    gone: Option<String>,
     pub(super) words: Words,
 }
 
@@ -204,6 +210,10 @@ impl Chooser {
         let Some(row) = self.rows.get(self.cursor) else {
             return false;
         };
+        if matches!(row.state, State::Refused(Refusal::Gone)) {
+            self.indexes.gone = Some(row.source.clone());
+            return true;
+        }
         if !matches!(row.state, State::NeedsIndex { .. }) {
             return false;
         }
@@ -211,6 +221,18 @@ impl Chooser {
             self.indexes.wanted = Some(row.source.clone());
         }
         true
+    }
+
+    /// The gone file the player picked, once.
+    pub fn take_gone_request(&mut self) -> Option<String> {
+        self.indexes.gone.take()
+    }
+
+    /// What a card whose game is read where it is says, else `None`.
+    #[must_use]
+    pub(super) fn shared_label(&self, row: &Candidate) -> Option<String> {
+        oag_disc::mount::is_virtual(std::path::Path::new(&row.source))
+            .then(|| self.indexes.words.say("OAG_CARD_NOT_COPIED"))
     }
 
     /// The pass the stage is to start, once.
@@ -317,6 +339,9 @@ impl Chooser {
         let words = &self.indexes.words;
         let name = short_name(&row.name);
         let (what, fix) = match &row.state {
+            State::Refused(Refusal::Gone) => {
+                return wrap(&format!("{name}: {}", words.say("OAG_SHARED_GONE")));
+            }
             State::Refused(Refusal::Encrypted) => {
                 return wrap(&format!("{name}: {}", words.say("OAG_LAUNCHER_ENCRYPTED")));
             }
