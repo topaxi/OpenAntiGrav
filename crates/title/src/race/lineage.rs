@@ -33,6 +33,9 @@ pub struct CircuitLineage {
     /// whose hull touches the nearest triangle
     /// ([`crate::craft_laws::UpdateLaws::hull_touches_nearest`]).
     pub shares_hull_contacts: bool,
+    /// The grid hold puts a waiting craft back into its whole spawn pose, its height, pitch and
+    /// roll too ([`crate::craft_laws::UpdateLaws::grid_holds`]).
+    pub grid_holds_whole_pose: bool,
     /// [`RaceDefaults::free_lap_turbo`] on this family's circuits.
     pub free_lap_turbo: bool,
     /// What the pool regains with the Damage option off on this family's circuits, in place of

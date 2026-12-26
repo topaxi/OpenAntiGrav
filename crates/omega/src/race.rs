@@ -118,7 +118,13 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    exact_record_scale: false,
+    // The blend's sixth is `0x3e2aaaab` (`docs/ghidra/functions/ps4-omega-eu/grid-layout.md`).
+    exact_record_scale: true,
+    grid_drop: Some(oag_title::race::GridDrop {
+        rise: 2.0,
+        reach: 20.0,
+        clearance: Some(2.2),
+    }),
     free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     // Unread: whether this title's Zone reads a Zone file, and which (`hover-four-point.md`).
     zone_handling: None,
@@ -319,6 +325,9 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
     // `0x16 < mode` in the box-against-mesh test (v1.07 `0x01260d20`), which every race of the
     // `GAME MODE` these circuits belong to passes.
     shares_hull_contacts: true,
+    // The 2048 ship's `+0x6981`, set through every countdown read
+    // (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`, "The whole pose").
+    grid_holds_whole_pose: true,
     // The 2048 ship's update adds `10.0 * dt` (v1.07 `0x017b2124`) where the HD ship's adds
     // `4.0 * dt`: `docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The
     // damage-off recovery", confidence 95.

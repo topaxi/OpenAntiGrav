@@ -335,3 +335,6 @@
 0x014c7300	function	RaceSummary_SplitMedalCaption	75	race-summary.md
 0x01557230	function	EndRace_SetupResults	70	race-summary.md
 0x012f6140	function	Ship_HoldGrid	95	grid-hold.md
+0x01296070	function	Race_PlaceGrid	95	grid-layout.md
+0x0137fe00	function	AiTrack_LocatePosition	88	grid-layout.md
+0x01380fc0	function	AiTrack_ProjectPosition	92	grid-layout.md

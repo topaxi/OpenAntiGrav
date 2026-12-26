@@ -5,6 +5,8 @@
 //! `scripts/check-file-size.py`; a move, with no behaviour change. Its tests are
 //! `race/tests/spawn.rs`.
 
+use oag_title::race::GridDrop;
+
 use super::*;
 
 /// Says so when a model's texture slots did not all fill, and why.
@@ -321,7 +323,7 @@ pub(super) fn grid_poses(
     collision: &CollisionWorld,
     height: f32,
     frame_from_sample: bool,
-    walked: Option<&[Pose; GRID_SLOTS as usize]>,
+    walked: Option<&WalkedGrid>,
 ) -> [Pose; GRID_SLOTS as usize] {
     // Pulse PSP builds each slot's matrix from the track's frame at the slot
     // (`oag_gameplay::orientation_on_sample`); every other title keeps the
@@ -367,9 +369,12 @@ pub(super) fn grid_poses(
     core::array::from_fn(|index| {
         let slot = u8::try_from(index + 1).unwrap_or(GRID_SLOTS);
         let back = GRID_SLOTS - slot;
+        if let Some(put) = walked.and_then(|walked| walked.put_down(index, collision, height)) {
+            return put;
+        }
         let mut pose = match (walked, anchor, walk, anchor_sample, node_lateral) {
             // Pulse PSP: the original's own walk, position and heading both.
-            (Some(walked), ..) => walked[index],
+            (Some(walked), ..) => walked.slots[index].pose,
             // `back == 0` is slot 8, `base` itself: it keeps its own place along
             // the track and only its lateral position is re-derived, from the
             // corridor midpoint rather than from where the node was authored.
@@ -423,6 +428,42 @@ pub(super) fn grid_poses(
         }
         pose
     })
+}
+
+/// The original's own grid walk and how its slots are put down on the road.
+pub(super) struct WalkedGrid {
+    slots: [oag_gameplay::grid_walk::WalkedSlot; GRID_SLOTS as usize],
+    drop: Option<GridDrop>,
+}
+
+impl WalkedGrid {
+    /// The walk from the authored slot, `None` where it refuses the node.
+    pub(super) fn lay(
+        ai: &AiTrack,
+        node: &StartPosition,
+        record_scale: f32,
+        drop: Option<GridDrop>,
+    ) -> Option<Self> {
+        let node = Vec3::from_array(node.position);
+        let slots = oag_gameplay::grid_walk::walk(ai, node, record_scale)?;
+        Some(Self { slots, drop })
+    }
+
+    /// Slot `index` where the title's own drop leaves the craft: straight over the road under
+    /// the raised slot, however the road leans; `rest` is its hover height there. `None` for a title whose drop is not known.
+    fn put_down(&self, index: usize, collision: &CollisionWorld, rest: f32) -> Option<Pose> {
+        let drop = self.drop?;
+        let slot = &self.slots[index];
+        let mut position = slot.pose.position - slot.down * drop.rise;
+        let ray = oag_physics::Ray::new(position, Vec3::NEG_Y, drop.reach);
+        if let Some(hit) = oag_physics::Raycaster::raycast(collision, ray, None, false) {
+            position.y = hit.point.y + drop.clearance.unwrap_or(rest);
+        }
+        Some(Pose {
+            position,
+            ..slot.pose
+        })
+    }
 }
 
 /// Which way `spline`'s own sample index walks toward `forward`, from `anchor`.
