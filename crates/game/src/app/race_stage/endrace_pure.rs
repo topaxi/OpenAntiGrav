@@ -2,7 +2,7 @@
 //! [`super::endrace_touch::EndRace::Pure`].
 //!
 //! The model, the flow and the drawing are `oag_ui_screens::endrace::pure`; what a finished
-//! race says is `crate::endrace::pure::model`; the flow that builds and drives this is
+//! race says is `oag_raceplay::pure_pages::model`; the flow that builds and drives this is
 //! `crate::app::session::endrace::pure`. Like the other dialects it draws inside `Stage::Race`
 //! over the race's own last frame.
 
@@ -149,7 +149,7 @@ impl PureRuntime {
             return;
         }
         self.rebuild.revision = revision;
-        let facts = crate::endrace::pure::Facts {
+        let facts = oag_raceplay::pure_pages::Facts {
             board: Some(board),
             roster: &self.rebuild.roster,
             teams: &self.rebuild.teams,
@@ -158,7 +158,7 @@ impl PureRuntime {
             tournament: self.rebuild.tournament.as_ref(),
             medal: self.rebuild.medal,
         };
-        let fresh = crate::endrace::pure::model(&facts, self.rebuild.title, &self.strings);
+        let fresh = oag_raceplay::pure_pages::model(&facts, self.rebuild.title, &self.strings);
         self.model.field = fresh.field;
         self.model.race_standing = fresh.race_standing;
     }

@@ -138,7 +138,7 @@ fn fly_to_the_line(race: &mut race::Race, ticks: u32) -> bool {
 /// say nothing of the race.
 mod endrace {
     use oag_game::boot;
-    use oag_game::endrace::pure::{Facts, model};
+    use oag_raceplay::pure_pages::{Facts, model};
     use oag_ui::frontend::Draw;
     use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Page};
     use oag_ui_screens::picker::FaceScales;

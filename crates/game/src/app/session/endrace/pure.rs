@@ -8,8 +8,8 @@ use crate::app::race_stage::endrace_pure::{PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::own::OwnRun;
-use crate::endrace::pure::{Facts, model};
 use oag_gameplay::input::Button;
+use oag_raceplay::pure_pages::{Facts, model};
 use oag_ui_screens::endrace::pure::{Choice, Press};
 
 use super::super::Session;

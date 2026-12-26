@@ -1,24 +1,26 @@
-//! What a finished race says on Wipeout Pure's pages, the `oag_title::EndRaceDialect::Pure`
-//! half of [`super`]. The model and the drawing are [`oag_ui_screens::endrace::pure`], the
-//! disc is read by [`oag_ui_screens::shell::endrace::pure`].
+//! What a finished race says on Wipeout Pure's end-of-race pages
+//! (`oag_title::EndRaceDialect::Pure`), for the desktop and the ports. The model and the drawing
+//! are [`oag_ui_screens::endrace::pure`], the disc is read by
+//! [`oag_ui_screens::shell::endrace::pure`].
 
 use oag_ui::language::StringTable;
+use oag_ui_screens::endrace::pure::{Leg, Model, Plan, Row};
 
 /// What a finished race hands [`model`].
 #[derive(Debug)]
 pub struct Facts<'a> {
     /// The race's board, `None` before it is captured.
-    pub board: Option<&'a oag_raceplay::scoreboard::Board>,
+    pub board: Option<&'a crate::scoreboard::Board>,
     /// The grid's team ids in slot order.
     pub roster: &'a [String],
     /// The source's teams, which name a roster id that its own key does not (a pack's).
-    pub teams: &'a [oag_raceplay::catalogue::Team],
+    pub teams: &'a [crate::catalogue::Team],
     /// The player's lap times, in ticks, first lap first.
     pub laps: &'a [u32],
     /// A Zone run's own numbers.
     pub zone: Option<oag_ui_screens::endrace::ZoneResults>,
     /// The run's Tournament, when this race is one of its legs.
-    pub tournament: Option<&'a oag_raceplay::tournament::Progress>,
+    pub tournament: Option<&'a crate::tournament::Progress>,
     /// The medal the race (or, on a Tournament's last leg, the series) earned.
     pub medal: Option<oag_tables::race_campaign::Medal>,
 }
@@ -32,13 +34,8 @@ fn time(ticks: u64) -> String {
 
 /// The pages' words off a finished race, in the disc's own strings (`title`'s team keys).
 #[must_use]
-pub fn model(
-    facts: &Facts<'_>,
-    title: &oag_title::Title,
-    strings: &StringTable,
-) -> oag_ui_screens::endrace::pure::Model {
-    use oag_ui_screens::endrace::pure::{Leg, Model, Plan, Row};
-    let keys = super::super::results_tables::team_keys(title, facts.roster);
+pub fn model(facts: &Facts<'_>, title: &oag_title::Title, strings: &StringTable) -> Model {
+    let keys: Vec<String> = facts.roster.iter().map(|id| title.team_key(id)).collect();
     let team = |slot: u8| {
         keys.get(usize::from(slot))
             .map(|key| {

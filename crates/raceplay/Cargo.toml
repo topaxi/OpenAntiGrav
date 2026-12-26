@@ -112,7 +112,11 @@ fx = ["dep:oag-fx", "dep:oag-mesh"]
 # What a race plays: the banks loaded and each tick's frame for them (`src/sound.rs`). No
 # output device.
 sound = ["fx", "dep:oag-audio", "dep:oag-sound"]
+# What a finished race says on a title's own end-of-race pages (`src/pure_pages.rs`):
+# `view`'s, and a port's that draws them.
+endrace-pages = ["dep:oag-ui", "dep:oag-ui-screens"]
 view = [
+    "endrace-pages",
     "sound",
     "fx",
     "craft-shadow",
@@ -131,8 +135,6 @@ view = [
     "oag-audio/device",
     "oag-audio/binaural",
     "oag-sound/device",
-    "dep:oag-ui",
-    "dep:oag-ui-screens",
     "dep:png",
     "dep:wgpu",
     "dep:winit",

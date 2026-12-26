@@ -20,7 +20,6 @@ use oag_hud::sprite::Sheet;
 
 pub mod event;
 pub mod own;
-pub mod pure;
 pub mod touch;
 
 /// `Data\Plugins\PI001\GUI\EndRace_Definition.xml` - the file all three of
