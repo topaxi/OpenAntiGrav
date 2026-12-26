@@ -205,6 +205,7 @@ fn weapon_models_resolve_against_omegas_archives() {
         plasma.sphere,
         plasma.halo,
         m.missile_blast_hd.expect("the missile blast"),
+        m.cockpit_shield.expect("the 2048 circuits' shield sphere"),
     ];
     let wake = m.magstrip_wake.expect("the arc wake's textures");
     let look = m.cannon_look.expect("the cannon's look");

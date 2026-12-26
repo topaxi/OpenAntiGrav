@@ -192,6 +192,27 @@ fn every_2048_hd_content_shell_carries_the_programs_lightning() {
     assert_lightning(cockpit_lightning(&mut archives), "cockpit");
 }
 
+/// The packs' craft keep HD's own shell materials, whose Vita programs fade the same way and read
+/// the coverage off the picture's alpha.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007/base"]
+fn every_pack_shell_on_2048_fades_by_its_painted_alpha() {
+    let Some(path) = present("data/extracted/vita/PCSF00007/base") else {
+        return;
+    };
+    let mut archives = oag_2048::open(&path.display().to_string()).expect("2048");
+    for team in ["AG_Systems_n1", "Harimau_n1"] {
+        let (livery, report) = livery_of(&mut archives, oag_2048::TITLE, team);
+        let shell = livery
+            .shield
+            .as_ref()
+            .unwrap_or_else(|| panic!("{team}: no shell\n{}", report.join("\n")));
+        assert_painted_fade(shell, team);
+        let alpha = oag_mesh::mesh::slots::alpha_channel(3);
+        assert!(shell.vertices.iter().all(|v| v.slots & alpha == alpha));
+    }
+}
+
 /// The magnetic shell's vertex program adds `time * Speed_multiplier` (`1`) to `u`, on the
 /// Vita and on the PS4.
 fn assert_magnetic_scroll(archives: &mut oag_assets::Archives, title: &'static oag_title::Title) {

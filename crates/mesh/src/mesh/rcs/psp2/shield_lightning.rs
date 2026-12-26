@@ -17,7 +17,8 @@
 //! term after the shell's colour multiply, so the lightning is not tinted by `ShieldColour`.
 //!
 //! The magnetic shell's **vertex** program adds `time * Speed_multiplier` to `u`, so it rides
-//! the plain scroll track ([`magnetic_scroll`]).
+//! the plain scroll track ([`magnetic_scroll`]). Its pixel program has no clock and no second
+//! picture: a row of [`Surface::MagneticShield`] alone, naming which console's coverage it takes.
 
 use std::sync::Arc;
 
@@ -46,10 +47,19 @@ fn is_shell(material: &Material) -> bool {
         || ends_with(material, "hd_shipshield_old.rcsmaterial")
 }
 
-/// Any shell of the lineage: each program multiplies its output by `VertexColour1.w`, the fade
-/// painted along the shell.
+/// The HD and Fury packs' own shells, under HD's material names.
+const PACK_SHELLS: [&str; 3] = [
+    "hexagonalshield_rich.rcsmaterial",
+    "hexagonalshield_alpha.rcsmaterial",
+    "zonebattle_shield.rcsmaterial",
+];
+
+/// Any shell of the lineage: each program multiplies its output alpha by `VertexColour1.w`, the
+/// fade painted along the shell.
 pub(super) fn is_shield(material: &Material) -> bool {
-    is_shell(material) || is_magnetic(material)
+    is_shell(material)
+        || is_magnetic(material)
+        || PACK_SHELLS.iter().any(|file| ends_with(material, file))
 }
 
 fn is_magnetic(material: &Material) -> bool {

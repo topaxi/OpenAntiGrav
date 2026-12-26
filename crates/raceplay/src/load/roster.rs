@@ -384,14 +384,27 @@ pub(super) fn own_cockpit(
 }
 
 #[cfg(feature = "view")]
+/// Whether a race on `track` is one of 2048's own events, by the shield's test of the mode
+/// (`>= 0x17`). One test raises an Autopilot's Shield, slows the shell's colour and picks the
+/// cockpit sphere, so [`oag_title::Title::weapon_shields`] answers for all three
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+pub(super) fn own_event(
+    options: &crate::Options,
+    craft_title: &oag_title::Title,
+    track: &str,
+) -> bool {
+    craft_title
+        .weapon_shields(track, options.add_on_campaign.as_deref())
+        .raised
+}
+
+#[cfg(feature = "view")]
 /// The shell tint a craft of `craft_title`, loaded from a disc of `platform`,
 /// takes. The craft's source, not the track's: the shell is loaded from the
 /// craft's archives (`livery::shield::shell`), so a two-title race with a PSP craft
 /// on a PS2 circuit must still tint.
 ///
-/// One test of the mode (`>= 0x17`) raises an Autopilot's Shield and slows the colour in 2048's
-/// own events, so [`oag_title::Title::weapon_shields`] answers for both
-/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+/// 2048's own events move the colour at their own rate ([`own_event`]).
 pub(crate) fn shield_palette(
     options: &crate::Options,
     craft_title: &oag_title::Title,
@@ -402,10 +415,7 @@ pub(crate) fn shield_palette(
     }
     let palette =
         crate::weapon_fx::shield::palette_of(craft_title.looks.shield_palette.on(platform));
-    let own_event = craft_title
-        .weapon_shields(track, options.add_on_campaign.as_deref())
-        .raised;
-    if own_event {
+    if own_event(options, craft_title, track) {
         oag_fx::shield::Palette {
             colour_rate: oag_fx::shield::CONTENT_2048_COLOUR_RATE,
             ..palette

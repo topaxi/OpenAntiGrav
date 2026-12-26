@@ -94,6 +94,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         entry: r"Data\Tex\staticglow.mip",
         origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
     }),
+    // The 2048 circuits' sphere, `ShieldColour` alpha `0`
+    // (`docs/ghidra/functions/ps4-omega-eu/shield.md`, `ShipShield_Construct`).
+    cockpit_shield: Some(r"Data\Weapons2048\vr_shield_cockpit.vex"),
     // `cockpit_hit` stays `None`: HD, whose front end Omega carries forward, draws
     // none, and Omega's own executable cannot be read to say otherwise.
     ..WeaponModels::EMPTY
