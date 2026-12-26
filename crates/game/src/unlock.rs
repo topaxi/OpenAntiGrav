@@ -3,7 +3,7 @@
 //!
 //! **Pure** gates on its list campaign's rows (`Track Selection` and `Class Selection` in
 //! its own chain, `docs/formats/pure-campaign.md`, "Unlocks"): a circuit by its own and its
-//! leagues' rows at the class being raced, a class by [`pure_list::classes_offered`].
+//! leagues' rows at the class being raced, a class by [`class_open`].
 //!
 //! **Pulse** gates on its campaign grids. `TrackSelection_PopulateList` (`0x088edf3c`) keeps a
 //! `PI_Track` only when `Definition_IsUnlocked` (`0x0888e29c`) passes - a
@@ -33,10 +33,7 @@
 mod model_gate;
 pub use model_gate::ModelGate;
 
-use oag_raceplay::campaign::pure_list;
-use oag_raceplay::campaign::unlock::{Gate, Raced, campaign_medal_of, unlock_all};
-
-use oag_tables::race_campaign;
+use oag_raceplay::campaign::unlock::{Gate, Raced, open_class, retain_open_teams};
 
 use crate::records::{self};
 use oag_raceplay::catalogue::Track;
@@ -55,42 +52,15 @@ pub fn refused_hint(
         .map(|rule| rule.hint)
 }
 
-/// The race page's speed classes: the title's own, cut to those the profile has opened
-/// ([`pure_list::classes_offered`]; only Pure gates any).
+/// The race page's speed class rows ([`oag_raceplay::campaign::unlock::race_page_classes`]).
 #[must_use]
 pub fn race_page_classes(
     title: &'static oag_title::Title,
     records: &Store,
 ) -> Vec<oag_ui::menu::Choice> {
-    let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
-    let open = pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of);
-    let gated = title.campaign.classes_at_start.is_some();
-    crate::scoreboard::speed_class_choices(title)
-        .into_iter()
-        .filter(|choice| {
-            !gated
-                || open
-                    .iter()
-                    .any(|class| class.title().eq_ignore_ascii_case(&choice.value))
-        })
-        .collect()
-}
-
-/// `stored` if the race page offers it on `title`, else that page's first class; `stored`
-/// unchanged on a title that gates no class.
-#[must_use]
-pub fn open_class(title: &'static oag_title::Title, records: &Store, stored: &str) -> String {
-    if stored.is_empty() || title.campaign.classes_at_start.is_none() {
-        return stored.to_string();
-    }
-    let offered = race_page_classes(title, records);
-    let held = offered
-        .iter()
-        .any(|choice| choice.value.eq_ignore_ascii_case(stored));
-    match offered.first() {
-        Some(first) if !held => first.value.clone(),
-        _ => stored.to_string(),
-    }
+    crate::scoreboard::class_choices(oag_raceplay::campaign::unlock::race_page_classes(
+        title, records,
+    ))
 }
 
 /// `tracks` as Track Select lists them from `archives`: gated when `kind` is Track
@@ -159,46 +129,10 @@ pub fn teams_offered_on(
         Some(archives) if kind == oag_ui_screens::picker::Kind::Ship => {
             let locked =
                 oag_raceplay::campaign::pure_list::locked_teams_on(title, archives, records);
-            teams
-                .iter()
-                .filter(|team| !locked.contains(&team.id))
-                .cloned()
-                .collect()
+            let mut open = teams.to_vec();
+            retain_open_teams(&mut open, &locked, |team| team.id.as_str());
+            open
         }
         _ => teams.to_vec(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn race_page_labels(title: &'static oag_title::Title, store: &Store) -> Vec<String> {
-        race_page_classes(title, store)
-            .into_iter()
-            .map(|choice| choice.label)
-            .collect()
-    }
-
-    #[test]
-    fn a_fresh_pure_profile_is_offered_vector_and_venom_on_its_race_page() {
-        assert_eq!(
-            race_page_labels(oag_pure::TITLE, &Store::default()),
-            ["VECTOR", "VENOM"]
-        );
-    }
-
-    #[test]
-    fn every_other_title_keeps_its_four_classes_and_2048_no_superphantom() {
-        let four = ["VENOM", "FLASH", "RAPIER", "PHANTOM"];
-        let store = Store::default();
-        for title in [
-            oag_pulse::TITLE,
-            oag_hd::TITLE,
-            oag_2048::TITLE,
-            oag_omega::TITLE,
-        ] {
-            assert_eq!(race_page_labels(title, &store), four, "{}", title.name);
-        }
     }
 }

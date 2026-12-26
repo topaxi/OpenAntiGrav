@@ -211,25 +211,98 @@ impl Gate {
     /// against - rather than locking every circuit away.
     #[must_use]
     pub fn read(title: &oag_title::Title, archives: &mut oag_assets::Archives) -> Self {
+        Self::try_read(title, archives).unwrap_or_else(|error| {
+            log::warn!("{error} - so no circuit is locked");
+            Self::open()
+        })
+    }
+
+    /// [`Self::read`] for a caller that must not open what it cannot check.
+    ///
+    /// # Errors
+    ///
+    /// A title that gates its circuits, on a source whose campaign will not read.
+    pub fn try_read(
+        title: &oag_title::Title,
+        archives: &mut oag_assets::Archives,
+    ) -> Result<Self, String> {
         let campaign = title.campaign;
         if campaign.list_entry.is_some() {
             return PureDisc::read(archives, title)
-                .map_or_else(Self::open, |disc| Self::on_list(Arc::new(disc)));
+                .map(|disc| Self::on_list(Arc::new(disc)))
+                .ok_or_else(|| "the campaign's list will not read".to_string());
         }
         let Some(entry) = campaign
             .definition_entry
             .filter(|_| campaign.circuit_unlocks)
         else {
-            return Self::open();
+            return Ok(Self::open());
         };
-        match crate::campaign::read_grids(archives, entry, campaign.grid_archive) {
-            Ok(grids) => Self::on_grids(grids),
-            Err(error) => {
-                log::warn!("{error:#} - no campaign grids, so no circuit is locked");
-                Self::open()
-            }
-        }
+        crate::campaign::read_grids(archives, entry, campaign.grid_archive)
+            .map(Self::on_grids)
+            .map_err(|error| format!("{error:#} - no campaign grids"))
     }
+
+    /// The list campaign gating, on a title that has one.
+    #[must_use]
+    pub fn list(&self) -> Option<&PureDisc> {
+        self.list.as_deref()
+    }
+}
+
+/// Whether the profile in `records` may pick the speed class named `class` on `title`
+/// ([`super::pure_list::classes_offered`]; only Pure gates any).
+#[must_use]
+pub fn class_open(title: &oag_title::Title, records: &Store, class: &str) -> bool {
+    if title.campaign.classes_at_start.is_none() {
+        return true;
+    }
+    let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
+    super::pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of)
+        .iter()
+        .any(|open| open.title().eq_ignore_ascii_case(class))
+}
+
+/// The speed classes `title`'s race page lists, by the disc's names.
+#[must_use]
+pub fn speed_class_names(title: &oag_title::Title) -> Vec<&'static str> {
+    match title.race.speed_classes {
+        Some(ladder) => ladder.race_page().collect(),
+        None => oag_tables::handling::SpeedClass::ALL
+            .iter()
+            .map(|class| class.as_str())
+            .collect(),
+    }
+}
+
+/// [`speed_class_names`] cut to those the profile has opened ([`class_open`]).
+#[must_use]
+pub fn race_page_classes(title: &oag_title::Title, records: &Store) -> Vec<&'static str> {
+    let mut names = speed_class_names(title);
+    names.retain(|name| class_open(title, records, name));
+    names
+}
+
+/// `stored` if the race page offers it on `title`, else that page's first class; `stored`
+/// unchanged on a title that gates no class. The value comes back as the row holds it, in
+/// lower case.
+#[must_use]
+pub fn open_class(title: &oag_title::Title, records: &Store, stored: &str) -> String {
+    if stored.is_empty() || title.campaign.classes_at_start.is_none() {
+        return stored.to_string();
+    }
+    let offered = race_page_classes(title, records);
+    let held = offered.iter().any(|name| name.eq_ignore_ascii_case(stored));
+    match offered.first() {
+        Some(first) if !held => first.to_lowercase(),
+        _ => stored.to_string(),
+    }
+}
+
+/// Drops from `teams` those in `locked`
+/// ([`super::pure_list::locked_teams_of`]), as Team Selection leaves them out.
+pub fn retain_open_teams<T>(teams: &mut Vec<T>, locked: &[String], id: impl Fn(&T) -> &str) {
+    teams.retain(|team| !locked.iter().any(|closed| closed == id(team)));
 }
 
 /// Whether a craft variant's `<Unlock>` rows pass: `Definition_IsUnlocked`'s

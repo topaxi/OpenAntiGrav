@@ -9,10 +9,11 @@
 
 use anyhow::{Context, Result};
 use oag_raceplay::campaign::read_grids;
-use oag_tables::race_campaign::{self, Grid};
+use oag_tables::race_campaign::Grid;
 use oag_ui::language::StringTable;
-use oag_ui_screens::campaign::{CellSelection, Layout};
+use oag_ui_screens::campaign::Layout;
 use oag_ui_screens::picker::FaceScales;
+use oag_ui_screens::shell::campaign::read_footer;
 
 use oag_hud::sprite::Sheet;
 
@@ -27,24 +28,6 @@ pub mod pure_chain;
 #[path = "campaign/pure_list_tests.rs"]
 mod pure_list_tests;
 pub mod pure_unlocks;
-
-/// `Data\Plugins\PI001\GUI\CellMode_Definition.xml` - the file Pulse's own
-/// `Grid Selection` and `Cell Selection` are authored in. See
-/// [`oag_hd::campaign::SCREEN_ENTRY`] for Wipeout HD/Fury's own copy, at a
-/// different path and a different authored resolution - [`load`] picks
-/// between the two by `title`, the same way the rest of this crate picks a
-/// title's tables. A source that carries neither is [`load`]'s `Err` case.
-pub const SCREEN_ENTRY: &str = r"Data\Plugins\PI001\GUI\CellMode_Definition.xml";
-
-/// The two hex textures both of Pulse's screens draw from, neither of which
-/// is part of `Skin.xml`'s own front-end sheet - see [`load`]'s own
-/// extension step. [`oag_hd::campaign::HEX_TEXTURES`]/`OTHER_TEXTURES` are
-/// HD's own, five and three respectively rather than two, since HD layers a
-/// fourth hex texture (`Bg_x_y`) under Pulse's three.
-const HEX_TEXTURES: [&str; 2] = [
-    r"Data\FE\Images\hex_filled.mip",
-    r"Data\FE\Images\hex_outline.mip",
-];
 
 /// Everything a caller needs to draw and drive the campaign: every grid's
 /// own cells, both screens' disc-authored layout, and the sprite sheet to
@@ -103,88 +86,6 @@ pub struct Campaign {
     /// ([`oag_title::Campaign::frontend_glow`]); a screen's [`Draw::GlowStamp`]s are dropped
     /// otherwise, so a title that does not bloom draws as it always did.
     pub frontend_glow: bool,
-}
-
-/// [`Campaign::nav_legend`]/[`Campaign::ticker`]: both live on the front-end
-/// root (`front_end_root` - `Data\Plugins\PI001\GUI\Skin.xml`,
-/// [`oag_pulse::names::FRONTEND_ROOT`], on Pulse; `Data\Plugins\Frontend\Gui\Skin.xml`,
-/// [`oag_hd::frontend::names::FRONTEND_ROOT`]/[`oag_omega::frontend::names::FRONTEND_ROOT`],
-/// on Wipeout HD/Fury and Omega), not on `CellMode_Definition.xml` - a
-/// second, small archive read and parse alongside the screen's own, since
-/// neither [`oag_ui::screen::Screens::collect_widgets`] nor this crate's
-/// existing `Screens` value for that file (`Shell::screens`, already merged
-/// with every `LoadXML` include) keeps the raw node tree
-/// [`oag_ui_screens::campaign::footer`] needs. `oag_tables::fexml::text` reads
-/// either encoding this file comes in - Pulse's own dictionary-shortened
-/// copy or Wipeout HD/Fury and Omega's plain UTF-8 one - so this needs no
-/// dispatch of its own, unlike [`load_hd`]'s screen-XML read a few
-/// functions down. Errors are logged and treated as "not authored" rather
-/// than failing the whole campaign screen over a footer.
-fn read_footer(
-    archives: &mut oag_assets::Archives,
-    front_end_root: &str,
-    strings: &StringTable,
-    fallback_globals: &[(&str, &str)],
-) -> (
-    Option<oag_ui_screens::campaign::footer::NavigationLegend>,
-    Option<oag_ui_screens::campaign::footer::TickerLayout>,
-) {
-    let blob = match archives.read_name(front_end_root) {
-        Ok(blob) => blob,
-        Err(error) => {
-            log::warn!(
-                "{front_end_root}: {error:#} - the footer's Confirm/Back legend and tip ticker draw nothing"
-            );
-            return (None, None);
-        }
-    };
-    let xml = match oag_tables::fexml::text(&blob) {
-        Ok(xml) => xml,
-        Err(error) => {
-            log::warn!(
-                "expanding {front_end_root}: {error:#} - the footer's Confirm/Back legend and tip ticker draw nothing"
-            );
-            return (None, None);
-        }
-    };
-    let globals =
-        oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals).globals;
-    let root = oag_ui::screen::parse(&xml);
-    let nav_legend =
-        oag_ui_screens::campaign::footer::NavigationLegend::read(&root, &globals, strings);
-    let ticker = oag_ui_screens::campaign::footer::TickerLayout::read(&root, &globals);
-    (nav_legend, ticker)
-}
-
-/// The ticker's messages: `name`'s `PI_News` rows ([`oag_title::FrontEnd::news`]), empty with a
-/// report line when the title names none or the file will not read.
-#[must_use]
-pub fn read_news(
-    archives: &mut oag_assets::Archives,
-    title: &oag_title::Title,
-) -> oag_ui_screens::news::Feed {
-    let feed = |items| oag_ui_screens::news::Feed {
-        title: title.name.to_string(),
-        items,
-    };
-    let Some(name) = title.front_end.and_then(|front_end| front_end.news) else {
-        return feed(Vec::new());
-    };
-    let xml = archives
-        .read_name(name)
-        .map_err(|error| format!("{error:#}"))
-        .and_then(|blob| oag_tables::fexml::text(&blob).map_err(|error| format!("{error:#}")));
-    match xml {
-        Ok(xml) => {
-            let items = oag_ui_screens::news::parse(&xml);
-            log::debug!("footer ticker: {} messages from {name}", items.len());
-            feed(items)
-        }
-        Err(error) => {
-            log::warn!("{name}: {error} - the footer ticker has no messages");
-            feed(Vec::new())
-        }
-    }
 }
 
 impl Campaign {
@@ -412,64 +313,35 @@ pub fn load(
         oag_title::CampaignDialect::Pulse => {}
     }
 
-    let blob = archives
-        .read_name(SCREEN_ENTRY)
-        .with_context(|| format!("reading {SCREEN_ENTRY}"))?;
-    let xml = oag_tables::fexml::text(&blob).context("expanding CellMode_Definition.xml")?;
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
-    let grid_layout = Layout::read(&screens, "Grid Selection", strings, faces, grid)
-        .context("Grid Selection is not on this screen")?;
-    let cell_layout = Layout::read(&screens, "Cell Selection", strings, faces, grid)
-        .context("Cell Selection is not on this screen")?;
-    // `None` rather than an error: `Cell Help`'s own overlay is a bonus
-    // screen, not one either caller has ever required to exist the way the
-    // two selection screens above are.
-    let cell_help = Layout::read(&screens, "Cell Help", strings, faces, grid);
-
+    let screens = oag_ui_screens::shell::campaign::read_pulse(
+        archives,
+        strings,
+        faces,
+        grid,
+        base,
+        fallback_globals,
+        title,
+    )?;
+    oag_raceplay::loader_log::lines(
+        screens
+            .report
+            .iter()
+            .map(|line| format!("campaign sprites {line}")),
+    );
     let grids = read_grids(
         archives,
         oag_pulse::campaign::DEFINITION_ENTRY,
         title.campaign.grid_archive,
     )?;
-    let (nav_legend, mut ticker) = read_footer(
-        archives,
-        oag_pulse::names::FRONTEND_ROOT,
-        strings,
-        fallback_globals,
-    );
-    if let Some(ticker) = ticker.as_mut() {
-        ticker.news = read_news(archives, title);
-    }
-
-    let mut blobs = Vec::new();
-    for src in HEX_TEXTURES {
-        // `oag_pulse::read_image`, not `archives.read_name` - this source's
-        // compiled texture container is not always the declared `.mip`
-        // (`Texture_FindOrLoad` rewrites to `.pct` on the PS2 build; see that
-        // function's own doc). `hex_bg.mip`/`hex_bg.pct` already needed this
-        // for the selection screens' own hex tile
-        // (`docs/ui/selection-screens.md`'s "The hex grid is a 32x16 tile");
-        // these two names went through the archive directly instead and so
-        // never got the same rewrite, which is why the PS2 campaign grid
-        // drew its lock icons with no hex cell under them at all where the
-        // PSP draws both.
-        match oag_pulse::read_image(archives, src) {
-            Ok(blob) => blobs.push((src.to_string(), blob)),
-            Err(error) => log::warn!("{src}: {error:#} - the hex grid draws without it"),
-        }
-    }
-    let mut report = Vec::new();
-    let sprites = base.extended(&blobs, &mut report);
-    oag_raceplay::loader_log::lines(report.iter().map(|line| format!("campaign sprites {line}")));
 
     Ok(Campaign {
         grids,
-        grid_layout,
-        cell_layout,
-        cell_help,
-        nav_legend,
-        ticker,
-        sprites,
+        grid_layout: screens.grid_layout,
+        cell_layout: screens.cell_layout,
+        cell_help: screens.cell_help,
+        nav_legend: screens.nav_legend,
+        ticker: screens.ticker,
+        sprites: screens.sprites,
         selection_layout: None,
         chooser: None,
         flyers: None,
@@ -1108,32 +980,9 @@ fn load_omega(
     })
 }
 
-/// The rung a `Cell Selection` opens on: the rung the player last browsed to
-/// on this title's campaign if there is one, else the title's fresh-profile
-/// default. HD/Fury's default is `Easy`, not Pulse's `Medium` - see
-/// `oag_ui_screens::campaign::CellSelection::difficulty`'s own doc for the
-/// RPCS3 measurement.
-#[must_use]
-pub fn with_opening_difficulty(
-    model: CellSelection,
-    records: &oag_records::Store,
-    campaign_title: &str,
-    is_hd: bool,
-) -> CellSelection {
-    if let Some(saved) = records.campaign_difficulty(campaign_title) {
-        model.with_default_difficulty(oag_raceplay::campaign::unlock::to_campaign_difficulty(
-            saved,
-        ))
-    } else if is_hd {
-        model.with_default_difficulty(race_campaign::Difficulty::Easy)
-    } else {
-        model
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{gate_glow, with_opening_difficulty};
+    use super::gate_glow;
 
     /// Only Pulse's title record says its front end blooms, and a title that does not drops the
     /// stamps its (shared) screen code emits.
@@ -1196,26 +1045,5 @@ mod tests {
         let mut appended = list().body;
         super::drop_value_stamps(&ps2, &mut appended);
         assert!(matches!(appended.as_slice(), [Draw::GlowTexel]));
-    }
-
-    /// A saved rung beats the title's default; with none saved, Pulse opens
-    /// on Medium and HD on Easy; a rung saved for one title never reaches
-    /// another.
-    #[test]
-    fn the_cell_screen_opens_on_the_saved_rung_else_the_title_default() {
-        use oag_records::{Difficulty as Stored, Store};
-        use oag_tables::race_campaign::Difficulty;
-        use oag_ui_screens::campaign::CellSelection;
-        let open = |records: &Store, title: &str, hd: bool| {
-            with_opening_difficulty(CellSelection::new(Vec::new()), records, title, hd).difficulty()
-        };
-        let mut records = Store::default();
-        assert_eq!(open(&records, "pulse", false), Difficulty::Medium);
-        assert_eq!(open(&records, "hd", true), Difficulty::Easy);
-        records.set_campaign_difficulty("pulse", Stored::Hard);
-        records.set_campaign_difficulty("hd", Stored::Medium);
-        assert_eq!(open(&records, "pulse", false), Difficulty::Hard);
-        assert_eq!(open(&records, "hd", true), Difficulty::Medium);
-        assert_eq!(open(&records, "pure", false), Difficulty::Medium);
     }
 }
