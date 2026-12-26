@@ -2938,6 +2938,12 @@ python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/
 The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
 software renderer on a private memstick with a copy of the save and the packs.
 
+**The PPSSPP build matters.** v1.20.4's software renderer skips the alpha test on some palette textures (fixed upstream
+since), which painted soft white columns on Fort Gale's rock walls and changed other circuits too. The set was taken
+again with v1.20.4 plus that one change (`data/tools/ppsspp-v1.20.4-clutalpha`, `--emulator-dir`, recorded per pair
+with its hash): of 192 places 75 pictures were replaced, the other 117 matched the release build's within what two
+takes of the release differ by (most pixel-identical, up to 0.045 RMSE where a load took another path).
+
 - **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
   all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
   unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
@@ -2949,27 +2955,32 @@ software renderer on a private memstick with a copy of the save and the packs.
   game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
   about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
   Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
-- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
-  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
-  gave the close chase. The cause was not found.
+- **The close chase only.** A state or a load can come up in the cockpit view (3.0 units from the craft) or at about
+  14.5 units; `psp-tour.py` drops the record of anything but the close chase and takes the place again, and a state that
+  keeps the other view is minted again (rename the file). All six of Vertica White's first state were cockpit views.
+  The cause was not found.
+- **The clocks.** On lap 1 ours is handed the HUD's lap clock as the race clock too: the race clock read from RAM
+  stands a frame behind, and the `record` countdown drawn from it read a tenth high.
 - **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
   pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
   (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
 
 About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
 
-**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
-`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
-the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+**The set**: 192 places, 32 entries times six, all in the close chase, none left refused. Ours is one debug
+`oag-game` build of `0304a2e067`. The page's score blacks out the HUD corners (`compare_circuits.HUD_BOXES`); over the
+192 the mean is 0.031, 24 are above 0.05 and none above 0.1.
 
-Seen in the set, neither fixed here:
+Seen in the set, not fixed here:
 
 - On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
   running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
   disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
   `11_Track`), so a pack's circuit has none.
-- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
-  much fainter or not at all.
+
+Told apart as animation phase on Talon's Junction White: the grid's `GO` letters flash (ours matches six ticks later),
+and the speed pad's orange against white (ours matches with the scenery clock 0.25 to 0.5 s later; why ours needs that
+is not explained).
 
 ### Pulse (PS2) tours (2026-12-25, `tours-ps2`)
 
@@ -3000,6 +3011,43 @@ python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/
 - **The start board's GO** fades in and out for the whole race, so it is judged by eye only.
 - **The haze** on Talon's Junction and De Konstruct is the original's own fog drawn as if its near distance were negative; ours draws
   the disc's. A circuit's `note` in the list of places is put on each of its pairs, and says so there.
+
+**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places. On Outpost 7
+White our placement fails at `lap-33` (a craft written at 26, 30 or 33 % leaves the shield at 18 % and the
+world drawn white; cause not read, the PSP set takes the place), and `lap-38` stands in. That circuit's places
+from `lap-38` on carry the damage from the hops, 75 to 80 %, in both pictures. About 8 pairs print a lap time
+or record 0.1 s apart, on a tenth's boundary (counted by eye on a montage of every pair).
+
+What differs, by eye, at the ten highest RMSE places (seen once each, causes not read):
+
+| Place | What differs | Kind |
+| --- | --- | --- |
+| Talon's Black, 17 % | the original has a grey veil over the whole frame, blacks lifted | real |
+| Talon's Black, 67 % | the veil; ours also shows a red board top left that the original does not | real |
+| Talon's White, 83 % | the veil | real |
+| Talon's White, grid | the veil; GO faded in the original, lit in ours | real, and phase |
+| Talon's Black, 50 % | the veil | real |
+| Gemini Dam Black, grid | GO faded in the original, lit in ours | phase |
+| Fort Gale Black, grid | GO; rain drops on the lens in other places | phase |
+| Talon's White, 33 % | the veil | real |
+| Talon's Black, grid | the veil and GO | real, and phase |
+| Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
+
+The veil is the original's own fog: the PS2 draws a circuit's linear fog with the near distance negated, so
+the floor at the eye is `colour * near / (far + near)` (measured from a GS dump, confidence 90; the code that
+computes it is not read). Ours draws the fog the disc authors and no picture was adjusted. It shows clearly on
+Talon's Junction (both layouts), mildly on Basilico Black, De Konstruct and Fort Gale: the darkest 1 % of the
+original sits above ours by 40 to 55 levels on Talon's and 8 to 18 on the others (median over the six places,
+rows 130 to 510).
+
+Outside the ten:
+
+- Vostok Reef draws moving caustic light on the road in ours and none in the original.
+- Platinum Rush White, 17 %: ours shows "wrong way", the original does not.
+- The white core at the engine nozzle is brighter in the original on the hulls looked at.
+- A few advertising boards show a different face (Talon's Black, Basilico Black, Tech De Ra Black); they may
+  cycle.
+- The GO board's difference goes both ways over the 32 grid pictures, so no constant offset was found.
 
 ### HD/Fury tours (2026-12-25)
 
@@ -3039,43 +3087,6 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
   told what to draw (`--hud-state`, `--hud-pickup`), so the pickup row is not a comparison.
 
 About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
-
-**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places. On Outpost 7
-White our placement fails at `lap-33` (a craft written at 26, 30 or 33 % leaves the shield at 18 % and the
-world drawn white; cause not read, the PSP set takes the place), and `lap-38` stands in. That circuit's places
-from `lap-38` on carry the damage from the hops, 75 to 80 %, in both pictures. About 8 pairs print a lap time
-or record 0.1 s apart, on a tenth's boundary (counted by eye on a montage of every pair).
-
-What differs, by eye, at the ten highest RMSE places (seen once each, causes not read):
-
-| Place | What differs | Kind |
-| --- | --- | --- |
-| Talon's Black, 17 % | the original has a grey veil over the whole frame, blacks lifted | real |
-| Talon's Black, 67 % | the veil; ours also shows a red board top left that the original does not | real |
-| Talon's White, 83 % | the veil | real |
-| Talon's White, grid | the veil; GO faded in the original, lit in ours | real, and phase |
-| Talon's Black, 50 % | the veil | real |
-| Gemini Dam Black, grid | GO faded in the original, lit in ours | phase |
-| Fort Gale Black, grid | GO; rain drops on the lens in other places | phase |
-| Talon's White, 33 % | the veil | real |
-| Talon's Black, grid | the veil and GO | real, and phase |
-| Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
-
-The veil is the original's own fog: the PS2 draws a circuit's linear fog with the near distance negated, so
-the floor at the eye is `colour * near / (far + near)` (measured from a GS dump, confidence 90; the code that
-computes it is not read). Ours draws the fog the disc authors and no picture was adjusted. It shows clearly on
-Talon's Junction (both layouts), mildly on Basilico Black, De Konstruct and Fort Gale: the darkest 1 % of the
-original sits above ours by 40 to 55 levels on Talon's and 8 to 18 on the others (median over the six places,
-rows 130 to 510).
-
-Outside the ten:
-
-- Vostok Reef draws moving caustic light on the road in ours and none in the original.
-- Platinum Rush White, 17 %: ours shows "wrong way", the original does not.
-- The white core at the engine nozzle is brighter in the original on the hulls looked at.
-- A few advertising boards show a different face (Talon's Black, Basilico Black, Tech De Ra Black); they may
-  cycle.
-- The GO board's difference goes both ways over the 32 grid pictures, so no constant offset was found.
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
