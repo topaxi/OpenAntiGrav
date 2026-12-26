@@ -24,6 +24,9 @@ n3ds-drive = { path = "../drive", features = ["sound"] }
 oag-source = { path = "../../../crates/source" }
 oag-title = { path = "../../../crates/title" }
 oag-mod = { path = "../../../crates/mod" }
+oag-music = { path = "../../../crates/music" }
+oag-audio = { path = "../../../crates/audio", default-features = false }
+oag-formats = { path = "../../../crates/formats" }
 oag-tables = { path = "../../../crates/tables" }
 oag-ui = { path = "../../../crates/ui" }
 

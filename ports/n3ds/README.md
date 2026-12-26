@@ -84,7 +84,19 @@ A race plays the desktop's effects and announcer, mixed by the engine's own fixe
 (`integer-playhead`) into one stereo `ndsp` channel at 32,728 Hz, four buffers of 512 frames,
 on a thread of its own (the New 3DS's second application core; else core 1, else core 0).
 The banks are read from `disc/` in the data folder, so a folder converted before sound was
-added runs silent and says so in the report lines. Music is not played.
+added runs silent and says so in the report lines.
+
+## Music
+
+The converter decodes the disc's menu song and soundtrack, brings them to 32,728 Hz and writes
+them as stereo PS-ADPCM to `music/` in the data folder (about 7 MB a song, 110 MB for Pulse).
+`OAG_MUSIC_SONGS=<n>` writes only the first `n` songs, for a folder that goes inside a program.
+A thread above the race's reads 16 KiB at a time into the mixer's stream
+(`drive/src/music.rs`, `oag_audio::MusicStream`), which keeps about 1.7 s. The menu's song loops
+behind the menu; a race plays the soundtrack from GO, holds it through pauses and loads, keeps
+its place for the next race, and goes on to the next song at the end of one. A song that cannot
+be read is tried for five seconds and then left until another is wanted. A folder without
+`music/` races without it and says so. The music's figures follow the `sound:` line of the log.
 
 `ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
 does not ship. Without it the race is silent and one line says why.
