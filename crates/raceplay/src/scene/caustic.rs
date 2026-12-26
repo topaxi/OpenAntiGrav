@@ -31,6 +31,16 @@ pub(super) struct TrackCaustic {
     drawable: Drawable,
     sources: Vec<usize>,
     per_frame: usize,
+    blended_from: usize,
+}
+
+/// One frame's redraws, as recording reads them: the pass's drawable, and per list the circuit
+/// draws redrawn with the index of the first of the pass's draws that redraws them.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct CausticFrame<'a> {
+    pub(super) drawable: &'a Drawable,
+    pub(super) opaque: (&'a [usize], usize),
+    pub(super) blended: (&'a [usize], usize),
 }
 
 impl TrackCaustic {
@@ -74,18 +84,19 @@ impl TrackCaustic {
             drawable,
             sources: pass.sources,
             per_frame: pass.per_frame,
+            blended_from: pass.blended_from,
         }))
     }
 
-    /// The pass's drawable, and the circuit draws the frame at `seconds` redraws, with the index
-    /// of the first of its draws: what recording reads.
-    pub(super) fn frame_draws(&self, seconds: f32) -> (&Drawable, &[usize], usize) {
+    /// The redraws of the frame at `seconds`.
+    pub(super) fn frame_draws(&self, seconds: f32) -> CausticFrame<'_> {
         let first = oag_mesh::mesh::caustic_pass::frame(seconds) * self.per_frame;
-        (
-            &self.drawable,
-            &self.sources[first..first + self.per_frame],
-            first,
-        )
+        let split = first + self.blended_from;
+        CausticFrame {
+            drawable: &self.drawable,
+            opaque: (&self.sources[first..split], first),
+            blended: (&self.sources[split..first + self.per_frame], split),
+        }
     }
 
     /// Moves the pass's matrices onto the shared buffer.
@@ -110,7 +121,7 @@ impl Scene {
     }
 
     /// What the recording draws of the pass this frame.
-    pub(super) fn caustic_frame(&self) -> Option<(&Drawable, &[usize], usize)> {
+    pub(super) fn caustic_frame(&self) -> Option<CausticFrame<'_>> {
         self.track_caustic
             .as_ref()
             .map(|c| c.frame_draws(self.anim_clock.get()))

@@ -75,8 +75,11 @@ pub(super) fn attach(
     }
     let line = match caustic_pass::build(&loaded.track_model) {
         Some(pass) => format!(
-            "caustic pass: {} batches drawn over {FRAMES} frames, {} left undrawn (animated nodes)",
-            pass.per_frame, pass.skipped
+            "caustic pass: {} batches drawn over {FRAMES} frames ({} of them blended), {} left \
+             undrawn (animated nodes)",
+            pass.per_frame,
+            pass.per_frame - pass.blended_from,
+            pass.skipped
         ),
         None if enabled => format!(
             "caustic pass: none drawn of {} flagged batches",

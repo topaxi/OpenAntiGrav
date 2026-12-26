@@ -50,8 +50,11 @@ fn a_tile_is_seventy_one_and_a_bit_units_and_height_moves_nothing() {
 #[test]
 fn the_pass_is_the_tint_times_the_vertex_colour() {
     let dim = [25.0 / 255.0, 32.0 / 255.0, 91.0 / 255.0, 0.5];
-    let pass = build(&flagged_triangle([dim, [1.0; 4], [0.75, 0.78, 0.82, 1.0]], [0.0, 0.0, 1.0]))
-        .expect("a drawable pass");
+    let pass = build(&flagged_triangle(
+        [dim, [1.0; 4], [0.75, 0.78, 0.82, 1.0]],
+        [0.0, 0.0, 1.0],
+    ))
+    .expect("a drawable pass");
     let tint = colour(51);
     let expected = |own: [f32; 4]| std::array::from_fn::<f32, 4, _>(|i| own[i] * tint[i]);
     assert_eq!(pass.model.vertices[0].colour, expected(dim));
@@ -107,4 +110,26 @@ fn flagged_triangle(colours: [[f32; 4]; 3], lit: [f32; 3]) -> Model {
         .map(|_| Arc::new(ModelTexture::rgba8("f".into(), 1, 1, vec![255; 4], None)))
         .collect();
     model
+}
+
+/// The original redraws a flagged glass batch too, after the glass: the pass carries it after
+/// every opaque redraw, naming its place in the blended list.
+#[test]
+fn a_flagged_blended_batch_is_redrawn_after_the_opaque_ones() {
+    let mut model = flagged_triangle([[1.0; 4]; 3], [0.0; 3]);
+    let mut glass = model.draws[0].clone();
+    glass.range = 3..6;
+    model.indices.extend([0, 1, 2]);
+    model.transparent_draws = vec![glass.clone()];
+    model.caustic.draws.insert(
+        0,
+        CausticDraw {
+            draw: glass,
+            origin: [0.0; 3],
+            scale: 255,
+        },
+    );
+    let pass = build(&model).expect("a drawable pass");
+    assert_eq!((pass.per_frame, pass.blended_from, pass.skipped), (2, 1, 0));
+    assert_eq!(&pass.sources[..2], &[0, 0]);
 }

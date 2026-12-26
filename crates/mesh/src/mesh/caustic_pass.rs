@@ -95,20 +95,25 @@ pub struct Pass {
     /// picture's alpha times the vertex alpha.
     pub model: Model,
     /// For each of `model.draws`, the circuit draw it redraws (the key its section mask and
-    /// frustum bound are looked up by).
+    /// frustum bound are looked up by): an index into `draws`, or into `transparent_draws`
+    /// for the draws from [`Self::blended_from`] on of each frame.
     pub sources: Vec<usize>,
     /// Draws of one frame, so frame `f` is `f * per_frame..(f + 1) * per_frame`.
     pub per_frame: usize,
-    /// Flagged batches left undrawn: under an animated node, or outside the opaque list.
+    /// Where each frame's redraws of blended batches start; before it, of opaque ones. The
+    /// original draws a glass batch's redraw after the glass it lies on, so these are recorded
+    /// after the circuit's blended list.
+    pub blended_from: usize,
+    /// Flagged batches left undrawn: under an animated node, or in the cutout list.
     pub skipped: usize,
 }
 
 /// The pass of `track` over its loaded frames, `None` when no flagged batch is drawable.
 ///
-/// A batch under an animated node is left out: its vertices are in the anchor's space and the
-/// pass's matrix is the node's own. A batch in the cutout or blended list is left out because
-/// this pass has the opaque list's pipeline only (as `oag_render::shine::build_track`). Both
-/// are counted in [`Pass::skipped`].
+/// Flagged batches of the opaque and of the blended list are redrawn. A batch under an animated
+/// node is left out: its vertices are in the anchor's space and the pass's matrix is the node's
+/// own. A batch in the cutout list is left out (none ships one). Both are counted in
+/// [`Pass::skipped`].
 #[must_use]
 pub fn build(track: &Model) -> Option<Pass> {
     let frames = &track.caustic.frames;
@@ -121,15 +126,24 @@ pub fn build(track: &Model) -> Option<Pass> {
     let mut draws = Vec::new();
     let mut sources = Vec::new();
     let mut skipped = 0;
+    let position = |list: &[DrawCall], wanted: &DrawCall| {
+        list.iter()
+            .position(|d| d.range == wanted.range && d.node == wanted.node)
+    };
+    let mut found = Vec::with_capacity(track.caustic.draws.len());
     for flagged in &track.caustic.draws {
-        let source = track
-            .draws
-            .iter()
-            .position(|d| d.range == flagged.draw.range && d.node == flagged.draw.node);
-        let Some(source) = source.filter(|_| !flagged.draw.moving) else {
-            skipped += 1;
-            continue;
-        };
+        let source = position(&track.draws, &flagged.draw)
+            .map(|at| (false, at))
+            .or_else(|| position(&track.transparent_draws, &flagged.draw).map(|at| (true, at)));
+        match source.filter(|_| !flagged.draw.moving) {
+            Some(source) => found.push((source, flagged)),
+            None => skipped += 1,
+        }
+    }
+    // Stable: within each list the circuit's order stands.
+    found.sort_by_key(|((blended, _), _)| *blended);
+    let blended_from = found.iter().filter(|((blended, _), _)| !blended).count();
+    for ((_, source), flagged) in found {
         let first = indices.len() as u32;
         let tint = colour(flagged.scale);
         for &index in
@@ -192,6 +206,7 @@ pub fn build(track: &Model) -> Option<Pass> {
         model,
         sources,
         per_frame,
+        blended_from,
         skipped,
     })
 }
