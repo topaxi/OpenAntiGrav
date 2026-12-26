@@ -143,3 +143,107 @@ single_race = 5000
 
 [lifetime.songs]
 ";
+
+/// The desktop's finish site: the stage's observation's medal and rung, then the shared
+/// writes. A port calls [`SimRace::file_record`]. One finished race stores the same file
+/// from both, and the file is pinned here.
+#[test]
+fn the_desktop_and_a_port_store_the_same_file_for_one_finished_race() {
+    let grid = grid();
+    let cell = &grid.cells[0];
+    let title = "pulse";
+    let race = won(5_000);
+    let key = || Key::new("pulse", Some("t.vex"), "single_race", "venom");
+
+    let mut desktop = Store::default();
+    let mut counted = Counted::default();
+    let observed = race.core.observation();
+    let medal = cell_tier(
+        &race.core,
+        cell,
+        Difficulty::Medium,
+        &Facts {
+            counting: PULSE,
+            mod_targets: false,
+            finished: observed.finished,
+            best_lap_ticks: Some(1_500),
+            tournament_rank: None,
+        },
+    )
+    .map(oag_records::to_records_medal);
+    file_run(
+        &mut desktop,
+        key(),
+        Observation {
+            campaign_medal: medal,
+            campaign_difficulty: Some(oag_records::Difficulty::Medium),
+            ..observed
+        },
+        &mut counted,
+        Some(Row {
+            title,
+            cell: &cell.name,
+        }),
+    );
+
+    let mut port = Store::default();
+    let mut counted = Counted::default();
+    race.core.file_record(
+        &mut port,
+        key(),
+        &mut counted,
+        Some(&CellRun {
+            cell,
+            difficulty: Difficulty::Medium,
+            title,
+            counting: PULSE,
+        }),
+    );
+
+    assert_eq!(desktop.to_text().unwrap(), port.to_text().unwrap());
+    let row = port.campaign_medal(title, &cell.name).expect("a cell row");
+    assert_eq!(row.best_medal, Some(Medal::Gold));
+    assert_eq!(row.best_difficulty, Some(oag_records::Difficulty::Medium));
+}
+
+/// A port keeps a row only where the desktop would: the rung picks the targets, and a wreck
+/// out of the race or a Free Play event leaves none.
+#[test]
+fn a_port_keeps_a_row_only_where_the_desktop_would() {
+    let grid = grid();
+    let cell = &grid.cells[0];
+    let file = |race: &crate::Race, difficulty, cell: &race_campaign::Cell| {
+        let mut store = Store::default();
+        race.core.file_record(
+            &mut store,
+            Key::new("pulse", Some("t.vex"), "single_race", "venom"),
+            &mut Counted::default(),
+            Some(&CellRun {
+                cell,
+                difficulty,
+                title: "pulse",
+                counting: PULSE,
+            }),
+        );
+        store
+            .campaign_medal("pulse", &cell.name)
+            .map(|row| row.best_medal)
+    };
+    assert_eq!(
+        file(&won(5_000), Difficulty::Easy, cell),
+        Some(Some(Medal::Bronze))
+    );
+    let mut wreck = won(5_000);
+    wreck.core.sim.world.ships[0].standing.finish_tick = None;
+    wreck.core.sim.world.ships[0].physics.craft_state = oag_physics::CraftState::Destroyed;
+    assert_eq!(file(&wreck, Difficulty::Medium, cell), None);
+    let free = race_campaign::Cell {
+        name: oag_tables::pure_campaign::free_play_event(
+            "09_Track",
+            oag_tables::pure_ai_stats::PureClass::ALL[0],
+        )
+        .name,
+        ..cell.clone()
+    };
+    assert_eq!(file(&won(5_000), Difficulty::Medium, &free), None);
+}
