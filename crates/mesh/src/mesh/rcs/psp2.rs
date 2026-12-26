@@ -828,11 +828,11 @@ fn build_scanned(
             && !vertex_sign
             && lit > 0.5
             && twin_here.is_none()
-            && !hull_factor
+            && !(ps4 && hull_factor)
             && !nova_colours.is_empty()
             && submesh.lightmap_texcoords.is_empty()
-            && snow.role(submesh.material) == 0
-            && tarmac.of(submesh.material).is_none();
+            && (!ps4 || snow.role(submesh.material) == 0)
+            && (!ps4 || tarmac.of(submesh.material).is_none());
         if nova_vertex {
             lighting.ambient = false;
         }
