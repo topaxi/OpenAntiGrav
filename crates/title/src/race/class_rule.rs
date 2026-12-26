@@ -14,6 +14,9 @@ pub struct ClassRule {
     pub modes: &'static [&'static str],
     /// The text widget Track Select shows on a refused circuit, by its authored name.
     pub hint: &'static str,
+    /// The string id of the reason under the RACE page's TRACK row, on a title whose circuit is
+    /// picked there. Empty where Track Select says it.
+    pub row_reason: &'static str,
 }
 
 /// The rule of `rules` that keeps a `mode` race in `class` off `circuit`, its environment folder or

@@ -38,7 +38,8 @@ refuses a room that asks for it. `--track` on the command line races it: that is
 - **2048 (Vita): checked, no such rule found (confidence 70).** v1.04 (`/2048/eboot-vita-2048-eu-v104.elf`, static, 2026-12-26) holds neither `SolHint` nor `FE_TRACK_HINT_1`.
   Its three `sol` strings are entries of tables that pair a circuit's name with its picture (`0x81428d0c`, read once, at `0x81060c9c`, beside every other circuit's) or its number
   (`0x814b11d0`, `0x814ddf90`); none is compared alone. A compare by circuit number was not looked for. The original has no race box
-  ([2048-campaign.md](../../../formats/2048-campaign.md)): an event names its circuit, class and craft, so there is no free pick to refuse. Ours keeps every circuit open there.
+  ([2048-campaign.md](../../../formats/2048-campaign.md)): an event names its circuit, class and craft, so there is no free pick to refuse. **Ours has a race box for 2048 and takes Omega's rule there** (chosen, 2026-12-26, for
+  the reason below): Sol runs in PHANTOM, in the same modes; the TRACK row says so and START does nothing (`oag_2048::race::CLASS_RULES`). The campaign's events are untouched.
 
 ## Why Sol (a guess, not read)
 

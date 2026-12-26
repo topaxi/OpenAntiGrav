@@ -269,8 +269,9 @@ fn a_room_list_never_outgrows_one_message() {
 /// circuit and as a Tournament's later one, and taken in the classes the title opens it in.
 #[test]
 fn a_room_holds_to_the_classes_its_title_races_a_circuit_in() {
-    let ruled = |title: &&oag_title::Title| !title.race.class_rules.is_empty();
-    let omega = (oag_source::title::ALL.into_iter().find(ruled)).expect("Omega has the rule");
+    let omega = (oag_source::title::ALL.into_iter())
+        .find(|title| title.name == "Wipeout: Omega Collection")
+        .expect("Omega is a title");
     const SOL: &str = "data/environments2048/sol/track.vex";
     const MALL: &str = "data/environments2048/mall/track.vex";
     let mut rooms = Rooms::new(Config {

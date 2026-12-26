@@ -126,7 +126,7 @@ impl Session {
         }
         // Decoded once at boot and language-independent, so it rides across.
         shell.menu_sfx = self.shell.as_ref().and_then(|old| old.menu_sfx.clone());
-        let mode = self.race_mode();
+        let tracks = self.track_choices(&shell);
         let reopened = if rebuilt_tree {
             self.reopened_menu(&shell)
         } else {
@@ -139,11 +139,6 @@ impl Session {
                 model.settle();
                 stage.menu = model;
             }
-            let tracks: Vec<menu::Choice> = shell
-                .tracks_for(mode)
-                .iter()
-                .map(|(track, name)| menu::Choice::labelled(&track.id, name))
-                .collect();
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
             stage.menu.supply(menu::ValueSource::Teams, &shell.teams);
             stage

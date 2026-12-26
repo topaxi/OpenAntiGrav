@@ -945,6 +945,14 @@ impl Menu {
         refs
     }
 
+    /// Whether the first choice row editing `setting` stands on an option that cannot be used.
+    #[must_use]
+    pub fn is_unusable(&self, setting: &str) -> bool {
+        (self.definition.pages.iter().flat_map(|page| &page.entries))
+            .find(|entry| entry.setting() == Some(setting))
+            .is_some_and(|entry| entry.unavailable().is_some())
+    }
+
     /// The value the first choice row editing `setting` is on, or `None` when no such row
     /// exists or its list is empty.
     #[must_use]

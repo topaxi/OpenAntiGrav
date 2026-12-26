@@ -295,6 +295,7 @@ pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassR
         "tournament",
     ],
     hint: "SolHint",
+    row_reason: "",
 }];
 
 /// The 2048-era circuits (`Data\Environments2048\`) are raced under 2048's rules: its HUD set,

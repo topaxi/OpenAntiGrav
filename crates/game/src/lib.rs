@@ -120,6 +120,7 @@ pub mod texture_cache;
 pub mod texture_pack;
 pub mod title_lists;
 pub mod track_panel;
+pub mod track_rows;
 pub mod unlock;
 mod unlock_movie;
 pub mod water_setting;

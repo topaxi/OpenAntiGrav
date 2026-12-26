@@ -148,16 +148,11 @@ fn track_choices(
     tracks: &[oag_raceplay::catalogue::Track],
     names: &oag_ui::language::CircuitNames,
     strings: &oag_ui::language::StringTable,
+    (title, raced): (&oag_title::Title, crate::unlock::Raced<'_>),
 ) -> Vec<oag_ui::menu::Choice> {
-    tracks
-        .iter()
-        .map(|track| {
-            oag_ui::menu::Choice::labelled(
-                &track.id,
-                oag_raceplay::catalogue::label(track, names, strings, tracks),
-            )
-        })
-        .collect()
+    let label = |track| oag_raceplay::catalogue::label(track, names, strings, tracks);
+    let named = tracks.iter().map(|track| (track, label(track)));
+    crate::track_rows::choices(title, named, raced, strings)
 }
 
 /// The page a still's marquee reads once the renderer's faces are up.
@@ -345,7 +340,9 @@ pub(super) fn menu_page(
         .filter(|track| crate::title_lists::offers_circuit(title, mode, track))
         .cloned()
         .collect();
-    let track_choices = track_choices(&offered, circuit_names, strings);
+    let class = &settings.race.class;
+    let raced = crate::unlock::Raced { mode, class };
+    let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
     race_sources::supply(
         &mut model,
         title,
