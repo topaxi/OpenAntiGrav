@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 
 use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
+use oag_records::Store;
 use oag_records::copies::{self, Card, Slot};
 
 /// One two-copy file of the port's folder on the card.
@@ -116,6 +117,14 @@ impl Keeper {
         )
     }
 
+    /// The records as they stand, for the menu; none in a test build.
+    pub fn store(&self) -> Store {
+        self.records
+            .as_ref()
+            .map(|records| records.store().clone())
+            .unwrap_or_default()
+    }
+
     /// Gives the race's HUD the player's best to chase.
     pub fn chase(&self, field: &mut Field) {
         if let Some(records) = &self.records {
@@ -126,7 +135,11 @@ impl Keeper {
     /// Files the race, once, and writes the card off this thread. The lines of the write
     /// before this one.
     pub fn file(&mut self, field: &mut Field) -> Vec<String> {
-        let Some(text) = self.records.as_mut().and_then(|records| records.file(field)) else {
+        let Some(text) = self
+            .records
+            .as_mut()
+            .and_then(|records| records.file(field))
+        else {
             return Vec::new();
         };
         let lines = self.settle();

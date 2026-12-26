@@ -23,6 +23,7 @@ fn the_3ds_shows_these_rows() {
         [
             "main: RACEBOX",
             "main: OPTIONS",
+            "main: RECORDS",
             "main: EXTRAS",
             "race: MODE",
             "race: SPEED CLASS",
@@ -41,6 +42,9 @@ fn the_3ds_shows_these_rows() {
             "options: PLAYER TAG",
             "options: LANGUAGE",
             "options: BACK",
+            "records: MODE",
+            "records: TRACK",
+            "records: BACK",
             "extras: LICENCES",
             "extras: BACK",
             "graphics: CAMERA VIEW",

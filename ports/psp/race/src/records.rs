@@ -11,11 +11,12 @@ use std::vec::Vec;
 
 use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
+use oag_records::Store;
 use oag_records::copies::{self, Card, Slot};
 use psp::sys::{self, IoOpenFlags, SceUid, ThreadAttributes};
 
-use crate::report::{self, Report};
 use crate::power;
+use crate::report::{self, Report};
 
 /// What the firmware answers for a file that is not there.
 const NOT_FOUND: u32 = 0x8001_0002;
@@ -157,6 +158,16 @@ impl Job {
     }
 }
 
+/// What the card holds, for the menu, with the lines to log.
+#[inline(never)]
+pub fn stored(report: &mut Report) -> Store {
+    let (keeper, lines) = Keeper::open();
+    for line in lines {
+        report.say(line);
+    }
+    keeper.records.store().clone()
+}
+
 /// One race's records, from its load to its end.
 pub struct Keeper {
     records: Records,
@@ -223,7 +234,10 @@ impl Keeper {
                 folder,
                 name: RECORDS,
             }),
-            None => (Records::default(), vec!["no records: no folder".to_string()]),
+            None => (
+                Records::default(),
+                vec!["no records: no folder".to_string()],
+            ),
         };
         (
             Self {
@@ -239,7 +253,10 @@ impl Keeper {
     /// Files the race, once, and writes the card off this thread.
     fn file(&mut self, report: &mut Report, field: &mut Field) {
         let (text, name) = if core::mem::take(&mut self.save_test) {
-            (Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)), SAVE_TEST)
+            (
+                Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)),
+                SAVE_TEST,
+            )
         } else {
             (self.records.file(field), RECORDS)
         };

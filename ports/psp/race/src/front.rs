@@ -14,6 +14,7 @@ use crate::settings::Settings;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::menu::choice;
+use n3ds_drive::menu::records_table;
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
@@ -23,6 +24,7 @@ use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
+use oag_records::Store;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
@@ -98,6 +100,8 @@ pub struct Front {
     settings: Settings,
     /// Why the last race did not start, drawn over the page.
     note: Option<String>,
+    /// What the records file holds, for the RECORDS page.
+    records: Store,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
@@ -218,11 +222,17 @@ impl Front {
             pick,
             settings,
             note: None,
+            records: Store::default(),
             legend,
             naming,
             start_held: false,
             screen: Screen::default(),
         })
+    }
+
+    /// What the records file holds now.
+    pub fn set_records(&mut self, records: Store) {
+        self.records = records;
     }
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
@@ -354,6 +364,7 @@ impl Front {
                 next.menu.restore_trail(&trail);
                 next.unwritten = core::mem::take(&mut self.unwritten);
                 next.naming = core::mem::take(&mut self.naming);
+                next.records = core::mem::take(&mut self.records);
                 *self = next;
             }
             Err(error) => {
@@ -438,6 +449,14 @@ impl Front {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
+        let records = records_table(
+            &self.menu,
+            self.offer.title(),
+            &self.records,
+            &self.strings,
+            &self.offer.circuits,
+        );
+        self.menu.set_lines_below(records.len());
         let mut list = shell::list(
             &mut self.menu,
             &self.skin,
@@ -459,6 +478,12 @@ impl Front {
                 text: note.clone(),
             });
         }
+        list.extend(oag_ui_screens::records::lines(
+            &self.menu,
+            &self.skin,
+            self.frame.ink,
+            &records,
+        ));
         list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
     }

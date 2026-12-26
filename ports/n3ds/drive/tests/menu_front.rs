@@ -56,7 +56,8 @@ fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS, EXTRAS; EXTRAS holds LICENCES alone.
+    // RACEBOX, OPTIONS, RECORDS, EXTRAS; EXTRAS holds LICENCES alone.
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
@@ -210,4 +211,30 @@ fn the_player_name_row_opens_the_prompt_instead_of_starting_a_race() {
     press(&mut front, Button::Start);
     let player = front.take_player().expect("the name changed");
     assert_eq!(player.name, "a");
+}
+
+/// A time the file holds, on the class of the circuit the RECORDS page is on.
+#[test]
+fn the_records_page_lists_the_time_the_file_holds() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let (store, _) = oag_records::parse(
+        "[[records]]\ntitle = \"wipeout pulse\"\ntrack = 'data\\environments\\16_track\\track.vex'\n\
+         mode = \"single_race\"\nclass = \"venom\"\nbest_total_ticks = 6042\n",
+    )
+    .expect("parses");
+    let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
+        .expect("the menu")
+        .with_records(store);
+    assert_eq!(front.record_rows(), [], "not on the RECORDS page");
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "records");
+    let rows = front.record_rows();
+    let (_, venom) = rows
+        .iter()
+        .find(|(class, _)| class == "VENOM")
+        .expect("Pulse's ladder has Venom");
+    assert_eq!(*venom, "1.40.70");
+    assert!(rows.iter().any(|(_, time)| time == "-"), "{rows:?}");
 }

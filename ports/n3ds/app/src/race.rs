@@ -862,6 +862,7 @@ fn front(
     disc: Option<&Shell>,
     options: &Options,
     (player, ask): (&Player, bool),
+    keeper: &records::Keeper,
 ) -> Result<Front, String> {
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
@@ -870,6 +871,7 @@ fn front(
             front
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
+                .with_records(keeper.store())
                 .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
         });
     }
@@ -884,6 +886,7 @@ fn front(
     .map(|front| {
         front
             .with_options(options.clone())
+            .with_records(keeper.store())
             .with_naming(Naming::new(player.clone(), None), ask)
     })
 }
@@ -1082,7 +1085,7 @@ fn run(
     } else {
         // Asked only of someone at the console: never of a run a marker file drives.
         let ask = !testing && !autopilot && mix.is_none() && !compare;
-        Some(front(&offer, &session, disc.as_ref(), &options, (&player, ask))?)
+        Some(front(&offer, &session, disc.as_ref(), &options, (&player, ask), &keeper)?)
     };
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -1329,7 +1332,7 @@ fn run(
                 link.line(line);
             }
             pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
-            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options, (&player, false))?;
+            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options, (&player, false), &keeper)?;
             shown_menu.menu_mut().restore_trail(&trail);
             menu = Some(shown_menu);
             (last, owed) = (now(), 0.0);
@@ -1347,7 +1350,7 @@ fn run(
             }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session, disc.as_ref(), &options, (&player, false))?);
+            menu = Some(front(&offer, &session, disc.as_ref(), &options, (&player, false), &keeper)?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();

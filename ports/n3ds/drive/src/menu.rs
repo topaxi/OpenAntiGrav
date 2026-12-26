@@ -16,10 +16,12 @@ use oag_ui::menu::{
     Action, Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource, draw_list,
 };
 
+use oag_records::Store;
 use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::player::Player;
 use oag_ui_screens::player::entry::Field;
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::records;
 
 use crate::field::Choice;
 use crate::licences;
@@ -122,6 +124,26 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
     }
 }
 
+/// The RECORDS page's rows under `menu`'s own, as the desktop lists them; empty on any other
+/// page.
+#[must_use]
+pub fn records_table(
+    menu: &Menu,
+    title: &'static oag_title::Title,
+    store: &Store,
+    strings: &StringTable,
+    circuits: &Circuits,
+) -> Vec<(String, String)> {
+    records::records_table(menu, title, store, strings, |mode, id| {
+        circuits
+            .of(mode)
+            .iter()
+            .find(|circuit| circuit.id == id)
+            .map(|circuit| circuit.entry.clone())
+    })
+    .unwrap_or_default()
+}
+
 /// What names a race's speed plans ([`crate::plans::parts`]).
 #[must_use]
 pub fn plans_parts(pick: &Pick) -> [&str; 5] {
@@ -153,6 +175,8 @@ pub struct Front {
     title: &'static oag_title::Title,
     circuits: Circuits,
     naming: Naming,
+    /// What the records file holds, for the RECORDS page.
+    records: Store,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
 }
@@ -196,6 +220,7 @@ impl Front {
             title: offer.title(),
             circuits: offer.circuits.clone(),
             naming: Naming::default(),
+            records: Store::default(),
             strings: strings.clone(),
         })
     }
@@ -225,6 +250,36 @@ impl Front {
         self.naming = naming;
         self.naming.ask(self.title, &self.strings, interactive);
         self
+    }
+
+    /// The menu with what the records file holds.
+    #[must_use]
+    pub fn with_records(mut self, records: Store) -> Self {
+        self.records = records;
+        self
+    }
+
+    /// The same, for a menu that outlives a race.
+    pub fn set_records(&mut self, records: Store) {
+        self.records = records;
+    }
+
+    /// [`records_table`] of this menu. Asked before the page is laid out, which it makes room
+    /// in.
+    pub fn record_rows(&mut self) -> Vec<(String, String)> {
+        let rows = self.table();
+        self.menu.set_lines_below(rows.len());
+        rows
+    }
+
+    fn table(&self) -> Vec<(String, String)> {
+        records_table(
+            &self.menu,
+            self.title,
+            &self.records,
+            &self.strings,
+            &self.circuits,
+        )
     }
 
     /// The name and tag prompts' state, for the host's presses and its next menu.
@@ -346,6 +401,7 @@ impl Front {
                 *color = [1.0, 1.0, 1.0, color[3]];
             }
         }
+        rows.extend(records::lines(&self.menu, &self.skin, None, &self.table()));
         rows.extend(self.naming.draw(&self.skin));
         Overlay { rows, large }
     }

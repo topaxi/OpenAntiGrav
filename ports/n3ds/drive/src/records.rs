@@ -79,6 +79,12 @@ impl Records {
         }
     }
 
+    /// The records as they stand, for the RECORDS page.
+    #[must_use]
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
     /// Gives `field`'s HUD the player's own best to chase, as the desktop does at a load.
     pub fn chase(&self, field: &mut Field) {
         let row = self.store.get(&field.filing.key);

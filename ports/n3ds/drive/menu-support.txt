@@ -12,6 +12,7 @@ serves page:graphics
 serves page:licences
 serves page:options
 serves page:race
+serves page:records
 serves setting:ai.difficulty
 serves setting:ai.driver
 serves setting:audio.master_volume
@@ -60,7 +61,6 @@ lacks page:mods no mods are loaded
 lacks page:multiplayer no network and no split screen
 lacks page:music no music is played
 lacks page:pilots no pilot editor
-lacks page:records no RECORDS page yet
 lacks page:replays no replays are recorded
 lacks page:touch_controls no on-screen pads on the touch screen
 lacks setting:ai.prototypes the console races without prototypes
