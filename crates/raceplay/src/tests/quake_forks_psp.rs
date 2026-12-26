@@ -118,6 +118,16 @@ fn over(race: &Race, path: u16, distance: f32) -> Vec3 {
 /// for the wave's life. Returns each craft's highest lift.
 fn quake_from(race: &mut Race, at: [Vec3; 4], tangent: Vec3) -> [f32; 4] {
     let mut peak = [0.0f32; 4];
+    for_each_tick(race, at, tangent, |race| {
+        for (peak, ship) in peak.iter_mut().zip(&race.core.sim.world.ships) {
+            *peak = peak.max(ship.quake_lift);
+        }
+    });
+    peak
+}
+
+/// The same race, `seen` after every tick the wave is in flight.
+fn for_each_tick(race: &mut Race, at: [Vec3; 4], tangent: Vec3, mut seen: impl FnMut(&Race)) {
     for tick in 0..322 {
         for (ship, position) in race.core.sim.world.ships.iter_mut().zip(at) {
             ship.physics.body.position = position;
@@ -130,11 +140,10 @@ fn quake_from(race: &mut Race, at: [Vec3; 4], tangent: Vec3) -> [f32; 4] {
             assert!(race.core.sim.launch_quake(0), "the Quake did not launch");
         }
         race.tick(&PlayerInputs::default());
-        for (peak, ship) in peak.iter_mut().zip(&race.core.sim.world.ships) {
-            *peak = peak.max(ship.quake_lift);
+        if race.core.sim.world.quake.is_some() {
+            seen(race);
         }
     }
-    peak
 }
 
 fn tangent_at(race: &Race, path: u16, distance: f32) -> Vec3 {
@@ -228,6 +237,68 @@ fn every_pulse_fork_splits_the_wave_and_joins_it_again() {
             return;
         };
         assert!(race.core.sim.quake_forks(), "{id}: no fork");
-        super::quake_forks::splits_and_joins(&race, id);
+        for backward in [false, true] {
+            super::quake_forks::splits_and_joins(&race, id, backward);
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn both_of_pures_forks_split_the_wave_and_join_it_again() {
+    let Some(race) = start("pure-psp-usa.chd", "Sinucit") else {
+        return;
+    };
+    assert!(race.core.sim.quake_forks(), "no fork");
+    for backward in [false, true] {
+        super::quake_forks::splits_and_joins(&race, "Sinucit", backward);
+    }
+}
+
+/// Past the fork each route has its own fire and emitter, and the road's ripple, which is drawn
+/// along the course, leaves the route beside a single front alone.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn a_split_pulse_wave_is_drawn_and_heard_on_both_routes() {
+    let fork = &PULSE_05;
+    let Some(mut race) = start("pulse-psp-usa.chd", fork.track) else {
+        return;
+    };
+    let count = race.core.sim.spline.control_count(fork.before);
+    let firer = Vec3::from_array(point(&race, fork.before, count - 30).lifted_pos()) + Vec3::Y;
+    let tangent = Vec3::from_array(point(&race, fork.before, count - 30).tangent);
+    let mut twice = false;
+    for_each_tick(&mut race, [firer; 4], tangent, |race| {
+        let barred = race
+            .view
+            .ripple_wave(&race.core)
+            .and_then(|wave| wave.barred);
+        assert_eq!(
+            barred, None,
+            "a wave fired before the fork leaves no route out"
+        );
+        if let [Some(one), Some(other)] = race.quake_points()
+            && one.distance(other) > 40.0
+        {
+            assert_eq!(race.core.quake_heard_from(), race.quake_points());
+            twice = true;
+        }
+    });
+    assert!(twice, "the fronts were never drawn apart");
+
+    for (route, beside) in [(fork.one, fork.other), (fork.other, fork.one)] {
+        let Some(mut race) = start("pulse-psp-usa.chd", fork.track) else {
+            return;
+        };
+        let firer = over(&race, route, 300.0);
+        let tangent = tangent_at(&race, route, 300.0);
+        let mut ticks = 0;
+        for_each_tick(&mut race, [firer; 4], tangent, |race| {
+            ticks += 1;
+            if ticks < 30 {
+                let wave = race.view.ripple_wave(&race.core).expect("a wave");
+                assert_eq!(wave.barred, Some(beside), "fired on route {route}");
+            }
+        });
     }
 }

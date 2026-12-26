@@ -122,7 +122,8 @@ The wave has **up to two fronts**: a count (`0x81948cb4`), and per front a path
 **Omega v1.07: ported** (`0x01393850` launches, `0x01765480` walks: same two slots, same split on
 front 0 only and same join on front 1; `0x013b1f30` finds the sibling, `< 900.0`). Confidence 85.
 Pulse and Pure run a different law, span records with forward neighbours
-([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md)).
+([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md)); ours walks them on the
+same two fronts ("Forks: what this project walks").
 
 Ours: `Wave::fronts` (`oag_weapons::projectile::quake::fronts`) carries the two cursors on a
 circuit whose graph forks; a circuit with one ring keeps the single course-progress wave. The
