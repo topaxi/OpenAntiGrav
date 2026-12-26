@@ -113,6 +113,41 @@ Ours: `oag_race::wrong_way::Warning`, one per slot, advanced by the race's own t
 port raises `Cue::WrongWay` too) and never `World` state or hashed; the HUD widget and the rumble
 follow the same warning. Only a drawn tick moves it, as before: a replayed tick does not.
 
+## A held pose
+
+A posed capture (`--pose-hold`) runs the clock with its craft free and puts the pose back only
+on the frame it writes. A craft at rest slides and turns under the clock, in the original as in
+ours ([grid state](../physics/grid-state.md)), so over a tour's thousands of ticks it ends up
+facing back, the warning comes up for that craft, and the frame showed WRONG WAY on a pose that
+faces along its road. Five tour pictures did (2026-12-26):
+
+| Picture | dot on the pose | dot when the clock ran out | Ticks |
+| --- | ---: | ---: | ---: |
+| HD Metropia, 67 % | 0.997 | -0.56 | 5729 |
+| HD Modesto Heights, 81 % | -0.3998 | -0.74 | 1584 |
+| HD Talon's Junction Reverse, 67 % | 0.998 | -0.41 | 6622 |
+| Pulse PS2 Platinum Rush White, 17 % | 1.000 | -0.42 | 2048 |
+
+The fifth, Pulse PS2 Tech de Ra Black at 17 %, turned up in a render of all 733 tour places
+before and after the fix: those five pictures lost the text, the other 728 are the same pixels,
+and all 733 end on the same state hash. The tracked place was right on the four in the table
+(the tracked sample is the nearest sample on every sampled tick), so this was not the road
+lookup. The held frame now rebuilds the player's
+warning as if the craft had stood on the pose since the start
+(`Race::rest_wrong_way_on_pose`): a turned pose still shows it, after the delay and the dark
+half blink (`crates/game/tests/pose_hold_ground_truth.rs`).
+
+Modesto's pose faces across the road, 113.6 degrees off, 0.0002 inside the threshold. The
+original's one frame shows no text there; HD's own raw threshold is not resolved (above) and a
+single frame can fall in the dark half of a blink.
+
+**A player does not reach this.** Run on HD (2026-12-26): twelve reversed circuits left 600
+ticks on the grid, a craft moved half a lap ahead, and one dropped off the track and put back
+never lit the warning facing the road's way; a warning already up went off within 0.7 s of the
+put-back. A photo mode rewind replays 60 drawn ticks up to the tick it shows, longer than the
+delay, so the warning follows the rewound craft (checked at five ticks of one recording). A
+target inside the first half second of the race has fewer ticks than the delay behind it.
+
 ## Not ported
 
 **Zone hurts a craft that stays turned.** `PlayerStatus_Update` counts the raw flag in Zone and
