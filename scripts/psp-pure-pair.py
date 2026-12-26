@@ -62,10 +62,10 @@ BODY_VELOCITY = 0x180
 SERIAL = "UCUS98612_2.00"
 #: Close chase eye: 3.0 up, 11.25 back at the 0.75 craft scale, 11.643 from the body (camera.md, read live).
 CLOSE_DISTANCE = 11.643
-#: A held craft's place: how far across the surface it may stand from it at the grab, and the speed it may carry (what
-#: one update of gravity gives a craft with no ground under it; `psp-pulse-pair.py` allows the same).
+#: A held craft's place: how far across the surface it may stand from it at the grab, and the speed it may carry (a
+#: craft the hover holds reads under 0.5; one with no ground under it reads 3, one update of gravity).
 PLACE_TOLERANCE = 2.0
-REST_SPEED = 6.0
+REST_SPEED = 1.0
 #: Updates the craft is held on each `--via` hop.
 VIA_TICKS = 6
 #: Craft updates SELECT is held, and then run before the view is read again.
