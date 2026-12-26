@@ -429,6 +429,36 @@ the release's id, so a release installs over it and keeps its data; the new nigh
 builds the same APK under another application id (its own, empty, files directory), named
 `OAG-test-<version>-android-arm64.apk` and labelled "OAG test".
 
+## Playing a game where it is
+
+A game file or a folder of games can be used without copying it into the app's
+own folder, so the device holds it once. Only the Java and native code below is
+written; none of it has run on a phone yet.
+
+- **A file.** After picking a `.iso`, `.chd`, `.vpk`, `.vpk.zip` or `.pkg`, the
+  question offers USE WITHOUT COPYING beside copy, also when there is no room to
+  copy. A `.zip` may be DLC or a mod and is only copied.
+- **A folder.** ADD GAMES FOLDER (`ACTION_OPEN_DOCUMENT_TREE`) keeps a
+  read-only grant on the folder. Its files are read each start, so new ones
+  appear; nothing is written there. Files that are no game known here are left
+  out without a word, sub-folders are not searched.
+- **Keeping.** `takePersistableUriPermission` and one line per game or folder in
+  the app's preferences (`OagActivity`, `sharedGames`).
+- **Reading.** `openFileDescriptor`, checked seekable with `Os.lseek`, detached
+  and read at offsets by any number of readers. Each game is registered with
+  `oag_disc::mount` under `/oag-mounted/doc/` and opens its file on its first
+  read, so a large folder holds no descriptors.
+- **A gone file** (moved, deleted, grant revoked) is listed as a row that says
+  so and offers REMOVE FROM LIST. A game remembered as the last one played is
+  forgotten when it is gone.
+- **Doubles.** A game the player also has as a file of the app's own is listed
+  once, the own file.
+- **The system's limits.** Android refuses a folder grant on the root of a
+  storage volume, the Download folder itself and `Android/data` and
+  `Android/obb`; a sub-folder of Download can be picked.
+- **Not shared:** DLC, mods, skins and unpacked game folders, which are read
+  with directory listings and `File::open` rather than through the registry.
+
 ## Photos and replays
 
 A phone offers photo mode and records replays: both write into the app's files directory,
