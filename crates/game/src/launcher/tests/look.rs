@@ -643,3 +643,20 @@ fn a_long_file_name_is_cut_in_the_title_and_told_in_full_below() {
     assert_eq!(short.add_title(), "notes.txt");
     assert!(!said(&short).contains("notes.txt"), "{}", said(&short));
 }
+
+#[test]
+fn a_gone_games_card_names_its_file_and_not_the_first_word_of_a_refusal() {
+    let launcher = Launcher::new(shared_library())
+        .with_cards(
+            cards::Words::from_table(&StringTable::default()),
+            BTreeMap::new(),
+        )
+        .with_route(true);
+    let view = launcher.route_screen().expect("the route draws").0;
+    let gone = view
+        .cards
+        .iter()
+        .find(|card| card.file_title)
+        .expect("a gone card");
+    assert_eq!(gone.title, "wipeout-pulse");
+}

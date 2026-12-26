@@ -600,7 +600,7 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             }
         }
     } else {
-        let name = if card.selectable {
+        let name = if card.selectable && !card.file_title {
             short(&card.title)
         } else {
             &card.title

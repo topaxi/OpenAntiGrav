@@ -317,6 +317,12 @@ impl Chooser {
     #[must_use]
     pub(super) fn row_title(&self, row: &Candidate) -> String {
         match row.state {
+            // A gone file has no title to read: its name says which it was.
+            State::Refused(Refusal::Gone) => row
+                .name
+                .rsplit_once('.')
+                .map_or(row.name.as_str(), |(stem, _)| stem)
+                .to_string(),
             State::NeedsIndex { .. } => match self.indexing().filter(|u| u.source == row.source) {
                 Some(running) => self
                     .indexes
