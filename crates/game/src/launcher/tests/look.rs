@@ -280,6 +280,16 @@ fn add_screens(table: &StringTable, phone: bool) -> Vec<(&'static str, Launcher)
         ("mod added", ended(done(Kind::Mod, "Neon Trails"))),
         ("skins added", ended(done(Kind::Skins, "12"))),
     ];
+    if phone {
+        screens.push(("files or a folder", picked_add(table)));
+        screens.push(("a gone game", picked_gone(table)));
+        screens.push(("a folder with nothing new", {
+            let mut launcher = Launcher::new(library()).with_strings(table.clone());
+            launcher.set_phone(true);
+            launcher.finish_games_folder(Vec::new());
+            launcher
+        }));
+    }
     if !phone {
         let broken = Launcher::new(vec![refused("x.iso", Refusal::Encrypted)])
             .with_strings(table.clone())
@@ -291,6 +301,52 @@ fn add_screens(table: &StringTable, phone: bool) -> Vec<(&'static str, Launcher)
 
 fn table_says(table: &StringTable, id: &str) -> String {
     table.get(id).unwrap_or(id).to_string()
+}
+
+/// Confirm on a phone's chooser, the cursor on `what` it lands on.
+fn confirm(launcher: &mut Launcher) {
+    let mut input = oag_gameplay::input::Input::new();
+    input.begin_frame(oag_gameplay::input::Button::Cross.bit());
+    launcher.update(&mut input, oag_gameplay::input::Button::Circle);
+}
+
+/// A phone's chooser after ADD: files or a folder.
+fn picked_add(table: &StringTable) -> Launcher {
+    let mut launcher = Launcher::new(library()).with_strings(table.clone());
+    launcher.set_phone(true);
+    assert!(launcher.reach_add_button());
+    confirm(&mut launcher);
+    assert!(!launcher.take_pick_request(), "the choice comes first");
+    launcher
+}
+
+/// The screen of a gone game the player picked.
+fn picked_gone(table: &StringTable) -> Launcher {
+    let mut rows = library();
+    rows.insert(0, gone_row());
+    let mut launcher = Launcher::new(rows).with_strings(table.clone());
+    launcher.set_phone(true);
+    launcher.set_cursor(0);
+    confirm(&mut launcher);
+    launcher.open_gone();
+    launcher
+}
+
+fn gone_row() -> Candidate {
+    Candidate {
+        source: "doc:content://gone".into(),
+        name: "wipeout-pulse.chd".into(),
+        ..refused("x", Refusal::Gone)
+    }
+}
+
+/// The library with one game read where it is, one from the release, and one gone.
+fn shared_library() -> Vec<Candidate> {
+    let mut rows = library();
+    rows[1].source = "/oag-mounted/doc/ab/pulse.chd".into();
+    rows[0].source = "/oag-mounted/release/release/pulse.chd".into();
+    rows.push(gone_row());
+    rows
 }
 
 /// The screens that choose between games, each with its name.
@@ -365,6 +421,15 @@ fn choosers(table: &StringTable) -> Vec<(&'static str, Launcher)> {
         ("the cards, one that will not start", unbootable),
         ("the classic cards", classic(with_broken())),
         ("the classic cards' button", on_button(classic(library()))),
+        (
+            "the cards, one not copied and one gone",
+            route(shared_library()),
+        ),
+        (
+            "the classic cards, one not copied",
+            classic(shared_library()),
+        ),
+        ("the list, one not copied", list(shared_library())),
     ]
 }
 
@@ -584,4 +649,21 @@ fn a_long_file_name_is_cut_in_the_title_and_told_in_full_below() {
     let short = screen("refused");
     assert_eq!(short.add_title(), "notes.txt");
     assert!(!said(&short).contains("notes.txt"), "{}", said(&short));
+}
+
+#[test]
+fn a_gone_games_card_names_its_file_and_not_the_first_word_of_a_refusal() {
+    let launcher = Launcher::new(shared_library())
+        .with_cards(
+            cards::Words::from_table(&StringTable::default()),
+            BTreeMap::new(),
+        )
+        .with_route(true);
+    let view = launcher.route_screen().expect("the route draws").0;
+    let gone = view
+        .cards
+        .iter()
+        .find(|card| card.file_title)
+        .expect("a gone card");
+    assert_eq!(gone.title, "wipeout-pulse");
 }

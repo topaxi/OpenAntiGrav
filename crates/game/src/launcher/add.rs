@@ -21,8 +21,12 @@ use oag_hud::sprite::Sheet;
 use oag_ui_screens::shell::launcher::ROW;
 use oag_ui_screens::shell::launcher::page::{self, LEFT, TITLE_LETTERS};
 
+/// Between a button and the note under it.
+const NOTE_GAP: f32 = 4.0;
+
 mod packs;
 pub(crate) mod recognise;
+mod shared;
 mod skin;
 mod team;
 mod update;
@@ -390,6 +394,9 @@ enum Action {
     Ok,
     Confirm,
     Play,
+    InPlace,
+    GamesFolder,
+    Forget,
     /// The team, or the game, at this place in the list.
     Pick(usize),
 }
@@ -405,6 +412,9 @@ impl Action {
             Self::Cancel => "OAG_ADD_BUTTON_CANCEL",
             Self::Ok | Self::Confirm => "OAG_ADD_BUTTON_OK",
             Self::Play => "OAG_ADD_BUTTON_OK",
+            Self::InPlace => "OAG_ADD_BUTTON_IN_PLACE",
+            Self::GamesFolder => "OAG_ADD_BUTTON_GAMES_FOLDER",
+            Self::Forget => "OAG_SHARED_REMOVE",
             // Its words are a team's or a game's name.
             Self::Pick(_) => "",
         }
@@ -417,6 +427,10 @@ enum Step {
     Idle,
     /// The system's file window is open.
     Picking,
+    /// Which to add: files, or a folder of games.
+    Choose,
+    /// A gone game's row was picked.
+    Gone { key: String },
     /// A worker is judging the files.
     Checking,
     /// Waiting for the player's choice.
@@ -490,6 +504,13 @@ pub(super) struct Add {
     no_drop: bool,
     /// The files being added are picked documents: they cannot be moved, only copied.
     documents: bool,
+    /// This device can read a game where it is, and a folder of games.
+    shared: bool,
+    /// Every picked document is one that can be read where it is.
+    in_place: bool,
+    want_in_place: Option<Vec<PathBuf>>,
+    want_games_folder: bool,
+    want_forget: Option<String>,
 }
 
 impl Add {
@@ -511,6 +532,11 @@ impl Add {
             phone: false,
             no_drop: false,
             documents: false,
+            shared: oag_mobile::documents::available(),
+            in_place: false,
+            want_in_place: None,
+            want_games_folder: false,
+            want_forget: None,
         }
     }
 
@@ -601,6 +627,8 @@ impl Launcher {
         self.add_screen().then_some(match self.add.step {
             Step::Idle => "launcher-add",
             Step::Picking => "launcher-add-picking",
+            Step::Choose => "launcher-add-choose",
+            Step::Gone { .. } => "launcher-add-gone",
             Step::Checking => "launcher-add-checking",
             Step::Ask { .. } => "launcher-add-ask",
             Step::Working { .. } => "launcher-add-working",
@@ -666,7 +694,13 @@ impl Launcher {
 
     /// Whether the player pressed ADD A GAME: the stage opens the system's file window.
     pub fn take_pick_request(&mut self) -> bool {
-        let wanted = std::mem::take(&mut self.add.want_pick) | self.take_add_press();
+        let pressed = self.take_add_press();
+        if pressed && self.offers_games_folder() {
+            self.add.focus = 0;
+            self.add.step = Step::Choose;
+            return false;
+        }
+        let wanted = std::mem::take(&mut self.add.want_pick) | pressed;
         if wanted {
             self.add.step = Step::Picking;
             self.add.note = None;
@@ -677,6 +711,7 @@ impl Launcher {
     /// The window closed: with files, they are checked as a drop is; with none, back where it was.
     pub fn set_picked(&mut self, files: Vec<PathBuf>) {
         self.add.documents = false;
+        self.add.in_place = false;
         self.set_chosen(files);
     }
 
@@ -684,6 +719,11 @@ impl Launcher {
     /// copied as any file, but never moved (there is no file to rename or remove).
     pub fn set_picked_documents(&mut self, files: Vec<PathBuf>) {
         self.add.documents = !files.is_empty();
+        self.add.in_place = self.add.documents
+            && files.iter().all(|f| {
+                f.file_name()
+                    .is_some_and(|n| shared::in_place_name(&n.to_string_lossy()))
+            });
         self.set_chosen(files);
     }
 
@@ -788,11 +828,12 @@ impl Launcher {
                     notes,
                     teams,
                 };
-                // COPY is the safe first choice; CANCEL when a copy does not fit.
+                // COPY is the safe first choice; when a copy does not fit, using
+                // the file in place, else CANCEL.
                 let buttons = self.ask_buttons();
-                self.add.focus = buttons
+                self.add.focus = [Action::Copy, Action::InPlace]
                     .iter()
-                    .position(|a| *a == Action::Copy)
+                    .find_map(|wanted| buttons.iter().position(|a| a == wanted))
                     .unwrap_or(buttons.len() - 1);
             }
         }
@@ -895,7 +936,7 @@ impl Launcher {
                 *cancelled = true;
                 true
             }
-            Step::Ask { .. } => {
+            Step::Ask { .. } | Step::Choose | Step::Gone { .. } => {
                 self.add.step = Step::Idle;
                 true
             }
@@ -1030,6 +1071,9 @@ impl Launcher {
             return Vec::new();
         };
         let mut out = Vec::new();
+        if self.add.shared && self.add.in_place {
+            out.push(Action::InPlace);
+        }
         if !self.add.documents && plan.fits(Mode::Move) {
             out.push(Action::Move);
         }
@@ -1043,7 +1087,9 @@ impl Launcher {
     fn actions(&self) -> Vec<Action> {
         match &self.add.step {
             Step::Idle if self.add.first && !self.has_selectable() => {
-                if self.add.phone {
+                if self.add.phone && self.offers_games_folder() {
+                    vec![Action::Add, Action::GamesFolder]
+                } else if self.add.phone {
                     vec![Action::Add]
                 } else {
                     vec![Action::Add, Action::Folder, Action::Quit]
@@ -1051,6 +1097,8 @@ impl Launcher {
             }
             Step::Idle | Step::Picking | Step::Checking => Vec::new(),
             Step::Ask { .. } => self.ask_buttons(),
+            Step::Choose => vec![Action::Add, Action::GamesFolder, Action::Cancel],
+            Step::Gone { .. } => vec![Action::Forget, Action::Cancel],
             Step::Working { .. } => vec![Action::Cancel],
             Step::Confirm { .. } => vec![Action::Confirm, Action::Cancel],
             Step::Team(questions) => questions.actions(),
@@ -1075,9 +1123,14 @@ impl Launcher {
         [PHONE_SCALE, 1.25].into_iter().find(fits).unwrap_or(1.0)
     }
 
-    /// The note under MOVE, broken to this screen's width.
-    fn move_note(&self, scale: f32) -> Vec<String> {
-        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), page::columns(scale))
+    /// The note under `action`'s button, broken to this screen's width.
+    fn note_under(&self, action: Action, scale: f32) -> Vec<String> {
+        let id = match action {
+            Action::Move => "OAG_ADD_MOVE_NOTE",
+            Action::InPlace => "OAG_ADD_IN_PLACE_NOTE",
+            _ => return Vec::new(),
+        };
+        super::package::wrap_at(&self.words().say(id), page::columns(scale))
     }
 
     /// Where the buttons are, one under another below the text.
@@ -1092,27 +1145,20 @@ impl Launcher {
         {
             return team::grid(self.actions(), top, s);
         }
+        // A note pushes what follows it down.
+        let mut notes = 0.0;
         self.actions()
             .into_iter()
             .enumerate()
             .map(|(i, action)| {
                 let label = self.button_label(action);
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
-                // The note under MOVE pushes what follows it down.
-                let note = if i > 0 && self.actions()[0] == Action::Move {
-                    ROW * s * self.move_note(s).len() as f32
-                } else {
-                    0.0
-                };
-                (
-                    action,
-                    [
-                        LEFT,
-                        top + i as f32 * (HEIGHT + 4.0) * s + note,
-                        width,
-                        HEIGHT * s,
-                    ],
-                )
+                let y = top + i as f32 * (HEIGHT + 4.0) * s + notes;
+                let lines = self.note_under(action, s).len();
+                if lines > 0 {
+                    notes += (NOTE_GAP + ROW * lines as f32) * s;
+                }
+                (action, [LEFT, y, width, HEIGHT * s])
             })
             .collect()
     }
@@ -1154,6 +1200,15 @@ impl Launcher {
                 (say("OAG_ADD_HEADING"), lines, wrong)
             }
             Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new(), 0),
+            Step::Choose => (say("OAG_ADD_BUTTON_ADD"), Vec::new(), 0),
+            Step::Gone { key } => {
+                let name = self
+                    .rows()
+                    .iter()
+                    .find(|row| row.source == *key)
+                    .map_or_else(String::new, |row| row.name.clone());
+                (name, vec![say("OAG_SHARED_GONE")], 0)
+            }
             Step::Ask {
                 game, plan, notes, ..
             } => {
@@ -1171,7 +1226,8 @@ impl Launcher {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }
                 let wrong = lines.len();
-                if !plan.fits(Mode::Copy) {
+                // Using it in place needs no room, so there is nothing to free.
+                if !plan.fits(Mode::Copy) && !(self.add.shared && self.add.in_place) {
                     lines.push(String::new());
                     lines.push(say(if plan.fits(Mode::Move) {
                         "OAG_ADD_NO_ROOM"
@@ -1282,11 +1338,9 @@ impl Launcher {
             } else {
                 page.button(rect, s, &label, focused);
             }
-            if action == Action::Move {
-                for (row, line) in self.move_note(s).iter().enumerate() {
-                    let y = rect[1] + HEIGHT * s + 3.0 + ROW * s * row as f32;
-                    page.text([LEFT, y], s, theme.quiet_text, line);
-                }
+            for (row, line) in self.note_under(action, s).iter().enumerate() {
+                let y = rect[1] + (HEIGHT + NOTE_GAP + ROW * row as f32) * s;
+                page.text([LEFT, y], s, theme.quiet_text, line);
             }
         }
         page.finish()
@@ -1303,6 +1357,9 @@ impl Launcher {
     }
 
     fn press(&mut self, action: Action) -> Option<String> {
+        if self.press_shared(action) {
+            return None;
+        }
         match action {
             Action::Add => self.add.want_pick = true,
             Action::Folder => self.add.want_folder = true,
@@ -1333,6 +1390,7 @@ impl Launcher {
                     self.add.answer = Some(true);
                 }
             }
+            Action::InPlace | Action::GamesFolder | Action::Forget => {}
             Action::Play => {
                 if let Step::Report { play, .. } = std::mem::replace(&mut self.add.step, Step::Idle)
                 {
@@ -1347,6 +1405,7 @@ impl Launcher {
     #[cfg(test)]
     pub(crate) fn set_phone(&mut self, phone: bool) {
         self.add.phone = phone;
+        self.add.shared = phone;
     }
 
     #[cfg(test)]

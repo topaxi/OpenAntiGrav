@@ -517,6 +517,14 @@ OAG_LAUNCHER_QUIT = { text = "ESC BEENDEN", human = false }
 OAG_ADD_HEADING = { text = "NOCH KEIN SPIEL", human = false }
 OAG_ADD_INTRO = { text = "Füge deine eigene Kopie eines Wipeout-Spiels hinzu, um es zu spielen.", human = false }
 OAG_ADD_BUTTON_ADD = { text = "SPIEL, DLC ODER MOD HINZUFÜGEN", human = false }
+OAG_ADD_BUTTON_IN_PLACE = { text = "OHNE KOPIE NUTZEN", human = false }
+OAG_ADD_IN_PLACE_NOTE = { text = "Die Datei bleibt, wo sie ist. Lass sie dort.", human = false }
+OAG_ADD_BUTTON_GAMES_FOLDER = { text = "SPIELEORDNER HINZUFÜGEN", human = false }
+OAG_CARD_NOT_COPIED = { text = "NICHT KOPIERT", human = false }
+OAG_CARD_FROM_RELEASE = { text = "VOM RELEASE", human = false }
+OAG_SHARED_NO_NEW = { text = "KEINE NEUEN SPIELE IN DIESEM ORDNER GEFUNDEN.", human = false }
+OAG_SHARED_GONE = { text = "Datei nicht gefunden. Füge sie erneut hinzu.", human = false }
+OAG_SHARED_REMOVE = { text = "AUS DER LISTE ENTFERNEN", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "SPIELEORDNER ÖFFNEN", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast. DLC: .zip. Mods: .zip oder .oagmod. Skins: .png oder .zip.", human = false }
