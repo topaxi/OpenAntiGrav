@@ -155,7 +155,12 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
         assert_eq!(mono, chooser.draw(&sheet), "{look:?}");
         assert!(!layers.is_empty(), "{look:?}");
         for layer in &layers {
-            assert!((layer.depth - depth).abs() < 1e-5, "{look:?} {layer:?}");
+            // The route's line slopes from the focused stop back to the next.
+            let slope = matches!(look, Look::Route) && (layer.depth - depth / 2.0).abs() < 1e-5;
+            assert!(
+                slope || (layer.depth - depth).abs() < 1e-5,
+                "{look:?} {layer:?}"
+            );
         }
         let moved = apart(&mono, &layers, 1.0);
         assert!(moved.iter().any(|&m| m), "{look:?}");
@@ -220,6 +225,54 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
     }
 }
 
+/// Whether `draw` is a level part of the route's line.
+fn purple_bar(draw: &Draw) -> bool {
+    matches!(draw, Draw::Fill { rect, color }
+        if rect[3] == 7.0 && color[1] < 0.2 && color[2] > 0.7)
+}
+
+/// The line has a piece at half depth to each neighbour of the focused stop, and it stays one line
+/// in either eye: a piece begins before the last one ends.
+#[test]
+fn the_route_line_follows_its_stops() {
+    for (count, presses) in [(2, 0), (5, 0), (5, 1), (5, 2)] {
+        let (mut chooser, sheet) = chooser_of(Look::Route, count);
+        for _ in 0..presses {
+            ticks(&mut chooser, Some(Button::Right), 40);
+        }
+        let focus = chooser.focused_card();
+        let (mono, layers) = chooser.draw_layered(&sheet);
+        let sloping = layers
+            .iter()
+            .filter(|layer| (layer.depth - CARD / 2.0).abs() < 1e-5)
+            .count();
+        let neighbours = usize::from(focus > 0) + usize::from(focus + 1 < count);
+        assert_eq!(sloping, neighbours, "{count} at {focus}");
+        for left in [true, false] {
+            let mut eye = mono.clone();
+            shift(&mut eye, &layers, 1.0, 480.0, left);
+            let bars: Vec<(f32, f32)> = mono
+                .iter()
+                .zip(&eye)
+                .filter(|(draw, _)| purple_bar(draw))
+                .map(|(_, eye)| span(eye))
+                .collect();
+            assert!(bars.len() > count, "{bars:?}");
+            // A step's sprite fills what is missing between two bars of one piece, at most 12
+            // units and its rounding.
+            for pair in bars.windows(2) {
+                assert!(pair[1].0 - pair[0].1 < 12.5, "{count} at {focus}: {bars:?}");
+            }
+            assert!(
+                bars[0].0 <= 0.0 && bars[bars.len() - 1].1 >= 480.0,
+                "{bars:?}"
+            );
+            let joints = bars.windows(2).filter(|pair| pair[1].0 < pair[0].1).count();
+            assert_eq!(joints, count, "{count} at {focus}: {bars:?}");
+        }
+    }
+}
+
 #[test]
 fn a_picked_picture_loses_its_depth_as_it_fills_the_screen() {
     let (mut chooser, sheet) = chooser(Look::Route);
@@ -249,6 +302,11 @@ fn span(draw: &Draw) -> (f32, f32) {
         | Draw::Sprite { rect, .. }
         | Draw::GradientFill { rect, .. }
         | Draw::GradientSprite { rect, .. } => (rect[0], rect[0] + rect[2]),
+        // Its box at any angle.
+        Draw::RotatedSprite { rect, .. } => {
+            let (middle, reach) = (rect[0] + rect[2] / 2.0, rect[2].hypot(rect[3]) / 2.0);
+            (middle - reach, middle + reach)
+        }
         Draw::Text { x, .. } => (*x, *x),
         Draw::Triangles(triangles) => triangles
             .iter()

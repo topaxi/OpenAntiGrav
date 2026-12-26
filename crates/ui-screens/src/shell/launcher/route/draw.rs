@@ -474,26 +474,36 @@ fn poster(
 /// The line under the stops, its stations, and the signal on its way to the focus.
 fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &mut Vec<Layer>) {
     let level = |i: usize| levels.ground - outline(i).foot * levels.step + TRACK / 2.0;
-    let [left, _, wide, _] = view.visible();
-    let mut points = vec![[
-        left - TRACK,
-        stops.first().map_or(levels.ground, |_| level(0)),
-    ]];
-    for (i, pair) in stops.windows(2).enumerate() {
-        let (a, b) = (level(i), level(i + 1));
-        if (a - b).abs() > 0.5 {
-            // 45 degrees, across the gap between the two.
-            let run = (a - b).abs();
-            let from = pair[1][0] - GAP / 2.0 - run / 2.0;
-            points.push([from, a]);
-            points.push([from + run, b]);
-        }
-    }
-    let last = stops.len().checked_sub(1).map_or(levels.ground, level);
-    points.push([left + wide + TRACK, last]);
-    ink.line(&points, TRACK, LINE);
-
     let centre = |i: usize| stops[i][0] + stops[i][2] / 2.0;
+    let [left, _, wide, _] = view.visible();
+    // From stop to stop, each piece half way between the depths of its two ends. The pieces
+    // overlap under the stops by more than they part.
+    let count = stops.len();
+    let mut points: Vec<[f32; 2]> = Vec::new();
+    for piece in 0..=count {
+        let (before, after) = (piece.checked_sub(1), (piece < count).then_some(piece));
+        let from = before.map_or(left - TRACK, centre);
+        let to = after.map_or(left + wide + TRACK, centre);
+        let a = before.or(after).map_or(levels.ground, level);
+        let b = after.or(before).map_or(levels.ground, level);
+        let mut line = vec![[from - TRACK / 2.0, a]];
+        let mut share = 0.0;
+        if let (Some(before), Some(after)) = (before, after) {
+            share = f32::midpoint(lift(view, before), lift(view, after));
+            let run = (a - b).abs();
+            if run > 0.5 {
+                // 45 degrees, across the gap between the two.
+                let from = stops[after][0] - GAP / 2.0 - run / 2.0;
+                line.extend([[from, a], [from + run, b]]);
+            }
+        }
+        line.push([to + TRACK / 2.0, b]);
+        let start = ink.out.len();
+        ink.line(&line, TRACK, LINE);
+        depth::push(layers, start..ink.out.len(), share);
+        points.extend(line);
+    }
+
     for (i, card) in view.cards.iter().enumerate() {
         let at = [centre(i), level(i)];
         if card.selectable {
