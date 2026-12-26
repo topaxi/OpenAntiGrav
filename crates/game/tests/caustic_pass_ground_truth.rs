@@ -226,6 +226,29 @@ fn check_tunnel_fog(disc: (&Path, &str), scratch: &Path) {
     );
 }
 
+/// The glass overhead carries its own redraw of the caustics (a mean green of 139 against 127
+/// without it), sampled at the register's level bias (a mean step of 2.0 between neighbouring
+/// pixels against 4.0 with none). Both bounds are chosen between the two measurements.
+fn check_glass_caustics(original: &[u8]) {
+    let green = mean_green(original, [0, 0, 480, 100]);
+    assert!(green > 133.0, "the glass is redrawn with caustics: {green}");
+    let step = mean_green_step(original, [0, 0, 120, 120]);
+    assert!(step < 3.0, "the frames take the level bias: {step}");
+}
+
+/// The mean difference in green between horizontal neighbours of `(x, y, width, height)`.
+fn mean_green_step(png: &[u8], [x, y, width, height]: [u32; 4]) -> f32 {
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot decodes");
+    let green = |column: u32, row: u32| image.rgba[((row * image.width + column) * 4 + 1) as usize];
+    let mut sum = 0u64;
+    for row in y..y + height {
+        for column in x..x + width - 1 {
+            sum += u64::from(green(column, row).abs_diff(green(column + 1, row)));
+        }
+    }
+    sum as f32 / ((width - 1) * height) as f32
+}
+
 /// Seen from below, `enhanced` is brighter in the window and darker outside it than the
 /// original's sheet: the sky mirror and glint of its law from above would be brighter in both.
 fn check_underside(disc: (&Path, &str), scratch: &Path) {
@@ -233,6 +256,7 @@ fn check_underside(disc: (&Path, &str), scratch: &Path) {
     pose.push("--no-hud");
     let original = capture_with(disc, scratch, VINETA, &pose, ("original", "1.01"));
     let enhanced = capture_with(disc, scratch, VINETA, &pose, ("enhanced", "1.01"));
+    check_glass_caustics(&original);
     let window = [0, 0, 480, 80];
     let outside = [0, 192, 480, 80];
     let (a, b) = (mean_green(&original, window), mean_green(&enhanced, window));
