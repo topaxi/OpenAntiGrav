@@ -321,6 +321,20 @@ fn the_detonator_hull_handling_and_object_entries_resolve() {
     }
 }
 
+/// Omega's copy authors the same 15 Eliminator clocks 2048's does.
+fn check_time_limits(doc: &oag_tables::mjolnir::Document) {
+    let mut limits: Vec<u32> = oag_tables::mjolnir::campaign::events(doc)
+        .iter()
+        .filter_map(|event| oag_2048::campaign::race_terms(doc, event)?.time_limit)
+        .collect();
+    limits.sort_unstable();
+    let expected: Vec<u32> = [(120, 3), (150, 1), (180, 10), (300, 1)]
+        .iter()
+        .flat_map(|&(seconds, count)| std::iter::repeat_n(seconds, count))
+        .collect();
+    assert_eq!(limits, expected);
+}
+
 /// Omega carries 2048's `SP.xml` weapon sets, and its `EliminatorWeapons` is `0x7A7`, HD's
 /// Eliminator mask, whose roster this title takes
 /// (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
@@ -333,6 +347,7 @@ fn the_eliminator_weapon_set_is_hds_eliminator_mask() {
         .read_name(oag_2048::campaign::SP_XML)
         .expect("read SP.xml");
     let doc = oag_tables::mjolnir::parse(&String::from_utf8(bytes).expect("UTF-8"));
+    check_time_limits(&doc);
     let sets = oag_tables::mjolnir::campaign::weapon_sets(&doc);
     assert_eq!(sets.len(), 20);
     let eliminator = sets

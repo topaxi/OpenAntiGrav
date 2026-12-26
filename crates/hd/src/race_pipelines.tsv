@@ -1,0 +1,1320 @@
+# The render pipelines this title's races ask for. Written by scripts/record-race-pipelines.py; do not edit.
+# state: what the pipeline is created from but for its overrides, as TOML.
+# A pipeline: the circuits (bit n: the nth of them), its state and its overrides (the nth of each, from 0).
+circuits	*craft	01_vineta_k	01_vineta_k#detonator	01_vineta_k#zone	01_vineta_k#zone_battle	02_track	02_track#detonator	02_track#zone	02_track#zone_battle	03_track	03_track#detonator	03_track#zone	03_track#zone_battle	04_chenghou_project	04_chenghou_project#detonator	04_chenghou_project#zone	04_chenghou_project#zone_battle	05_ubermall	05_ubermall#detonator	05_ubermall#zone	05_ubermall#zone_battle	10_sebenco_climb	10_sebenco_climb#detonator	10_sebenco_climb#zone	10_sebenco_climb#zone_battle	12_sol_2	12_sol_2#detonator	12_sol_2#zone	12_sol_2#zone_battle	15_anulpha_pass	15_anulpha_pass#detonator	15_anulpha_pass#zone	15_anulpha_pass#zone_battle	amphiseum	amphiseum#detonator	amphiseum#zone	amphiseum#zone_battle	modesto_heights	modesto_heights#detonator	modesto_heights#zone	modesto_heights#zone_battle	talons_junction	talons_junction#detonator	talons_junction#zone	talons_junction#zone_battle	tech_de_ra	tech_de_ra#detonator	tech_de_ra#zone	tech_de_ra#zone_battle	zone_1#zone	zone_2#zone	zone_3#zone	zone_4#zone
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_alpha_test_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "src-alpha", operation = "add", srcFactor = "src" }, color = { dstFactor = "src-alpha", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "src", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "src", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], encoded = true, fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], encoded = true, fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], encoded = true, fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+override	absorb_shading=1
+override	alpha_test_ref=0.5
+override	colour_is_light=1
+override	emissive_rows=0
+override	emissive_rows=1
+override	encoded_out=1
+override	flame_alpha_scale=2
+override	flame_colour_scale=1
+override	flame_facing=0
+override	flame_rim_min=0.44999998807907104
+override	flame_rim_power=10
+override	flame_rim_scale=0.30000001192092896
+override	flame_shading=1
+override	flame_speed=2
+override	glow_program=1
+override	glow_stamp=1
+override	light_rig=0
+override	linear_out=1
+override	lit_by_rig=1
+override	material_lod_bias=-1.5
+override	nova_prelit=0
+override	nova_vertices=0
+override	packed_out=1
+override	program_codes=1
+override	program_codes=131139
+override	program_codes=135171
+override	program_codes=2147483719
+override	program_codes=2147487745
+override	program_codes=2147618819
+override	program_codes=2147622915
+override	program_codes=2147627137
+override	program_codes=4163
+override	program_codes=4171
+override	program_codes=4177
+override	program_codes_hi=0
+override	program_codes_hi=128
+override	program_codes_hi=131217
+override	program_codes_hi=144
+override	program_codes_hi=16
+override	program_codes_hi=21
+override	program_codes_hi=269484048
+override	program_codes_hi=4718611
+override	program_codes_hi=65537
+override	program_codes_hi=788561
+override	programs_present=0
+override	rate_codes=17
+override	rate_codes=513
+override	rate_codes=515
+override	rate_codes=529
+override	rate_codes=531
+override	receives_shadow=1
+override	receives_shadow=2
+override	rig_specular=0
+override	second_read=0
+override	shield_lit=1
+override	shield_shading=1
+override	simplified_lighting=1
+override	slots_present=2147483864
+override	slots_present=2147483865
+override	slots_present=2147483901
+override	slots_present=2147484376
+override	slots_present=2147484377
+override	slots_present=2147484408
+override	slots_present=2147484409
+override	slots_present=2147484413
+override	slots_present=4278190296
+override	slots_present=4278190552
+override	slots_present=4278190556
+override	slots_present=4278190557
+override	slots_present=4278190589
+override	slots_present=4278207196
+override	slots_present=4278207225
+override	slots_present=4278207228
+override	slots_present=4278207481
+override	slots_present=4278321368
+override	slots_present=4278338553
+override	slots_present=4278338557
+override	slots_present=4279256061
+override	slots_present=4282401789
+override	slots_present=4286597117
+override	slots_present=4286727165
+override	slots_present=4286728189
+override	slots_present=4287252477
+override	slots_present=4287514621
+override	slots_present=4294967295
+override	tangents_present=0
+override	weapon_glow_rows=0
+override	zone_race=0
+override	zone_stage_light=1
+3dddddddddddc	18	17 5 57 21 85 3 44 86 20
+3dddddddddddc	20	17 5 2 50 57 21 85 3 44 86 20
+3dddddddddddc	20	17 5 2 50 84 21 85 4 44 86 20
+3dddddddddddc	21	17 5 2 50 57 21 85 3 44 86 20
+3dddddddddddc	21	17 5 2 50 84 21 85 4 44 86 20
+3dddddddddddc	26	17 5 2 50 84 21 85 4 44 86 20
+3dddddddddddc	28	17 5 57 21 85 3 44 86 20
+3dddddddddddc	30	17 5 2 50 55 65 21 85 4 86 20
+3dddddddddddc	30	17 5 2 50 57 21 85 3 44 86 20
+3dddddddddddc	30	17 5 2 50 84 21 85 4 44 86 20
+3dddddddddddc	32	17 5 2 50 57 21 85 3 44 86 20
+3dddddddddddc	32	17 5 2 50 84 21 85 4 44 86 20
+3dddddddddddc	35	22 2 57 21 85 3 44 86 20
+3dddddddddddc	36	22 2 57 21 85 3 44 86 20
+3dddddddddddc	37	22 2 57 21 85 3 44 86 20
+3dddddddddddc	39	17 5 2 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20
+3dddddddddddc	44	17 5 2 15 14 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20
+3dddddddddddc	44	17 5 2 15 14 50 55 65 21 85 4 86 20
+3dddddddddddc	44	17 5 2 15 14 50 57 21 85 3 44 86 20
+3dddddddddddc	44	17 5 2 15 14 50 84 21 85 4 44 86 20
+3dddddddddddc	46	17 5 15 14 57 21 85 3 44 86 20
+3dddddddddddc	48	17 5 2 15 14 50 57 21 85 3 44 86 20
+3dddddddddddc	52	22 2 15 14 57 21 85 3 44 86 20
+3999999999998	20	17 5 2 50 19 57 21 85 3 44 86 20
+3999999999998	21	17 5 2 50 19 84 21 85 4 44 86 20
+3999999999998	30	17 5 2 50 19 57 21 85 3 44 86 20
+3999999999998	32	17 5 2 50 19 84 21 85 4 44 86 20
+3999999999998	39	17 5 2 0 57 21 85 3 44 86 20
+3999999999998	44	17 5 2 15 14 0 57 21 85 3 44 86 20
+3999999999998	44	17 5 2 15 14 50 19 57 21 85 3 44 86 20
+3999999999998	44	17 5 2 15 14 50 19 84 21 85 4 44 86 20
+3999999999998	48	17 5 2 15 14 50 19 84 21 85 4 44 86 20
+199999998	20	17 5 2 50 71 21 85 4 86 20
+199999998	30	17 5 2 50 71 21 85 4 86 20
+199999998	44	17 5 2 15 14 50 71 21 85 4 86 20
+1c0001ddc1c	19	17 5 57 21 85 3 44 86 20
+1c0001ddc1c	29	17 5 57 21 85 3 44 86 20
+1c0001ddc1c	47	17 5 15 14 57 21 85 3 44 86 20
+222222222223	7	17 5 2 50 19 65 21 4 44 86 20 87 18
+2888888888888	7	17 5 2 50 19 74 21 4 44 86 20 87 18
+222222222223	7	17 5 2 50 57 21 85 3 44 86 20 87
+222222222223	7	17 5 2 50 65 21 85 4 44 86 20 87
+1111111111111	20	17 5 2 50 19 57 21 3 44 86 20 87 18
+222222222223	20	17 5 2 50 19 65 21 4 44 86 20 87 18
+2888888888888	20	17 5 2 50 19 74 21 4 44 86 20 87 18
+222222222223	20	17 5 2 50 65 21 85 4 44 86 20 87
+1111111111111	23	17 5 2 50 19 57 21 3 44 86 20 87 18
+222222222223	23	17 5 2 50 19 65 21 4 44 86 20 87 18
+1111111111111	30	17 5 2 50 19 57 21 3 44 86 20 87 18
+222222222223	30	17 5 2 50 19 65 21 4 44 86 20 87 18
+2888888888888	30	17 5 2 50 19 74 21 4 44 86 20 87 18
+222222222223	30	17 5 2 50 65 21 85 4 44 86 20 87
+2888888888888	34	17 5 2 50 19 74 21 4 44 86 20 87 18
+2888888888888	38	17 5 2 50 55 67 21 85 4 44 86 20
+1111111111111	40	17 5 2 15 14 50 19 57 21 3 44 86 20 87 18
+222222222223	40	17 5 2 15 14 50 19 65 21 4 44 86 20 87 18
+2888888888888	40	17 5 2 15 14 50 19 74 21 4 44 86 20 87 18
+1111111111111	44	17 5 2 15 14 50 19 57 21 3 44 86 20 87 18
+222222222223	44	17 5 2 15 14 50 19 65 21 4 44 86 20 87 18
+2888888888888	44	17 5 2 15 14 50 19 74 21 4 44 86 20 87 18
+2888888888888	44	17 5 2 15 14 50 55 67 21 85 4 44 86 20
+222222222223	44	17 5 2 15 14 50 65 21 85 4 44 86 20 87
+444444444444	4	17 5 2 1 15 14 50 19 65 21 4 86 20
+444444444444	4	17 5 2 1 15 14 50 65 21 4 86 20
+444444444444	5	17 5 2 1 15 14 50 19 65 21 4 86 20
+444444444444	5	17 5 2 1 15 14 50 65 21 4 86 20
+444444444444	14	17 5 2 50 65 21 4 86 20
+444444444444	14	17 5 2 50 65 21 85 4 86 20
+222222222222	18	17 5 57 21 85 3 44 86 20 87
+222222222222	20	17 5 2 50 19 57 21 85 3 44 86 20 87
+444444444444	20	17 5 2 50 19 65 21 85 4 86 20 87 18
+1111111111110	20	17 5 2 50 57 21 3 44 86 20
+222222222222	20	17 5 2 50 57 21 85 3 44 86 20 87
+1111111111110	20	17 5 2 50 65 21 4 44 86 20
+444444444444	20	17 5 2 50 65 21 4 86 20
+444444444444	20	17 5 2 50 65 21 85 4 86 20
+1111111111110	20	17 5 2 50 66 21 85 4 44 86 20
+222222222222	20	17 5 2 50 71 21 85 4 86 20 87
+222222222222	20	17 5 2 50 84 21 85 4 44 86 20 87
+1111111111110	20	17 5 50 57 21 85 3 44 86 20
+222222222222	20	17 5 50 57 21 85 3 44 86 20 87
+444444444444	21	17 5 2 50 19 65 21 4 86 20
+222222222222	21	17 5 2 50 19 84 21 85 4 44 86 20 87
+222222222222	21	17 5 2 50 57 21 85 3 44 86 20 87
+444444444444	21	17 5 2 50 65 21 4 86 20
+444444444444	21	17 5 2 50 65 21 85 4 86 20
+444444444444	21	17 5 2 50 70 21 85 4 44 86 20
+222222222222	21	17 5 2 50 84 21 85 4 44 86 20 87
+1111111111110	23	17 5 2 50 66 21 85 4 44 86 20
+1111111111110	23	17 5 50 57 21 85 3 44 86 20
+222222222222	23	17 5 50 57 21 85 3 44 86 20 87
+222222222222	26	17 5 2 50 84 21 85 4 44 86 20 87
+222222222222	28	17 5 57 21 85 3 44 86 20 87
+222222222222	30	17 5 2 50 19 57 21 85 3 44 86 20 87
+444444444444	30	17 5 2 50 19 65 21 85 4 86 20 87 18
+222222222222	30	17 5 2 50 55 65 21 85 4 86 20 87
+1111111111110	30	17 5 2 50 57 21 3 44 86 20
+222222222222	30	17 5 2 50 57 21 85 3 44 86 20 87
+1111111111110	30	17 5 2 50 65 21 4 44 86 20
+444444444444	30	17 5 2 50 65 21 4 86 20
+444444444444	30	17 5 2 50 65 21 85 4 86 20
+1111111111110	30	17 5 2 50 66 21 85 4 44 86 20
+222222222222	30	17 5 2 50 71 21 85 4 86 20 87
+222222222222	30	17 5 2 50 84 21 85 4 44 86 20 87
+1111111111110	30	17 5 50 57 21 85 3 44 86 20
+222222222222	30	17 5 50 57 21 85 3 44 86 20 87
+444444444444	32	17 5 2 50 19 65 21 4 86 20
+222222222222	32	17 5 2 50 19 84 21 85 4 44 86 20 87
+222222222222	32	17 5 2 50 57 21 85 3 44 86 20 87
+444444444444	32	17 5 2 50 65 21 4 86 20
+444444444444	32	17 5 2 50 65 21 85 4 86 20
+444444444444	32	17 5 2 50 70 21 85 4 44 86 20
+222222222222	32	17 5 2 50 84 21 85 4 44 86 20 87
+222222222222	35	22 2 57 21 85 3 44 86 20 87
+1111111111110	35	22 2 65 21 85 4 86 20
+222222222222	35	22 2 65 21 85 4 86 20 87
+222222222222	36	22 2 57 21 85 3 44 86 20 87
+1111111111110	36	22 2 65 21 85 4 86 20
+222222222222	36	22 2 65 21 85 4 86 20 87
+222222222222	37	22 2 57 21 85 3 44 86 20 87
+1111111111110	37	22 2 65 21 85 4 86 20
+222222222222	37	22 2 65 21 85 4 86 20 87
+1111111111110	38	17 5 2 50 55 66 21 85 4 44 86 20
+222222222222	39	17 5 2 0 57 21 85 3 44 86 20 87
+222222222222	39	17 5 2 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20 87
+1111111111110	39	17 5 2 55 54 65 21 85 4 86 20
+222222222222	39	17 5 2 55 54 65 21 85 4 86 20 87
+444444444444	40	17 5 2 15 14 50 19 65 21 85 4 86 20 87 18
+222222222222	44	17 5 2 15 14 0 57 21 85 3 44 86 20 87
+222222222222	44	17 5 2 15 14 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20 87
+222222222222	44	17 5 2 15 14 50 19 57 21 85 3 44 86 20 87
+444444444444	44	17 5 2 15 14 50 19 65 21 4 86 20
+444444444444	44	17 5 2 15 14 50 19 65 21 85 4 86 20 87 18
+222222222222	44	17 5 2 15 14 50 19 84 21 85 4 44 86 20 87
+222222222222	44	17 5 2 15 14 50 55 65 21 85 4 86 20 87
+1111111111110	44	17 5 2 15 14 50 55 66 21 85 4 44 86 20
+1111111111110	44	17 5 2 15 14 50 57 21 3 44 86 20
+222222222222	44	17 5 2 15 14 50 57 21 85 3 44 86 20 87
+1111111111110	44	17 5 2 15 14 50 65 21 4 44 86 20
+444444444444	44	17 5 2 15 14 50 65 21 4 86 20
+444444444444	44	17 5 2 15 14 50 65 21 85 4 86 20
+1111111111110	44	17 5 2 15 14 50 66 21 85 4 44 86 20
+444444444444	44	17 5 2 15 14 50 70 21 85 4 44 86 20
+222222222222	44	17 5 2 15 14 50 71 21 85 4 86 20 87
+222222222222	44	17 5 2 15 14 50 84 21 85 4 44 86 20 87
+1111111111110	44	17 5 2 15 14 55 54 65 21 85 4 86 20
+222222222222	44	17 5 2 15 14 55 54 65 21 85 4 86 20 87
+222222222222	46	17 5 15 14 57 21 85 3 44 86 20 87
+444444444444	48	17 5 2 15 14 50 19 65 21 4 86 20
+222222222222	48	17 5 2 15 14 50 19 84 21 85 4 44 86 20 87
+222222222222	48	17 5 2 15 14 50 57 21 85 3 44 86 20 87
+444444444444	48	17 5 2 15 14 50 65 21 4 86 20
+444444444444	48	17 5 2 15 14 50 70 21 85 4 44 86 20
+1111111111110	51	17 5 50 57 21 85 3 44 86 20
+222222222222	51	17 5 50 57 21 85 3 44 86 20 87
+222222222222	52	22 2 15 14 57 21 85 3 44 86 20 87
+1111111111110	52	22 2 15 14 65 21 85 4 86 20
+222222222222	52	22 2 15 14 65 21 85 4 86 20 87
+2000022202	19	17 5 57 21 85 3 44 86 20 87
+2000022202	29	17 5 57 21 85 3 44 86 20 87
+2000022202	47	17 5 15 14 57 21 85 3 44 86 20 87
+1e000000	0	4 23 35
+1e000	0	4 24 37
+1e00	0	4 25 38
+1e	0	4 25 41
+1e00000000000	0	4 26 38
+1e0000000000	0	4 27 40
+1e0000	0	4 28 42
+1e000000000	0	4 29 36
+1e00000000	0	4 30 43
+1e0	0	4 31 38
+1e0000000	0	4 32 39
+1e00000	0	4 33 37
+1e000000000000	0	4 44 23 34
+1e000000	1	4 23 35
+1e000	1	4 24 37
+1e00	1	4 25 38
+1e	1	4 25 41
+1e00000000000	1	4 26 38
+1e0000000000	1	4 27 40
+1e0000	1	4 28 42
+1e000000000	1	4 29 36
+1e00000000	1	4 30 43
+1e0	1	4 31 38
+1e0000000	1	4 32 39
+1e00000	1	4 33 37
+1e000000000000	1	4 44 23 34
+1c000000	2	17 5 2 1 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	2	17 5 2 1 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	2	17 5 2 1 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	2	17 5 2 1 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	2	17 5 2 1 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	2	17 5 2 1 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	2	17 5 2 1 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	2	17 5 2 1 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	2	17 5 2 1 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	2	17 5 2 1 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	2	17 5 2 1 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	2	17 5 2 1 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	2	17 5 2 1 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	2	17 5 2 1 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000	2	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88 1
+1c000	2	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88 1
+1c00	2	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88 1
+1c0000	2	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88 1
+1c	2	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88 1
+1c00000000000	2	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88 1
+1c000000000	2	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88 1
+1c0	2	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88 1
+1c000000000	2	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88 1
+1c00000000	2	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88 1
+1c0000000000	2	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88 1
+1c000000	3	17 5 2 1 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	3	17 5 2 1 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	3	17 5 2 1 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	3	17 5 2 1 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	3	17 5 2 1 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	3	17 5 2 1 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	3	17 5 2 1 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	3	17 5 2 1 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	3	17 5 2 1 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	3	17 5 2 1 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	3	17 5 2 1 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	3	17 5 2 1 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	3	17 5 2 1 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	3	17 5 2 1 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000	3	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88 1
+1c000	3	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88 1
+1c00	3	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88 1
+1c0000	3	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88 1
+1c	3	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88 1
+1c00000000000	3	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88 1
+1c000000000	3	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88 1
+1c0	3	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88 1
+1c000000000	3	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88 1
+1c00000000	3	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88 1
+1c0000000000	3	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88 1
+1c000000	4	17 5 2 1 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	4	17 5 2 1 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	4	17 5 2 1 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	4	17 5 2 1 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	4	17 5 2 1 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	4	17 5 2 1 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	4	17 5 2 1 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	4	17 5 2 1 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	4	17 5 2 1 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	4	17 5 2 1 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	4	17 5 2 1 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	4	17 5 2 1 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	4	17 5 2 1 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	4	17 5 2 1 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000	4	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88 1
+1c000	4	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88 1
+1c00	4	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88 1
+1c0000	4	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88 1
+1c	4	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88 1
+1c00000000000	4	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88 1
+1c000000000	4	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88 1
+1c0	4	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88 1
+1c000000000	4	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88 1
+1c00000000	4	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88 1
+1c0000000000	4	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88 1
+1c000000	5	17 5 2 1 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	5	17 5 2 1 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	5	17 5 2 1 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	5	17 5 2 1 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	5	17 5 2 1 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	5	17 5 2 1 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	5	17 5 2 1 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	5	17 5 2 1 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	5	17 5 2 1 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	5	17 5 2 1 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	5	17 5 2 1 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	5	17 5 2 1 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	5	17 5 2 1 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	5	17 5 2 1 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000	5	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88 1
+1c000	5	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88 1
+1c00	5	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88 1
+1c0000	5	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88 1
+1c	5	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88 1
+1c00000000000	5	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88 1
+1c000000000	5	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88 1
+1c0	5	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88 1
+1c000000000	5	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88 1
+1c00000000	5	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88 1
+1c0000000000	5	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88 1
+1c	6	17 5 2 1 15 14 51 19 66 21 85 4 86 20
+1c	6	17 5 2 1 15 14 51 19 68 21 4 86 20
+1c000000000000	7	17 5 2 50 19 74 21 4 44 86 20 16 52 87
+1c000000	8	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c000	8	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	8	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	8	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c	8	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c0000	8	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c0	8	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c000000	8	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c000000000	8	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c000000000	8	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	8	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	8	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c00	9	17 5 2 51 19 69 21 4 86 20
+1c00	10	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c000	11	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	11	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c	11	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c0000000000	11	17 5 2 51 19 21 86 27 40 49 20 88 61 3 18 53 56
+1c000000000	11	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c0	11	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c00000000000	11	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	11	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c0	11	17 5 2 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	11	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	11	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	11	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c0000000	12	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c000000000	13	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c000000	14	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c0000000	14	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c000000	14	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c0000000	14	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c000000	15	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c000	15	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	15	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	15	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c00000000000	15	17 5 2 51 19 21 86 26 38 49 20 88 60 3 18 53 56
+1c0000000000	15	17 5 2 51 19 21 86 27 40 49 20 88 61 3 18 53 56
+1c0000	15	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c000000000	15	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c00000000	15	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c0	15	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c0000000	15	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c00000	15	17 5 2 51 19 21 86 33 37 48 20 88 59 3 18 56
+1c000000000000	15	17 5 2 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	15	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c000000	16	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c	16	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c000000	16	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c000000000	17	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c00000000	17	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c000000000000	18	17 5 57 21 85 3 44 86 20 16 52
+1c000000000000	20	17 5 2 50 19 57 21 85 3 44 86 20 16 52
+1c000000000000	20	17 5 2 50 19 74 21 4 44 86 20 16 52 87
+1c000000000000	20	17 5 2 50 57 21 85 3 44 86 20 16 52
+1c000000000000	20	17 5 2 50 84 21 85 4 44 86 20 16 52
+1c000000	20	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c000	20	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	20	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	20	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c	20	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c00000000000	20	17 5 2 51 19 21 86 26 38 49 20 88 60 3 18 53 56
+1c0000000000	20	17 5 2 51 19 21 86 27 40 49 20 88 61 3 18 53 56
+1c0000	20	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c000000000	20	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c00000000	20	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c0	20	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c0000000	20	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c00000	20	17 5 2 51 19 21 86 33 37 48 20 88 59 3 18 56
+1c000000000000	20	17 5 2 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	20	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c00	20	17 5 2 51 19 76 21 4 86 25 38 49 20 88
+1c0000	20	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	20	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c	20	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000000000	20	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	20	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c000000000	20	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	20	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c000000000000	21	17 5 2 50 19 84 21 85 4 44 86 20 16 52
+1c000000000000	21	17 5 2 50 57 21 85 3 44 86 20 16 52
+1c000000000000	21	17 5 2 50 84 21 85 4 44 86 20 16 52
+1c000000000000	21	17 5 2 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	21	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c000	21	17 5 2 51 19 73 21 4 86 24 37 48 20 88
+1c000	21	17 5 2 51 19 75 21 4 86 24 37 49 20 88
+1c00	21	17 5 2 51 19 76 21 4 86 25 38 49 20 88
+1c0000	21	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	21	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c	21	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000	21	17 5 2 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	21	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	21	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c0	21	17 5 2 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	21	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	21	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	21	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c0000	22	17 5 2 51 19 58 21 85 3 86 20
+1c	22	17 5 2 51 19 66 21 85 4 86 20
+1c	22	17 5 2 51 19 68 21 4 86 20
+1c00	22	17 5 2 51 19 69 21 4 86 20
+1c00	23	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c000	24	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	24	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	24	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c0000	24	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c0	24	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c0000000	24	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c00000	24	17 5 2 51 19 21 86 33 37 48 20 88 59 3 18 56
+1c000	24	17 5 2 51 19 73 21 4 86 24 37 48 20 88
+1c000	24	17 5 2 51 19 75 21 4 86 24 37 49 20 88
+1c0000	24	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c	24	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000	24	17 5 2 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	24	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	24	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c000000000	24	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	24	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	24	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c0000	25	17 5 2 51 19 58 21 85 3 86 20
+1c	25	17 5 2 51 19 66 21 85 4 86 20
+1c00	25	17 5 2 51 19 69 21 4 86 20
+1c000000000000	26	17 5 2 50 84 21 85 4 44 86 20 16 52
+1c000000	26	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c000	26	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	26	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	26	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c	26	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c00000000000	26	17 5 2 51 19 21 86 26 38 49 20 88 60 3 18 53 56
+1c0000000000	26	17 5 2 51 19 21 86 27 40 49 20 88 61 3 18 53 56
+1c0000	26	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c000000000	26	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c00000000	26	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c0	26	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c0000000	26	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c00000	26	17 5 2 51 19 21 86 33 37 48 20 88 59 3 18 56
+1c000000	26	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c00	26	17 5 2 51 19 76 21 4 86 25 38 49 20 88
+1c0000	26	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	26	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c	26	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000000000	26	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	26	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c0	26	17 5 2 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	26	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	26	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	26	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c	27	17 5 2 51 19 68 21 4 86 20
+1c00	27	17 5 2 51 19 69 21 4 86 20
+1c000000000000	28	17 5 57 21 85 3 44 86 20 16 52
+1c000000000000	30	17 5 2 50 19 57 21 85 3 44 86 20 16 52
+1c000000000000	30	17 5 2 50 19 74 21 4 44 86 20 16 52 87
+1c000000000000	30	17 5 2 50 55 65 21 85 4 86 20 16 52
+1c000000000000	30	17 5 2 50 57 21 85 3 44 86 20 16 52
+1c000000000000	30	17 5 2 50 84 21 85 4 44 86 20 16 52
+1c00000000	30	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c000000000000	30	17 5 2 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	30	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c00	30	17 5 2 51 19 76 21 4 86 25 38 49 20 88
+1c0000	30	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	30	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c	30	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000000000	30	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	30	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c000000000	30	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	30	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c00000000	31	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c000000000000	32	17 5 2 50 19 84 21 85 4 44 86 20 16 52
+1c000000000000	32	17 5 2 50 57 21 85 3 44 86 20 16 52
+1c000000000000	32	17 5 2 50 84 21 85 4 44 86 20 16 52
+1c000000	32	17 5 2 51 19 21 86 23 35 48 20 88 61 3 18 53 56
+1c000	32	17 5 2 51 19 21 86 24 37 48 20 88 58 3 18 53 56
+1c000	32	17 5 2 51 19 21 86 24 37 49 20 88 61 3 18 53 56
+1c00	32	17 5 2 51 19 21 86 25 38 49 20 88 61 3 18 53 56
+1c	32	17 5 2 51 19 21 86 25 41 49 20 88 58 3 18 53 56
+1c00000000000	32	17 5 2 51 19 21 86 26 38 49 20 88 60 3 18 53 56
+1c0000000000	32	17 5 2 51 19 21 86 27 40 49 20 88 61 3 18 53 56
+1c0000	32	17 5 2 51 19 21 86 28 42 49 20 88 61 3 18 53 56
+1c000000000	32	17 5 2 51 19 21 86 29 36 49 20 88 61 3 18 53 56
+1c00000000	32	17 5 2 51 19 21 86 30 43 49 20 88 61 3 18 53 56
+1c0	32	17 5 2 51 19 21 86 31 38 49 20 88 58 3 18 53 56
+1c0000000	32	17 5 2 51 19 21 86 32 39 49 20 88 61 3 18 53 56
+1c000000000000	32	17 5 2 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	32	17 5 2 51 19 73 21 4 86 23 35 48 20 88
+1c000	32	17 5 2 51 19 73 21 4 86 24 37 48 20 88
+1c000	32	17 5 2 51 19 75 21 4 86 24 37 49 20 88
+1c00	32	17 5 2 51 19 76 21 4 86 25 38 49 20 88
+1c0000	32	17 5 2 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	32	17 5 2 51 19 76 21 4 86 32 39 49 20 88
+1c	32	17 5 2 51 19 77 21 4 86 25 41 49 20 88
+1c00000	32	17 5 2 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	32	17 5 2 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	32	17 5 2 51 19 79 21 4 86 29 36 49 20 88
+1c0	32	17 5 2 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	32	17 5 2 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	32	17 5 2 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	32	17 5 2 51 19 83 21 4 86 27 40 49 20 88
+1c0000	33	17 5 2 51 19 58 21 85 3 86 20
+1c	33	17 5 2 51 19 66 21 85 4 86 20
+1c	33	17 5 2 51 19 68 21 4 86 20
+1c00	33	17 5 2 51 19 69 21 4 86 20
+1c000000000000	34	17 5 2 50 19 74 21 4 44 86 20 16 52 87
+1c000000000000	35	22 2 57 21 85 3 44 86 20 16 52
+1c000000000000	36	22 2 57 21 85 3 44 86 20 16 52
+1c000000000000	37	22 2 57 21 85 3 44 86 20 16 52
+1c000000000000	38	17 5 2 50 55 67 21 85 4 44 86 20 16 52
+1c000000000000	39	17 5 2 0 57 21 85 3 44 86 20 16 52
+1c000000000000	39	17 5 2 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20 16 52
+1c000000000000	40	17 5 2 15 14 50 19 74 21 4 44 86 20 16 52 87
+1c000000000000	40	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	40	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	40	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	40	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	40	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	40	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	40	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	40	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	40	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	40	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	40	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	40	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	40	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	40	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	40	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	41	17 5 2 15 14 51 19 21 44 86 23 34 45 20 16 52 88 62 3 53
+1c000000	41	17 5 2 15 14 51 19 21 86 23 35 48 20 88 63 3 18 53 56
+1c000	41	17 5 2 15 14 51 19 21 86 24 37 48 20 88 63 3 18 53 56
+1c000	41	17 5 2 15 14 51 19 21 86 24 37 49 20 88 63 3 18 53 56
+1c00	41	17 5 2 15 14 51 19 21 86 25 38 49 20 88 63 3 18 53 56
+1c	41	17 5 2 15 14 51 19 21 86 25 41 49 20 88 63 3 18 53 56
+1c00000000000	41	17 5 2 15 14 51 19 21 86 26 38 49 20 88 64 3 18 56
+1c0000000000	41	17 5 2 15 14 51 19 21 86 27 40 49 20 88 63 3 18 53 56
+1c0000	41	17 5 2 15 14 51 19 21 86 28 42 49 20 88 63 3 18 53 56
+1c000000000	41	17 5 2 15 14 51 19 21 86 29 36 49 20 88 64 3 18 56
+1c00000000	41	17 5 2 15 14 51 19 21 86 30 43 49 20 88 63 3 18 53 56
+1c0	41	17 5 2 15 14 51 19 21 86 31 38 49 20 88 61 3 18 53 56
+1c0000000	41	17 5 2 15 14 51 19 21 86 32 39 49 20 88 64 3 18 56
+1c00000	41	17 5 2 15 14 51 19 21 86 33 37 48 20 88 63 3 18 53 56
+1c000000000000	41	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	41	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	41	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	41	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	41	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	41	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	41	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	41	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	41	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	41	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	41	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	41	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	41	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	41	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	41	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	42	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	42	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	42	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	42	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	42	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	42	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	42	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	42	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	42	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	42	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	42	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	42	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	42	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	42	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	42	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	43	17 5 2 15 14 51 19 21 44 86 23 34 45 20 16 52 88 62 3 53
+1c000000	43	17 5 2 15 14 51 19 21 86 23 35 48 20 88 63 3 18 53 56
+1c000	43	17 5 2 15 14 51 19 21 86 24 37 48 20 88 63 3 18 53 56
+1c000	43	17 5 2 15 14 51 19 21 86 24 37 49 20 88 63 3 18 53 56
+1c00	43	17 5 2 15 14 51 19 21 86 25 38 49 20 88 63 3 18 53 56
+1c	43	17 5 2 15 14 51 19 21 86 25 41 49 20 88 63 3 18 53 56
+1c00000000000	43	17 5 2 15 14 51 19 21 86 26 38 49 20 88 64 3 18 56
+1c0000000000	43	17 5 2 15 14 51 19 21 86 27 40 49 20 88 63 3 18 53 56
+1c0000	43	17 5 2 15 14 51 19 21 86 28 42 49 20 88 63 3 18 53 56
+1c000000000	43	17 5 2 15 14 51 19 21 86 29 36 49 20 88 64 3 18 56
+1c00000000	43	17 5 2 15 14 51 19 21 86 30 43 49 20 88 63 3 18 53 56
+1c0	43	17 5 2 15 14 51 19 21 86 31 38 49 20 88 61 3 18 53 56
+1c0000000	43	17 5 2 15 14 51 19 21 86 32 39 49 20 88 64 3 18 56
+1c00000	43	17 5 2 15 14 51 19 21 86 33 37 48 20 88 63 3 18 53 56
+1c000000000000	43	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	43	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	43	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	43	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	43	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	43	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	43	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	43	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	43	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	43	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	43	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	43	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	43	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	43	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	43	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	44	17 5 2 15 14 0 57 21 85 3 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 12 10 11 9 6 7 13 8 57 21 85 3 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 19 57 21 85 3 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 19 74 21 4 44 86 20 16 52 87
+1c000000000000	44	17 5 2 15 14 50 19 84 21 85 4 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 55 65 21 85 4 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 55 67 21 85 4 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 57 21 85 3 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 50 84 21 85 4 44 86 20 16 52
+1c000000000000	44	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	44	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	44	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	44	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	44	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	44	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	44	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	44	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	44	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	44	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	44	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	44	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	44	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	44	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	44	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c0000	45	17 5 2 15 14 51 19 58 21 85 3 86 20
+1c00	45	17 5 2 15 14 51 19 69 21 4 86 20
+1c000000000000	46	17 5 2 15 14 51 19 21 44 86 23 34 45 20 16 52 88 62 3 53
+1c000000	46	17 5 2 15 14 51 19 21 86 23 35 48 20 88 63 3 18 53 56
+1c000	46	17 5 2 15 14 51 19 21 86 24 37 48 20 88 63 3 18 53 56
+1c000	46	17 5 2 15 14 51 19 21 86 24 37 49 20 88 63 3 18 53 56
+1c00	46	17 5 2 15 14 51 19 21 86 25 38 49 20 88 63 3 18 53 56
+1c	46	17 5 2 15 14 51 19 21 86 25 41 49 20 88 63 3 18 53 56
+1c00000000000	46	17 5 2 15 14 51 19 21 86 26 38 49 20 88 64 3 18 56
+1c0000000000	46	17 5 2 15 14 51 19 21 86 27 40 49 20 88 63 3 18 53 56
+1c0000	46	17 5 2 15 14 51 19 21 86 28 42 49 20 88 63 3 18 53 56
+1c000000000	46	17 5 2 15 14 51 19 21 86 29 36 49 20 88 64 3 18 56
+1c00000000	46	17 5 2 15 14 51 19 21 86 30 43 49 20 88 63 3 18 53 56
+1c0	46	17 5 2 15 14 51 19 21 86 31 38 49 20 88 61 3 18 53 56
+1c0000000	46	17 5 2 15 14 51 19 21 86 32 39 49 20 88 64 3 18 56
+1c00000	46	17 5 2 15 14 51 19 21 86 33 37 48 20 88 63 3 18 53 56
+1c000000000000	46	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	46	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	46	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	46	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	46	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	46	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	46	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	46	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	46	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	46	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	46	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	46	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	46	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	46	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	46	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	46	17 5 15 14 57 21 85 3 44 86 20 16 52
+1c000000000000	48	17 5 2 15 14 50 19 84 21 85 4 44 86 20 16 52
+1c000000000000	48	17 5 2 15 14 50 57 21 85 3 44 86 20 16 52
+1c000000000000	48	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	48	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	48	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	48	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	48	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	48	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	48	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	48	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	48	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	48	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	48	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	48	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	48	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	48	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	48	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c0000	49	17 5 2 15 14 51 19 58 21 85 3 86 20
+1c	49	17 5 2 15 14 51 19 66 21 85 4 86 20
+1c	49	17 5 2 15 14 51 19 68 21 4 86 20
+1c00	49	17 5 2 15 14 51 19 69 21 4 86 20
+1c000000000000	50	17 5 2 15 14 51 19 21 44 86 23 34 45 20 16 52 88 62 3 53
+1c000000	50	17 5 2 15 14 51 19 21 86 23 35 48 20 88 63 3 18 53 56
+1c000	50	17 5 2 15 14 51 19 21 86 24 37 48 20 88 63 3 18 53 56
+1c000	50	17 5 2 15 14 51 19 21 86 24 37 49 20 88 63 3 18 53 56
+1c00	50	17 5 2 15 14 51 19 21 86 25 38 49 20 88 63 3 18 53 56
+1c	50	17 5 2 15 14 51 19 21 86 25 41 49 20 88 63 3 18 53 56
+1c00000000000	50	17 5 2 15 14 51 19 21 86 26 38 49 20 88 64 3 18 56
+1c0000000000	50	17 5 2 15 14 51 19 21 86 27 40 49 20 88 63 3 18 53 56
+1c0000	50	17 5 2 15 14 51 19 21 86 28 42 49 20 88 63 3 18 53 56
+1c000000000	50	17 5 2 15 14 51 19 21 86 29 36 49 20 88 64 3 18 56
+1c00000000	50	17 5 2 15 14 51 19 21 86 30 43 49 20 88 63 3 18 53 56
+1c0	50	17 5 2 15 14 51 19 21 86 31 38 49 20 88 61 3 18 53 56
+1c0000000	50	17 5 2 15 14 51 19 21 86 32 39 49 20 88 64 3 18 56
+1c00000	50	17 5 2 15 14 51 19 21 86 33 37 48 20 88 63 3 18 53 56
+1c000000000000	50	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 16 52 88
+1c000000	50	17 5 2 15 14 51 19 73 21 4 86 23 35 48 20 88
+1c000	50	17 5 2 15 14 51 19 73 21 4 86 24 37 48 20 88
+1c000	50	17 5 2 15 14 51 19 75 21 4 86 24 37 49 20 88
+1c00	50	17 5 2 15 14 51 19 76 21 4 86 25 38 49 20 88
+1c0000	50	17 5 2 15 14 51 19 76 21 4 86 28 42 49 20 88
+1c0000000	50	17 5 2 15 14 51 19 76 21 4 86 32 39 49 20 88
+1c	50	17 5 2 15 14 51 19 77 21 4 86 25 41 49 20 88
+1c00000	50	17 5 2 15 14 51 19 78 21 4 86 33 37 48 20 88
+1c00000000000	50	17 5 2 15 14 51 19 79 21 4 86 26 38 49 20 88
+1c000000000	50	17 5 2 15 14 51 19 79 21 4 86 29 36 49 20 88
+1c0	50	17 5 2 15 14 51 19 80 21 4 86 31 38 49 20 88
+1c000000000	50	17 5 2 15 14 51 19 81 21 4 86 29 36 49 20 88
+1c00000000	50	17 5 2 15 14 51 19 82 21 4 86 30 43 49 20 88
+1c0000000000	50	17 5 2 15 14 51 19 83 21 4 86 27 40 49 20 88
+1c000000000000	52	22 2 15 14 57 21 85 3 44 86 20 16 52
+2000000	2	17 5 2 1 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	2	17 5 2 1 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	2	17 5 2 1 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	2	17 5 2 1 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	2	17 5 2 1 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	2	17 5 2 1 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	2	17 5 2 1 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	2	17 5 2 1 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	2	17 5 2 1 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	2	17 5 2 1 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	2	17 5 2 1 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	2	17 5 2 1 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	2	17 5 2 1 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	2	17 5 2 1 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000	2	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87 1
+2000	2	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87 1
+200	2	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87 1
+20000	2	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87 1
+2	2	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87 1
+200000000000	2	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87 1
+2000000000	2	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87 1
+20	2	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87 1
+2000000000	2	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87 1
+200000000	2	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87 1
+20000000000	2	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87 1
+2000000	3	17 5 2 1 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	3	17 5 2 1 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	3	17 5 2 1 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	3	17 5 2 1 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	3	17 5 2 1 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	3	17 5 2 1 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	3	17 5 2 1 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	3	17 5 2 1 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	3	17 5 2 1 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	3	17 5 2 1 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	3	17 5 2 1 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	3	17 5 2 1 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	3	17 5 2 1 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	3	17 5 2 1 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000	3	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87 1
+2000	3	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87 1
+200	3	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87 1
+20000	3	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87 1
+2	3	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87 1
+200000000000	3	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87 1
+2000000000	3	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87 1
+20	3	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87 1
+2000000000	3	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87 1
+200000000	3	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87 1
+20000000000	3	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87 1
+2000000	4	17 5 2 1 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	4	17 5 2 1 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	4	17 5 2 1 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	4	17 5 2 1 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	4	17 5 2 1 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	4	17 5 2 1 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	4	17 5 2 1 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	4	17 5 2 1 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	4	17 5 2 1 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	4	17 5 2 1 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	4	17 5 2 1 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	4	17 5 2 1 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	4	17 5 2 1 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	4	17 5 2 1 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000	4	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87 1
+2000	4	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87 1
+200	4	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87 1
+20000	4	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87 1
+2	4	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87 1
+200000000000	4	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87 1
+2000000000	4	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87 1
+20	4	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87 1
+2000000000	4	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87 1
+200000000	4	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87 1
+20000000000	4	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87 1
+2000000	5	17 5 2 1 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	5	17 5 2 1 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	5	17 5 2 1 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	5	17 5 2 1 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	5	17 5 2 1 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	5	17 5 2 1 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	5	17 5 2 1 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	5	17 5 2 1 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	5	17 5 2 1 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	5	17 5 2 1 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	5	17 5 2 1 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	5	17 5 2 1 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	5	17 5 2 1 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	5	17 5 2 1 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000	5	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87 1
+2000	5	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87 1
+200	5	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87 1
+20000	5	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87 1
+2	5	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87 1
+200000000000	5	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87 1
+2000000000	5	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87 1
+20	5	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87 1
+2000000000	5	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87 1
+200000000	5	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87 1
+20000000000	5	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87 1
+2	6	17 5 2 1 15 14 51 19 66 21 85 4 86 20 87
+2	6	17 5 2 1 15 14 51 19 68 21 4 86 20 87
+1	7	17 5 2 50 19 66 21 4 44 86 20 87 18
+2000000	8	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2000	8	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	8	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	8	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2	8	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+20000	8	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+20	8	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+2000000	8	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+2000000000	8	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+2000000000	8	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	8	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	8	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+200	9	17 5 2 51 19 69 21 4 86 20 87
+200	10	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2000	11	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	11	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+2	11	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+20000000000	11	17 5 2 51 19 21 86 27 40 47 20 87 61 3 18 53 56
+2000000000	11	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+20	11	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+200000000000	11	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	11	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+20	11	17 5 2 51 19 80 21 4 86 31 38 47 20 87
+2000000000	11	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	11	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	11	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+20000000	12	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+2000000000	13	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+2000000	14	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+20000000	14	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+2000000	14	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+20000000	14	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2000000	15	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2000	15	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	15	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	15	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+200000000000	15	17 5 2 51 19 21 86 26 38 47 20 87 60 3 18 53 56
+20000000000	15	17 5 2 51 19 21 86 27 40 47 20 87 61 3 18 53 56
+20000	15	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+2000000000	15	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+200000000	15	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+20	15	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+20000000	15	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+200000	15	17 5 2 51 19 21 86 33 37 46 20 87 59 3 18 56
+2000000000000	15	17 5 2 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	15	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+2000000	16	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2	16	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+2000000	16	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+2000000000	17	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+200000000	17	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+1	20	17 5 2 50 19 66 21 4 44 86 20 87 18
+1	20	17 5 2 50 57 21 3 44 86 20 87
+1	20	17 5 2 50 65 21 4 44 86 20 87
+2000000	20	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2000	20	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	20	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	20	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2	20	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+200000000000	20	17 5 2 51 19 21 86 26 38 47 20 87 60 3 18 53 56
+20000000000	20	17 5 2 51 19 21 86 27 40 47 20 87 61 3 18 53 56
+20000	20	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+2000000000	20	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+200000000	20	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+20	20	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+20000000	20	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+200000	20	17 5 2 51 19 21 86 33 37 46 20 87 59 3 18 56
+2000000000000	20	17 5 2 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	20	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+200	20	17 5 2 51 19 76 21 4 86 25 38 47 20 87
+20000	20	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+20000000	20	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2	20	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000000000	20	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	20	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+2000000000	20	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	20	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+2000000000000	21	17 5 2 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	21	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+2000	21	17 5 2 51 19 73 21 4 86 24 37 46 20 87
+2000	21	17 5 2 51 19 75 21 4 86 24 37 47 20 87
+200	21	17 5 2 51 19 76 21 4 86 25 38 47 20 87
+20000	21	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+20000000	21	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2	21	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000	21	17 5 2 51 19 78 21 4 86 33 37 46 20 87
+200000000000	21	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	21	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+20	21	17 5 2 51 19 80 21 4 86 31 38 47 20 87
+2000000000	21	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	21	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	21	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+20000	22	17 5 2 51 19 58 21 85 3 86 20 87
+2	22	17 5 2 51 19 66 21 85 4 86 20 87
+2	22	17 5 2 51 19 68 21 4 86 20 87
+200	22	17 5 2 51 19 69 21 4 86 20 87
+200	23	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2000	24	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	24	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	24	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+20000	24	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+20	24	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+20000000	24	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+200000	24	17 5 2 51 19 21 86 33 37 46 20 87 59 3 18 56
+2000	24	17 5 2 51 19 73 21 4 86 24 37 46 20 87
+2000	24	17 5 2 51 19 75 21 4 86 24 37 47 20 87
+20000	24	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+2	24	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000	24	17 5 2 51 19 78 21 4 86 33 37 46 20 87
+200000000000	24	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	24	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+2000000000	24	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	24	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	24	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+20000	25	17 5 2 51 19 58 21 85 3 86 20 87
+2	25	17 5 2 51 19 66 21 85 4 86 20 87
+200	25	17 5 2 51 19 69 21 4 86 20 87
+2000000	26	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2000	26	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	26	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	26	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2	26	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+200000000000	26	17 5 2 51 19 21 86 26 38 47 20 87 60 3 18 53 56
+20000000000	26	17 5 2 51 19 21 86 27 40 47 20 87 61 3 18 53 56
+20000	26	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+2000000000	26	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+200000000	26	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+20	26	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+20000000	26	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+200000	26	17 5 2 51 19 21 86 33 37 46 20 87 59 3 18 56
+2000000	26	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+200	26	17 5 2 51 19 76 21 4 86 25 38 47 20 87
+20000	26	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+20000000	26	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2	26	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000000000	26	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	26	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+20	26	17 5 2 51 19 80 21 4 86 31 38 47 20 87
+2000000000	26	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	26	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	26	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+2	27	17 5 2 51 19 68 21 4 86 20 87
+200	27	17 5 2 51 19 69 21 4 86 20 87
+1	30	17 5 2 50 19 66 21 4 44 86 20 87 18
+1	30	17 5 2 50 57 21 3 44 86 20 87
+1	30	17 5 2 50 65 21 4 44 86 20 87
+200000000	30	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+2000000000000	30	17 5 2 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	30	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+200	30	17 5 2 51 19 76 21 4 86 25 38 47 20 87
+20000	30	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+20000000	30	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2	30	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000000000	30	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	30	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+2000000000	30	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	30	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+200000000	31	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+2000000	32	17 5 2 51 19 21 86 23 35 46 20 87 61 3 18 53 56
+2000	32	17 5 2 51 19 21 86 24 37 46 20 87 58 3 18 53 56
+2000	32	17 5 2 51 19 21 86 24 37 47 20 87 61 3 18 53 56
+200	32	17 5 2 51 19 21 86 25 38 47 20 87 61 3 18 53 56
+2	32	17 5 2 51 19 21 86 25 41 47 20 87 58 3 18 53 56
+200000000000	32	17 5 2 51 19 21 86 26 38 47 20 87 60 3 18 53 56
+20000000000	32	17 5 2 51 19 21 86 27 40 47 20 87 61 3 18 53 56
+20000	32	17 5 2 51 19 21 86 28 42 47 20 87 61 3 18 53 56
+2000000000	32	17 5 2 51 19 21 86 29 36 47 20 87 61 3 18 53 56
+200000000	32	17 5 2 51 19 21 86 30 43 47 20 87 61 3 18 53 56
+20	32	17 5 2 51 19 21 86 31 38 47 20 87 58 3 18 53 56
+20000000	32	17 5 2 51 19 21 86 32 39 47 20 87 61 3 18 53 56
+2000000000000	32	17 5 2 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	32	17 5 2 51 19 73 21 4 86 23 35 46 20 87
+2000	32	17 5 2 51 19 73 21 4 86 24 37 46 20 87
+2000	32	17 5 2 51 19 75 21 4 86 24 37 47 20 87
+200	32	17 5 2 51 19 76 21 4 86 25 38 47 20 87
+20000	32	17 5 2 51 19 76 21 4 86 28 42 47 20 87
+20000000	32	17 5 2 51 19 76 21 4 86 32 39 47 20 87
+2	32	17 5 2 51 19 77 21 4 86 25 41 47 20 87
+200000	32	17 5 2 51 19 78 21 4 86 33 37 46 20 87
+200000000000	32	17 5 2 51 19 79 21 4 86 26 38 47 20 87
+2000000000	32	17 5 2 51 19 79 21 4 86 29 36 47 20 87
+20	32	17 5 2 51 19 80 21 4 86 31 38 47 20 87
+2000000000	32	17 5 2 51 19 81 21 4 86 29 36 47 20 87
+200000000	32	17 5 2 51 19 82 21 4 86 30 43 47 20 87
+20000000000	32	17 5 2 51 19 83 21 4 86 27 40 47 20 87
+20000	33	17 5 2 51 19 58 21 85 3 86 20 87
+2	33	17 5 2 51 19 66 21 85 4 86 20 87
+2	33	17 5 2 51 19 68 21 4 86 20 87
+200	33	17 5 2 51 19 69 21 4 86 20 87
+1	38	17 5 2 50 55 66 21 85 4 44 86 20 87
+1	40	17 5 2 15 14 50 19 66 21 4 44 86 20 87 18
+2000000000000	40	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	40	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	40	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	40	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	40	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	40	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	40	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	40	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	40	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	40	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	40	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	40	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	40	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	40	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	40	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000000000000	41	17 5 2 15 14 51 19 21 44 86 23 34 45 20 88 62 3 18 53 56
+2000000	41	17 5 2 15 14 51 19 21 86 23 35 46 20 87 63 3 18 53 56
+2000	41	17 5 2 15 14 51 19 21 86 24 37 46 20 87 63 3 18 53 56
+2000	41	17 5 2 15 14 51 19 21 86 24 37 47 20 87 63 3 18 53 56
+200	41	17 5 2 15 14 51 19 21 86 25 38 47 20 87 63 3 18 53 56
+2	41	17 5 2 15 14 51 19 21 86 25 41 47 20 87 63 3 18 53 56
+200000000000	41	17 5 2 15 14 51 19 21 86 26 38 47 20 87 64 3 18 56
+20000000000	41	17 5 2 15 14 51 19 21 86 27 40 47 20 87 63 3 18 53 56
+20000	41	17 5 2 15 14 51 19 21 86 28 42 47 20 87 63 3 18 53 56
+2000000000	41	17 5 2 15 14 51 19 21 86 29 36 47 20 87 64 3 18 56
+200000000	41	17 5 2 15 14 51 19 21 86 30 43 47 20 87 63 3 18 53 56
+20	41	17 5 2 15 14 51 19 21 86 31 38 47 20 87 61 3 18 53 56
+20000000	41	17 5 2 15 14 51 19 21 86 32 39 47 20 87 64 3 18 56
+200000	41	17 5 2 15 14 51 19 21 86 33 37 46 20 87 63 3 18 53 56
+2000000000000	41	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	41	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	41	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	41	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	41	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	41	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	41	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	41	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	41	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	41	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	41	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	41	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	41	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	41	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	41	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000000000000	42	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	42	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	42	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	42	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	42	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	42	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	42	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	42	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	42	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	42	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	42	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	42	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	42	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	42	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	42	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000000000000	43	17 5 2 15 14 51 19 21 44 86 23 34 45 20 88 62 3 18 53 56
+2000000	43	17 5 2 15 14 51 19 21 86 23 35 46 20 87 63 3 18 53 56
+2000	43	17 5 2 15 14 51 19 21 86 24 37 46 20 87 63 3 18 53 56
+2000	43	17 5 2 15 14 51 19 21 86 24 37 47 20 87 63 3 18 53 56
+200	43	17 5 2 15 14 51 19 21 86 25 38 47 20 87 63 3 18 53 56
+2	43	17 5 2 15 14 51 19 21 86 25 41 47 20 87 63 3 18 53 56
+200000000000	43	17 5 2 15 14 51 19 21 86 26 38 47 20 87 64 3 18 56
+20000000000	43	17 5 2 15 14 51 19 21 86 27 40 47 20 87 63 3 18 53 56
+20000	43	17 5 2 15 14 51 19 21 86 28 42 47 20 87 63 3 18 53 56
+2000000000	43	17 5 2 15 14 51 19 21 86 29 36 47 20 87 64 3 18 56
+200000000	43	17 5 2 15 14 51 19 21 86 30 43 47 20 87 63 3 18 53 56
+20	43	17 5 2 15 14 51 19 21 86 31 38 47 20 87 61 3 18 53 56
+20000000	43	17 5 2 15 14 51 19 21 86 32 39 47 20 87 64 3 18 56
+200000	43	17 5 2 15 14 51 19 21 86 33 37 46 20 87 63 3 18 53 56
+2000000000000	43	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	43	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	43	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	43	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	43	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	43	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	43	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	43	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	43	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	43	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	43	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	43	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	43	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	43	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	43	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+1	44	17 5 2 15 14 50 19 66 21 4 44 86 20 87 18
+1	44	17 5 2 15 14 50 55 66 21 85 4 44 86 20 87
+1	44	17 5 2 15 14 50 57 21 3 44 86 20 87
+1	44	17 5 2 15 14 50 65 21 4 44 86 20 87
+2000000000000	44	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	44	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	44	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	44	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	44	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	44	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	44	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	44	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	44	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	44	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	44	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	44	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	44	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	44	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	44	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+20000	45	17 5 2 15 14 51 19 58 21 85 3 86 20 87
+200	45	17 5 2 15 14 51 19 69 21 4 86 20 87
+2000000000000	46	17 5 2 15 14 51 19 21 44 86 23 34 45 20 88 62 3 18 53 56
+2000000	46	17 5 2 15 14 51 19 21 86 23 35 46 20 87 63 3 18 53 56
+2000	46	17 5 2 15 14 51 19 21 86 24 37 46 20 87 63 3 18 53 56
+2000	46	17 5 2 15 14 51 19 21 86 24 37 47 20 87 63 3 18 53 56
+200	46	17 5 2 15 14 51 19 21 86 25 38 47 20 87 63 3 18 53 56
+2	46	17 5 2 15 14 51 19 21 86 25 41 47 20 87 63 3 18 53 56
+200000000000	46	17 5 2 15 14 51 19 21 86 26 38 47 20 87 64 3 18 56
+20000000000	46	17 5 2 15 14 51 19 21 86 27 40 47 20 87 63 3 18 53 56
+20000	46	17 5 2 15 14 51 19 21 86 28 42 47 20 87 63 3 18 53 56
+2000000000	46	17 5 2 15 14 51 19 21 86 29 36 47 20 87 64 3 18 56
+200000000	46	17 5 2 15 14 51 19 21 86 30 43 47 20 87 63 3 18 53 56
+20	46	17 5 2 15 14 51 19 21 86 31 38 47 20 87 61 3 18 53 56
+20000000	46	17 5 2 15 14 51 19 21 86 32 39 47 20 87 64 3 18 56
+200000	46	17 5 2 15 14 51 19 21 86 33 37 46 20 87 63 3 18 53 56
+2000000000000	46	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	46	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	46	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	46	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	46	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	46	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	46	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	46	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	46	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	46	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	46	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	46	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	46	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	46	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	46	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+2000000000000	48	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	48	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	48	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	48	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	48	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	48	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	48	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	48	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	48	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	48	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	48	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	48	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	48	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	48	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	48	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87
+20000	49	17 5 2 15 14 51 19 58 21 85 3 86 20 87
+2	49	17 5 2 15 14 51 19 66 21 85 4 86 20 87
+2	49	17 5 2 15 14 51 19 68 21 4 86 20 87
+200	49	17 5 2 15 14 51 19 69 21 4 86 20 87
+2000000000000	50	17 5 2 15 14 51 19 21 44 86 23 34 45 20 88 62 3 18 53 56
+2000000	50	17 5 2 15 14 51 19 21 86 23 35 46 20 87 63 3 18 53 56
+2000	50	17 5 2 15 14 51 19 21 86 24 37 46 20 87 63 3 18 53 56
+2000	50	17 5 2 15 14 51 19 21 86 24 37 47 20 87 63 3 18 53 56
+200	50	17 5 2 15 14 51 19 21 86 25 38 47 20 87 63 3 18 53 56
+2	50	17 5 2 15 14 51 19 21 86 25 41 47 20 87 63 3 18 53 56
+200000000000	50	17 5 2 15 14 51 19 21 86 26 38 47 20 87 64 3 18 56
+20000000000	50	17 5 2 15 14 51 19 21 86 27 40 47 20 87 63 3 18 53 56
+20000	50	17 5 2 15 14 51 19 21 86 28 42 47 20 87 63 3 18 53 56
+2000000000	50	17 5 2 15 14 51 19 21 86 29 36 47 20 87 64 3 18 56
+200000000	50	17 5 2 15 14 51 19 21 86 30 43 47 20 87 63 3 18 53 56
+20	50	17 5 2 15 14 51 19 21 86 31 38 47 20 87 61 3 18 53 56
+20000000	50	17 5 2 15 14 51 19 21 86 32 39 47 20 87 64 3 18 56
+200000	50	17 5 2 15 14 51 19 21 86 33 37 46 20 87 63 3 18 53 56
+2000000000000	50	17 5 2 15 14 51 19 72 21 4 44 86 23 34 45 20 88
+2000000	50	17 5 2 15 14 51 19 73 21 4 86 23 35 46 20 87
+2000	50	17 5 2 15 14 51 19 73 21 4 86 24 37 46 20 87
+2000	50	17 5 2 15 14 51 19 75 21 4 86 24 37 47 20 87
+200	50	17 5 2 15 14 51 19 76 21 4 86 25 38 47 20 87
+20000	50	17 5 2 15 14 51 19 76 21 4 86 28 42 47 20 87
+20000000	50	17 5 2 15 14 51 19 76 21 4 86 32 39 47 20 87
+2	50	17 5 2 15 14 51 19 77 21 4 86 25 41 47 20 87
+200000	50	17 5 2 15 14 51 19 78 21 4 86 33 37 46 20 87
+200000000000	50	17 5 2 15 14 51 19 79 21 4 86 26 38 47 20 87
+2000000000	50	17 5 2 15 14 51 19 79 21 4 86 29 36 47 20 87
+20	50	17 5 2 15 14 51 19 80 21 4 86 31 38 47 20 87
+2000000000	50	17 5 2 15 14 51 19 81 21 4 86 29 36 47 20 87
+200000000	50	17 5 2 15 14 51 19 82 21 4 86 30 43 47 20 87
+20000000000	50	17 5 2 15 14 51 19 83 21 4 86 27 40 47 20 87

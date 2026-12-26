@@ -25,8 +25,8 @@ use super::draw_ids::Drawables;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
 use super::*;
-use crate::drawable::TrackCull;
 use crate::drawable::draw::{Interleave, Lists};
+use crate::drawable::{SourceList, TrackCull};
 
 /// The handles that draw [`EffectsDrawn`]: each pipeline's `Drawer`, cloned (a few reference
 /// counts) when the view is prepared. The handles never change once a pipeline is built;
@@ -279,7 +279,7 @@ pub(super) struct Recorder<'a> {
     track_shine: Option<(&'a Drawable, &'a [usize])>,
     /// The caustic pass's frame this frame: its drawable, the circuit draws it redraws, and the
     /// index of its first draw.
-    track_caustic: Option<(&'a Drawable, &'a [usize], usize)>,
+    track_caustic: Option<caustic::CausticFrame<'a>>,
     sections: Option<&'a DrawSections>,
     ghost: Option<&'a oag_render::ghost::Pipeline>,
     attachments: &'a motion::Attachments,
@@ -548,22 +548,22 @@ impl<'a> Recorder<'a> {
                             render,
                             block,
                             self.track,
-                            (sources, 0),
+                            (SourceList::Opaque, sources, 0),
                             cull,
                         ));
                     }
-                    if let Some((caustic, sources, first)) = self.track_caustic {
+                    if let Some(caustic) = self.track_caustic {
                         let cull = TrackCull {
                             sections: self.sections,
                             set,
                             chunks,
                             frustum,
                         };
-                        stats.add(caustic.draw_track_shine(
+                        stats.add(caustic.drawable.draw_track_shine(
                             render,
                             block,
                             self.track,
-                            (sources, first),
+                            (SourceList::Opaque, caustic.opaque.0, caustic.opaque.1),
                             cull,
                         ));
                     }
@@ -590,6 +590,22 @@ impl<'a> Recorder<'a> {
                             pass.foliage_depth,
                         ),
                     ));
+                    // The glass's caustic redraw, after the glass it lies on.
+                    if let Some(caustic) = self.track_caustic {
+                        let cull = TrackCull {
+                            sections: self.sections,
+                            set,
+                            chunks,
+                            frustum,
+                        };
+                        stats.add(caustic.drawable.draw_track_shine(
+                            render,
+                            block,
+                            self.track,
+                            (SourceList::Blended, caustic.blended.0, caustic.blended.1),
+                            cull,
+                        ));
+                    }
                 }
             }
         }

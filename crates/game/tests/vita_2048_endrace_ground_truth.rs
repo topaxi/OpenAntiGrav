@@ -514,3 +514,30 @@ fn a_2048_detonator_run_that_cleared_no_stage_reads_zero_and_no_place() {
     let (_, summary) = draws(&opened, &facts, Page::Summary);
     assert_eq!(summary.result, None);
 }
+
+/// A timed Eliminator reaches the same end-of-race path as any event: it ends on its clock, is
+/// graded on the score it ended with and banks its XP once.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_timed_eliminator_event_is_graded_on_its_score_at_the_clock() {
+    let Some(source) = source() else { return };
+    let race_options = oag_raceplay::Options {
+        source: source.display().to_string(),
+        seed: Some(1),
+        ..oag_raceplay::Options::default()
+    };
+    let finished = finished_event(&race_options, "2048 - Event 4-2", 20_000, 0, None)
+        .expect("the clock ends it inside 180 s of racing and the countdown");
+    let facts = finished.facts;
+    let Standing::Score(score) = facts.standing else {
+        panic!("an Eliminator comes to a score, not {:?}", facts.standing);
+    };
+    let objectives = facts.objectives.expect("the event authors bars");
+    assert_eq!(
+        facts.tier.is_some(),
+        i64::from(score) >= objectives.pass.target.expect("a score bar"),
+        "graded on {score}"
+    );
+    let (banked, _) = finished.xp.expect("the event pays XP");
+    assert_eq!(banked.total_after, banked.earned);
+}

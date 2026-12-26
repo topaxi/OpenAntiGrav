@@ -666,6 +666,7 @@ from the original's body (`--pose`, the field file, `--read-pose`); only post-bo
   **On a 2048 pair this is large enough to invent a defect** (2026-12-23): on `mall` the original's view sits 5 to 11 px
   lower than ours, depending on depth (measured; the shake as its cause is inferred). Align a region before comparing a small box
   ([2048-material-params.md](../formats/2048-material-params.md), "The canopy's colour").
+- **A Pure pair carries the original's advert seed** (`original.advert_seed`, `--advert-seed`): `psp-pure-pair.py` reads it at the grab, `scripts/pure-advert-seeds.py <dir>` writes it into an older pair from its save state, and `compare-rerender-ours.py` passes it on ([`billboards.md`](../ghidra/functions/psp-pure-usa/billboards.md), "What ours does").
 - **The re-render keeps a recorded offset.** `compare-rerender-ours.py` now adds `--world-clock-offset` from `ours.world_clock_offset_s`
   when a stored pair's flags lack it (any title).
 
@@ -1437,7 +1438,7 @@ Sebenco's digit allows, so a per-grab 3 is not excluded.
    grey). The time digits' roughly 3 px wider run over six glyphs is the earlier finding; the clocks box reads 0.65 to 0.86 grey on nine of the ten pairs split (Sol 2 1.55, an advert behind it), and the target box up to 1.50 (Mandrashee). Box figures include the scenery behind.
 3. **The presented lag**, above: 0.16 to 0.96 grey on all twelve. Tooling, not the renderer.
 4. **Song lines** (capture state: ours holds `COLD STORAGE / ONYX`, the original plays what it plays), up to 0.64 grey.
-5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots: Pure has `adverts: None`, so every slot's placeholder is suppressed (6 to 25 draws on the
+5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots (wired 2026-12-26, [`billboards.md`](../ghidra/functions/psp-pulse-usa/billboards.md), "Pure (PSP): the same pass"; at the time of this split every slot's placeholder was suppressed, 6 to 25 draws on the
    Alpha and Beta circuits) and the original's signs are missing (Citta Nuova's blue sign, Vineta's orange panel, Sol 2's flag, Blue Ridge's small boards). Their footprint holds 1.30 grey on
    Sol 2 (0.37 outside HUD boxes), 0.36 on Sinucit, at most 0.14 on the others: visible to a player, small in the score.
 
@@ -3086,7 +3087,26 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
   which a teleported craft has done and ours, posed, has not. The held state is read in the capture's pause and ours' HUD is
   told what to draw (`--hud-state`, `--hud-pickup`), so the pickup row is not a comparison.
 
-About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
+About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair) on an idle machine; 144 pairs took about
+9 hours at a load of 30 to 115, where boots die on the 90 s stall limit (`OAG_EMU_STALL=400` for a tour lifts it).
+
+**Places that were refused** (the craft does not come to rest there, so the pair is not taken): Modesto Heights 83 %
+(32 to 204 units/s) and Vineta K Reverse 67 % (11 to 12 units/s). Each has a neighbouring place in the list's `extras`
+(81 % and 69 %), so a later run still tries the refused one and records it again. The Amphiseum 17 % passed with
+`--place-settle 25` (camera creeping 0.2 to 0.26 units at the 6 s default).
+
+**What the set shows** (2026-12-26, one capture each, so each line is "seen once"). Several of these surfaces animate, so
+ours was rendered again with its scenery clock shifted; no shift tried rules out a longer cycle.
+
+| Where (ours against the original) | Difference |
+| --- | --- |
+| Moa Therma, both directions, the glass floor and side windows | ours bright cyan and pulsing once a second; the original is dark blue at each place. Sweeping Reverse 50 % in 0.1 s steps, ours' floor green stays at 69 to 137 of 255 against the original's 38 |
+| Metropia 50 % (both directions) and 83 % | floor and side panels pulse orange or teal in ours, dark blue in the original at 0.7, 1.9 and 3.3 s shifts too; the 83 % right wall black against reflective, floor paint dark against light grey |
+| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing |
+| Sol 2 83 %, Ubermall Reverse 83 % | advert banners show a white hex pattern, or plain magenta, instead of the advert |
+| Anulpha Pass 33 % and 50 %, Reverse 17 % | a phase offset: both sides pulse green, at different times. Forward, ours is green where the original is dark and matches 1.9 s later; Reverse, the original is green where ours is dark |
+| Tech de Ra Reverse 83 % | the orange lettering on the gantry banner is missing in ours at four scenery clocks |
+| Metropia 67 %, Modesto Heights 81 % | ours prints WRONG WAY, the original does not (cause unknown) |
 
 ### Pure (PSP) tours (2026-12-26, `tours-pure`)
 

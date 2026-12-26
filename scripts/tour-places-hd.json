@@ -114,8 +114,7 @@
    "menu": 10,
    "reverse": false,
    "track": "Data\\Environments\\Modesto_Heights\\track.vex",
-   "ship": "Triakis"
-  },
+   "ship": "Triakis", "extras": [{"name": "lap-81", "share": 0.81}]},
   {
    "id": "tech-de-ra",
    "name": "Tech de Ra",
@@ -130,8 +129,7 @@
    "menu": 0,
    "reverse": true,
    "track": "Data\\Environments\\01_Vineta_K\\track_reversed.vex",
-   "ship": "Harimau_c1"
-  },
+   "ship": "Harimau_c1", "extras": [{"name": "lap-69", "share": 0.69}]},
   {
    "id": "anulpha-pass-reverse",
    "name": "Anulpha Pass Reverse",

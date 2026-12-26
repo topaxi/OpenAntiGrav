@@ -87,6 +87,8 @@ pub struct CraftLaws {
     /// (`oag_physics::laws::Laws::integrator_steps`): Pulse's and Pure's loop runs three,
     /// Wipeout HD's `Body_Integrate` has no loop.
     pub integrator_steps: Sourced<u32>,
+    /// The terms and the order Omega's craft update has of its own.
+    pub update: UpdateLaws,
     /// The track header's flag turns on the collision cage, Pulse's `AiTrack_CageEnabled`
     /// (`*(track + 4) + 0x18 & 1`, `oag_gameplay::cage`). Wipeout HD runs no cage off it
     /// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cage.md`). A title with no `CraftLaws`
@@ -121,6 +123,88 @@ pub struct CraftLaws {
     /// these two code literals, Wipeout HD's (`oag_physics::CameraLean`). `None`: Pulse's
     /// compiled-in gains (`oag_physics::CameraLean::PULSE`).
     pub tilt_camera_lean: Option<Sourced<TiltCameraLean>>,
+}
+
+/// Where Omega's craft update and integrator part from Pulse's and Wipeout HD's as read
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UpdateLaws {
+    /// The in-air torque `forward * right.y * gain` that levels a rolled craft, Omega's `5`
+    /// (`oag_physics::laws::AirLaws::roll_level`). Pulse computes it and drops it: `0`.
+    pub air_roll_level: Sourced<f32>,
+    /// The in-air `weight_distribution` torque ([`CraftLaws::air_pitch_bias`]) needs the craft's up
+    /// within `0.9` of the world's: Omega's (`oag_physics::laws::AirLaws::bias_needs_upright`).
+    pub air_bias_needs_upright: Sourced<bool>,
+    /// The airbrakes never push the craft along its travel: Omega's
+    /// (`oag_physics::laws::Laws::airbrake_never_pushes`).
+    pub airbrake_never_pushes: Sourced<bool>,
+    /// The brakes push in the world's horizontal plane alone: Omega's
+    /// (`oag_physics::laws::Laws::brakes_level`).
+    pub brakes_level: Sourced<bool>,
+    /// Body-local forces act through the basis the step has already turned: Omega's integrator
+    /// (`oag_physics::laws::Laws::local_forces_after_turn`).
+    pub local_forces_after_turn: Sourced<bool>,
+    /// The rolling resistance fades out below `2` units/s: Omega's
+    /// (`oag_physics::laws::Laws::rolling_resistance_fades`).
+    pub rolling_resistance_fades: Sourced<bool>,
+    /// The angular momentum turns with the body: Omega's
+    /// (`oag_physics::laws::Laws::momentum_rides_body`).
+    pub momentum_rides_body: Sourced<bool>,
+    /// The vertical damping waits for every probe to leave the floor: Omega's
+    /// (`oag_physics::laws::Laws::vertical_damping_needs_air`).
+    pub vertical_damping_needs_air: Sourced<bool>,
+    /// The clip that opens a step also takes speed off a craft about to cross a surface: Omega's
+    /// (`oag_physics::wall::slowing_clip`). Off: Pulse's, which moves the body alone
+    /// (`oag_physics::wall::pre_integration_clip`).
+    pub opening_clip_slows: Sourced<bool>,
+    /// A floor contact resolved as a wall's is, with this restitution: Omega's `1.0`
+    /// (`oag_physics::laws::Laws::floor_restitution`). `None`: Pulse's floor contact.
+    pub floor_restitution: Sourced<Option<f32>>,
+    /// A blast's stun is counted down only once the weapon slowdown has run out: Omega's
+    /// (`oag_physics::laws::Laws::stun_waits_for_slowdown`).
+    pub stun_waits_for_slowdown: Sourced<bool>,
+    /// A hull point touches the nearest triangle alone, at its depth along the probe, the left
+    /// points first: Omega's (`oag_physics::wall::HullContacts::Nearest`). Off: Pulse's, every
+    /// triangle at its perpendicular depth.
+    pub hull_touches_nearest: Sourced<bool>,
+    /// The wall friction of a Zone or Detonator race (`oag_race::Mode::on_zone_mask`), where it is not the other modes': Omega's `0.025`
+    /// (`oag_physics::laws::Laws::wall_friction`).
+    pub zone_wall_friction: Sourced<Option<f32>>,
+    /// Two craft's contact reads `1 +` the global file's `<Collision shipShipCofR>` in place of a
+    /// literal `1.1` (`oag_physics::laws::PairLaws::restitution_plus_one`): Omega's.
+    pub pair_restitution_from_file: Sourced<bool>,
+    /// Each craft of a pair is turned by the impulse it takes at the contact point
+    /// (`oag_physics::laws::PairLaws::spins`): Omega's.
+    pub pair_spins: Sourced<bool>,
+    /// A pair's impulses and push are weighted by the craft's `<BespokeStats><Misc immovability>`
+    /// (`oag_physics::laws::PairLaws::immovability`): Omega's.
+    pub pair_immovability: Sourced<bool>,
+    /// A craft is put back on its grid slot after every step until the green light
+    /// (`oag_physics::grid_hold`): Omega's. Off: the force law alone holds it there.
+    pub grid_holds: Sourced<bool>,
+}
+
+impl UpdateLaws {
+    /// Pulse's, for a title whose own update nobody has searched for these.
+    pub const PULSE: Self = Self {
+        air_roll_level: Sourced::inherited(0.0, "Pulse"),
+        air_bias_needs_upright: Sourced::inherited(false, "Pulse"),
+        airbrake_never_pushes: Sourced::inherited(false, "Pulse"),
+        brakes_level: Sourced::inherited(false, "Pulse"),
+        local_forces_after_turn: Sourced::inherited(false, "Pulse"),
+        rolling_resistance_fades: Sourced::inherited(false, "Pulse"),
+        momentum_rides_body: Sourced::inherited(false, "Pulse"),
+        vertical_damping_needs_air: Sourced::inherited(false, "Pulse"),
+        opening_clip_slows: Sourced::inherited(false, "Pulse"),
+        floor_restitution: Sourced::inherited(None, "Pulse"),
+        stun_waits_for_slowdown: Sourced::inherited(false, "Pulse"),
+        hull_touches_nearest: Sourced::inherited(false, "Pulse"),
+        zone_wall_friction: Sourced::inherited(None, "Pulse"),
+        pair_restitution_from_file: Sourced::inherited(false, "Pulse"),
+        pair_spins: Sourced::inherited(false, "Pulse"),
+        pair_immovability: Sourced::inherited(false, "Pulse"),
+        grid_holds: Sourced::inherited(false, "Pulse"),
+    };
 }
 
 /// The damage-off recovery's two figures (`oag_physics::Recovery`).

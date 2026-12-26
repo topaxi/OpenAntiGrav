@@ -29,6 +29,10 @@ pub struct CircuitLineage {
     /// Laps of a single race per speed class, slowest rung first (the order of
     /// `oag_race::SpeedClass::ALL`), or `None` to keep the engine's table.
     pub laps_by_class: Option<[u32; 4]>,
+    /// Points of a craft's hull that touch a wall together share the push between them, on a title
+    /// whose hull touches the nearest triangle
+    /// ([`crate::craft_laws::UpdateLaws::hull_touches_nearest`]).
+    pub shares_hull_contacts: bool,
     /// [`RaceDefaults::free_lap_turbo`] on this family's circuits.
     pub free_lap_turbo: bool,
     /// What the pool regains with the Damage option off on this family's circuits, in place of

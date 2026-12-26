@@ -1,6 +1,6 @@
 //! Pulse's **caustic pass**: a batch whose header flags carry `0x04` is drawn a second time
 //! with one of sixteen ripple frames, its texture coordinate generated from the vertex position,
-//! tinted by a per-mesh byte (`docs/ghidra/functions/psp-pulse-usa/caustic-pass.md`,
+//! tinted by a per-mesh byte times the vertex colour (`docs/ghidra/functions/psp-pulse-usa/caustic-pass.md`,
 //! `docs/rendering/water.md`, "Pulse: textures, and a caustic pass on Vostok Reef").
 //!
 //! This is the CPU half: which draws, their coordinates and tint, and the frame the clock picks.
@@ -42,6 +42,9 @@ pub struct CausticDraw {
 pub struct Caustic {
     pub draws: Vec<CausticDraw>,
     pub frames: Vec<Arc<ModelTexture>>,
+    /// The frames' level selection as [`ModelTexture::lod_code`] is for a circuit texture, set by
+    /// the loader for frames that carry their own chain; 0 is the flat law.
+    pub level_code: f32,
     /// The second fog of the batches that take one (`slots::SECOND_FOG`), and, towards black,
     /// of their caustic pass: the underwater fog a loader reads off the title, or 2048's
     /// alternate pair for the main view's `wohdsecondaryfog` meshes. `None` keeps the circuit's
@@ -63,7 +66,7 @@ pub fn frame_name(index: usize) -> String {
     format!(r"Data\Tex\caustics\save.{:02}.mip", index * 2 + 1)
 }
 
-/// The pass's colour for a mesh whose byte is `scale`: `Gu_Ambient` takes
+/// The pass's tint for a mesh whose byte is `scale`: `Gu_Ambient` takes
 /// `(int)(tint * byte)` per channel in eight bits.
 #[must_use]
 pub fn colour(scale: u8) -> [f32; 4] {
@@ -91,23 +94,29 @@ pub fn uv(position: [f32; 3], origin: [f32; 3]) -> [f32; 2] {
 #[derive(Debug)]
 pub struct Pass {
     /// Every frame's draws one after the other, each frame's the same ranges over the same
-    /// vertices with its own picture; unlit, tinted, blended additively by the picture's alpha.
+    /// vertices with its own picture; unlit, tinted vertex colours, blended additively by the
+    /// picture's alpha times the vertex alpha.
     pub model: Model,
     /// For each of `model.draws`, the circuit draw it redraws (the key its section mask and
-    /// frustum bound are looked up by).
+    /// frustum bound are looked up by): an index into `draws`, or into `transparent_draws`
+    /// for the draws from [`Self::blended_from`] on of each frame.
     pub sources: Vec<usize>,
     /// Draws of one frame, so frame `f` is `f * per_frame..(f + 1) * per_frame`.
     pub per_frame: usize,
-    /// Flagged batches left undrawn: under an animated node, or outside the opaque list.
+    /// Where each frame's redraws of blended batches start; before it, of opaque ones. The
+    /// original draws a glass batch's redraw after the glass it lies on, so these are recorded
+    /// after the circuit's blended list.
+    pub blended_from: usize,
+    /// Flagged batches left undrawn: under an animated node, or in the cutout list.
     pub skipped: usize,
 }
 
 /// The pass of `track` over its loaded frames, `None` when no flagged batch is drawable.
 ///
-/// A batch under an animated node is left out: its vertices are in the anchor's space and the
-/// pass's matrix is the node's own. A batch in the cutout or blended list is left out because
-/// this pass has the opaque list's pipeline only (as `oag_render::shine::build_track`). Both
-/// are counted in [`Pass::skipped`].
+/// Flagged batches of the opaque and of the blended list are redrawn. A batch under an animated
+/// node is left out: its vertices are in the anchor's space and the pass's matrix is the node's
+/// own. A batch in the cutout list is left out (none ships one). Both are counted in
+/// [`Pass::skipped`].
 #[must_use]
 pub fn build(track: &Model) -> Option<Pass> {
     let frames = &track.caustic.frames;
@@ -120,17 +129,26 @@ pub fn build(track: &Model) -> Option<Pass> {
     let mut draws = Vec::new();
     let mut sources = Vec::new();
     let mut skipped = 0;
+    let position = |list: &[DrawCall], wanted: &DrawCall| {
+        list.iter()
+            .position(|d| d.range == wanted.range && d.node == wanted.node)
+    };
+    let mut found = Vec::with_capacity(track.caustic.draws.len());
     for flagged in &track.caustic.draws {
-        let source = track
-            .draws
-            .iter()
-            .position(|d| d.range == flagged.draw.range && d.node == flagged.draw.node);
-        let Some(source) = source.filter(|_| !flagged.draw.moving) else {
-            skipped += 1;
-            continue;
-        };
+        let source = position(&track.draws, &flagged.draw)
+            .map(|at| (false, at))
+            .or_else(|| position(&track.transparent_draws, &flagged.draw).map(|at| (true, at)));
+        match source.filter(|_| !flagged.draw.moving) {
+            Some(source) => found.push((source, flagged)),
+            None => skipped += 1,
+        }
+    }
+    // Stable: within each list the circuit's order stands.
+    found.sort_by_key(|((blended, _), _)| *blended);
+    let blended_from = found.iter().filter(|((blended, _), _)| !blended).count();
+    for ((_, source), flagged) in found {
         let first = indices.len() as u32;
-        let colour = colour(flagged.scale);
+        let tint = colour(flagged.scale);
         for &index in
             &track.indices[flagged.draw.range.start as usize..flagged.draw.range.end as usize]
         {
@@ -138,10 +156,18 @@ pub fn build(track: &Model) -> Option<Pass> {
             let mapped = *slot.get_or_insert_with(|| {
                 let mut vertex = track.vertices[index as usize];
                 vertex.texcoord = uv(vertex.position, flagged.origin);
-                vertex.colour = colour;
-                // The caustic frames are not selected by the base texture's level input.
-                vertex.texcoord2[1] = 0.0;
-                // `plain` whitens a lit vertex; the pass's colour is the tint alone.
+                // The GE lights the pass with no lights, ambient = the tint and material =
+                // the vertex colour where the batch authors one, white where not
+                // (`docs/ghidra/functions/psp-pure-usa/caustic-pass.md`, "The pass's colour").
+                let own = if vertex.lit == 0.0 {
+                    vertex.colour
+                } else {
+                    [1.0; 4]
+                };
+                vertex.colour = std::array::from_fn(|i| own[i] * tint[i]);
+                // The level input is the caustic frame's, not the base texture's.
+                vertex.texcoord2[1] = track.caustic.level_code;
+                // `plain` whitens a lit vertex; the pass's colour is already final.
                 vertex.lit = 0.0;
                 vertices.push(vertex);
                 vertices.len() as u32 - 1
@@ -183,6 +209,7 @@ pub fn build(track: &Model) -> Option<Pass> {
         model,
         sources,
         per_frame,
+        blended_from,
         skipped,
     })
 }

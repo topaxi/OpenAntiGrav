@@ -988,6 +988,9 @@ pub struct Readout {
     /// The Eliminator's kill target, resolved: the number in `KILLS (5)`.
     /// Zero in every other mode. See [`kill_tags::header`].
     pub kill_target: u32,
+    /// Ticks left on a timed Eliminator's clock, held at zero once it has run out; `None` for a
+    /// race with no time limit. See [`score_over`].
+    pub time_left_ticks: Option<u64>,
     /// Whether [`Self::kill_tags`] count a score and [`Self::kill_target`] is a score target:
     /// the race's own law, not the title's. See [`score_rows`].
     pub score_rows: bool,

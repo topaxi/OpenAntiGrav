@@ -88,6 +88,9 @@ impl RaceSim {
             self.held_weapon_fires_after,
             self.respawn_destroyed,
         );
+        if let Some(limit) = self.eliminator_time_limit {
+            let _ = write!(text, "limit{limit}");
+        }
         // Where a laid Mine or Bomb starts and how long a Mine lives.
         let _ = write!(
             text,

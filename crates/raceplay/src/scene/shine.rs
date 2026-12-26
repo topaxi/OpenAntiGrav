@@ -7,7 +7,7 @@
 //! the 1,000-line rule.
 
 use super::*;
-use crate::drawable::TrackCull;
+use crate::drawable::{SourceList, TrackCull};
 
 /// A circuit's extra pass: its drawable and, for each draw of it, the circuit
 /// draw it redraws - the key the circuit's own section mask, level-of-detail
@@ -152,7 +152,12 @@ impl Scene {
             shown.extend(
                 track
                     .drawable
-                    .track_shine_shown(block, &self.track, &track.sources, cull)
+                    .track_shine_shown(
+                        block,
+                        &self.track,
+                        (SourceList::Opaque, &track.sources),
+                        cull,
+                    )
                     .map(|index| track.vertices[index].clone()),
             );
             oag_render::shine::merge_spans(&mut shown);

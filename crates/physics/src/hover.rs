@@ -504,7 +504,11 @@ fn probe_from_hit(
         * gravity;
 
     let damping = (-0.1 * normal_velocity).clamp(-1.0, 2.0);
-    let reb = rebound_coefficient(handling, state.time_since_landing);
+    let reb = if rig.grid_damped && state.on_grid {
+        1.0
+    } else {
+        rebound_coefficient(handling, state.time_since_landing)
+    };
     let rebound = barrel_roll::rebound_override(state, reb);
 
     // The magstrip blend fades the suspension out for `crate::maglock`'s kinematic hold

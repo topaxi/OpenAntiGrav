@@ -116,11 +116,10 @@ collapsing at the same moment.
   [vita-2048-eu-v104/craft-laws.md](../vita-2048-eu-v104/craft-laws.md),
   [ps4-omega-eu/craft-laws.md](../ps4-omega-eu/craft-laws.md). Both titles'
   `CRAFT_LAWS::inertia_mass` are `measured(1.0)`; the `0.9` they carried was Pulse's.
-- **Steering clamp: open on both**, not checked. Omega's steering was not found among the
-  `vminss` users of `0x01310000`-`0x01330000` (`FUN_01320c10` is a geometry clamp); the route
-  left is its craft update from `Craft_UpdateSurfaceProbes` (`0x0131b510`, reached by a virtual
-  call), then the class block's `Turning` offsets. Both titles keep
-  `steer_ramp_clamped` `inherited(false, "Pulse")`.
+- **Steering clamp: ported to Omega (2026-12-21)**, whose ramp stops at the stick on every arm
+  ([craft-update.md](../ps4-omega-eu/craft-update.md), read and stepped live). **Its tensor is not turned with
+  the hull**: the live rate fits a diagonal in the world's axes to six decimals. 2048: open, not checked; it
+  keeps `steer_ramp_clamped` `inherited(false, "Pulse")`.
 
 ## Wired
 

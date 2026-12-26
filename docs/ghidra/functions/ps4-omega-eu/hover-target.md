@@ -4,8 +4,7 @@
 `/omega/eboot-ps4-omega-eu.bin`). The question: Omega's craft sat visibly higher above the floor than the original's on
 the grid (both compare pairs), and HD holds its craft low there
 ([hover-target.md](../ps3-hdfury-eu/hover-target.md)). Read statically, no live capture (no PS4 emulator route reads
-craft memory). Unnamed: the function stays `FUN_01316960` (the craft update, by this block alone; not renamed, below 50
-confidence in the name).
+craft memory). The function is `Craft_Update` since ([craft-update.md](craft-update.md), 2026-12-21).
 
 | Omega `FUN_01316960` | HD `Craft_Update` | Meaning |
 | --- | --- | --- |

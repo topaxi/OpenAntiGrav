@@ -345,6 +345,9 @@ pub struct Options {
     /// A campaign cell's score target. A score Eliminator takes this and never the `KILLS`
     /// pick above, which another title's kill count may have stored.
     pub eliminator_score_target: Option<u32>,
+    /// A campaign Eliminator event's clock in seconds: the race ends when it runs out, never on
+    /// the score. `None` for a race with no authored limit.
+    pub eliminator_time_limit: Option<u32>,
     /// The zone a Zone Battle races to: a campaign cell's `NitroElim*` for its rung, or the
     /// title's Racebox default when `None` ([`oag_title::zone_battle::ZoneBattle::default_target`]).
     pub zone_battle_target: Option<u16>,
@@ -491,6 +494,10 @@ pub struct Options {
     /// race (`oag_game::race_seed`), so only `--race`, headless runs and tests ride the fixed
     /// one.
     pub seed: Option<u64>,
+    /// The seed a seeded advert pool is shuffled from, or `None` for the race's own
+    /// ([`crate::adverts::pool_seed`]). **A capture aid**: the original's is in RAM
+    /// at `0x08a8e7d0` (Pure, `docs/ghidra/functions/psp-pure-usa/billboards.md`).
+    pub advert_seed: Option<u32>,
     /// What the grid's roster is drawn from instead of [`Self::seed`], or `None` for the seed
     /// itself. A race started again over a finished race's hulls draws a fresh world seed and
     /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load"), and so does
@@ -606,6 +613,8 @@ impl LaidPoses {
 pub struct SimSetup {
     /// Which mode's rules the race runs under.
     pub mode: Mode,
+    /// [`Options::eliminator_time_limit`].
+    pub eliminator_time_limit: Option<u32>,
     /// Unresolved, like [`Options::eliminator_kill_target`] - [`Race::start`]
     /// is what applies [`Mode::ELIMINATOR_KILL_TARGET_DEFAULT`].
     pub eliminator_kill_target: Option<u32>,
@@ -731,6 +740,13 @@ pub struct SimSetup {
     /// The disc's `<Collision shipWallCofR>`, the craft-wall restitution; `None` where it
     /// authors none, which leaves the engine's ([`oag_physics::laws::Laws::wall_restitution`]).
     pub wall_restitution: Option<f32>,
+    /// The disc's `<Collision shipShipCofR>`; `None` where it authors none. Only a title whose
+    /// pair resolver reads it ([`oag_title::craft_laws::UpdateLaws::pair_restitution_from_file`])
+    /// takes it.
+    pub pair_restitution: Option<f32>,
+    /// The circuit's family shares a wall touch among the hull points that made it
+    /// ([`oag_title::race::CircuitLineage::shares_hull_contacts`]).
+    pub shares_hull_contacts: bool,
     /// The disc's `<AIShipKillBalancing>` for this race's class, `None` where the title's
     /// damage code has no AI kill floor (`oag_title::destroyed::DestroyedCraft::ai_kill_floor`)
     /// or its file authors none for the class (`crate::ai_kill_floor`).

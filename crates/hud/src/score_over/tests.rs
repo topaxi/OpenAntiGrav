@@ -12,6 +12,7 @@ const LAYOUT: &str = r#"
 <Text name="PositionTxt"><Values idstring="IG_HUD_POS" font="HUD" align="right" vertalign="top" x="900" y="10"/></Text>
 <Text name="Position"><Values font="HUD" align="right" vertalign="top" x="900" y="30"/></Text>
 <Text name="TimeLimitTxt"><Values idstring="IG_HUD_TIME" font="HUD" align="left" vertalign="top" x="15" y="75"/></Text>
+<Text name="TimeLimit"><Values string="" font="HUD" align="left" vertalign="top" x="100" y="75"/></Text>
 <Text name="PosTag0"><Values string="" scale="0.3" font="HUD" align="right" vertalign="middle" x="897" y="130"/></Text>
 <Text name="PosTag1"><Values string="" scale="0.3" font="HUD" align="right" vertalign="middle" x="897" y="150"/></Text>
 </Screen>
@@ -91,4 +92,16 @@ fn a_layout_with_a_target_line_is_left_alone() {
     let texts: Vec<&str> = drawn.iter().map(|(text, ..)| text.as_str()).collect();
     assert!(!texts.contains(&"18/50"), "{texts:?}");
     assert!(texts.iter().any(|t| t.ends_with("( 27 )")), "{texts:?}");
+}
+
+/// Fails if the clock stays hidden on a timed race, or is not the original's `M.SS.hh`.
+#[test]
+fn a_timed_race_shows_its_time_left_under_the_layouts_label() {
+    let mut timed = readout();
+    timed.time_left_ticks = Some(180 * 60 - 1);
+    let drawn = drawn(LAYOUT, &timed);
+    let texts: Vec<&str> = drawn.iter().map(|(text, ..)| text.as_str()).collect();
+    assert!(texts.contains(&"2.59.98"), "{texts:?}");
+    assert!(texts.iter().any(|t| t.contains("TIME")), "{texts:?}");
+    assert_eq!(super::clock(0), "0.00.00");
 }

@@ -117,6 +117,9 @@ TITLE_VOCABULARY = "oag-title"
 # rule already forbids the only crate that could try).
 NOT_TITLE_PACKAGES = {
     "oag-assets",
+    # Draws a title's cloud atlas by `oag_title::clouds::CloudLook`.
+    "oag-fx",
+    "oag-fx-render",
     "oag-game",
     "oag-hud",
     # Takes the pad families from `oag_title::prompts`; no title's data.

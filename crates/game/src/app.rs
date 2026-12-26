@@ -29,6 +29,8 @@ mod loading_stage;
 mod menu_stage;
 mod overlay;
 mod picker_stage;
+#[cfg_attr(target_arch = "wasm32", path = "app/pipelines_ahead/web.rs")]
+mod pipelines_ahead;
 mod pointer;
 mod pose;
 mod prepare;
@@ -156,7 +158,9 @@ pub fn main() -> Result<()> {
     let cli = Cli::parse_from(["oag-game"]);
     #[cfg(not(target_os = "ios"))]
     let cli = Cli::parse();
+    let recording = crate::pipeline_recording::Recording::begin();
     let result = run(cli);
+    recording.finish();
     // Every route out of `run` has dropped its session by now; a worker still inside the driver
     // must finish before the process exit tears the driver down under it.
     oag_thread::gpu_workers::finish();

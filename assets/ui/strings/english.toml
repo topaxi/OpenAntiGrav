@@ -281,6 +281,7 @@ OAG_RACE_START = { text = "START", human = false }
 # Read from Rust for any page: a class no driver covers, and the CUSTOM track
 # title a `titles_available` row offers.
 OAG_RACE_NO_DRIVER = { text = "NO OPPONENTS: NO DRIVER FOR THIS CLASS", human = false }
+OAG_RACE_SOL_CLASS = { text = "SOL NEEDS SPEED CLASS PHANTOM", human = false }
 OAG_CUSTOM_TRACKS = { text = "CUSTOM", human = false }
 OAG_CUSTOM_TRACKS_CHECKING = { text = "still checking this file", human = false }
 OAG_REMIX_CHECKING_DISC = { text = "checking the disc", human = false }
