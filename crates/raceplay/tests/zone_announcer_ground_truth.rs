@@ -15,9 +15,9 @@
 //! regression reads as a changed grain list rather than as a voice that sounds
 //! slightly wrong.
 
+use oag_core::Rng;
 use oag_formats::sblk::timeline::Timeline;
 use oag_formats::sblk::{Bank, Sound};
-use oag_core::Rng;
 use oag_sound::sfx::{Announcer, pcm_memo};
 use oag_title::SequenceTick;
 
