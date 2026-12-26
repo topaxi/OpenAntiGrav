@@ -2,6 +2,7 @@
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (SELECT), as `oag-game --race` takes them.
 
+use crate::iso::Game;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -50,6 +51,15 @@ pub fn image() -> Option<String> {
     let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
     text.split_whitespace()
         .find_map(|word| word.strip_prefix("image=").map(Into::into))
+}
+
+/// The first of `games` whose file name holds the `image=` part; the card's file system may
+/// give the name in capitals.
+pub fn named(games: &[Game]) -> Option<&Game> {
+    let part = image()?.to_ascii_lowercase();
+    games
+        .iter()
+        .find(|game| game.name().to_ascii_lowercase().contains(&part))
 }
 
 /// `launcher` in `quick.txt`: the chooser is shown and picks its `image=` card by itself.

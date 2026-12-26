@@ -15,9 +15,10 @@
 //! regression reads as a changed grain list rather than as a voice that sounds
 //! slightly wrong.
 
+use oag_core::Rng;
 use oag_formats::sblk::timeline::Timeline;
 use oag_formats::sblk::{Bank, Sound};
-use oag_sound::sfx::Announcer;
+use oag_sound::sfx::{Announcer, pcm_memo};
 use oag_title::SequenceTick;
 
 /// The milestone numbers Pulse's own ladder names.
@@ -307,4 +308,42 @@ fn hd_s_milestones_are_the_whole_line_as_a_stereo_pair_and_a_silent_child() {
         "{:?}",
         announcer.report
     );
+}
+
+/// A console's load keeps waveforms compressed, so a milestone cannot be mixed
+/// into one sound: it is played as one delayed voice a grain, the same grains the
+/// desktop lays out (`docs/formats/psp-audio.md`, "The PSP's sound chip").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_compressed_load_keys_each_grain_of_a_milestone_on_its_own_delay() {
+    for image in ["pulse-psp-usa.chd", "pulse-psp-eu.chd"] {
+        let Some(mut opened) = open(image) else {
+            continue;
+        };
+        let table = opened.title.race.zone_announcer.expect("a ladder");
+        let levels = opened.title.race.sounds.cue_level_law.value;
+        let blob = bank_of(&mut opened);
+        let bank = Bank::parse(&blob).expect("bank parses");
+        let announcer = pcm_memo::scoped_as(pcm_memo::Form::Adpcm, || {
+            Announcer::load(&mut opened.archives, Some(table), levels, None)
+        });
+        let ticks = SequenceTick::Psp.ticks_per_second().expect("a tick");
+        for milestone in PULSE_MILESTONES {
+            let cue = bank
+                .cue_named(&format!("zone_{milestone}"))
+                .expect("the milestone's cue");
+            let want: Vec<(f64, i32)> = bank
+                .cue_timeline(&cue)
+                .grains
+                .iter()
+                .map(|g| (f64::from(g.tick) / ticks, g.angle))
+                .collect();
+            let voices = announcer
+                .line_voices(milestone, &mut Rng::new(1))
+                .unwrap_or_else(|| panic!("{image} zone_{milestone}: no voices"));
+            let got: Vec<(f64, i32)> = voices.iter().map(|v| (v.delay, v.angle)).collect();
+            assert_eq!(got, want, "{image} zone_{milestone}");
+            assert!(voices.iter().all(|v| v.sound.compressed().is_some()));
+        }
+    }
 }

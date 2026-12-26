@@ -52,6 +52,7 @@ mod iso;
 mod math;
 #[path = "../../../n3ds/app/src/moving.rs"]
 mod moving;
+mod musicprobe;
 mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
@@ -1713,6 +1714,7 @@ fn run() {
         start.0, start.1
     ));
     report.say("loading...".into());
+    musicprobe::run_if_asked(&mut report);
     // The measuring words go straight to the recorded races; a player has the menu.
     if std::fs::metadata("quick.txt").is_err() || has_word("front") {
         play::menu(&mut report);

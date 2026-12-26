@@ -130,15 +130,14 @@ leaves the program: HOME quits, and the program starts on the launcher again. Th
 seconds later. A race after it has one allocator chunk (256 KiB) less than one after a single
 game, from slots left in size classes the race needs fewer of.
 
-A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the
-banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
-chip"). No announcer and no music. Holding L as a race starts, or `nosound` in `quick.txt`,
-races it silent; `keylog` writes every cue, voice start, stop and hold into `result-menu.txt`, which
-`ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. `savetest` has a race that leaves no record write
-and remove a file as large as a full `records.toml` at its end, and says how long that took.
-A race's block then ends
-with `sound:` lines: voices alive, `sceSas` time, late grains, waveforms held and what did
-not load, and the race thread's time a tick.
+A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the banks' own
+PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound chip"). The announcer
+speaks as on the desktop; no music. Holding L as a race starts, or `nosound` in `quick.txt`, races
+it silent; `keylog` writes every cue, voice start, stop and hold into `result-menu.txt`, which
+`ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. `savetest` has a race that
+leaves no record write and remove a file as large as a full `records.toml` at its end, and says
+how long that took. A race's block then ends with `sound:` lines: voices alive, `sceSas` time,
+late grains, waveforms held and what did not load, and the race thread's time a tick.
 
 A race from the ISO draws only what the circuit's authored visibility sets allow: the sets are
 loaded from the track's `.vex` (`oag_mesh::pvs::TrackSets`), and each picture takes the sections

@@ -39,13 +39,7 @@ pub(crate) fn choose(
     failed: &[String],
     idle: &mut u32,
 ) -> Result<Option<Game>, String> {
-    // The card's file system may give the name in capitals.
-    let wanted = script::image().and_then(|part| {
-        let part = part.to_ascii_lowercase();
-        games
-            .iter()
-            .find(|g| g.name().to_ascii_lowercase().contains(&part))
-    });
+    let wanted = script::named(games);
     let auto = script::launcher();
     if let Some(game) = wanted.filter(|_| !auto) {
         return Ok(Some(game.clone()));
