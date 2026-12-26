@@ -3,6 +3,7 @@
 //! race-boundary prefetch and the `MUSIC SOURCE` row.
 
 use super::*;
+use crate::playlist::Pick;
 use crate::song::{Song, name_song};
 
 /// A music track that has been read and decoded, before a voice is started on it.
@@ -95,34 +96,11 @@ pub struct RacePick {
     saved: Option<RaceMusicState>,
 }
 
-/// The index half of a [`RacePick`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pick {
-    /// This track of the booted order.
-    Exact(usize),
-    /// The track after this one, wrapping at the listing's length.
-    After(usize),
-    /// The track before this one, wrapping at the listing's length.
-    Before(usize),
-    /// A run's first race: one past the menu's [`MUSIC_TRACK`] when the menu
-    /// plays a soundtrack track (a PS2 boot), so the race does not restart the
-    /// recording the menu was playing; else [`MUSIC_TRACK`]. Decided by the
-    /// booted platform, not by whether the menu's loop has landed yet.
-    FirstRace,
-    /// A run's first race under a random order: any song of the playlist, drawn from this
-    /// seed once the worker knows how many there are; on a PS2 boot never the menu's.
-    Random(u64),
-}
-
 impl RacePick {
     /// Track `index` of the booted order, from its start.
     #[must_use]
     pub fn exact(index: usize) -> Self {
-        Self {
-            index: Pick::Exact(index),
-            seek: None,
-            saved: None,
-        }
+        Pick::Exact(index).into()
     }
 
     /// This pick checking `saved` first, a place [`Audio::restore_race_music`] could not.
@@ -130,53 +108,25 @@ impl RacePick {
         Self { saved, ..self }
     }
 
-    /// A run's first race: [`Pick::FirstRace`].
-    pub(super) fn first_race() -> Self {
-        Self {
-            index: Pick::FirstRace,
-            seek: None,
-            saved: None,
-        }
-    }
-
-    /// A run's first race under a random order, drawn from `seed`.
-    pub(super) fn random_first(seed: u64) -> Self {
-        Self {
-            index: Pick::Random(seed),
-            seek: None,
-            saved: None,
-        }
-    }
-
     /// The track after `index`, from its start.
+    #[cfg(test)]
     pub(super) fn after(index: usize) -> Self {
-        Self {
-            index: Pick::After(index),
-            seek: None,
-            saved: None,
-        }
+        Pick::After(index).into()
     }
 
     /// The track before `index`, from its start.
+    #[cfg(test)]
     pub(super) fn before(index: usize) -> Self {
-        Self {
-            index: Pick::Before(index),
-            seek: None,
-            saved: None,
-        }
+        Pick::Before(index).into()
     }
 
     /// The index this names when it needs no listing, which is what lets an
     /// already decoded track start on the spot. Never reads or waits.
     pub(super) fn known(&self, discs: &MusicDiscs) -> Option<usize> {
-        match (self.index, self.saved) {
-            (Pick::Exact(index), None) => Some(index),
-            (Pick::FirstRace, None) => match discs.booted()? {
-                Platform::Ps2 => None,
-                _ => Some(MUSIC_TRACK),
-            },
-            _ => None,
+        if self.saved.is_some() {
+            return None;
         }
+        self.index.known(discs.booted()? == Platform::Ps2)
     }
 
     /// [`Self::resolve`]'s index, for a unit test.
@@ -187,35 +137,17 @@ impl RacePick {
 
     /// The track, the seek and the restore verdict, on the worker's thread.
     fn resolve(self, discs: &MusicDiscs, len: usize) -> Resolved {
-        let normal = match self.index {
-            Pick::Exact(index) => index,
-            Pick::FirstRace if discs.booted() != Some(Platform::Ps2) => MUSIC_TRACK,
-            Pick::Random(seed) => {
-                playlist::random_first_index(seed, len, discs.booted() == Some(Platform::Ps2))
-            }
-            Pick::Before(index) => {
-                if len == 0 {
-                    warn!(
-                        "audio: could not list the booted disc's soundtrack, so the race \
-                         playlist stays on track {index} rather than the one before it"
-                    );
-                }
-                playlist::previous_index(index, len)
-            }
-            Pick::After(_) | Pick::FirstRace => {
-                let index = match self.index {
-                    Pick::After(index) => index,
-                    _ => MUSIC_TRACK,
-                };
-                if len == 0 {
-                    warn!(
-                        "audio: could not list the booted disc's soundtrack, so the race \
-                         playlist stays on track {index} rather than the one after it"
-                    );
-                }
-                playlist::next_index(index, len)
-            }
-        };
+        if len == 0
+            && let Pick::After(index) | Pick::Before(index) = self.index
+        {
+            warn!(
+                "audio: could not list the booted disc's soundtrack, so the race playlist \
+                 stays on track {index} rather than the one after or before it"
+            );
+        }
+        let normal = self
+            .index
+            .resolve(len, discs.booted() == Some(Platform::Ps2));
         let Some(saved) = self.saved else {
             return Resolved {
                 index: normal,
@@ -337,6 +269,16 @@ impl MusicFetchWorker {
             // the window down).
             Some(Err(_)) => failed("the music fetch panicked"),
             None => failed("the music fetch thread would not start"),
+        }
+    }
+}
+
+impl From<Pick> for RacePick {
+    fn from(index: Pick) -> Self {
+        Self {
+            index,
+            seek: None,
+            saved: None,
         }
     }
 }
