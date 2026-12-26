@@ -2,7 +2,7 @@
 status: measure
 titles: [omega]
 updated: 2026-12-26
-summary: "On four HD-era Omega grids the right wall's pattern sits 6 to 26 px off along the wall; camera, floor and left side agree"
+summary: "Four HD-era Omega grids: the right wall's pattern is 6 to 26 px off; likely the walls' unported panel ray march"
 ---
 
 # Omega's right wall draws its pattern shifted along the track
@@ -15,11 +15,16 @@ own long edges, the floor beside it and the left side agree to 1 or 2 px, so it 
 
 ## Open
 
-- Whether the pattern is the wall's texture coordinates or its geometry: the wall is one profile drawn along the track, so a shifted panel looks the
-  same either way. Not looked at in the model.
+- **Likely cause, not proved (confidence 65): the walls' displacement march is not drawn.** HD's own pairs of the same four circuits agree to
+  0 px in the same regions, so the shared layout and reader are right. Omega's walls name another family than HD's, `*_displacement2out` and
+  `track_surface_displaced2out`, with a displacement map, and Chenghou's program carries `Cg_PanelDisplacement`
+  ([shader-census.md](../../docs/rendering/shader-census.md)). The law is read for the 2048 roads
+  ([panel-displacement.md](../../docs/ghidra/functions/ps4-omega-eu/panel-displacement.md)): it samples the maps at a coordinate shifted along the
+  view ray, which slides the pattern most where the wall is seen at a low angle and leaves its edges alone. Not checked: that the other three
+  circuits' wall programs march too, and that the size and sign fit.
 
 ## Next Steps
 
-1. Subtract the panel positions of the right wall from the left wall's in Anulpha Pass's track model, and compare with the picture's shift
-   back-projected onto the wall (about an hour). A constant distance along the track points at the texture coordinates or a node transform.
-2. Check HD's own pairs of the same four circuits for it.
+1. Read the lightmapped wall program of `track_surface_displaced2out` (Anulpha; patch `data08.psarc`) for the march and its `Depth`
+   (`cargo run -p oag-rcs --example gcn_dump`), and work out the shift at 1600,480 in the pair against the measured `+10,+3` px.
+2. If it fits, draw it as the 2048 roads' march is drawn, for this family, and re-render the four pairs.
