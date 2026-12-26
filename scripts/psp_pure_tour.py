@@ -23,8 +23,9 @@ TEAM_ROWS = ("Feisar", "Auricom", "Qirex", "AG_Systems", "Piranha", "Assegai", "
 BASE_STATE = ce.MAIN / "data" / "saves" / "pure-psp" / "time-trial-vineta-vector-feisar-restart.ppst"
 #: A minted state is saved once the race clock passes this many seconds: past GO, the craft at rest.
 MINT_CLOCK_S = 6.0
-#: The craft updates a place is held for (Pure updates its craft at 30 Hz, so 90 is 3 s).
-PLACE_TICKS = 90
+#: The craft updates a place is held for: Pure updates its craft at 30 Hz, and a craft settling onto a slope takes
+#: about 5 s to stop moving.
+PLACE_TICKS = 180
 
 
 def wait_for_debugger(port, timeout=90.0):
