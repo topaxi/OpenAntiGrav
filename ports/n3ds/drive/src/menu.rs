@@ -7,6 +7,7 @@
 //! moves (ADR-0133).
 
 use oag_core::buttons::Input;
+use oag_raceplay::front::options::Options;
 use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -69,9 +70,14 @@ pub fn pause_tree(
     mode: &str,
 ) -> Result<Definition, String> {
     let pause = title.pause_menu.ok_or("the title has no pause screen")?;
-    let mut definition = tree(support, strings, title)?;
+    // The ports' pause loops take no changed row, so the disc's GAME OPTIONS is left out.
+    let support = support.replace(
+        "serves page:options\n",
+        "lacks page:options a parked race takes no changed row\n",
+    );
+    let mut definition = tree(&support, strings, title)?;
     definition.open_on_pause_screen(pause, mode, strings);
-    definition.adapt_to_host(title, &parsed(support)?);
+    definition.adapt_to_host(title, &parsed(&support)?);
     let resumes = definition
         .page(oag_ui::menu::PAUSE_PAGE)
         .is_some_and(|page| page.row_with_id("pause_resume").is_some());
@@ -130,6 +136,9 @@ pub struct Front {
     menu: Menu,
     reading: Option<Box<Reader>>,
     labels: Labels,
+    options: Options,
+    /// Set by a row of the OPTIONS pages, until the host takes it to keep.
+    changed: bool,
     skin: Skin,
     pick: Pick,
     title: &'static oag_title::Title,
@@ -151,6 +160,8 @@ impl Front {
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
+        Options::default().seed(&mut menu);
+        menu.settle();
         let skin = Skin::new(
             offer
                 .title()
@@ -164,10 +175,26 @@ impl Front {
             menu,
             reading: None,
             labels: licences::labels(strings),
+            options: Options::default(),
+            changed: false,
             skin,
             pick: pick.clone(),
             title: offer.title(),
         })
+    }
+
+    /// The menu with the OPTIONS rows on what the host has kept.
+    #[must_use]
+    pub fn with_options(mut self, options: Options) -> Self {
+        options.seed(&mut self.menu);
+        self.menu.settle();
+        self.options = options;
+        self
+    }
+
+    /// The options, once after a row changed them.
+    pub fn take_options(&mut self) -> Option<Options> {
+        std::mem::take(&mut self.changed).then(|| self.options.clone())
     }
 
     /// The page as it stands, for a port that draws it over the disc's own frame.
@@ -197,8 +224,12 @@ impl Front {
                     setting,
                     value: Value::Text(value),
                 } => {
-                    self.pick
-                        .change(&mut self.menu, self.title, &setting, value);
+                    if self.options.change(&setting, &value) {
+                        self.changed = true;
+                    } else {
+                        self.pick
+                            .change(&mut self.menu, self.title, &setting, value);
+                    }
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {

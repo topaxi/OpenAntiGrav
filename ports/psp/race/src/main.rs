@@ -447,6 +447,16 @@ fn start_sound(
     }
 }
 
+/// The OPTIONS rows on the race about to start, and on the sound that plays it.
+#[inline(never)]
+fn apply_options(session: &mut Session, picture: &mut Picture) {
+    let options = settings::Settings::kept().options;
+    options.apply(&mut session.field.race.core.sim);
+    if let Some(sound) = &mut picture.sound {
+        sound.set_mix(&options.audio);
+    }
+}
+
 /// Flies the desktop's recorded race: whether this machine got the same, and a tick's cost.
 #[inline(never)]
 fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
@@ -1017,6 +1027,7 @@ fn race(
     };
     session.field.race.core.sim.set_autopilot(!manual);
     start_sound(report, picture, &mut session, course, &choice, silent);
+    apply_options(&mut session, picture);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;

@@ -3,7 +3,20 @@
 use std::collections::BTreeSet;
 
 use oag_ui::language::StringTable;
-use oag_ui::menu::{Definition, Entry, For, Support, row_key};
+use oag_raceplay::front::Offer;
+use oag_raceplay::front::options::Options;
+use oag_ui::menu::{Definition, Entry, For, Menu, Support, row_key};
+
+/// A data folder's `choices.txt` with one of each.
+pub const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
+                           mode\tsingle_race\tSINGLE RACE\n\
+                           mode\ttime_trial\tTIME TRIAL\n\
+                           kills\t5\t5\n\
+                           circuit\t16_Track\tTALON\tData\\Environments\\16_Track\\track.vex\n\
+                           team\tAssegai\tASSEGAI\n\
+                           class\tVENOM\tVENOM\n\
+                           weapons\tOn\tON\n\
+                           weapons\tOff\tOFF\n";
 
 /// The whole tree for Pulse, before any host's trims.
 fn full() -> Definition {
@@ -82,4 +95,28 @@ pub fn rows(definition: &Definition) -> Vec<String> {
         at += 1;
     }
     rows
+}
+
+/// Every setting row a player reaches is one the port does something with: the race picks
+/// or the OPTIONS rows take it, or it is one of `own`, which the port handles itself.
+pub fn every_setting_row_does_something(definition: &Definition, own: &[&str]) {
+    let mut menu = Menu::new(definition.clone());
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut pick = offer.first();
+    let mut options = Options::default();
+    let mut idle = Vec::new();
+    for entry in definition.pages.iter().flat_map(|page| &page.entries) {
+        let Some(setting) = row_key(definition, entry)
+            .and_then(|key| key.strip_prefix("setting:").map(str::to_owned))
+        else {
+            continue;
+        };
+        let taken = own.contains(&setting.as_str())
+            || options.change(&setting, "25")
+            || pick.change(&mut menu, oag_pulse::TITLE, &setting, String::new());
+        if !taken {
+            idle.push(setting);
+        }
+    }
+    assert!(idle.is_empty(), "shown and nothing takes them: {idle:?}");
 }

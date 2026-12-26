@@ -1,6 +1,6 @@
-//! The records file on a filesystem that cannot replace a file in one step: two copies, each
-//! sealed by its first and last line (`docs/architecture/persistence.md`, "A port's records
-//! file").
+//! A port's files on a filesystem that cannot replace one in one step: two copies, each sealed
+//! by its first and last line (`docs/architecture/persistence.md`, "A port's records file").
+//! The records file is one, the settings file another ([`text`], [`save`]).
 //!
 //! The port supplies the three file operations as a [`Card`]; the order they happen in, and what
 //! each pair of files means, are here.
@@ -35,8 +35,22 @@ pub trait Card {
     /// Creates or truncates the file and writes `bytes`; whether all of it was written.
     fn write(&mut self, which: Slot, bytes: &[u8]) -> bool;
 
-    /// Moves the main file aside to `records.toml.invalid`; whether it went.
+    /// Moves the main file aside, under its name with `.invalid` after it; whether it went.
     fn set_aside(&mut self) -> bool;
+
+    /// The main file's name, for the notes.
+    fn name(&self) -> &'static str {
+        "records.toml"
+    }
+
+    /// Whether `text` is a file of this kind.
+    ///
+    /// # Errors
+    ///
+    /// Why it is not.
+    fn reads(&self, text: &str) -> Result<(), String> {
+        parse(text).map(|_| ()).map_err(|e| format!("{e:#}"))
+    }
 }
 
 /// `text` as a copy a port writes.
@@ -49,6 +63,13 @@ pub fn seal(text: &str) -> String {
 
 fn sealed(bytes: &[u8]) -> bool {
     bytes.ends_with(TAIL.as_bytes())
+}
+
+/// `bytes` without the lines [`seal`] added.
+fn unseal(bytes: &[u8]) -> Result<String, String> {
+    let text = core::str::from_utf8(bytes).map_err(|e| e.to_string())?;
+    let text = text.strip_prefix(HEAD).unwrap_or(text);
+    Ok(text.strip_suffix(&TAIL[1..]).unwrap_or(text).to_owned())
 }
 
 /// What the two files amount to.
@@ -65,15 +86,19 @@ enum State {
     Broken(String),
 }
 
-fn state(main: Option<Vec<u8>>, second: Option<Vec<u8>>) -> State {
-    let whole_second = second.filter(|bytes| sealed(bytes) && read_store(bytes).is_ok());
+fn state(
+    main: Option<Vec<u8>>,
+    second: Option<Vec<u8>>,
+    reads: impl Fn(&[u8]) -> Result<(), String>,
+) -> State {
+    let whole_second = second.filter(|bytes| sealed(bytes) && reads(bytes).is_ok());
     let Some(main) = main else {
         return whole_second.map_or(State::Fresh, State::Restore);
     };
     // The seal says the write was whole, not that a later hand edit left it readable.
     if sealed(&main) {
-        return match read_store(&main) {
-            Ok(_) => State::Main(main),
+        return match reads(&main) {
+            Ok(()) => State::Main(main),
             Err(error) => State::Broken(error),
         };
     }
@@ -84,8 +109,8 @@ fn state(main: Option<Vec<u8>>, second: Option<Vec<u8>>) -> State {
     if HEAD.as_bytes().starts_with(&main) {
         return State::Fresh;
     }
-    match read_store(&main) {
-        Ok(_) => State::Main(main),
+    match reads(&main) {
+        Ok(()) => State::Main(main),
         Err(error) => State::Broken(error),
     }
 }
@@ -93,6 +118,12 @@ fn state(main: Option<Vec<u8>>, second: Option<Vec<u8>>) -> State {
 fn read_store(bytes: &[u8]) -> Result<(Store, Vec<String>), String> {
     let text = core::str::from_utf8(bytes).map_err(|e| e.to_string())?;
     parse(text).map_err(|e| format!("{e:#}"))
+}
+
+fn checked(card: &impl Card, bytes: &[u8]) -> Result<(), String> {
+    core::str::from_utf8(bytes)
+        .map_err(|e| e.to_string())
+        .and_then(|text| card.reads(text))
 }
 
 /// Writes `bytes` and reads them back.
@@ -111,27 +142,30 @@ fn put(card: &mut impl Card, which: Slot, bytes: &[u8]) -> Result<(), String> {
 fn settle(card: &mut impl Card, notes: &mut Vec<String>) -> Result<Option<Vec<u8>>, String> {
     let main = card.read(Slot::Main)?;
     let second = card.read(Slot::Second)?;
-    match state(main, second.clone()) {
+    let name = card.name();
+    let found = state(main, second.clone(), |bytes| checked(card, bytes));
+    match found {
         State::Fresh => Ok(None),
         State::Main(bytes) => Ok(Some(bytes)),
         State::Restore(bytes) => {
             put(card, Slot::Main, &bytes)?;
-            notes.push("records.toml restored from records.toml.new".into());
+            notes.push(format!("{name} restored from {name}.new"));
             Ok(Some(bytes))
         }
         State::Broken(error) => {
             if !card.set_aside() {
                 return Err(format!(
-                    "records.toml does not parse ({error}) and could not be moved aside"
+                    "{name} does not parse ({error}) and could not be moved aside"
                 ));
             }
             notes.push(format!(
-                "records.toml does not parse ({error}); moved to records.toml.invalid"
+                "{name} does not parse ({error}); moved to {name}.invalid"
             ));
-            match state(None, second) {
+            let found = state(None, second, |bytes| checked(card, bytes));
+            match found {
                 State::Restore(bytes) => {
                     put(card, Slot::Main, &bytes)?;
-                    notes.push("records.toml restored from records.toml.new".into());
+                    notes.push(format!("{name} restored from {name}.new"));
                     Ok(Some(bytes))
                 }
                 _ => Ok(None),
@@ -155,7 +189,21 @@ pub fn open(card: &mut impl Card) -> Result<(Store, Vec<String>), String> {
     Ok((store, notes))
 }
 
-/// Writes `text` ([`Store::to_text`]): the second copy, then the main one, each read back. The
+/// The kept file's own text, empty with nothing kept, restored or set aside as [`open`] does.
+///
+/// # Errors
+///
+/// Why the files are left alone: nothing may be written this run.
+pub fn text(card: &mut impl Card) -> Result<(String, Vec<String>), String> {
+    let mut notes = Vec::new();
+    let kept = match settle(card, &mut notes)? {
+        Some(bytes) => unseal(&bytes)?,
+        None => String::new(),
+    };
+    Ok((kept, notes))
+}
+
+/// Writes `text` ([`Store::to_text`], or a settings file's): the second copy, then the main one, each read back. The
 /// second copy is only written while the main one is whole, so at every moment one of them is.
 ///
 /// # Errors

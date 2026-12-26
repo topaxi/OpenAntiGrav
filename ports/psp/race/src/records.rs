@@ -20,15 +20,16 @@ use crate::power;
 /// What the firmware answers for a file that is not there.
 const NOT_FOUND: u32 = 0x8001_0002;
 
-struct Stick {
+pub struct Stick {
     /// The program's folder, with its slash: a new thread has no working directory.
-    folder: &'static str,
+    pub folder: &'static str,
     /// The file name before `.toml`.
-    name: &'static str,
+    pub name: &'static str,
 }
 
 /// The records' own name, and the one a save test writes and removes again.
 const RECORDS: &str = "records";
+pub const SETTINGS: &str = "settings";
 const SAVE_TEST: &str = "savetest";
 /// The size of a save test's file: a records file with some forty rows.
 const SAVE_TEST_BYTES: usize = 8192;
@@ -92,6 +93,26 @@ impl Card for Stick {
             let written = sys::sceIoWrite(file, bytes.as_ptr().cast(), bytes.len());
             let closed = sys::sceIoClose(file);
             usize::try_from(written).is_ok_and(|written| written == bytes.len()) && closed >= 0
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self.name {
+            SETTINGS => "settings.toml",
+            SAVE_TEST => "savetest.toml",
+            _ => "records.toml",
+        }
+    }
+
+    fn reads(&self, text: &str) -> Result<(), String> {
+        if self.name == SETTINGS {
+            toml::from_str::<toml::Table>(text)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        } else {
+            oag_records::parse(text)
+                .map(|_| ())
+                .map_err(|e| format!("{e:#}"))
         }
     }
 

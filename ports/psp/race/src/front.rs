@@ -41,6 +41,7 @@ fn front_menu(
     pick.supply(&mut menu, offer, strings);
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
+    settings.options.seed(&mut menu);
     menu.settle();
     menu
 }
@@ -210,6 +211,8 @@ impl Front {
                         } else {
                             Power::Performance
                         });
+                    } else if self.settings.options.change(&setting, &value) {
+                        self.keep();
                     } else {
                         self.pick
                             .change(&mut self.menu, self.offer.title(), &setting, value);

@@ -55,7 +55,8 @@ fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, EXTRAS; EXTRAS holds LICENCES alone.
+    // RACEBOX, OPTIONS, EXTRAS; EXTRAS holds LICENCES alone.
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Cross);
@@ -73,6 +74,38 @@ fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
     press(&mut front, Button::Circle);
     assert!(front.reading().is_none());
     assert_eq!(front.menu_mut().page().id, "licences");
+}
+
+#[test]
+fn the_options_rows_change_and_are_handed_to_the_host() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, OPTIONS: AUDIO is its first row, SFX VOLUME that page's.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "audio");
+    assert!(front.take_options().is_none());
+    press(&mut front, Button::Left);
+    let changed = front.take_options().expect("the row changed");
+    assert_eq!(changed.audio.sfx_volume, 90);
+    assert_eq!(changed.audio.master_volume, 100);
+    assert!(front.take_options().is_none(), "taken once");
+    // Back, CONTROLS, SIDESHIFT.
+    press(&mut front, Button::Circle);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Right);
+    assert_eq!(
+        front.take_options().expect("changed").controls.scheme,
+        "novice"
+    );
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Right);
+    let changed = front.take_options().expect("changed");
+    assert_eq!(changed.controls.pilot_assist, "normal");
+    assert_eq!(changed.audio.sfx_volume, 90, "what was changed before stays");
 }
 
 #[test]

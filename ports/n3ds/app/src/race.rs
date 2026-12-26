@@ -15,6 +15,7 @@
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
+use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
@@ -817,11 +818,17 @@ fn offer(root: &str) -> Result<Offer, String> {
     Ok(offer)
 }
 
-fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front, String> {
+fn front(
+    offer: &Offer,
+    session: &Session,
+    disc: Option<&Shell>,
+    options: &Options,
+) -> Result<Front, String> {
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
-        return Front::new(offer, &session.pick, &shell.strings, rows.line_height);
+        return Front::new(offer, &session.pick, &shell.strings, rows.line_height)
+            .map(|front| front.with_options(options.clone()));
     }
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
@@ -831,6 +838,13 @@ fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front
         &strings,
         session.field.hud.default_font.line_height,
     )
+    .map(|front| front.with_options(options.clone()))
+}
+
+/// The OPTIONS rows on the race about to start, and on the sound that plays it.
+fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
+    options.apply(&mut session.field.race.core.sim);
+    audio.set_mix(&options.audio);
 }
 
 /// The lower screen's words under the menu.
@@ -907,6 +921,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut audio = sound::Audio::open(mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.load(&offer, &mut session));
+    let mut options = if testing {
+        Options::default()
+    } else {
+        picks::options()
+    };
+    apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
         report.push(audio.mix_test(&mut session, ticks)?);
     }
@@ -976,7 +996,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     {
         None
     } else {
-        Some(front(&offer, &session, disc.as_ref())?)
+        Some(front(&offer, &session, disc.as_ref(), &options)?)
     };
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -1066,6 +1086,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 &mut menu_input,
                 face.unwrap_or(&session.field.hud.default_font),
             );
+            if let Some(changed) = shown_menu.take_options() {
+                options = changed;
+                if !testing {
+                    picks::keep(&session.pick, &options);
+                }
+            }
             if start.is_some() {
                 flow.press(Press::Start);
             }
@@ -1172,7 +1198,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session, disc.as_ref())?);
+            menu = Some(front(&offer, &session, disc.as_ref(), &options)?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
@@ -1183,7 +1209,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if let Some(pick) = start {
             menu = None;
             if !testing {
-                picks::keep(&pick);
+                picks::keep(&pick, &options);
             }
             let other = pick != session.pick;
             // A race that has run starts again; an untouched grid is the race itself.
@@ -1230,6 +1256,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh {
+            apply_options(&options, &mut session, &mut audio);
             flow.loaded();
             // In a build that carries its data, ZL held as a race begins runs it silent.
             let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
