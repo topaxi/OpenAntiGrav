@@ -9,9 +9,9 @@
 
 use anyhow::{Context, Result};
 use oag_raceplay::campaign::read_grids;
-use oag_tables::race_campaign::{self, Grid};
+use oag_tables::race_campaign::Grid;
 use oag_ui::language::StringTable;
-use oag_ui_screens::campaign::{CellSelection, Layout};
+use oag_ui_screens::campaign::Layout;
 use oag_ui_screens::picker::FaceScales;
 
 use oag_hud::sprite::Sheet;
@@ -1108,32 +1108,9 @@ fn load_omega(
     })
 }
 
-/// The rung a `Cell Selection` opens on: the rung the player last browsed to
-/// on this title's campaign if there is one, else the title's fresh-profile
-/// default. HD/Fury's default is `Easy`, not Pulse's `Medium` - see
-/// `oag_ui_screens::campaign::CellSelection::difficulty`'s own doc for the
-/// RPCS3 measurement.
-#[must_use]
-pub fn with_opening_difficulty(
-    model: CellSelection,
-    records: &oag_records::Store,
-    campaign_title: &str,
-    is_hd: bool,
-) -> CellSelection {
-    if let Some(saved) = records.campaign_difficulty(campaign_title) {
-        model.with_default_difficulty(oag_raceplay::campaign::unlock::to_campaign_difficulty(
-            saved,
-        ))
-    } else if is_hd {
-        model.with_default_difficulty(race_campaign::Difficulty::Easy)
-    } else {
-        model
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{gate_glow, with_opening_difficulty};
+    use super::gate_glow;
 
     /// Only Pulse's title record says its front end blooms, and a title that does not drops the
     /// stamps its (shared) screen code emits.
@@ -1196,26 +1173,5 @@ mod tests {
         let mut appended = list().body;
         super::drop_value_stamps(&ps2, &mut appended);
         assert!(matches!(appended.as_slice(), [Draw::GlowTexel]));
-    }
-
-    /// A saved rung beats the title's default; with none saved, Pulse opens
-    /// on Medium and HD on Easy; a rung saved for one title never reaches
-    /// another.
-    #[test]
-    fn the_cell_screen_opens_on_the_saved_rung_else_the_title_default() {
-        use oag_records::{Difficulty as Stored, Store};
-        use oag_tables::race_campaign::Difficulty;
-        use oag_ui_screens::campaign::CellSelection;
-        let open = |records: &Store, title: &str, hd: bool| {
-            with_opening_difficulty(CellSelection::new(Vec::new()), records, title, hd).difficulty()
-        };
-        let mut records = Store::default();
-        assert_eq!(open(&records, "pulse", false), Difficulty::Medium);
-        assert_eq!(open(&records, "hd", true), Difficulty::Easy);
-        records.set_campaign_difficulty("pulse", Stored::Hard);
-        records.set_campaign_difficulty("hd", Stored::Medium);
-        assert_eq!(open(&records, "pulse", false), Difficulty::Hard);
-        assert_eq!(open(&records, "hd", true), Difficulty::Medium);
-        assert_eq!(open(&records, "pure", false), Difficulty::Medium);
     }
 }
