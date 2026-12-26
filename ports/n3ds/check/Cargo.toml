@@ -11,6 +11,7 @@ anyhow = "1"
 n3ds-drive = { path = "../drive", features = ["sound"] }
 oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
+oag-display = { path = "../../../crates/display" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-pulse = { path = "../../../crates/pulse" }
 oag-hud = { path = "../../../crates/hud" }
