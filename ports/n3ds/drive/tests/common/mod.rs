@@ -113,7 +113,13 @@ pub fn every_setting_row_does_something(definition: &Definition, own: &[&str]) {
         };
         let taken = own.contains(&setting.as_str())
             || options.change(&setting, "25")
-            || pick.change(&mut menu, oag_pulse::TITLE, &setting, String::new());
+            || pick.change(
+                &mut menu,
+                oag_pulse::TITLE,
+                &offer.circuits,
+                &setting,
+                String::new(),
+            );
         if !taken {
             idle.push(setting);
         }

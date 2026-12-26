@@ -51,6 +51,7 @@ use oag_tables::fexml::{Node, parse};
 
 mod model_unlock;
 pub mod modes;
+pub mod zone;
 pub use model_unlock::{MedalCount, ModelUnlock};
 
 /// How many laps the race a player is setting up runs: the mode's own count

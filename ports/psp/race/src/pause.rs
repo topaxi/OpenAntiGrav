@@ -86,8 +86,8 @@ impl<'a> Pausing<'a> {
     }
 
     /// The circuit NEXT RACE runs after `current`.
-    pub fn next_circuit(&self, current: &str) -> Option<String> {
-        self.front.as_deref()?.next_circuit(current)
+    pub fn next_circuit(&self, current: &str, mode: oag_race::Mode) -> Option<String> {
+        self.front.as_deref()?.next_circuit(current, mode)
     }
 
     /// Puts up the screens of the race `field` has finished, where the disc's read; whether

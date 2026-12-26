@@ -125,3 +125,60 @@ fn a_title_with_no_race_setup_offers_no_kills_or_weapons_and_keeps_the_files_wor
         "Pulse's kills list is required"
     );
 }
+
+/// Pure keeps Zone's circuits apart from the race ones; Pulse's are some of them.
+const PURE_ZONE: &str = "mode\tzone\tZONE\n\
+                         zone\tZone 1\tZONE 1\ta/track.vex\n\
+                         zone\tZone 2\tZONE 2\tb/track.vex\n";
+
+#[test]
+fn zone_lists_its_own_circuits_and_the_pick_follows_the_mode() {
+    let offer = Offer::parse(&format!("{CHOICES}{PURE_ZONE}")).expect("choices");
+    let ids = |mode| -> Vec<&str> {
+        offer
+            .circuits
+            .of(mode)
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect()
+    };
+    assert_eq!(ids(oag_race::Mode::Zone), ["Zone 1", "Zone 2"]);
+    assert_eq!(ids(oag_race::Mode::TimeTrial), ["16_Track", "03_Track"]);
+
+    let kept = |mode: &str, track: &str| {
+        let race = Race {
+            mode: mode.into(),
+            track: track.into(),
+            ..Race::default()
+        };
+        Pick::kept(&offer, &race, &Ai::default()).circuit
+    };
+    assert_eq!(kept("zone", "Zone 2"), "Zone 2");
+    assert_eq!(kept("zone", "03_Track"), "Zone 1");
+    assert_eq!(kept("time_trial", "03_Track"), "03_Track");
+
+    let definition = oag_ui::menu::Definition::built_in(&StringTable::default()).expect("menu");
+    let mut menu = Menu::new(definition);
+    let mut pick = offer.first();
+    pick.circuit = "03_Track".into();
+    for (mode, circuit) in [("zone", "Zone 1"), ("time_trial", "16_Track")] {
+        assert!(pick.change(
+            &mut menu,
+            offer.title(),
+            &offer.circuits,
+            "race.mode",
+            mode.into(),
+        ));
+        assert_eq!(pick.circuit, circuit, "{mode}");
+    }
+}
+
+/// A folder converted before lists no Zone circuits, and offers Zone on what it holds.
+#[test]
+fn a_folder_without_zone_lines_flies_zone_from_the_race_list() {
+    let offer = offer();
+    assert_eq!(
+        offer.circuits.of(oag_race::Mode::Zone),
+        offer.circuits.race.as_slice()
+    );
+}

@@ -263,7 +263,7 @@ fn one_race(
     }
     Ok(pausing
         .take_next()
-        .then(|| pausing.next_circuit(&choice.track))
+        .then(|| pausing.next_circuit(&choice.track, choice.mode))
         .flatten())
 }
 

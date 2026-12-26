@@ -815,6 +815,19 @@ fn offer(root: &str) -> Result<Offer, String> {
     }
     let text = std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?;
     let mut offer = Offer::parse(&text)?;
+    // A folder converted before lists no Zone circuits: offer the ones it holds Zone's files of.
+    if offer.circuits.zone.is_empty() {
+        offer.circuits.zone = offer
+            .circuits
+            .race
+            .iter()
+            .filter(|item| {
+                let at = format!("circuits/{}/{}/circuit.pack", item.id, pack::ZONE_FOLDER);
+                std::path::Path::new(&at).exists()
+            })
+            .cloned()
+            .collect();
+    }
     // A folder without the file races the disc's own numbers, and the log says so.
     if let Ok(mods) = std::fs::read_to_string(tuning::FILE) {
         offer.tuning = Tuning::parse(&mods)?;

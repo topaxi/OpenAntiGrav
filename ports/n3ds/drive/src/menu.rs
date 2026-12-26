@@ -8,7 +8,7 @@
 
 use oag_core::buttons::Input;
 use oag_raceplay::front::options::{Options, Unwritten};
-use oag_raceplay::front::{Offer, Pick};
+use oag_raceplay::front::{Circuits, Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -96,6 +96,7 @@ fn parsed(support: &str) -> Result<Support, String> {
 pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
     let entry = offer
         .circuits
+        .of(pick.mode())
         .iter()
         .find(|c| c.id == pick.circuit)
         .map_or_else(String::new, |c| c.entry.clone());
@@ -142,6 +143,7 @@ pub struct Front {
     skin: Skin,
     pick: Pick,
     title: &'static oag_title::Title,
+    circuits: Circuits,
 }
 
 impl Front {
@@ -180,6 +182,7 @@ impl Front {
             skin,
             pick: pick.clone(),
             title: offer.title(),
+            circuits: offer.circuits.clone(),
         })
     }
 
@@ -234,8 +237,13 @@ impl Front {
                     if self.options.change(&setting, &value) {
                         self.unwritten.changed(&self.menu.page().id);
                     } else {
-                        self.pick
-                            .change(&mut self.menu, self.title, &setting, value);
+                        self.pick.change(
+                            &mut self.menu,
+                            self.title,
+                            &self.circuits,
+                            &setting,
+                            value,
+                        );
                     }
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
