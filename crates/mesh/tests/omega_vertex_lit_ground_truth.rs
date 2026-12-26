@@ -6,7 +6,8 @@
 //! (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`, "The vertex-lit permutation").
 //!
 //! **The disc-backed test is `#[ignore]`d and never runs in CI.** It needs game content; run with
-//! `just test-data`. Dropping the PS4 arm of `psp2`'s `nova_vertex` turns it red.
+//! `just test-data`. Dropping the PS4 arm of `psp2`'s `nova_vertex` turns the first test red;
+//! dropping its `vertex_lit` gate turns the second red.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -14,9 +15,10 @@ use std::path::Path;
 use oag_assets::psarc::Archive;
 use oag_mesh::mesh::rcs::psp2;
 
-const ARCHIVES: [&str; 2] = [
+const ARCHIVES: [&str; 3] = [
     "ps4/omega-eu/uroot/data00.psarc",
     "ps4/omega-eu/uroot/data02.psarc",
+    "ps4/omega-eu/uroot/data04.psarc",
 ];
 
 fn open() -> Option<Vec<Archive>> {
@@ -88,4 +90,42 @@ fn omegas_vertex_lit_surfaces_take_their_nova_colour_and_no_ambient() {
             );
         }
     }
+}
+
+/// Subway's signs, billboards and video screens carry `NOVAColor` that their pixel programs
+/// never read: they keep their own shading rather than taking the curve.
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_emissive_materials_are_not_lit_by_their_nova_colour() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let entry = "Data/environments2048/subway/track.final.rcsmodel";
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(entry).expect("the circuit ships");
+    let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+    let (_, report) = psp2::build(entry, &blob, None, &mut read).expect("builds");
+    let lit = decoded
+        .submeshes
+        .iter()
+        .filter(|s| !s.ps4_nova_colour.is_empty() && s.lightmap_texcoords.is_empty())
+        .filter(|s| {
+            let name = s
+                .material
+                .map_or("", |m| decoded.materials[m].name.as_str());
+            let name = name.to_ascii_lowercase();
+            !["fc01_emissive", "fc02_effects", "videoscreen"]
+                .iter()
+                .any(|f| name.contains(f))
+        })
+        .count();
+    assert!(
+        report.nova_vertex_submeshes > 500,
+        "the lit surfaces are lit"
+    );
+    assert!(
+        report.nova_vertex_submeshes <= lit,
+        "{} vertex-lit submeshes, at most {lit} are of lit materials",
+        report.nova_vertex_submeshes
+    );
 }

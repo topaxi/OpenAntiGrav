@@ -89,6 +89,7 @@ mod two_taps;
 mod uv_flip;
 mod uv_keys;
 mod vertex_blend;
+mod vertex_lit;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
@@ -578,6 +579,7 @@ fn build_scanned(
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
+    let vertex_lit = vertex_lit::plan(&decoded, ps4, &mut *textures);
     let unlit_emissive = vita_slots::unlit_emissive(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
@@ -808,7 +810,11 @@ fn build_scanned(
             &submesh.colours
         };
         // Omega's snow and tarmac roads write their own vertex channels.
-        let nova_vertex = !vertex_sign
+        let lit_by_nova = submesh
+            .material
+            .is_some_and(|m| vertex_lit.get(m) == Some(&true));
+        let nova_vertex = lit_by_nova
+            && !vertex_sign
             && lit > 0.5
             && twin_here.is_none()
             && !hull_factor
