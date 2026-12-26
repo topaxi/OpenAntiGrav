@@ -16,6 +16,7 @@ use psp::sys::{
 };
 
 use crate::gu;
+use crate::pages::{self, Band};
 
 /// The largest side of a texture. A page up to twice as wide is read through two windows.
 pub(crate) const MOST: usize = 512;
@@ -163,6 +164,8 @@ const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
 struct Part {
     texture: Texture,
     additive: bool,
+    /// The band of the sheet it is read from.
+    band: usize,
     /// The first texel column of the window of the page it is read through.
     from: usize,
     /// A glyph's body and outline; nothing on the sheet, whose corners carry their own.
@@ -179,7 +182,8 @@ struct Kept {
 }
 
 pub struct Painter {
-    sheet: Picture,
+    /// The HUD sheet, cut as the menu's is: Pure's is higher than the GE reads.
+    sheet: Vec<Band>,
     fonts: [Picture; 4],
     /// Lays out the draws that changed.
     screen: Screen,
@@ -191,18 +195,7 @@ impl Painter {
     pub fn new(field: &Field) -> Result<Self, std::string::String> {
         let hud = &field.hud;
         let big = |w, h| format!("a HUD page of {w} by {h} does not fit two windows of {MOST}");
-        let sheet = &hud.sheet;
-        let sheet = picture(
-            sheet.width,
-            sheet.height,
-            TexturePixelFormat::Psm8888,
-            4,
-            |at| {
-                let p = &sheet.rgba[at * 4..][..4];
-                [p[0], p[1], p[2], p[3]]
-            },
-        )
-        .ok_or_else(|| big(sheet.width, sheet.height))?;
+        let sheet = pages::sheet_bands(&hud.sheet)?;
         let font = |atlas: &oag_ui::font::Atlas| {
             glyphs(atlas, 0..atlas.height).ok_or_else(|| big(atlas.width, atlas.height))
         };
@@ -222,10 +215,8 @@ impl Painter {
 
     /// The pages' bytes.
     pub fn bytes(&self) -> usize {
-        core::iter::once(&self.sheet)
-            .chain(&self.fonts)
-            .map(|p| p.texels.len() * 16)
-            .sum()
+        let fonts: usize = self.fonts.iter().map(Picture::bytes).sum();
+        fonts + self.sheet.iter().map(Band::bytes).sum::<usize>()
     }
 
     /// The HUD, where `shown`, and `overlay` over it, into the frame being built.
@@ -356,37 +347,43 @@ impl Painter {
             kept.parts.clear();
             for run in &self.screen.triangles.runs {
                 let sheet = run.texture == Texture::Sheet;
-                let page = if sheet {
-                    &self.sheet
-                } else {
-                    &self.fonts[face]
-                };
-                for v in &self.screen.triangles.vertices[run.vertices.clone()] {
-                    // A glyph's first corner is its left one, so past the line it is all past it.
-                    let second = page.width > MOST && v.uv[0] > MOST as f32;
-                    let part = Part {
-                        texture: run.texture,
-                        additive: run.additive,
-                        from: if second { MOST } else { 0 },
-                        colors: (!sheet).then_some([v.color, v.border]),
+                for triangle in self.screen.triangles.vertices[run.vertices.clone()].chunks_exact(3)
+                {
+                    let (band, top, wide) = if sheet {
+                        let (band, top) = pages::band_of(&self.sheet, triangle);
+                        (band, top, self.sheet[band].page.wide())
+                    } else {
+                        (0, 0.0, self.fonts[face].width)
                     };
-                    match kept.parts.last_mut() {
-                        Some((last, count)) if *last == part => *count += 1,
-                        _ => kept.parts.push((part, 1)),
+                    for v in triangle {
+                        // A glyph's first corner is its left one, so past the line it is all
+                        // past it.
+                        let second = wide > MOST && v.uv[0] > MOST as f32;
+                        let part = Part {
+                            texture: run.texture,
+                            additive: run.additive,
+                            band,
+                            from: if second { MOST } else { 0 },
+                            colors: (!sheet).then_some([v.color, v.border]),
+                        };
+                        match kept.parts.last_mut() {
+                            Some((last, count)) if *last == part => *count += 1,
+                            _ => kept.parts.push((part, 1)),
+                        }
+                        kept.corners.push(Corner {
+                            uv: [v.uv[0] - part.from as f32, v.uv[1] - top],
+                            color: packed(if sheet {
+                                v.color
+                            } else {
+                                [v.border[0], v.border[1], v.border[2], v.color[3]]
+                            }),
+                            at: [
+                                offset[0] + v.at[0] * scale,
+                                offset[1] + v.at[1] * scale,
+                                0.0,
+                            ],
+                        });
                     }
-                    kept.corners.push(Corner {
-                        uv: [v.uv[0] - part.from as f32, v.uv[1]],
-                        color: packed(if sheet {
-                            v.color
-                        } else {
-                            [v.border[0], v.border[1], v.border[2], v.color[3]]
-                        }),
-                        at: [
-                            offset[0] + v.at[0] * scale,
-                            offset[1] + v.at[1] * scale,
-                            0.0,
-                        ],
-                    });
                 }
             }
         }
@@ -407,7 +404,7 @@ impl Painter {
         count: usize,
     ) {
         let page = if part.texture == Texture::Sheet {
-            self.sheet.page()
+            self.sheet[part.band].page
         } else {
             self.fonts[face].page()
         };
