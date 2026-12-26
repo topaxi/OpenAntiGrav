@@ -402,6 +402,8 @@ impl Race {
     /// A person's spends on their weapon buttons, each on its press: BOOST is fire and ABSORB
     /// is absorb, as [`Self::spend_pickup`] reads them (`docs/gameplay/race-modes.md`,
     /// "Zone Battle").
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn spend_zone_battle(
         &mut self,
         slot: usize,
