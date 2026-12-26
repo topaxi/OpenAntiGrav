@@ -217,3 +217,53 @@ fn a_2048_craft_turns_over_its_own_flip_time() {
     }
     assert_eq!(ticks, 30);
 }
+
+/// A replay of a timed event rebuilds with its clock: the rules hash and every stored state hash
+/// agree.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_replay_of_a_timed_event_rebuilds_its_clock() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let source = source.display().to_string();
+    let options = oag_raceplay::Options {
+        source: source.clone(),
+        seed: Some(3),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    };
+    let loaded = oag_raceplay::load_event(&options, "2048 - Event 4-2").expect("loading Event 4-2");
+    let seed = loaded.setup.seed;
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.start_recording(oag_replay::Header::new(
+        "2048",
+        "default",
+        "eliminator",
+        "venom",
+        "default",
+        seed,
+    ));
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+        race.core.sim.drain_cues();
+    }
+    let replay = race.recorded().expect("recording");
+    let setup = replay.header.setup.as_ref().expect("setup");
+    assert_eq!(setup.eliminator_time_limit, Some(180));
+    let mut again = oag_raceplay::replay::rebuild(&replay.header, &source).expect("rebuilds");
+    assert_eq!(again.core.sim.rules_hash(), rules);
+    oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
+        for event in events {
+            again
+                .core
+                .sim
+                .apply_event(event)
+                .expect("the event applies");
+        }
+        again.tick(inputs);
+        again.core.sim.drain_cues();
+        again.core.sim.state_hash()
+    })
+    .expect("0 state mismatches");
+}
