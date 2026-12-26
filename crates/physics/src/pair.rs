@@ -198,15 +198,13 @@ fn axes(body: &Body) -> [Vec3; 3] {
 
 /// How much of the authored hull box a craft actually collides with.
 ///
-/// **Ours, a feel knob rather than a measurement**: there is no original to match
-/// (`0x08815ccc` reports nothing), so only play sets it.
+/// 2048's and Omega's own share: 2048's collision box holds half extents of `0.375` of the file's
+/// size (`docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`). The other titles take
+/// the same value unread.
 ///
 /// Below `1.0` because `<Misc width height length>` is a **bounding** box sized to the widest
-/// point: a real Pulse craft is `5.5 x 3.5 x 13`, whose half-length `6.5` is within a whisker
-/// of the `6.45` bounding radius `oag-view` reports for the Feisar mesh. A hull tapers hard
-/// toward the nose, so a full-size box collides along its whole length at the widest width and
-/// craft bump where the models visibly miss (reported from play twice). Applied to every axis
-/// because the taper is in plan *and* profile.
+/// point, and a hull tapers toward the nose: a full-size box collides where the models visibly
+/// miss.
 pub const HULL_SCALE: f32 = 0.75;
 
 /// `<Misc width height length>` as half-extents on those axes, scaled by

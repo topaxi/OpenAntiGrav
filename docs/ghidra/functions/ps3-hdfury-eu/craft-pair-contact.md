@@ -73,6 +73,23 @@ in `D` 20. Not captured: an oblique hit at 30 units/s, and a placed pair already
 
 `crates/physics/tests/hd_craft_pair.rs` runs ten single and seven double contacts through ours.
 
+## What one hit costs a player, Pulse's law against this one
+
+The captured contacts put through both laws, two craft of pools `133` to `147`. Where a cell has two turns they are the two craft's.
+
+| Hit | Closing speed | Speed change | Shield | Turn after, deg/s |
+| --- | ---: | ---: | ---: | ---: |
+| into a tail | `20` | `11` -> `20` | `0.38` -> `0.68` | `0` -> `0` |
+| into a tail, off centre | `59` | `32` -> `58` | `1.12` -> `2.03` | `0` -> `10` |
+| into a tail | `118` | `63` -> `114` | `2.19` -> `3.98` | `0` -> `36` / `11` |
+| side by side | `5` | `2.6` -> `4.7` | `0.09` -> `0.17` | `0` -> `0` |
+| side by side | `18` | `9.2` -> `16.7` | `0.32` -> `0.58` | `0` -> `6` |
+| nose on | `40` | `22` -> `40` | `0.77` -> `1.41` | `0` -> `3` |
+| nose on | `99` | `52` -> `94` | `1.81` -> `3.28` | `0` -> `38` / `0` |
+| nose into a side | `28` | `15` -> `28` | `0.53` -> `0.97` | `0` -> `5` |
+
+A hit throws and costs `1.8` times as much, and one off centre turns the craft.
+
 ## A race of eight, Pulse's pair law against this one (2026-12-26)
 
 `crates/raceplay/tests/pair_law_sweep.rs` (`#[ignore]`d, `OAG_SWEEP=1`): Talon's Junction and Ubermall at Venom, Vineta K and Sol 2 at Phantom, twelve nudged starts a circuit, both laws from the
