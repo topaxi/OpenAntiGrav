@@ -42,6 +42,10 @@ impl Positions {
         Self { at, blocks }
     }
 
+    pub(crate) fn at(&self, index: usize) -> Option<Vec3> {
+        self.at.get(index).copied()
+    }
+
     /// The positions of `run` with their indices.
     pub(crate) fn of(&self, run: std::ops::Range<usize>) -> impl Iterator<Item = (usize, Vec3)> {
         let first = run.start;
