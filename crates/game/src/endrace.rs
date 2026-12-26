@@ -208,7 +208,9 @@ pub fn load(
             anyhow::bail!("this title's EndRace screens are the touch dialect: use touch::load")
         }
         Some(oag_title::EndRaceDialect::Pure) => {
-            anyhow::bail!("this title's EndRace screens are Pure's chain: use pure::load")
+            anyhow::bail!(
+                "this title's EndRace screens are Pure's chain: use oag_ui_screens::shell::endrace::pure::load"
+            )
         }
         // `None` keeps the Pulse reader it always had: a title whose file is
         // unread fails on the missing entry below, which is the answer.
