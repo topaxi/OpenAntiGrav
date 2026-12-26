@@ -21,14 +21,16 @@ FROM docker.io/library/debian:bookworm-slim
 # PipeWire when the host runs it and falls back to ALSA when it does not, see
 # crates/audio/Cargo.toml). All three are link-time only: the produced binary
 # loads the host's own libudev.so.1/libasound.so.2/libpipewire-0.3.so.0 at
-# runtime (see docs/tools/packaging.md#what-is-bundled), so this image never
-# ships any of them. libclang-dev is the one build-time-only outlier:
+# runtime (see docs/tools/packaging.md#what-is-bundled); only libpipewire also
+# rides along, for a host that has none. libclang-dev is the one build-time-only outlier:
 # `libspa-sys` generates its bindings with bindgen, which needs libclang to
 # parse SPA's headers. Bookworm's PipeWire is 0.3.65, and both sys crates ask
 # for `0.3`/`0.2`, so the frozen version is new enough. g++ builds the one C++
 # dependency, `ctt-astcenc` (the texture compression encoder in oag-game); the
 # CHD reader, the AV1 decoder and wgpu are all Rust. make, nasm and xz-utils
 # build FFmpeg's libavcodec from its tarball (`oag-avcodec`, which curl fetches).
+# The X11 and keyboard libraries are not built against: scripts/build-appimage.sh
+# copies them into the package for a system without them.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -40,6 +42,9 @@ RUN apt-get update \
         libclang-dev \
         libpipewire-0.3-dev \
         libudev-dev \
+        libxcursor1 \
+        libxi6 \
+        libxkbcommon-x11-0 \
         make \
         nasm \
         pkg-config \

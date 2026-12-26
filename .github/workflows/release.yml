@@ -83,10 +83,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # `appimage` ends the AppImage's name: no "linux", which the AppImage catalog warns
+        # about, and the architecture as appimagetool spells it. `platform` ends the tarball's.
         include:
           # Baseline x86-64: any 64-bit PC.
           - artifact: linux
             platform: linux-x86_64
+            appimage: x86_64
             runner: ubuntu-24.04
             cpu_args: ""
             tarball: true
@@ -95,7 +98,7 @@ jobs:
           # start on a CPU without AVX2/FMA/BMI2, so it is not offered as the
           # general download. See docs/tools/packaging.md, "A CPU-tier build".
           - artifact: steamdeck
-            platform: steamdeck-x86_64
+            appimage: steamdeck-x86_64
             runner: ubuntu-24.04
             cpu_args: "--target-cpu znver2"
             tarball: false
@@ -104,6 +107,7 @@ jobs:
           # container.
           - artifact: linux-arm64
             platform: linux-arm64
+            appimage: aarch64
             runner: ubuntu-24.04-arm
             cpu_args: ""
             tarball: true
@@ -121,7 +125,7 @@ jobs:
         run: |
           mkdir -p dist
           scripts/build-appimage.sh --container ${{ matrix.cpu_args }} \
-            --out "dist/OpenAntiGrav-${VERSION}-${{ matrix.platform }}.AppImage"
+            --out "dist/OpenAntiGrav-${VERSION}-${{ matrix.appimage }}.AppImage"
       # The tarball is the same binary as the AppImage (for a distribution
       # package or a machine without FUSE). Only the general builds get one:
       # the Deck's CPU-tier build is an AppImage for the Deck.
@@ -493,8 +497,9 @@ jobs:
   # maintainer reads the notes and artifacts, then publishes by hand.
   # Later artifacts are another `needs:` entry and another artifact name in the
   # download pattern. The game's files are `OpenAntiGrav-<version>-<platform>.<ext>`
-  # and the server's is `oag-server-<version>-linux-x86_64.tar.gz`. A release
-  # candidate (`-rc.N`) is drafted as a pre-release.
+  # (docs/tools/releases.md, "Artifacts") and the server's is
+  # `oag-server-<version>-linux-x86_64.tar.gz`. A release candidate (`-rc.N`) is
+  # drafted as a pre-release.
   release:
     name: draft GitHub Release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
