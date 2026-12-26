@@ -183,23 +183,33 @@ fn a_split_wave_is_drawn_and_heard_on_both_routes() {
     assert!(twice, "the fronts were never drawn apart");
 }
 
-/// Walks a front into each of `race`'s forks: it splits, and later there is one again.
-pub(super) fn splits_and_joins(race: &Race, track: &str) {
+/// Walks a front into each of `race`'s forks: it splits, and later there is one again. A
+/// `backward` wave forks where the routes join.
+pub(super) fn splits_and_joins(race: &Race, track: &str, backward: bool) {
     let spline = &race.core.sim.spline;
     let mut forks = 0;
     for path in 0..u16::MAX {
         if spline.control_count(path) == 0 {
             break;
         }
-        let next = oag_weapons::projectile::quake::fronts::Paths::next(&**spline, path);
-        if next[1].is_none() {
+        use oag_weapons::projectile::quake::fronts::Paths;
+        let ahead = if backward {
+            Paths::prev(&**spline, path)
+        } else {
+            Paths::next(&**spline, path)
+        };
+        if ahead[1].is_none() {
             continue;
         }
         forks += 1;
         let mut fronts = oag_weapons::projectile::quake::fronts::Fronts {
             lead: oag_weapons::projectile::quake::fronts::Cursor {
                 path,
-                node: u16::try_from(spline.control_count(path) - 2).expect("a node"),
+                node: if backward {
+                    1
+                } else {
+                    u16::try_from(spline.control_count(path) - 2).expect("a node")
+                },
                 past: 0.0,
             },
             second: None,
@@ -207,7 +217,7 @@ pub(super) fn splits_and_joins(race: &Race, track: &str) {
         let (mut split, mut joined) = (false, false);
         // 270 units a second for two minutes, well past any lap.
         for _ in 0..7200 {
-            fronts.walk(&**spline, 4.5, false);
+            fronts.walk(&**spline, 4.5, backward);
             split |= fronts.second.is_some();
             if split && fronts.second.is_none() {
                 joined = true;
@@ -229,7 +239,7 @@ fn every_2048_fork_splits_the_wave_and_joins_it_again() {
         let Some(race) = start(track) else {
             return;
         };
-        splits_and_joins(&race, track);
+        splits_and_joins(&race, track, false);
     }
 }
 
@@ -268,7 +278,7 @@ fn every_hd_fork_splits_the_wave_and_joins_it_again() {
             race.core.sim.quake_forks(),
             "{track}: the wave does not fork"
         );
-        splits_and_joins(&race, track);
+        splits_and_joins(&race, track, false);
     }
 }
 
