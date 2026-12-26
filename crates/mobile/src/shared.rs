@@ -1,6 +1,6 @@
-//! Games read where they are, without a copy: documents the player chose to use
-//! in place and the files of a folder they added (`docs/tools/android.md`,
-//! "Playing a game where it is").
+//! Games read where they are, without a copy: the installed release's (in a
+//! nightly), documents the player chose to use in place, and the files of a
+//! folder they added (`docs/tools/android.md`, "Playing a game where it is").
 //!
 //! The list and the descriptors come from the activity (`OagActivity`); this
 //! module reads its answers. The descriptors are handed to whoever registers
@@ -13,6 +13,8 @@ use crate::export::Error;
 /// Where a shared game comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
+    /// The installed release, offered to this nightly.
+    Release,
     /// A file or folder of the player's, used without copying.
     Document,
 }
@@ -40,6 +42,7 @@ pub struct Shared {
 pub fn parse(entry: &str) -> Option<Shared> {
     let mut lines = entry.splitn(6, '\n');
     let origin = match lines.next()? {
+        "release" => Origin::Release,
         "doc" => Origin::Document,
         _ => return None,
     };
@@ -255,9 +258,10 @@ mod tests {
 
     #[test]
     fn an_entry_reads_back_and_a_gone_one_has_no_size() {
-        let got = parse("doc\ncd\npulse.chd\n42\n7\ndoc:content://x/p").unwrap();
+        let got = parse("release\nrelease\npulse.chd\n42\n7\nrelease:pulse.chd").unwrap();
+        assert_eq!(got.origin, Origin::Release);
         assert_eq!((got.len, got.modified_ms), (Some(42), 7));
-        assert_eq!(got.key, "doc:content://x/p");
+        assert_eq!(got.key, "release:pulse.chd");
         let gone = parse("doc\nab\ngame.iso\n-1\n0\ndoc:content://x/a%0Ab").unwrap();
         assert_eq!(gone.len, None);
         assert_eq!(gone.origin, Origin::Document);

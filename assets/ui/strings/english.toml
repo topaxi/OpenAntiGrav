@@ -882,6 +882,7 @@ OAG_ADD_BUTTON_IN_PLACE = { text = "USE WITHOUT COPYING", human = true }
 OAG_ADD_IN_PLACE_NOTE = { text = "The file stays where it is. Keep it there.", human = true }
 OAG_ADD_BUTTON_GAMES_FOLDER = { text = "ADD GAMES FOLDER", human = true }
 OAG_CARD_NOT_COPIED = { text = "NOT COPIED", human = true }
+OAG_CARD_FROM_RELEASE = { text = "FROM THE RELEASE", human = true }
 OAG_SHARED_NO_NEW = { text = "NO NEW GAMES FOUND IN THIS FOLDER.", human = true }
 OAG_SHARED_GONE = { text = "File not found. Add it again.", human = true }
 OAG_SHARED_REMOVE = { text = "REMOVE FROM LIST", human = true }

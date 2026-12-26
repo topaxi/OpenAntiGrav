@@ -2,6 +2,7 @@ package org.openantigrav.game;
 
 import android.app.NativeActivity;
 import android.content.ClipData;
+import android.content.ContentProviderClient;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -225,12 +226,14 @@ public class OagActivity extends NativeActivity {
 
     /**
      * The games read in place, one entry each as "origin\ngroup\nname\nsize\nmodified\nkey":
-     * the documents the player chose to use without copying, and the files in the folders they
-     * added. A document that will not open any more has size -1. Files picked together and files
+     * the installed release's (a nightly only), the documents the player chose to use without
+     * copying, and the files in the folders they added. A document that will not open any more
+     * has size -1; a release that is not installed offers none. Files picked together and files
      * of one folder share a group.
      */
     public String[] sharedGames() {
         ArrayList<String> out = new ArrayList<>();
+        releaseGames(out);
         for (String entry : borrowed()) {
             String[] part = entry.split("\n", -1);
             if ("tree".equals(part[0])) {
@@ -243,6 +246,35 @@ public class OagActivity extends NativeActivity {
             }
         }
         return out.toArray(new String[0]);
+    }
+
+    /** The release's package when this is a nightly, else null. */
+    private String release() {
+        String name = getPackageName();
+        return name.endsWith(".nightly") ? name.substring(0, name.length() - 8) : null;
+    }
+
+    private void releaseGames(ArrayList<String> out) {
+        String from = release();
+        if (from == null) {
+            return;
+        }
+        Uri root = Uri.parse("content://" + from + ".games");
+        try (ContentProviderClient client =
+                getContentResolver().acquireUnstableContentProviderClient(root)) {
+            if (client == null) {
+                return;
+            }
+            try (Cursor c = client.query(root, null, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String name = c.getString(0);
+                    out.add("release\nrelease\n" + name + "\n" + c.getLong(1) + "\n"
+                            + c.getLong(2) + "\nrelease:" + name);
+                }
+            }
+        } catch (Exception e) {
+            // Not installed, another key, or gone while asked: it offers nothing.
+        }
     }
 
     private void folderGames(ArrayList<String> out, Uri tree) {
@@ -298,8 +330,19 @@ public class OagActivity extends NativeActivity {
      */
     public int openShared(String key) {
         try {
-            ParcelFileDescriptor opened = getContentResolver()
-                    .openFileDescriptor(Uri.parse(key.substring(4)), "r");
+            ParcelFileDescriptor opened;
+            if (key.startsWith("release:")) {
+                Uri uri = new Uri.Builder().scheme("content").authority(release() + ".games")
+                        .appendPath(key.substring(8)).build();
+                // Unstable: a release being updated or removed must not take this app with it.
+                try (ContentProviderClient client =
+                        getContentResolver().acquireUnstableContentProviderClient(uri)) {
+                    opened = client == null ? null : client.openFile(uri, "r");
+                }
+            } else {
+                opened = getContentResolver()
+                        .openFileDescriptor(Uri.parse(key.substring(4)), "r");
+            }
             if (opened == null) {
                 return -1;
             }

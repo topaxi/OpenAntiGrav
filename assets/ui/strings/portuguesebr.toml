@@ -690,6 +690,7 @@ OAG_ADD_BUTTON_IN_PLACE = { text = "USAR SEM COPIAR", human = false }
 OAG_ADD_IN_PLACE_NOTE = { text = "O arquivo fica onde está. Deixe-o lá.", human = false }
 OAG_ADD_BUTTON_GAMES_FOLDER = { text = "ADICIONAR PASTA DE JOGOS", human = false }
 OAG_CARD_NOT_COPIED = { text = "NÃO COPIADO", human = false }
+OAG_CARD_FROM_RELEASE = { text = "DA VERSÃO ESTÁVEL", human = false }
 OAG_SHARED_NO_NEW = { text = "NENHUM JOGO NOVO ENCONTRADO NESTA PASTA.", human = false }
 OAG_SHARED_GONE = { text = "Arquivo não encontrado. Adicione-o de novo.", human = false }
 OAG_SHARED_REMOVE = { text = "REMOVER DA LISTA", human = false }

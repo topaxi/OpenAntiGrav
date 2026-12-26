@@ -340,10 +340,11 @@ fn gone_row() -> Candidate {
     }
 }
 
-/// The library with one game read where it is, and one gone.
+/// The library with one game read where it is, one from the release, and one gone.
 fn shared_library() -> Vec<Candidate> {
     let mut rows = library();
     rows[1].source = "/oag-mounted/doc/ab/pulse.chd".into();
+    rows[0].source = "/oag-mounted/release/release/pulse.chd".into();
     rows.push(gone_row());
     rows
 }

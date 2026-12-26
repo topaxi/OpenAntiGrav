@@ -231,8 +231,15 @@ impl Chooser {
     /// What a card whose game is read where it is says, else `None`.
     #[must_use]
     pub(super) fn shared_label(&self, row: &Candidate) -> Option<String> {
-        oag_disc::mount::is_virtual(std::path::Path::new(&row.source))
-            .then(|| self.indexes.words.say("OAG_CARD_NOT_COPIED"))
+        let source = std::path::Path::new(&row.source);
+        oag_disc::mount::is_virtual(source).then(|| {
+            let released = source.starts_with(format!("{}/release", oag_disc::mount::VIRTUAL_ROOT));
+            self.indexes.words.say(if released {
+                "OAG_CARD_FROM_RELEASE"
+            } else {
+                "OAG_CARD_NOT_COPIED"
+            })
+        })
     }
 
     /// The pass the stage is to start, once.

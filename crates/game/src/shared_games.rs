@@ -20,6 +20,7 @@ const KINDS: [&str; 5] = ["iso", "chd", "vpk", "zip", "pkg"];
 /// The folder name under [`VIRTUAL_ROOT`] of an origin.
 const fn folder_of(origin: Origin) -> &'static str {
     match origin {
+        Origin::Release => "release",
         Origin::Document => "doc",
     }
 }
@@ -38,6 +39,7 @@ pub fn path_of(game: &Shared) -> PathBuf {
 pub fn origin_of(path: &Path) -> Option<Origin> {
     let rest = path.strip_prefix(VIRTUAL_ROOT).ok()?;
     match rest.components().next()?.as_os_str().to_str()? {
+        "release" => Some(Origin::Release),
         "doc" => Some(Origin::Document),
         _ => None,
     }
@@ -68,22 +70,34 @@ pub fn gone_rows() -> Vec<Candidate> {
         .collect()
 }
 
-/// `rows` without the ones read in place that are no game we know, or that the
-/// player also holds as a file of their own: the own copy is the one listed.
+/// `rows` without the ones read in place that are no game we know, or that
+/// duplicate a row the player has a better claim on: an own copy stands for a
+/// picked file, and either stands for the release's.
 #[must_use]
 pub fn shown(rows: Vec<Candidate>) -> Vec<Candidate> {
-    let own: Vec<(&str, Platform, Option<String>)> = rows
+    let rank = |row: &Candidate| match origin_of(Path::new(&row.source)) {
+        None => 0,
+        Some(Origin::Document) => 1,
+        Some(Origin::Release) => 2,
+    };
+    let held: Vec<(u8, &str, Platform, Option<String>)> = rows
         .iter()
-        .filter(|r| origin_of(Path::new(&r.source)).is_none())
-        .filter_map(|r| r.playable().map(|t| (t.name, r.platform, r.serial.clone())))
+        .filter_map(|r| {
+            r.playable()
+                .map(|t| (rank(r), t.name, r.platform, r.serial.clone()))
+        })
         .collect();
     rows.into_iter()
         .filter(|row| {
-            origin_of(Path::new(&row.source)).is_none()
+            let mine = rank(row);
+            mine == 0
                 || row.is_selectable()
                     && !row.playable().is_some_and(|t| {
-                        own.iter().any(|(name, platform, serial)| {
-                            *name == t.name && *platform == row.platform && *serial == row.serial
+                        held.iter().any(|(theirs, name, platform, serial)| {
+                            *theirs < mine
+                                && *name == t.name
+                                && *platform == row.platform
+                                && *serial == row.serial
                         })
                     })
         })
@@ -91,7 +105,8 @@ pub fn shown(rows: Vec<Candidate>) -> Vec<Candidate> {
 }
 
 /// Registers every game of `list` that can be read, opening none, and returns
-/// the player's own documents that cannot: the screen says those are gone.
+/// the player's own documents that cannot: the screen says those are gone. A
+/// release's game that cannot be read is simply not there.
 pub fn mount(
     list: &[Shared],
     open: impl Fn(&str) -> io::Result<File> + Send + Sync + Clone + 'static,
@@ -100,7 +115,9 @@ pub fn mount(
     for game in list {
         // A folder that is gone is listed by its own name, which is no file's.
         let Some(len) = game.len else {
-            gone.push(game.clone());
+            if game.origin == Origin::Document {
+                gone.push(game.clone());
+            }
             continue;
         };
         if !is_game_file(&game.name) {
