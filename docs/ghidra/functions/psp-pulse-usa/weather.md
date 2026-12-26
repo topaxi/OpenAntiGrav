@@ -399,8 +399,9 @@ Title check: HD, 2048 and Omega: not checkable here, the lens is Pulse-only code
 - **The original updates at its frame rate**: the wind step is not scaled by `dt`, so on the
   PSP's 30 fps the fall is half as fast in time. Ours is 60 Hz.
 - **Other titles.** The PS2 disc authors `<Weather>` on `07`, `11` (not on the PSP disc) and
-  `14`; since 2026-10-17 it is loaded and reported there (`circuit_weather`), not yet seen on a
-  PS2 frame. Wipeout HD carries neither effect.
+  `14`; since 2026-10-17 it is loaded and reported there (`circuit_weather`). Compared on PS2 frames
+  2026-12-26: ours draws no mist on that disc ("Where PS2 keeps it in memory"). Wipeout HD carries
+  neither effect.
 - **The PS2 executable has the same law** (2026-10-04, static, confidence **75**). In
   `SCES_547.48` the `TrackStartup` parser `FUN_00146668` reads the same attribute list
   (`MistInside` at `0x002a46f8`, referenced at `0x00146870`). Under the same gate
