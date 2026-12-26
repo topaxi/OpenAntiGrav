@@ -1,6 +1,7 @@
 # The save notice
 
-While a save is slow, a small line says so; a save that fails says so and can be tried again.
+While a save is slow, a small icon pulses in the top right corner; a save that fails says so and
+can be tried again.
 
 ## What the originals show
 
@@ -12,7 +13,7 @@ the files say, not in how they look on screen.
 | Pulse PSP | Pause and front-end `SaveSettingsProperly` screens | A screen titled `MSC_SAVING_PROFILE`; no input; a redirect ends it when the write ends | 85 |
 | Pulse PSP | Race end, `Race End Save` | A screen with no text widget, only redirects | 85 |
 | Pulse PSP | Save failed or card changed | Dialog `MSC_MSG_AUTOSAVE3`/`4` with `FE_CONTINUE`; autosave is then off, with no retry | 85 |
-| Pulse PSP | Memory Stick access | `TRC_MS_ACCESS` promises an access icon; the art and its in-race place were not located | 40 |
+| Pulse PSP, PS2 | Memory Stick access | `TRC_MS_ACCESS` promises an access icon. The discs ship an unreferenced HUD model `Data\HUD\memory_stick_anim.vex` with a picture of a Memory Stick; that it is that icon, and where it stood, are not read | 50 |
 | Pulse PS2 | Pause save | `MSC_SAVING_PROFILE` and `MC_AUTOSAVING` | 85 |
 | Pulse PS2 | Strings | `TRC_SAVING`, `TRC_SAVE_OK`, `TRC_SAVE_PROF_AGAIN` and others read `Not Used`; `MC_SAVE_FAIL_RETRY` is "Save failed, retry?" | 90 |
 | Pure | Race end | Lines "Autosaving profile", "Profile autosaved", "Autosaving ghost ship", "Ghost ship saved" | 85 |
@@ -21,33 +22,71 @@ the files say, not in how they look on screen.
 
 No XML read authors a duration or a place for any of it.
 
+2048 draws a picture of its own while a profile save is queued: `ICON_SAVE`, 64x64 at x 800, y 8
+on 960x544, pulsing, with no words
+([`save-icon.md`](../ghidra/functions/vita-2048-eu-v104/save-icon.md), confidence 90). It is the
+one place and motion read from any of the games. Omega loads the same art and no draw of it was
+found (checked, differs). HD/Fury ships two pictures, a profile and a ghost ship going to the hard
+drive (`Data/FE/Images/saveIcons.gtf`, `_fury` under Fury), and places them on its `Save Warning`
+and `Save Photo Icon` screens (85); whether an ordinary save draws them is not established.
+
 2048 and Omega carry the same ids, so one [`SaveWords`](../../crates/title/src/save_words.rs) table
 serves them and HD/Fury (checked, applies; ported).
 
 ## What the engine does
 
 The model is [`oag_ui::save_notice`](../../crates/ui/src/save_notice.rs): plain state over ticks,
-with no thread, clock or file, so another build's writer can feed it.
+with no thread, clock or file, so another build's writer can feed it. It answers a box and an
+alpha for the icon, and each host supplies the picture.
 
-- A save still running after 30 ticks (0.5 s) raises the line. It stays at least 60 ticks, then says
-  saved for 60 ticks. A shorter save shows nothing. These times are chosen, not measured.
-- The line is raised by the records, ghost, settings and automatic replay writers.
+- A save still running after 30 ticks (0.5 s) raises the icon. It stays at least 60 ticks. A
+  shorter save shows nothing, and nothing says that a save finished. These times are chosen, not
+  measured.
+- The icon is raised by the records, ghost, settings and automatic replay writers.
 - A failure of those, of the race music's place, of a pilot file or of KEEP shows at once, however
   fast it was.
 - A failure is asked about, with two answers, once the menus are on top with no other prompt open,
   never while something is driven. Trying again writes the same data; the other answer and Escape
   leave it. A failure at quit is only logged.
-- The disc's words are used where the booted title has them (the table above); settings, replay, pilot
-  and KEEP failures have no disc wording, and a title with none reads the project's own
-  `OAG_SAVE_*` strings.
-- In the menus the line stands flush in the lower right corner. Where a footer hint or the menu
-  ticker reaches that corner, it stands directly above them. In a race, whose HUD has the lower
-  corners, it is a tab at the top edge, centred, low enough to clear the split screen pickup icon.
-  The place is chosen, not measured; it was looked at on Pulse, Pure, HD/Fury, 2048 and Omega.
-- The line is part of the live window's overlay, so a headless capture never carries it.
-- Writes on the frame thread (settings changed in a menu) cannot show a running line, only a failure.
-  A web build writes inline, so it shows failures only.
+- While something is driven, a failure reads `SAVE FAILED` on a tab at the top edge, centred, low
+  enough to clear the split screen pickup icon. In the menus it stands flush in the lower right
+  corner, directly above a footer hint or the menu ticker where one reaches it.
+- The disc's words are used for the question where the booted title has them (the table above);
+  settings, replay, pilot and KEEP failures have no disc wording, and a title with none reads the
+  project's own `OAG_SAVE_*` strings.
+- Icon and words are part of the live window's overlay, so a headless capture never carries them.
+- Writes on the frame thread (settings changed in a menu) cannot show a running icon, only a
+  failure. A web build writes inline, so it shows failures only.
 - The campaign editor and photo mode keep their own messages.
+
+## The icon
+
+The same place, size and motion in all five games, taken from 2048's draw: 64/544 of the picture's
+height, pulsing between 16 and 255 of alpha over 96 pulse frames at 30 a second, starting opaque.
+The picture is 2048's 960x544 shape fitted into the window, so a 4:3 window puts it inside the band
+the menus and HUD stand in. In split screen it is drawn once, not per view.
+
+The top edge is 8/544 down and the right edge 96/960 in, except where that covers something. These
+moves are chosen, not measured, from stills of the menus and a race of each game:
+
+| Title | Where | Move | Clears |
+| --- | --- | --- | --- |
+| Pulse | Race | top 72/544 | the record time |
+| Pure | Race | top 64/544 | the bronze time |
+| Pure | Menus | right 160/960 | the logo in the corner |
+| HD/Fury | Race | top 100/544 | the record panel |
+| Omega | Race | top 76/544 | the record panel |
+
+Each title's picture and places are [`SaveIcon`](../../crates/title/src/save_icon.rs) data:
+
+| Title | Picture |
+| --- | --- |
+| Pulse | The texture of `memory_stick_anim.vex`, its clear shape drawn white on a dark round backing. The inversion is chosen, not measured: how the original draws the model is not read |
+| Pure | Our own drawing (`assets/ui/save/icon.svg`); no icon was found in its HUD models or textures |
+| HD/Fury | The disc's `saveIcons` profile cell, the ghost cell for a ghost, the `_fury` sheet under Fury |
+| 2048, Omega | The disc's `ICON_SAVE` |
+
+A picture that does not read leaves our drawing in its place.
 
 ## Testing a slow or failing save
 
@@ -62,4 +101,9 @@ A debug build reads three variables; a release build ignores them.
 ## Open
 
 - The retry of a pilot file, of KEEP and of the race music's place has no test.
-- A console build draws the line with `save_notice::bounds` and `draw`; none does yet.
+- A console build draws the icon and the line with `save_notice::icon_rect`, `bounds` and `draw`;
+  none does yet.
+- Whether an ordinary HD/Fury save draws its icon, and where: a run of the original under RPCS3
+  reached no screen while its shader cache compiled. To settle it, copy the shader cache of an
+  earlier HD run into a fresh profile, change an option, leave the page and grab the frames; about
+  20 minutes on an idle machine.

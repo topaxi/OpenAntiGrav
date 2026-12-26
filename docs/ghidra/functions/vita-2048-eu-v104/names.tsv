@@ -909,3 +909,7 @@
 0x8128db48	function	Particle_PushBarBatch	85	particle-bars.md
 0x811f75fe	function	MissileExplosion_Start	85	particle-bars.md
 0x81211592	function	Camera_ArmShake	90	camera-shake.md
+0x81223314	function	SaveIcon_Draw	90	save-icon.md
+0x8122344c	function	SaveIcon_DrawWhileSaving	85	save-icon.md
+0x81223d30	function	SaveManager_QueueProfileSave	80	save-icon.md
+0x81223e6c	function	SaveIcon_Load	90	save-icon.md

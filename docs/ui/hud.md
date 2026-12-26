@@ -1084,7 +1084,7 @@ Recorded so none of this reads as undiscovered work.
   menu](pause-menu.md)); it drops the parked race.
 - **Unreferenced `Data\HUD\*.vex` models** (Pure's gauge set, `Bar_1`/`Bar_3`/`Bar_outline_1` and `Zone_*`, is referenced and drawn as of 2026-10-22; the rest of the 26 below is not). `Bar_1`, `Speed`, `Shield`, `Lap`,
   `Position`, `Thrust`, 11 `Weapon_*`, `Zone_Bar_*`, `ghostship`, `grid`,
-  `memory_stick_anim`. Referenced by **no** layout's `Src=` and by no string in
+  `memory_stick_anim` (whose texture the [save icon](save-notice.md) draws). Referenced by **no** layout's `Src=` and by no string in
   `BOOT.BIN`. They are also `.vex` **version 4** with root class `0x0ee`, which
   [`vex.md`](../formats/vex.md) says does not occur in Pulse and
   `vex::CLASS_NAMES` does not know. A separate open thread; the 2D HUD is complete

@@ -67,64 +67,23 @@ fn escape_leaves_a_failed_save_and_it_is_not_asked_again() {
     );
 }
 
-/// The lower right corner of the main menu's frame, with `env` set.
-fn corner_of_the_menu(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
-    let shot = oag_testdata::scratch::dir(tag);
-    let path = shot.join("menu.png");
-    let run = drive_args(
-        image,
-        tag,
-        &format!("boot; ticks 90; screenshot {}", path.display()),
-        None,
-        env,
-        &[],
-    );
-    assert!(run.output.status.success(), "{}", run.why_not_success());
-    let decoder = png::Decoder::new(std::io::BufReader::new(
-        std::fs::File::open(&path).expect("the screenshot"),
-    ));
-    let mut reader = decoder.read_info().expect("a PNG");
-    let mut pixels = vec![0; reader.output_buffer_size().expect("its size")];
-    let info = reader.next_frame(&mut pixels).expect("its pixels");
-    let (width, height) = (info.width as usize, info.height as usize);
-    let row = info.line_size;
-    let channels = row / width;
-    (height - height / 12..height)
-        .flat_map(|y| {
-            let start = y * row + width * 9 / 10 * channels;
-            pixels[start..start + width / 10 * channels].to_vec()
-        })
-        .collect()
-}
-
-#[test]
-#[ignore = "needs a Pulse disc image under data/images/"]
-fn a_slow_save_is_drawn_over_the_menu() {
-    let Some(image) = pulse() else { return };
-    let without = corner_of_the_menu(&image, "save-without", &[]);
-    let with = corner_of_the_menu(&image, "save-with", &[("OAG_TEST_SAVE_STUCK", "records")]);
-    assert!(without != with, "the line is on the frame");
-}
-
-/// The frame of the racebox page in a 4:3 window, whose `Back` hint reaches the corner.
-fn racebox_at_4_3(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
+/// The frame `script` leaves in a window of 2048's screen shape, so the icon's places read in
+/// its own units.
+fn frame(image: &Path, tag: &str, script: &str, env: &[(&str, &str)]) -> Vec<u8> {
     let dir = oag_testdata::scratch::dir(tag);
     std::fs::create_dir_all(dir.join("oag")).expect("the profile");
     std::fs::write(
         dir.join("oag/settings.toml"),
-        "[display]\nwindow_size = \"1024x768\"\n",
+        "[display]\nwindow_size = \"960x544\"\n",
     )
     .expect("its settings");
-    let path = dir.join("page.png");
+    let path = dir.join("frame.png");
     let mut env = env.to_vec();
     env.push(("XDG_CONFIG_HOME", dir.to_str().expect("a UTF-8 path")));
     let run = drive_args(
         image,
         tag,
-        &format!(
-            "boot; select racebox; press cross; until page=race; ticks 90; screenshot {}",
-            path.display()
-        ),
+        &format!("{script}; screenshot {}", path.display()),
         None,
         &env,
         &[],
@@ -133,35 +92,61 @@ fn racebox_at_4_3(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
     std::fs::read(&path).expect("the screenshot")
 }
 
+/// The same frame without and with a save that never ends.
+fn without_and_with(image: &Path, tag: &str, script: &str) -> [Vec<u8>; 2] {
+    [
+        frame(image, &format!("{tag}-without"), script, &[]),
+        frame(
+            image,
+            &format!("{tag}-with"),
+            script,
+            &[("OAG_TEST_SAVE_STUCK", "records")],
+        ),
+    ]
+}
+
 #[test]
 #[ignore = "needs a Pulse disc image under data/images/"]
-fn the_corner_line_stands_above_a_footer_hint_that_reaches_it() {
+fn a_slow_save_shows_its_icon_top_right_of_the_menu() {
     let Some(image) = pulse() else { return };
-    let without = racebox_at_4_3(&image, "save-lift-without", &[]);
-    let with = racebox_at_4_3(
-        &image,
-        "save-lift-with",
-        &[("OAG_TEST_SAVE_STUCK", "records")],
-    );
-    // Over the lower half of the `Back` hint, then where the lifted line stands.
-    let hint = [880, 750, 110, 8];
-    let lifted = [880, 660, 110, 20];
-    assert_eq!(crop(&without, hint), crop(&with, hint), "the hint is clear");
+    let [without, with] = without_and_with(&image, "save-menu", "boot; ticks 90");
+    let icon = [800, 8, 64, 64];
     assert!(
-        crop(&without, lifted) != crop(&with, lifted),
-        "the line is above it"
+        crop(&without, icon) != crop(&with, icon),
+        "the icon is there"
     );
 }
 
-/// The pixels of `[x, y, width, height]` of a 1024 wide PNG.
+#[test]
+#[ignore = "needs a Pulse disc image under data/images/"]
+fn pulses_race_icon_stands_under_the_record_time() {
+    let Some(image) = pulse() else { return };
+    let script = "boot; select racebox; press cross; until page=race; select launch_race; \
+                  press cross; until screen=picker within 600; press cross; \
+                  until screen.id=ship-select; press cross; until stage=race within 6000; ticks 90";
+    let [without, with] = without_and_with(&image, "save-race", script);
+    let record = [800, 8, 64, 60];
+    let under = [800, 76, 64, 56];
+    assert_eq!(
+        crop(&without, record),
+        crop(&with, record),
+        "the record time is clear"
+    );
+    assert!(
+        crop(&without, under) != crop(&with, under),
+        "the icon is under it"
+    );
+}
+
+/// The pixels of `[x, y, width, height]` of a 960x544 PNG.
 fn crop(file: &[u8], [x, y, width, height]: [usize; 4]) -> Vec<u8> {
     let mut reader = png::Decoder::new(std::io::Cursor::new(file))
         .read_info()
         .expect("a PNG");
     let mut pixels = vec![0; reader.output_buffer_size().expect("its size")];
     let info = reader.next_frame(&mut pixels).expect("its pixels");
-    assert_eq!((info.width, info.height), (1024, 768), "a 4:3 frame");
-    let channels = info.line_size / 1024;
+    assert_eq!((info.width, info.height), (960, 544), "2048's shape");
+    let channels = info.line_size / 960;
     (y..y + height)
         .flat_map(|row| {
             let start = row * info.line_size + x * channels;
