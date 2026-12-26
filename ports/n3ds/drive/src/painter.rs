@@ -356,6 +356,29 @@ impl Painter {
     }
 }
 
+/// Where a sheet is cut: rows `from..to` a band of at most `most` rows, every cut between two
+/// pictures. A band ends with its own last picture, so the gutter below it is in no band.
+#[must_use]
+pub fn cuts(sheet: &oag_hud::sprite::Sheet, most: u32) -> Vec<(u32, u32)> {
+    let mut rows: Vec<(u32, u32)> = sheet
+        .entries()
+        .iter()
+        .map(|(_, placed)| (placed.y, placed.y + placed.height))
+        .collect();
+    rows.sort_unstable();
+    let mut bands = Vec::new();
+    let (mut top, mut bottom) = (0, 0);
+    for (from, to) in rows {
+        if to - top > most && from > top {
+            bands.push((top, bottom));
+            top = from;
+        }
+        bottom = bottom.max(to);
+    }
+    bands.push((top, bottom.max(top + 1)));
+    bands
+}
+
 /// The highest texture the PICA200 takes. A taller face is folded: its rows from
 /// `TALLEST - OVERLAP` down stand in a second column.
 pub const TALLEST: u32 = 1024;

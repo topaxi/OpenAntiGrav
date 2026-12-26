@@ -56,32 +56,10 @@ pub(crate) fn glyph_bands(atlas: &Atlas) -> Result<Vec<Band>, String> {
     }
 }
 
-/// Where a sheet is cut: rows `from..to` a band, every cut between two pictures. A band ends
-/// with its own last picture, so the gutter below it is in no band.
-fn cuts(sheet: &oag_hud::sprite::Sheet) -> Vec<(u32, u32)> {
-    let mut rows: Vec<(u32, u32)> = sheet
-        .entries()
-        .iter()
-        .map(|(_, placed)| (placed.y, placed.y + placed.height))
-        .collect();
-    rows.sort_unstable();
-    let mut bands = Vec::new();
-    let (mut top, mut bottom) = (0, 0);
-    for (from, to) in rows {
-        if to - top > painter::MOST as u32 && from > top {
-            bands.push((top, bottom));
-            top = from;
-        }
-        bottom = bottom.max(to);
-    }
-    bands.push((top, bottom.max(top + 1)));
-    bands
-}
-
 /// The sheet copied into pages of the GE's own.
 pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
     let mut bands = Vec::new();
-    for (top, end) in cuts(sheet) {
+    for (top, end) in n3ds_drive::painter::cuts(sheet, painter::MOST as u32) {
         let first = (top * sheet.width) as usize;
         let picture = painter::picture(
             sheet.width,
@@ -116,7 +94,7 @@ pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<B
     unsafe {
         sys::sceKernelDcacheWritebackRange(sheet.rgba.as_ptr().cast(), sheet.rgba.len() as u32)
     };
-    cuts(sheet)
+    n3ds_drive::painter::cuts(sheet, painter::MOST as u32)
         .into_iter()
         .map(|(top, end)| {
             if end - top > painter::MOST as u32 {
