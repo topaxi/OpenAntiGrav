@@ -1,12 +1,14 @@
 //! What a race leaves for the records file, read off the simulation from outside the tick:
 //! the desktop and a console port file a run the same way.
 //!
-//! A campaign's medal and difficulty are the caller's to add, as is the place a title gives a
-//! wreck ([`SimRace::wrecked_place`]): each needs the campaign event the run was launched on.
+//! A campaign's medal and difficulty come from the cell the run was launched from
+//! ([`SimRace::cell_observation`]); the place a title gives a wreck
+//! ([`SimRace::wrecked_place`]) is the caller's.
 
 use oag_records::{Counted, Key, Observation, Store, ZoneRun};
 
 use crate::SimRace;
+use crate::campaign::filing::{self, CellRun, Row};
 
 impl SimRace {
     /// The player's run as it stands: at the finish, or at whatever tick the player leaves it.
@@ -45,9 +47,19 @@ impl SimRace {
 
     /// Files the run as it stands under `key`, the way a port does at the finish and at a
     /// leave: a finished Zone or Detonator run has its score judged first, the only way a
-    /// Detonator's reaches the row. `counted` is this run's share of the lifetime figures.
-    pub fn file_record(&self, store: &mut Store, key: Key, counted: &mut Counted) {
-        let observed = self.observation();
+    /// Detonator's reaches the row. `counted` is this run's share of the lifetime figures;
+    /// `cell` is the campaign cell it was launched from.
+    pub fn file_record(
+        &self,
+        store: &mut Store,
+        key: Key,
+        counted: &mut Counted,
+        cell: Option<&CellRun<'_>>,
+    ) {
+        let observed = match cell {
+            Some(run) => self.cell_observation(run),
+            None => self.observation(),
+        };
         if self.sim.finished() {
             let score = self
                 .sim
@@ -58,7 +70,16 @@ impl SimRace {
                 store.judge_score(&key, score, true);
             }
         }
-        store.record_run(key, observed, counted);
+        // A wreck out of the race and a Free Play event keep no medal row.
+        let row = cell
+            .filter(|run| {
+                !self.result_forfeited() && !oag_tables::pure_campaign::is_free_play(&run.cell.name)
+            })
+            .map(|run| Row {
+                title: run.title,
+                cell: &run.cell.name,
+            });
+        filing::file_run(store, key, observed, counted, row);
     }
 
     /// The player's Zone run so far, `None` in every other mode.
@@ -117,7 +138,8 @@ mod tests {
         race.core.sim.world.ships[0].standing.best_lap_ticks = Some(1_500);
         let mut store = oag_records::Store::default();
         let mut counted = oag_records::Counted::default();
-        race.core.file_record(&mut store, key.clone(), &mut counted);
+        race.core
+            .file_record(&mut store, key.clone(), &mut counted, None);
         let row = store.get(&key).expect("filed");
         assert_eq!(
             (row.best_lap_ticks, row.best_total_ticks),
@@ -128,7 +150,8 @@ mod tests {
         standing.lap = laps + 1;
         standing.finish_tick = Some(5_000);
         race.core.sim.world.primary_race_mut().finished = true;
-        race.core.file_record(&mut store, key.clone(), &mut counted);
+        race.core
+            .file_record(&mut store, key.clone(), &mut counted, None);
         let row = store.get(&key).expect("filed");
         assert_eq!(
             row.best_total_ticks,

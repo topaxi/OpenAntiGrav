@@ -528,14 +528,19 @@ gives text, and reads no file, thread or clock. In order, a port:
    `oag_hud::RecordTarget::new`, which the HUD chases;
 5. races, holding one `Counted::default()` for the run;
 6. on leaving a race and at its finish, takes `race.core.observation()`
-   (`SimRace::observation`, in `oag-raceplay`);
+   (`SimRace::observation`, in `oag-raceplay`), or for a campaign cell
+   `race.core.cell_observation(&CellRun)`, which adds the medal and the rung;
 7. for a Detonator or Zone run, first calls `store.judge_score(&key, score, true)`: the
    only way a Detonator score reaches the row (a Zone's also travels in the observation);
-8. calls `store.record_run(key, observation, &mut counted)`;
-9. writes `store.to_text()` back.
+8. writes the cell's campaign row and the record run with
+   `oag_raceplay::campaign::filing::file_run`, which the desktop's finish and leave call too;
+9. at a finish, banks the team's loyalty where the title banks it on its end screens
+   (`campaign::loyalty::bank_endrace`, Pulse);
+10. writes `store.to_text()` back.
 
 The 3DS and the PSP do this: `records.toml` beside the program, `ports/psp/race/src/records.rs`
-and `ports/n3ds/app/src/records.rs`, with `SimRace::file_record` for steps 6 to 8. They write
+and `ports/n3ds/app/src/records.rs`, with `SimRace::file_record` for steps 6 to 8 and step 9 in
+`ports/n3ds/drive/src/records.rs`. They write
 off the tick, on a second thread, and only for a race a person drove: a test race, a scripted
 drive, the autopilot's own lap and the figures pass file nothing. The finish files once, and so
 does a leave before it; RESTART RACE files nothing, as on the desktop.
