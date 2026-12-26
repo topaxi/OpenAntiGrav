@@ -38,8 +38,9 @@ const DECODE_PRIORITY: i32 = 20;
 const RACE_PRIORITY: i32 = 40;
 const MOST_TRACKS: usize = 32;
 /// The wait after a read or a decode that failed, and the tries before the thread gives up: five
-/// seconds, for a card that is still waking after a sleep. A thread that gave up stays until the
-/// next race or menu entry stops it, so nothing starts another in a loop.
+/// seconds, for a card that is still waking after a sleep. A thread that gave up stays until a
+/// load of the race's ([`hold`]) or an entry of the menu ([`enter_menu`]) ends it, so nothing
+/// starts another in a loop.
 const RETRY_US: u32 = 100_000;
 const RETRIES: u32 = 50;
 /// [`PLAYING`] while the menu's song plays.
@@ -71,6 +72,8 @@ static PLAYING: AtomicUsize = AtomicUsize::new(MENU_SONG);
 /// The sample of the song that the output has got to, about.
 static POSITION: AtomicU32 = AtomicU32::new(0);
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// Whether the decoder thread tried [`RETRIES`] times and left.
+static GAVE_UP: AtomicBool = AtomicBool::new(false);
 /// `closefd` in `quick.txt`: the file is closed under the thread once, as a sleep does.
 static CLOSE: AtomicBool = AtomicBool::new(false);
 
@@ -188,6 +191,19 @@ fn set_volume(percent: u32) {
     VOLUME.store((gain * 0x8000 as f32) as i32, Ordering::Relaxed);
 }
 
+/// [`play_menu`] as the menu is entered: a song given up is tried again.
+pub(crate) fn enter_menu(percent: u32) {
+    revive();
+    play_menu(percent);
+}
+
+/// Ends a thread that gave up, so that the next call for music starts another. Writes nothing.
+fn revive() {
+    if GAVE_UP.load(Ordering::Acquire) {
+        halt();
+    }
+}
+
 /// Starts the menu's song from its beginning at `percent` of the master volume, unless it
 /// plays; a race's song is stopped and its place kept.
 pub(crate) fn play_menu(percent: u32) {
@@ -234,6 +250,7 @@ pub(crate) fn follow(race: Race) {
 /// Silences a race's song with its place kept, ahead of a load: the decoder runs below the
 /// race thread and would fall behind the output.
 pub(crate) fn hold() {
+    revive();
     if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
         PAUSED.store(true, Ordering::Relaxed);
     }
@@ -264,6 +281,7 @@ fn start_song(song: usize, range: (u64, u32), from: u32, priority: i32) {
     POSITION.store(from, Ordering::Relaxed);
     PLAYING.store(song, Ordering::Relaxed);
     STOP.store(false, Ordering::Relaxed);
+    GAVE_UP.store(false, Ordering::Relaxed);
     FILLED.store(0, Ordering::Relaxed);
     TAKEN.store(0, Ordering::Relaxed);
     FIGURES.starts.fetch_add(1, Ordering::Relaxed);
@@ -575,6 +593,7 @@ unsafe extern "C" fn decode_thread(_: usize, _: *mut c_void) -> i32 {
         let Some(mut stream) = start() else {
             tries += 1;
             if tries >= RETRIES {
+                GAVE_UP.store(true, Ordering::Release);
                 break;
             }
             // SAFETY: a wait of this thread's own, ahead of the next try.

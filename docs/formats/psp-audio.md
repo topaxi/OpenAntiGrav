@@ -2004,10 +2004,12 @@ the decoder thread runs below the race thread during a race.
 
 After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
 failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays
-given up until the next race or menu entry, so nothing restarts it in a loop, and the race thread
+given up until the race next loads (a restart, Race Again, the race's end) or the menu is entered,
+so nothing restarts it in a loop, and the race thread
 writes nothing to the card for it. `closefd` in `quick.txt` closes the file under the thread once
 (one error, no gap); `badfile` makes the file unopenable: the race goes on, silent, after 50 tries,
-with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 1500.
+with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 1500, and a third
+start after a restart (`again=1`).
 
 The song is held silent through every countdown, a restarted race's included, and ahead of every
 reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the

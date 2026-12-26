@@ -116,7 +116,7 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
-        music::play_menu(front.options().audio.master_volume);
+        music::enter_menu(front.options().audio.master_volume);
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
             music::stop();
             return;
