@@ -58,7 +58,9 @@ sections; a test build neither reads nor writes it.
 
 The steps of the walk (menu, loading, race, pause, results) and what each press does in them
 are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
-START there advances them like A, and START closes the pause page.
+START there advances them like A, and START closes the pause page. A title whose race ends on
+Pure's chain shows its own pages (`drive/src/pure_results.rs`), read off `disc/` as the program
+starts and kept; `Next Race` runs the folder's next circuit, or the same one where it holds one.
 
 A race with our own driver needs speed plans; one the original's driver flies needs none, on a
 forked circuit either, and the converter writes none for it. They are learned on the console
@@ -188,8 +190,9 @@ measured. Each card takes 64 KiB of video memory, computed: its picture and its 
 
 Zone flies the disc's Zone environment, which stands no gantry. `convert` packs it in each
 circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
-draws those two over the race display where a circuit has no `gantry.pack`, on the desktop's own
-clock and pass (`app/src/countdown.rs`). A folder converted before has neither: a Zone race says
+draws those two where a circuit has no `gantry.pack`, on the desktop's own clock and pass
+(`app/src/countdown.rs`): Pulse's digits over the race display, Pure's rings under it with its
+`READY...` and `GO!`. A folder converted before has neither: a Zone race says
 to convert the disc again.
 
 ## The HUD's glow

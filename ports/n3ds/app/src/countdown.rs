@@ -46,9 +46,9 @@ fn stand(field: &Field, file: &str, name: &str) -> Result<Option<Stood>, String>
 }
 
 impl Countdown {
-    /// The title's countdown, or `None` where it has none of digits.
+    /// The title's countdown, or `None` where it has none.
     pub fn load(title: &oag_title::Title, field: &Field) -> Result<Option<Self>, String> {
-        let Some(art @ StartCountdown::Digits(_)) = title.hud_art.start_countdown else {
+        let Some(art) = title.hud_art.start_countdown else {
             return Ok(None);
         };
         let grid = field.hud.space.size;
@@ -60,6 +60,11 @@ impl Countdown {
             fit: [grid.0 * scale / SCREEN.0, grid.1 * scale / SCREEN.1],
             shown: None,
         }))
+    }
+
+    /// Whether the race display is over it, as the desktop has Pure's rings.
+    pub fn under_hud(&self) -> bool {
+        matches!(self.art, StartCountdown::Rings(_))
     }
 
     /// Places the models at race tick `tick`: once a frame, before [`Self::draw`].
@@ -78,8 +83,8 @@ impl Countdown {
         }
     }
 
-    /// Draws what [`Self::prepare`] placed, the ring first, over all an eye has drawn. The
-    /// matrix is left set to the last model's.
+    /// Draws what [`Self::prepare`] placed, the ring first, over all an eye has drawn so far.
+    /// The matrix is left set to the last model's.
     pub fn draw(&mut self, screen: &mut gpu::Gpu) {
         let Some(shown) = self.shown else {
             return;

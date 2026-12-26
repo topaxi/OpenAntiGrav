@@ -24,4 +24,19 @@ fn a_pure_folders_archives_open_as_pure() {
     )
     .expect("the folder opens");
     assert_eq!(opened.title.name, oag_pure::TITLE.name);
+
+    // And hold the race-ending pages, which the console reads as it starts.
+    let folder = disc.to_str().expect("a path");
+    let shell = n3ds_drive::shell::load(
+        folder,
+        n3ds_drive::menu::SUPPORT,
+        opened.title,
+        &mut Vec::new(),
+    )
+    .expect("the menu reads off the folder");
+    shell
+        .pure_pages
+        .expect("Pure names its pages")
+        .read(folder, opened.title, &shell.strings)
+        .expect("the pages read off the folder");
 }
