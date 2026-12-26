@@ -104,7 +104,11 @@ pub(super) fn load_zone_tracks(
     documents: &[String],
     report: &mut Vec<String>,
 ) -> Vec<oag_raceplay::catalogue::Track> {
-    let (tracks, missing) = oag_raceplay::catalogue::zone::tracks(archives, zone, documents);
+    let (tracks, missing) = oag_raceplay::catalogue::zone::tracks(
+        |entry| archives.locate(entry).is_some(),
+        zone,
+        documents,
+    );
     if missing > 0 {
         report.push(format!(
             "dlc: {missing} declared zone circuit(s) have no geometry on this source; a pack \
