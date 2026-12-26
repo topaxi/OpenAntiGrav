@@ -12,10 +12,10 @@
 //! race it asks for, the medal law over the real race clock and the real field,
 //! the store, and the gates the new medals open.
 
-use oag_game::campaign::launch::plan_cell_for;
 use oag_game::campaign::pure_chain::{Chain, Chosen, choose, present};
 use oag_game::campaign::pure_list::{self, PureCampaign};
 use oag_raceplay as race;
+use oag_raceplay::campaign::launch::plan_cell_for;
 use oag_records::{Medal, Store};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, EventKind};

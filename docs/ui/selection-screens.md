@@ -812,7 +812,7 @@ while MODE is Zone or Detonator, as the original Pulse race box words that row
 ([race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)). The race runs
 Venom, and the player's stored class comes back with any other mode. The Track Select
 records and the Team Selection class filter read the class the race runs
-(`oag_game::pending_race::raced_class`). The row's grammar is in
+(`oag_raceplay::campaign::raced_class`). The row's grammar is in
 [menus.md](../architecture/menus.md#a-row-pinned-by-another-pinned).
 
 ## The split screen's Team Selection (2026-10-13)

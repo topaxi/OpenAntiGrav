@@ -71,7 +71,7 @@ fn resolve_race_page_class(
     mode: oag_race::Mode,
     stored: &str,
 ) -> Option<String> {
-    let stored = crate::pending_race::raced_class(mode, stored);
+    let stored = oag_raceplay::campaign::raced_class(mode, stored);
     let stored = stored.as_str();
     if stored.is_empty() {
         return None;

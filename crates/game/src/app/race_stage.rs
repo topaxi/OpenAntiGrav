@@ -611,7 +611,7 @@ impl RaceStage {
     ///
     /// Everything else - `Custom Grid`, `AI Race`, `NitroBattle` - is `None`:
     /// the run's campaign cell never carries one of those, since
-    /// `crate::campaign::race_mode_for_cell` refuses to map them onto a
+    /// `oag_raceplay::campaign::race_mode_for_cell` refuses to map them onto a
     /// launch in the first place.
     fn campaign_medal(
         &self,
@@ -683,12 +683,16 @@ impl RaceStage {
             CampaignMode::Tournament => self.tournament_final_rank.map(i64::from),
             // A Detonator cell's medal is the cannon's score
             // (`crate::medal_watch::detonator_value`).
-            CampaignMode::Other(ref name) if name == crate::campaign::DETONATOR_CELL_MODE => {
+            CampaignMode::Other(ref name)
+                if name == oag_raceplay::campaign::DETONATOR_CELL_MODE =>
+            {
                 crate::medal_watch::detonator_value(finished, self.race.core.sim.detonator_score())
             }
             // A Zone Battle cell's medal is the place on the standings, compared as an
             // Elimination cell's (`docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`, 70).
-            CampaignMode::Other(ref name) if name == crate::campaign::ZONE_BATTLE_CELL_MODE => {
+            CampaignMode::Other(ref name)
+                if name == oag_raceplay::campaign::ZONE_BATTLE_CELL_MODE =>
+            {
                 finished.then(|| i64::from(self.race.core.player_place()))
             }
             CampaignMode::CustomGrid | CampaignMode::AiRace | CampaignMode::Other(_) => None,

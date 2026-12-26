@@ -260,7 +260,7 @@ box anyway).
 team** (**chosen, not measured**). The TEAM row is `teams_of` scoped to the craft
 title with the class as its companion setting, so it is the row that narrows and a
 class change re-lists it. When a `launch_race` row reads that same class key, the
-class its race runs narrows instead (`pending_race::raced_class`): in Zone and
+class its race runs narrows instead (`oag_raceplay::campaign::raced_class`): in Zone and
 Detonator the team list is Venom's whatever the pick, and a mode change re-lists it
 (`official_remix::the_team_row_is_narrowed_by_the_class_the_race_runs`).
 `oag_title::RaceDefaults::team_races_class` answers per team from data: a guest

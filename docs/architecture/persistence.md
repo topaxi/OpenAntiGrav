@@ -411,7 +411,7 @@ resolves the cell's own track against the open source
 id, which turned out to share `catalogue::Track::id`'s own spelling - no
 mismatch to bridge there after all), maps `oag_tables::race_campaign::Mode`
 onto the five `oag_race::Mode` this engine implements
-(`oag_game::campaign::race_mode_for_cell`, `None` for `Tournament`/
+(`oag_raceplay::campaign::race_mode_for_cell`, `None` for `Tournament`/
 `Head2Head`/`Custom Grid`/`AI Race`, which refuse to launch and log why),
 and carries the cell itself on the launch's `RunContext` (`Session::run`) through to
 the race stage's (`RaceStage::run`). `RaceStage::observation` (`crates/game/src/app/race_stage.rs`)
@@ -454,7 +454,7 @@ disc does not author - both are documented gaps this engine already had
 before the campaign could reach them, now visibly reached.
 
 **Still not implemented: `Head2Head` at all** - no `oag_race::Mode` variant
-exists for it, see `oag_game::campaign::race_mode_for_cell`'s own doc.
+exists for it, see `oag_raceplay::campaign::race_mode_for_cell`'s own doc.
 `Tournament`'s own per-leg state is wired (`docs/gameplay/race-modes.md#tournament`).
 
 **2026-09-23: grid-tier locking (`Unlock_GridPointsMet`) is wired too.**

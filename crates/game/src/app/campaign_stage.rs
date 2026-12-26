@@ -1066,7 +1066,7 @@ impl CampaignStage {
         cell_name: &str,
     ) -> Option<i64> {
         let cell = cells.iter().find(|cell| cell.name == cell_name)?;
-        let mode = crate::campaign::race_mode_for_cell(cell.mode.clone())?;
+        let mode = oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())?;
         if mode == oag_race::Mode::Zone {
             // A count, not a time: the cell screen words it `<n> ZONES`.
             let zones = records.zone_best(title, cell.track.as_deref()).zones;

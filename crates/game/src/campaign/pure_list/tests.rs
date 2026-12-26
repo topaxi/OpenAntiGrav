@@ -45,7 +45,7 @@ fn classic_circuits_resolve_through_the_campaigns_own_locations() {
 
 #[test]
 fn a_vector_event_races_in_vector_and_a_zone_event_races_venom() {
-    use crate::campaign::launch::{plan_cell, plan_cell_for};
+    use oag_raceplay::campaign::launch::{plan_cell, plan_cell_for};
     let ladder = oag_pure::TITLE.race.speed_classes.unwrap().names;
     let campaign = campaign();
     let entry = |id: &str| {

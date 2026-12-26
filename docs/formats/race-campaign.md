@@ -266,7 +266,7 @@ Omega: ported (same evaluator and flip set, `omega_campaign_launch_ground_truth.
 ### Detonator cells launch and award a medal from the score (2026-11-22, `det-campaign`)
 
 A `mode="Detonator"` cell (mode 14, `PI_Cell_ModeNameTable`) launches `oag_race::Mode::Detonator`
-(`oag_game::campaign::race_mode_for_cell`, the exact disc spelling
+(`oag_raceplay::campaign::race_mode_for_cell`, the exact disc spelling
 `campaign::DETONATOR_CELL_MODE`). The disc authors **12** of them (HD/Fury's `grid8`..`grid15`,
 Omega's re-shipped copies and 2048's Fury pack: the same 12 on each), every one resolving to an
 ordinary circuit and carrying real per-rung `Gold`/`Silver`/`Bronze` score targets (descending

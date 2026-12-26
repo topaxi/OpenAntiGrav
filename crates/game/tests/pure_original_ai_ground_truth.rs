@@ -376,7 +376,7 @@ fn every_campaign_race_finds_its_circuits_tweak() {
             if !matches!(event.kind, EventKind::Race | EventKind::Tournament) {
                 continue;
             }
-            let plan = oag_game::campaign::launch::plan_cell_for(
+            let plan = oag_raceplay::campaign::launch::plan_cell_for(
                 &event.cell,
                 class.title(),
                 ladder,

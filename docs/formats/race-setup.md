@@ -165,7 +165,7 @@ which its race box here does not offer, so Venom there is **inherited from Pulse
 The stored `race.class` is never written. `--class` on the command line is not
 changed by the rule.
 
-A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cell_for`,
+A campaign Zone cell races the same Venom (`oag_raceplay::campaign::launch::plan_cell_for`,
 2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
 it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
 author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from

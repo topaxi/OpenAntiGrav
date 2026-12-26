@@ -877,7 +877,7 @@ Venom, 3 laps, 8 craft) and its `Speed Lap` on `08_Track` (7 laps, solo).
 resolves through the teams/track plugin catalogue (`Data\Plugins\teams\Definition.xml`,
 38 circuits, the archive-filtered list every title's shell builds), and the
 mode, class and laps mapping is HD's. What was added is a test: the mapping is
-now `oag_game::campaign::launch::plan_cell`, a pure function the session applies,
+now `oag_raceplay::campaign::launch::plan_cell`, a pure function the session applies,
 and `crates/game/tests/omega_campaign_launch_ground_truth.rs` holds it to the
 disc: of the 167 cells in the 16 grids that parse, **154 launch onto a circuit
 the catalogue resolves (12 of them `Detonator` cells, launched as `Mode::Detonator` and

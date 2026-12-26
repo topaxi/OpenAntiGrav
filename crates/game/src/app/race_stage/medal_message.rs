@@ -15,7 +15,8 @@ impl RaceStage {
         let Some(cell) = self.run.campaign_cell.as_ref() else {
             return;
         };
-        let detonator = cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string());
+        let detonator =
+            cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string());
         if !detonator && !matches!(cell.mode, Mode::Zone | Mode::SpeedLap) {
             return;
         }
