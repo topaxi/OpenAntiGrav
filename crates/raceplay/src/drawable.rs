@@ -401,7 +401,14 @@ impl Drawable {
         else {
             return;
         };
+        // A holographic billboard's program reads its own scanlines and layer beside the card
+        // it is handed, so it keeps them (`docs/formats/rcsmaterial.md`, "The billboard cards
+        // keep the hologram's own pictures").
+        let holo = self.model.looks.get(texture_slot).is_some_and(|look| {
+            matches!(look.surface, oag_mesh::mesh::material::Surface::HoloBillboard)
+        });
         let rest = match rest {
+            Rest::Card { .. } if holo => own,
             Rest::Card { wrap } => self
                 .card
                 .get_or_insert_with(|| mesh_render::card_material(device, queue, view, wrap)),

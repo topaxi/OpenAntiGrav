@@ -5758,3 +5758,22 @@ whole frame sits 5 to 8 px off the original's, static buildings included. Shifti
   (offsets 10 and 14), both put **both** names on the second half (offset 24 on the Vita, 20
   on the PS4, with the `float4` at 20 and 16). Which halves their vertex programs read is
   therefore not known from the declaration, and HD's split is not assumed for them.
+
+## The billboard cards keep the hologram's own pictures (2026-12-26)
+
+Tech de Ra's hanging EG.X signs are `scanlinebillboard` quads (slot 455 forward) whose
+advert is billboard slot 2's card, drawn each frame into `billboard2.tga`'s target. The
+card rebind (`oag_raceplay::drawable::Drawable::set_albedo`) handed every placeholder quad the
+card plus 1x1 stand-ins for the other pictures, so the program's second layer
+(`hologramscanlines`) read a flat normal and the overlay came out black on an additive blend.
+The quads whose look is `Surface::HoloBillboard` now keep their own scanline and layer
+pictures, and only the albedo is the card (confidence 90: the program samples three units,
+and the frame matches the original).
+
+- Circuits: Tech de Ra's slots 432, 438, 445 and 455 (forward) carry this look on a card quad.
+  Only these four of the card quads at this place do; every other one reads its look as `Lit`
+  and keeps the stand-ins as before.
+- Against the original's frame at the same pose, mean absolute grey over the two sign boxes
+  (`320x200+540+0` and `170x200+1215+0` of 1920x1080): 28.8 to 25.6 and 23.6 to 21.5. The rest
+  of the difference in those boxes is the HUD panel and the two captures' camera.
+- `hd_card_hologram_ground_truth.rs` holds it.
