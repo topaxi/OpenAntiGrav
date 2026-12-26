@@ -1,6 +1,7 @@
 //! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
 //! `[audio]` and `[controls]` keys, and applied to every race it starts.
 
+use oag_display::display::CameraView;
 use oag_gameplay::ControlScheme;
 use oag_physics::pilot_assist::Level;
 use oag_ui::menu::{Menu, Value};
@@ -11,7 +12,8 @@ use crate::RaceSim;
 /// The loudest a volume row offers.
 const FULL: u32 = 100;
 
-/// The `[audio]` and `[controls]` sections, and the desktop's top-level `language` key.
+/// The `[audio]`, `[controls]` and `[graphics]` sections, and the desktop's top-level
+/// `language` key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Options {
     #[serde(default)]
@@ -22,6 +24,15 @@ pub struct Options {
     /// changed, and the source's own default language is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    #[serde(default)]
+    pub graphics: Graphics,
+}
+
+/// The CAMERA VIEW row, the one graphics row a console has a choice on.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Graphics {
+    #[serde(default)]
+    pub camera_view: CameraView,
 }
 
 /// The volume rows, in percent.
@@ -80,6 +91,10 @@ impl Options {
             ("audio.sfx_volume", self.audio.sfx_volume.to_string()),
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
+            (
+                "graphics.camera_view",
+                self.graphics.camera_view.to_string(),
+            ),
         ] {
             menu.seed(setting, &Value::Text(value));
         }
@@ -96,6 +111,11 @@ impl Options {
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
             "language" => self.language = Some(value.into()),
+            "graphics.camera_view" => {
+                if let Ok(view) = value.parse() {
+                    self.graphics.camera_view = view;
+                }
+            }
             _ => return false,
         }
         true
@@ -149,6 +169,7 @@ mod tests {
         assert_eq!(options.audio.sfx_volume, 100);
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
+        assert_eq!(options.graphics.camera_view, CameraView::Close);
     }
 
     #[test]
@@ -160,9 +181,11 @@ mod tests {
         assert!(options.change("controls.pilot_assist", "extreme"));
         assert!(!options.change("race.class", "FLASH"));
         assert!(options.change("language", "German"));
+        assert!(options.change("graphics.camera_view", "far"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
+        assert!(text.contains("[graphics]\ncamera_view = \"far\""), "{text}");
         assert_eq!(read.audio.master_volume, 100);
         assert_eq!(read.audio.sfx_volume, 25);
     }

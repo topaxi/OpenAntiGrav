@@ -1,6 +1,6 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
-//! (the pickup slot is filled whenever it is empty) and `again=<times>` (SELECT), as `oag-game --race` takes them.
+//! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
 
 use alloc::format;
 use alloc::string::String;
@@ -106,7 +106,7 @@ impl Script {
             || self.give.is_some()
     }
 
-    /// Whether `again=<times>` restarts the race at `tick`, as SELECT does.
+    /// Whether `again=<times>` restarts the race at `tick`, as RESTART RACE does.
     pub fn restarts(&self, tick: u64) -> bool {
         tick == RESTART_AT
             && RESTARTED.load(Ordering::Relaxed) < self.again

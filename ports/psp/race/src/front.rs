@@ -330,6 +330,19 @@ impl Front {
         self.settings.options.clone()
     }
 
+    /// Takes the view SELECT left a race on, and writes it.
+    #[inline(never)]
+    pub fn keep_camera_view(&mut self, view: oag_display::display::CameraView) {
+        if self.settings.options.graphics.camera_view != view {
+            self.settings.options.graphics.camera_view = view;
+            self.menu.seed(
+                "graphics.camera_view",
+                &oag_ui::menu::Value::Text(view.to_string()),
+            );
+            self.keep();
+        }
+    }
+
     /// Writes a row changed on the page in view, as the program is left.
     pub fn flush(&mut self) {
         if self.unwritten.take() {
