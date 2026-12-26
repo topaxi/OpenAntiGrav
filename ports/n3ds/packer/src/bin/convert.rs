@@ -19,7 +19,7 @@ use n3ds_drive::sound::{self, Sound};
 use oag_console_pack::DATA_VERSION;
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Item, Offer};
-use oag_source::extract;
+use oag_source::extract::{self, MANIFEST, Manifest};
 
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
 
@@ -212,6 +212,14 @@ fn main() -> Result<()> {
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
     println!("disc: {} files", rows.len());
+    // Without it a folder of Pure's archives is taken for Pulse's, which share their names.
+    let manifest = Manifest {
+        title: title.name.to_string(),
+        extractor: "n3ds-packer".to_string(),
+        files: rows,
+        ..Manifest::default()
+    };
+    std::fs::write(out.join("disc").join(MANIFEST), manifest.to_text())?;
     for (team, file) in handling {
         std::fs::write(out.join(format!("handling/{team}.xml")), file)?;
     }
