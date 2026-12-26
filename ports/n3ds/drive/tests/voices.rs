@@ -12,6 +12,8 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::sound::Sound as Player;
 use n3ds_drive::voices::{Command, Tracker};
 use oag_audio::Listener;
+use oag_audio::mixer::MUSIC_MASTER_TRIM;
+use oag_raceplay::front::options::Volumes;
 
 /// The tests that load banks take turns: `Player::footprint` reads a count of compressed
 /// bytes the whole process shares.
@@ -195,4 +197,18 @@ fn a_compressed_zone_race_keys_the_milestone_announcer() {
         }
     }
     panic!("no milestone line was keyed");
+}
+
+#[test]
+fn the_rows_move_their_buses_and_the_master_stays_at_full() {
+    let mut player = Player::new(32_728);
+    player.set_mix(&Volumes {
+        music_volume: 50,
+        sfx_volume: 25,
+        ..Volumes::default()
+    });
+    player.mixer().with_mixer(|mixer| {
+        assert!((mixer.bus_gain(Bus::Music) - 0.5 * MUSIC_MASTER_TRIM).abs() < 1e-6);
+        assert!((mixer.master_gain() - 1.0).abs() < 1e-6);
+    });
 }

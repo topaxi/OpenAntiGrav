@@ -197,8 +197,9 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 (`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
 write none.
 
-OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT,
-PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles the camera view
+OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (MUSIC VOLUME, SFX VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT,
+PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the
+console has its own volume control, so the master stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what

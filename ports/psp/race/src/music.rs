@@ -12,6 +12,8 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering};
 
 use oag_audio::mixer::MUSIC_MASTER_TRIM;
+use oag_sound::MusicOrder;
+use oag_sound::playlist::Playlist;
 use psp::sys;
 
 use crate::report::Report;
@@ -223,6 +225,7 @@ pub(crate) struct Race {
     pub paused: bool,
     pub waits_for_go: bool,
     pub percent: u32,
+    pub order: MusicOrder,
 }
 
 /// Keeps the race's music as `race` says. Called once a picture. The song is started ahead of
@@ -230,6 +233,7 @@ pub(crate) struct Race {
 /// holds it again.
 pub(crate) fn follow(race: Race) {
     set_volume(race.percent);
+    RANDOM.store(race.order == MusicOrder::Random, Ordering::Relaxed);
     let released = !race.waits_for_go || race.tick >= oag_raceplay::countdown::GO_TICK;
     let held = race.paused || !released;
     // SAFETY: no thread writes `COUNT` or `TRACKS`.
@@ -256,13 +260,39 @@ pub(crate) fn hold() {
     }
 }
 
+/// The MUSIC ORDER row: whether the soundtrack is shuffled.
+static RANDOM: AtomicBool = AtomicBool::new(false);
+/// The soundtrack's order. The decoder thread's while it runs, else the main thread's.
+static mut PLAYLIST: Option<Playlist> = None;
+
+/// # Safety
+///
+/// Only the thread that owns [`PLAYLIST`] may call this.
+unsafe fn playlist() -> &'static mut Playlist {
+    let order = if RANDOM.load(Ordering::Relaxed) {
+        MusicOrder::Random
+    } else {
+        MusicOrder::Sequential
+    };
+    // SAFETY: the caller's.
+    let playlist = unsafe {
+        (*&raw mut PLAYLIST)
+            .get_or_insert_with(|| Playlist::new(order, sys::sceKernelGetSystemTimeWide() as u64))
+    };
+    playlist.set_order(order);
+    playlist
+}
+
 /// The soundtrack's song a race continues with: the one a race was on, else the first.
 fn place(count: usize) -> (usize, u32) {
     match LAST.load(Ordering::Relaxed) {
-        MENU_SONG => (
-            oag_sound::playlist::Pick::FirstRace.resolve(count, false),
-            0,
-        ),
+        MENU_SONG => {
+            // SAFETY: no decoder runs: `follow` has halted it.
+            let playlist = unsafe { playlist() };
+            let track = playlist.first().resolve(count, false);
+            playlist.landed(track);
+            (track, 0)
+        }
         track => (track, LAST_AT.load(Ordering::Relaxed)),
     }
 }
@@ -623,7 +653,10 @@ unsafe extern "C" fn decode_thread(_: usize, _: *mut c_void) -> i32 {
 fn advance() {
     // SAFETY: no thread writes `COUNT` or `TRACKS` while one decodes.
     let (count, track) = unsafe { (COUNT, PLAYING.load(Ordering::Relaxed)) };
-    let next = oag_sound::playlist::next_index(track, count);
+    // SAFETY: the decoder thread owns the playlist while it runs.
+    let playlist = unsafe { playlist() };
+    let next = playlist.take_next(track, count).resolve(count, false);
+    playlist.landed(next);
     PLAYING.store(next, Ordering::Relaxed);
     FROM.store(0, Ordering::Relaxed);
     POSITION.store(0, Ordering::Relaxed);

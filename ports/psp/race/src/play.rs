@@ -122,7 +122,7 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
-        music::enter_menu(front.options().audio.master_volume);
+        music::enter_menu(front.options().audio.music_volume);
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
             music::stop();
             return;
@@ -179,7 +179,7 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
         music::log(frame);
         // A VOLUME row changed on a page is heard while the page is up.
         if frame.is_multiple_of(30) {
-            music::play_menu(front.options().audio.master_volume);
+            music::play_menu(front.options().audio.music_volume);
         }
         present(&mut screen, front);
     };

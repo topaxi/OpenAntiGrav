@@ -1995,7 +1995,8 @@ where the desktop's mix loops the whole decode, 3,536 samples of encoder delay a
 padding included (88 ms a loop). The `smpl` loop of the stream is not used on either.
 
 A race is silent until GO where the title's original waits for it (Pulse), then plays the
-soundtrack's songs in order, the first race the first of them; a pause holds the song, and the
+soundtrack's songs in the order the MUSIC ORDER row picks (`oag_sound::playlist`, in order by
+default from the first; a change is heard from the next song) at the MUSIC VOLUME row's level; a pause holds the song, and the
 next race goes on where the last left it. The songs are the desktop's own list
 (`oag_music::listing`, a population search of `Data.wad` for Pulse, which declares none), each
 found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
