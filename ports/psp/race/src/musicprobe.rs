@@ -28,7 +28,9 @@ fn aligned(bytes: usize) -> Vec<Line> {
 
 fn memory(report: &mut Report, step: &str) {
     let (largest, total) = crate::free();
-    report.say(format!("musicprobe {step}: largest {largest} total {total} B"));
+    report.say(format!(
+        "musicprobe {step}: largest {largest} total {total} B"
+    ));
     report.save();
 }
 
@@ -57,24 +59,22 @@ fn module(report: &mut Report, module: sys::Module, name: &str) -> Result<(), St
 
 fn probe(report: &mut Report) -> Result<(), String> {
     module(report, sys::Module::AvCodec, "AvCodec")?;
-    let loaded = module(report, sys::Module::AvAtrac3Plus, "AvAtrac3Plus")
-        .and_then(|()| {
-            let decoded = decode(report);
-            // SAFETY: unloads what was loaded above, with nothing open.
-            unsafe { sys::sceUtilityUnloadModule(sys::Module::AvAtrac3Plus) };
-            decoded
-        });
+    let loaded = module(report, sys::Module::AvAtrac3Plus, "AvAtrac3Plus").and_then(|()| {
+        let decoded = decode(report);
+        // SAFETY: unloads what was loaded above, with nothing open.
+        unsafe { sys::sceUtilityUnloadModule(sys::Module::AvAtrac3Plus) };
+        decoded
+    });
     // SAFETY: the same.
     unsafe { sys::sceUtilityUnloadModule(sys::Module::AvCodec) };
     loaded
 }
 
-/// The menu's song of the first game on the card, as the archive stores it.
+/// The menu's song of the first game on the card `image=` names, as the archive stores it.
 fn song(report: &mut Report) -> Result<Vec<u8>, String> {
-    let game = crate::iso::games(report)
-        .0
-        .into_iter()
-        .next()
+    let games = crate::iso::games(report).0;
+    let game = crate::script::named(&games)
+        .or(games.first())
         .ok_or("no game on the card")?;
     let mut disc = oag_source::title::open_source(&game.path, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
@@ -89,7 +89,10 @@ fn song(report: &mut Report) -> Result<Vec<u8>, String> {
 
 fn decode(report: &mut Report) -> Result<(), String> {
     let data = song(report)?;
-    memory(report, &format!("after reading the song ({} B)", data.len()));
+    memory(
+        report,
+        &format!("after reading the song ({} B)", data.len()),
+    );
     let mut held = aligned(data.len());
     // SAFETY: the lines hold at least `data.len()` bytes.
     unsafe {
@@ -126,17 +129,13 @@ fn run_decode(report: &mut Report, id: i32) -> Result<(), String> {
         let began = crate::now();
         // SAFETY: the buffer holds the most samples a call can give.
         let code = unsafe {
-            sys::sceAtracDecodeData(
-                id,
-                out.as_mut_ptr().cast(),
-                &mut got,
-                &mut end,
-                &mut remain,
-            )
+            sys::sceAtracDecodeData(id, out.as_mut_ptr().cast(), &mut got, &mut end, &mut remain)
         };
         let took = crate::now().wrapping_sub(began);
         if code < 0 {
-            return Err(format!("sceAtracDecodeData {code:#x} after {samples} samples"));
+            return Err(format!(
+                "sceAtracDecodeData {code:#x} after {samples} samples"
+            ));
         }
         times.push(took);
         samples += got.max(0) as usize;
