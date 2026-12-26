@@ -457,7 +457,7 @@ impl RaceSim {
     }
 
     /// Ticks left on a timed Eliminator's clock, which starts at GO; `None` without one.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "hud")]
     pub(crate) fn eliminator_time_left(&self) -> Option<u64> {
         self.eliminator_limit_ticks()
             .map(|limit| limit.saturating_sub(oag_race::race_clock_ticks(self.world.tick)))
