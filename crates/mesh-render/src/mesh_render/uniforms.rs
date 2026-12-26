@@ -1034,11 +1034,11 @@ pub struct Scene {
     /// find where it reads that target (`mesh::rcs::refraction`). The
     /// identity for every draw that reads no target.
     pub refraction: [[f32; 4]; 4],
-    /// The Quake's travelling displacement, for the surfaces that carry
+    /// The Quake's travelling displacement, one set a front, for the surfaces that carry
     /// [`GpuVertex::quake`](oag_mesh::mesh::GpuVertex::quake). [`QuakeWave::off`]
     /// everywhere no wave is in flight, and for every draw that is not a
     /// race's own scene.
-    pub quake: QuakeWave,
+    pub quake: [QuakeWave; 2],
     /// Wipeout HD's planar sea reflection, as the sea program reads it: `x` the engine's
     /// `distortion` (`Water.Water distortion`, the world units the mapped normal's `x` and `z`
     /// push the sampled point), `y` 1.0 where the reflection target is bound in the
@@ -1106,7 +1106,7 @@ impl Scene {
                 super::shadow_map::OCCLUSION_LAYERS as usize],
             craft_shadow: [CraftShadow::NONE; super::shadow_map::OCCLUSION_LAYERS as usize],
             refraction: Mat4::IDENTITY.to_cols_array_2d(),
-            quake: QuakeWave::off(),
+            quake: [QuakeWave::off(); 2],
             sea_reflection: [0.0, 0.0, 1.0, 1.0],
             track_fog: TrackFog::NONE,
         }

@@ -872,20 +872,20 @@ impl SimRace {
         })
     }
 
-    /// Whether `slot`'s shield pickup is currently up.
+    /// Whether `slot` has a Shield up that is heard: a pickup's, never one a weapon raised
+    /// ([`oag_gameplay::weapon_shield`]).
     ///
     /// A *level*, not an edge, and that is what `~SHIELD` wants:
     /// `Shield_Activate` opens a looping voice with a handle and the shield's
     /// own expiry releases it, so the voice's lifetime is exactly this
-    /// predicate's. The same timer gates the collision sparks - see
-    /// [`Race::tick`] - so "the shell is up" is one fact read in two places.
+    /// predicate's.
     #[must_use]
     pub fn shield_is_up(&self, slot: usize) -> bool {
         self.sim
             .world
             .ships
             .get(slot)
-            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0)
+            .is_some_and(oag_gameplay::Ship::shield_is_heard)
     }
 }
 

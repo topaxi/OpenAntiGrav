@@ -309,6 +309,9 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
         race: r"Data\XML\WeaponStats_Race_2048.xml",
         elimination: Some(r"Data\XML\WeaponStats_Elimination_2048.xml"),
     }),
+    // As on the Vita, behind the same mode test (v1.07 `0x013a2cd0`):
+    // `docs/ghidra/functions/ps4-omega-eu/shield.md`.
+    weapon_shields: Some(oag_title::weapons::WeaponShields::RAISED),
 }];
 
 /// The twelve HD-era teams that ship a model per Fury variant, spelled as
@@ -905,6 +908,24 @@ mod effect_dir_tests {
             r"Data\environments\01_vineta_k\track.vex",
         ] {
             assert_eq!(super::DEFAULTS.effect_dir_for(circuit), r"Data\particles");
+        }
+    }
+
+    /// The executable's mode test splits the two families as the circuits do
+    /// (`docs/ghidra/functions/ps4-omega-eu/shield.md`).
+    #[test]
+    fn only_a_2048_circuits_weapons_raise_the_shield() {
+        use oag_title::weapons::WeaponShields;
+        let on = |circuit| crate::TITLE.weapon_shields(circuit, None);
+        assert_eq!(
+            on(r"Data\environments2048\tower\track.vex"),
+            WeaponShields::RAISED
+        );
+        for circuit in [
+            super::DEFAULTS.track,
+            r"Data\environments\01_vineta_k\track.vex",
+        ] {
+            assert_eq!(on(circuit), WeaponShields::ENDED);
         }
     }
 }

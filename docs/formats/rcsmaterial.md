@@ -2274,7 +2274,6 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 | --- | --- | --- | --- |
 | `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
-| `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
@@ -3376,6 +3375,10 @@ share material names.**
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
   The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque: the draw took the lit path (lightmap and sun added), which its fragment programs do not read; see 2048-material-params.md, "The start beam is unlit".
+- **2048's own shield shell is inherited by equivalence, with a frame behind it.** `2048_magnetic_shield`
+  (`wire_pulse`, blended, 2048 and Omega) takes `hexagonalshield_rich`'s `SRC_ALPHA`/`ONE`; of four pairs drawn it
+  is the one whose tint fits 2048's screen (75,
+  [shield.md](../ghidra/functions/vita-2048-eu-v104/shield.md#the-shells-look)).
 - **2048's muzzle flash material is inherited by equivalence too.** `Data\Weapons2048\hd_muzzleflash.rcsmodel`
   binds `wo2048_muzzleflash` where HD's and Omega's copies bind `hd_muzzleflash`; the picture is the same
   `pulse_muzzleflash_glow`. Drawn alpha-over it read as a brown patch on the Cannon's muzzle;
@@ -5571,9 +5574,12 @@ a     = M(uv2).r
 is `0x05fec07d` (0.654, 0.774, 0.8 on slot 398; 0.619, 1, 1 on 437), `r` is `0x549310b8` (0.08).
 `uv2` is the second half of attribute `0x1aefe524`, 0..1 across a plate, where `uv1` tiles. Ours
 read the mask at `uv1`, did not scroll, left the specular white and unweighted, and added the
-mask on top of the lit picture. The mask is decoded from sRGB, as the colour taps are: **inferred,
-confidence 75**, from the gamma nibble on the glass floor's draws and the pictures, not read off
-this draw. The scroll's phase was not matched to the original.
+mask on top of the lit picture.
+
+The mask is decoded from sRGB, confidence 90: a cold-boot RSX frame on Talon's Junction holds three
+plate draws whose programs match `clouds` fragment block #3 (`rsx-fp-match-material.py`), and both
+their texture units carry address word `0x60710101`, gamma nibble `0x7` (red, green, blue decoded
+on fetch). The scroll's phase was not matched to the original.
 
 ### `wes_grassvariant` (The Amphiseum, slot 96), confidence 90
 
@@ -5587,29 +5593,53 @@ surface. Its specular stays the generic path's.
 
 ### Measured
 
-`mesh::rcs::layered_ground`, glow program codes 52 (cloud) and 38 (grass). The Amphiseum box
+`mesh::rcs::layered_ground`, glow program codes 52 (cloud), 38 (grass) and 60 (traffic). The Amphiseum box
 `(850,900)-(1050,1060)`: original `(61,64,38)`, before `(127,128,125)`, after `(61,64,38)`.
 Talon's floor A: box `(300,650)-(800,950)` RMSE `0.176` to `0.101`, mean `(164,175,172)` to
 `(166,178,164)` against `(165,180,166)`; whole frame `0.093` to `0.077`.
 
-**Still different on floor A:** the traffic under the plate reads as bright lozenges where the
-original shows faint small cars. That is `animating_traffic`'s specular, and its program is read
-but not wired (below).
+### `animating_traffic` (Talon's Junction, slots 399 to 401)
 
-### `animating_traffic` (Talon's Junction, slots 399 to 401), read, not wired
+Fragment block #3, run by the traffic's draws in the same cold-boot RSX frame (their three texture
+units all carry address word `0x60710101`, so all three taps are decoded):
 
-Fragment block #3 multiplies the colour picture (`0xfd669142`) by `0x1ead5c60` (1, 0.648, 0.3 per
-slot), weights the specular by `trafficspec_atoc` (`0x576c4bf3`) with exponent `0x05fec07d` (30,
-10, 50), and adds `traffic_emmisive_atoc` (`0x3bdc0403`, which ours does not bind) times
-`0x7611a2d8` (up to 100, 98, 57). The vertex block scrolls `u` by the clock. A throwaway build with
-the specular off matches the original's faint cars.
+```
+colour = A(uv) k light + sun sat(N.H)^E P(uv) + e C(uv)      alpha = A.a
+uv     = (u + rate time, v)
+```
+
+`A` `0xfd669142` (`traffic_atoc.gtf`, unit 0), `P` `0x576c4bf3` (`trafficspec_atoc.gtf`, unit 1),
+`C` `0x3bdc0403` (`traffic_emmisive_atoc.gtf`, unit 2), `k` `0x1ead5c60`, `E` `0x05fec07d`, `e`
+`0x7611a2d8`. All three taps read `TEXCOORD4`, which vertex block #3 scrolls by `rate`
+(`0x549310b8`) times the clock (`0x906b67ba`, `~crc32("time")`).
+
+| Slot | `k` | `E` | `e` | `rate` |
+| --- | --- | --- | --- | --- |
+| 399 | 0.3 | 50 | (80, 78.8, 45.5) | 0.7 |
+| 400 | 1.0 | 10 | (100, 98.5, 56.9) | 0.3 |
+| 401 | 0.648 | 30 | (100, 98.5, 56.9) | 0.5 |
+
+Wired as glow program code 60 (`mesh::rcs::layered_ground`). Against the original at floor A's
+pose the row of bright lozenges is gone and small faint cars with headlights remain; box
+`(300,650)-(800,950)` RMSE `0.101` to `0.098`, mean `(166,178,164)` to `(163,175,162)` against
+`(165,180,166)`. The box mean moves slightly away while the error drops. The cars' positions at
+that frame were not matched: the scroll's phase is not measured. HD ships the material on Talon's
+Junction only (both directions; no other circuit in `DATA00` to `DATA03`).
 
 ### Other titles
 
 - **2048: checked, applies to the grass, not wired.** `dlc2.psarc` ships
   `DLC1/environments/amphiseum/materials/wes_grassvariant.rcsmaterial`; its GXP was not decoded.
-  No `clouds` material ships, and Talon's Junction has `animating_traffic_cheaper`.
+  Its Talon's Junction has no cloud plate: `dlc2.psarc` ships no `clouds` material there and
+  `track.rcsmodel` names none. Its traffic is `animating_traffic_cheaper`, a different material
+  whose GXP was not decoded: checked, differs, not wired.
 - **Omega: checked, applies, not wired.** It ships `clouds`, `wes_grassvariant` and
-  `animating_traffic` materials for the same circuits; its programs were not decoded.
+  `animating_traffic` materials for the same circuits, and draws the plate wrong: rendered at
+  floor A's pose with the glass skipped (`OAG_SKIP_MATERIAL=glass,...`), solid white slabs lie
+  on the left lane and go away with `clouds` skipped too. In a race ours draws Omega's glass
+  floor opaque, so neither shows there. Its programs were not decoded.
+
+The plate's scroll rides the world (scenery) clock every other texture scroll uses, which counts
+simulation ticks and the pre-race flyby: a paused race holds it.
 
 Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).

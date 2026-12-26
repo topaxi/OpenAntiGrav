@@ -619,33 +619,39 @@ impl RaceSim {
 
 impl Race {
     /// Where the Quake wave is on the road, while one travels: the point
-    /// [`oag_gameplay::cue::Cue::QuakeTravel`] is heard from.
+    /// [`oag_gameplay::cue::Cue::QuakeTravel`] is heard from, the first front's.
     #[must_use]
     pub fn quake_point(&self) -> Option<oag_core::math::Vec3> {
+        self.view.quake_point[0]
+    }
+
+    /// Each front's road point, the second while the wave is split.
+    #[must_use]
+    pub fn quake_points(&self) -> [Option<oag_core::math::Vec3>; 2] {
         self.view.quake_point
     }
 
     /// The road's lift under the Quake wave this frame (at the draw alpha, see
-    /// `between_ticks::road`), or
-    /// [`QuakeWave::off`](oag_mesh_render::mesh_render::QuakeWave::off) with none in flight:
+    /// `between_ticks::road`), one set a front, or
+    /// [`QuakeWave::off`](oag_mesh_render::mesh_render::QuakeWave::off) with none:
     /// what `Scene::quake` carries. It displaces only the surfaces whose vertex
     /// carries `quake`, which Wipeout HD's, 2048's and Omega's material readers mark.
     #[must_use]
-    pub fn quake_wave(&self) -> oag_mesh_render::mesh_render::QuakeWave {
+    pub fn quake_waves(&self) -> [oag_mesh_render::mesh_render::QuakeWave; 2] {
         self.view.quake_surface_drawn(&self.core)
     }
 
     /// The `+Y` of the Quake wave's effect frame, while one travels.
     #[must_use]
     pub fn quake_frame_up(&self) -> Option<oag_core::math::Vec3> {
-        self.stage().up_of(self.view.quake_effect?)
+        self.stage().up_of(self.view.quake_effect[0]?)
     }
 
     /// Where the Quake wave's effect sits, while one travels: the road
     /// midpoint [`Self::quake_point`], plus the title's `QuakeLook::lift`.
     #[must_use]
     pub fn quake_anchor(&self) -> Option<oag_core::math::Vec3> {
-        self.stage().anchor_of(self.view.quake_effect?)
+        self.stage().anchor_of(self.view.quake_effect[0]?)
     }
 
     /// The full-screen wash a detonation or the Quake is drawing this frame in the view being

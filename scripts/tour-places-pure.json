@@ -1,0 +1,21 @@
+{
+ "title": "pure",
+ "game": "Wipeout Pure (USA)",
+ "platform": "PSP",
+ "divisions": 6,
+ "ships": ["Feisar", "Auricom", "Qirex", "AG_Systems", "Piranha", "Assegai", "Triakis", "Harimau", "Medievil"],
+ "circuits": [
+  {"id": "vineta-k", "name": "Vineta K", "track": "Data\\Environments\\01_Vineta_K\\track.vex", "track_dir": "01_Vineta_K", "league": 0, "index": 0, "ship": "Feisar"},
+  {"id": "modesto-heights", "name": "Modesto Heights", "track": "Data\\Environments\\03_Modesto_Heights\\track.vex", "track_dir": "03_Modesto_Heights", "league": 0, "index": 1, "ship": "Auricom"},
+  {"id": "chenghou-project", "name": "Chenghou Project", "track": "Data\\Environments\\04_Chenghou_Project\\track.vex", "track_dir": "04_Chenghou_Project", "league": 0, "index": 2, "ship": "Qirex"},
+  {"id": "blue-ridge", "name": "Blue Ridge", "track": "Data\\Environments\\07_Blue_Ridge\\track.vex", "track_dir": "07_Blue_Ridge", "league": 0, "index": 3, "ship": "AG_Systems"},
+  {"id": "sinucit", "name": "Sinucit", "track": "Data\\Environments\\08_Sinucit\\track.vex", "track_dir": "08_Sinucit", "league": 1, "index": 0, "ship": "Piranha"},
+  {"id": "citta-nuova", "name": "Citta Nuova", "track": "Data\\Environments\\09_Citta_Nuova_V\\track.vex", "track_dir": "09_Citta_Nuova_V", "league": 1, "index": 1, "ship": "Assegai"},
+  {"id": "sebenco-climb", "name": "Sebenco Climb", "track": "Data\\Environments\\10_Sebenco_Climb\\track.vex", "track_dir": "10_Sebenco_Climb", "league": 1, "index": 2, "ship": "Triakis"},
+  {"id": "sol-2", "name": "Sol 2", "track": "Data\\Environments\\12_Sol_2\\track.vex", "track_dir": "12_Sol_2", "league": 1, "index": 3, "ship": "Medievil"},
+  {"id": "karbonis", "name": "Karbonis", "track": "Data\\ClassicsNS\\01_Karbonis\\track.vex", "track_dir": "ClassicsNS/01_Karbonis", "league": 2, "index": 0, "ship": "Harimau"},
+  {"id": "sagarmartha", "name": "Sagarmartha", "track": "Data\\ClassicsNS\\02_Sagarmartha\\track.vex", "track_dir": "ClassicsNS/02_Sagarmartha", "league": 2, "index": 1, "ship": "Feisar", "grid_hull_differs": "Sagarmartha: the original's hull sits 4 px left of ours with pose and camera identical (docs/tools/compare-page.md, Pure pairs); cause not measured, so the hull offset is not gated"},
+  {"id": "manor-top", "name": "Manor Top", "track": "Data\\ClassicsNS\\03_Manor_Top\\track.vex", "track_dir": "ClassicsNS/03_Manor_Top", "league": 2, "index": 2, "ship": "Auricom"},
+  {"id": "mandrashee", "name": "Mandrashee", "track": "Data\\ClassicsNS\\04_Mandrashee\\track.vex", "track_dir": "ClassicsNS/04_Mandrashee", "league": 2, "index": 3, "ship": "Qirex"}
+ ]
+}

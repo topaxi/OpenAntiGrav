@@ -500,8 +500,8 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
-    // The cloud plate and the grass under the glass floors, the smoke map third.
-    let smoke_maps = super::layered_ground::layered_ground(
+    // The cloud plate, the grass and the traffic under the glass floors.
+    let (under_thirds, under_fourths) = super::layered_ground::layered_ground(
         model,
         &material_variants,
         textures,
@@ -510,7 +510,8 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    super::mag_wave::merge(&mut mag_emissive, smoke_maps);
+    super::mag_wave::merge(&mut mag_emissive, under_thirds);
+    super::mag_wave::merge(&mut wave_maps, under_fourths);
     // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
     let falls = super::falls::falls(
         model,

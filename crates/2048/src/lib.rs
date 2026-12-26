@@ -354,14 +354,20 @@ const NATIVE: &Title = &Title {
         bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
+        // Its own events': `vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech Beam".
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::RAISED,
+        ),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
-        // HD's law, inherited: 2048's own Autopilot update and cancel are unread.
-        autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
+        // `Craft_AbsorbHeldWeapon` (`0x812d0000`) stores zero at the timer:
+        // `vita-2048-eu-v104/shield.md`.
+        autopilot_absorb_cancels: oag_title::pre_race::Sourced::measured(true),
+        // HD's law, inherited: 2048's own pad grant is unread.
         autopilot_pad_grants: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
         // Read in `WeaponPads_TestCraft`: the Eliminator family skips the stamp
         // (`docs/gameplay/pickups.md`, "Eliminator and the pads, per title").
@@ -979,6 +985,11 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::PLASMA_CHARGING_EFFECT,
         engine_effects::PLASMA_LAUNCH_EFFECT,
     ];
+    // `FUN_811fd212`, the end of a Plasma (`docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
@@ -1351,6 +1362,25 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::OMEGA);
+    }
+
+    /// Its own events' weapons raise the Shield; the HD and Fury packs' only end one
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech
+    /// Beam").
+    #[test]
+    fn the_2048s_own_events_raise_the_shield_and_the_add_ons_do_not() {
+        use oag_title::weapons::WeaponShields;
+        assert_eq!(
+            TITLE.weapon_shields(TITLE.race.track, None),
+            WeaponShields::RAISED
+        );
+        assert!(!TITLE.archives.add_ons.is_empty());
+        for add_on in TITLE.archives.add_ons {
+            assert_eq!(
+                TITLE.weapon_shields(TITLE.race.track, Some(add_on.campaign)),
+                WeaponShields::ENDED
+            );
+        }
     }
 
     /// Its own sea (`fc15_effects_vscroll_water`) draws a scrolled normal map under `original`,

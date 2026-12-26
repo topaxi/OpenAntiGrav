@@ -63,6 +63,9 @@ pub struct Weapons {
     /// 2048 and Omega measure eight; Pulse and HD measure one and take eight as a
     /// chosen divergence, recorded in `docs/gameplay/weapon-lineage.md`.
     pub leach_beams: crate::pre_race::Sourced<u8>,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield on the title's own circuits.
+    /// See [`WeaponShields`]; [`crate::Title::weapon_shields`] is a race's answer.
+    pub weapon_shields: crate::pre_race::Sourced<WeaponShields>,
     /// How a Quake's wave reaches a craft: what gates its hit and whether the
     /// cockpit eye rides it.
     pub quake_hit: QuakeHit,
@@ -414,6 +417,47 @@ pub enum BombReach {
     AllButLayer,
 }
 
+/// What an Autopilot and a LeachBeam do to their firer's Shield, and whose time a pickup's takes.
+///
+/// 2048's and Omega's executables hold all of it, and `GameMode_IsHdLineage` gates all but the ends
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech
+/// Beam").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WeaponShields {
+    /// An Autopilot raises the Shield for its own time and a locked LeachBeam for its
+    /// `active_time`, silently and in place of a running one. A Shield then does not end a
+    /// LeachBeam's link: the target's stops the drain and the firer's does nothing.
+    pub raised: bool,
+    /// The end of an Autopilot, and the retiring of a LeachBeam, end their firer's running
+    /// Shield, whoever raised it.
+    pub ended: bool,
+    /// A Shield pickup runs for the craft's own `<ManualShieldStats life_time>` instead of the
+    /// weapon table's time (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "How long a
+    /// pickup's Shield lasts").
+    pub pickup_lasts_craft_time: bool,
+}
+
+impl WeaponShields {
+    /// Neither weapon touches the Shield: HD, Pulse and Pure.
+    pub const NONE: Self = Self {
+        raised: false,
+        ended: false,
+        pickup_lasts_craft_time: false,
+    };
+    /// 2048's and Omega's HD-lineage events: nothing is raised, and the ends still end one.
+    pub const ENDED: Self = Self {
+        raised: false,
+        ended: true,
+        pickup_lasts_craft_time: false,
+    };
+    /// 2048's own events, on either title.
+    pub const RAISED: Self = Self {
+        raised: true,
+        ended: true,
+        pickup_lasts_craft_time: true,
+    };
+}
+
 /// How a weapon blast's push reaches the craft it hits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlastPush {
@@ -539,9 +583,8 @@ pub struct WeaponModels {
     /// `oag_raceplay::Race::missile_head_model_matrices`). `None` where the
     /// billboard is the Missile's body (Pulse's body is a flare effect).
     pub missile_head: Option<&'static str>,
-    /// The sphere the shield shows from inside the cockpit, where it is not
-    /// `Data\Weapons\vr_shield_cockpit.vex` (Pulse's, HD's and Omega's): 2048's own events
-    /// take `Data\Weapons2048`'s.
+    /// The sphere the shield shows from inside the cockpit in 2048's own events, on 2048 and on
+    /// Omega's 2048 circuits. Every other race takes `Data\Weapons\vr_shield_cockpit.vex`.
     pub cockpit_shield: Option<&'static str>,
     /// The Shuriken's own blade, drawn on the Rocket dart's basis. `None` where the
     /// blade model is not recovered.

@@ -1539,6 +1539,20 @@ or behind, occasionally 9-22 units on 16_Track. **Whether the original shows
 that skew as a visible step between road batches is unmeasured** - the port
 is of the reading, not of a capture.
 
+#### Forks: what this project walks
+
+**Wired (the span law read above, 85).** `05_Track`, `07_Track`, `14_Track` and the reversed
+`23_Track` fork, each once. A wave runs on up to two fronts over the track's paths
+(`oag_weapons::projectile::quake::fronts`): it starts on the firer's own path only, takes both
+routes at a fork, and is one front again where they join. The bump reaches craft and mines on the
+paths before and after a front's, the route beside a single front is left alone, and the road
+ripple and the fire follow each front. `crates/raceplay/src/tests/quake_forks_psp.rs`.
+
+**Chosen:** at a join ours keeps the first front, where the original keeps whichever bump arms the
+joined span first; the two routes differ by 1 to 19 units (a few ticks at 270/s). The route test is
+geometric (a craft is out only if it stands on the other route and not on the front's), where the
+original reads the craft's own span.
+
 #### The craft does not ride it
 
 Nothing the floor query reads is touched:

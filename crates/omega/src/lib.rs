@@ -308,6 +308,10 @@ pub const TITLE: &Title = &Title {
         bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
+        // The HD circuits'; the 2048 ones raise it ([`race::LINEAGES`]): `ps4-omega-eu/shield.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::ENDED,
+        ),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
@@ -881,6 +885,11 @@ const EFFECTS: oag_title::Effects = {
     // The Plasma's init (`0x0138ab50`) spawns the head and the wind-up effect with no scale write,
     // by pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `PlasmaManager_Update` (1.07 `0x0138c640`; `docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

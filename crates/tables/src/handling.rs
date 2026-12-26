@@ -891,6 +891,10 @@ pub struct Stats {
     pub auto_airbrakes: Option<f32>,
     /// `<BespokeStats><Misc auto_thrust>`: a person's craft holds full thrust by itself.
     pub auto_thrust: bool,
+    /// `<ManualShieldStats life_time/>`: how long this craft's Shield pickup runs in
+    /// 2048's own events, seconds. `None` where the file authors none
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "How long a pickup's Shield lasts").
+    pub shield_life_time: Option<f32>,
     /// The `<Class>` blocks, in ladder order, slowest first.
     ///
     /// Look one up with [`Self::class`], which matches on name; indexing by
@@ -1068,6 +1072,10 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
             .and_then(|node| node.value("auto_thrust"))
             .is_some_and(|value| value.trim() == "true"),
+        shield_life_time: match stats.children_named("ManualShieldStats").next() {
+            Some(node) => optional_number(node, "ManualShieldStats", "life_time")?,
+            None => None,
+        },
         classes: match classless {
             Some((class, unauthored)) => vec![Class::parse_classless(class, stats, unauthored)?],
             None => classes(stats)?,

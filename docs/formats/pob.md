@@ -1989,6 +1989,25 @@ next-template link moves with the title"). Pictures and numbers:
 **reader ported, drawing not wired**; its file holds the same two templates and its Plasma templates
 stay muted for want of an Omega frame.
 
+### How a Plasma's effects end
+
+When a bolt ends, HD, 2048 and Omega delete `WO_PLASMA_HEAD` and `WO_PLASMA_CHARGING` with every
+particle they hold (2026-12-26, read, no live run, confidence 88). The release by handle takes the
+branch that sets the instance's dead bit (`now == 0`), and the manager's next pass frees every
+instance with the bit:
+
+| title | where a bolt ends | release by handle | dead bit |
+| --- | --- | --- | --- |
+| HD | `Plasma_Detonate` `0x0011f6c0`, handles `+0x5c`, `+0x60` | `0x0027f7b0` | `+0x170 \| 8` |
+| 2048 | `0x811fd212`, handles `+0x58`, `+0x5c` | `0x812a651e` | `+0x150 \| 8`, freed in `0x812a65f6` |
+| Omega (1.07) | inline in `PlasmaManager_Update` `0x0138c640`, handles `+0x90`, `+0x94` | inline | `+0x1e0 \| 8` |
+
+Pulse's Plasma takes the other branch (`now != 0`: templates at once, the emitters' own particles
+live on), and ours had run every title that way. 2048's `WO_PLASMA_HEAD` has an emitter,
+`SOLID_CENTRE`, whose one particle was still drawn 23 s after the hit (gone at 48 s), so a dark ball with a blue rim
+hung where each bolt ended. `Effects::ends_whole` lists both effects on the three titles; Pure's
+end is unread and keeps Pulse's.
+
 ### The HD hit fire
 
 "Catching fire when hit" is not one effect on HD. What a weapon hit leaves a craft with is the

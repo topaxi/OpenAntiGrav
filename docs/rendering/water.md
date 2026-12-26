@@ -177,8 +177,24 @@ quarter turn, state `0x202`) and the batch sort on byte 3 `& 4`
 ([caustic-pass.md](../ghidra/functions/psp-pure-usa/caustic-pass.md), confidence 85). The hypothesis
 that Vineta K swaps a texture on its tunnel floor was wrong: the 16 `save.NN.tga` frames are
 embedded in the `.vex` and the pass binds them, the frames are in no archive entry. 279 of the 352
-flagged batches draw, 73 sit under animated nodes. `off` draws the plain seabed. Not taken: a PPSSPP
-GE list in the tunnel (what would raise the picture from 70). Lineage: Pure and Pulse only.
+flagged batches draw, 73 sit under animated nodes. `off` draws the plain seabed. Lineage: Pure and Pulse only.
+
+#### Against the original's frames
+
+2026-12-26, PPSSPP software renderer, EU `UCES-00001`, the 33 % and 67 % places, three moments
+about 1.2 s apart and GE lists with the pass's prims removed or edited.
+
+- The original **draws** the web on road, walls and glass at every moment. It binds the same
+  flagged batches as ours, with the same tint, texture matrix (`32.11`, `0.014` times the world
+  scale), black fog (linear 60 to 370) and depth tests (EQUAL on opaque, GREATER without depth
+  write on blended batches). Confidence 90. Ours skips the 20 to 24 blended batches.
+- It samples four texture levels in slope mode (bias `0x2a`, slope `1/256`); ours has one.
+- Ours is stronger and sharper on upper walls and glass. The web ours shows on the dome at 33 %
+  comes from one node's three batches of tint byte 51, where the original adds about nothing from
+  identical state. Raising our vertex tint to the power 2.2 takes the added green there from 13
+  to 1 (original 0): the PSP adds in display space and ours in linear light. Confidence 75.
+- The same experiment leaves the bright right wall at 33 % unchanged (48 against the original's
+  10). That remainder is unread.
 
 ### Pure: the `sea` node
 

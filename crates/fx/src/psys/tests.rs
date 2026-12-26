@@ -86,6 +86,7 @@ pub(super) fn effect(name: &str, looping: bool, duration_ticks: f32) -> std::syn
         rides_owner_frame: true,
         frame_scale: 1.0,
         half_rate: false,
+        ends_whole: false,
         skipped_templates: 0,
     })
 }

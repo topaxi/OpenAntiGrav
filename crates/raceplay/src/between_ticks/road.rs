@@ -22,8 +22,8 @@ use oag_weapons::projectile::quake::Wave as SimWave;
 pub(super) struct RoadPose {
     /// The simulation's wave, `None` with none in flight.
     wave: Option<SimWave>,
-    /// The surface uniform [`RaceView::quake_surface`] held.
-    surface: Option<QuakeWave>,
+    /// The surface uniforms [`RaceView::quake_surface`] held.
+    surface: [Option<QuakeWave>; 2],
 }
 
 impl RoadPose {
@@ -88,27 +88,38 @@ impl RaceView {
     /// start line does not run backwards for a frame.
     pub(crate) fn ripple_wave(&self, core: &SimRace) -> Option<Wave> {
         let current = core.sim.world.quake?;
+        let barred = core.sim.quake_barred_route(&current);
         let Some((previous, alpha)) = self.wave_between(core) else {
-            return Some(Wave::at(current.progress, current.direction, current.age));
+            return Some(Wave {
+                barred,
+                ..Wave::at(current.progress, current.direction, current.age)
+            });
         };
         let ring = core.sim.course.as_deref().map_or(0.0, |c| c.length());
-        Some(Wave::at(
-            along(previous.progress, current.progress, alpha, ring),
-            current.direction,
-            lerp(previous.age, current.age, alpha),
-        ))
+        Some(Wave {
+            barred,
+            ..Wave::at(
+                along(previous.progress, current.progress, alpha, ring),
+                current.direction,
+                lerp(previous.age, current.age, alpha),
+            )
+        })
     }
 
     /// The road's lift uniform at the draw alpha: what HD, 2048 and Omega's surfaces read
     /// (`QuakeWave::off` with no wave in flight). Each field is blended and the offset rebuilt
     /// from the blended edge points; `up` stays a lerp of two near-parallel unit vectors, not
     /// renormalised.
-    pub(crate) fn quake_surface_drawn(&self, core: &SimRace) -> QuakeWave {
-        let Some(current) = self.quake_surface else {
+    pub(crate) fn quake_surface_drawn(&self, core: &SimRace) -> [QuakeWave; 2] {
+        std::array::from_fn(|front| self.front_surface_drawn(core, front))
+    }
+
+    fn front_surface_drawn(&self, core: &SimRace, front: usize) -> QuakeWave {
+        let Some(current) = self.quake_surface[front] else {
             return QuakeWave::off();
         };
         let blended = self.wave_between(core).and_then(|(_, alpha)| {
-            let previous = self.poses.previous.as_ref()?.road.surface?;
+            let previous = self.poses.previous.as_ref()?.road.surface[front]?;
             let jump = Vec3::from_slice(&previous.point_a[..3])
                 .distance(Vec3::from_slice(&current.point_a[..3]));
             (jump <= SNAP_DISTANCE).then_some((previous, alpha))

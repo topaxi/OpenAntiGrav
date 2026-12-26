@@ -530,6 +530,9 @@ pub struct Effects {
     /// that is not Pulse on the PSP. An effect not listed keeps its templates muted; wiring one is a
     /// decision made per effect against a matched capture, never by extension to the title.
     pub templates: &'static [&'static str],
+    /// Effects the original ends with every live particle when their owner lets go of them, where
+    /// Pulse frees only the templates (`oag_fx::psys::Stage::release`).
+    pub ends_whole: &'static [&'static str],
     /// Effects whose emitters' noise force (modifier type `0x11`, `oag_fx::psys::Effect::with_turbulence`)
     /// is applied. Read on Pulse's PSP executable and HD's alike; an effect not listed keeps its
     /// particles off it, and wiring one is a decision made per effect against a matched capture.
@@ -604,11 +607,9 @@ pub struct Effects {
     /// `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The per-particle size
     /// multiplier"). `None` on a title whose init is unread: the size channel alone.
     pub size_ramps: Option<Origin>,
-    /// Whether the original's particle update steps a keyframed size block one baked segment
-    /// per update rather than reading the keys at the particle's age: the segment index moves
-    /// at most once an update and the value grows by the segment's rate times the age step
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
-    /// update is unread.
+    /// Whether the original's particle update steps a keyframed size block at most one baked
+    /// segment per update rather than reading the keys at the particle's age
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None`: update unread.
     pub stepped_size: Option<Origin>,
     /// Whether particles are emitted, moved and drawn once per 30 Hz frame, so one has moved, with
     /// no streak yet, when first drawn (`docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md`).
@@ -616,8 +617,7 @@ pub struct Effects {
     /// Whether the original turns and stretches an emitter's camera-facing particle: a rectangle
     /// of half-width `aspect * size` and half-height `size`, turned by the particle's own roll
     /// (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the
-    /// aspect"). `None` draws an upright square, on a title whose emitters have not been looked
-    /// at with it. Pulse on the PSP has its own law and does not read this.
+    /// aspect"). `None` draws an upright square. Pulse on the PSP has its own law.
     pub rolled_quads: Option<Origin>,
     /// The original's particle pool, shared by every effect it plays. `None` where no pool is
     /// read: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
@@ -625,8 +625,7 @@ pub struct Effects {
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the
     /// spawned tree's every colour table with one entry
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour"). `None`
-    /// on a title whose explode is unread: the tables as authored.
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour").
     pub mine_blast_recolour: Option<Origin>,
 }
 
@@ -781,6 +780,7 @@ impl Effects {
         capped_bars: &[],
         spawn_frames: &[],
         templates: &[],
+        ends_whole: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
         particle_program: None,

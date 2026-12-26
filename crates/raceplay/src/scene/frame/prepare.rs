@@ -139,7 +139,7 @@ impl Scene {
             sun_occlusion: self.sun_occlusion_matrices(),
             craft_shadow: self.shadow_map.borrow().receiver_shadows(),
             refraction: self.target_projection(section_view).to_cols_array_2d(),
-            quake: race.quake_wave(),
+            quake: race.quake_waves(),
             sea_reflection: self.sea_reflection(),
             track_fog: self
                 .zone_grade

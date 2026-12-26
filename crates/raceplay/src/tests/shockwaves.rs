@@ -162,7 +162,7 @@ fn a_quake_raises_a_ring_every_six_ticks_across_the_road() {
     let (left, right) = (Vec3::new(-20.0, 1.0, 5.0), Vec3::new(20.0, 1.0, 5.0));
     let pool = race.view.shockwaves.as_mut().expect("a pool");
     for _ in 0..31 {
-        pool.advance_quake(left, right, Vec3::Y, dt);
+        pool.advance_quake(0, left, right, Vec3::Y, dt);
     }
     let rings = live(&race);
     assert_eq!(rings.len(), 6);

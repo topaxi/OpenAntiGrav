@@ -253,7 +253,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // game. The shell beside it *is* per team and loads with the livery above.
     let (shield_cockpit, shield_cockpit_alpha) = oag_livery::cockpit_shield(
         craft_of(&mut craft, &mut archives),
-        wm.cockpit_shield,
+        wm.cockpit_shield
+            .filter(|_| roster::own_event(options, craft_title, &track)),
         store,
         &mut report,
     );
@@ -1161,13 +1162,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         shield_targets: roster::shield_targets(
             options,
             craft_title,
-            craft_of(&mut craft, &mut archives).layout.platform,
+            (craft_of(&mut craft, &mut archives).layout.platform, &track),
             (&liveries, shield_cockpit_alpha),
         ),
         shield_palette: roster::shield_palette(
             options,
             craft_title,
-            craft_of(&mut craft, &mut archives).layout.platform,
+            (craft_of(&mut craft, &mut archives).layout.platform, &track),
         ),
         hd_plasma_blast: wm.plasma_blast_hd.is_some(),
         plasma_blast_law: wm.plasma_blast_pulse.map(|blast| blast.law),

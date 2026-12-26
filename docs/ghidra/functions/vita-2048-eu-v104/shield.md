@@ -137,6 +137,90 @@ beside `shipshield.rcsmodel` in every directory above.
 - HD: **checked, differs**: palette (seven of thirteen teams), colour rate in 2048-content modes,
   the cockpit path by mode. Law otherwise identical.
 
+## Raised by an Autopilot or a Leech Beam
+
+2026-12-26. Read statically in the per-craft weapon update, the undelimited body
+around `0x8120e646..0x8120ef5a` (HD's `WeaponManager_DispatchFire`), and in
+`LeachBeamManager_Update`; Omega's executable reads the same
+([its page](../ps4-omega-eu/shield.md#raised-by-an-autopilot-or-a-leech-beam)),
+so two builds agree. **Confidence 85**; no live run.
+
+`r5` is the weapon slot (`*(craft+0x557c)`): `+0x1f4` flags (`0x10` Shield runs,
+`0x800` Autopilot runs), `+0x1b8` Shield seconds left, `+0x1bc` its length.
+"Own events" are game modes `>= 0x17`, where `GameMode_IsHdLineage`
+(`0x81000930`) is `0`.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x811c6ca8` | `Ship_RaiseShield` | 85 |
+| `0x811c6d5e` | `Ship_LowerShield` | 80 |
+| `0x812086ea` | `ShipShield_Deactivate` | 80 |
+| `0x811e955a` | `LeachBeam_InitLocked` | 85 |
+| `0x811e97aa` | `LeachBeam_InitUnlocked` | 85 |
+| `0x811edc8e` | `LeachBeamManager_Update` | 85 |
+
+**Autopilot** (`0x8120e9c8..0x8120ec50`): after the fire stores the Autopilot's
+`time` (table `+0x10c`) at `+0x148`, an own event with `time > 0` stores the same
+seconds at `+0x1b8` and `+0x1bc`, sets `0x10` and calls
+`Ship_RaiseShield(craft, 0, 0)`.
+
+**Leech Beam** (`0x8120ee26..0x8120ef00`): after `LeachBeamManager_Fire`, an own
+event whose new beam is in state `1` stores `active_time` (table `+0x1d0`) the
+same way. Only `LeachBeam_InitLocked` sets state `1`; `LeachBeam_InitUnlocked`
+sets `4`, so a beam fired at nobody raises nothing.
+
+- **How long**: the authored seconds from the press. Race table: Autopilot `5`,
+  Leech Beam `3`. Elimination table: `5` and `5`.
+- **A running Shield is replaced**, without a test of `0x10`, even by a shorter
+  one. A Shield *pickup* fired into a running one is still refused (`0x8120eab4`).
+- **It protects**: the bit and timer are the pickup's, and every reader of the
+  bit is the pickup's reader (`Pilot_ApplyPendingHit` `0x811bd214`, the blast push
+  `0x811bcf32`). The shell rises and bulges alike, and `ManualShield` drains.
+- **It is silent**: `Ship_RaiseShield`'s two flags are the `shieldactive` speech
+  and the `~SHIELD` loop; the pickup passes `1, 1`, these two `0, 0`.
+
+**What ends it early.** Both stores are outside the mode test, so they end a
+picked-up Shield too, on the HD and Fury packs' events as well:
+
+- the Autopilot's end (`0x8120e8b4`), on its timer or on the absorb cancel
+  (`Craft_AbsorbHeldWeapon` `0x812d0000` stores `0` at `+0x148`), stores `0` at
+  `+0x1b8`, and the Shield's own countdown right below lowers it in the same
+  update;
+- a beam leaving the pool (`0x811edf7c`) stores `0` at its firer's `+0x1b8`, a
+  beam fired at nobody included.
+
+### The beam under its own Shield
+
+`LeachBeamManager_Update` keeps two of HD's Shield tests for HD-lineage modes
+only, without which a beam's own Shield would stop its drain:
+
+| A running Shield on | HD-lineage | Own events |
+| --- | --- | --- |
+| the firer (`0x811ede24`) | no drain, no repair | drains |
+| the target (`0x811ee01c`, `0x811eddda`) | the link breaks | the link holds; no drain, no repair |
+
+`FUN_811ee7ba`, the network receiver, has the same firer test (`0x811ee846`).
+
+### Wired
+
+`oag_title::weapons::WeaponShields` (`raised`, `ended`) through
+`Title::weapon_shields(circuit, add-on campaign)`: `RAISED` on 2048's own events
+and Omega's 2048 circuits, `ENDED` on the HD and Fury packs' events and Omega's
+HD circuits, `NONE` elsewhere. `Ship::weapon_shield` is what tells it from a
+pickup's (silent, its length for the HUD), and
+`oag_weapons::projectile::leach_beam::ShieldLaw` is the beam's half. Player,
+second pads and opponents take the same path. Tests:
+`crates/raceplay/src/tests/weapon_shields.rs`.
+
+`Ship::weapon_shield` is hashed only while such a Shield runs, so a race without
+one keeps its hashes. The race's rules hash and the server's state message both
+carry it, so two builds on either side of this change do not share a race. A room
+shared with HD/Fury (`oag_2048::cross_play::RULES`) takes HD's `NONE`. A replay's
+hand-back borrows the Autopilot's timer and neither raises nor ends a Shield.
+
+**Not wired**: `FUN_812ccb82` (`0x812ccc40`) raises a held Shield by itself on a
+hit, in the multiplayer pilot class; its reach was not read.
+
 ## The HUD: `ManualShield` drains while the Shield runs
 
 2026-11-27, lane `shield-countdown-titles`. Static reading of the disassembly,
@@ -196,16 +280,46 @@ rectangle (`omega_2048_mode_hud_names_are_authored_by_its_layouts`) and its
 ([`hud-radar.md`](../ps4-omega-eu/hud-radar.md)); the update that would drain it
 was not read. **HD**: no `ManualShield`; it draws the countdown instead.
 
-**Open**: how long the pickup's Shield lasts in 2048's own modes. Under
-`GameMode_IsHdLineage` (`0x81000930`) the start at `0x8120eaae` takes the time
-from the weapon table's side (`0x8120eb70`); otherwise it takes the ship's
-`ManualShieldStats` `life_time` (`stats+0x4cc`, `3` in all 20 base
-`handlingstats.xml`), where the Race table's Shield authors `5`. Confidence 60,
-not wired: it is simulation, and ours always takes the table's.
+## How long a pickup's Shield lasts
 
-**Open**: ours also arms the same timer on an Eliminator absorb
-(`oag_raceplay`'s `eliminator_absorb`, Pulse's law), so the drain shows there
-too; whether 2048's absorb goes through `slot+0x1b8` was not read.
+2026-12-26, static on both executables. **Confidence 85** (two independent
+executables, the parser and the constructor agree; no live run).
+
+The slot's update tests `slot+0x1f4 & 0x20`, then calls
+`GameMode_IsHdLineage` (`0x8120eaae`):
+
+- **2048's own modes** (`0x8120eab6`): `craft->0x5640->0x80->0x4cc`, the ship's own
+  `<Stats><ManualShieldStats life_time>`. The parser stores it at
+  `0x811ae2b0` (`FUN_811ad9d6`, the string at `0x8148fb98`), and
+  `Handling_InitDefaults` starts it at `0` (`0x811ab912`).
+- **HD-lineage modes** (`0x8120eb70`): the weapon table's `time`.
+
+Both then share the rest: a running Shield or a time at or below zero drops the
+request, else the timer and the HUD's full length (`+0x1b8`, `+0x1bc`) take the same
+number, so `ManualShield` drains over the ship's time.
+
+| Craft | `life_time` | Race table | Elimination table |
+| --- | --- | --- | --- |
+| all 20 of 2048's own (five teams, four ships each) | `3` | `5` | `2.5` |
+| the same 20 on Omega | `3` | `5` | `2.5` |
+| HD's and Fury's craft, Pulse's, Pure's | not authored | n/a | n/a |
+
+**Omega** (`FUN_013a2cd0`) has the same test: mode `>= 0x17` loads the ship's
+`+0x4cc` at `0x013a5c33`, the others the table's `+0x104`.
+
+**The AI** reads no Shield length: an opponent's press sets the same bit `0x20`, so it
+gets the same time.
+
+**Wired**: `WeaponShields::pickup_lasts_craft_time` with
+`CraftArmament::shield_life_time`, through `RaceSim::shield_pickup_seconds`, for the
+player, second pads, opponents and a mod's `give-shield`. An HD guest craft in one of
+2048's own events authors no time: the original would raise nothing for it, ours keeps
+the table's (chosen). **HD**: checked, differs, always the table's.
+
+**Open**: an Eliminator absorb raises no Shield in 2048. `Craft_AbsorbHeldWeapon`
+(`0x812d0000`) sets no bit `0x20`, and an instruction search finds one setter on the
+weapon slot, the fire press (`0x8120f876`). Ours still runs Pulse's absorb there
+(`oag_raceplay`'s `eliminator_absorb`) for the weapon table's time.
 
 ## Open
 
@@ -213,9 +327,8 @@ too; whether 2048's absorb goes through `slot+0x1b8` was not read.
   the material's fragment program `#1`, confidence 85): `ShieldColour` is a **three-component**
   uniform, so `.a` never reaches a pixel; output alpha is `tex.r^2 * attribute`. The same as the
   PS4 recompile. With the cockpit sphere now loaded from `Data\Weapons2048` (alpha `0`, the same
-  material), the target-alpha maximum gives `0`; this engine does read that alpha, so
-  `oag_livery` stands a `2048_Magnetic_Shield` shell's as `1`.
-- The two draw routines were read for constants, not traced instruction for instruction.
+  material), the target-alpha maximum gives `0`, which reaches no pixel ("The shell's look").
+- `ShipShield_DrawCockpit` was read for constants, not traced instruction for instruction.
 
 
 ## The lattice scrolls
@@ -253,15 +366,82 @@ the gamma-2 scene only. The magnetic shell rides the plain scroll track
 and `game::shield_shell_scroll_ground_truth`. **Open:** the cockpit sphere's
 blend stays the chosen alpha-over (its material has no HD equivalent in the
 lineage blend table), the Vita lit variants and `constantAmbientColour` are
-unread, and no Vita3K frame of a raised shield has judged the brightness.
+unread, and of a raised shield only the magnetic shell's steady state has been judged against a frame
+("The shell's look").
 
 ## Wired (lane `omega-2048-shield-wire`)
 
-- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread; the cockpit floor below makes it moot). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
+- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
 - Target alpha is `max(shell.a, cockpit.a)` (`ShieldPalette::Omega`, `Palette::target_alpha_from_cockpit`, `Origin::Measured`); the cockpit is `Data\Weapons\vr_shield_cockpit` with alpha 1, so Omega's HD-content shells always target alpha 1.
-- The colour rate is `Palette::colour_rate`; `0.05` (`CONTENT_2048_COLOUR_RATE`) exists but no palette carries it: every mode this project launches on Omega and 2048 is a named one (`< 0x17`), so the `0.15` branch is the one that runs. A mode `>= 0x17` (2048's own campaign events) would need the mode id threaded to the palette and `Data\Weapons2048\vr_shield_cockpit` as its cockpit.
+- The colour rate is `Palette::colour_rate`: `0.05` (`CONTENT_2048_COLOUR_RATE`) in 2048's own events, `0.15` elsewhere. `roster::own_event` answers the original's mode test (`>= 0x17`) for the rate and for the cockpit sphere, `Data\Weapons2048\vr_shield_cockpit` (alpha `0`) there and `Data\Weapons\vr_shield_cockpit` (alpha `1`) elsewhere.
 - Render-only: `ShipShield` is not simulation state; no hash or lone-craft gate moves.
 
 ## The `2048_Magnetic_Shield` program (read 2026-11-03, PS4 pixel shader, confidence 70)
 
-`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`, floored to target alpha 1 by the cockpit rule): a cyan lattice around the hull. The Vita's lightning programs were read 2026-11-26 ("The lattice scrolls"); the magnetic pixel program's alpha-and-colour reading above is the PS4's.
+`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`): a cyan lattice around the hull. The Vita's lightning programs were read 2026-11-26 ("The lattice scrolls"); the magnetic pixel program's alpha-and-colour reading above is the PS4's.
+
+## The shell's look
+
+2026-12-26. Static reading of the shell's programs, model and draw, judged against one Vita3K
+frame (a Feisar with a Shield up for 2 s, the `shield` row of
+[2048-weapon-pairs.md](../../../rendering/2048-weapon-pairs.md)).
+
+**The pixel (85).** With `a = VertexColour1.w`:
+
+```text
+rgb   = a * ShieldColour.rgb * tex(u + time * Speed_multiplier, v)^2
+alpha = a * tex.r^2            (PS4: a * tex.r)
+```
+
+`a` is painted along each ribbon, from `0` at its ends. The mesh build had dropped it on every
+shell, so ribbons ended in hard edges at full strength. The colour carries `a` as well as the
+coverage does. The packs' craft keep HD's materials (`hexagonalshield_rich`, 9 shells;
+`hexagonalshield_alpha`, 3; `zonebattle_shield`, 1), and those programs multiply their alpha by the
+same `a` and by the picture's alpha.
+
+**The flicker reaches no pixel (85).** `ShipShield_Update` writes it to the per-submesh tint, which
+no shell program reads. The cockpit sphere runs a shell program too.
+
+**The blend pair (75).** The model header names none. Four pairs were drawn at the frame's pose; the
+row is red added over cyan added by a ribbon on bare road, in three bands of the ribbon's strength:
+
+| Pair | weak | middle | full |
+| --- | ---: | ---: | ---: |
+| original | 0.42 | 0.34 | 0.33 |
+| `SRC_ALPHA` / `ONE` | 0.38 | 0.33 | 0.35 |
+| `SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA` | 0.28 | 0.25 | 0.25 |
+| `ONE` / `ONE` | 0.79 | 0.41 | 0.41 |
+| `ONE` / `ONE_MINUS_SRC_ALPHA` | 0.78 | 0.38 | 0.36 |
+
+`SRC_ALPHA`/`ONE` is also what HD authors for its own shell, and what `2048_engine_additive`, of the
+same state word `0x39`, was captured with. Not read off a shield draw.
+
+**The cull (80).** The state word's cull bit holds, and the front faces are the outer ones: with the
+winding flipped the error at the frame's pose rises from 32.8 to 44.3.
+
+**The end (85).** The target alpha is `0` in 2048's own events, so the shell goes on the first update
+after its end, where HD's fades.
+
+**The light (85).** `ShipShield_DrawShell` submits one vertex light a frame at the craft plus `2.0`
+along its up: [weapon-lights.md](weapon-lights.md), "The Shield's gate".
+
+**Against the frame.** RMS over the shell's box (360 x 275 at `300, 250` of 960 x 544), 16 ages across
+one scroll period: `45.7` before (43.3 to 48.7), `33.1` after (30.0 to 35.9), and every age improves.
+The scroll's phase at the frame is unknown, so the spread is what a phase is worth.
+
+**Checked against Omega: ported.** One loader, blend row, light and event test serve both; the PS4
+program's unsquared coverage is `Surface::MagneticShield`'s flag. No live Omega frame.
+**Checked against HD:** its shell already faded by `a`, culled and added; its cockpit sphere loses
+the flicker, as its live `ShieldColour` has none
+([HD's page](../ps3-hdfury-eu/shield.md), "The cockpit sphere's draw", 88).
+
+**Tests:** `omega_shield_lightning_lit_path::the_magnetic_shell_fades_by_the_vertex_alpha_twice`,
+`omega_2048_shield_colour_ground_truth`, `hd_lineage_blend_ground_truth`,
+`zone_fallback_ground_truth` (which sphere), `title_table::a_raised_shield_lights_every_mode_but_zone_battle`.
+
+**Open:**
+
+- The raise, the hit, the end and the cockpit have no frame of the original.
+- The cockpit sphere draws no visible pixel in ours on 2048, before or after.
+- `hexagonalshield_rich`'s and `hexagonalshield_alpha`'s Vita programs scroll their colour
+  (`u + k * time`), and the second has the lightning layer. The packs' shells hold still in ours.

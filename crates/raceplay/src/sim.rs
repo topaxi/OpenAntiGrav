@@ -516,6 +516,9 @@ pub struct RaceSim {
     pub(super) bomb_reach: oag_title::weapons::BombReach,
     /// How many LeachBeams may be live at once - see [`SimSetup::leach_beams`].
     pub(super) leach_beams: u8,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield - see
+    /// [`SimSetup::weapon_shields`].
+    pub(super) weapon_shields: oag_title::weapons::WeaponShields,
     /// How a Quake's wave reaches a craft - see [`SimSetup::quake_hit`].
     pub(super) quake_hit: oag_title::weapons::QuakeHit,
     /// Whether an absorb cancels a running Autopilot - see [`SimSetup::autopilot_absorb_cancels`].

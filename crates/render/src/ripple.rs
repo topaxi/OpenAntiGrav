@@ -61,6 +61,9 @@ pub struct Wave {
     pub amplitude: f32,
     /// [`half_width`] this frame.
     pub half_width: f32,
+    /// The AiTrack path whose spans this bump leaves alone: the route beside the only front of
+    /// a wave at a fork.
+    pub barred: Option<u16>,
 }
 
 impl Wave {
@@ -79,6 +82,7 @@ impl Wave {
             centre: progress + direction * LAUNCH_LEAD,
             amplitude: amplitude(lagged),
             half_width: half_width(lagged),
+            barred: None,
         }
     }
 }
@@ -100,6 +104,8 @@ struct Movable {
 /// course, and which of them it moves.
 #[derive(Debug, Clone, PartialEq)]
 struct Owner {
+    /// The span's AiTrack path.
+    path: i16,
     origin: f32,
     /// The nearest and farthest movable vertex from `origin`.
     reach: (f32, f32),
@@ -200,6 +206,7 @@ impl Ripple {
             built.placed += 1;
             built.vertices += movable.len();
             let owner = Owner {
+                path: span.path,
                 origin,
                 reach,
                 movable,
@@ -248,7 +255,10 @@ impl Ripple {
     fn overlaps(&self, owner: &Owner, wave: &Wave) -> bool {
         let near = self.offset(owner.origin + owner.reach.0, wave.centre);
         let far = near + (owner.reach.1 - owner.reach.0);
-        wave.amplitude > 0.0 && far > -wave.half_width && near < wave.half_width
+        let barred = wave
+            .barred
+            .is_some_and(|path| i32::from(path) == i32::from(owner.path));
+        !barred && wave.amplitude > 0.0 && far > -wave.half_width && near < wave.half_width
     }
 
     /// The displacement of `movable` under `wave`.
@@ -296,7 +306,7 @@ impl Ripple {
             scratch.clear();
             scratch.extend_from_slice(authored);
             if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
-                for owner in &batch.owners {
+                for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
                     for m in &owner.movable {
                         let lift = self.lift(owner.origin, m, w);
                         let v = &mut scratch[(m.index - batch.vertices.start) as usize];
@@ -324,7 +334,7 @@ impl Ripple {
         let Some(batch) = self.batches.get(at).filter(|b| b.vertices.contains(&index)) else {
             return;
         };
-        for owner in &batch.owners {
+        for owner in batch.owners.iter().filter(|o| self.overlaps(o, wave)) {
             if let Ok(k) = owner.movable.binary_search_by_key(&index, |m| m.index) {
                 let lift = self.lift(owner.origin, &owner.movable[k], wave);
                 for (axis, by) in vertex.position.iter_mut().zip(lift) {

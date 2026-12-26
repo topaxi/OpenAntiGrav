@@ -274,8 +274,11 @@ def hud_readout_flags(pair, clock):
     craft is at rest and ours' readout would read speed 0, a full shield and no pickup. The values are the original's
     own, read at the frame's stop (`hud_at_freeze`, `original.hud`), the same as a race shot's."""
     h = pair.rec["original"]["hud"]
+    # On the first lap the race clock is the lap clock, and the one read from RAM stands a frame behind the HUD's: the
+    # record countdown drawn from it reads a tenth high.
+    race = h["lap_time_s"] if h["lap_number"] == 1 else clock
     return ["--hud-state", "%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f" % (
-        h["place"], h["lap_number"], h["lap_time_s"], clock, h["speed_kmh"],
+        h["place"], h["lap_number"], h["lap_time_s"], race, h["speed_kmh"],
         100.0 * h["shield"] / h["shield_max"], h["best_lap_s"])] + held_pickup_hud_flags(pair) + autopilot_hud_flags(pair) \
         + ce.shield_flash_flags(h)
 
@@ -640,6 +643,8 @@ def main():
     ap.add_argument("--home", default=os.environ.get("PP_HOME"), help="the instance's own HOME (PP_HOME)")
     ap.add_argument("--platform", default="pulse-psp")
     ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
+    ap.add_argument("--emulator-binary", help="the running PPSSPPSDL, recorded with its hash in original.emulator")
+    ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded beside it")
     ap.add_argument("--ours-ticks", type=int, default=None,
                     help="ticks our race runs before the frame. Default: GO_TICK + the original's race clock, read "
                          "out of its RAM (%#x, seconds as a float) after the load, so both sides are the same "
@@ -708,6 +713,10 @@ def main():
     facts = ce.state_facts(args.state)
     pair.rec["original"]["state"] = {"file": args.state, **facts}
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
+    if args.emulator_binary:
+        built = ce.binary_record(args.emulator_binary)
+        pair.rec["original"]["emulator"].update(binary=built["path"], binary_sha256_12=built["sha256_12"],
+                                                patch=args.emulator_patch)
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
 
     profile_dir = Path(os.environ["XDG_CONFIG_HOME"]).parent

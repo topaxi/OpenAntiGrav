@@ -103,6 +103,7 @@ impl SimSetup {
             blast_push: oag_title::weapons::BlastPush::Posted,
             bomb_reach: oag_title::weapons::BombReach::Everyone,
             leach_beams: 8,
+            weapon_shields: oag_title::weapons::WeaponShields::NONE,
             quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
                 origin: oag_title::Origin::Chosen,
             },

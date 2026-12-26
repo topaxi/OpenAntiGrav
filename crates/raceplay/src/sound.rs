@@ -48,7 +48,7 @@ pub struct Ears {
     /// What the reticle does, which `~ROCKLOCK` plays off.
     pub sight: oag_race::sight::State,
     /// Where the Quake wave is heard from, while one travels.
-    pub quake_point: Option<Vec3>,
+    pub quake_points: [Option<Vec3>; 2],
 }
 
 /// What a tick queued, drained from the simulation by the caller.
@@ -196,7 +196,7 @@ pub fn frame_of<'a>(
         autopilot_active: core.autopilot_is_active(),
         thrust_gated: oag_race::RaceState::thrust_gated(core.sim.world.tick),
         sight: ears.sight,
-        quake_point: ears.quake_point,
+        quake_points: ears.quake_points,
         leach_beams: core.sim.world.leach_beams,
     }
 }

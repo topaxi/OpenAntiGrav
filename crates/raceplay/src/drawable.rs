@@ -981,6 +981,7 @@ impl Drawable {
         rgba: [f32; 4],
         tinted: &mut Vec<mesh::GpuVertex>,
     ) {
+        let rgba = shell_tint(&self.model.materials, rgba);
         tinted.clear();
         tinted.extend(self.model.vertices.iter().map(|v| {
             let mut out = *v;
@@ -1075,6 +1076,19 @@ impl Shows<'_> {
             && (self.hidden.is_empty()
                 || !self.hidden.contains(&oag_mesh::gantry::panel::key(draw)))
     }
+}
+
+/// The part of a tint that reaches `materials`' program. 2048's magnetic shield declares its
+/// `ShieldColour` with three components, so the fourth is `1` there
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+fn shell_tint(materials: &[mesh::material::Material], [r, g, b, a]: [f32; 4]) -> [f32; 4] {
+    let magnetic = materials.iter().any(|material| {
+        matches!(
+            material.surface,
+            mesh::material::Surface::MagneticShield { .. }
+        )
+    });
+    [r, g, b, if magnetic { 1.0 } else { a }]
 }
 
 /// One `LodGroup` switch per view a frame can draw ([`SceneBlocks::VIEWS`]).

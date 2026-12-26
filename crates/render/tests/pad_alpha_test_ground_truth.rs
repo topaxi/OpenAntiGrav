@@ -233,3 +233,51 @@ fn an_hd_speedup_pad_draws_visible_pixels() {
          docs/rendering/pads.md."
     );
 }
+
+const IDENTITY: [f32; 16] = [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+];
+
+/// A pad's materials author texture keyframes that the original never plays: its
+/// animation walker reaches `Mesh`, `Anim Transform` and particle nodes, not the
+/// two pad classes (`docs/formats/pads.md`, "A pad's texture does not animate").
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn a_pads_authored_texture_animation_is_not_played() {
+    use oag_vex::vex;
+
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let mut archive = Archive::open(&format!("{}:PSP_GAME/USRDIR/Data.wad", image.display()))
+        .expect("opening Pulse's Data.wad");
+    let name = r"Data\Environments\04_Track\track.vex";
+    let blob = archive.read_name(name).expect("reading the track");
+
+    let classes = vex::classes_of(&blob).expect("a class table");
+    let authored = vex::nodes(&blob)
+        .expect("the node tree")
+        .iter()
+        .filter(|node| Some(node.class_id) == classes.speedup_pad)
+        .any(|node| {
+            vex::mesh_tex_transforms(&blob[node.payload()])
+                .iter()
+                .any(Option::is_some)
+        });
+    assert!(
+        authored,
+        "no speed pad material authors keyframes, nothing to hold"
+    );
+
+    for model in [
+        mesh::build_pads(name, &blob, None).expect("speed pads"),
+        mesh::build_weapon_pads(name, &blob, None).expect("weapon pads"),
+        mesh::build_pads_placed(name, &blob, None, &[IDENTITY]).expect("a placed speed pad"),
+        mesh::build_weapon_pads_placed(name, &blob, None, &[IDENTITY])
+            .expect("a placed weapon pad"),
+    ] {
+        assert!(!model.vertices.is_empty());
+        assert!(model.anim_tracks.is_empty());
+        assert!(model.vertices.iter().all(|v| v.anim == 0));
+    }
+}

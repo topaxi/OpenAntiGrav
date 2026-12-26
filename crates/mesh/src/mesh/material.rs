@@ -180,6 +180,15 @@ pub enum Surface {
     /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
     /// coordinate, plus `tint`.
     GrassGround { tint: [f32; 3], scale: f32 },
+    /// HD's `animating_traffic` (`rcs::layered_ground`): the picture times `intensity`,
+    /// scrolling `rate` a second along `u`, its specular map fourth at `exponent`, and the
+    /// headlights third times `lights`.
+    Traffic {
+        lights: [f32; 3],
+        exponent: f32,
+        intensity: f32,
+        rate: f32,
+    },
     /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
     /// moving `first` a second, the third binding `second`. `sum` adds the two
     /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha
@@ -427,6 +436,10 @@ pub enum Surface {
         noise_rate: f32,
         noise_scale: f32,
     },
+    /// `2048_magnetic_shield`, 2048's own shell (`mesh::rcs::psp2::shield_lightning`): the vertex
+    /// alpha scales the colour as well as the coverage, and on the Vita the coverage is the
+    /// texture's red squared.
+    MagneticShield { squared_coverage: bool },
     /// The picture-add families of 2048 and Omega (`mesh::rcs::psp2::emissive_add`): `scroll` is
     /// the scale lane, where the program has one.
     EmissiveAdd {

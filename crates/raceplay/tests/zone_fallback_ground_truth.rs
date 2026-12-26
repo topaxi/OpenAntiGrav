@@ -75,6 +75,18 @@ fn load_altima_zone(source: &Path, campaign: Option<&str>) -> race::Loaded {
     .expect("the race loads")
 }
 
+/// The sphere a Shield draws round the cockpit. `ShipShield_Construct` picks its folder by the test
+/// that tells 2048's own events from a pack's.
+fn cockpit_sphere(loaded: &race::Loaded) -> &str {
+    loaded
+        .report
+        .iter()
+        .find(|line| line.contains("the shield seen from inside the cockpit"))
+        .and_then(|line| line.split_once(':'))
+        .expect("the race loads a cockpit sphere")
+        .0
+}
+
 /// The last texel of the hull's probe row: `(diffuse, reflect, kind, maps undrawn)`.
 fn probe_words(loaded: &race::Loaded) -> [f32; 4] {
     let row = (loaded.probes.sh.as_ref())
@@ -147,9 +159,16 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn an_hd_campaign_zone_cell_on_a_native_circuit_keeps_its_probes() {
     let Some(source) = vita() else { return };
-    let [_, reflect, kind, undrawn] = probe_words(&load_altima_zone(&source, Some("HD")));
+    let pack = load_altima_zone(&source, Some("HD"));
+    assert_eq!(cockpit_sphere(&pack), r"Data\Weapons\vr_shield_cockpit.vex");
+    let [_, reflect, kind, undrawn] = probe_words(&pack);
     assert_eq!((reflect, kind, undrawn), (0.0, 2.0, 1.0));
-    assert!(load_altima_zone(&source, None).probes.sh.is_none());
+    let own = load_altima_zone(&source, None);
+    assert!(own.probes.sh.is_none());
+    assert_eq!(
+        cockpit_sphere(&own),
+        r"Data\Weapons2048\vr_shield_cockpit.vex"
+    );
 }
 
 /// A native 2048 circuit keeps its own table and its own Zone model: the growing paint off the
@@ -446,6 +465,10 @@ fn omega() -> Option<PathBuf> {
 fn an_omega_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
     let Some(source) = omega() else { return };
     let loaded = load(&source, TECH_DE_RA, oag_race::Mode::Zone);
+    assert_eq!(
+        cockpit_sphere(&loaded),
+        r"Data\Weapons\vr_shield_cockpit.vex"
+    );
     let mut grade = loaded
         .zone_grade
         .expect("the title-wide table grades the circuit");
@@ -464,5 +487,9 @@ fn an_omega_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
 fn an_omega_2048_lineage_circuit_is_not_graded_over_its_missing_zone_model() {
     let Some(source) = omega() else { return };
     let loaded = load(&source, BRIDGE_2048, oag_race::Mode::Zone);
+    assert_eq!(
+        cockpit_sphere(&loaded),
+        r"Data\Weapons2048\vr_shield_cockpit.vex"
+    );
     assert!(loaded.zone_grade.is_none(), "{:#?}", loaded.report);
 }

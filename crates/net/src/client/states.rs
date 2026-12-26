@@ -26,6 +26,12 @@ impl States {
             .parts
             .entry(state.tick)
             .or_insert_with(|| vec![None; usize::from(state.parts)]);
+        // The copy a race ends on comes whole on the reliable stream and has no next tick to
+        // repair it, so it replaces what the lossy parts of its tick left.
+        if state.parts == 1 && parts.len() != 1 {
+            *parts = vec![Some(state.bytes)];
+            return;
+        }
         // Cut otherwise than its tick's first part: the server says the whole again next tick.
         if parts.len() == usize::from(state.parts)
             && let Some(part) = parts.get_mut(usize::from(state.part))
@@ -82,6 +88,17 @@ mod tests {
         assert_eq!(states.newest_whole(4), None, "its inputs are not here");
         assert_eq!(states.take(5), Some(vec![0, 1]));
         assert_eq!(states.take(6), None, "half of it is lost");
+    }
+
+    #[test]
+    fn a_whole_state_replaces_the_parts_that_came_before_it() {
+        let mut states = States::default();
+        states.hear(part(5, 0, 3), 0);
+        states.hear(part(5, 2, 3), 0);
+        states.hear(part(5, 0, 1), 0);
+        assert_eq!(states.newest_whole(9), Some(5), "the end's own copy lands");
+        states.hear(part(5, 1, 3), 0);
+        assert_eq!(states.take(5), Some(vec![0]), "a late part changes nothing");
     }
 
     #[test]

@@ -82,6 +82,19 @@ pub enum Kind {
     Unlocked,
 }
 
+/// What a running Shield does to a beam.
+///
+/// 2048's executable branches on `GameMode_IsHdLineage`, and its own events raise the firer's
+/// Shield with the beam, so there a Shield cannot be what stops it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "The beam under its own Shield").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShieldLaw {
+    /// The target's breaks the link, and the firer's stops the drain.
+    EndsLink,
+    /// The target's stops the drain while the link holds, and the firer's does nothing.
+    HoldsLink,
+}
+
 /// How many LeachBeams a race can hold at once at most: the pool 2048 and Omega
 /// measure (`LeachBeamManager_Update`'s eight entries, confidence 85). The
 /// per-title limit (`oag_title::weapons::Weapons::leach_beams`) is at or under it.
@@ -296,6 +309,7 @@ impl Beam {
         rules: oag_physics::DamageRules,
         course_length: f32,
         dt: f32,
+        shields: ShieldLaw,
     ) -> Report {
         let mut report = Report::default();
         let held_before = self.age >= trip::HELD_AFTER_SECONDS;
@@ -312,7 +326,7 @@ impl Beam {
             return report;
         }
 
-        if self.link_broken(ships, ship_count) {
+        if self.link_broken(ships, ship_count, shields) {
             self.disconnected_at = Some(self.age);
             report.disconnected = true;
             report.absorbed = self.shell_swallows(ships, ship_count);
@@ -334,7 +348,7 @@ impl Beam {
                 return report;
             }
         }
-        let hit = self.drain(ships, rules);
+        let hit = self.drain(ships, rules, shields);
         report.absorbed = hit.absorbed;
         report.landed = hit.landed();
         report.asked = hit.asked;
@@ -351,7 +365,12 @@ impl Beam {
     /// The target's invulnerability bit (`target+0x860 & 0x1000`) is not
     /// reproduced: it is the respawn/rescue state, checked here through
     /// `oag_gameplay::Ship::active` and the craft state.
-    fn link_broken<S: Craft>(&self, ships: &[S; MAX_SHIPS], ship_count: u8) -> bool {
+    fn link_broken<S: Craft>(
+        &self,
+        ships: &[S; MAX_SHIPS],
+        ship_count: u8,
+        shields: ShieldLaw,
+    ) -> bool {
         if self.age >= self.active_time {
             return true;
         }
@@ -364,7 +383,7 @@ impl Beam {
         if !owner.active() || !target.active() {
             return true;
         }
-        if target.physics().shield_pickup_timer > 0.0 {
+        if shields == ShieldLaw::EndsLink && target.physics().shield_pickup_timer > 0.0 {
             return true;
         }
         // A craft that is exploding, eliminated or waiting to respawn lets go; a
@@ -407,16 +426,21 @@ impl Beam {
 
     /// One tick of the transfer; returns what `Ship_Damage` did to the victim.
     ///
-    /// The shooter's own Shield pickup suppresses both halves, as
-    /// `LeachBeam_Drain`'s first line does.
+    /// A running Shield suppresses both halves: the shooter's own, as `LeachBeam_Drain`'s first
+    /// line does, or the target's under [`ShieldLaw::HoldsLink`].
     fn drain<S: Craft>(
         &mut self,
         ships: &mut [S; MAX_SHIPS],
         rules: oag_physics::DamageRules,
+        shields: ShieldLaw,
     ) -> oag_physics::damage::Shield {
         let owner_index = self.owner as usize;
         let target_index = self.target as usize;
-        if ships[owner_index].physics().shield_pickup_timer > 0.0 {
+        let stopped_by = match shields {
+            ShieldLaw::EndsLink => owner_index,
+            ShieldLaw::HoldsLink => target_index,
+        };
+        if ships[stopped_by].physics().shield_pickup_timer > 0.0 {
             return oag_physics::damage::Shield::default();
         }
 

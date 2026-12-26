@@ -187,6 +187,8 @@ pub const WEAPON_LIGHTS: &WeaponLights = &WeaponLights {
     cannon_muzzle: light([2.0, 2.0, 0.4], 5.0),
     muzzle_ahead: 0.5,
     leach_beam: light([0.21, 0.3, 1.0], 15.0),
+    shield: light([2.0, 9.0, 10.0], 5.0),
+    shield_lift: 2.0,
     quake: Quake {
         high: light([30.0, 6.0, 0.1], 100.0),
         lift: 10.0,

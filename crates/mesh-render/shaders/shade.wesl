@@ -976,7 +976,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
     let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
     let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
-    let base_uv = first_uv + select(vec2<f32>(0.0), vec2<f32>(row_tint.w * scene.time.x, 0.0), cloud_plate);
+    // **HD's traffic** (mode 60): every picture scrolls along `u` by the second lane.
+    let traffic = material_row(in.slots) != 0u && program_in(row_scale.z, 60u, 60u);
+    let drift = select(0.0, row_tint.w, cloud_plate) + select(0.0, row_scale.w, traffic);
+    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -1254,10 +1257,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // stays the unscrolled tap's, and the lightning is added after the shell's `ShieldColour`
     // multiply below, as the program does not tint it. The Vita's program squares the
     // lightning tap, its gamma-2 scene's decode; Omega's takes it as the sampler gives it.
+    //
+    // 2048's own shell (`2048_magnetic_shield`, second lane above zero) has neither tap. With `a`
+    // the vertex alpha: `colour = a * ShieldColour * diffuse`, `alpha = a * diffuse.r`, the red
+    // squared on the Vita (second lane 2). `magnetic_shell` carries the colour's extra `a`.
     var shield_lightning = vec3<f32>(0.0);
+    var magnetic_shell = 1.0;
+    var magnetic_squares = false;
     var ribbon_view = vec3<f32>(0.0);
     let lightning_entry = material_row(in.slots);
-    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
+    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) && row_scale.w > 0.5 {
+        magnetic_shell = in.colour.a;
+        magnetic_squares = row_scale.w > 1.5;
+    } else if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
         let row = row_tint;
         let clock_now = scene.time.x;
         let scrolled = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x + row.y * clock_now, in.texcoord.y));
@@ -1325,6 +1337,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         picture = vec4<f32>(encode(decode(first.rgb) * (decode(smoke.rgb) + row_tint.rgb)), picture.a);
         coverage = vec4<f32>(1.0);
     }
+    if traffic {
+        picture = vec4<f32>(encode(decode(picture.rgb) * row_scale.x), picture.a);
+    }
     if twin_entry != 0u && program_in(row_scale.z, 7u, 7u) {
         let holo = row_tint;
         let advert = material_sample(MATERIAL_LIGHTMAP, vec2<f32>(in.texcoord.x + holo.x * scene.time.x, in.texcoord.y));
@@ -1386,6 +1401,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // "2048 (Vita)", "The constant is not squared"). Omega's seas (kinds 9 and 10) keep the
         // decoded constant.
         picture = vec4<f32>(select(encode(row_tint.rgb), row_tint.rgb, omega_sea), picture.a);
+    }
+    if magnetic_squares {
+        coverage *= coverage;
     }
     let texel = vec4<f32>(picture.rgb, coverage[(in.slots >> 3u) & 3u]);
 
@@ -1583,6 +1601,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     }
     if bubble_alpha >= 0.0 {
         emissive_add = vec3<f32>(bubble_add);
+    }
+    if traffic {
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, base_uv).rgb) * row_tint.rgb;
     }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
@@ -1884,6 +1905,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var albedo_linear = decode(texel.rgb);
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
+        // **The traffic's specular** takes its map's colour and the material's exponent.
+        if traffic {
+            specular_mask = 1.0;
+            specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, base_uv).rgb);
+            specular_exponent = row_tint.w;
+        }
         // **The cloud plate's specular** is coloured by the material's own colour times its
         // picture, with no gloss mask.
         if cloud_plate {
@@ -2563,6 +2590,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let composed_plain = mix(mix(cone_or_floor, flame, flame_shading), absorb, absorb_shading);
     var composed_lit = vec4<f32>(
         composed_plain.rgb * select(vec3<f32>(1.0), in.colour.rgb, shield_shading != 0.0)
+            * magnetic_shell
             + shield_lightning,
         composed_plain.a,
     );

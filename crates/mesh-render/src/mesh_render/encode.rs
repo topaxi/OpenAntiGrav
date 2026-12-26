@@ -35,8 +35,8 @@ use programs::{
     PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
     PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
     PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
-    PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
-    PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
+    PROGRAM_TARMAC, PROGRAM_TRAFFIC, PROGRAM_TWIN_BLEND, PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT,
+    PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
     PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
 
@@ -68,6 +68,7 @@ pub enum Program {
     HexLights,
     CloudPlate,
     GrassGround,
+    Traffic,
     TwoScroll,
     BubbleFall,
     UvDistort,
@@ -134,6 +135,7 @@ impl Program {
             Self::HexLights => PROGRAM_HEX_LIGHTS,
             Self::CloudPlate => PROGRAM_CLOUD_PLATE,
             Self::GrassGround => PROGRAM_GRASS_GROUND,
+            Self::Traffic => PROGRAM_TRAFFIC,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
             Self::BubbleFall => PROGRAM_BUBBLE_FALL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
@@ -524,6 +526,12 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::GrassGround { tint, scale } => {
             program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])
         }
+        Surface::Traffic {
+            lights,
+            exponent,
+            intensity,
+            rate,
+        } => program(lights, exponent, intensity, [PROGRAM_TRAFFIC, rate]),
         Surface::TwoScroll { first, second, sum } => program(
             [first[0], first[1], second[0]],
             second[1],
@@ -729,6 +737,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }
+        Surface::MagneticShield { squared_coverage } => program(
+            [0.0; 3],
+            0.0,
+            1.0,
+            [
+                PROGRAM_SHIELD_LIGHTNING,
+                if squared_coverage { 2.0 } else { 1.0 },
+            ],
+        ),
         Surface::WeaponGlow {
             glow,
             constant,

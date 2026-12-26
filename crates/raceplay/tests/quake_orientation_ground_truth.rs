@@ -143,7 +143,7 @@ fn the_road_wave_stands_where_the_running_original_puts_it(race: &mut race::Race
         while let Some(&(age, a, b)) = left.first() {
             race.tick(&PlayerInputs::none());
             let wave = race.core.sim.world.quake.expect("a wave in flight");
-            let line = race.quake_wave();
+            let line = race.quake_waves()[0];
             let now = (
                 wave.age,
                 Vec3::from_slice(&line.point_a[..3]),
@@ -355,7 +355,7 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         let sim = &on.core.sim;
         let at = sim.world.ships[0].physics.body.position;
         let raw = sim.world.quake.map_or(0.0, |wave| {
-            let line = on.quake_wave();
+            let line = on.quake_waves()[0];
             let ends = oag_weapons::projectile::quake::CrossLine {
                 left: Vec3::from_slice(&line.point_a[..3]),
                 right: Vec3::from_slice(&line.point_b[..3]),
@@ -767,7 +767,7 @@ fn a_quake_never_puts_the_camera_or_hull_under_the_road(title: &str, mut race: r
             .point;
         for _ in 0..90 {
             race.tick(&PlayerInputs::none());
-            let wave = race.quake_wave();
+            let wave = race.quake_waves()[0];
             let eye = race.view_unshaken().inverse().w_axis.truncate();
             let hull = race.ship_model_matrix().w_axis.truncate();
             eye_least = eye_least.min(above_the_lifted_road(&race, &wave, up, eye));
