@@ -2031,3 +2031,11 @@ Measured in PPSSPP (its card and audio timing say nothing of a console's): 100 s
 song with three loops, 0 underruns, 0 decoder errors, and the captured output correlates with a
 desktop decode of the same entry in windows of 4096 samples (median 0.93, gain 0.41 against the
 0.44 master trim).
+
+**Pure plays without any code of its own** (2026-12-26): the PSP port's `open` and the 3DS
+packer both take the menu's song and the soundtrack from the title's own declaration
+(`oag_title::Title::music`, `oag_music::listing`). In PPSSPP the menu loaded
+`Data\Music\frontend.at3` and 19 songs, and a race with RANDOM set played song 13 with 0
+underruns and 0 decoder errors. In Azahar a folder converted from Pure (two songs,
+`OAG_MUSIC_SONGS=2`) raced with 0 frames starved and 0 read errors. Neither has been heard on
+a real console.
