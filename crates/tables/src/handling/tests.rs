@@ -852,3 +852,11 @@ fn a_persons_abilities_are_read_off_the_bespoke_block_and_default_to_off() {
     assert_eq!((on.auto_airbrakes, on.auto_thrust), (Some(7.0), true));
     assert!(!with("false").auto_thrust);
 }
+
+#[test]
+fn a_crafts_shield_time_is_read_where_it_is_authored() {
+    assert_eq!(parse(&all_four()).expect("parses").shield_life_time, None);
+    let authored = r#"</Class><ManualShieldStats life_time="3" recharge_time="0"/></Stats>"#;
+    let stats = parse(&all_four().replace("</Class></Stats>", authored)).expect("parses");
+    assert_eq!(stats.shield_life_time, Some(3.0));
+}

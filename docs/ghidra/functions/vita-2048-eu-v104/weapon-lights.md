@@ -40,7 +40,7 @@ the phase started. Every row is `owner -1`.
 | Detonator bomb blast | each frame | the blast, `+0xf8` | `200 v` | team colour `/ 255 * 0.5` | `v` from a keyed curve, values unread | 70 |
 | Detonator bolt muzzle | age under `0.1` s | the muzzle | `2.7` with a bolt model, else `5` | `(0, 30, 40)`, else `(2, 2, 0.4)` | on or off | 70 |
 | Detonator bolt | each frame with a bolt model | `+0x170` | `70` | `(0, 0.003, 0.03)` | constant | 75 |
-| Shield shell | each frame, one gate unread | the shell's model node, offset | `5` | `(2, 9, 10)` | constant | 70 |
+| Shield shell | each frame the shell draws, never in Zone Battle | the craft plus `2.0` along its own up | `5` | `(2, 9, 10)` | constant | 85 |
 
 ## Wired
 
@@ -56,7 +56,7 @@ Checks: `crates/raceplay/src/weapon_light/tests/title_table.rs`.
 | EMP | already wired, the same numbers as HD's record with no exponent |
 | Missile end spawn | not wired: which of our missile endings it is was not established |
 | Detonator bomb blast, bolt muzzle (both 70), bolt (75) | not wired: the curve is unread, and when the bolt's model pointer is set in 2048's events is unread |
-| Shield shell (70) | not wired: below 75 and its gate is unread |
+| Shield shell | wired, on every craft whose shell is drawn |
 
 **Chosen, not measured.** The weapon lights are appended after the engines' and never dropped by
 the per-draw six-light selection, where the original competes them in an unread order. A
@@ -268,7 +268,15 @@ end spawn `0x811f75fe` submits the same colour and `80 * f` once at `0x811f7a8a`
   choosing the muzzle light and raising the bolt's own at `+0x170`. When that pointer is set in 2048's
   events is not read.
 - **Shield** (`0x812087bc`): range `5.0`, colour `(2, 9, 10)`, submitted while `0x81001982(0x8153fc40)`
-  returns `0`; what that tests is not read.
+  returns `0`.
+
+### The Shield's gate
+
+`GameMode_IsZoneBattle` (`0x81001982`, confidence 85): true where the mode word at `+0xe4` of its
+argument is `0xd` or `0x15`, Zone Battle's single-player and multiplayer ids. `ShipShield_DrawShell`
+(`0x812087bc`) skips the light on true (`0x812089d6`). The position is the craft's translation plus
+`2.0` times its normalised second row, and the owner is `-1`, so every craft near takes it, the
+firer too. The cockpit sphere's routine submits none.
 
 ## Is the light enough to explain the pictures?
 

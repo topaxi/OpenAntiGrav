@@ -798,6 +798,9 @@ pub struct SimSetup {
     /// How many LeachBeams may be live at once,
     /// `oag_title::weapons::Weapons::leach_beams`.
     pub leach_beams: u8,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield:
+    /// `oag_title::Title::weapon_shields`.
+    pub weapon_shields: oag_title::weapons::WeaponShields,
     /// How a Quake's wave reaches a craft, `oag_title::weapons::Weapons::quake_hit`.
     pub quake_hit: oag_title::weapons::QuakeHit,
     /// Whether an absorb press cancels a running Autopilot,

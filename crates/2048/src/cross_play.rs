@@ -117,6 +117,18 @@ mod tests {
         assert_eq!(RULES.network_tournament, oag_hd::TITLE.network_tournament);
         assert!(CROSS_PLAY.races("tournament"));
     }
+    /// HD raises no Shield with an Autopilot or a LeachBeam and takes none down.
+    #[test]
+    fn a_mixed_room_leaves_the_shield_as_hd_does() {
+        for (_, at) in CROSS_PLAY.circuits {
+            assert_eq!(
+                RULES.weapon_shields(&format!(r"{at}\track.vex"), None),
+                oag_title::weapons::WeaponShields::NONE,
+                "{at}"
+            );
+        }
+    }
+
     /// HD decides where a Mine lies in a mixed room; the rest of the look stays 2048's.
     #[test]
     fn a_mixed_room_lays_mines_where_hd_does() {

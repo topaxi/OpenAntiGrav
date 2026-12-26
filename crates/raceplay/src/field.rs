@@ -366,6 +366,10 @@ impl SimRace {
         let now = timer - self.sim.dt;
         self.sim.world.ships[slot].autopilot_timer = now.max(0.0);
         if now <= 0.0 {
+            // A hand-back borrows the timer and is no pickup, so its end takes no Shield down.
+            if !self.sim.world.ships[slot].handback {
+                self.sim.weapon_ends_shield(slot);
+            }
             self.sim.world.ships[slot].handback = false;
         }
         if now < AUTOPILOT_WARNING_SECONDS && timer > AUTOPILOT_WARNING_SECONDS {
@@ -428,6 +432,9 @@ impl Race {
         if !self.core.sim.world.mode().pickups_absorb() && !ship.pickup.is_empty() && !ship.handback
         {
             self.eliminator_absorb(slot);
+        }
+        if !handback {
+            self.core.sim.weapon_ends_shield(slot);
         }
         let left = self.core.sim.world.ships[slot].autopilot_timer;
         self.core.sim.world.ships[slot].autopilot_timer = 0.0;

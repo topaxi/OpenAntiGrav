@@ -24,6 +24,7 @@ pub mod hash;
 pub mod input;
 pub mod pad_meter;
 pub mod spawn;
+pub mod weapon_shield;
 pub mod world;
 
 pub use collision::collision_world;

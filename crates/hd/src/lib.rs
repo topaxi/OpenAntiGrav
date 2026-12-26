@@ -321,6 +321,11 @@ pub const TITLE: &Title = &Title {
         // **Chosen, not measured**: HD measures one (`LeachBeamManager_Fire`, `weapon-instance-limits.md`);
         // it takes 2048's and Omega's eight as an intended divergence (maintainer, 2026-10-31).
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        // `Autopilot_Fire`, `Autopilot_Update` and `LeachBeamManager_Update` write no Shield timer:
+        // `ps3-hdfury-eu/shield.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::NONE,
+        ),
         // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law" and
         // "Where the wave stands".
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {

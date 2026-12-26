@@ -191,6 +191,9 @@ pub struct Ship {
     ///
     /// Hashed only while set, so a race with no reconnection hashes as before.
     pub handback: bool,
+    /// The running Shield, where a weapon raised it and not a pickup
+    /// ([`crate::weapon_shield::WeaponShield`]). Hashed only while one runs.
+    pub weapon_shield: crate::weapon_shield::WeaponShield,
     /// Seconds of weapon slowdown owed to this craft but not yet applied.
     ///
     /// The original's `entity+0x130`. A weapon impact adds its
@@ -319,6 +322,7 @@ impl Default for Ship {
             standing: oag_race::Standing::default(),
             autopilot_timer: 0.0,
             handback: false,
+            weapon_shield: crate::weapon_shield::WeaponShield::default(),
             pending_slowdown: 0.0,
             pending_thrust_scale: 1.0,
             quake_lift: 0.0,
@@ -733,7 +737,9 @@ mod tests {
         // +64: `CraftArmament::{auto_airbrakes, auto_thrust}`, a person's craft abilities, 8 bytes
         // per ship.
         // +16: `Wave::fronts`, the two cursors of a Quake split at a fork.
-        const LIMIT: usize = 27_864;
+        // +64: `CraftArmament::shield_life_time`, 8 bytes per ship.
+        // +64: `Ship::weapon_shield`, the Shield a weapon raised, 8 bytes per ship.
+        const LIMIT: usize = 27_992;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

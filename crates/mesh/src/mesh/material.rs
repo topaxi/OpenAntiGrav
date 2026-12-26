@@ -436,6 +436,10 @@ pub enum Surface {
         noise_rate: f32,
         noise_scale: f32,
     },
+    /// `2048_magnetic_shield`, 2048's own shell (`mesh::rcs::psp2::shield_lightning`): the vertex
+    /// alpha scales the colour as well as the coverage, and on the Vita the coverage is the
+    /// texture's red squared.
+    MagneticShield { squared_coverage: bool },
     /// The picture-add families of 2048 and Omega (`mesh::rcs::psp2::emissive_add`): `scroll` is
     /// the scale lane, where the program has one.
     EmissiveAdd {

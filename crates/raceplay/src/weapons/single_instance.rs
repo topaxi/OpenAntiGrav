@@ -448,6 +448,9 @@ impl Race {
     /// last tick's stale reading" rule every other per-craft weapon update in
     /// this module follows.
     pub(crate) fn advance_leach_beam(&mut self) {
+        for ship in &mut self.core.sim.world.ships {
+            ship.settle_weapon_shield();
+        }
         for at in 0..self.core.sim.world.leach_beams.len() {
             if let Some(beam) = self.core.sim.world.leach_beams[at] {
                 self.advance_one_leach_beam(at, beam);
@@ -503,12 +506,14 @@ impl Race {
     ) {
         let rules = self.core.sim.damage_rules();
         let course_length = self.core.sim.leach_course_length();
+        let shield_law = self.core.sim.leach_shield_law();
         let report = beam.advance(
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
             rules,
             course_length,
             self.core.sim.dt,
+            shield_law,
         );
         // A swallowed hit is the only thing that makes the target's shell
         // visibly react - the same out-parameter `Race::advance_quake` spends
@@ -544,5 +549,10 @@ impl Race {
             self.hit_sparks(&hits, true, true);
         }
         self.core.sim.world.leach_beams[at] = if report.retired { None } else { Some(beam) };
+        // The original's unlocked beam ends its firer's Shield too: the clear is on the one path
+        // every beam leaves the pool by.
+        if report.retired {
+            self.core.sim.weapon_ends_shield(usize::from(beam.owner));
+        }
     }
 }

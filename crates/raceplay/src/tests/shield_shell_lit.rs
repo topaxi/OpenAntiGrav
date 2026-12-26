@@ -2,7 +2,7 @@
 //! `docs/ghidra/functions/ps3-hdfury-eu/shield.md`, "The shell's draw state").
 
 use super::scene_build::triangle;
-use crate::load::roster::lit_shield_shell;
+use crate::load::roster::{lit_shield_shell, shield_palette};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{Material, Surface};
 
@@ -48,4 +48,29 @@ fn only_hd_takes_the_lit_culled_shell() {
     let mut another = shell();
     another.materials.clear();
     assert_eq!(taken(another, oag_hd::TITLE, false), (false, false));
+}
+
+/// 2048's own events lerp the shield's colour at a third of the HD lineage's rate; an HD or Fury
+/// pack's event on 2048 and a title without own events keep the lineage's.
+#[test]
+fn only_2048s_own_events_slow_the_shields_colour() {
+    let rate = |title: &oag_title::Title, track: &str, add_on: Option<&str>| {
+        let options = crate::Options {
+            add_on_campaign: add_on.map(str::to_string),
+            ..crate::Options::default()
+        };
+        shield_palette(&options, title, (oag_assets::Platform::Vita, track)).colour_rate
+    };
+    let own = oag_fx::shield::CONTENT_2048_COLOUR_RATE;
+    let lineage = oag_fx::shield::COLOUR_RATE;
+    let track_2048 = "Altima";
+    assert_eq!(rate(oag_2048::TITLE, track_2048, None), own);
+    for pack in oag_2048::TITLE.archives.add_ons {
+        assert_eq!(
+            rate(oag_2048::TITLE, track_2048, Some(pack.campaign)),
+            lineage
+        );
+    }
+    assert_eq!(rate(oag_hd::TITLE, track_2048, None), lineage);
+    assert_eq!(rate(oag_pulse::TITLE, track_2048, None), lineage);
 }

@@ -805,10 +805,13 @@ fn build_scanned(
             &submesh.vita_vertex_colour1
         };
         let submesh_vertex_colour1 = vertex_colour1;
-        let engine_additive = submesh
+        let alpha_ramp = submesh
             .material
             .and_then(|m| decoded.materials.get(m))
-            .is_some_and(|m| m.name.to_ascii_lowercase().contains("engine_additive"));
+            .is_some_and(|m| {
+                m.name.to_ascii_lowercase().contains("engine_additive")
+                    || shield_lightning::is_shield(m)
+            });
         let hull_factor = hull_colour.of(submesh.material)
             && lit > 0.5
             && twin_here.is_none()
@@ -981,9 +984,10 @@ fn build_scanned(
                 }
                 _ => colour,
             };
-            // `2048_engine_additive`'s program reads `VertexColour1`'s alpha as the flame's ramp.
+            // `2048_engine_additive`'s program reads `VertexColour1`'s alpha as the flame's ramp,
+            // and the shield shells' multiply their output alpha by it.
             let colour = match submesh_vertex_colour1.get(i) {
-                Some(&[_, _, _, a]) if engine_additive => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
+                Some(&[_, _, _, a]) if alpha_ramp => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
                 _ => colour,
             };
             let colour = cube::coordinate(is_cube, submesh.vita_vertex_colour1.get(i), colour);

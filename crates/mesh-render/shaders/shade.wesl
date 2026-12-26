@@ -1257,10 +1257,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // stays the unscrolled tap's, and the lightning is added after the shell's `ShieldColour`
     // multiply below, as the program does not tint it. The Vita's program squares the
     // lightning tap, its gamma-2 scene's decode; Omega's takes it as the sampler gives it.
+    //
+    // 2048's own shell (`2048_magnetic_shield`, second lane above zero) has neither tap. With `a`
+    // the vertex alpha: `colour = a * ShieldColour * diffuse`, `alpha = a * diffuse.r`, the red
+    // squared on the Vita (second lane 2). `magnetic_shell` carries the colour's extra `a`.
     var shield_lightning = vec3<f32>(0.0);
+    var magnetic_shell = 1.0;
+    var magnetic_squares = false;
     var ribbon_view = vec3<f32>(0.0);
     let lightning_entry = material_row(in.slots);
-    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
+    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) && row_scale.w > 0.5 {
+        magnetic_shell = in.colour.a;
+        magnetic_squares = row_scale.w > 1.5;
+    } else if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
         let row = row_tint;
         let clock_now = scene.time.x;
         let scrolled = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x + row.y * clock_now, in.texcoord.y));
@@ -1392,6 +1401,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // "2048 (Vita)", "The constant is not squared"). Omega's seas (kinds 9 and 10) keep the
         // decoded constant.
         picture = vec4<f32>(select(encode(row_tint.rgb), row_tint.rgb, omega_sea), picture.a);
+    }
+    if magnetic_squares {
+        coverage *= coverage;
     }
     let texel = vec4<f32>(picture.rgb, coverage[(in.slots >> 3u) & 3u]);
 
@@ -2578,6 +2590,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let composed_plain = mix(mix(cone_or_floor, flame, flame_shading), absorb, absorb_shading);
     var composed_lit = vec4<f32>(
         composed_plain.rgb * select(vec3<f32>(1.0), in.colour.rgb, shield_shading != 0.0)
+            * magnetic_shell
             + shield_lightning,
         composed_plain.a,
     );

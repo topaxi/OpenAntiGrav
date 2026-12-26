@@ -154,7 +154,7 @@ impl RaceSim {
         let ship = &mut self.world.ships[slot];
         let dimensions = ship.handling.dimensions;
         oag_physics::damage::add(&mut ship.physics, &dimensions, frac * dimensions.shield);
-        ship.physics.shield_pickup_timer = setup.stats.shield_time;
+        ship.raise_shield(setup.stats.shield_time);
         // What the pool holds now is not a drop to read as damage next tick.
         field.energy[slot] = ship.physics.shield;
     }

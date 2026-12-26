@@ -75,6 +75,7 @@ impl Race {
             blast_push,
             bomb_reach,
             leach_beams,
+            weapon_shields,
             quake_hit,
             autopilot_absorb_cancels,
             cannon_absorb_by_magazine,
@@ -926,6 +927,7 @@ impl Race {
                     autopilot_engine,
                     destroyed,
                     weapon_pad_glow,
+                    weapon_shields,
                     leach_beams: leach_beams
                         .min(oag_weapons::projectile::leach_beam::POOL_SIZE as u8),
                     leach_drain,

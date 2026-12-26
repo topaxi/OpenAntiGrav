@@ -920,6 +920,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         blast_push: craft_title.weapons.blast_push.value,
         bomb_reach: craft_title.weapons.bomb_reach.value,
         leach_beams: craft_title.weapons.leach_beams.value,
+        weapon_shields: craft_title.weapon_shields(&track, options.add_on_campaign.as_deref()),
         quake_hit: craft_title.weapons.quake_hit,
         autopilot_absorb_cancels: craft_title.weapons.autopilot_absorb_cancels.value,
         cannon_absorb_by_magazine: craft_title.weapons.cannon_absorb_by_magazine.value,

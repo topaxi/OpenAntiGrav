@@ -200,6 +200,11 @@ pub const TITLE: &Title = &Title {
         // (`Weapon_FireLeachBeam`'s `pool->live != 0`, `cannon-quake-leachbeam.md`); it takes the
         // later titles' pool of eight as an intended divergence.
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        // `Autopilot_Fire` and `Autopilot_Update` write the Autopilot's own timer and bit alone:
+        // `psp-pulse-usa/autopilot.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::NONE,
+        ),
         // Measured on PPSSPP: `cannon-quake-leachbeam.md`, "2026-10-26: what a Quake does to the craft it reaches".
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Measured,

@@ -38,9 +38,10 @@ pub(super) fn give(sim: &mut RaceSim, slot: usize) {
     else {
         return;
     };
-    let timer = &mut sim.world.ships[slot].physics.shield_pickup_timer;
-    if *timer <= 0.0 {
-        *timer = simple.time;
+    let seconds = sim.shield_pickup_seconds(slot, simple.time);
+    let ship = &mut sim.world.ships[slot];
+    if ship.physics.shield_pickup_timer <= 0.0 {
+        ship.raise_shield(seconds);
         sim.extensions.on.gave |= 1 << slot;
     }
 }
