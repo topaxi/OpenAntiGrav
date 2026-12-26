@@ -9,16 +9,11 @@ use oag_ui_screens::endrace::pure::reveal;
 use oag_ui_screens::endrace::pure::{BOX_AREA, Page};
 use oag_ui_screens::picker::FaceScales;
 
-use super::Trophy;
-
-/// What [`load`] reads: the box every page sits in, each page's layout, and the trophies.
+/// What [`load`] reads: the box every page sits in and each page's layout.
 #[derive(Debug)]
 pub struct PureScreens {
     pub box_area: Layout,
     pub pages: Vec<(Page, Layout)>,
-    /// The three trophies' meshes, from `Race End Results`'s `TrophyPanel`; each page places
-    /// them by its own `Mode3D` ([`Self::layout`]).
-    pub trophies: Vec<Trophy>,
 }
 
 impl PureScreens {
@@ -64,13 +59,7 @@ pub fn load(
             .with_context(|| format!("{} is not on this screen", page.screen()))?;
         pages.push((page, layout));
     }
-    let results = &pages[0].1;
-    let trophies = super::load_trophies(archives, results);
-    Ok(PureScreens {
-        box_area,
-        pages,
-        trophies,
-    })
+    Ok(PureScreens { box_area, pages })
 }
 
 /// `Show Unlocks Root`, the screen a race is left through, off the front end's own `Skin.xml`

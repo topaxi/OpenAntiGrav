@@ -235,6 +235,10 @@ impl EndRacePrepArgs {
                 return None;
             }
         };
+        let trophies = crate::endrace::load_trophies(
+            archives,
+            screens.layout(oag_ui_screens::endrace::pure::Page::Results),
+        );
         if self.leaving() {
             return None;
         }
@@ -244,6 +248,7 @@ impl EndRacePrepArgs {
             format: self.format,
             anisotropy: self.anisotropy,
             screens,
+            trophies,
             space: pure.space,
             atlas: self.atlas,
             sprites: &self.base_sprites,

@@ -59,6 +59,9 @@ pub(crate) struct Build<'a> {
     pub(crate) format: wgpu::TextureFormat,
     pub(crate) anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     pub(crate) screens: PureScreens,
+    /// The three trophies' meshes, from `Race End Results`'s `TrophyPanel`; each page places
+    /// them by its own `Mode3D`.
+    pub(crate) trophies: Vec<crate::endrace::Trophy>,
     pub(crate) space: oag_display::space::Space,
     pub(crate) atlas: oag_ui::font::Atlas,
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
@@ -74,14 +77,15 @@ impl PurePrep {
             queue,
             format,
             anisotropy,
-            mut screens,
+            screens,
+            trophies,
             space,
             atlas,
             sprites,
         } = build;
         let mut renderer = Renderer::new(device, queue, format, None, atlas, sprites)?;
         renderer.set_space(space);
-        let trophies = std::mem::take(&mut screens.trophies)
+        let trophies = trophies
             .into_iter()
             .filter_map(|trophy| {
                 match crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh) {
