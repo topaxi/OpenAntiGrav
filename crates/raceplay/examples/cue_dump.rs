@@ -65,7 +65,7 @@ fn main() {
                 title: opened.title,
                 mode: options.mode,
                 track: &track,
-                track_blob: &blob,
+                emitters: oag_sound::sfx::TrackEmitters::parse(&track, &blob),
                 slot_teams: &race.core.slot_teams().to_vec(),
                 language: None,
             },
