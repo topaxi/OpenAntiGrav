@@ -28,6 +28,8 @@ enum Table {
 pub struct Chosen {
     pub again: bool,
     pub leave: bool,
+    /// The next circuit of the CIRCUIT row's list, with the same picks.
+    pub next: bool,
 }
 
 pub struct Board {

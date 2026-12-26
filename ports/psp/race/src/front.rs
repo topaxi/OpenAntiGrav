@@ -3,6 +3,7 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+use alloc::rc::Rc;
 use alloc::vec::Vec;
 use std::format;
 use std::string::String;
@@ -10,8 +11,9 @@ use std::string::String;
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::Power;
 use crate::settings::Settings;
-use n3ds_drive::field::Choice;
+use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::menu::choice;
+use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
@@ -42,6 +44,12 @@ fn front_menu(
     menu
 }
 
+/// A finished race's screen: the disc's results table and end menu, or Pure's pages.
+pub enum Finished {
+    Table(results::Board),
+    Pure(Box<pure_results::Pages>),
+}
+
 /// The faces in the order their pages are kept: rows, body, title.
 
 pub struct Front {
@@ -61,6 +69,12 @@ pub struct Front {
     placed: Vec<(String, Placed)>,
     /// The end-of-race screens, where the disc's read.
     board: Option<results::Screens>,
+    /// Where Pure's pages are read from, after a race.
+    pure_pages: Option<pure_results::Source>,
+    /// Those pages, once read.
+    pure_loaded: Option<Rc<pure_results::Loaded>>,
+    /// The ISO the menu came from.
+    source: String,
     offer: Offer,
     pick: Pick,
     settings: Settings,
@@ -93,6 +107,7 @@ impl Front {
             definition,
             strings,
             end_race,
+            pure_pages,
             legend,
             // The disc draws this console's own buttons.
             prompts: _,
@@ -144,6 +159,9 @@ impl Front {
             support: support.into(),
             placed,
             board: end_race,
+            pure_pages,
+            pure_loaded: None,
+            source: source.into(),
             offer,
             pick,
             settings,
@@ -279,12 +297,74 @@ impl Front {
     }
 
     pub fn has_results(&self) -> bool {
-        self.board.is_some()
+        self.board.is_some() || self.pure_loaded.is_some()
+    }
+
+    /// Reads Pure's pages off the disc as a race loads, once: they are small and kept, so the
+    /// finish reads nothing. A disc they do not read off is not asked again.
+    #[inline(never)]
+    pub fn read_pages(&mut self, note: &mut dyn FnMut(String)) {
+        if self.pure_loaded.is_some() {
+            return;
+        }
+        let Some(source) = &self.pure_pages else {
+            return;
+        };
+        let before = (crate::now(), crate::free().1);
+        match source.read(&self.source, self.offer.title(), &self.strings) {
+            Ok(loaded) => {
+                self.pure_loaded = Some(Rc::new(loaded));
+                note(format!(
+                    "results pages read in {} ms, the heap grew by {} B",
+                    crate::now().wrapping_sub(before.0) / 1000,
+                    before.1.saturating_sub(crate::free().1)
+                ));
+            }
+            Err(error) => {
+                self.pure_pages = None;
+                note(format!("no results pages: {error}"));
+            }
+        }
+    }
+
+    /// The screen of the race `field` has finished.
+    #[inline(never)]
+    pub fn finished(&mut self, field: &Field) -> Option<Finished> {
+        if let Some(loaded) = &self.pure_loaded {
+            return Some(Finished::Pure(Box::new(pure_results::Pages::of(
+                field,
+                loaded.clone(),
+                &self.strings,
+            ))));
+        }
+        self.board
+            .is_some()
+            .then(|| Finished::Table(results::Board::of(field)))
+    }
+
+    /// Takes a newer board into the pages: a craft that crossed after the person.
+    pub fn refresh(&self, pages: &mut pure_results::Pages, field: &Field) {
+        pages.refresh(field, &self.strings);
+    }
+
+    /// The circuit `Next Race` runs after `current`, a row of the CIRCUIT list's entry.
+    #[must_use]
+    pub fn next_circuit(&self, current: &str) -> Option<String> {
+        let circuits: Vec<String> = self.offer.circuits.iter().map(|c| c.entry.clone()).collect();
+        oag_ui_screens::endrace::pure::next_circuit(&circuits, Some(current)).cloned()
     }
 
     /// Draws `board`, a finished race's screen, over the race in the frame being built.
     #[inline(never)]
-    pub fn draw_board(&mut self, board: &results::Board) {
+    pub fn draw_board(&mut self, finished: &Finished) {
+        let board = match finished {
+            Finished::Table(board) => board,
+            Finished::Pure(pages) => {
+                let list = pages.list(&self.strings);
+                self.paint(&list);
+                return;
+            }
+        };
         let Some(screens) = &self.board else {
             return;
         };

@@ -2,19 +2,15 @@
 //! [`super::endrace_touch::EndRace::Pure`].
 //!
 //! The model, the flow and the drawing are `oag_ui_screens::endrace::pure`; what a finished
-//! race says is `crate::endrace::pure::model`; the flow that builds and drives this is
+//! race says is `oag_raceplay::pure_pages::model`; the flow that builds and drives this is
 //! `crate::app::session::endrace::pure`. Like the other dialects it draws inside `Stage::Race`
 //! over the race's own last frame.
 
 use anyhow::Result;
 
-use crate::endrace::pure::PureScreens;
 use crate::render::Renderer;
-use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Press};
-
-/// Ticks after the finish before a confirm may turn a page. **Chosen, not measured**: a
-/// throttle held across the line must not dismiss a page the player has not seen.
-const CONFIRM_AFTER_TICKS: u32 = 60;
+use oag_ui_screens::endrace::pure::{self, CONFIRM_AFTER_TICKS, Choice, Flow, Model, Press};
+use oag_ui_screens::shell::endrace::pure::PureScreens;
 
 /// What [`PureRuntime::refresh`] rebuilds the model from beside a newer board: the finished
 /// race's own facts, which a late finisher does not change.
@@ -59,6 +55,9 @@ pub(crate) struct Build<'a> {
     pub(crate) format: wgpu::TextureFormat,
     pub(crate) anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     pub(crate) screens: PureScreens,
+    /// The three trophies' meshes, from `Race End Results`'s `TrophyPanel`; each page places
+    /// them by its own `Mode3D`.
+    pub(crate) trophies: Vec<crate::endrace::Trophy>,
     pub(crate) space: oag_display::space::Space,
     pub(crate) atlas: oag_ui::font::Atlas,
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
@@ -74,14 +73,15 @@ impl PurePrep {
             queue,
             format,
             anisotropy,
-            mut screens,
+            screens,
+            trophies,
             space,
             atlas,
             sprites,
         } = build;
         let mut renderer = Renderer::new(device, queue, format, None, atlas, sprites)?;
         renderer.set_space(space);
-        let trophies = std::mem::take(&mut screens.trophies)
+        let trophies = trophies
             .into_iter()
             .filter_map(|trophy| {
                 match crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh) {
@@ -145,7 +145,7 @@ impl PureRuntime {
             return;
         }
         self.rebuild.revision = revision;
-        let facts = crate::endrace::pure::Facts {
+        let facts = oag_raceplay::pure_pages::Facts {
             board: Some(board),
             roster: &self.rebuild.roster,
             teams: &self.rebuild.teams,
@@ -154,9 +154,8 @@ impl PureRuntime {
             tournament: self.rebuild.tournament.as_ref(),
             medal: self.rebuild.medal,
         };
-        let fresh = crate::endrace::pure::model(&facts, self.rebuild.title, &self.strings);
-        self.model.field = fresh.field;
-        self.model.race_standing = fresh.race_standing;
+        let fresh = oag_raceplay::pure_pages::model(&facts, self.rebuild.title, &self.strings);
+        self.model.take_field(fresh);
     }
 
     /// Takes the "press to continue" line off every page: a replay's page takes no press.

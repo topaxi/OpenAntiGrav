@@ -141,8 +141,9 @@ pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay
         rows.push(cell(&best, 356.0, Align::Right));
         rows.push(cell(&total, 462.0, Align::Right));
     }
+    // Confirm leaves the finished race, in the words of the desktop's built-in table.
     rows.push(say(
-        &format!("A  {}", word(strings, "ER_RACE_AGAIN", "RACE AGAIN")),
+        "A  LEAVES THE RACE",
         240.0,
         244.0,
         1.0,

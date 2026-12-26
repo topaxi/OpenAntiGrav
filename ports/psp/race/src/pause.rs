@@ -7,9 +7,8 @@ use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
 use oag_ui::menu::{Action, Menu, MenuEvent};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
-use crate::front::Front;
+use crate::front::{Finished, Front};
 use crate::recorded;
-use n3ds_drive::results::Board;
 
 /// What one tick's presses asked of the race.
 #[derive(Default)]
@@ -29,7 +28,11 @@ pub(crate) struct Pausing<'a> {
     front: Option<&'a mut Front>,
     disc: Option<Menu>,
     /// The finished race's screens, once it has finished.
-    board: Option<Board>,
+    board: Option<Finished>,
+    /// The race tick the finished race stands at.
+    tick: u64,
+    /// NEXT RACE was taken.
+    next: bool,
     input: Input,
 }
 
@@ -40,6 +43,8 @@ impl<'a> Pausing<'a> {
             front: None,
             disc: None,
             board: None,
+            tick: 0,
+            next: false,
             input: Input::default(),
         }
     }
@@ -75,15 +80,36 @@ impl<'a> Pausing<'a> {
         self.board.is_some()
     }
 
+    /// Whether NEXT RACE was taken, once.
+    pub fn take_next(&mut self) -> bool {
+        core::mem::take(&mut self.next)
+    }
+
+    /// The circuit NEXT RACE runs after `current`.
+    pub fn next_circuit(&self, current: &str) -> Option<String> {
+        self.front.as_deref()?.next_circuit(current)
+    }
+
     /// Puts up the screens of the race `field` has finished, where the disc's read; whether
-    /// they came up now.
-    pub fn finish(&mut self, field: &Field) -> bool {
-        let up = self.board.is_none() && self.has_results();
-        if up {
-            self.disc = None;
-            self.board = Some(Board::of(field));
+    /// they came up now. Called every picture of the finished race.
+    #[inline(never)]
+    pub fn finish(&mut self, field: &Field, note: &mut dyn FnMut(&str)) -> bool {
+        self.tick = field.race.core.sim.world.tick;
+        let Some(front) = self.front.as_deref_mut() else {
+            return false;
+        };
+        if let Some(Finished::Pure(pages)) = &mut self.board {
+            front.refresh(pages, field);
         }
-        up
+        if self.board.is_some() || !front.has_results() {
+            return false;
+        }
+        self.board = front.finished(field);
+        if matches!(self.board, Some(Finished::Pure(_))) {
+            note(&format!("results pages up, free {} B", crate::free().1));
+        }
+        self.disc = None;
+        self.board.is_some()
     }
 
     /// START opens and closes the pause list; the finished race's screens take their own.
@@ -98,8 +124,18 @@ impl<'a> Pausing<'a> {
         recorded(data).snapshot(&mut self.input);
         let start = down.contains(CtrlButtons::START);
         if let Some(board) = &mut self.board {
-            let chosen = board.press(&mut self.input, start);
+            let chosen = match board {
+                Finished::Table(board) => board.press(&mut self.input, start),
+                Finished::Pure(pages) => pages.press(&mut self.input, start, self.tick),
+            };
             press.confirmed = true;
+            if chosen.next {
+                // The race loop ends as on a leave; the caller loads the next circuit.
+                self.flow.again();
+                self.next = true;
+                press.stopped = true;
+                return press;
+            }
             let command = if chosen.again {
                 Some(self.flow.again())
             } else {

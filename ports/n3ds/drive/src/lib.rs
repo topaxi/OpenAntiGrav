@@ -13,6 +13,7 @@ pub mod glow;
 pub mod menu;
 pub mod painter;
 pub mod plans;
+pub mod pure_results;
 pub mod records;
 pub mod replay;
 pub mod results;

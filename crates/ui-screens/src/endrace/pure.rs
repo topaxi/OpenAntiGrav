@@ -203,6 +203,31 @@ pub struct Model {
     pub progress: Option<String>,
 }
 
+/// Ticks after the finish before a confirm may turn a page. **Chosen, not measured**: a
+/// throttle held across the line must not dismiss a page the player has not seen.
+pub const CONFIRM_AFTER_TICKS: u32 = 60;
+
+/// The circuit `Next Race` runs after a Single Race: the one after `current` in `circuits`, the
+/// CIRCUIT row's list, wrapping; the first where `current` is not listed. **Chosen, not
+/// measured**: what the original's row launches was not read.
+#[must_use]
+pub fn next_circuit<'a>(circuits: &'a [String], current: Option<&str>) -> Option<&'a String> {
+    circuits
+        .iter()
+        .position(|entry| Some(entry.as_str()) == current)
+        .and_then(|index| circuits.get(index + 1))
+        .or_else(|| circuits.first())
+}
+
+impl Model {
+    /// Retakes the tables that list the field from `fresh`, a model of a newer board: a craft
+    /// that crossed after the player now has its time.
+    pub fn take_field(&mut self, fresh: Model) {
+        self.field = fresh.field;
+        self.race_standing = fresh.race_standing;
+    }
+}
+
 /// Where the player is in the chain, and the menu's cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Flow {
