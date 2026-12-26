@@ -147,6 +147,7 @@ does), so a vertex moved in height keeps its coordinate.
 **The vertex colour is inherited from PSP**: the PSP's pass is lit with no lights and
 `MATERIALUPDATE` 7, read off Pure's GE list
 ([Pure's page](../psp-pure-usa/caustic-pass.md), "The pass's colour"); the PS2's VU1 path was not
-read. With it, seven of the twelve places of Vostok Reef's two tours come closer to the PCSX2
-frames and none gets worse (2026-12-26). **Differs, unread:** those frames show no web at all at the
+read. With it, seven of the twelve places of Vostok Reef's two PS2 tours come closer to the PCSX2
+frames, and six of the twelve of the PSP download's (USA image, 252 batches) come closer to the PPSSPP
+frames; none gets worse (2026-12-26). **Differs, unread:** those frames show no web at all at the
 places looked at, where ours still draws one.

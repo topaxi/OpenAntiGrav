@@ -165,7 +165,8 @@ confidence: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md)
 **Drawn** on the PS2 disc's Vostok Reef under `original` (`mesh::caustic_pass`; test
 `caustic_pass_ground_truth` in `oag-vex` and `oag-game`): the floor and walls of the halls show
 the moving ripple web, `off` draws the plain surface. The PS2 frames are `save.NN.pct`; the
-PSP disc has no flagged batch. The PCSX2 frames of the circuit's tours show no web where ours does
+PSP disc has no flagged batch, but the PSP download's Vostok Reef has them and draws the pass too
+(six of its twelve tour places come closer to the original with the vertex colour). The PCSX2 frames of the circuit's tours show no web where ours does
 (2026-12-26, unread: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md), "What this
 engine draws"). Lineage: Pulse-only, not applicable to 2048/Omega; HD's
 `data/tex/caustics/` consumer is not looked for.
@@ -206,9 +207,10 @@ Grey difference from the original over whole frames, mean of 255 (same pose, cam
 | 67 % | 13.97 | 7.95 | 6.02 | 4.86 |
 
 By region, difference before and after: dome at 33 % 3.99 to 0.53, right wall at 33 % 11.41 to 1.56,
-upper left wall 4.88 to 1.15, right wall at 67 % 12.70 to 2.41. The other four places of the circuit's
-tour do not move. **Unread:** the left glass pane at 67 % stays dimmer than the original's (10.2), as it
-was before.
+upper left wall 4.88 to 1.15, right wall at 67 % 12.70 to 2.41. Of the circuit's other four places,
+grid, 50 % and 83 % are identical and 17 % changes by a few pixels. **Unread:** both glass panes at
+67 % still differ (left 15.65 to 10.22, right 11.33 to 6.12), and ours is dimmer than the original on
+both (mean 47.6 against 57.8, and 60.5 against 66.7).
 
 ### Pure: the `sea` node
 
