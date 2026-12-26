@@ -3,7 +3,7 @@
 //! and copied into the overlay's, which is what draws it.
 
 use oag_hud::sprite::{DecodedImage, Sheet};
-use oag_title::save_icon::SaveIcon;
+use oag_title::save_icon::{SaveArt, Spot};
 use oag_ui::frontend::Draw;
 use oag_ui::save_notice::{self, Source};
 use oag_ui_screens::shell::sprites::read_front_end_texture;
@@ -16,24 +16,24 @@ pub(crate) const GHOST: &str = "save-icon/ghost";
 const OWN: &str = include_str!("../../../assets/ui/save/icon.svg");
 const BACKING: &str = include_str!("../../../assets/ui/save/backing.svg");
 
-/// The side the engine's drawing and a model on the backing are rasterised at, in pixels.
+/// The side the engine's drawing is rasterised at, in pixels.
 const SIDE: u32 = 128;
-/// The share of the backing a flat model fills along its longer side.
+/// The share of the backing a model's picture fills along its longer side.
 const MODEL_SHARE: f32 = 0.66;
 
 /// The title's pictures for the front end's sheet; none where the disc ships none or one does
 /// not read, which the report says.
 pub(crate) fn disc_images(
     archives: &mut oag_assets::Archives,
-    icon: &SaveIcon,
+    art: &SaveArt,
     fury: bool,
     report: &mut Vec<String>,
 ) -> Vec<DecodedImage> {
-    let images = match *icon {
-        SaveIcon::Own => Ok(Vec::new()),
-        SaveIcon::Picture(name) => picture(archives, name, report)
+    let images = match *art {
+        SaveArt::Own => Ok(Vec::new()),
+        SaveArt::Picture(name) => picture(archives, name, report)
             .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
-        SaveIcon::Cells {
+        SaveArt::Cells {
             sheet,
             fury: fury_sheet,
             profile,
@@ -47,11 +47,9 @@ pub(crate) fn disc_images(
                 })
                 .collect()
         }),
-        SaveIcon::Model(name) => {
-            oag_raceplay::flat_hud_model(archives, name, (SIDE as f32 * MODEL_SHARE) as u32)
-                .map(|model| vec![on_backing(&model)])
-                .map_err(|why| why.to_string())
-        }
+        SaveArt::Model(name) => oag_raceplay::hud_model_texture(archives, name)
+            .map(|texture| vec![on_backing(&cut_out(&texture))])
+            .map_err(|why| format!("{why:#}")),
     };
     images.unwrap_or_else(|why| {
         report.push(format!("save icon: {why}, so the engine's own is drawn"));
@@ -67,20 +65,26 @@ pub(crate) fn overlay_images(disc: Option<&Sheet>) -> Vec<DecodedImage> {
         .filter_map(|src| copied(disc?, src))
         .collect();
     if !images.iter().any(|image| image.src == PROFILE) {
-        images.push(svg(PROFILE, OWN));
+        images.push(svg(PROFILE, OWN, SIDE));
     }
     images
 }
 
-/// The icon for `source` at its place in a `grid` of square units, from the overlay's `sheet`.
-pub(crate) fn draw(sheet: &Sheet, source: Source, grid: (f32, f32), alpha: f32) -> Option<Draw> {
+/// The icon for `source` at `spot` in a `grid` of square units, from the overlay's `sheet`.
+pub(crate) fn draw(
+    sheet: &Sheet,
+    source: Source,
+    grid: (f32, f32),
+    spot: Spot,
+    alpha: f32,
+) -> Option<Draw> {
     let placed = match source {
         Source::Ghost => sheet.get(GHOST).or_else(|| sheet.get(PROFILE)),
         _ => sheet.get(PROFILE),
     }?;
     let (width, height) = (placed.width as f32, placed.height as f32);
     Some(save_notice::draw_icon(
-        save_notice::icon_rect(grid, width / height),
+        save_notice::icon_rect(grid, width / height, spot),
         placed.sheet_rect([0.0, 0.0, width, height]),
         alpha,
     ))
@@ -144,16 +148,30 @@ fn trimmed(src: &str, rgba: &[u8], width: u32, height: u32) -> DecodedImage {
     }
 }
 
-/// `model`, whole, in the middle of the engine's backing.
-fn on_backing(model: &DecodedImage) -> DecodedImage {
-    let mut disc = svg(PROFILE, BACKING);
-    let left = disc.width.saturating_sub(model.width) / 2;
-    let top = disc.height.saturating_sub(model.height) / 2;
-    for y in 0..model.height.min(disc.height) {
-        for x in 0..model.width.min(disc.width) {
-            let from = ((y * model.width + x) * 4) as usize;
+/// What a model's texture cuts out: white wherever it is clear, so the shape the texture
+/// leaves open is the glyph, cut to what it shows.
+fn cut_out(texture: &DecodedImage) -> DecodedImage {
+    let rgba: Vec<u8> = texture
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|pixel| [255, 255, 255, 255 - pixel[3]])
+        .collect();
+    trimmed(PROFILE, &rgba, texture.width, texture.height)
+}
+
+/// `glyph`, whole, in the middle of the engine's backing.
+fn on_backing(glyph: &DecodedImage) -> DecodedImage {
+    let side = (glyph.width.max(glyph.height) as f32 / MODEL_SHARE).round() as u32;
+    let mut disc = svg(PROFILE, BACKING, side);
+    let left = disc.width.saturating_sub(glyph.width) / 2;
+    let top = disc.height.saturating_sub(glyph.height) / 2;
+    for y in 0..glyph.height.min(disc.height) {
+        for x in 0..glyph.width.min(disc.width) {
+            let from = ((y * glyph.width + x) * 4) as usize;
             let to = (((y + top) * disc.width + x + left) * 4) as usize;
-            let over = &model.rgba[from..from + 4];
+            let over = &glyph.rgba[from..from + 4];
             let coverage = f32::from(over[3]) / 255.0;
             let under = &mut disc.rgba[to..to + 4];
             for channel in 0..3 {
@@ -167,10 +185,10 @@ fn on_backing(model: &DecodedImage) -> DecodedImage {
     disc
 }
 
-/// An SVG of ours, [`SIDE`] pixels high.
-fn svg(src: &str, source: &str) -> DecodedImage {
-    let (rgba, width) = crate::cursor::rasterise(source, SIDE);
-    image(src, rgba, width, SIDE)
+/// An SVG of ours, `height` pixels high.
+fn svg(src: &str, source: &str, height: u32) -> DecodedImage {
+    let (rgba, width) = crate::cursor::rasterise(source, height);
+    image(src, rgba, width, height)
 }
 
 fn image(src: &str, rgba: Vec<u8>, width: u32, height: u32) -> DecodedImage {

@@ -5,6 +5,7 @@
 //! and which failed, once a tick at 60 Hz, draws the title's picture at [`icon_rect`] with the
 //! notice's alpha, and words the failure with [`failed_text`].
 
+use oag_title::save_icon::Spot;
 use oag_title::save_words::SaveWords;
 
 use crate::frontend::{Align, Draw};
@@ -176,23 +177,21 @@ pub fn icon_alpha(ticks: u32) -> f32 {
     (255 - 5 * down).max(16) as f32 / 255.0
 }
 
-/// 2048's picture height, the icon's share of it, and its place: 8 of 544 from the top, 96 of
-/// 960 from the right.
+/// 2048's screen and the icon's height on it.
 const PANEL_HEIGHT: f32 = 544.0;
 const PANEL_WIDTH: f32 = 960.0;
 const ICON_HEIGHT: f32 = 64.0;
-const ICON_TOP: f32 = 8.0;
-const ICON_RIGHT: f32 = 96.0;
 
 /// The icon's box `[x, y, width, height]` in a `grid` of square units `(width, height)`, for a
-/// picture `aspect` times as wide as it is tall. Its height follows the grid's height alone.
+/// picture `aspect` times as wide as it is tall, at `spot`. Its height follows the grid's height
+/// alone.
 #[must_use]
-pub fn icon_rect(grid: (f32, f32), aspect: f32) -> [f32; 4] {
+pub fn icon_rect(grid: (f32, f32), aspect: f32, spot: Spot) -> [f32; 4] {
     let height = grid.1 * ICON_HEIGHT / PANEL_HEIGHT;
     let width = height * aspect;
     [
-        grid.0 * (1.0 - ICON_RIGHT / PANEL_WIDTH) - width,
-        grid.1 * ICON_TOP / PANEL_HEIGHT,
+        grid.0 * (1.0 - f32::from(spot.right) / PANEL_WIDTH) - width,
+        grid.1 * f32::from(spot.top) / PANEL_HEIGHT,
         width,
         height,
     ]

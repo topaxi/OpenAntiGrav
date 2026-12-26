@@ -352,7 +352,11 @@ pub const TITLE: &Title = &Title {
     // (`docs/ui/save-notice.md`).
     save_words: &oag_title::save_words::SaveWords::NONE,
     // No save picture is among the disc's textures or models.
-    save_icon: &oag_title::save_icon::SaveIcon::Own,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: oag_title::save_icon::SaveArt::Own,
+        menu: oag_title::save_icon::Spot { top: 8, right: 160 },
+        race: oag_title::save_icon::Spot::under(64),
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,
         definition_entry: None,

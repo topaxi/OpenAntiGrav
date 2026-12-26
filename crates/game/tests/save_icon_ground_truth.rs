@@ -55,19 +55,21 @@ fn icons(source: Option<std::path::PathBuf>) -> Option<[Option<(u32, u32)>; 2]> 
 #[test]
 #[ignore = "needs a Pulse disc image under data/images/"]
 fn pulse_psp_draws_its_memory_stick_on_the_backing() {
-    let Some(icons) = icons(oag_testdata::image("pulse-psp-eu.chd")) else {
-        return;
+    let Some([Some((width, height)), None]) = icons(oag_testdata::image("pulse-psp-eu.chd")) else {
+        panic!("the model's card on the backing, and no ghost's");
     };
-    assert_eq!(icons, [Some((128, 128)), None]);
+    assert_eq!(width, height);
+    assert!(width > 128, "the disc's texels on a backing: {width}");
 }
 
 #[test]
 #[ignore = "needs a Pulse PS2 disc image under data/images/"]
 fn pulse_ps2_draws_its_memory_stick_on_the_backing() {
-    let Some(icons) = icons(oag_testdata::image("pulse-ps2-eu.chd")) else {
-        return;
+    let Some([Some((width, height)), None]) = icons(oag_testdata::image("pulse-ps2-eu.chd")) else {
+        panic!("the model's card on the backing, and no ghost's");
     };
-    assert_eq!(icons, [Some((128, 128)), None]);
+    assert_eq!(width, height);
+    assert!(width > 128, "the disc's texels on a backing: {width}");
 }
 
 #[test]

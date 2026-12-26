@@ -514,7 +514,11 @@ const NATIVE: &Title = &Title {
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
     save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
-    save_icon: &oag_title::save_icon::SaveIcon::Picture("data/FE/NewImages/ICON_SAVE.gxt"),
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: oag_title::save_icon::SaveArt::Picture("data/FE/NewImages/ICON_SAVE.gxt"),
+        menu: oag_title::save_icon::Spot::CORNER,
+        race: oag_title::save_icon::Spot::CORNER,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: None,

@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use oag_title::save_icon::Spot;
+
 use super::*;
 use crate::strings::project_table;
 
@@ -75,14 +77,16 @@ fn the_icon_pulses_as_2048s_does() {
 #[test]
 fn the_icon_stands_where_2048_puts_it_at_any_shape() {
     for (width, height) in [(960.0, 544.0), (640.0, 480.0), (2560.0, 1080.0)] {
-        let [x, y, wide, high] = icon_rect((width, height), 1.0);
+        let [x, y, wide, high] = icon_rect((width, height), 1.0, Spot::CORNER);
         assert_eq!(high, height * 64.0 / 544.0);
         assert_eq!(wide, high);
         assert_eq!(y, height * 8.0 / 544.0);
         assert!((width - (x + wide) - width * 0.1).abs() < 1e-3);
     }
-    let [_, _, wide, high] = icon_rect((960.0, 544.0), 2.0);
+    let [_, _, wide, high] = icon_rect((960.0, 544.0), 2.0, Spot::CORNER);
     assert_eq!(wide, 2.0 * high, "a wide picture keeps its shape");
+    let [_, y, _, _] = icon_rect((960.0, 544.0), 1.0, Spot::under(72));
+    assert_eq!(y, 72.0, "under what a HUD keeps in the corner");
 }
 
 #[test]

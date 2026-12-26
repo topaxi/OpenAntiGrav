@@ -12,6 +12,7 @@ use crate::app::overlay::{Prompt, Purpose};
 use crate::app::stage::Stage;
 use crate::save_icon;
 use crate::save_report::{self, Retry};
+use oag_title::save_icon::Spot;
 use oag_title::save_words::SaveWords;
 
 /// The notice's state between ticks.
@@ -98,7 +99,8 @@ impl Session {
         match notice {
             Notice::Saving { source, alpha } => {
                 self.refresh_cursor();
-                save_icon::draw(&self.cursor_sheet, source, overlay.size, alpha)
+                let spot = self.save_spot();
+                save_icon::draw(&self.cursor_sheet, source, overlay.size, spot, alpha)
                     .into_iter()
                     .collect()
             }
@@ -116,6 +118,15 @@ impl Session {
                 save_notice::draw(&text, overlay.size, place)
             }
         }
+    }
+
+    /// Where the title on screen puts the icon; 2048's corner with no title.
+    fn save_spot(&self) -> Spot {
+        let racing = matches!(self.stack.top(), Stage::Race(_));
+        self.shell.as_ref().map_or(Spot::CORNER, |shell| {
+            let icon = shell.title.save_icon;
+            if racing { icon.race } else { icon.menu }
+        })
     }
 
     /// The notice on screen in words, for the drive's report: the failure's line, or `icon`.

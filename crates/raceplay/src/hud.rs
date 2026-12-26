@@ -1007,36 +1007,31 @@ fn read_model(
     build_model(archives, src, &blob).context("did not build")
 }
 
-/// A HUD model of the disc, drawn flat with its longer side `pixels` long.
+/// The first texture a HUD model of the disc draws with, as the model's reader hands it over.
 ///
 /// # Errors
 ///
-/// Fails when the model does not read or build, or draws nothing flat.
+/// Fails when the model does not read or build, or embeds no decoded texture.
 #[cfg(feature = "view")]
-pub fn flat_hud_model(
+pub fn hud_model_texture(
     archives: &mut oag_assets::Archives,
     src: &str,
-    pixels: u32,
 ) -> anyhow::Result<oag_hud::sprite::DecodedImage> {
-    let mut model = read_model(archives, src)?;
-    let extent = model
-        .vertices
+    let model = read_model(archives, src)?;
+    let texture = model
+        .textures
         .iter()
-        .flat_map(|v| [v.position[0].abs(), v.position[1].abs()])
-        .fold(f32::EPSILON, f32::max);
-    let scale = pixels as f32 * 0.5 / extent;
-    for vertex in &mut model.vertices {
-        for at in &mut vertex.position {
-            *at *= scale;
-        }
-    }
-    let flat = model_raster::raster(&model, 0.0)
-        .ok_or_else(|| anyhow::anyhow!("no triangles or no texture to draw flat"))?;
+        .flatten()
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("{src} embeds no texture"))?;
+    let rgba = texture
+        .rgba()
+        .ok_or_else(|| anyhow::anyhow!("{src}'s texture is block-compressed"))?;
     Ok(oag_hud::sprite::DecodedImage {
         src: src.to_string(),
-        width: flat.width,
-        height: flat.height,
-        rgba: flat.rgba,
+        width: texture.width,
+        height: texture.height,
+        rgba: rgba.to_vec(),
         quad_extent: None,
         quad_centre: None,
         blend: None,
