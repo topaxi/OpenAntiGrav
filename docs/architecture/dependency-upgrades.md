@@ -851,6 +851,18 @@ code of ours; the gain is current releases and one fewer held crate.
 | `tokio`, `zip`, `wasm-bindgen`, `cc`, `thiserror`, `libc`, `rustix`, `toml_edit` and other lockfile rows | | | patch and minor fixes. The web build needs `wasm-bindgen-cli` 0.2.131 |
 | binaryen, wasi-sdk, cargo-xwin, CI nextest | 130, 34, 0.24.2, 0.9.152 | 134.a, 35, 0.25.0, 0.9.154 | wasi-sdk 35 keeps the libc headers in `share/wasi-sysroot/include`; the codec script extracts that. cargo-xwin and the nextest pin were not run locally |
 
+**Before and after**, same host, back to back:
+
+| What | Before | After |
+| --- | ---: | ---: |
+| `dist` `oag-game` (`--features extensions`), bytes | 432,939,584 | 427,815,200 |
+| its cold build (`-j 8`, no compiler cache): user plus system CPU, s | 1,061 | 1,046 |
+| crates in `Cargo.lock` | 742 | 720 |
+| `oag_web_bg.wasm`, bytes (gzip -9) | 28,258,653 (9,629,415) | 28,277,610 (9,637,300) |
+| `oag_av.wasm`, bytes (gzip -9) | 763,659 (313,101) | 767,446 (314,068) |
+
+Wall time is not compared: the load differed between the two builds.
+
 **Holds.** `nix` 0.31.4 for `gilrs-core` and `zip`; a second `nix` 0.32 comes
 with `kio` and cannot be folded. `cfg-expr` 0.20.11 with `target-lexicon` 0.13.5,
 as on the earlier passes. `gilrs` 0.11.2 until 0.11.3 is out.
