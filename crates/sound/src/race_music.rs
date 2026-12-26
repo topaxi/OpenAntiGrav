@@ -126,7 +126,10 @@ impl RacePick {
         if self.saved.is_some() {
             return None;
         }
-        self.index.known(discs.booted()? == Platform::Ps2)
+        match self.index {
+            Pick::Exact(index) => Some(index),
+            pick => pick.known(discs.booted()? == Platform::Ps2),
+        }
     }
 
     /// [`Self::resolve`]'s index, for a unit test.
