@@ -1219,7 +1219,8 @@ impl Launcher {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }
                 let wrong = lines.len();
-                if !plan.fits(Mode::Copy) {
+                // Using it in place needs no room, so there is nothing to free.
+                if !plan.fits(Mode::Copy) && !(self.add.shared && self.add.in_place) {
                     lines.push(String::new());
                     lines.push(say(if plan.fits(Mode::Move) {
                         "OAG_ADD_NO_ROOM"

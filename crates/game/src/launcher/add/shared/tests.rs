@@ -52,6 +52,11 @@ fn a_game_document_can_be_used_where_it_is_even_without_room_to_copy() {
         let mut launcher = asked("pulse.chd", free);
         let labels: Vec<String> = launcher.all_buttons().into_iter().map(|b| b.0).collect();
         assert_eq!(labels[0], "USE WITHOUT COPYING", "{labels:?}");
+        let said = launcher
+            .draw_add(&oag_hud::sprite::Sheet::default())
+            .iter()
+            .any(|d| matches!(d, oag_ui::frontend::Draw::Text { text, .. } if text.contains("Free some space")));
+        assert!(!said, "no room is needed to use it in place");
         let [x, y, w, h] = launcher.button_at("USE WITHOUT COPYING").unwrap();
         launcher.pointer(&oag_ui::pointer::Pointer {
             at: Some((x + w / 2.0, y + h / 2.0)),
