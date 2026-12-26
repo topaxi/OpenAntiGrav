@@ -78,13 +78,11 @@ pub(super) struct Bound {
 
 /// Binds each rock material's pictures and writes its glow-table entries. A blend slot takes
 /// `[sand tint, exponent]`, the rock's tint and the specular colour; a floor slot its one tint.
-/// A blend slot with no lightmap takes the constant ambient: its block adds the constant ambient where
-/// the generic reading, seeing the other colour set, would take a baked light.
 pub(super) fn rock_blend(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    (packed, looks): (&mut [u32], &mut [Material]),
+    packed: &mut [u32],
     skins: &mut TextureSlots,
     table: &mut Vec<Material>,
     report: &mut Report,
@@ -201,12 +199,6 @@ pub(super) fn rock_blend(
             report.rock_blend_unread += 1;
             continue;
         };
-        if kind == Kind::Blend
-            && *word & slots::SECOND_IS_LIGHTMAP == 0
-            && let Some(look) = looks.get_mut(slot)
-        {
-            look.lighting.ambient = true;
-        }
         *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
         *word |= u32::try_from(first + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         super::census::claim(slot, "rock_blend", super::census::Outcome::Drawn);
@@ -222,7 +214,8 @@ pub(super) struct Lanes {
     pub(super) light: Option<Vec<[f32; 4]>>,
 }
 
-/// A blend chunk carries its weight in the second pair and no vertex light. A floor chunk
+/// A blend chunk carries its weight in the second pair, and in the colour lane its baked light
+/// if it has no lightmap (the `IleVertex` permutation) or nothing if it has one. A floor chunk
 /// carries its tint's red and green in the second pair and its blue in the first (it has no
 /// lightmap), and its baked light in the colour lane.
 pub(super) fn route(
@@ -238,6 +231,10 @@ pub(super) fn route(
         return None;
     };
     let colour = bytes(mesh, model_blob, submesh, stride, VERTEX_COLOUR)?;
+    let lightmapped = mesh
+        .decl
+        .as_ref()
+        .is_some_and(|d| d.lightmap_texcoord().is_some());
     let second = colour
         .iter()
         .map(|c| [c[0], if floor { c[1] } else { 0.0 }]);
@@ -251,7 +248,9 @@ pub(super) fn route(
         Some(Lanes {
             lightmap: lightmap.map_or_else(|| vec![[0.0; 2]; colour.len()], <[_]>::to_vec),
             second: second.collect(),
-            light: None,
+            light: (!lightmapped)
+                .then(|| bytes(mesh, model_blob, submesh, stride, BAKED_LIGHT))
+                .flatten(),
         })
     }
 }

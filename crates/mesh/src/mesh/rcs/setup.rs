@@ -285,7 +285,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        (&mut material_slots, &mut looks),
+        &mut material_slots,
         &mut skins,
         &mut emissive,
         report,

@@ -20,16 +20,14 @@ use std::collections::BTreeSet;
 
 use oag_mesh::mesh::{self, slots};
 
-const TRACK: &str = "/data/environments/tech_de_ra/track.vex";
-
-fn build() -> Option<(mesh::Model, mesh::rcs::Report)> {
+fn build(track: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
     let spec = format!("{}:PS3_GAME/USRDIR/DATA00.PSARC", image.display());
-    let data = archive_cache::read(&spec, TRACK)?;
-    let geometry = mesh::rcs::sibling_geometry(&spec, TRACK, &data)?;
+    let data = archive_cache::read(&spec, track)?;
+    let geometry = mesh::rcs::sibling_geometry(&spec, track, &data)?;
     Some(
         mesh::rcs::build_scene(
-            TRACK,
+            track,
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
@@ -42,7 +40,14 @@ fn build() -> Option<(mesh::Model, mesh::rcs::Report)> {
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn tech_de_ras_rock_is_a_weighted_blend_and_its_floor_is_tinted() {
-    let Some((model, report)) = build() else {
+    let forward = "/data/environments/tech_de_ra/track.vex";
+    check(forward, Some(&BTreeSet::from([343])));
+    check("/data/environments/tech_de_ra/track_reversed.vex", None);
+}
+
+/// The claims over one direction; `vertex_lit_slots` pins the forward circuit's slot numbers.
+fn check(track: &str, vertex_lit_slots: Option<&BTreeSet<usize>>) {
+    let Some((model, report)) = build(track) else {
         return;
     };
     assert!(
@@ -60,6 +65,7 @@ fn tech_de_ras_rock_is_a_weighted_blend_and_its_floor_is_tinted() {
     let (mut blend, mut floor) = (BTreeSet::new(), BTreeSet::new());
     let (mut weights, mut floor_tints) = (Vec::new(), BTreeSet::new());
     let (mut floor_light, mut floor_own) = (false, false);
+    let (mut vertex_lit, mut weight_as_light) = (BTreeSet::new(), true);
     for draw in &model.draws {
         let Some(slot) = draw.texture else { continue };
         for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
@@ -76,12 +82,12 @@ fn tech_de_ras_rock_is_a_weighted_blend_and_its_floor_is_tinted() {
             if entry.scale < 0.5 {
                 blend.insert((slot, index - 1));
                 weights.push(v.texcoord2[0]);
-                // The weight is not a light: these chunks carry no vertex light at all.
-                assert_eq!(
-                    v.colour[..3],
-                    [0.0; 3],
-                    "slot {slot}: the weight drawn as baked light"
-                );
+                // The weight is not a light: a lightmapped chunk carries no vertex light, and a
+                // vertex-lit one its own baked light, not the grey weight.
+                if v.colour[..3] != [0.0; 3] {
+                    vertex_lit.insert(slot);
+                    weight_as_light &= v.colour[..3] == [v.texcoord2[0]; 3];
+                }
                 assert_ne!(v.tangent, 0, "slot {slot}: a rock vertex with no tangent");
             } else {
                 floor.insert((slot, index - 1));
@@ -92,6 +98,12 @@ fn tech_de_ras_rock_is_a_weighted_blend_and_its_floor_is_tinted() {
             }
         }
     }
+    // The range with no lightmap (slot 343 forward) takes its baked light from the other colour set.
+    assert!(!vertex_lit.is_empty(), "{track}: no vertex-lit rock");
+    if let Some(slots) = vertex_lit_slots {
+        assert_eq!(&vertex_lit, slots, "vertex-lit rock slots");
+    }
+    assert!(!weight_as_light, "the weight drawn as baked light");
     assert!(
         !blend.is_empty() && !floor.is_empty(),
         "{blend:?} {floor:?}"

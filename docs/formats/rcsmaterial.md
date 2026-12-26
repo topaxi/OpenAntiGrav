@@ -5895,8 +5895,11 @@ baked light (the first four-byte colour attribute). Read from the RSX blocks of 
 the block the engine resolves per slot was not traced live.
 
 **`tech_de_ra_rocks`** (slots 340, 343 to 355 on the forward circuit). Vertex blocks #3 and #5 move
-`VertexColour1.x` into an interpolator; no rock vertex program reads `0x1aaf7631`. With
-`w = VertexColour1.x`, fragment block #5 (lightmapped) and #3 (vertex-lit, slot 343):
+`VertexColour1.x` into an interpolator. The permutation follows the chunk's declaration
+(`Features::chunk_word`): the lightmapped chunks take `IleLightmap` (fragment `0x3230`), which
+does not read `0x1aaf7631`; slot 343 has no lightmap and takes `IleVertex` (fragment `0x9170`,
+vertex `0x8e70`), which reads `0x1aaf7631` as its baked light, through the prelit power and scale
+(`0x002c73e8`, `0x8670f0be`), with its fourth byte as the sun mask. With `w = VertexColour1.x`:
 
 ```text
 n   = lerp((0.2195, 0.2195, 1), 2 tex(normal) - 1, w)
@@ -5904,7 +5907,8 @@ d   = lerp(sand 0xc6f8b4a7 * tex(sand), rock 0x35c6685c * tex(rock), w)
 out = fog(d * light + w normal.a 0x2eb5fc2a (N.H)^0x2a2dc10b sun) / 2
 ```
 
-`light` is the lightmap (block #5) or the constant ambient plus sun `N.L` (block #3). Samplers:
+`light` is the lightmap (`IleLightmap`) or the baked vertex light plus the masked sun `N.L`
+(`IleVertex`); neither adds the constant ambient. Samplers:
 `0xc7aab177` sand, `0x6884eb63` rock, `0x0cddca48` normal. The disc's values: sand tint 0.70586,
 rock tint 0.88542, specular 2.0, exponent 30.
 
@@ -5912,7 +5916,7 @@ rock tint 0.88542, specular 2.0, exponent 30.
 baked light from `0x1aaf7631`, no specular. Each slot authors its own tint.
 
 **Result** on four places of the HD comparison tour, mean grey difference against the original:
-lap 67 % 27.6 to 14.1, Reverse 83 % 21.6 to 13.3, Reverse 33 % 20.4 to 11.9, lap 33 % 12.9 to 5.8.
+lap 67 % 27.6 to 14.0, Reverse 83 % 21.6 to 11.4, Reverse 33 % 20.4 to 9.9, lap 33 % 12.9 to 5.8.
 The white blocks came from the generic path's full-gloss specular on the sand picture, the pale
 rock from the weight added as light, and the missing red from the rock picture never being drawn.
 
