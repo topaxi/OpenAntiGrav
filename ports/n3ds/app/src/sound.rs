@@ -182,8 +182,11 @@ impl Audio {
         }
     }
 
-    /// The volume rows, onto the buses the races play through.
+    /// The AUDIO page's rows, onto the buses and the playlist.
     pub fn set_mix(&mut self, volumes: &Volumes) {
+        if let Some(music) = &self.music {
+            music.set_order(volumes.music_order.parse().unwrap_or_default());
+        }
         if let Some(sound) = &mut self.sound {
             sound.set_mix(volumes);
         }
@@ -303,7 +306,14 @@ impl Audio {
             self.tick_worst_us,
             self.music
                 .as_ref()
-                .map(|music| format!("; {}", music.figures()))
+                .map(|music| {
+                    let gain = self.sound.as_ref().map_or(0.0, |sound| {
+                        sound
+                            .mixer()
+                            .with_mixer(|mixer| mixer.bus_gain(oag_audio::Bus::Music))
+                    });
+                    format!("; {}, music gain {gain:.4}", music.figures())
+                })
                 .unwrap_or_default(),
         ))
     }

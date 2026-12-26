@@ -1183,17 +1183,18 @@ executable were not compared). The names above are scored below it, on what each
 
 ### Not ported, and one circuit that is
 
-- **The hash cache and the junction hop.** The original seeds from a spatial hash and steps its
-  four-point window across a junction at a path's end. `oag_gameplay::grid_walk::locate` scans every
-  control point and clamps. `03_Track`'s front slot sits one control point from its path's
-  end: the clamp costs under a tenth of a unit there. No other circuit-direction's grid comes
-  within seven control points of a path end (`09_Track` is next, at 7).
+- **The hash cache.** The original seeds from a spatial hash; `oag_gameplay::grid_walk::locate` scans every
+  control point. The step across a junction at a path's end is ported since 2026-12-26, from Omega's listing
+  ([grid-layout.md](../ps4-omega-eu/grid-layout.md), "The window crosses a junction"). On Pulse it reaches only
+  `03_Track`'s front slot, by under a tenth of a unit: no other circuit-direction's grid comes within seven control
+  points of a path end.
 - **`25_Track` reversed** puts its authored node 25.9 units under the located sample (the
   nearest control point is on a ramp over it; the other 23 circuit-directions are 0.3 to 4.4
   off). What the original does there was not captured; the walk refuses a node more than 12
   units off (`oag_gameplay::grid_walk::MAX_NODE_HEIGHT_OFFSET`, **chosen, not measured**) and
   the node-anchored grid stays.
-- Pulse PS2, Pure and the HD titles keep their layouts: only Pulse PSP was read.
+- Pulse PS2 and Pure keep their layouts: neither was read. HD, 2048 and Omega walk the same law and drop their slots
+  straight down ([grid-layout.md](../ps4-omega-eu/grid-layout.md)).
 
 ### Reproducing
 

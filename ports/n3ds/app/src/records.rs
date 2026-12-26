@@ -10,6 +10,7 @@ use oag_records::Store;
 use oag_records::copies::{self, Card, Slot};
 
 /// One two-copy file of the port's folder on the card.
+#[derive(Clone, Copy)]
 pub struct Sd {
     name: &'static str,
     main: &'static str,
@@ -31,6 +32,8 @@ macro_rules! sd {
 }
 
 const RECORDS: Sd = sd!("records", records_file);
+/// Where a test run files what its autopilot flies, apart from the player's.
+const TEST_RECORDS: Sd = sd!("testrecords", records_file);
 const SAVE_TEST: Sd = sd!("savetest", records_file);
 pub const SETTINGS: Sd = sd!("settings", crate::picks::reads);
 
@@ -96,33 +99,29 @@ pub fn save_test() -> String {
 pub struct Keeper {
     /// `None` in a test build, which neither reads nor writes.
     records: Option<Records>,
+    card: Sd,
     writer: Option<JoinHandle<Vec<String>>>,
 }
 
 impl Keeper {
-    /// Reads the card, unless this is a test build. The lines to log come with it.
-    pub fn open(testing: bool) -> (Self, Vec<String>) {
-        let (records, lines) = if testing {
+    /// Reads the card, unless this is a test build that keeps no records; `test_file` has a
+    /// test build read and write a file of its own. The lines to log come with it.
+    pub fn open(testing: bool, test_file: bool) -> (Self, Vec<String>) {
+        let card = if test_file { TEST_RECORDS } else { RECORDS };
+        let (records, lines) = if testing && !test_file {
             (None, Vec::new())
         } else {
-            let (records, lines) = Records::open(&mut { RECORDS });
+            let (records, lines) = Records::open(&mut { card });
             (Some(records), lines)
         };
         (
             Self {
                 records,
+                card,
                 writer: None,
             },
             lines,
         )
-    }
-
-    /// The records as they stand, for the menu; none in a test build.
-    pub fn store(&self) -> Store {
-        self.records
-            .as_ref()
-            .map(|records| records.store().clone())
-            .unwrap_or_default()
     }
 
     /// Gives the race's HUD the player's best to chase.
@@ -130,6 +129,30 @@ impl Keeper {
         if let Some(records) = &self.records {
             records.chase(field);
         }
+    }
+
+    /// What the card holds, for the campaign's screens.
+    pub fn store(&self) -> oag_records::Store {
+        self.records
+            .as_ref()
+            .map_or_else(Default::default, |records| records.store().clone())
+    }
+
+    /// Lets `change` write on the records and writes the card, off any race.
+    pub fn change(&mut self, change: impl FnOnce(&mut oag_records::Store)) -> Vec<String> {
+        let Some(text) = self
+            .records
+            .as_mut()
+            .and_then(|records| records.edit(change))
+        else {
+            return Vec::new();
+        };
+        let mut lines = self.settle();
+        match copies::save(&mut { self.card }, &text) {
+            Ok(written) => lines.extend(written),
+            Err(why) => lines.push(format!("records not written: {why}")),
+        }
+        lines
     }
 
     /// Files the race, once, and writes the card off this thread. The lines of the write
@@ -143,9 +166,10 @@ impl Keeper {
             return Vec::new();
         };
         let lines = self.settle();
+        let mut card = self.card;
         self.writer = Some(std::thread::spawn(move || {
             let started = std::time::Instant::now();
-            match copies::save(&mut { RECORDS }, &text) {
+            match copies::save(&mut card, &text) {
                 Ok(mut lines) => {
                     let took = started.elapsed().as_millis();
                     lines.push(format!("records written in {took} ms"));

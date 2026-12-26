@@ -125,6 +125,16 @@ impl Definition {
         self.drop_setting_row("graphics.own_shield");
     }
 
+    /// Drops the CHASE CAMERA row on a title whose original lifts its far eye no differently
+    /// from ours (`oag_title::Looks::sinking_chase_camera` unread): HD, 2048 and Omega. Pulse
+    /// and Pure keep it. Same once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
+    pub fn drop_unavailable_chase_camera(&mut self, title: &oag_title::Title) {
+        if title.looks.sinking_chase_camera.applies_everywhere() {
+            return;
+        }
+        self.drop_setting_row("graphics.chase_camera");
+    }
+
     /// Drops the 3D rows on a title with no eye law (`oag_title::Looks::stereo`): 2048 and
     /// Omega. On HD 02.30 or later the on/off and power rows take the disc's own words
     /// (`3D`, `3D_STRENGTH`); before it they keep ours.

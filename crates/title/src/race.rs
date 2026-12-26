@@ -205,6 +205,21 @@ pub use variants::{
 pub use zone_circuit::ZoneCircuit;
 pub use zone_frame::ZoneFrame;
 
+/// How the original puts a craft down on its grid slot: the slot on the lifted curve is raised
+/// along the road's own up axis, and a ray straight down from there finds the road the craft
+/// stands over (`docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The drop").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridDrop {
+    /// Units the slot is raised along the road's up axis.
+    pub rise: f32,
+    /// The ray's length. A slot with no road inside it stays at the raised height.
+    pub reach: f32,
+    /// Units above the road the craft is placed, or `None` where it stands at the height it hovers
+    /// at while it waits: the fly-by holds the world at its first tick, so a craft that settles
+    /// from its drop on the original has to start settled here.
+    pub clearance: Option<f32>,
+}
+
 /// The circuit and team a race falls back to on one title.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RaceDefaults {
@@ -333,6 +348,9 @@ pub struct RaceDefaults {
     /// Whether the record fill blends with a whole 1/6 and the grid takes its frame from the
     /// sample, as 2048's does, rather than with Pulse PSP's rounded sixth.
     pub exact_record_scale: bool,
+    /// How a grid slot is dropped onto the road, or `None` where the title's own was not read:
+    /// the craft then stands at its hover height over the road along its up axis.
+    pub grid_drop: Option<GridDrop>,
     /// Whether a Time Trial and a Speed Lap hand the craft a Turbo on every line crossing.
     /// A race asks [`crate::Title::free_lap_turbo`], which knows the circuit and the campaign.
     pub free_lap_turbo: crate::pre_race::Sourced<bool>,

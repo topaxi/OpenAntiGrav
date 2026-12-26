@@ -79,8 +79,8 @@ jobs:
           want=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
           curl -sSfL "https://github.com/rustwasm/wasm-bindgen/releases/download/${want}/wasm-bindgen-${want}-x86_64-unknown-linux-musl.tar.gz" \
             | tar -xz --strip-components=1 -C "$bin" "wasm-bindgen-${want}-x86_64-unknown-linux-musl/wasm-bindgen"
-          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_130/binaryen-version_130-x86_64-linux.tar.gz" \
-            | tar -xz --strip-components=2 -C "$bin" binaryen-version_130/bin/wasm-opt
+          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz" \
+            | tar -xz --strip-components=2 -C "$bin" binaryen-version_134.a/bin/wasm-opt
           echo "$bin" >> "$GITHUB_PATH"
           "$bin/wasm-bindgen" --version
           "$bin/wasm-opt" --version

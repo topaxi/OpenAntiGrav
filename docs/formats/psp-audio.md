@@ -1995,7 +1995,8 @@ where the desktop's mix loops the whole decode, 3,536 samples of encoder delay a
 padding included (88 ms a loop). The `smpl` loop of the stream is not used on either.
 
 A race is silent until GO where the title's original waits for it (Pulse), then plays the
-soundtrack's songs in order, the first race the first of them; a pause holds the song, and the
+soundtrack's songs in the order the MUSIC ORDER row picks (`oag_sound::playlist`, in order by
+default from the first; a change is heard from the next song) at the MUSIC VOLUME row's level; a pause holds the song, and the
 next race goes on where the last left it. The songs are the desktop's own list
 (`oag_music::listing`, a population search of `Data.wad` for Pulse, which declares none), each
 found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
@@ -2030,3 +2031,11 @@ Measured in PPSSPP (its card and audio timing say nothing of a console's): 100 s
 song with three loops, 0 underruns, 0 decoder errors, and the captured output correlates with a
 desktop decode of the same entry in windows of 4096 samples (median 0.93, gain 0.41 against the
 0.44 master trim).
+
+**Pure plays without any code of its own** (2026-12-26): the PSP port's `open` and the 3DS
+packer both take the menu's song and the soundtrack from the title's own declaration
+(`oag_title::Title::music`, `oag_music::listing`). In PPSSPP the menu loaded
+`Data\Music\frontend.at3` and 19 songs, and a race with RANDOM set played song 13 with 0
+underruns and 0 decoder errors. In Azahar a folder converted from Pure (two songs,
+`OAG_MUSIC_SONGS=2`) raced with 0 frames starved and 0 read errors. Neither has been heard on
+a real console.

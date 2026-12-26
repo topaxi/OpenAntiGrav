@@ -19,6 +19,7 @@ fn the_psp_would_show_these_rows() {
     assert_eq!(
         rows(&tree),
         [
+            "main: RACE CAMPAIGN",
             "main: RACEBOX",
             "main: OPTIONS",
             "main: RECORDS",
@@ -47,9 +48,10 @@ fn the_psp_would_show_these_rows() {
             "extras: BACK",
             "graphics: CAMERA VIEW",
             "graphics: BACK",
+            "audio: MUSIC VOLUME",
             "audio: SFX VOLUME",
             "audio: ANNOUNCER VOLUME",
-            "audio: MASTER VOLUME",
+            "audio: MUSIC ORDER",
             "audio: BACK",
             "controls: SIDESHIFT",
             "controls: PILOT ASSIST",

@@ -156,15 +156,13 @@ impl RaceSim {
         // The start-line countdown: measured, not authored - see
         // `RaceState::thrust_gated` for the live capture this reproduces. Only
         // thrust was held and recorded, so only thrust is gated; steering stays
-        // live through the countdown, which is unmeasured either way but costs
-        // nothing to leave alone. Autopilot is gated too - the capture measured
+        // live through the countdown except where a title holds its grid
+        // (`steady_on_the_grid`). Autopilot is gated too - the capture measured
         // the engine's own gate, not a distinction between input sources.
         if RaceState::thrust_gated(self.world.tick) {
             controls.thrust = 0.0;
         }
-        if flown {
-            self.steady_on_the_grid(slot, &mut controls);
-        }
+        self.steady_on_the_grid(slot, &mut controls);
         controls
     }
 }

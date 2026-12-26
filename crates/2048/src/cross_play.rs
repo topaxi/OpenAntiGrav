@@ -50,6 +50,7 @@ pub const RULES: &Title = &Title {
         hover_rig: oag_hd::race::DEFAULTS.hover_rig,
         later_collider_wins_tie: oag_hd::race::DEFAULTS.later_collider_wins_tie,
         exact_record_scale: oag_hd::race::DEFAULTS.exact_record_scale,
+        grid_drop: oag_hd::race::DEFAULTS.grid_drop,
         craft_laws: oag_hd::race::DEFAULTS.craft_laws,
         autopilot_engine: oag_hd::race::DEFAULTS.autopilot_engine,
         opponent_autopilot: oag_hd::race::DEFAULTS.opponent_autopilot,

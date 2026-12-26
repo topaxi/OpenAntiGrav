@@ -399,11 +399,13 @@ guest's memory during the countdown, identical on three cold boots) the original
 tick: Queens Mall `(0.000, +0.047, -0.017)` units, heading `-0.35` degrees, **pitch `+1.15` degrees** (rests `+0.29`, ours `-0.86`); Empire Climb
 `(+0.465, +0.026, +1.453)`, **heading `-2.05` degrees**, pitch `-0.13`; the DLC's Vineta K heading `-0.62`, pitch `0.00` (position `+1.846` in `y` is the HD-derived
 hull's node, not placement). Putting ours on the original's pose lines the floor and scenery up to 2 px on all three
-([the compare page](../tools/compare-page.md), "The hull shake and the grid pose"), so the grid pose is the whole of the offset. The rule that gives the
-original's pose is **not recovered**: ours takes the authored `Start Position` (yaw only, up forced to `+y`) or, where it points the wrong way, the
+([the compare page](../tools/compare-page.md), "The hull shake and the grid pose"), so the grid pose is the whole of the offset. **The rule is recovered since** (2026-12-26,
+[grid-layout.md](../ghidra/functions/ps4-omega-eu/grid-layout.md)): the placement is the grid walk with a drop straight down, and ours is
+within 0.002 units; the pitch at rest is the spawn pose's own (`+0.291` on Mall and `-1.061` on Empire in Omega's memory at the same slot), so 2048 very likely
+holds its craft in the whole pose as Omega does ([grid-hold.md](../ghidra/functions/ps4-omega-eu/grid-hold.md), "The whole pose"); not wired on 2048. When this was measured ours takes the authored `Start Position` (yaw only, up forced to `+y`) or, where it points the wrong way, the
 spline's tangent. The original's up row is not world up on either (Mall pitched `+0.29` degrees, Empire `-1.06`; the roll is `0.00`), so it does not force up the way ours does, though ours' hover settle moves the pitch as well, so this is not a clean read of the placement.
 
-Other titles: Pure PSP and Omega **not checkable** (no grid state for Pure, no pose channel on shadPS4; 2048's grid state itself is not read, only its pose). Pulse PS2 not checked
+Other titles: Pure PSP and Omega **not checked** (no grid state for Pure; Omega's has since been read on its native port; 2048's grid state itself is not read, only its pose). Pulse PS2 not checked
 (one state, no second capture to read a rate from).
 
 ## Reproducing

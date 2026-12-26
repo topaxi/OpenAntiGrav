@@ -45,7 +45,7 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     }
     // `enhanced` water under the eye has a look of its own: no sky mirror, no glint.
     if is_enhanced_water(in.slots) && scene.fog.camera.y < in.world.y {
-        return fogged(underside(in), in.world, in.view_depth, in.slots);
+        return fogged(underside(in), in.world, in.view_depth, in.slots, in.lightmap_texcoord.x);
     }
     let shaded = lit_pixel.colour;
     let shade_out = shadowed(shaded.rgb, lit_pixel.sun, in.world);
@@ -55,9 +55,9 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     }
     if (in.slots & SLOT_REFRACTION) == 0u {
         if is_wet_road(in) {
-            return plus_after_fog(fogged(wet_road(shade_out.colour, in), in.world, in.view_depth, in.slots), shade_out.after_fog);
+            return plus_after_fog(fogged(wet_road(shade_out.colour, in), in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog);
         }
-        return plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog);
+        return plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog);
     }
     let lit = shade_out.colour;
     let slot = material_row(in.slots);
@@ -90,5 +90,5 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // light and the glass squares it").
     let clamped = clamp(stored, vec3<f32>(0.0), vec3<f32>(1.0));
     let grab = select(stored, clamped * clamped, square_decode > 0.5);
-    return plus_after_fog(fogged(lit * tint.w + grab * w, in.world, in.view_depth, in.slots), shade_out.after_fog);
+    return plus_after_fog(fogged(lit * tint.w + grab * w, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog);
 }

@@ -283,6 +283,11 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Chosen,
     },
+    // `camera.md`, "What each title does with the lift".
+    sinking_chase_camera: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     // Pulse shows its picker; this build waits at it too.
     skips_language_picker: Rule::UNREAD,
     // Pulse lights on the GE; no fragment-program output scale exists there.

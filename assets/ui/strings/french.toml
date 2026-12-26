@@ -310,6 +310,8 @@ OAG_GRAPHICS_REFLECTION_AUTO = { text = "AUTO", human = false }
 OAG_GRAPHICS_WATER = { text = "EAU", human = false }
 OAG_GRAPHICS_ANISOTROPIC_FILTERING = { text = "FILTRAGE ANISOTROPE", human = false }
 OAG_GRAPHICS_CAMERA_VIEW = { text = "VUE DE LA CAMÉRA", human = false }
+OAG_GRAPHICS_CHASE_CAMERA = { text = "CAMÉRA DE POURSUITE", human = false }
+OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL plonge derrière le vaisseau dans les loopings et les virages très inclinés. Vue éloignée uniquement.", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "CHAMP DE VISION", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "AVANCÉ", human = false }
 

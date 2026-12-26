@@ -1005,3 +1005,19 @@ fn a_blurred_shot_leaves_every_view_field_but_the_cameras_as_it_found_it() {
         "the shot left these fields changed: {moved:?}"
     );
 }
+
+/// A warning that is lit is gone on a tick at the race's start, which has no history to have
+/// raised it, and is the live race's again once the rewind is left.
+#[test]
+fn a_rewind_to_the_start_shows_no_warning_from_the_live_race() {
+    let (mut race, mut keeper, _) = driven();
+    crate::tests::wrong_way::light_the_warning(&mut race);
+    open(&mut race);
+    let mut rewind = Rewind::begin(&mut keeper, &mut race).expect("a race that is running");
+    for target in [10, 0] {
+        rewind.seek(&mut keeper, &mut race, target);
+        assert!(!race.wrong_way_lit(0), "lit at tick {target}");
+    }
+    rewind.end(&mut keeper, &mut race);
+    assert!(race.wrong_way_lit(0), "the live warning was not put back");
+}

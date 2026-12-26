@@ -7,6 +7,8 @@
 
 use oag_audio::MusicStream;
 use oag_formats::psadpcm::{BLOCK_LEN, ENTRY_BLOCKS};
+use oag_sound::MusicOrder;
+use oag_sound::playlist::Playlist;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
@@ -48,6 +50,9 @@ pub struct Jukebox {
     want: Want,
     /// The soundtrack's song a race is on.
     track: usize,
+    playlist: Playlist,
+    /// Whether a race has chosen its first song.
+    started: bool,
     /// Where the next read of the song starts.
     at: u64,
     /// Where the race's song stood when the front end took over.
@@ -69,7 +74,9 @@ impl Jukebox {
             stream,
             tracks,
             want: Want::Off,
-            track: oag_sound::playlist::Pick::FirstRace.resolve(tracks, false),
+            track: 0,
+            playlist: Playlist::new(MusicOrder::default(), 0),
+            started: false,
             at: 0,
             place: 0,
             file: None,
@@ -90,6 +97,22 @@ impl Jukebox {
         self.folder.join(MENU).is_file()
     }
 
+    /// The MUSIC ORDER row, heard from the next song on.
+    pub fn set_order(&mut self, order: MusicOrder) {
+        self.playlist.set_order(order);
+    }
+
+    /// Seeds the shuffle from the console's clock.
+    pub fn reseed(&mut self, seed: u64) {
+        self.playlist.reseed(seed);
+    }
+
+    /// The soundtrack's song a race is on.
+    #[must_use]
+    pub fn track(&self) -> usize {
+        self.track
+    }
+
     /// Turns to what `want` says, dropping what was waiting. A race's song keeps its place.
     pub fn want(&mut self, want: Want) {
         if want == self.want {
@@ -101,6 +124,11 @@ impl Jukebox {
             self.place = heard - heard % ENTRY;
         }
         self.want = want;
+        if want == Want::Race && !self.started && self.tracks > 0 {
+            self.started = true;
+            self.track = self.playlist.first().resolve(self.tracks, false);
+            self.playlist.landed(self.track);
+        }
         self.at = if want == Want::Race { self.place } else { 0 };
         self.file = None;
         self.failed = 0;
@@ -139,7 +167,11 @@ impl Jukebox {
         self.at = 0;
         self.file = None;
         if self.want == Want::Race {
-            self.track = oag_sound::playlist::next_index(self.track, self.tracks);
+            self.track = self
+                .playlist
+                .take_next(self.track, self.tracks)
+                .resolve(self.tracks, false);
+            self.playlist.landed(self.track);
             self.place = 0;
         }
     }
@@ -202,6 +234,31 @@ mod tests {
             assert_eq!(taken(&mut jukebox), ENTRY as usize);
             assert_eq!(taken(&mut jukebox), 0);
         }
+    }
+
+    #[test]
+    fn a_shuffle_plays_every_song_before_any_twice() {
+        let scratch = oag_testdata::scratch::dir("jukebox-shuffle");
+        folder(scratch.path(), 1, 1, 1);
+        for song in 2..5 {
+            std::fs::write(scratch.path().join(track(song)), vec![0; ENTRY as usize]).unwrap();
+        }
+        let mut jukebox = Jukebox::new(scratch.path().to_path_buf(), MusicStream::default());
+        jukebox.set_order(MusicOrder::Random);
+        jukebox.reseed(7);
+        jukebox.want(Want::Race);
+        let mut heard = vec![jukebox.track()];
+        while heard.len() < 3 * jukebox.tracks() {
+            jukebox.end();
+            heard.push(jukebox.track());
+        }
+        for round in heard.chunks(jukebox.tracks()) {
+            let mut round = round.to_vec();
+            round.sort_unstable();
+            assert_eq!(round, (0..jukebox.tracks()).collect::<Vec<_>>(), "{heard:?}");
+        }
+        let in_order: Vec<usize> = (0..heard.len()).map(|n| n % jukebox.tracks()).collect();
+        assert_ne!(heard, in_order);
     }
 
     #[test]

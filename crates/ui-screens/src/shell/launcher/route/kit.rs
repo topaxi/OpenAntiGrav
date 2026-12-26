@@ -7,7 +7,9 @@ use oag_ui::frontend::{Align, Draw};
 use super::super::baked;
 use super::super::icons::{self, PAD, SIZES, key};
 
-pub type Rgba = [f32; 4];
+pub use super::super::theme::Rgba;
+use super::super::theme::Theme;
+
 pub type Rect = [f32; 4];
 
 /// The advance of the built-in font's characters at scale 1.
@@ -57,14 +59,16 @@ pub struct Ink<'a> {
     pub sheet: &'a Sheet,
     /// Screen pixels a grid unit covers.
     pub pixels: f32,
+    pub theme: Theme,
     pub out: Vec<Draw>,
 }
 
 impl<'a> Ink<'a> {
-    pub fn new(sheet: &'a Sheet, pixels: f32) -> Self {
+    pub fn new(sheet: &'a Sheet, pixels: f32, theme: Theme) -> Self {
         Self {
             sheet,
             pixels,
+            theme,
             out: Vec::new(),
         }
     }
@@ -98,6 +102,11 @@ impl<'a> Ink<'a> {
         });
     }
 
+    /// Whether the sheet has the shapes yet.
+    pub fn has_shapes(&self) -> bool {
+        self.primitive("disc", 1.0).is_some()
+    }
+
     pub fn disc(&mut self, centre: [f32; 2], radius: f32, color: Rgba) {
         self.whole("disc", centre, radius, color);
     }
@@ -108,11 +117,12 @@ impl<'a> Ink<'a> {
 
     /// A block with its top left corner cut off, `cut` along each side.
     pub fn tag(&mut self, [x, y, w, h]: Rect, cut: f32, color: Rgba) {
-        self.fill([x + cut, y, w - cut, cut], color);
-        self.fill([x, y + cut, w, h - cut], color);
         let Some((placed, texels)) = self.primitive("slope", cut) else {
+            self.fill([x, y, w, h], color);
             return;
         };
+        self.fill([x + cut, y, w - cut, cut], color);
+        self.fill([x, y + cut, w, h - cut], color);
         // The triangle fills the top left of its square: turned over, the bottom right.
         let (left, top) = (placed.x as f32 + PAD as f32, placed.y as f32 + PAD as f32);
         self.out.push(Draw::Sprite {
@@ -120,6 +130,44 @@ impl<'a> Ink<'a> {
             uv: [left + texels, top + texels, -texels, -texels],
             color,
         });
+    }
+
+    /// The mark before the program's name.
+    pub fn mark(&mut self, [x, y]: [f32; 2], color: Rgba) {
+        self.tag([x, y, 5.5, 5.5], 2.0, color);
+    }
+
+    /// A button with its label.
+    pub fn button(&mut self, rect: Rect, scale: f32, label: &str, focused: bool) {
+        let (ground, text) = if focused {
+            (self.theme.focus, self.theme.focus_text)
+        } else {
+            (self.theme.button, self.theme.button_text)
+        };
+        let [x, y, w, h] = rect;
+        self.tag(rect, h * 5.0 / 14.0, ground);
+        let at = [x + w / 2.0, y + (h - 8.0 * scale) / 2.0];
+        self.text(at, scale, Align::Centre, text, label);
+    }
+
+    /// A note across the screen.
+    pub fn band(&mut self, rect: Rect, note: &str) {
+        self.tag(rect, 9.0, self.theme.focus);
+        let at = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0 - 4.0];
+        self.text(at, 1.0, Align::Centre, self.theme.focus_text, note);
+    }
+
+    /// A stop on the route.
+    pub fn station(&mut self, at: [f32; 2], size: f32) {
+        self.disc(at, 5.2 * size, self.theme.text);
+        self.disc(at, 2.6 * size, self.theme.background);
+    }
+
+    /// The signal, where the focus is.
+    pub fn signal(&mut self, at: [f32; 2], size: f32) {
+        self.disc(at, 10.5 * size, self.theme.text);
+        self.disc(at, 7.0 * size, self.theme.line);
+        self.disc(at, 3.0 * size, self.theme.background);
     }
 
     /// `rect` with its corners `[top left, top right, bottom right, bottom left]` rounded by
@@ -306,15 +354,4 @@ pub fn ease(seconds: f32, length: f32) -> f32 {
 #[must_use]
 pub fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
-}
-
-/// `color` from its 0xRRGGBB code. The renderer takes display values, so nothing is converted.
-#[must_use]
-pub const fn rgb(code: u32) -> Rgba {
-    [
-        ((code >> 16) & 0xff) as f32 / 255.0,
-        ((code >> 8) & 0xff) as f32 / 255.0,
-        (code & 0xff) as f32 / 255.0,
-        1.0,
-    ]
 }

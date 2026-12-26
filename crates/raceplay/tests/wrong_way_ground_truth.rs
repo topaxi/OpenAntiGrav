@@ -463,7 +463,11 @@ fn options_2048(circuit: &str) -> Option<race::Options> {
 #[test]
 #[ignore = "needs the decrypted 2048 packages in data/extracted/vita/"]
 fn a_field_on_bridge_is_never_told_it_is_turned() {
-    let Some(options) = options_2048("bridge") else {
+    // About half the seeds never bring a craft onto a stretch where the nearest road runs back.
+    let Some(options) = options_2048("bridge").map(|options| race::Options {
+        seed: Some(7),
+        ..options
+    }) else {
         return;
     };
     let flown = flown(&options, false, Field::Full, 4_800);

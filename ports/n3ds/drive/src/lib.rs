@@ -3,6 +3,7 @@
 //! `oag_raceplay`'s.
 
 pub mod art;
+pub mod campaign;
 pub mod countdown;
 pub mod disc_offer;
 pub mod field;

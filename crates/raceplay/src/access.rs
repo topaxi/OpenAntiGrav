@@ -380,6 +380,22 @@ impl Race {
     }
 
     #[cfg(feature = "view")]
+    /// Flies the far chase views (the player's and each split-screen seat's) on `camera`'s rig.
+    /// `[graphics] chase_camera`, already passed through
+    /// [`ChaseCamera::flown`](oag_display::display::ChaseCamera::flown): the caller knows the
+    /// title. Render-only, so it may change mid-race.
+    pub fn set_chase_camera(&mut self, camera: oag_display::display::ChaseCamera) {
+        self.view.viewpoints.chase_camera = camera;
+    }
+
+    #[cfg(feature = "view")]
+    /// The far chase rig in force.
+    #[must_use]
+    pub fn chase_camera(&self) -> oag_display::display::ChaseCamera {
+        self.view.viewpoints.chase_camera
+    }
+
+    #[cfg(feature = "view")]
     /// Which perspective this race is rendering from.
     #[must_use]
     pub fn camera_view(&self) -> oag_display::display::CameraView {

@@ -17,11 +17,9 @@ use oag_ui::pointer::Pointer;
 use oag_ui_screens::shell::launcher::button::HEIGHT;
 
 use super::{Candidate, Launcher, State};
-use oag_display::space::SCREEN;
-use oag_ui_screens::shell::launcher::{
-    BACKDROP, DIM, FIRST_ROW, HEADING, HIGHLIGHT, MARGIN, ROW, SELECTED, TEXT, UNAVAILABLE_COLOUR,
-    text,
-};
+use oag_hud::sprite::Sheet;
+use oag_ui_screens::shell::launcher::ROW;
+use oag_ui_screens::shell::launcher::page::{self, LEFT, TITLE_LETTERS};
 
 mod packs;
 pub(crate) mod recognise;
@@ -31,6 +29,8 @@ mod update;
 pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
 pub use skin::{into_team, offer_downloadable, settle as settle_skins, with_info};
+#[cfg(test)]
+pub(crate) use team::SkinGame;
 pub use team::{Choice, Choices, Unteamed};
 pub use update::{Update, updates_beside};
 
@@ -442,8 +442,12 @@ enum Step {
     Team(Box<team::Questions>),
     /// An ending the player acknowledges.
     Report {
+        /// What was copied: the title, where the first line is not one.
+        title: String,
         lines: Vec<String>,
         play: Option<String>,
+        /// It says that something did not work.
+        wrong: bool,
     },
 }
 
@@ -536,20 +540,29 @@ pub fn drops_files(display: winit::raw_window_handle::RawDisplayHandle) -> bool 
 /// How much larger a phone draws this screen: its glyphs, at the size a desktop window shows them,
 /// are under two millimetres tall on a 6-inch panel.
 const PHONE_SCALE: f32 = 1.5;
+/// Where a page's last button has to end on a phone.
+const PAGE_END: f32 = 268.0;
 
-/// `heading` cut to `columns` characters with `...`: a file name has no length of its own.
 /// `trouble` as `OAG_ADD_FAILED` carries it: that sentence ends with its own full stop.
 pub fn trouble_reason(trouble: Trouble, words: &super::package::Words) -> String {
     let sentence = words.say(trouble.string_id());
     sentence.trim_end_matches('.').to_string()
 }
 
+/// `heading` cut to `columns` characters with `...`, a file's extension kept: a file name has no
+/// length of its own.
 fn shorten(heading: &str, columns: usize) -> String {
     if heading.chars().count() <= columns {
         return heading.to_string();
     }
-    let kept: String = heading.chars().take(columns.saturating_sub(3)).collect();
-    format!("{kept}...")
+    let extension = heading
+        .rfind('.')
+        .map(|at| &heading[at + 1..])
+        .filter(|end| (1..=6).contains(&end.len()) && end.chars().all(char::is_alphanumeric))
+        .unwrap_or("");
+    let room = columns.saturating_sub(3 + extension.chars().count());
+    let kept: String = heading.chars().take(room).collect();
+    format!("{}...{extension}", kept.trim_end())
 }
 
 fn size(bytes: u64) -> String {
@@ -705,7 +718,7 @@ impl Launcher {
             self.add.note = Some(line);
         } else {
             // The chooser has no line to put a note on: the report says it.
-            self.report(vec![line], None);
+            self.report_wrong(vec![line]);
         }
     }
 
@@ -744,7 +757,7 @@ impl Launcher {
     /// The checking worker's answer.
     pub fn set_checked(&mut self, checked: Checked) -> Option<String> {
         match checked {
-            Checked::Refused(lines) => self.report(lines, None),
+            Checked::Refused(lines) => self.report_wrong(lines),
             Checked::Already(rows) => {
                 let play = rows
                     .iter()
@@ -904,6 +917,10 @@ impl Launcher {
 
     /// The copy worker's answer. Returns the source to start when the game is added and plays.
     pub fn finish_add(&mut self, added: Added) -> Option<String> {
+        let copied = match &self.add.step {
+            Step::Working { game, .. } => game.to_uppercase(),
+            _ => String::new(),
+        };
         match added {
             Added::Cancelled => {
                 let lines = vec![self.words().say("OAG_ADD_CANCELLED")];
@@ -911,7 +928,7 @@ impl Launcher {
             }
             Added::Failed(why) => {
                 let lines = vec![self.words().say("OAG_ADD_FAILED").replace("{reason}", &why)];
-                self.report(lines, None);
+                self.report_wrong(lines);
             }
             Added::Done {
                 kind,
@@ -962,12 +979,31 @@ impl Launcher {
                 self.report(lines, play);
             }
         }
+        if let Step::Report { title, .. } = &mut self.add.step {
+            *title = copied;
+        }
         None
     }
 
     fn report(&mut self, lines: Vec<String>, play: Option<String>) {
         self.add.focus = 0;
-        self.add.step = Step::Report { lines, play };
+        self.add.step = Step::Report {
+            title: String::new(),
+            lines,
+            play,
+            wrong: false,
+        };
+    }
+
+    /// [`Self::report`] of something that did not work.
+    fn report_wrong(&mut self, lines: Vec<String>) {
+        self.add.focus = 0;
+        self.add.step = Step::Report {
+            title: String::new(),
+            lines,
+            play: None,
+            wrong: true,
+        };
     }
 
     /// Lists `rows` as a drop always did: new ones appended, known ones refreshed, the cursor on
@@ -1026,24 +1062,31 @@ impl Launcher {
         }
     }
 
-    /// The size this screen is drawn at: 1 on a desktop, larger on a phone.
+    /// The size this screen is drawn at: 1 on a desktop, larger on a phone as far as its last
+    /// button stays on the page.
     fn scale(&self) -> f32 {
-        if self.add.phone { PHONE_SCALE } else { 1.0 }
-    }
-
-    /// The characters a line may hold at this screen's size.
-    fn columns(&self) -> usize {
-        (super::package::LINE as f32 / self.scale()) as usize
+        if !self.add.phone {
+            return 1.0;
+        }
+        let fits = |&scale: &f32| {
+            let buttons = self.button_rects_at(self.buttons_top_at(scale), scale);
+            buttons.iter().all(|(_, [_, y, _, h])| y + h <= PAGE_END)
+        };
+        [PHONE_SCALE, 1.25].into_iter().find(fits).unwrap_or(1.0)
     }
 
     /// The note under MOVE, broken to this screen's width.
-    fn move_note(&self) -> Vec<String> {
-        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), self.columns())
+    fn move_note(&self, scale: f32) -> Vec<String> {
+        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), page::columns(scale))
     }
 
-    /// Where the buttons are, one under another from `top`.
-    fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
-        let s = self.scale();
+    /// Where the buttons are, one under another below the text.
+    fn button_rects(&self) -> Vec<(Action, [f32; 4])> {
+        let scale = self.scale();
+        self.button_rects_at(self.buttons_top_at(scale), scale)
+    }
+
+    fn button_rects_at(&self, top: f32, s: f32) -> Vec<(Action, [f32; 4])> {
         if let Step::Team(questions) = &self.add.step
             && questions.lists_teams()
         {
@@ -1057,14 +1100,14 @@ impl Launcher {
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 // The note under MOVE pushes what follows it down.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
-                    ROW * s * self.move_note().len() as f32
+                    ROW * s * self.move_note(s).len() as f32
                 } else {
                     0.0
                 };
                 (
                     action,
                     [
-                        MARGIN,
+                        LEFT,
                         top + i as f32 * (HEIGHT + 4.0) * s + note,
                         width,
                         HEIGHT * s,
@@ -1081,7 +1124,9 @@ impl Launcher {
         }
     }
 
-    fn lines(&self) -> (String, Vec<String>) {
+    /// The heading, the lines under it, and how many of those come before the first that says
+    /// what is wrong.
+    fn lines(&self) -> (String, Vec<String>, usize) {
         let say = |id: &str| self.words().say(id);
         match &self.add.step {
             Step::Idle => {
@@ -1094,6 +1139,7 @@ impl Launcher {
                 if !self.add.phone && !self.add.no_drop {
                     lines.push(say("OAG_ADD_DROP"));
                 }
+                let wrong = lines.len();
                 for row in self.rows() {
                     let why = refusal_lines(row, self.words());
                     if !row.is_selectable() {
@@ -1103,11 +1149,11 @@ impl Launcher {
                 }
                 if let Some(note) = &self.add.note {
                     lines.push(String::new());
-                    lines.extend(super::package::wrap_at(note, self.columns()));
+                    lines.push(note.clone());
                 }
-                (say("OAG_ADD_HEADING"), lines)
+                (say("OAG_ADD_HEADING"), lines, wrong)
             }
-            Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new()),
+            Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new(), 0),
             Step::Ask {
                 game, plan, notes, ..
             } => {
@@ -1124,6 +1170,7 @@ impl Launcher {
                 if plan.same_volume {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }
+                let wrong = lines.len();
                 if !plan.fits(Mode::Copy) {
                     lines.push(String::new());
                     lines.push(say(if plan.fits(Mode::Move) {
@@ -1135,6 +1182,7 @@ impl Launcher {
                 (
                     say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
                     lines,
+                    wrong,
                 )
             }
             Step::Working {
@@ -1151,11 +1199,13 @@ impl Launcher {
                 (
                     game.to_uppercase(),
                     vec![say(id).replace("{percent}", &percent.to_string())],
+                    1,
                 )
             }
             Step::Confirm { game, notes } => (
                 say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
                 notes.clone(),
+                notes.len(),
             ),
             Step::Team(questions) => (
                 say("OAG_ADD_ASK_HEAD").replace("{game}", &questions.name().to_uppercase()),
@@ -1164,80 +1214,92 @@ impl Launcher {
                 } else {
                     "OAG_ADD_SKIN_WHICH_GAME"
                 })],
+                1,
             ),
-            Step::Report { lines, .. } => (String::new(), lines.clone()),
+            Step::Report {
+                title,
+                lines,
+                wrong,
+                ..
+            } => {
+                // A short first line is the title: a file's name, or that a game is ready.
+                let first = lines.first().map_or("", String::as_str);
+                let fits = first.chars().count() <= TITLE_LETTERS;
+                let name = first
+                    .strip_suffix(':')
+                    .filter(|_| *wrong)
+                    .map(str::trim_end);
+                let (title, rest, named) = match name {
+                    Some(name) if fits => (name.to_string(), lines[1..].to_vec(), 0),
+                    // The title is cut, so the name is told in full too.
+                    Some(name) => (name.to_string(), lines.clone(), 1),
+                    None if *wrong && !title.is_empty() => (title.clone(), lines.clone(), 0),
+                    None if fits && !lines.is_empty() => {
+                        (first.to_string(), lines[1..].to_vec(), 0)
+                    }
+                    None if title.is_empty() => (say("OAG_ADD_BUTTON_ADD"), lines.clone(), 0),
+                    None => (title.clone(), lines.clone(), 0),
+                };
+                let good = if *wrong { named } else { rest.len() };
+                (title, rest, good)
+            }
         }
     }
 
     /// What the add flow draws over the whole screen.
-    pub(super) fn draw_add(&self) -> Vec<Draw> {
-        let mut out = vec![Draw::Fill {
-            rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
-            color: BACKDROP,
-        }];
+    pub(super) fn draw_add(&self, sheet: &Sheet) -> Vec<Draw> {
+        let theme = *self.theme();
         let s = self.scale();
-        out.push(text(MARGIN, 24.0, s, HEADING, "OPENANTIGRAV"));
-        let (heading, lines) = self.lines();
-        let heading = shorten(&heading, self.columns());
-        out.push(text(
-            MARGIN,
-            40.0 + 4.0 * (s - 1.0),
-            s,
-            UNAVAILABLE_COLOUR,
-            &heading,
-        ));
-        let mut y = FIRST_ROW + 8.0 * (s - 1.0);
-        for line in &lines {
-            for row in super::package::wrap_at(line, self.columns()) {
-                out.push(text(MARGIN, y, s, TEXT, &row));
+        let (_, lines, wrong) = self.lines();
+        let mut page = self.page(sheet, &self.add_title(), theme.text);
+        let mut y = self.text_top();
+        for (i, line) in lines.iter().enumerate() {
+            let colour = if i < wrong { theme.text } else { theme.error };
+            let rows = super::package::wrap_at(line, page::columns(s));
+            let first = i == wrong || i > wrong && lines[i - 1].is_empty();
+            if first && !rows.is_empty() {
+                page.fault(y + 3.5 * (s - 1.0));
+            }
+            for row in &rows {
+                page.text([LEFT, y], s, colour, row);
                 y += ROW * s;
             }
-            if line.is_empty() {
+            if rows.is_empty() {
                 y += ROW * s;
             }
         }
         if let Step::Working { percent, .. } = &self.add.step {
-            let width = SCREEN.0 - MARGIN * 2.0;
-            out.push(Draw::Fill {
-                rect: [MARGIN, y + 4.0, width, 8.0],
-                color: DIM,
-            });
-            out.push(Draw::Fill {
-                rect: [MARGIN, y + 4.0, width * f32::from(*percent) / 100.0, 8.0],
-                color: HIGHLIGHT,
-            });
-            y += 18.0;
+            page.progress(y + 8.0, f32::from(*percent) / 100.0);
         }
-        for (i, (action, [x, by, w, h])) in self.button_rects(y + 8.0).into_iter().enumerate() {
+        let grid = matches!(&self.add.step, Step::Team(q) if q.lists_teams());
+        let rects = self.button_rects();
+        let last = rects.len().saturating_sub(1);
+        for (i, (action, rect)) in rects.into_iter().enumerate() {
             let focused = i == self.add.focus;
-            out.push(Draw::Fill {
-                rect: [x, by, w, h],
-                color: if focused {
-                    HIGHLIGHT
-                } else {
-                    [0.10, 0.13, 0.20, 1.0]
-                },
-            });
+            let label = self.button_label(action);
+            if grid && i != last {
+                page.button_apart(rect, s, &label, focused);
+            } else {
+                page.button(rect, s, &label, focused);
+            }
             if action == Action::Move {
-                for (row, line) in self.move_note().iter().enumerate() {
-                    out.push(text(
-                        MARGIN,
-                        by + HEIGHT * s + 3.0 + ROW * s * row as f32,
-                        s,
-                        DIM,
-                        line,
-                    ));
+                for (row, line) in self.move_note(s).iter().enumerate() {
+                    let y = rect[1] + HEIGHT * s + 3.0 + ROW * s * row as f32;
+                    page.text([LEFT, y], s, theme.quiet_text, line);
                 }
             }
-            out.push(text(
-                x + 8.0 * s,
-                by + 4.0 * s,
-                s,
-                if focused { SELECTED } else { TEXT },
-                &self.button_label(action),
-            ));
         }
-        out
+        page.finish()
+    }
+
+    /// The title of the add flow's screen, cut to what the title's face holds.
+    pub(super) fn add_title(&self) -> String {
+        shorten(&self.lines().0, TITLE_LETTERS)
+    }
+
+    /// Where the text starts.
+    fn text_top(&self) -> f32 {
+        self.page_top(!self.lines().0.is_empty())
     }
 
     fn press(&mut self, action: Action) -> Option<String> {
@@ -1294,7 +1356,7 @@ impl Launcher {
 
     #[cfg(test)]
     pub(crate) fn all_buttons(&self) -> Vec<(String, [f32; 4])> {
-        self.button_rects(self.buttons_top())
+        self.button_rects()
             .into_iter()
             .map(|(action, rect)| (self.button_label(action), rect))
             .collect()
@@ -1302,8 +1364,7 @@ impl Launcher {
 
     #[cfg(test)]
     pub(crate) fn button_at(&self, label: &str) -> Option<[f32; 4]> {
-        let top = self.buttons_top();
-        self.button_rects(top)
+        self.button_rects()
             .into_iter()
             .find(|(action, _)| self.button_label(*action) == label)
             .map(|(_, rect)| rect)
@@ -1319,7 +1380,7 @@ impl Launcher {
             return None;
         }
         if matches!(&self.add.step, Step::Team(q) if q.lists_teams()) {
-            let buttons = self.button_rects(self.buttons_top());
+            let buttons = self.button_rects();
             self.add.focus = team::step(self.add.focus, &buttons, input);
         } else {
             if input.take(Button::Down) {
@@ -1337,12 +1398,11 @@ impl Launcher {
     }
 
     /// Where the first button goes: under the lines, and the bar of a running copy.
-    fn buttons_top(&self) -> f32 {
-        let (_, lines) = self.lines();
-        let s = self.scale();
-        let mut y = FIRST_ROW + 8.0 * (s - 1.0);
+    fn buttons_top_at(&self, s: f32) -> f32 {
+        let (_, lines, _) = self.lines();
+        let mut y = self.text_top();
         for line in &lines {
-            y += ROW * s * super::package::wrap_at(line, self.columns()).len().max(1) as f32;
+            y += ROW * s * super::package::wrap_at(line, page::columns(s)).len().max(1) as f32;
         }
         if matches!(self.add.step, Step::Working { .. }) {
             y += 18.0;
@@ -1352,7 +1412,7 @@ impl Launcher {
 
     /// A tick of the pointer on the add screen: hover focuses, a click presses.
     pub(crate) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
-        let rects = self.button_rects(self.buttons_top());
+        let rects = self.button_rects();
         let over = pointer.at.and_then(|(px, py)| {
             rects
                 .iter()

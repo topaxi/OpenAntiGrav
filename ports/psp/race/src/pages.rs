@@ -77,36 +77,48 @@ pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, S
     Ok(bands)
 }
 
-/// The sheet read by the GE where it lies, with no copy of it. Its width is a multiple of four,
-/// so that a row is one of the GE's.
+/// The sheet read by the GE where it lies, with no copy of it: its pixels are put into the
+/// GE's blocks, so nothing else can read them afterwards. Its width is a multiple of four, so
+/// that a row is one of the GE's.
 ///
 /// # Safety
 ///
 /// `sheet` outlives the bands and its pixels are not changed while they are drawn.
-pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
+pub(crate) unsafe fn sheet_in_place(
+    sheet: &mut oag_hud::sprite::Sheet,
+) -> Result<Vec<Band>, String> {
     if sheet.width % 4 != 0 || sheet.width as usize > 2 * painter::MOST {
         return Err(format!(
             "a sheet {} wide cannot be read in place",
             sheet.width
         ));
     }
+    let row = sheet.width as usize * 4;
+    let rows = sheet.height.next_multiple_of(BLOCK);
+    sheet.rgba.resize(rows as usize * row, 0);
+    // SAFETY: any bytes are a whole number.
+    let (before, texels, _) = unsafe { sheet.rgba.align_to_mut::<u128>() };
+    if !before.is_empty() {
+        return Err("the sheet's pixels are not aligned for the GE".into());
+    }
+    crate::texels::into_blocks(texels, row / 16);
     // SAFETY: the pixels are written and are the GE's from here.
     unsafe {
         sys::sceKernelDcacheWritebackRange(sheet.rgba.as_ptr().cast(), sheet.rgba.len() as u32)
     };
-    n3ds_drive::painter::cuts(sheet, painter::MOST as u32)
+    n3ds_drive::painter::cuts(sheet, painter::MOST as u32 - BLOCK)
         .into_iter()
         .map(|(top, end)| {
+            // A page begins with a row of blocks.
+            let top = top / BLOCK * BLOCK;
             if end - top > painter::MOST as u32 {
                 return Err(format!("a picture of {} rows does not fit", end - top));
             }
-            let first = (top * sheet.width) as usize * 4;
             // SAFETY: inside the sheet, 16-byte aligned as its rows are of 16-byte runs.
             let page = unsafe {
-                Page::linear(
-                    sheet.rgba.as_ptr().add(first),
+                Page::in_place(
+                    sheet.rgba.as_ptr().add(top as usize * row),
                     sheet.width as usize,
-                    end - top,
                 )
             };
             Ok(Band {
@@ -117,6 +129,9 @@ pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<B
         })
         .collect()
 }
+
+/// The rows of one of the GE's blocks.
+const BLOCK: u32 = 8;
 
 /// Which of a sheet's `bands` a triangle is read from, and the row that band begins at: the
 /// last one that starts above the triangle holds all of it.

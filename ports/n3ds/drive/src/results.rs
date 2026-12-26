@@ -1,5 +1,6 @@
 //! A finished race's screens, the disc's `EndRace Results` and `EndRace Menu` drawn as the
-//! desktop draws them. There is no rewards screen: a console keeps no player profile.
+//! desktop draws them. A campaign cell's race has `EndRace Rewards` between them; no other
+//! race does.
 
 use crate::field::Field;
 use oag_core::buttons::Input;
@@ -8,13 +9,15 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Skin};
 use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
 use oag_ui_screens::endrace::{
-    EliminationResults, EndRaceMenu, Event, LapSplit, Layout, MenuOption, Results, ZoneResults,
+    EliminationResults, EndRaceMenu, Event, LapSplit, Layout, MenuOption, Results, Rewards,
+    ZoneResults,
 };
 
 /// The disc's own two screens, read with the menu's pages.
 pub struct Screens {
     pub results: Layout,
     pub menu: Layout,
+    pub rewards: Layout,
 }
 
 enum Table {
@@ -35,7 +38,15 @@ pub struct Chosen {
 pub struct Board {
     table: Table,
     menu: EndRaceMenu,
-    on_menu: bool,
+    rewards: Option<Rewards>,
+    page: Page,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Table,
+    Rewards,
+    Menu,
 }
 
 impl Board {
@@ -79,8 +90,9 @@ impl Board {
         };
         Self {
             table,
-            menu: EndRaceMenu::new(menu_options(false, false, false), None),
-            on_menu: false,
+            menu: EndRaceMenu::new(menu_options(field.filing.campaign(), false, false), None),
+            rewards: field.filing.rewards.clone(),
+            page: Page::Table,
         }
     }
 
@@ -89,15 +101,37 @@ impl Board {
     pub fn press(&mut self, input: &mut Input, start: bool) -> Chosen {
         let mut chosen = Chosen::default();
         self.menu.tick();
-        if !self.on_menu {
-            self.on_menu = input.take(oag_core::buttons::Button::Cross) || start;
-            return chosen;
+        let advance = match self.page {
+            Page::Menu => false,
+            Page::Table | Page::Rewards => input.take(oag_core::buttons::Button::Cross) || start,
+        };
+        match self.page {
+            Page::Table => {
+                if advance {
+                    self.page = if self.rewards.is_some() {
+                        Page::Rewards
+                    } else {
+                        Page::Menu
+                    };
+                }
+                return chosen;
+            }
+            Page::Rewards => {
+                if let Some(loyalty) = self.rewards.as_mut().and_then(|r| r.loyalty.as_mut()) {
+                    loyalty.reveal.tick();
+                }
+                if advance {
+                    self.page = Page::Menu;
+                }
+                return chosen;
+            }
+            Page::Menu => {}
         }
         for event in self.menu.update(input) {
             if event == Event::Confirmed {
                 match self.menu.selected() {
                     Some(MenuOption::RaceAgain) => chosen.again = true,
-                    Some(MenuOption::ViewResultsAgain) => self.on_menu = false,
+                    Some(MenuOption::ViewResultsAgain) => self.page = Page::Table,
                     Some(_) => chosen.leave = true,
                     None => {}
                 }
@@ -116,10 +150,21 @@ impl Board {
         sprites: &dyn Fn(&str) -> Option<oag_ui::frontend::Placed>,
     ) -> Vec<Draw> {
         use oag_ui_screens::endrace::draw;
-        let layers = if self.on_menu {
+        let layers = if self.page == Page::Menu {
             draw::endrace_menu_draw_list(
                 &self.menu,
                 &screens.menu,
+                skin,
+                frame,
+                strings,
+                None,
+                true,
+                sprites,
+            )
+        } else if let (Page::Rewards, Some(model)) = (self.page, &self.rewards) {
+            oag_ui_screens::endrace::rewards_draw_list(
+                model,
+                &screens.rewards,
                 skin,
                 frame,
                 strings,

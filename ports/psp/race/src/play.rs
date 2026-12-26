@@ -123,11 +123,13 @@ pub(crate) fn menu(report: &mut Report) {
             )
         });
         front.set_records(crate::records::stored(report));
-        music::enter_menu(front.options().audio.master_volume);
-        let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
+        music::enter_menu(front.options().audio.music_volume);
+        let Some((choice, power)) = next.or_else(|| show(report, &mut front, &mut idle)) else {
             music::stop();
             return;
         };
+        // The campaign's screens may have just been let go.
+        crate::oag_trim_heap();
         flow.press(Press::Start);
         if let Err(error) = run(report, &mut flow, &mut front, &source, &choice, power) {
             flow.failed();
@@ -148,7 +150,11 @@ pub(crate) fn menu(report: &mut Report) {
 }
 
 /// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
-fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
+fn show(
+    report: &mut Report,
+    front: &mut front::Front,
+    idle: &mut u32,
+) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
     screen.flush();
@@ -169,7 +175,11 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
                 unsafe { psp::sys::sceKernelSleepThread() };
             }
         }
-        if let Some(picked) = front.update(&mut input) {
+        let picked = front.update(&mut input);
+        for line in front.take_lines() {
+            report.say(line);
+        }
+        if let Some(picked) = picked {
             break Some(picked);
         }
         if *idle == 0 {
@@ -180,7 +190,7 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
         music::log(frame);
         // A VOLUME row changed on a page is heard while the page is up.
         if frame.is_multiple_of(30) {
-            music::play_menu(front.options().audio.master_volume);
+            music::play_menu(front.options().audio.music_volume);
         }
         present(&mut screen, front);
     };

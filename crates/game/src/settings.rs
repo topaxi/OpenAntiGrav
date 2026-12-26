@@ -720,6 +720,10 @@ pub struct Graphics {
     /// original does - see [`oag_display::display::CameraView::default`].
     #[serde(default = "default_camera_view")]
     pub camera_view: oag_display::display::CameraView,
+    /// Whose far chase rig is flown, on the titles that offer the choice
+    /// (`oag_title::Looks::sinking_chase_camera`).
+    #[serde(default)]
+    pub chase_camera: oag_display::display::ChaseCamera,
 }
 
 /// See [`Graphics::boost_fov_kick`]: **[`oag_display::display::BoostFovKick::DEFAULT`]**,
@@ -756,6 +760,7 @@ impl Default for Graphics {
             advert_cards: oag_display::display::AdvertCards::default(),
             cpu_governor: default_cpu_governor(),
             camera_view: default_camera_view(),
+            chase_camera: Default::default(),
         }
     }
 }
@@ -1286,6 +1291,10 @@ pub fn menu_seeds(
         (
             "graphics.camera_view",
             text(&settings.graphics.camera_view.to_string()),
+        ),
+        (
+            "graphics.chase_camera",
+            text(&settings.graphics.chase_camera.to_string()),
         ),
         (
             "audio.music_volume",
