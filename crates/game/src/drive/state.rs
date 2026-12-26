@@ -259,6 +259,10 @@ pub struct State {
     /// The difficulty rung a campaign race is judged on (`Easy`, `Medium`, `Hard`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub race_difficulty: Option<String>,
+    /// The medal a Wipeout 2048 campaign event has met so far (`Bronze` its pass, `Gold` its
+    /// elite), before the race ends too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_medal: Option<String>,
     /// How many race voices a pause holds still, while any do.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub race_voices_held: Option<usize>,
@@ -395,7 +399,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.zoom` (`forward`, `back` or `none` while a page change runs), `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `footnote` (the line under a join screen's rows), `background_reads` and `pipelines_ahead` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.zoom` (`forward`, `back` or `none` while a page change runs), `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `event_medal` (the medal a Wipeout 2048 campaign event has met so far), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `footnote` (the line under a join screen's rows), `background_reads` and `pipelines_ahead` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -447,6 +451,7 @@ impl State {
             "sim_tick" => one(self.sim_tick.map(|tick| tick.to_string())),
             "race_seed" => one(self.race_seed.clone()),
             "race_difficulty" => one(self.race_difficulty.clone()),
+            "event_medal" => one(self.event_medal.clone()),
             "race_voices_held" => vec![self.race_voices_held.unwrap_or(0).to_string()],
             "speech_voices" => vec![self.speech_voices.unwrap_or(0).to_string()],
             "hud" => one(self.hud.clone()),
@@ -563,6 +568,7 @@ impl State {
                 | "sim_tick"
                 | "race_seed"
                 | "race_difficulty"
+                | "event_medal"
                 | "race_voices_held"
                 | "speech_voices"
                 | "hud"
