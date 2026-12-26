@@ -100,6 +100,15 @@ impl BlobSource {
         }
     }
 
+    /// Where the archive starts in its image file, for an entry of a raw disc image.
+    pub(crate) fn image_offset(&self) -> Option<u64> {
+        let Self::Disc { disc, entry } = self else {
+            return None;
+        };
+        let raw = disc.lock().ok()?.container() == oag_disc::image::Container::RawIso;
+        raw.then(|| u64::from(entry.lba) * 2048)
+    }
+
     pub(crate) fn read(&mut self, offset: u64, len: u64) -> Result<Vec<u8>> {
         let at = web_time::Instant::now();
         let read = self.read_range(offset, len);
