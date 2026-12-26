@@ -29,7 +29,8 @@ pub struct Level {
 pub fn loops(source: &str) -> Result<Vec<Arc<Sound>>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
-    let track = disc.archives.read_name(TRACK).map_err(|e| e.to_string())?;
+    let blob = disc.archives.read_name(TRACK).map_err(|e| e.to_string())?;
+    let emitters = oag_sound::sfx::TrackEmitters::parse(TRACK, &blob);
     let teams = vec!["Assegai".to_owned(); 8];
     let sounds = load_race_sounds(
         &mut disc.archives,
@@ -37,7 +38,7 @@ pub fn loops(source: &str) -> Result<Vec<Arc<Sound>>, String> {
             title: disc.title,
             mode: oag_race::Mode::SingleRace,
             track: TRACK,
-            track_blob: &track,
+            emitters,
             slot_teams: &teams,
             language: None,
         },
