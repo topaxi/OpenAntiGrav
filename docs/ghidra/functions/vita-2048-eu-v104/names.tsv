@@ -919,3 +919,5 @@
 0x811e955a	function	LeachBeam_InitLocked	85	shield.md
 0x811e97aa	function	LeachBeam_InitUnlocked	85	shield.md
 0x811edc8e	function	LeachBeamManager_Update	85	shield.md
+0x81177472	function	Race_ComputeGridLayout	92	ai-locate.md
+0x81177b00	function	Race_PlaceGrid	92	ai-locate.md

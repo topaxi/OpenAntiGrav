@@ -32,6 +32,7 @@ mod hd_envsettings_carry_ground_truth;
 mod hd_flare_spike_names_ground_truth;
 mod hd_flip_ground_truth;
 mod hd_flyby_ground_truth;
+mod hd_grid_ground_truth;
 mod hd_grid_hover_ground_truth;
 mod hd_hud_ground_truth;
 mod hd_livery_ground_truth;

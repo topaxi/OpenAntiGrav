@@ -212,3 +212,59 @@ fn the_rows_move_their_buses_and_the_master_stays_at_full() {
         assert!((mixer.master_gain() - 1.0).abs() < 1e-6);
     });
 }
+
+/// What a Zone race sounds like to `ticks`, rendered as the 3DS renders it.
+fn rendered_zone(image: &str, speech_volume: u32, ticks: u32) -> Vec<f32> {
+    let choice = Choice {
+        mode: oag_race::Mode::Zone,
+        ..Choice::default()
+    };
+    let mut field = Field::load(image, &choice).expect("the race");
+    let none = field.bake_plans().expect("plans");
+    field.take_plans(&none).expect("plans");
+    let mut sound = Player::new(32_728);
+    sound.load(image, &choice, &mut field).expect("banks");
+    sound.set_mix(&Volumes {
+        speech_volume,
+        ..Volumes::default()
+    });
+    field.race.core.sim.set_autopilot(true);
+    let mut input = Input::default();
+    let mut heard = Vec::new();
+    let mut tick = [0.0_f32; 2 * 545];
+    for _ in 0..ticks {
+        field.tick(
+            Pad {
+                held: 0,
+                x: 0,
+                y: 0,
+            }
+            .snapshot(&mut input),
+        );
+        sound.tick(&mut field, Listener::at_origin());
+        sound.mixer().with_mixer(|mixer| mixer.render(&mut tick));
+        heard.extend_from_slice(&tick);
+    }
+    heard
+}
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_rendered_zone_race_speaks_and_the_announcer_row_silences_it() {
+    let _banks = BANKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
+    let image = image.to_str().expect("a path");
+    let (loud, quiet) = (
+        rendered_zone(image, 100, 5_400),
+        rendered_zone(image, 0, 5_400),
+    );
+    let apart = loud
+        .iter()
+        .zip(&quiet)
+        .filter(|(a, b)| (*a - *b).abs() > 1e-3)
+        .count();
+    // A second of one channel: the first milestone's lines are longer than that.
+    assert!(apart > 32_728, "{apart} samples carry the announcer");
+}

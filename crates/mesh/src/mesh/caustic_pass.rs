@@ -167,6 +167,8 @@ pub fn build(track: &Model) -> Option<Pass> {
                 vertex.colour = std::array::from_fn(|i| own[i] * tint[i]);
                 // The level input is the caustic frame's, not the base texture's.
                 vertex.texcoord2[1] = track.caustic.level_code;
+                // The pass takes its fog from the node, not from the batch's own no-fog bit.
+                vertex.lightmap_texcoord = [0.0; 2];
                 // `plain` whitens a lit vertex; the pass's colour is already final.
                 vertex.lit = 0.0;
                 vertices.push(vertex);

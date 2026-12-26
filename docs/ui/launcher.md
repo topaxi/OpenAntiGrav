@@ -6,15 +6,50 @@ no title ships one. When it appears, and what a row that will not open says, is
 in [oag-game](../tools/oag-game.md). This page is how it looks and where its
 pictures come from.
 
-On a window taller than 480:272 the heading is on the top edge and the key hints on the bottom
-edge, with their click rects; the cards or list stay put and the on-screen keyboard is not moved
-([taller-windows.md](taller-windows.md)).
+On a window taller than 480:272 the header and title are on the top edge and the key hints on the
+bottom edge, with their click rects; a page's text, rows and buttons follow the title up, and the
+on-screen keyboard is not moved ([taller-windows.md](taller-windows.md)). Phones run in landscape.
 
 The chooser itself (rows, cursor, input, cards, the route look and its draw list)
 is `crates/ui-screens/src/shell/launcher.rs`, which builds without `oag-game` and
 without a disc, so a console port shows the same screen from rows it finds itself.
 `oag_game::launcher` wraps it with what needs files: the search, reading art and
 adding a game.
+
+## The look
+
+Every screen here has one look, the cards': a light ground, a header (the mark, the program's name,
+the build), one title in Unbounded ExtraBold and a purple line, the route, with a stop for each
+thing that can be chosen. The cards are stops along it (`route/draw.rs`). A screen of text and
+buttons is a `Page` (`shell/launcher/page.rs`): the line comes in under the title, turns down the
+left side and has a stop at each button or row. The first screen, the add flow, the list and the
+not-found screen are pages. The classic cards share the colours, the header and the buttons, not the line.
+
+- **The focus** is told by shape as well as colour: the large ring sits on its stop, or at the
+  corner of a button that is not on the line.
+- **An error** is red, with a square red mark on the line beside its first row.
+- **A copy's progress** is a second line with the ring at its head.
+- **A page with nothing to choose** (checking, not found) has the line running straight across.
+- **Titles**: at most 36 letters. A longer file name is cut before its extension
+  (`WIPEOUT PULSE (EUROPE) MY VERY...TXT`) and told in full in the text. A report whose first line
+  is no title is called by the name the copy had, else by the add button's words. Accents are the
+  face's own (`route/unbounded.txt`, `mark` and `accent` lines, from Unbounded 1.701 at weight 800,
+  whose other letters are the same as the ones already there); a title with one is set smaller
+  where it would reach the header or the line. A letter the face lacks shows as `?`. An
+  underscore is a gap in a title; the small text keeps it.
+- **Until the sheet is read** a page shows its text and plain buttons, and no title or line.
+
+### Colours, and a second theme
+
+All colours are one value, `theme::LIGHT`, of the plain struct `Theme` (`shell/launcher/theme.rs`).
+Its fields are named by role (background, text, error, focus, ...), and no drawing code has a colour
+of its own; only the games' pictures and the classic cards' disc are drawn as they are. Each text
+stands out from its ground by at least 4.5:1.
+
+There is one theme and no setting. To add another: write a second `Theme` value and choose between
+them in `Chooser::new`, the one place that picks one (`Chooser::set_theme` changes it while running).
+Nothing else needs a change: fades go to the theme's background, and the sheet holds shapes, letters
+and the closed cards' prints as white masks, tinted when drawn.
 
 ## A port's own rows
 
@@ -108,7 +143,7 @@ GTK) is enough on its own. The games folder is the per-user `<data dir>/oag/imag
 that the search path always reads, made before the window opens.
 
 **The same button is under the cards and the list** once a game is installed (the same label,
-a button of its own above the footer's keys: by pointer or touch, and by down from the last card or
+at the bottom right, beside the footer's keys: by pointer or touch, and by down from the last card or
 row on keys and pad; down again goes back to the first game). A file dropped on the chooser starts the
 same flow. It takes three kinds of file and tells them apart **by what the file holds**, never by its
 name, because a `.zip` can be a Pulse DLC pack, a mod, a texture pack or a zipped `.vpk`
@@ -254,7 +289,7 @@ A `Source` trait in `oag-install` stands for the file, so a platform whose files
 paths can add its own: Android's is `oag_install::StreamSource` over a picked document.
 
 **On a phone** the first screen has one button, ADD GAME, DLC OR MOD (OPEN GAMES FOLDER, QUIT and
-the drop line are hidden), drawn at 1.5 times the desktop size, and the picker is Android's own
+the drop line are hidden), drawn at 1.5 times the desktop size (1.25 or 1 where the last button would leave the page), and the picker is Android's own
 (`docs/tools/android.md`, "Adding a game"). A picked document has no path, so the question
 carries its file name and size instead of the title, offers COPY and CANCEL and never MOVE, and
 what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A document is only read after its copy, so its question cannot say what it is: when the staged copy turns out to be a mod or a DLC pack, the worker asks again (heading and sentences as on the desktop, **OK** and **CANCEL**) and waits, the frame never does. Only OK places it; CANCEL, back, a closed app or a window the platform took away (`Session::window_away`) leave nothing in any staging folder. A game is asked about by name and size alone. A start also removes a
@@ -334,6 +369,8 @@ while the art is being read.
 | --- | --- |
 | each source shape offers its picture, at this size; an Omega folder's own `sce_sys/` is read before a package and the command places it | `crates/source/tests/system_art_ground_truth.rs`, `crates/source/src/art/tests.rs` |
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
+| every colour is the theme's; text fits in four languages at 16:9, 16:10, 4:3, 21:9 and on a phone; every page has a title; a long file name | `crates/game/src/launcher/tests/look.rs` |
+| contrast; accents and missing letters in a title | `theme.rs` and `route/face.rs` in `crates/ui-screens/src/shell/launcher/` (tests) |
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/tests/cards_screen.rs` |
 | the first screen, the question, the copy's screens, back and pointer; the chooser's button by pointer, keys and pad | `crates/game/src/launcher/add/tests.rs` |
 | each kind recognised and each refusal, with made-up files; a download of several packs | `crates/game/src/launcher/add/recognise/tests.rs` |

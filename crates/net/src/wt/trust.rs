@@ -214,7 +214,7 @@ pub(super) fn client(
     web_transport_quinn::quinn::ClientConfig,
     Arc<Mutex<Option<CertRefusal>>>,
 )> {
-    let provider = web_transport_quinn::crypto::default_provider()?;
+    let provider = web_transport_quinn::crypto::default_provider();
     let refused = Arc::new(Mutex::new(None));
     let check = match trust {
         Trust::Pinned(hash) => Check::Pinned(*hash),

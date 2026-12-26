@@ -16,7 +16,12 @@ import package::bindings::{scene};
 // 15 % at the corners of Pulse's authored field of view. Reproducing view-space
 // z needs the view matrix separately, which this uniform block does not carry;
 // recorded as a known divergence rather than silently accepted.
-fn fogged(colour: vec3<f32>, world: vec3<f32>, view_depth: f32, slots: u32) -> vec3<f32> {
+// `mark` is `lightmap_texcoord.x`: below `-32768.0` it is `oag_mesh::mesh::NO_FOG_MARK`, a
+// `.vex` batch the original draws with fog disabled.
+fn fogged(colour: vec3<f32>, world: vec3<f32>, view_depth: f32, slots: u32, mark: f32) -> vec3<f32> {
+    if mark < -32768.0 {
+        return colour;
+    }
     // A flagged vertex takes the second fog where there is one: a track chunk of a Zone-family
     // race the stage's Track fog, under HD's curve (`Scene_GetZoneTrackFog`,
     // `docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`), and a flagged Pure batch the

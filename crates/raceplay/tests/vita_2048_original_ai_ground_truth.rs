@@ -390,9 +390,11 @@ circuit!(the_field_finishes_arena, "2049 - Event 1", 0);
 circuit!(the_field_finishes_cathedral, "2049 - Event 2", 0);
 circuit!(the_field_finishes_subway, "2049 - Event 4", 0);
 circuit!(the_field_finishes_altima, "2050 - Event 1", 0);
-// Sol's gap at line sample 3556 is missed twice a craft, slot 1 at two places: the third fall at
-// one place puts a craft down past it (`docs/gameplay/ai.md`, "The third fall at one place").
-circuit!(the_field_finishes_sol, "2050 - Event 6-1", 4);
+// Sol's gap at line sample 3556 is missed again and again, and some craft miss a second place: the
+// third fall at one place puts a craft down past it (`docs/gameplay/ai.md`, "The third fall at one
+// place"), so two places cost six at the most. Every one of 13 nudged races has a craft
+// at six.
+circuit!(the_field_finishes_sol, "2050 - Event 6-1", 6);
 
 /// Super Phantom is the rung above Phantom and 2048 authors its tables
 /// (`AIRaceStats_superphantom.xml`, `SuperPhantomStats` in

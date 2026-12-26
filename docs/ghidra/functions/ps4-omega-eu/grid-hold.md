@@ -24,8 +24,18 @@ The grid state (`ship+0x6a10 == 0`) runs the whole craft update and the integrat
 `up`, and with it pitch and roll, is what the physics made it, and so is the height. **Nothing is done to the velocity
 or the angular momentum**, so a craft reads a small speed while it stands still.
 
-With `ship+0x6981` set the whole spawn pose is copied back instead. The ship's constructor sets it (`0x013326e9`) and
-`0x015ce522` clears it; it read clear through both countdowns below.
+With `ship+0x6981` set the whole spawn pose is copied back instead (next section). Where that pose comes from is
+[grid-layout.md](grid-layout.md).
+
+## The whole pose
+
+**On the 2048-era circuits a waiting craft does not bob or lean.** `ship+0x6981` read set on all eight craft through
+Altima's countdown and clear on all eight through Talon's Junction's, and the poses say the same on every circuit: on
+the ten of `Data\Environments2048` the craft stand in their spawn pose to the last digit outside the frames caught
+between the integrator and the hold, on the twelve others they hover. Confidence 90. A ship constructor sets it
+(`0x013326e9`) and the race flow clears it (`0x015ce522`) in a state neither countdown passed through. Which of the
+circuit, the craft and the game mode picks the constructor cannot be told apart in the Race Box, where the three go
+together; ours keys it on the circuit, as it does 2048's other laws on Omega.
 
 ## Live
 
@@ -43,7 +53,11 @@ the hold: the turn of one frame at the angular rate below.
 
 **The opponents do not steer while they wait.** Their angular rate about their own up axis reads `0.0002` to `0.0026`
 rad/s on Talon's Junction, the drift a hands-off craft has, and is the same at 1, 3 and 5 s. A held craft that did steer
-would store the rate and leave the grid turning. What a person's stick does there is not measured.
+would store the rate and leave the grid turning.
+
+**A person's stick does nothing there either.** With left held from 3 s on, the player's craft on Talon's Junction kept
+its `-0.0026` rad/s until the green light and turned at `-1.39` rad/s 0.6 s after it; on Altima the same, from `0.0000`.
+One boot each, confidence 92. So no turn is stored for GO.
 
 **After the green light nothing holds an idle craft.** On Talon's Junction (a 0.5 degree bank) the player's, left
 alone for 11.5 s, turned from `0.00` to `-1.76` degrees at a steady `0.0027` rad/s, the rate it already carried
@@ -54,11 +68,14 @@ and only the wait is held.
 ## In this engine
 
 `oag_physics::grid_hold::GridSlot`, switched by `UpdateLaws::grid_holds` and applied after the craft pairs are resolved.
-The slot is the pose a craft has when the first tick begins. `omega_grid_ground_truth` flies the countdown on both
-circuits and fails on the third tick without it. A computer-flown craft gets no steering in the grid state on a title that
-holds (`RaceSim::steady_on_the_grid`): this engine's driver would steer against a heading it cannot change, at up to
-1.4 rad/s by the green light.
+The slot is the pose a craft has when the first tick begins; `CircuitLineage::grid_holds_whole_pose` brings all of it
+back. `omega_grid_ground_truth` flies the countdown on both
+circuits and Sol and fails on the third tick without it. No craft gets steering in the grid state on a title that holds
+(`RaceSim::steady_on_the_grid`), whoever flies it.
 
 **The other titles**: Wipeout HD's and 2048's ship updates are not read for the same arm, so both keep Pulse's, which
 holds nobody and does not turn a waiting craft (its bank-to-yaw is off in the grid state,
-[grid-state.md](../../../physics/grid-state.md)). Open.
+[grid-state.md](../../../physics/grid-state.md)). On 2048 the poses say it holds the whole pose: its craft on Queens Mall
+and Empire Climb rest at `+0.29` and `-1.06` degrees of pitch, and Omega's spawn poses on the same slots are `+0.291`
+and `-1.061`. **Checked, applies, not wired** (confidence 75: its function is not read, and one height, Modesto's, reads
+0.06 under the spawn pose). HD's craft do bob: open.

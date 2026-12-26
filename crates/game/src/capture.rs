@@ -551,6 +551,7 @@ pub fn run(
                 draw_alpha: 1.0,
                 boost_fov_kick: options.settings.graphics.boost_fov_kick,
                 camera_view: options.settings.graphics.camera_view,
+                chase_camera: options.settings.graphics.chase_camera,
                 look_back: false,
                 msaa: render_profile.msaa,
                 motion_blur: render_profile.motion_blur,

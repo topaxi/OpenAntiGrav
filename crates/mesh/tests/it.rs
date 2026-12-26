@@ -25,6 +25,7 @@ mod psp2_material_clock_ground_truth;
 mod psp2_nitro_hull_ground_truth;
 mod psp2_scenery_animation_ground_truth;
 mod psp2_texture_dedupe_ground_truth;
+mod pure_no_fog_ground_truth;
 mod rcs_siblings_ground_truth;
 mod track_albedo;
 

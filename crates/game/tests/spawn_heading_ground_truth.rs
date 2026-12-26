@@ -185,16 +185,16 @@ fn agreement_and_grid(
             // different frame from the other 43. Asserted here rather than
             // trusted, because the agreement figure below is blind to pitch.
             //
-            // **Or, on Pulse PSP alone, it carries the track's own pitch**, where the
-            // grid is laid in the track's frame (`oag_gameplay::orientation_on_sample`,
-            // 2026-10-01): the original's eight placed craft read forward `y` of
-            // `+0.0037` to `-0.0040`, the track's slope. Every other source keeps the
-            // bind's level frame and the strict bound, so an accidental pitch on HD,
-            // the PS2 or Pure still fails. The Pulse PSP tolerance is `0.01`, not
-            // `0.001`, because the slot's own sample is not the nearest one to the
-            // craft, and `09_Track` reversed climbs at `0.29`.
+            // **Or, on Pulse PSP and HD, it carries the track's own pitch**, where the grid is
+            // the original's walk and each slot takes the track's frame
+            // (`docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles"). Every
+            // other source keeps the bind's level frame and the strict bound, so an accidental
+            // pitch on the PS2 or Pure still fails. The tolerance is `0.01`, not `0.001`,
+            // because the slot's own sample is not the nearest one to the craft, and
+            // `09_Track` reversed climbs at `0.29`.
             let tangent = tangent_at(body.position);
-            let on_the_tracks_frame = source.to_string_lossy().contains("pulse-psp");
+            let name = source.to_string_lossy();
+            let on_the_tracks_frame = name.contains("pulse-psp") || name.contains("hdfury");
             let level = forward.y.abs() < 1.0e-3;
             let on_the_track = (forward.y - tangent.y).abs() < 1.0e-2;
             assert!(

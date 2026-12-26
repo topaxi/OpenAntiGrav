@@ -25,11 +25,9 @@ use oag_display::space::SCREEN;
 use oag_gameplay::input::{Button, Input};
 
 use super::package::Refusal;
-use super::route::{self, CardHit};
-use super::{
-    BACKDROP, Candidate, Chooser, DIM, HEADING, MARGIN, SELECTED, State, TEXT, UNAVAILABLE_COLOUR,
-    depth, text,
-};
+use super::route::kit::Ink;
+use super::route::{self, CardHit, draw::MARGIN};
+use super::{Candidate, Chooser, State, depth, text};
 
 /// The sheet key of `source`'s picture `name`.
 #[must_use]
@@ -233,10 +231,10 @@ impl Chooser {
         self.sync();
     }
 
-    /// Restarts the card look's clocks for whatever changed this tick; `covered` is whether
-    /// another screen is up in the chooser's place.
-    pub fn follow_clock(&mut self, covered: bool) {
-        let title = self.headline(covered);
+    /// Restarts the card look's clocks for whatever changed this tick; `over` is the title
+    /// of the screen that is up in the games' place.
+    pub fn follow_clock(&mut self, over: Option<String>) {
+        let title = over.unwrap_or_else(|| self.headline());
         if let Some(cards) = &mut self.cards {
             cards.clock.follow(cards.focus, title, &cards.shown);
         }
@@ -422,22 +420,12 @@ impl Chooser {
         let list = self.card_list();
         let notes = self.note_lines();
         let rects = layout(list.len(), notes.len());
-        let mut out = vec![Draw::Fill {
-            rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
-            color: BACKDROP,
-        }];
-        out.push(text(MARGIN, 12.0, 1.0, HEADING, "OPENANTIGRAV"));
-        out.push(text(MARGIN, 24.0, 1.0, DIM, &cards.words.choose));
-        out.push(Draw::Text {
-            x: SCREEN.0 - MARGIN,
-            y: 12.0,
-            scale: 1.0,
-            color: DIM,
-            border: None,
-            align: Align::Right,
-            text: self.build_text(),
-            wrap_width: None,
-        });
+        let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
+        ink.fill(self.ground(), self.theme.background);
+        self.page_header(&mut ink);
+        let mut out = ink.out;
+        let quiet = self.theme.quiet_text;
+        out.push(text(MARGIN, 22.0, 1.0, quiet, &cards.words.choose));
         self.draw_steam_message(&mut out);
         let focus = self.depth_focus();
         for (index, (card, rect)) in list.iter().zip(&rects).enumerate() {
@@ -462,17 +450,11 @@ impl Chooser {
                 MARGIN,
                 NOTES_BOTTOM - (notes.len() - index) as f32 * NOTE,
                 1.0,
-                UNAVAILABLE_COLOUR,
+                self.theme.error,
                 note,
             ));
         }
-        out.push(text(
-            MARGIN,
-            SCREEN.1 - 20.0,
-            1.0,
-            DIM,
-            &oag_ui::hints::line_text(&self.card_hints(cards)),
-        ));
+        self.draw_footer(&mut out, &self.card_hints(cards));
         (out, layers)
     }
 
@@ -492,17 +474,17 @@ impl Chooser {
         if focused && selectable {
             out.push(Draw::Fill {
                 rect: [x - 2.0, y - 2.0, w + 4.0, h + 4.0],
-                color: FRAME,
+                color: self.theme.focus,
             });
         }
         out.push(Draw::Fill {
             rect,
-            color: CARD_BACK,
+            color: self.theme.picture_back,
         });
         let tint = if focused && selectable {
             [1.0, 1.0, 1.0, 1.0]
         } else {
-            [0.76, 0.76, 0.8, 1.0]
+            self.theme.picture_dim
         };
         let picture = variant
             .picture
@@ -537,11 +519,9 @@ impl Chooser {
             }
             None => {
                 let colour = if !selectable {
-                    UNAVAILABLE_COLOUR
-                } else if focused {
-                    SELECTED
+                    self.theme.picture_dim
                 } else {
-                    TEXT
+                    self.theme.shade_text
                 };
                 out.push(Draw::Text {
                     x: x + w / 2.0,
@@ -564,20 +544,24 @@ impl Chooser {
             let width = label.len() as f32 * BADGE_CHAR + 6.0;
             out.push(Draw::Fill {
                 rect: [x + w - width - 3.0, y + h - BADGE - 3.0, width, BADGE],
-                color: DISC_BACK,
+                color: self.theme.shade,
             });
             out.push(Draw::Text {
                 x: x + w - 6.0,
                 y: y + h - BADGE - 2.0,
                 scale: 1.0,
-                color: TEXT,
+                color: self.theme.shade_text,
                 border: None,
                 align: Align::Right,
                 text: label,
                 wrap_width: None,
             });
         }
-        let colour = if focused && selectable { SELECTED } else { DIM };
+        let colour = if focused && selectable {
+            self.theme.text
+        } else {
+            self.theme.quiet_text
+        };
         let counter = (card.variants.len() > 1)
             .then(|| format!("{}/{}", self.shown_variant(card) + 1, card.variants.len()));
         let room = w - counter
@@ -609,7 +593,7 @@ impl Chooser {
         let disc = [x + w - DISC - 3.0, y + 3.0, DISC, DISC];
         out.push(Draw::Fill {
             rect: [disc[0] - 1.0, disc[1] - 1.0, disc[2] + 2.0, disc[3] + 2.0],
-            color: DISC_BACK,
+            color: self.theme.shade,
         });
         if let Some(placed) = sheet.get(DISC_KEY) {
             out.push(Draw::Sprite {
@@ -623,7 +607,7 @@ impl Chooser {
                 color: if focused {
                     [1.0, 1.0, 1.0, 1.0]
                 } else {
-                    [0.75, 0.78, 0.82, 1.0]
+                    self.theme.picture_dim
                 },
             });
         }
@@ -934,10 +918,6 @@ const CAPTION_CHAR: f32 = BADGE_CHAR * CAPTION_SCALE;
 /// HD's picture the swirl leaves clear.
 pub const LOGO_LEFT: f32 = 0.05;
 pub const LOGO_WIDTH: f32 = 0.5;
-
-const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
-const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];
-pub(super) const DISC_BACK: [f32; 4] = [0.0, 0.0, 0.0, 0.6];
 
 #[cfg(test)]
 mod tests {

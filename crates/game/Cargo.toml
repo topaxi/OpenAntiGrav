@@ -153,7 +153,7 @@ oag-avcodec = { workspace = true, features = ["libavcodec"] }
 # is MIT OR Apache-2.0 OR Zlib). Its build script supports these two architectures only. Here and
 # not in `oag-mesh-render`, because it links the C++ runtime and the server must not.
 [target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))'.dependencies]
-ctt-astcenc = "0.6.1"
+ctt-astcenc = "0.7.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The movies' MPEG-2, IPU and Bink pictures through the page's decoder module (ADR-0107).

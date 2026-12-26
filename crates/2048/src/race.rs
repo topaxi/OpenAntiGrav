@@ -81,6 +81,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: None,
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     exact_record_scale: true,
+    // `docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles".
+    grid_drop: Some(oag_title::race::GridDrop {
+        rise: 2.0,
+        reach: 20.0,
+        clearance: Some(2.2),
+    }),
     // The mode's update writes no weapon on a crossing, and its craft has no weapon slot
     // (`docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`).
     free_lap_turbo: oag_title::pre_race::Sourced::measured(false),

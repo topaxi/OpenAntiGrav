@@ -266,6 +266,8 @@ pub struct CaptureOptions {
     /// the cockpit view without a window, and therefore the only way anyone
     /// checks it: `--camera-view internal --screenshot`. `[graphics] camera_view`.
     pub camera_view: oag_display::display::CameraView,
+    /// The far chase rig, flown where the title offers it. `[graphics] chase_camera`.
+    pub chase_camera: oag_display::display::ChaseCamera,
     /// Hold the look-back button through the capture. `--look-back`.
     pub look_back: bool,
     /// How many samples the rasterizer takes. Honoured for the same reason
@@ -664,6 +666,8 @@ pub fn capture(
     let best_lap = previous.and_then(|r| r.best_lap_ticks);
     race.watch_laps(&hud, best_lap);
     race.set_camera_view(options.camera_view);
+    let offered = title.looks.sinking_chase_camera.applies_everywhere();
+    race.set_chase_camera(options.chase_camera.flown(offered));
     race.set_look_back(options.look_back);
     picture::apply(&mut race, &options.shot, &options.medals);
     race.core.sim.apply_launch(&oag_raceplay::Launch {

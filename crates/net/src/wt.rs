@@ -810,7 +810,7 @@ fn server_on(
     limits: LinkLimits,
 ) -> Result<(web_transport_quinn::quinn::Endpoint, std::net::UdpSocket)> {
     use web_transport_quinn::{crypto, quinn};
-    let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider()?)
+    let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider())
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .with_no_client_auth()
         .with_cert_resolver(served);

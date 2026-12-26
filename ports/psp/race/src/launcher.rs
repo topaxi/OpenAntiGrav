@@ -19,7 +19,7 @@ use oag_ui::strings::project_table;
 use oag_ui_screens::shell::launcher::{Candidate, Chooser, State, art, cards::Words, route};
 
 use crate::iso::Game;
-use crate::pages::{self, Band, glyph_bands, sheet_views};
+use crate::pages::{self, Band, glyph_bands, sheet_in_place};
 use crate::{Report, free, gu, lowest_free, mark_free, now, pad, recorded, script};
 
 /// A grid unit of the launcher is a pixel of the console's screen.
@@ -93,6 +93,71 @@ struct Shown {
     face: Vec<Band>,
     atlas: &'static Atlas,
     screen: Screen,
+    change: Change,
+}
+
+/// Pictures timed after the cursor moved: longer than the route takes to settle.
+const TIMED: u32 = 45;
+
+/// What the pictures of the last change between two games cost, in microseconds: the shared
+/// draw list, its quads, the chip's list, and the wait for the chip and the screen.
+#[derive(Default)]
+struct Change {
+    pictures: u32,
+    parts: [(u32, u32); 4],
+    whole: u32,
+}
+
+impl Change {
+    /// One more picture, its parts between the five clock readings.
+    fn add(&mut self, at: [u32; 5]) {
+        self.pictures += 1;
+        for (part, (from, to)) in self.parts.iter_mut().zip(at.iter().zip(&at[1..])) {
+            let took = to.wrapping_sub(*from);
+            *part = (part.0 + took, part.1.max(took));
+        }
+        self.whole = self.whole.max(at[4].wrapping_sub(at[0]));
+    }
+
+    fn line(&self) -> String {
+        let mean = |part: usize| self.parts[part].0 / self.pictures.max(1);
+        let whole: u32 = self.parts.iter().map(|part| part.0).sum();
+        format!(
+            "change between games: {} pictures in {} ms, worst {} us; list {}/{} quads {}/{} \
+             send {}/{} wait {}/{} us",
+            self.pictures,
+            whole / 1000,
+            self.whole,
+            mean(0),
+            self.parts[0].1,
+            mean(1),
+            self.parts[1].1,
+            mean(2),
+            self.parts[2].1,
+            mean(3),
+            self.parts[3].1,
+        )
+    }
+}
+
+/// The screen's blanks since the last picture: the launcher moves by the time that went by,
+/// not by the pictures the console managed.
+struct Clock(u32);
+
+/// The most of them made up for at once, so that a stop does not become a jump.
+const MISSED: u32 = 5;
+
+impl Clock {
+    fn new() -> Self {
+        Self(gu::blanks())
+    }
+
+    /// The blanks that passed without a picture of their own.
+    fn missed(&mut self) -> u32 {
+        let at = gu::blanks();
+        let passed = at.wrapping_sub(core::mem::replace(&mut self.0, at));
+        passed.saturating_sub(1).min(MISSED)
+    }
 }
 
 impl Shown {
@@ -117,7 +182,7 @@ impl Shown {
             })
             .collect();
         let t1 = now();
-        let loaded = art::build(art, games.len(), true, PIXELS);
+        let mut loaded = art::build(art, games.len(), true, PIXELS);
         let t2 = now();
         report.say(format!(
             "art {} ms, sheet {} ms",
@@ -148,7 +213,7 @@ impl Shown {
         let atlas = builtin();
         let face = glyph_bands(atlas)?;
         // SAFETY: the sheet is this struct's, unchanged for as long as the pages are.
-        let pages = unsafe { sheet_views(&loaded.sheet) }?;
+        let pages = unsafe { sheet_in_place(&mut loaded.sheet) }?;
         Ok(Self {
             chooser,
             loaded,
@@ -156,6 +221,7 @@ impl Shown {
             face,
             atlas,
             screen: Screen::default(),
+            change: Change::default(),
         })
     }
 
@@ -176,12 +242,16 @@ impl Shown {
     ) -> Result<Option<String>, String> {
         let mut screen = gu::Gpu::new();
         screen.vsync = true;
+        // The chip draws one picture while the next is laid out.
+        screen.deferred = true;
         screen.flush();
+        let mut clock = Clock::new();
         let mut input = Input::default();
         let mut held = pad().buttons;
         let mut frames = 0;
         // The titles turn into one another once this is done, a few rows a picture.
         let (began, mut ready) = (now(), false);
+        let mut timed = TIMED + 1;
         let picked = loop {
             let data = pad();
             if data.buttons.bits() != held.bits() {
@@ -189,7 +259,15 @@ impl Shown {
             }
             held = data.buttons;
             recorded(&data).snapshot(&mut input);
+            for _ in 0..clock.missed() {
+                self.chooser.tick_clock();
+            }
+            let cursor = self.chooser.cursor();
             let mut picked = self.chooser.update(&mut input, Button::Circle);
+            if self.chooser.cursor() != cursor {
+                self.change = Change::default();
+                timed = 0;
+            }
             if after == Some(frames) {
                 picked = self.chooser.pick();
             }
@@ -201,8 +279,14 @@ impl Shown {
                 break None;
             }
             *idle = idle.saturating_sub(1);
+            let from = now();
             let list = self.chooser.draw(&self.loaded.sheet);
-            self.present(&mut screen, &list);
+            self.present(&mut screen, &list, from);
+            timed = timed.saturating_add(1);
+            if timed == TIMED {
+                report.say(self.change.line());
+                report.save_aside();
+            }
             if !ready && self.chooser.warm_title_fields(ROWS_A_PICTURE) {
                 ready = true;
                 report.say(format!(
@@ -214,9 +298,10 @@ impl Shown {
         };
         // The picked game's picture grows to the screen and stays there while it loads.
         if picked.is_some() && self.chooser.leave() {
-            while !self.chooser.step_leaving() {
+            while !(0..=clock.missed()).any(|_| self.chooser.step_leaving()) {
+                let from = now();
                 let list = self.chooser.cover(&self.loaded.sheet, 1.0);
-                self.present(&mut screen, &list);
+                self.present(&mut screen, &list, from);
             }
         }
         // The GE is done with the pages before they are let go.
@@ -224,7 +309,9 @@ impl Shown {
         Ok(picked)
     }
 
-    fn present(&mut self, screen: &mut gu::Gpu, list: &[Draw]) {
+    /// Draws `list`, whose making began at `from`.
+    fn present(&mut self, screen: &mut gu::Gpu, list: &[Draw], from: u32) {
+        let listed = now();
         let none = Substitution::none();
         let faces = Faces {
             atlas: self.atlas,
@@ -237,14 +324,16 @@ impl Shown {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
+        let set = now();
         screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
         pages::submit(
             &self.screen,
             oag_display::space::SCREEN,
             [&self.pages, &self.face, &[], &[]],
         );
-        screen.end_frame();
-        screen.show(true);
+        let sent = now();
+        screen.submit_paced(1);
+        self.change.add([from, listed, set, sent, now()]);
     }
 }
 

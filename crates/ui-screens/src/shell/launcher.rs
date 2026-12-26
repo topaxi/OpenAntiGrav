@@ -5,9 +5,12 @@
 use oag_disc::Platform;
 use oag_display::space::SCREEN;
 use oag_gameplay::input::{Button, Input};
+use oag_hud::sprite::Sheet;
 use oag_title::Title;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::{Entry, Hint, Line, Press};
+
+use theme::Theme;
 
 pub mod art;
 mod baked;
@@ -17,8 +20,10 @@ pub mod depth;
 mod icons;
 mod lettering;
 pub mod package;
+pub mod page;
 pub mod route;
 pub mod steam;
+pub mod theme;
 
 /// One disc image the chooser offers.
 #[derive(Debug, Clone)]
@@ -167,6 +172,9 @@ pub struct Chooser {
     /// Screen pixels a grid unit covers ([`route::PIXELS`] on the desktop).
     art_pixels: f32,
     build: Build,
+    theme: Theme,
+    /// Rows the window shows above the grid and again below it, columns left and again right.
+    bands: (f32, f32),
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
     /// The `.vpk` indexing and its words.
@@ -201,6 +209,9 @@ impl Chooser {
             build_hovered: false,
             art_pixels: route::PIXELS,
             build: Build::default(),
+            // The one place a theme is chosen.
+            theme: theme::LIGHT,
+            bands: (0.0, 0.0),
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
@@ -229,6 +240,17 @@ impl Chooser {
     pub fn with_build(mut self, build: Build) -> Self {
         self.build = build;
         self
+    }
+
+    /// The colours every screen is drawn in.
+    #[must_use]
+    pub fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    /// Draws every screen in `theme`.
+    pub fn set_theme(&mut self, theme: Theme) {
+        self.theme = theme;
     }
 
     /// The screen the art was rasterised for, which the draw must match (`art::build`).
@@ -317,7 +339,7 @@ impl Chooser {
     pub fn update(&mut self, input: &mut Input, back: Button) -> Option<String> {
         self.tick_clock();
         let picked = self.update_screen(input, back);
-        self.follow_clock(false);
+        self.follow_clock(None);
         picked
     }
 
@@ -407,7 +429,7 @@ impl Chooser {
     pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
         self.hover_build(pointer);
         let picked = self.pointer_screen(pointer);
-        self.follow_clock(false);
+        self.follow_clock(None);
         picked
     }
 
@@ -444,7 +466,7 @@ impl Chooser {
         }
         let row = pointer
             .at
-            .and_then(|at| row_at(at, self.rows.len()))
+            .and_then(|(x, y)| row_at((x, y - self.page_top(true)), self.rows.len()))
             .filter(|&row| self.rows[row].is_selectable());
         if pointer.moved
             && let Some(row) = row
@@ -504,16 +526,16 @@ impl Chooser {
     /// own default is the PSP's.
     #[must_use]
     pub fn draw_list(&self) -> Vec<Draw> {
-        self.draw_list_layered().0
+        self.draw_list_layered(&Sheet::default()).0
     }
 
     /// [`Self::draw_list`] with the draws that stand in front of the screen.
     #[must_use]
-    pub fn draw_list_layered(&self) -> (Vec<Draw>, Vec<depth::Layer>) {
-        let (mut out, layers) = self.list_draw();
-        self.draw_cancel(&mut out);
-        self.draw_add_button(&mut out);
-        (self.with_drop_note(out, SCREEN.1 - 34.0), layers)
+    pub fn draw_list_layered(&self, sheet: &Sheet) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let (mut out, layers) = self.list_draw(sheet);
+        self.draw_cancel(sheet, &mut out);
+        self.draw_add_button(sheet, &mut out);
+        (self.with_drop_note(out, sheet), layers)
     }
 
     /// What the caller's stage draws: the cards, or [`Self::draw_list`]'s list.
@@ -531,152 +553,95 @@ impl Chooser {
             return out;
         }
         if self.is_cards() && self.notice().is_none() {
-            // Under the heading: the foot of the screen is the captions'.
             let (mut out, layers) = self.draw_cards(sheet);
-            self.draw_cancel(&mut out);
-            self.draw_add_button(&mut out);
-            return (self.with_drop_note(out, 24.0), layers);
+            self.draw_cancel(sheet, &mut out);
+            self.draw_add_button(sheet, &mut out);
+            return (self.with_drop_note(out, sheet), layers);
         }
-        self.draw_list_layered()
+        self.draw_list_layered(sheet)
     }
 
-    /// `out` with the note a file being dragged over the window gets, at `y`.
-    #[must_use]
-    pub fn with_drop_note(&self, mut out: Vec<Draw>, y: f32) -> Vec<Draw> {
-        if self.hovering {
-            out.push(text(
-                if y < SCREEN.1 / 2.0 {
-                    SCREEN.0 / 2.0
-                } else {
-                    MARGIN
-                },
-                y,
-                1.0,
-                SELECTED,
-                &self.indexes.words.say("OAG_ADD_DROP_NOTE"),
-            ));
-        }
-        out
+    /// The whole visible area.
+    fn ground(&self) -> [f32; 4] {
+        let (extra, side) = self.bands;
+        [-side, -extra, SCREEN.0 + 2.0 * side, SCREEN.1 + 2.0 * extra]
     }
 
-    fn list_draw(&self) -> (Vec<Draw>, Vec<depth::Layer>) {
-        let mut layers = Vec::new();
-        let mut out = vec![Draw::Fill {
-            rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
-            color: BACKDROP,
-        }];
+    /// The key hints along the bottom edge.
+    fn draw_footer(&self, out: &mut Vec<Draw>, entries: &[Entry]) {
+        let line = self.edges().footer;
+        let words = oag_ui::hints::line_text(entries);
+        out.push(text(line.x, line.y, line.scale, self.theme.text, &words));
+    }
 
-        out.push(text(MARGIN, 24.0, 1.0, HEADING, "OPENANTIGRAV"));
+    fn list_draw(&self, sheet: &Sheet) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let theme = self.theme;
+        let top = self.page_top(true);
         if let Some(notice) = self.notice() {
-            out.push(text(
-                MARGIN,
-                40.0,
-                1.0,
-                UNAVAILABLE_COLOUR,
-                "NO DISC IMAGE FOUND",
-            ));
+            let mut page = self.page(sheet, "NO DISC IMAGE FOUND", theme.error);
             for (index, line) in notice.iter().enumerate() {
-                out.push(text(
-                    MARGIN,
-                    FIRST_ROW + index as f32 * ROW,
-                    1.0,
-                    TEXT,
-                    line,
-                ));
+                let y = top + index as f32 * ROW;
+                page.text([page::LEFT, y], 1.0, theme.text, line);
             }
-            return (out, layers);
+            return (page.finish(), Vec::new());
         }
         let words = &self.indexes.words;
-        out.push(text(
-            MARGIN,
-            40.0,
-            1.0,
-            DIM,
-            &words.say("OAG_LAUNCHER_SELECT_IMAGE"),
-        ));
+        let title = words.say("OAG_LAUNCHER_SELECT_IMAGE");
+        let mut page = self.page(sheet, &title, theme.text);
+        let mut layers = Vec::new();
 
         let focus = self.depth_focus();
         for (index, row) in self.rows().iter().enumerate() {
-            let start = out.len();
-            let y = FIRST_ROW + index as f32 * ROW;
+            let start = page.drawn();
+            let y = top + index as f32 * ROW;
             let selected =
                 index == self.cursor() && row.is_selectable() && !self.add_button_focused();
             let colour = if !row.is_selectable() {
-                UNAVAILABLE_COLOUR
+                theme.disabled
             } else if selected {
-                SELECTED
+                theme.focus_text
             } else {
-                TEXT
+                theme.text
             };
-
-            if selected {
-                out.push(Draw::Fill {
-                    rect: [MARGIN - 4.0, y - 2.0, SCREEN.0 - MARGIN * 2.0 + 8.0, ROW],
-                    color: HIGHLIGHT,
-                });
+            if row.is_selectable() {
+                page.row(y - 3.0, ROW, selected);
             }
-
-            out.push(text(MARGIN, y, 1.0, colour, &self.row_title(row)));
-            out.push(text(TITLE_COLUMN, y, 1.0, colour, &row.provenance()));
-            out.push(text(NAME_COLUMN, y, 1.0, colour, &row.name));
+            page.text([page::LEFT, y], 1.0, colour, &self.row_title(row));
+            page.text([TITLE_COLUMN, y], 1.0, colour, &row.provenance());
+            page.text([NAME_COLUMN, y], 1.0, colour, &row.name);
             depth::push(
                 &mut layers,
-                start..out.len(),
+                start..page.drawn(),
                 depth::ROW * self.depth.item(index, focus),
             );
         }
 
         // Why each unlistenable row will not open, under the list rather than on
         // it: they are sentences, the rows are a table, and the rows the cursor
-        // cannot reach are the ones a player most needs a sentence for. One line
-        // each, because two encrypted images have two different names.
-        let mut note = FIRST_ROW + (self.rows().len() as f32 + 1.0) * ROW;
+        // cannot reach are the ones a player most needs a sentence for.
+        let mut note = top + (self.rows().len() as f32 + 1.0) * ROW;
         for row in self.rows() {
-            let why = match &row.state {
-                State::Unavailable(why) => why.as_str(),
+            let lines = match &row.state {
+                State::Unavailable(why) => vec![format!("{}: {why}", row.name)],
                 State::Playable(_) => continue,
-                State::NeedsIndex { .. } | State::Refused(_) => {
-                    for line in self.package_lines(row) {
-                        out.push(text(MARGIN, note, 1.0, UNAVAILABLE_COLOUR, &line));
-                        note += ROW;
-                    }
-                    continue;
-                }
+                State::NeedsIndex { .. } | State::Refused(_) => self.package_lines(row),
             };
-            out.push(text(
-                MARGIN,
-                note,
-                1.0,
-                UNAVAILABLE_COLOUR,
-                &format!("{}: {why}", row.name),
-            ));
-            note += ROW;
+            let wrong = !row.is_selectable();
+            for (index, line) in lines.iter().enumerate() {
+                let colour = if wrong { theme.error } else { theme.text };
+                page.text([page::LEFT, note], 1.0, colour, line);
+                if wrong && index == 0 {
+                    page.fault(note);
+                }
+                note += ROW;
+            }
         }
+        let mut out = page.finish();
 
         // Always drawn, and at the bottom rather than after the notes: the keys are
         // what a player needs on the first frame, and a screen where they vanish as
         // soon as something is wrong is a screen that helps least when it matters.
-        out.push(text(
-            MARGIN,
-            SCREEN.1 - 20.0,
-            1.0,
-            DIM,
-            &oag_ui::hints::line_text(&hint_entries(words)),
-        ));
-
-        // Bottom right: the one screen every build shows before anything else can go wrong, which
-        // makes it the answer to "which build is this" for a bug report.
-        out.push(Draw::Text {
-            x: SCREEN.0 - MARGIN,
-            y: SCREEN.1 - 20.0,
-            scale: 1.0,
-            color: DIM,
-            border: None,
-            align: Align::Right,
-            text: self.build_text(),
-            wrap_width: None,
-        });
-
+        self.draw_footer(&mut out, &hint_entries(words));
         (out, layers)
     }
 
@@ -697,16 +662,8 @@ impl Chooser {
 
     /// The corner's text as a target, a little larger than its letters.
     fn build_target(&self) -> [f32; 4] {
-        if let Some(rect) = self.route_build_target() {
-            return rect;
-        }
-        let y = if self.is_cards() {
-            12.0
-        } else {
-            SCREEN.1 - 20.0
-        };
-        let width = self.build_letters() as f32 * BUILD_ADVANCE;
-        [SCREEN.0 - MARGIN - width, y - 3.0, width + 3.0, 14.0]
+        self.route_build_target()
+            .unwrap_or_else(|| self.edges().build)
     }
 
     /// The key hints the draw list puts on screen: the footer's.
@@ -719,13 +676,9 @@ impl Chooser {
             .card_hint_entries()
             .unwrap_or_else(|| hint_entries(&self.indexes.words));
         let steam = self.steam_hint().filter(|_| !self.steam_message_shown());
-        let place = |x, y, align, scale| route::HintLine { x, y, align, scale };
         let (footer, offer) = match self.route_screen() {
             Some((_, layout)) => (layout.footer, layout.steam),
-            None => (
-                place(MARGIN, SCREEN.1 - 20.0, Align::Left, 1.0),
-                place(SCREEN.0 - MARGIN, 24.0, Align::Right, 1.0),
-            ),
+            None => (self.edges().footer, self.edges().steam),
         };
         let lines = [
             (Some(entries.as_slice()), footer),
@@ -768,14 +721,14 @@ pub fn build_label(build: Build, hovered: bool) -> String {
     }
 }
 
-/// Which row a point is over: the band the list highlights the selected row
-/// with, from `FIRST_ROW` down at `ROW` a step and the margin's width across.
+/// Which row a point is over, counted from the first row's text: the band the list highlights
+/// the selected row with, at `ROW` a step.
 pub fn row_at(at: (f32, f32), count: usize) -> Option<usize> {
     oag_ui::pointer::row_at(
         at,
-        MARGIN - 4.0,
-        SCREEN.0 - MARGIN * 2.0 + 8.0,
-        FIRST_ROW - 2.0,
+        page::LEFT - 5.0,
+        page::RIGHT - page::LEFT + 5.0,
+        -3.0,
         ROW,
         count,
     )
@@ -795,11 +748,7 @@ pub fn text(x: f32, y: f32, scale: f32, color: [f32; 4], body: &str) -> Draw {
     }
 }
 
-/// Where the list starts, and how far apart its rows are.
-pub const MARGIN: f32 = 16.0;
-/// About a letter's width in the corner's text, for its target alone.
-const BUILD_ADVANCE: f32 = 6.0;
-pub const FIRST_ROW: f32 = 64.0;
+/// How far apart lines and rows are.
 pub const ROW: f32 = 14.0;
 /// Where the platform-and-serial column starts, and the file name after it.
 ///
@@ -808,16 +757,8 @@ pub const ROW: f32 = 14.0;
 /// 10 - `title_and_provenance_columns_do_not_overlap_their_neighbour` in this
 /// module's tests is what caught the overlap a narrower column left when
 /// Omega's row first landed here, and what would catch it again.
-pub const TITLE_COLUMN: f32 = 176.0;
-pub const NAME_COLUMN: f32 = 280.0;
-
-pub const BACKDROP: [f32; 4] = [0.02, 0.03, 0.06, 1.0];
-pub const HIGHLIGHT: [f32; 4] = [0.16, 0.36, 0.62, 1.0];
-pub const HEADING: [f32; 4] = [0.92, 0.95, 1.0, 1.0];
-pub const TEXT: [f32; 4] = [0.72, 0.78, 0.86, 1.0];
-pub const SELECTED: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-pub const DIM: [f32; 4] = [0.48, 0.53, 0.60, 1.0];
-pub const UNAVAILABLE_COLOUR: [f32; 4] = [0.55, 0.36, 0.36, 1.0];
+pub const TITLE_COLUMN: f32 = 188.0;
+pub const NAME_COLUMN: f32 = 290.0;
 
 /// How tall a footer hint is: the engine's own 5x7 face is 7 rows at scale 1, and a row of
 /// the list is [`ROW`].

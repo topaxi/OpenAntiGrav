@@ -114,8 +114,8 @@ fn window(path: &Path, segment: isize) -> [&SplinePoint; 4] {
 
 /// Three Gauss-Newton steps on the squared distance from t = 0.5, unclamped
 /// (`FUN_0887c340` clamps once after them).
-fn fit(path: &Path, segment: isize, position: Vec3) -> f32 {
-    let corners = window(path, segment).map(lifted);
+fn fit(window: [&SplinePoint; 4], position: Vec3) -> f32 {
+    let corners = window.map(lifted);
     let mut t = 0.5f32;
     for _ in 0..3 {
         let weights = basis(t);
@@ -204,32 +204,109 @@ fn choose_candidate(ai: &AiTrack, position: Vec3) -> Option<(usize, usize)> {
 ///
 /// `None` when the track has no control points.
 ///
-/// **Not ported: the hash cache and the junction hop.** The original seeds its search
-/// from a spatial hash and steps its window across a junction at a path's end; this
-/// scans every control point and clamps a window at the path's ends. The grids of all
-/// twenty-four circuit-directions stay within the interior of one path except
-/// `03_Track`, whose front slot sits one control point from its path's end, where the
-/// clamp moves a slot by under a tenth of a unit. That figure is the clamp and the
-/// missing junction, not the choice of segment at the last control point: the grids of
-/// `03_Track`, `01_Track`, `16_Track` and `18_Track` are the same slot for slot with and
-/// without that choice.
+/// The window of four control points the projection runs on crosses a junction where the path
+/// ends under it ([`project_across`]).
+///
+/// **Not ported: the hash cache.** The original seeds its search from a spatial hash; this
+/// scans every control point.
 #[must_use]
 pub fn locate(ai: &AiTrack, position: Vec3, record_scale: f32) -> Option<Located> {
-    let (path_index, index) = choose_candidate(ai, position)?;
-    Some(project(
-        &ai.paths[path_index],
-        index,
+    let (path, point) = choose_candidate(ai, position)?;
+    Some(project_across(
+        ai,
+        Cursor { path, point },
         position,
         record_scale,
     ))
+}
+
+/// A place among a track's control points that steps across junctions, as the original's does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Cursor {
+    path: usize,
+    point: usize,
+}
+
+impl Cursor {
+    fn of(self, ai: &AiTrack) -> &SplinePoint {
+        &ai.paths[self.path].points[self.point]
+    }
+
+    /// The control point after this one: at a path's end, the first of the junction's primary
+    /// way on. `None` where nothing follows. The alternate way is taken only by a caller that
+    /// names a path to avoid, and the grid names none.
+    fn next(self, ai: &AiTrack) -> Option<Self> {
+        let path = &ai.paths[self.path];
+        if self.point + 1 < path.points.len() {
+            return Some(Self {
+                point: self.point + 1,
+                ..self
+            });
+        }
+        let onward = ai.junctions.get(path.exit?)?.next[0]?;
+        (!ai.paths.get(onward)?.points.is_empty()).then_some(Self {
+            path: onward,
+            point: 0,
+        })
+    }
+
+    /// The control point before this one: at a path's start, the last of the junction's
+    /// primary way in.
+    fn previous(self, ai: &AiTrack) -> Option<Self> {
+        if self.point > 0 {
+            return Some(Self {
+                point: self.point - 1,
+                ..self
+            });
+        }
+        let inward = ai.junctions.get(ai.paths[self.path].entry?)?.prev[0]?;
+        Some(Self {
+            path: inward,
+            point: ai.paths.get(inward)?.points.len().checked_sub(1)?,
+        })
+    }
+}
+
+/// [`project`] with the window carried across the junctions at a path's ends (Omega's
+/// `AiTrack_ProjectPosition`, `docs/ghidra/functions/ps4-omega-eu/grid-layout.md`).
+///
+/// The original steps its cursor two points on and then back past the nearest one, so where
+/// the way on came from a side path the points behind are the primary path's. Where a path
+/// ends in nothing the window clamps, as in [`project`].
+fn project_across(ai: &AiTrack, nearest: Cursor, position: Vec3, record_scale: f32) -> Located {
+    let ahead = nearest.next(ai).and_then(|one| Some((one, one.next(ai)?)));
+    let behind = match ahead {
+        Some((_, two)) => two
+            .previous(ai)
+            .and_then(|at| at.previous(ai))
+            .and_then(|at| at.previous(ai)),
+        None => nearest.previous(ai),
+    };
+    let (Some((next, after)), Some(previous)) = (ahead, behind) else {
+        return project(
+            &ai.paths[nearest.path],
+            nearest.point,
+            position,
+            record_scale,
+        );
+    };
+    let away = |at: Cursor| (lifted(at.of(ai)) - position).length_squared();
+    let window = if away(next) > away(previous) {
+        let before = previous.previous(ai).unwrap_or(previous);
+        [before, previous, nearest, next]
+    } else {
+        [previous, nearest, next, after]
+    }
+    .map(|at| at.of(ai));
+    blend(window, fit(window, position), record_scale)
 }
 
 /// The projection half of `AiTrack_LocatePosition` once it holds a path and the
 /// control point `nearest` to `position` on it: the segment between that point and
 /// its nearer neighbour, three Gauss-Newton steps from `t = 0.5`, `t` clamped to
 /// `0..=1`, and the record blended there (`docs/formats/track.md`, "Locating a ship
-/// on the track"). At a path's ends the window clamps onto the end point; the
-/// original's junction hop is not ported.
+/// on the track"). At a path's ends the window clamps onto the end point;
+/// [`locate`]'s crosses the junction.
 ///
 /// # Panics
 ///
@@ -242,21 +319,23 @@ pub fn project(path: &Path, nearest: usize, position: Vec3, record_scale: f32) -
     let previous = (lifted(control(path, at - 1)) - position).length_squared();
     let next = (lifted(control(path, at + 1)) - position).length_squared();
     let mut segment = if next < previous { at } else { (at - 1).max(0) };
-    let mut t = fit(path, segment, position);
+    let mut t = fit(window(path, segment), position);
     // At the last control point `at + 1` clamps back onto the point itself, so `next`
     // always wins and the segment is the end-clamped one that spans only the final
     // sixth of a spacing on a straight. A query that lies behind that stub belongs to the segment
     // before it.
     if segment == at && at > 0 && at + 1 >= path.points.len() as isize && t < 0.0 {
         segment = at - 1;
-        t = fit(path, segment, position);
+        t = fit(window(path, segment), position);
     }
-    let window = window(path, segment);
-    let t = t.clamp(0.0, 1.0);
+    blend(window(path, segment), t, record_scale)
+}
 
-    // The record, blended with the build's own weights (`record_scale`).
-    let weights = basis(t).map(|w| w * record_scale);
-    let blend = |field: fn(&SplinePoint) -> Vec3| {
+/// The record at `t` of a window, clamped into it and blended with the build's own weights
+/// (`record_scale`).
+fn blend(window: [&SplinePoint; 4], t: f32, record_scale: f32) -> Located {
+    let weights = basis(t.clamp(0.0, 1.0)).map(|w| w * record_scale);
+    let vector = |field: fn(&SplinePoint) -> Vec3| {
         let mut out = Vec3::ZERO;
         for k in 0..4 {
             out += field(window[k]) * weights[k];
@@ -271,10 +350,10 @@ pub fn project(path: &Path, nearest: usize, position: Vec3, record_scale: f32) -
         out
     };
     Located {
-        position: blend(lifted),
-        tangent: blend(|p| Vec3::from_array(p.tangent)),
-        down: blend(|p| Vec3::from_array(p.down)),
-        lateral: blend(|p| Vec3::from_array(p.lateral)),
+        position: vector(lifted),
+        tangent: vector(|p| Vec3::from_array(p.tangent)),
+        down: vector(|p| Vec3::from_array(p.down)),
+        lateral: vector(|p| Vec3::from_array(p.lateral)),
         half_width_left: scalar(|p| p.half_width_left),
         half_width_right: scalar(|p| p.half_width_right),
     }
@@ -298,6 +377,15 @@ fn heading(ai: &AiTrack, at: Vec3, record_scale: f32) -> Option<Vec3> {
     Some((left + right).normalize_or_zero())
 }
 
+/// One slot of the walk, before it is dropped onto the road.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WalkedSlot {
+    /// The slot on the lifted curve, and the way it faces.
+    pub pose: Pose,
+    /// The located record's down axis: the pose's own is squared up against its heading.
+    pub down: Vec3,
+}
+
 /// The eight slots of a grid, slot 1 first.
 ///
 /// Positions are the **lifted centreline walk plus the lateral stagger**: the world
@@ -313,7 +401,11 @@ fn heading(ai: &AiTrack, at: Vec3, record_scale: f32) -> Option<Vec3> {
 /// reversed branch (`-19.8`, slot order flipped): Metropia reversed is laid out forward,
 /// measured, and no Pulse circuit-direction's node faces against its spline.
 #[must_use]
-pub fn walk(ai: &AiTrack, node: Vec3, record_scale: f32) -> Option<[Pose; GRID_SLOTS as usize]> {
+pub fn walk(
+    ai: &AiTrack,
+    node: Vec3,
+    record_scale: f32,
+) -> Option<[WalkedSlot; GRID_SLOTS as usize]> {
     let mut at = locate(ai, node, record_scale)?;
     let down = at.down.normalize_or_zero();
     if (node - at.position).dot(down).abs() > MAX_NODE_HEIGHT_OFFSET {
@@ -328,9 +420,12 @@ pub fn walk(ai: &AiTrack, node: Vec3, record_scale: f32) -> Option<[Pose; GRID_S
         half
     };
 
-    let mut slots = [Pose {
-        position: Vec3::ZERO,
-        orientation: Quat::IDENTITY,
+    let mut slots = [WalkedSlot {
+        pose: Pose {
+            position: Vec3::ZERO,
+            orientation: Quat::IDENTITY,
+        },
+        down: Vec3::ZERO,
     }; GRID_SLOTS as usize];
     for index in (0..GRID_SLOTS as usize).rev() {
         // The midpoint of the two edges, and the unit direction from it to the right edge.
@@ -344,9 +439,12 @@ pub fn walk(ai: &AiTrack, node: Vec3, record_scale: f32) -> Option<[Pose; GRID_S
             across
         };
         let forward = heading(ai, at.position, record_scale)?;
-        slots[index] = Pose {
-            position: middle + across * sign,
-            orientation: orientation_from_axes(forward, -at.down),
+        slots[index] = WalkedSlot {
+            pose: Pose {
+                position: middle + across * sign,
+                orientation: orientation_from_axes(forward, -at.down),
+            },
+            down: at.down,
         };
         if index > 0 {
             at = locate(ai, at.position + at.tangent * GRID_ROW_PITCH, record_scale)?;

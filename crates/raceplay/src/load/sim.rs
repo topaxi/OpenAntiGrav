@@ -847,6 +847,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .applies_everywhere(),
         free_lap_turbo: title.free_lap_turbo(&track, options.add_on_campaign.as_deref()),
         grid_frame_from_sample: extents || whole_sixth,
+        grid_drop: title.race.grid_drop,
+        grid_holds_whole_pose: craft_title
+            .race
+            .circuit_lineage(&track)
+            .is_some_and(|lineage| lineage.grid_holds_whole_pose),
         slot_teams: slot_teams.clone(),
         hit_shake: crate::hit_shake::HitShakeRules::of(craft_title, &stats, &shake_scales),
         row_teams: slot_teams

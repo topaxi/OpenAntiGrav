@@ -116,6 +116,15 @@ impl Batch {
         self.header_flags & 0x08 != 0
     }
 
+    /// Whether the batch is drawn with fog disabled: `header_flags & 0x01`, which
+    /// `Gfx_BuildBatchStateList` reads only where [`Self::takes_second_fog`] does not
+    /// apply. PSP batches only: the PS2 build still fogs them
+    /// (`docs/ghidra/functions/psp-pure-usa/underwater-fog.md`, "A batch with no fog").
+    #[must_use]
+    pub fn takes_no_fog(&self) -> bool {
+        !super::is_vif_batch(self.vertex_type) && self.header_flags & 0x09 == 0x01
+    }
+
     /// Whether this batch is alpha-tested rather than blended.
     #[must_use]
     pub fn is_alpha_tested(&self) -> bool {
@@ -279,6 +288,16 @@ mod tests {
     fn the_two_authored_patterns_pick_the_two_authored_references() {
         assert_eq!(batch(0x0800, 0x00).alpha_test_reference(), Some(0x7f));
         assert_eq!(batch(0x0880, 0x20).alpha_test_reference(), Some(0x10));
+    }
+
+    #[test]
+    fn only_a_psp_batch_with_bit_one_and_not_bit_eight_is_drawn_without_fog() {
+        assert!(batch(0x0200, 0x01).takes_no_fog());
+        assert!(!batch(0x0200, 0x00).takes_no_fog());
+        assert!(!batch(0x0200, 0x09).takes_no_fog());
+        let mut vif = batch(0x0200, 0x01);
+        vif.vertex_type = super::super::POSITION_F32;
+        assert!(!vif.takes_no_fog());
     }
 
     #[test]

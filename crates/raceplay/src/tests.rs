@@ -394,6 +394,8 @@ fn setup(handling: Handling) -> SimSetup {
         laid_mines_outlive_the_last: false,
         free_lap_turbo: true,
         grid_frame_from_sample: false,
+        grid_drop: None,
+        grid_holds_whole_pose: false,
         finished_thrust: None,
         original_tables: None,
         slot_teams: Vec::new(),

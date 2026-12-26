@@ -103,20 +103,8 @@ impl super::Session {
                 EndRace::Touch(_) | EndRace::Pure(_) => return None,
             },
             Stage::Launcher(stage) => (
-                // Where the footer's draws went (`launcher_stage::reach`).
-                Cow::Owned(
-                    crate::launcher::hints(&stage.launcher)
-                        .into_iter()
-                        .map(|mut hint| {
-                            // The cards' layout already reaches the window's edges.
-                            if stage.launcher.route_screen().is_none() {
-                                let reach = crate::app::launcher_stage::reach(picture);
-                                hint.rect = reach.moved(hint.rect);
-                            }
-                            hint
-                        })
-                        .collect(),
-                ),
+                // The chooser's layout already reaches the window's edges.
+                Cow::Owned(crate::launcher::hints(&stage.launcher)),
                 oag_display::space::Space::PSP,
                 1.0,
             ),

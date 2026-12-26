@@ -108,9 +108,19 @@ every tick) among them. It fills the record only through `0x81213a64`, whose one
 `0x8121358a`, and that loads the constant once (`0x812135c2`), before every branch. No path can
 blend with another factor. Ours uses the per-tick record for the fork re-commit score alone.
 
-Omega: **checked, applies, not wired** (confidence 60). The Omega executable holds no `0x3e2aa000`, PSP's blend
-value, anywhere, and many `0x3e2aaaab`; its locate function itself is not identified. Ours runs no grid walk on Omega
-(the slot walk is gated to Pulse PSP and 2048), so there is no factor to change there.
+**The drop** (2026-12-26). What was left of these distances was the placement, not the walk: the slot is raised 2.0 along
+the road's axis and dropped straight down. With it every read above is within 0.002 except Moa Therma's (0.0075, a
+two-decimal reading) and Vineta K's, which was not run again.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x81177472` | `Race_ComputeGridLayout` | 92 | the only code with `19.8`; looks up `start position 8`/`1`, locates, calls `Grid_ComputeHeading`, writes eight matrices |
+| `0x81177b00` | `Race_PlaceGrid` | 92 | its one caller: a ray `20.0` down per ship, `+ 2.2` on a hit, the matrix handed to the ship and its slot stored |
+
+[Omega's page](../ps4-omega-eu/grid-layout.md) has the law.
+
+Omega: **ported** ([grid-layout.md](../ps4-omega-eu/grid-layout.md)). Its executable holds no `0x3e2aa000`, PSP's blend
+value, anywhere, and many `0x3e2aaaab`, and its grid fits the whole sixth to 0.002 units on 21 of 22 circuits.
 
 ## Not ported
 
@@ -124,5 +134,5 @@ preferred-path bias and the cursor seed are not ported either (no caller on the 
 - **Pulse**: **checked, applies, not distinguished.** The grid-walk ground truth (`01_Track`, `16_Track`, Metropia reversed:
   `grid_walk_ground_truth`, `start_pose_ground_truth`) passes unchanged with the cross-section choice, because those circuits
   have one road at the node. `AiTrack_LocatePosition` `0x0887ce78` was not read for the metric.
-- **Omega**: **checked, applies, not wired.** Ours does not run `grid_walk::walk` on Omega: its grid is the
-  node-anchored one, and the Omega executable's locate was not read.
+- **Omega**: **ported.** Its grid is walked, and the poses of all eight craft on all 22 circuits agree
+  ([grid-layout.md](../ps4-omega-eu/grid-layout.md)).
