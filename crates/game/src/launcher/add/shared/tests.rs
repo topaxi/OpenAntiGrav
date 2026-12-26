@@ -122,6 +122,14 @@ fn a_gone_game_is_picked_and_taken_off_the_list() {
     launcher.forget_row(&key);
     assert_eq!(launcher.rows().len(), 1);
     assert_eq!(launcher.chooser.pick().as_deref(), Some("a.chd"));
+    assert_eq!(launcher.add_page(), None, "a game is left");
+
+    launcher.forget_row("a.chd");
+    assert_eq!(
+        launcher.add_page(),
+        Some("launcher-add"),
+        "no cards left: the first screen"
+    );
 }
 
 #[test]

@@ -358,12 +358,26 @@ public class OagActivity extends NativeActivity {
     /** Takes a shared game off the list, by its key; the file itself is never touched. */
     public void forgetShared(String key) {
         LinkedHashSet<String> entries = borrowed();
+        ArrayList<String> dropped = new ArrayList<>();
         entries.removeIf(entry -> {
             String[] part = entry.split("\n", -1);
-            return "doc".equals(part[0]) ? key.equals("doc:" + part[2])
-                    : key.equals("tree:" + part[1]);
+            String uri = "doc".equals(part[0]) ? part[2] : part[1];
+            String listed = ("doc".equals(part[0]) ? "doc:" : "tree:") + uri;
+            boolean gone = key.equals(listed);
+            if (gone) {
+                dropped.add(uri);
+            }
+            return gone;
         });
         store(entries);
+        for (String uri : dropped) {
+            try {
+                getContentResolver().releasePersistableUriPermission(
+                        Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException e) {
+                // Already taken back by the system.
+            }
+        }
     }
 
     private LinkedHashSet<String> borrowed() {

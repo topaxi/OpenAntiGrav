@@ -112,9 +112,15 @@ impl Launcher {
         (fresh, own)
     }
 
-    /// Takes the row of a gone game off the list.
+    /// Takes the row of a gone game off the list. With no row left the first
+    /// screen is shown, which has both ways to add a game.
     pub fn forget_row(&mut self, key: &str) {
         self.chooser.remove_row(key);
+        if self.chooser.rows().is_empty() {
+            self.add.first = true;
+            self.add.phone = oag_mobile::MOBILE;
+            self.add.folders.games = oag_source::source::games_folder();
+        }
     }
 
     /// What a button of this flow asks for, `true` when `action` is one.
