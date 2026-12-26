@@ -547,7 +547,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::CloudPlate { specular, rate } => {
             program(specular, rate, 0.0, [PROGRAM_CLOUD_PLATE, 0.0])
         }
-        Surface::GreyscaleColour => program([0.0; 3], 0.0, 0.0, [PROGRAM_GREYSCALE_COLOUR, 0.0]),
+        Surface::GreyscaleColour { vita } => program(
+            [0.0; 3],
+            vita.map_or(0.0, |v| v.power),
+            0.0,
+            [
+                PROGRAM_GREYSCALE_COLOUR,
+                vita.map_or(0.0, |v| if v.grazing { 2.0 } else { 1.0 }),
+            ],
+        ),
         Surface::LcdStrips { alpha } => program([0.0; 3], 0.0, alpha, [PROGRAM_LCD_STRIPS, 0.0]),
         Surface::GrassGround { tint, scale } => {
             program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])
