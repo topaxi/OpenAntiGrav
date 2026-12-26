@@ -3,21 +3,17 @@
 //! quarters. The stop the focus is at opens up to show its picture in full colour while the rest
 //! stay narrow two-ink slices, and the signal travels along the line to it.
 
+use oag_display::space::SCREEN;
 use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
 use super::super::depth::{self, Layer};
-use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, dot, ease, mix, rgb, text_width};
+use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, dot, ease, mix, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key};
 
-const PAPER: Rgba = rgb(0xe8e5e6);
-const INK: Rgba = rgb(0x14161c);
-const LINE: Rgba = rgb(0x8a2be8);
-/// The flat inks the closed stops are printed in, one after another.
-const TINTS: [Rgba; 4] = [rgb(0xf6b31b), rgb(0x79cbec), rgb(0xe0304a), rgb(0xc7aeb6)];
-const FAINT: Rgba = rgb(0xb9b2ba);
-
-const MARGIN: f32 = 12.0;
+pub const MARGIN: f32 = 12.0;
+/// How far above the bottom edge the footer's row starts.
+const FOOT: f32 = 21.0;
 const GAP: f32 = 7.0;
 const TRACK: f32 = 7.0;
 const NOTE: f32 = 9.0;
@@ -26,13 +22,15 @@ const SLICE: f32 = 33.0;
 /// The scale a closed stop's name is set at where it fits.
 const NAME: f32 = 1.125;
 /// The title's height, and that of the row it stands in.
-const TITLE: f32 = 32.5;
+pub const TITLE: f32 = 32.5;
+/// Where that row starts.
+pub const TITLE_TOP: f32 = 22.0;
 /// How long the focus takes from stop to stop, in seconds.
-const TRAVEL: f32 = 0.34;
+pub const TRAVEL: f32 = 0.34;
 /// How long a card's picture takes to fade to its next image's.
 const FADE: f32 = 0.3;
 /// How long the screen takes to fade in once its art has been read.
-const APPEAR: f32 = 0.35;
+pub const APPEAR: f32 = 0.35;
 /// How long a picked game's picture takes to fill the screen.
 pub(super) const GROW: f32 = 0.45;
 
@@ -88,8 +86,8 @@ const OUTLINES: [Outline; 6] = [
     },
 ];
 
-fn tint(card: usize) -> Rgba {
-    TINTS[card % TINTS.len()]
+fn tint(ink: &Ink, card: usize) -> Rgba {
+    ink.theme.tints[card % ink.theme.tints.len()]
 }
 
 fn outline(card: usize) -> &'static Outline {
@@ -105,23 +103,21 @@ struct Levels {
     step: f32,
     labels: f32,
     notes: f32,
-    foot: f32,
 }
 
 fn levels(view: &View) -> Levels {
     let (top, bottom) = (-view.extra, view.size.1 + view.extra);
-    let foot = bottom - 21.0;
+    let foot = bottom - FOOT;
     let notes = foot - 4.0 - view.notes.len() as f32 * NOTE;
     let labels = notes - 21.0;
     let ground = labels - 13.0;
     Levels {
-        title: top + 22.0,
+        title: top + TITLE_TOP,
         sky: top + 64.0,
         ground,
         step: 12.0,
         labels,
         notes,
-        foot,
     }
 }
 
@@ -169,7 +165,12 @@ fn stops(view: &View) -> Vec<Rect> {
 
 pub(super) fn layout(view: &View) -> Layout {
     let levels = levels(view);
-    let small = dot(SMALL, view.pixels);
+    let edges = edges(
+        view.extra,
+        view.pixels,
+        view.build_letters,
+        view.add.as_deref(),
+    );
     let cards = settled(view, view.focus)
         .into_iter()
         .map(|[x, _, w, _]| CardHit {
@@ -179,26 +180,49 @@ pub(super) fn layout(view: &View) -> Layout {
             cycle: None,
         })
         .collect();
-    let add = view.add.as_deref().map_or(0.0, |a| text_width(a, small)) + 20.0;
-    let build = view.build_letters as f32 * CHAR * small;
-    let right = view.size.0 - MARGIN;
     Layout {
         cards,
+        footer: edges.footer,
+        steam: edges.steam,
+        build: edges.build,
+        add: edges.add,
+        cancel: edges.cancel,
+    }
+}
+
+/// What every launcher screen has along the window's top and bottom edges.
+pub struct Edges {
+    pub footer: HintLine,
+    pub steam: HintLine,
+    pub build: [f32; 4],
+    pub add: [f32; 4],
+    pub cancel: [f32; 4],
+}
+
+/// [`Edges`] on a window with `extra` rows above and below the grid and `pixels` screen pixels
+/// a grid unit.
+pub fn edges(extra: f32, pixels: f32, build_letters: usize, add: Option<&str>) -> Edges {
+    let small = dot(SMALL, pixels);
+    let foot = SCREEN.1 + extra - FOOT;
+    let add = add.map_or(0.0, |a| text_width(a, small)) + 20.0;
+    let build = build_letters as f32 * CHAR * small;
+    let right = SCREEN.0 - MARGIN;
+    Edges {
         footer: HintLine {
             x: MARGIN,
-            y: levels.foot + 4.0,
+            y: foot + 4.0,
             align: Align::Left,
             scale: small,
         },
         steam: HintLine {
             x: right - build - 14.0,
-            y: 8.0 - view.extra,
+            y: 8.0 - extra,
             align: Align::Right,
             scale: small,
         },
-        build: [right - build - 3.0, 5.0 - view.extra, build + 6.0, 14.0],
-        add: [right - add, levels.foot, add, 14.0],
-        cancel: [right - 74.0, levels.foot, 74.0, 14.0],
+        build: [right - build - 3.0, 5.0 - extra, build + 6.0, 14.0],
+        add: [right - add, foot, add, 14.0],
+        cancel: [right - 74.0, foot, 74.0, 14.0],
     }
 }
 
@@ -217,13 +241,13 @@ fn lifted(view: &View) -> f32 {
 
 pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> (Vec<Draw>, Vec<Layer>) {
     let mut layers = Vec::new();
-    let mut ink = Ink::new(sheet, view.pixels);
-    ink.fill(view.visible(), PAPER);
+    let mut ink = Ink::new(sheet, view.pixels, view.theme);
+    ink.fill(view.visible(), view.theme.background);
     if let Some(seconds) = view.ready_seconds {
         screen(&mut ink, view, layout, &mut layers);
         let shown = ease(seconds, APPEAR);
         if shown < 1.0 {
-            let [r, g, b, _] = PAPER;
+            let [r, g, b, _] = view.theme.background;
             ink.fill(view.visible(), [r, g, b, 1.0 - shown]);
         }
     }
@@ -233,7 +257,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> (Vec<Draw>, V
         [hints.x, hints.y],
         hints.scale,
         hints.align,
-        INK,
+        view.theme.text,
         &view.hints,
     );
     let start = ink.out.len();
@@ -244,7 +268,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> (Vec<Draw>, V
 
 /// The picked game's picture, on its way from its card to the whole screen.
 pub(super) fn cover(view: &View, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
-    let mut ink = Ink::new(sheet, view.pixels);
+    let mut ink = Ink::new(sheet, view.pixels, view.theme);
     let stops = stops(view);
     let (Some(seconds), Some(&from), Some(card)) = (
         view.leaving,
@@ -269,7 +293,7 @@ pub(super) fn cover(view: &View, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
 fn screen(ink: &mut Ink, view: &View, layout: &Layout, layers: &mut Vec<Layer>) {
     let levels = levels(view);
     let stops = stops(view);
-    ink.tag([MARGIN, 8.0 - view.extra, 5.5, 5.5], 2.0, INK);
+    ink.mark([MARGIN, 8.0 - view.extra], view.theme.text);
     title(ink, view, &levels);
 
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
@@ -298,8 +322,14 @@ fn screen(ink: &mut Ink, view: &View, layout: &Layout, layers: &mut Vec<Layer>) 
     }
     for (line, note) in view.notes.iter().enumerate() {
         let y = levels.notes + line as f32 * NOTE;
-        ink.tag([MARGIN, y + 0.5, 6.0, 6.0], 2.0, LINE);
-        ink.small([MARGIN + 10.0, y + 1.0], Align::Left, INK, note, 440.0);
+        ink.tag([MARGIN, y + 0.5, 6.0, 6.0], 2.0, view.theme.line);
+        ink.small(
+            [MARGIN + 10.0, y + 1.0],
+            Align::Left,
+            view.theme.text,
+            note,
+            440.0,
+        );
     }
 
     for (label, rect, on) in [
@@ -307,49 +337,36 @@ fn screen(ink: &mut Ink, view: &View, layout: &Layout, layers: &mut Vec<Layer>) 
         (&view.cancel, layout.cancel, false),
     ] {
         if let Some(label) = label {
-            let color = if on { LINE } else { INK };
-            ink.tag(rect, 5.0, color);
-            ink.text(
-                [rect[0] + rect[2] / 2.0, rect[1] + 4.0],
-                SMALL,
-                Align::Centre,
-                PAPER,
-                label,
-            );
+            ink.button(rect, SMALL, label, on);
+            if on {
+                // The signal has left the line for it.
+                ink.signal([rect[0] - 4.0, rect[1] + rect[3] / 2.0], 0.75);
+            }
         }
     }
     if let Some(note) = &view.drop_note {
         let y = (levels.sky + levels.ground) / 2.0;
-        ink.tag(
-            [MARGIN, y - 16.0, view.size.0 - 2.0 * MARGIN, 32.0],
-            9.0,
-            LINE,
-        );
-        ink.text(
-            [view.size.0 / 2.0, y - 4.0],
-            1.0,
-            Align::Centre,
-            PAPER,
-            note,
-        );
+        ink.band([MARGIN, y - 16.0, view.size.0 - 2.0 * MARGIN, 32.0], note);
     }
 }
 
 fn header(ink: &mut Ink, view: &View, layout: &Layout) {
     let y = 8.0 - view.extra;
-    ink.text([MARGIN + 9.0, y], SMALL, Align::Left, INK, view.heading);
+    let color = view.theme.text;
+    ink.text([MARGIN + 9.0, y], SMALL, Align::Left, color, view.heading);
     let right = view.size.0 - MARGIN;
-    ink.text([right, y], SMALL, Align::Right, INK, &view.build);
+    ink.text([right, y], SMALL, Align::Right, color, &view.build);
     if let Some((steam, _)) = &view.steam {
         let line = layout.steam;
-        ink.text([line.x, line.y], line.scale, line.align, INK, steam);
+        ink.text([line.x, line.y], line.scale, line.align, color, steam);
     }
 }
 
 fn title(ink: &mut Ink, view: &View, levels: &Levels) {
     let room = [MARGIN, levels.title, view.size.0 - 2.0 * MARGIN, TITLE];
     let turned = (view.title_seconds / TRAVEL).min(1.0);
-    face::turn(ink, &view.title_before, &view.title, room, INK, turned);
+    let color = view.theme.text;
+    face::turn(ink, &view.title_before, &view.title, room, color, turned);
 }
 
 /// The corners of stop `i` on `rect`, as [`Ink::rounded`] takes them.
@@ -382,16 +399,18 @@ fn corners(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
 fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool, faded: f32) {
     let [x, y, w, h] = rect;
     if !card.selectable {
-        ink.fill(rect, INK);
-        ink.fill([x + 1.5, y + 1.5, w - 3.0, h - 3.0], PAPER);
+        let color = ink.theme.text;
+        ink.fill(rect, color);
+        let inner = [x + 1.5, y + 1.5, w - 3.0, h - 3.0];
+        ink.fill(inner, ink.theme.background);
         let (cx, cy, arm) = (x + w / 2.0, y + h / 2.0, w * 0.22);
         for side in [arm, -arm] {
-            ink.line(&[[cx - arm, cy - side], [cx + arm, cy + side]], 4.0, INK);
+            ink.line(&[[cx - arm, cy - side], [cx + arm, cy + side]], 4.0, color);
         }
         return;
     }
     if !focused {
-        ink.rounded(rect, corners(i, rect), None, tint(i));
+        ink.rounded(rect, corners(i, rect), None, tint(ink, i));
     }
     match card.before.as_ref().filter(|_| faded < 1.0) {
         Some(before) if focused => {
@@ -420,18 +439,15 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
             poster(ink, (placed, logo), rect, corners(i, rect), alpha);
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
             let uv = kit::cover_uv(mask, rect);
-            ink.rounded(rect, corners(i, rect), Some(uv), faint(INK));
+            ink.rounded(rect, corners(i, rect), Some(uv), faint(ink.theme.print));
         }
     } else {
-        let front = if focused { INK } else { tint(i) };
+        let (back, print, tint) = (ink.theme.picture_back, ink.theme.print, tint(ink, i));
+        let front = if focused { back } else { tint };
         ink.rounded(rect, corners(i, rect), None, faint(front));
         let r = w.min(h) * 0.25;
         let centre = [x + w / 2.0, y + h / 2.0];
-        let (disc, hole) = if focused {
-            (tint(i), INK)
-        } else {
-            (INK, tint(i))
-        };
+        let (disc, hole) = if focused { (tint, back) } else { (print, tint) };
         ink.disc(centre, r, faint(disc));
         ink.ring(centre, r * 0.52, faint(hole));
         ink.disc(centre, r * 0.12, faint(hole));
@@ -451,7 +467,7 @@ fn poster(
         // Behind a picture with clear parts, and clear of its soft edge: under that it
         // would show as a dark rim.
         let back = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
-        ink.rounded(back, corners, None, INK);
+        ink.rounded(back, corners, None, ink.theme.picture_back);
     }
     let uv = kit::cover_uv(placed, rect);
     ink.rounded(rect, corners, Some(uv), [1.0, 1.0, 1.0, alpha]);
@@ -499,7 +515,7 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
         }
         line.push([to + TRACK / 2.0, b]);
         let start = ink.out.len();
-        ink.line(&line, TRACK, LINE);
+        ink.line(&line, TRACK, view.theme.line);
         depth::push(layers, start..ink.out.len(), share);
         points.extend(line);
     }
@@ -508,8 +524,7 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
         let at = [centre(i), level(i)];
         if card.selectable {
             let start = ink.out.len();
-            ink.disc(at, 5.2, INK);
-            ink.disc(at, 2.6, PAPER);
+            ink.station(at, 1.0);
             // It overlaps its stop's foot, so it stands with it.
             depth::push(layers, start..ink.out.len(), lift(view, i));
         }
@@ -518,9 +533,7 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
         let x = signal(view, stops);
         let at = [x, along(&points, x)];
         let start = ink.out.len();
-        ink.disc(at, 10.5, INK);
-        ink.disc(at, 7.0, LINE);
-        ink.disc(at, 3.0, PAPER);
+        ink.signal(at, 1.0);
         // At full depth, so in front of both stops while their shares cross over.
         depth::push(layers, start..ink.out.len(), lifted(view));
     }
@@ -556,6 +569,7 @@ fn short(title: &str) -> &str {
 }
 
 fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, focused: bool) {
+    let theme = ink.theme;
     let small = dot(SMALL, ink.pixels);
     let y = levels.labels;
     if focused {
@@ -568,14 +582,16 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
         }
         let line = kit::fit(&line, small, w - 14.0);
         let wide = text_width(&line, small) + 13.0;
-        ink.tag([x, y - 2.0, wide, 11.0], 4.0, INK);
-        ink.small([x + 7.0, y + 0.8], Align::Left, PAPER, &line, w);
+        ink.tag([x, y - 2.0, wide, 11.0], 4.0, theme.button);
+        let color = theme.button_text;
+        ink.small([x + 7.0, y + 0.8], Align::Left, color, &line, w);
         if card.variants > 1 {
             // Which image of how many, as a lap counter: the one, then the many on a pale block.
             let mut at = x + wide + 3.0;
-            for (count, block, digits) in
-                [(card.variant + 1, INK, PAPER), (card.variants, FAINT, INK)]
-            {
+            for (count, block, digits) in [
+                (card.variant + 1, theme.button, theme.button_text),
+                (card.variants, theme.track, theme.text),
+            ] {
                 let count = count.to_string();
                 let wide = text_width(&count, small) + 6.5;
                 ink.fill([at, y - 2.0, wide, 11.0], block);
@@ -591,7 +607,7 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
         };
         let room = w + GAP - 2.0;
         if card.selectable && text_width(name, dot(NAME, ink.pixels)) <= room {
-            ink.text([x, y - 1.5], NAME, Align::Left, INK, name);
+            ink.text([x, y - 1.5], NAME, Align::Left, theme.text, name);
         } else if text_width(name, small) > room && name.contains(' ') {
             // Broken where it still fits, the rest underneath.
             let most = (room / text_width(" ", small)) as usize;
@@ -604,15 +620,15 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             // Too narrow for both halves: the struck-out building says it alone.
             let rest = name[cut..].trim();
             if cut > 0 && text_width(rest, small) <= room {
-                ink.small([x, y], Align::Left, INK, &name[..cut], room);
-                ink.small([x, y + 9.0], Align::Left, INK, rest, room);
+                ink.small([x, y], Align::Left, theme.text, &name[..cut], room);
+                ink.small([x, y + 9.0], Align::Left, theme.text, rest, room);
             }
         } else {
-            ink.small([x, y], Align::Left, INK, name, room);
+            ink.small([x, y], Align::Left, theme.text, name, room);
         }
     }
     if card.platform_badge && !focused {
-        ink.small([x, y + 11.0], Align::Left, INK, &card.platform, w);
+        ink.small([x, y + 11.0], Align::Left, theme.text, &card.platform, w);
     }
 }
 

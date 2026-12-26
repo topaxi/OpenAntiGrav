@@ -45,8 +45,9 @@ pub(crate) struct LauncherStage {
     sheet: Sheet,
     /// The read in flight.
     art: Option<Task<oag_ui_screens::shell::launcher::art::Loaded>>,
-    /// The sources a read has been started for.
-    requested: Vec<String>,
+    /// The sources a read has been started for, `None` before the first: that one also brings
+    /// the screens' own lettering, which a chooser with no game needs too.
+    requested: Option<Vec<String>>,
     /// [`Self::sheet`] has changed and the renderer has not been told.
     upload: bool,
     /// The Steam change in flight, and the id it is for.
@@ -95,7 +96,7 @@ impl LauncherStage {
             reloaded: None,
             sheet: Sheet::default(),
             art: None,
-            requested: Vec::new(),
+            requested: None,
             upload: false,
             steam: None,
             index: None,
@@ -148,11 +149,14 @@ impl LauncherStage {
     /// Cards, with a disc no read has covered: the first frame, a dropped disc,
     /// or one a key has just unlocked.
     fn wants_art(&self) -> bool {
+        let Some(requested) = &self.requested else {
+            return true;
+        };
         self.launcher.is_cards()
             && self
                 .launcher
                 .art_sources()
-                .any(|source| !self.requested.iter().any(|seen| seen == source))
+                .any(|source| !requested.iter().any(|seen| seen == source))
     }
 
     /// Starts the pass the player confirmed, reports how far it is, and
@@ -235,8 +239,12 @@ impl LauncherStage {
             self.art = None;
         }
         if self.art.is_none() && self.wants_art() {
-            self.requested = self.launcher.art_sources().map(str::to_string).collect();
-            let sources = self.requested.clone();
+            let sources: Vec<String> = if self.launcher.is_cards() {
+                self.launcher.art_sources().map(str::to_string).collect()
+            } else {
+                Vec::new()
+            };
+            self.requested = Some(sources.clone());
             let route = self.launcher.is_route();
             self.art = Some(Task::spawn("launcher-art", move || {
                 art::load(&sources, route)
@@ -313,11 +321,6 @@ impl LauncherStage {
             let width = oag_display::space::SCREEN.0 + 2.0 * reach(viewport).side;
             let left = side == oag_mesh::stereo::Side::Left;
             depth::shift(&mut list, &layers, share, width, left);
-        }
-        // The chooser's header and footer reach the edges of a window taller than its grid. A
-        // route places itself by the view's `extra` and `side`, so it is left where it drew.
-        if self.launcher.route_screen().is_none() {
-            reach(viewport).appended(&mut list);
         }
         self.renderer.render(
             &gpu.device,
