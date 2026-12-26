@@ -2035,7 +2035,7 @@ music and 4,424,704 B without.
 A race started after RACE CAMPAIGN was opened and left has less: `16_Track` 6,022,400 B (the same
 build with `consoles` merged, where the direct start gives 6,186,752 B). All of these hold the 5 MB
 of `quick.txt`'s `console` word: PPSSPP then has 33,247,744 B free at the program's start against
-33,241,344 B on a PSP-3000, measured on one build (test 23).
+33,241,344 B on a PSP-3000, on builds both labelled test 23.
 
 Low point of the ring after the start: 11 of 16 blocks, at the
 forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
