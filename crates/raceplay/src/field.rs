@@ -864,6 +864,7 @@ impl Race {
             // line the instant the race loads while the player is still held for
             // the "3, 2, 1, go" countdown, which is not a driving skill gap, just
             // an ungated AI path.
+            self.core.sim.steady_on_the_grid(slot, &mut controls);
             if RaceState::thrust_gated(self.core.sim.world.tick) {
                 controls.thrust = 0.0;
             }

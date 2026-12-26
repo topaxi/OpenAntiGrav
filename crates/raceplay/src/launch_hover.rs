@@ -18,6 +18,7 @@
 
 use crate::RaceSim;
 use oag_core::math::Vec3;
+use oag_physics::ShipControls;
 use oag_physics::grid_hold::GridSlot;
 use oag_physics::hover::{MAX_PROBES, NormalMean, Rig, SpringLaw};
 use oag_race::RaceState;
@@ -214,6 +215,16 @@ impl RaceSim {
             self.grid_hold = GridHold::Slots(std::array::from_fn(|slot| {
                 GridSlot::of(&self.world.ships[slot].physics.body)
             }));
+        }
+    }
+
+    /// Takes the stick off a computer-flown craft that is held on its slot. A held craft turns
+    /// its stick into an angular rate it cannot spend, and leaves the grid with it; the
+    /// original's opponents wait with none (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`,
+    /// "Live").
+    pub(super) fn steady_on_the_grid(&self, slot: usize, controls: &mut ShipControls) {
+        if self.grid_hold != GridHold::Off && self.world.ships[slot].physics.on_grid {
+            controls.steer_x = 0.0;
         }
     }
 
