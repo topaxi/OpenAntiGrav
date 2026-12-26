@@ -6,7 +6,11 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.view.WindowManager;
 
 import java.io.IOException;
@@ -14,7 +18,9 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * NativeActivity plus the one thing it cannot do from native code: receive the document
@@ -188,6 +194,130 @@ public class OagActivity extends NativeActivity {
         } catch (IOException e) {
             // Already closed or the provider is gone: nothing left to release.
         }
+    }
+
+    private static final String BORROWED = "borrowed";
+
+    /**
+     * The games read in place, one entry each as "origin\ngroup\nname\nsize\nmodified\nkey":
+     * the documents the player chose to use without copying, and the files in the folders they
+     * added. A document that will not open any more has size -1. Files picked together and files
+     * of one folder share a group.
+     */
+    public String[] sharedGames() {
+        ArrayList<String> out = new ArrayList<>();
+        for (String entry : borrowed()) {
+            String[] part = entry.split("\n", -1);
+            if ("tree".equals(part[0])) {
+                folderGames(out, Uri.parse(part[1]));
+            } else {
+                String info = documentInfo(part[2]);
+                String size = info == null ? "-1" : info.substring(info.lastIndexOf('\n') + 1);
+                out.add("doc\n" + part[1] + "\n" + part[3] + "\n" + size + "\n"
+                        + modified(Uri.parse(part[2])) + "\ndoc:" + part[2]);
+            }
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private void folderGames(ArrayList<String> out, Uri tree) {
+        String group = Integer.toHexString(tree.toString().hashCode());
+        String[] columns = {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        };
+        try (Cursor c = getContentResolver().query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree)),
+                columns, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(4))) {
+                    continue;
+                }
+                Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+                out.add("doc\n" + group + "\n" + c.getString(1) + "\n"
+                        + (c.isNull(2) ? -1 : c.getLong(2)) + "\n" + c.getLong(3)
+                        + "\ndoc:" + document);
+            }
+        } catch (Exception e) {
+            // The folder is gone or no longer ours: it offers nothing.
+        }
+    }
+
+    private long modified(Uri uri) {
+        String[] columns = {DocumentsContract.Document.COLUMN_LAST_MODIFIED};
+        try (Cursor c = getContentResolver().query(uri, columns, null, null, null)) {
+            return c != null && c.moveToFirst() ? c.getLong(0) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * A descriptor of a shared game, by the key sharedGames gave, for the caller to own: it
+     * reads at any offset. -1 when it cannot be opened or cannot be read that way.
+     */
+    public int openShared(String key) {
+        try {
+            ParcelFileDescriptor opened = getContentResolver()
+                    .openFileDescriptor(Uri.parse(key.substring(4)), "r");
+            if (opened == null) {
+                return -1;
+            }
+            try {
+                // A cloud provider hands a pipe, which cannot be read at an offset.
+                Os.lseek(opened.getFileDescriptor(), 0, OsConstants.SEEK_CUR);
+            } catch (ErrnoException e) {
+                opened.close();
+                return -1;
+            }
+            return opened.detachFd();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /**
+     * Uses documents where they are: keeps the right to read them after a restart and remembers
+     * them. False when the system will not give that right.
+     */
+    public boolean useInPlace(String[] uris, String[] names) {
+        String group = Integer.toHexString(uris.length == 0 ? 0 : uris[0].hashCode());
+        LinkedHashSet<String> entries = borrowed();
+        try {
+            for (int i = 0; i < uris.length; i++) {
+                getContentResolver().takePersistableUriPermission(
+                        Uri.parse(uris[i]), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                entries.add("doc\n" + group + "\n" + uris[i] + "\n" + names[i]);
+            }
+        } catch (SecurityException e) {
+            return false;
+        }
+        store(entries);
+        return true;
+    }
+
+    /** Takes a shared game off the list, by its key; the file itself is never touched. */
+    public void forgetShared(String key) {
+        LinkedHashSet<String> entries = borrowed();
+        entries.removeIf(entry -> {
+            String[] part = entry.split("\n", -1);
+            return "doc".equals(part[0]) && key.equals("doc:" + part[2]);
+        });
+        store(entries);
+    }
+
+    private LinkedHashSet<String> borrowed() {
+        return new LinkedHashSet<>(getSharedPreferences(BORROWED, MODE_PRIVATE)
+                .getStringSet(BORROWED, new LinkedHashSet<>()));
+    }
+
+    private void store(Set<String> entries) {
+        getSharedPreferences(BORROWED, MODE_PRIVATE).edit().putStringSet(BORROWED, entries)
+                .apply();
     }
 
     /** Keeps the screen on while a long copy runs (true) and lets it sleep again (false). */

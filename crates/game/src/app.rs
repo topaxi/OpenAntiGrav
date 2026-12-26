@@ -181,6 +181,14 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         Ok(done) => log::debug!("official mods in {}: {done:?}", oag_mod::OFFICIAL),
         Err(why) => log::warn!("official mods not installed: {why}"),
     }
+    // Before anything scans for games, and before the event loop exists.
+    match oag_mobile::shared::list() {
+        Ok(list) => {
+            let gone = crate::shared_games::mount(&list, oag_mobile::shared::open);
+            log::debug!("shared games: {}, gone: {}", list.len(), gone.len());
+        }
+        Err(why) => log::warn!("the games read in place could not be listed: {why}"),
+    }
     let args = oag_mobile::android::take_launch_args();
     if !args.is_empty() {
         log::info!(
