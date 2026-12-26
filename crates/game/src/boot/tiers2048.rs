@@ -500,7 +500,7 @@ pub fn closed(
     let Some((tier, grid, cell)) = find(tiers, name) else {
         return false;
     };
-    if crate::campaign::race_mode_for_cell(cell.mode.clone()).is_none() {
+    if oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone()).is_none() {
         return true;
     }
     if unlock_all {

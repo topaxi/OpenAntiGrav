@@ -3,8 +3,8 @@
 //! See `oag_ui_screens::campaign` for the model and `crate::app::campaign_stage` for what
 //! this holds open.
 
-use crate::campaign::launch::Refusal;
 use log::warn;
+use oag_raceplay::campaign::launch::Refusal;
 use oag_ui_screens::campaign::Event;
 
 use crate::app::campaign_stage::{CampaignStage, CampaignStageArgs, Screen};
@@ -380,10 +380,10 @@ impl Session {
         other_disc: Option<&crate::title_lists::Catalogue>,
         // A mod campaign event's own track file, which is its only circuit.
         track_file: Option<&crate::campaign::custom::TrackFile>,
-    ) -> Option<Result<crate::campaign::launch::CellPlan, Refusal>> {
+    ) -> Option<Result<oag_raceplay::campaign::launch::CellPlan, Refusal>> {
         let shell = self.shell.as_ref()?;
         // The pure half - mode, circuits, class, laps, kill target - is
-        // `crate::campaign::launch::plan_cell`, so a disc-backed test holds
+        // `oag_raceplay::campaign::launch::plan_cell`, so a disc-backed test holds
         // it to every cell a title ships. A `Zone` cell's own `class` is the
         // literal string `"Zone"`, not a speed class: it races Venom, as the
         // race box does. Any other unreadable class races the RACE page's
@@ -393,7 +393,7 @@ impl Session {
             .race
             .speed_classes
             .map_or(&[][..], |classes| classes.names);
-        Some(crate::campaign::launch::plan_cell_for(
+        Some(oag_raceplay::campaign::launch::plan_cell_for(
             cell,
             &self.settings.race.class,
             ladder,

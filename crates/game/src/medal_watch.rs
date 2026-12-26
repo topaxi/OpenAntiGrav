@@ -120,7 +120,7 @@ pub fn improvement(had: Option<Medal>, now: Option<Medal>) -> Option<Medal> {
 /// this alone.
 pub fn arm(cell: &Cell, difficulty: Difficulty, race: &mut Race) {
     if cell.mode == Mode::Zone
-        || cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string())
+        || cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string())
     {
         race.set_medal_targets(Some(cell.targets_for_difficulty(difficulty)), difficulty);
     }
@@ -141,7 +141,7 @@ pub fn tick(
     race: &mut Race,
 ) -> Option<Medal> {
     arm(cell, difficulty, race);
-    if cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string()) {
+    if cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string()) {
         // The line and the cue are Zone's and Speed Lap's own, so nothing is raised.
         return None;
     }

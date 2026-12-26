@@ -46,7 +46,7 @@ pub(super) fn track_entries(
                 title,
                 &track.id,
                 mode,
-                crate::pending_race::raced_class(mode, settings.race.class.trim()).as_str(),
+                oag_raceplay::campaign::raced_class(mode, settings.race.class.trim()).as_str(),
             );
             let measured = distance.filter(|_| track.id == settings.race.track);
             let empty = || {

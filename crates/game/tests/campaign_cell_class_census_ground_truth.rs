@@ -1,6 +1,6 @@
 //! Which `class` a campaign cell authors, on every title that ships grids.
 //!
-//! `oag_game::campaign::launch::plan_cell` races a cell whose class is not one of
+//! `oag_raceplay::campaign::launch::plan_cell` races a cell whose class is not one of
 //! `SpeedClass`'s four (a Zone cell's literal `Zone`) at its mode's fixed class,
 //! else at the RACE page's; `plan_cell_for` adds the title's own longer ladder, which is
 //! how Wipeout Pure's `Vector` races as Vector. The census, taken 2026-10-12
@@ -24,7 +24,7 @@ fn classes(archives: &mut Archives, entry: &str, grid_archive: Option<&str>) -> 
         .inspect(|cell| {
             if cell.class == "NitroBattle" {
                 assert!(
-                    oag_game::campaign::race_mode_for_cell(cell.mode.clone())
+                    oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())
                         .and_then(oag_race::Mode::fixed_class)
                         .is_some(),
                     "{}: a NitroBattle-class cell whose mode does not fix its class, so the                      mode name would be read as a class",
@@ -40,8 +40,8 @@ fn classes(archives: &mut Archives, entry: &str, grid_archive: Option<&str>) -> 
 /// Every Zone and Detonator cell plans as Venom whatever class the RACE page holds. A Zone
 /// cell authors the literal `Zone`, so this fails if the plan goes back to the page's class.
 fn assert_a_zone_cell_races_venom(cell: &oag_tables::race_campaign::Cell) {
-    use oag_game::campaign::launch::plan_cell;
-    let fixed = oag_game::campaign::race_mode_for_cell(cell.mode.clone())
+    use oag_raceplay::campaign::launch::plan_cell;
+    let fixed = oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())
         .and_then(oag_race::Mode::fixed_class)
         .is_some();
     if !fixed {
