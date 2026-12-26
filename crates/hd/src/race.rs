@@ -1327,7 +1327,17 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x000f8610`) calls it once per body at `0x000f8854`
     // (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step"). Confidence 95.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
-    update: oag_title::craft_laws::UpdateLaws::PULSE,
+    // The pair resolver (`0x000f7bc0`) with the file's `shipShipCofR` as `e`, each impulse at the
+    // contact point and no weights, and the broadphase that lists a touching pair from each
+    // craft's side (`0x00038978`-`0x000389b4`): 27 contacts of the running original, both craft
+    // (`docs/ghidra/functions/ps3-hdfury-eu/craft-pair-contact.md`). Confidence 95.
+    update: oag_title::craft_laws::UpdateLaws {
+        pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
+        pair_spins: oag_title::pre_race::Sourced::measured(true),
+        pair_immovability: oag_title::pre_race::Sourced::measured(false),
+        pair_from_both_sides: oag_title::pre_race::Sourced::measured(true),
+        ..oag_title::craft_laws::UpdateLaws::PULSE
+    },
     // No cage from the track header: HD's `CollisionCageFx` module (`0x0007bf40`-`0x0007d0f0`,
     // Pulse's literals) has no static caller, the track's `collisionCageEnabled` definition
     // attribute (`+0x1b7`, default `0`) is set by no HD definition, and on Chenghou Project, the

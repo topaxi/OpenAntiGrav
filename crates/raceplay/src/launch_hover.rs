@@ -173,6 +173,7 @@ pub(crate) fn physics_laws(laws: Option<&CraftLaws>) -> oag_physics::laws::Laws 
             restitution_plus_one: pulse.pair.restitution_plus_one,
             spins: laws.update.pair_spins.value,
             immovability: laws.update.pair_immovability.value,
+            from_both_sides: laws.update.pair_from_both_sides.value,
         },
         integrator_steps: laws.integrator_steps.value,
         pitch_damping_grid: laws.code_pitch.map(|pitch| pitch.value.grid_damping),

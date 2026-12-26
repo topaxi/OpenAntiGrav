@@ -25,10 +25,8 @@ difficulty: medium (40)
   hurts the craft it struck alone (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`). HD's Bomb page already reads one
   struck craft. Pulse's own listing has the stun waiting too (`engine.md`, "The slowdown mechanic"), and
   `oag_physics::forces` does not.
-- **Craft against craft on Omega** is read and matched (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`). Open: the push against a
-  measured depth, a separating contact inside the 0.5 gate, the damage a bump costs (the team collision multipliers
-  `0.005`/`0.035` are parsed and have no reader in the text), and the same law on 2048 (its Vita binary is not here) and HD
-  (resolver unread; HD keeps Pulse's).
+- **Craft against craft** is matched on Omega, 2048 and HD, each by its own resolver (the three `craft-pair-contact.md` pages).
+  Open on Omega: whether a pair is resolved from both sides as HD's is, and the damage a bump costs, read and not logged.
 - **The nose turned under the 2048 rules** is ported from the read and no capture shows it: drive one front corner into a
   wedge on Altima.
 - **Zone.** `oag_omega::race::ZONE_HOVER_RIG` carries the ray's gain and not its reach (`last distance + 7`) or its pitch

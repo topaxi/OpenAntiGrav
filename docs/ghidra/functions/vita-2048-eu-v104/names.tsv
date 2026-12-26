@@ -337,7 +337,7 @@
 0x811d2742	function	Body_Integrate	82	craft-laws.md
 0x811d30b0	function	Body_AddTorque	72	craft-laws.md
 0x811d3eaa	function	Body_ResolveContact	84	craft-laws.md
-0x811d38f6	function	Body_ResolveContactPair	70	craft-laws.md
+0x811d38f6	function	Body_ResolveContactPair	94	craft-pair-contact.md
 0x811d41c4	function	Physics_StepWorld	78	craft-laws.md
 0x8118b884	function	Collision_GetContact	84	craft-laws.md
 0x811a19fc	function	Collision_PairRestitution	84	craft-laws.md
@@ -921,3 +921,5 @@
 0x811edc8e	function	LeachBeamManager_Update	85	shield.md
 0x81177472	function	Race_ComputeGridLayout	92	ai-locate.md
 0x81177b00	function	Race_PlaceGrid	92	ai-locate.md
+0x8118a75a	function	Collision_TestBoxBox	85	craft-pair-contact.md
+0x81191292	function	Broadphase_FindPairs	80	craft-pair-contact.md

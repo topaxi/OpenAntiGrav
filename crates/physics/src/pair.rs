@@ -14,12 +14,15 @@
 //! has a separating test the one-body path lacks: a pair already moving apart faster than
 //! [`SEPARATING_LIMIT`] is left alone.
 //!
-//! # Omega's resolver differs in three terms
+//! # Wipeout HD, 2048 and Omega differ
 //!
-//! [`respond_by`] takes the title's [`crate::laws::PairLaws`]. Omega's (v1.07 `Physics_StepWorld`,
-//! `0x013463f0`, `docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`) has `e` read from
-//! the global file, applies each craft's impulse at the contact point so it spins the craft, and
-//! weights the two impulses and the push by the craft's `immovability`. The shape test is the same.
+//! [`respond_by`] takes the title's [`crate::laws::PairLaws`]. All three read `e` from the global
+//! file and apply each craft's impulse at the contact point, so it spins the craft. HD's
+//! (`0x000f7bc0`, `docs/ghidra/functions/ps3-hdfury-eu/craft-pair-contact.md`) runs once from
+//! each craft's side; 2048's (`0x811d38f6`,
+//! `docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`) and Omega's (v1.07
+//! `Physics_StepWorld`, `0x013463f0`, `docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`)
+//! weight the two impulses and the push by the craft's `immovability`. The shape test is the same.
 
 use oag_core::math::Vec3;
 
@@ -41,11 +44,11 @@ pub const SEPARATING_LIMIT: f32 = 0.5;
 pub const POSITIONAL_SPLIT: f32 = 0.25;
 
 /// How much of the difference in two craft's immovability a pair's impulses take away from the
-/// sturdier one: Omega's `0.8` (`0x01860324`).
+/// sturdier one: 2048's and Omega's `0.8` (Omega `0x01860324`).
 pub const IMMOVABILITY_IMPULSE: f32 = 0.8;
 
 /// How much of the difference in immovability moves the overlap's push from the sturdier craft to
-/// the other: Omega's `0.2` (`0x01860328`).
+/// the other: 2048's and Omega's `0.2` (Omega `0x01860328`).
 pub const IMMOVABILITY_PUSH: f32 = 0.2;
 
 /// A resolved contact between two craft.
@@ -58,11 +61,14 @@ pub struct PairContact {
     /// The contact point: the midpoint of the two box centres (see [`overlap`]), the record the
     /// original's pair contact ring entries carry for the spark dispatch.
     pub point: Vec3,
-    /// The magnitude of the impulse along the normal before any weighting.
+    /// The impulse along the normal before any weighting, the first pass's where the title
+    /// resolves a pair from both sides.
     pub impulse: f32,
-    /// The length of the impulse craft A received: [`Self::impulse`] times its weight.
+    /// The length of the impulse craft A received: [`Self::impulse`] times its weight, both
+    /// passes' lengths together where there are two, since each writes its own ring record and
+    /// the shield pays for both.
     pub impulse_a: f32,
-    /// The length of the impulse craft B received.
+    /// The same for craft B.
     pub impulse_b: f32,
 }
 
@@ -279,8 +285,8 @@ pub fn resolve_by(laws: &Laws, a: Side<'_>, b: Side<'_>) -> Option<PairContact> 
 /// degrees per second of yaw in one tick at a fast, offset first contact (`vn` around `-150`),
 /// reported from play as far more spin than the originals. The original produces none.
 ///
-/// **This is the pair path only, and Pulse's.** Omega's applies each impulse at the contact
-/// point ([`crate::laws::PairLaws::spins`]). A craft against the *track* goes through `Body_ResolveContact`
+/// **This is the pair path only, and Pulse's.** HD's, 2048's and Omega's apply each impulse at the
+/// contact point ([`crate::laws::PairLaws::spins`]). A craft against the *track* goes through `Body_ResolveContact`
 /// and [`crate::wall`], which pass the real contact point (`0x0884eea4: move a1,s1`) and spin
 /// the craft at the `0.1` share `wall::ANGULAR_IMPULSE_SCALE` carries.
 ///
@@ -327,7 +333,38 @@ pub fn respond(
 /// omega_i += 0.1 * I^-1 (r_i x J_i)           (spin applied at the contact point)
 /// A       += n * (0.25 - 0.2 d) depth         B -= n * (0.25 + 0.2 d) depth
 /// ```
+///
+/// 2048's is the same; HD's is the same with `d = 0`, and runs a second time on the same contact
+/// with the craft exchanged ([`crate::laws::PairLaws::from_both_sides`]). `None` when the first pass's
+/// gate refuses the pair: the second would refuse it too.
 pub fn respond_by(
+    laws: &Laws,
+    (a, immovability_a): (&mut ShipState, f32),
+    (b, immovability_b): (&mut ShipState, f32),
+    (normal, point, depth): (Vec3, Vec3, f32),
+) -> Option<PairContact> {
+    let mut contact = respond_once(
+        laws,
+        (a, immovability_a),
+        (b, immovability_b),
+        (normal, point, depth),
+    )?;
+    if laws.pair.from_both_sides
+        && let Some(second) = respond_once(
+            laws,
+            (b, immovability_b),
+            (a, immovability_a),
+            (-normal, point, depth),
+        )
+    {
+        contact.impulse_a += second.impulse_b;
+        contact.impulse_b += second.impulse_a;
+    }
+    Some(contact)
+}
+
+/// One pass of [`respond_by`].
+fn respond_once(
     laws: &Laws,
     (a, immovability_a): (&mut ShipState, f32),
     (b, immovability_b): (&mut ShipState, f32),
@@ -375,8 +412,8 @@ pub fn respond_by(
 
     // Pulse applies each at its own centre: the linear half only.
     if pair.spins {
-        apply_at_point(&mut a.body, r_a, on_a, laws);
-        apply_at_point(&mut b.body, r_b, on_b, laws);
+        apply_at_point(&mut a.body, r_a, on_a);
+        apply_at_point(&mut b.body, r_b, on_b);
     } else {
         a.body.apply_impulse(on_a);
         b.body.apply_impulse(on_b);
@@ -403,9 +440,12 @@ fn lighter(x: f32) -> f32 {
 }
 
 /// `Body_ApplyImpulseAtPoint`: the impulse through the mass and, at `lever` from the centre, the
-/// turn the wall's resolver gives ([`crate::wall::angular_kick`]).
-fn apply_at_point(body: &mut Body, lever: Vec3, impulse: Vec3, laws: &Laws) {
-    let kick = crate::wall::angular_kick(body, lever, impulse, laws.momentum_rides_body);
+/// tensor's share of the torque ([`crate::wall::angular_kick`]). The tensor is applied in world
+/// axes whatever the title's [`Laws::momentum_rides_body`]: HD's captured contacts leave the
+/// stored rate at the tensor times the new momentum
+/// (`docs/ghidra/functions/ps3-hdfury-eu/craft-pair-contact.md`, "The turn").
+fn apply_at_point(body: &mut Body, lever: Vec3, impulse: Vec3) {
+    let kick = crate::wall::angular_kick(body, lever, impulse, true);
     body.apply_impulse(impulse);
     body.angular_velocity += kick;
 }
