@@ -7,7 +7,7 @@ mod face;
 mod kit;
 
 pub use draw::artwork;
-pub use face::release as release_fields;
+pub use face::{prepare as prepare_fields, release as release_fields};
 
 pub use super::icons::PIXELS;
 use super::icons::sized;
@@ -233,6 +233,14 @@ impl Chooser {
     #[must_use]
     pub fn is_route(&self) -> bool {
         self.cards.as_ref().is_some_and(|cards| cards.clock.on)
+    }
+
+    /// Works out up to `rows` more rows of what the rows' titles need to turn into one
+    /// another, and says whether it is all there ([`prepare_fields`] does the lot).
+    pub fn warm_title_fields(&self, rows: usize) -> bool {
+        let titles: Vec<String> = self.rows.iter().map(|row| self.row_title(row)).collect();
+        let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+        face::warm(&titles, rows)
     }
 
     /// Draws the cards in this look.
