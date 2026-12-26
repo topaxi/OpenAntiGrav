@@ -106,6 +106,8 @@ def take_pair(args, env, doc, circuit, place, share, pose):
            "--exact-pose"]
     if pose is not None:
         cmd += ["--place=" + ",".join(pose)]
+        if args.place_settle:
+            cmd += ["--place-settle", str(args.place_settle)]
     result = run(cmd, dict(env, OAG_RPCS3_ATTACH="1", OAG_HD_CAPTURE_KIND="cold_boot",
                            OAG_HD_CAPTURE_PATH="cold boot (no savestate): the glass stays clean"),
                  900, args.work / "logs" / ("%s-%s.log" % (circuit["id"], place)))
@@ -129,6 +131,7 @@ def main():
     ap.add_argument("--image", type=Path, default=ce.MAIN / "data" / "images" / "hdfury-ps3-eu-dec.iso")
     ap.add_argument("--oag-game", type=Path, required=True)
     ap.add_argument("--places-bin", type=Path, default=ROOT / "target" / "debug" / "examples" / "circuit_places")
+    ap.add_argument("--place-settle", type=float, help="game seconds to hold before the shot, for a place that settles slowly")
     ap.add_argument("--attempts", type=int, default=2)
     args = ap.parse_args()
     if os.environ.get("OAG_COMPARE_PLATFORM") != "hd-fury":
