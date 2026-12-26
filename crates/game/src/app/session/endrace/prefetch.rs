@@ -221,7 +221,7 @@ impl EndRacePrepArgs {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        let screens = match crate::endrace::pure::load(
+        let screens = match oag_ui_screens::shell::endrace::pure::load(
             archives,
             pure.entry,
             &self.strings,

@@ -138,10 +138,11 @@ fn fly_to_the_line(race: &mut race::Race, ticks: u32) -> bool {
 /// say nothing of the race.
 mod endrace {
     use oag_game::boot;
-    use oag_game::endrace::pure::{Facts, PureScreens, load, model};
+    use oag_game::endrace::pure::{Facts, model};
     use oag_ui::frontend::Draw;
     use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Page};
     use oag_ui_screens::picker::FaceScales;
+    use oag_ui_screens::shell::endrace::pure::{PureScreens, load};
 
     pub struct Screens {
         pub screens: PureScreens,
@@ -638,7 +639,7 @@ fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
     );
 
     let mut archives = oag_pure::open(&source).expect("open as Pure");
-    let layout = oag_game::endrace::pure::load_reveal(
+    let layout = oag_ui_screens::shell::endrace::pure::load_reveal(
         &mut archives,
         oag_pure::FRONT_END.root,
         &words.strings,

@@ -8,9 +8,9 @@
 
 use anyhow::Result;
 
-use crate::endrace::pure::PureScreens;
 use crate::render::Renderer;
 use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Press};
+use oag_ui_screens::shell::endrace::pure::PureScreens;
 
 /// Ticks after the finish before a confirm may turn a page. **Chosen, not measured**: a
 /// throttle held across the line must not dismiss a page the player has not seen.
