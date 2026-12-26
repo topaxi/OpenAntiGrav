@@ -82,6 +82,10 @@ pub(super) fn grid(actions: Vec<Action>, top: f32, scale: f32) -> Vec<(Action, [
     let columns = if too_tall { COLUMNS + 1 } else { COLUMNS };
     let pitch = PITCH * COLUMNS as f32 / columns as f32;
     let width = WIDTH - (PITCH - pitch);
+    // The rows close up when even that many columns would run off the bottom.
+    let rows = teams.div_ceil(columns) as f32;
+    let room = (PAGE - 4.0 - HEIGHT * scale - top) / rows.max(1.0);
+    let step = step.min(room.max(HEIGHT * scale));
     actions
         .into_iter()
         .enumerate()

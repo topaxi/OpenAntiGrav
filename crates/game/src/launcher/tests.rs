@@ -9,11 +9,15 @@ mod package_screen;
 mod steam_screen;
 
 use super::*;
+use oag_display::space::SCREEN;
 use oag_ui::frontend::Align;
+use oag_ui_screens::shell::launcher::page::{LEFT, RIGHT};
 use oag_ui_screens::shell::launcher::{
-    Build, FIRST_ROW, MARGIN, NAME_COLUMN, ROW, TITLE_COLUMN, UNAVAILABLE, build_label,
-    hint_entries, row_at,
+    Build, NAME_COLUMN, ROW, TITLE_COLUMN, UNAVAILABLE, build_label, hint_entries, row_at,
 };
+
+/// Where the list's first row stands at 16:9.
+const FIRST_ROW: f32 = 74.0;
 
 fn playable(name: &str) -> Candidate {
     Candidate {
@@ -227,11 +231,7 @@ fn every_line_fits_on_screen() {
             Align::Centre => (x - width / 2.0, x + width / 2.0),
             Align::Right => (x - width, x),
         };
-        assert!(
-            right <= SCREEN.0 - MARGIN,
-            "{text:?} ends at {right}, past {}",
-            SCREEN.0 - MARGIN
-        );
+        assert!(right <= RIGHT, "{text:?} ends at {right}, past {}", RIGHT);
         assert!(left >= 0.0, "{text:?} starts at {left}, off the left edge");
     }
 }
@@ -260,10 +260,10 @@ fn title_and_provenance_columns_do_not_overlap_their_neighbour() {
     for row in launcher.rows() {
         let title_width = oag_ui::font::measure(&atlas, row.title());
         assert!(
-            MARGIN + title_width <= TITLE_COLUMN,
+            LEFT + title_width <= TITLE_COLUMN,
             "{:?} ends at {}, past the provenance column at {TITLE_COLUMN}",
             row.title(),
-            MARGIN + title_width
+            LEFT + title_width
         );
 
         let provenance = row.provenance();
@@ -427,10 +427,10 @@ fn the_refusal_text_is_on_screen_and_fits_it() {
     let mut drawn = Vec::new();
     for draw in draw_list(&launcher) {
         if let Draw::Text { x, text, .. } = draw
-            && x == MARGIN
+            && x == LEFT
         {
             assert!(
-                x + oag_ui::font::measure(&atlas, &text) <= SCREEN.0 - MARGIN,
+                x + oag_ui::font::measure(&atlas, &text) <= RIGHT,
                 "{text:?} runs off the screen"
             );
             drawn.push(text);
@@ -473,10 +473,7 @@ fn the_desktop_not_found_screen_names_its_folder_and_fits() {
         for draw in draw_list(&launcher) {
             if let Draw::Text { x, text, .. } = draw {
                 let width = oag_ui::font::measure(&atlas, &text);
-                assert!(
-                    x + width <= SCREEN.0 - MARGIN,
-                    "{text:?} runs off the screen"
-                );
+                assert!(x + width <= RIGHT, "{text:?} runs off the screen");
                 named |= text.trim() == folder
                     || (text.trim().starts_with("...") && folder.ends_with(&text.trim()[3..]));
             }
@@ -569,10 +566,10 @@ fn the_list_footer_names_the_cross_and_escape_where_it_draws_them() {
     let line = oag_ui::hints::line_text(&hint_entries(launcher.words()));
     let at = |text: &str| oag_ui::font::measure(oag_ui::font::builtin(), text);
     let start = line.find("ENTER").unwrap();
-    assert!((hints[0].rect[0] - (MARGIN + at(&line[..start]))).abs() < 0.01);
+    assert!((hints[0].rect[0] - (SCREEN.0 - RIGHT + at(&line[..start]))).abs() < 0.01);
     assert!((hints[0].rect[2] - at("ENTER OR X START")).abs() < 0.01);
     let quit = line.find("ESCAPE").unwrap();
-    assert!((hints[1].rect[0] - (MARGIN + at(&line[..quit]))).abs() < 0.01);
+    assert!((hints[1].rect[0] - (SCREEN.0 - RIGHT + at(&line[..quit]))).abs() < 0.01);
     let middle = |rect: [f32; 4]| (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
     assert_eq!(
         oag_ui::hints::hit(&hints, middle(hints[1].rect)),
