@@ -3932,3 +3932,40 @@ road visibly; save a state each frame before the grab and keep the one ours matc
 PCSX2 2.9.168 refuses the 2.9.39 race states; walk to a race again
 ([pcsx2-debugger.md](../reverse-engineering/pcsx2-debugger.md), "The walk into a race"),
 and answer the 60 Hz prompt `no`: the main-menu state saved on 2.9.168 is 60 Hz.
+
+## Weather in a pair (Pulse and Pure PSP, 2026-12-26)
+
+The mist overlay's pattern and the lens's drops are random held state: two frames of the same place differ
+by tens of grey in the mist alone, so a pair on a weather circuit is taken one of two ways.
+
+- **Off** (`--weather off` on `psp-pulse-pair.py` and `psp-pure-pair.py`; Pure's node is laid out
+  differently, `docs/rendering/pure-weather.md`, "The node"). The original's mist opacity and target (weather node
+  `+0x450`/`+0x454`) are written `0` at the `Weather_Update` stop before the grab, and the draw index
+  (resource `+0xb8`, resource at instance `+0x20`) of the lens effect (node `+0x84`) and of the rain or snow
+  (node `+0x88`) is written `9`, which draws nothing. Ours draws with `--weather-off`. The writes are listed
+  in `original.provenance.ram_writes`, and the record's caveats say weather is off on both sides. The frame with
+  the writes differs from the frame without them only by the mist (a smooth additive veil) and the drops; the
+  HUD draws over both.
+- **On** (`--weather read`). Nothing is written. The overlay's two layers (phase `+0x44`, scroll `+0x3c`,
+  turn `+0x54`, UV offsets `+0x64`) and the node's opacity are read at that stop and handed to ours as
+  `--weather-mist`; where the original's lens is dry (no live drop and its emitter off, the state after a
+  covered section) ours gets `--weather-lens-dry`. The drops and the rain or snow remain random and differ.
+
+`--weather-off`, `--weather-mist` and `--weather-lens-dry` are capture-only: they need `--screenshot` and are
+refused on a network or driven race, and no menu row or setting reads them. `psp_weather.py` holds both
+titles' offsets, reads and writes (`python3 scripts/psp_weather.py` self-tests its flag formatting). Pure's grab
+is the window at the stop, so four updates run after the writes before it.
+
+A craft posed under a roof shows a wet lens in ours because it is posed from tick 0, where the first section
+edge is "covered to covered" and leaves the lens alone; the original's craft drove there and dried. The flag
+is a capture aid for that, not a change to the race.
+
+**Pulse PS2** takes the same two modes through `pcsx2-tour.py`, from each place's grab state.
+`--regrab-without-weather` loads the state, writes the weather off (`ps2_weather.py`), holds the craft on its place
+again and grabs into `<work>/grabs-off`; `--rebuild --weather off` builds from those, `--rebuild --weather read`
+from the original grabs with the state's own mist. Ours draws no mist on that disc yet, so a PS2 `read` pair says so.
+
+
+The page's own line for such a place comes from `original.weather.mode` (`compare-page.py`, `weather_note`): `off`
+and `read` each have one; `covered` (a place under cover whose original frame was kept, with only ours re-rendered
+with `--weather-off`, the mode set by hand in its `pair.json`) has none.
