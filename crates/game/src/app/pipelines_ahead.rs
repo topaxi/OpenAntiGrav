@@ -4,11 +4,12 @@
 //!
 //! [`Session::tend_pipelines_ahead`] runs once a frame and compares what the player's next race
 //! would ask for with what the pass under way compiles: the title's common set once its menus are
-//! up, then what else the circuit the RACE page stands on asks for, and a confirmed circuit's own
+//! up with the circuit the RACE page stands on ([`Standing`]), and a confirmed circuit's own first
 //! once there is one. Anything else (a race loading or on screen,
 //! the launcher, another title, another device) stops the pass.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use oag_mesh_render::mesh_render::{ahead::Pass, recorded};
 
@@ -24,7 +25,52 @@ struct Asked {
     kind: &'static str,
     /// The confirmed circuit ([`recorded::circuit_name`]).
     circuit: Option<String>,
+    /// The circuit the RACE page stands on, while none is confirmed.
+    guess: Option<String>,
     settings: recorded::Settings,
+}
+
+/// `race.track` as the RACE page of a title stands on it in one mode.
+#[derive(Clone, PartialEq)]
+struct Row {
+    title: &'static str,
+    mode: oag_race::Mode,
+    track: String,
+}
+
+/// The circuit the RACE page stands on, followed once the page has stood on it for [`SETTLED`]: a
+/// title that starts a race from that page confirms no circuit anywhere, and a player running
+/// through the circuits must start nothing.
+#[derive(Default)]
+struct Standing {
+    followed: Option<Row>,
+    /// What the page moved on to since, and when.
+    moved: Option<(Row, Instant)>,
+}
+
+const SETTLED: Duration = Duration::from_secs(1);
+
+impl Standing {
+    /// Whether to follow the page to `row` now. The first look settles at once.
+    fn follow(&mut self, row: Row, now: Instant) -> bool {
+        if self.followed.as_ref() == Some(&row) {
+            self.moved = None;
+            return false;
+        }
+        let settled = match &self.moved {
+            _ if self.followed.is_none() => true,
+            Some((moved, since)) if *moved == row => now.duration_since(*since) >= SETTLED,
+            _ => {
+                self.moved = Some((row, now));
+                return false;
+            }
+        };
+        if settled {
+            self.moved = None;
+            self.followed = Some(row);
+        }
+        settled
+    }
 }
 
 /// The session's pass.
@@ -33,7 +79,11 @@ pub(crate) struct PipelinesAhead {
     off: bool,
     /// The pass, what it is for, and the store of the device it compiles on.
     running: Option<(Pass, Asked, RacePipelines)>,
+    /// The confirmed circuit.
     circuit: Option<String>,
+    standing: Standing,
+    /// The circuit [`Self::standing`] follows.
+    guess: Option<String>,
 }
 
 impl PipelinesAhead {
@@ -43,6 +93,8 @@ impl PipelinesAhead {
             off: !wanted(setting.as_deref(), windowed),
             running: None,
             circuit: None,
+            standing: Standing::default(),
+            guess: None,
         }
     }
 
@@ -57,11 +109,14 @@ impl PipelinesAhead {
         self.running = None;
     }
 
-    /// Whether a pass is still compiling, for a `--drive` script to wait on.
+    /// Whether a pass is still compiling, or about to follow the RACE page, for a `--drive`
+    /// script to wait on.
     pub(crate) fn is_compiling(&self) -> bool {
-        self.running
-            .as_ref()
-            .is_some_and(|(pass, ..)| !pass.is_done())
+        self.standing.moved.is_some()
+            || self
+                .running
+                .as_ref()
+                .is_some_and(|(pass, ..)| !pass.is_done())
     }
 }
 
@@ -111,6 +166,9 @@ impl Session {
             self.stack.top(),
             Stage::Frontend(_) | Stage::Menu(_) | Stage::Screen(_)
         ) && self.stack.paused_race().is_none();
+        if in_menus {
+            self.follow_race_page();
+        }
         let asked = in_menus.then(|| self.pipelines_wanted()).flatten();
         let Some(asked) = asked else {
             self.pipelines_ahead.stop();
@@ -126,12 +184,6 @@ impl Session {
             return;
         }
         let device = self.gpu.device.clone();
-        // Where the player last raced, a guess until a circuit is confirmed. Not compared above:
-        // looking through the circuits starts nothing.
-        let guess = self.shell.as_ref().and_then(|shell| {
-            let track = shell.track(self.race_mode(), &self.settings.race.track)?;
-            Some(recorded::circuit_name(&track.entry_name(), asked.kind))
-        });
         let list = {
             let asked = asked.clone();
             move || {
@@ -143,7 +195,7 @@ impl Session {
                         asked.title
                     );
                 }
-                recording.for_race(asked.kind, asked.circuit.as_deref(), guess.as_deref())
+                recording.for_race(asked.kind, asked.circuit.as_deref(), asked.guess.as_deref())
             }
         };
         // Saved here too: a player who quits before racing keeps what was compiled.
@@ -162,6 +214,33 @@ impl Session {
         self.pipelines_ahead.running = Some((pass, asked, Arc::clone(kept)));
     }
 
+    /// Takes the RACE page's circuit as the guess once the page has settled on it; the first the
+    /// title offers where it stands on none, as a launch does.
+    fn follow_race_page(&mut self) {
+        let mode = self.race_mode();
+        let Some(shell) = &self.shell else { return };
+        let Some((first, _)) = shell.tracks_for(mode).first() else {
+            return;
+        };
+        let stored = &self.settings.race.track;
+        let row = Row {
+            title: shell.title.name,
+            mode,
+            track: stored.clone(),
+        };
+        if !self.pipelines_ahead.standing.follow(row, Instant::now()) {
+            return;
+        }
+        let entry = shell.track(mode, stored).unwrap_or(first).entry_name();
+        let guess = Some(recorded::circuit_name(&entry, self.recorded_kind(mode)));
+        let ahead = &mut self.pipelines_ahead;
+        if ahead.circuit != guess {
+            // Confirmed for a race before this one.
+            ahead.circuit = None;
+        }
+        ahead.guess = guess;
+    }
+
     /// What the menus' next race would ask for, `None` before a title is known.
     fn pipelines_wanted(&self) -> Option<Asked> {
         let title = self.shell.as_ref()?.title;
@@ -172,6 +251,10 @@ impl Session {
             recording,
             kind: self.recorded_kind(self.race_mode()),
             circuit: self.pipelines_ahead.circuit.clone(),
+            guess: match self.pipelines_ahead.circuit {
+                Some(_) => None,
+                None => self.pipelines_ahead.guess.clone(),
+            },
             settings: recorded::Settings {
                 format: self.gpu.output.config.format,
                 samples: profile
@@ -196,6 +279,27 @@ mod tests {
         assert!(!wanted(None, false));
         assert!(wanted(Some("1"), false));
         assert!(!wanted(Some("0"), true));
+    }
+
+    #[test]
+    fn the_race_page_is_followed_once_it_stands_still() {
+        let row = |track: &str| Row {
+            title: "a",
+            mode: oag_race::Mode::SingleRace,
+            track: track.into(),
+        };
+        let begun = Instant::now();
+        let at = |ms| begun + Duration::from_millis(ms);
+        let mut page = Standing::default();
+        assert!(page.follow(row("one"), at(0)), "the first look");
+        assert!(!page.follow(row("one"), at(16)));
+        assert!(!page.follow(row("two"), at(32)));
+        assert!(!page.follow(row("three"), at(900)));
+        assert!(!page.follow(row("three"), at(1800)), "0.9 s on it");
+        assert!(page.follow(row("three"), at(1900)));
+        assert!(!page.follow(row("two"), at(2000)));
+        assert!(!page.follow(row("three"), at(2100)), "back where it was");
+        assert!(page.moved.is_none());
     }
 
     /// Every title names a recording, and each holds what this build's shader can be asked for.
