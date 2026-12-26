@@ -21,7 +21,8 @@ use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::folders;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
-use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
+use n3ds_drive::campaign::Outcome as Campaigned;
+use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
@@ -43,6 +44,7 @@ mod camera;
 #[path = "camera_math.rs"]
 mod math;
 mod cards;
+mod campaign;
 mod countdown;
 mod craft;
 mod figures;
@@ -155,6 +157,8 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
 }
 
 struct Session {
+    /// What the race was loaded with; a campaign cell's differs from the RACE page's picks.
+    choice: Choice,
     /// Whose disc the data folder was made from.
     title: &'static oag_title::Title,
     pick: Pick,
@@ -182,6 +186,11 @@ struct Session {
 
 impl Session {
     fn new(offer: &Offer, pick: &Pick) -> Result<Self, String> {
+        Self::of(offer, pick, choice(pick, offer))
+    }
+
+    /// The race `choice` asks for, the RACE page left on `pick`.
+    fn of(offer: &Offer, pick: &Pick, choice: Choice) -> Result<Self, String> {
         let file = format!("handling/{}.xml", pick.team);
         let camera = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
         let stats = handling::from_blob(&camera).map_err(|e| format!("{file}: {e}"))?;
@@ -189,7 +198,6 @@ impl Session {
         // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
         // loader.
         let loading = now();
-        let choice = choice(pick, offer);
         let mut field = Field::load("disc", &choice)?;
         let (effects, points) = field.load_effects("disc", &choice)?;
         for (slot, nozzle) in points.nozzles.into_iter().enumerate() {
@@ -216,6 +224,7 @@ impl Session {
             weapons: choice.weapons,
             pick: pick.clone(),
             language: choice.language.clone(),
+            choice,
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
@@ -979,7 +988,9 @@ fn run(
         picks::opening(&offer)
     };
     let mut session = Session::new(&offer, &opening)?;
-    let (mut keeper, kept_lines) = records::Keeper::open(testing);
+    // A test file: the autopilot's races are filed, in a file of their own.
+    let test_records = std::fs::metadata("romfs:/testrecords").is_ok();
+    let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
     keeper.chase(&mut session.field);
     let mut disc =
@@ -1090,6 +1101,9 @@ fn run(
         None => Flow::at(Step::Race),
     };
     let mut menu_input = Input::default();
+    // `RACE CAMPAIGN`'s screens while they are up, and the cell a campaign race was taken from.
+    let mut campaign: Option<campaign::Screens> = None;
+    let mut grid_cell: Option<String> = None;
     // The disc's results screens over a finished race.
     let mut board: Option<Finished> = None;
     let mut pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
@@ -1160,7 +1174,41 @@ fn run(
         let mut start = None;
         let mut begun = false;
         let mut relanguaged = None;
-        if let Some(shown_menu) = &mut menu {
+        let mut cell_race = None;
+        if let Some(screens) = &mut campaign {
+            if down.contains(KeyPad::START) {
+                if let Some(screens) = campaign.take() {
+                    for line in screens.close(&mut keeper, &mut world.pages) {
+                        link.line(&line);
+                    }
+                }
+                break;
+            }
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            if !hid.keys_held().is_empty() {
+                touched = at;
+            }
+            let outcome = screens.update(&mut menu_input);
+            if !matches!(outcome, Campaigned::Stay)
+                && let Some(screens) = campaign.take()
+            {
+                for line in screens.close(&mut keeper, &mut world.pages) {
+                    link.line(&line);
+                }
+            }
+            if let Campaigned::Race { cell, difficulty } = outcome {
+                let pick = menu.as_ref().map_or(&session.pick, Front::pick);
+                match cell_choice(pick, &offer, &cell, difficulty) {
+                    Ok(race) => {
+                        grid_cell = Some(cell.name.clone());
+                        start = Some(pick.clone());
+                        cell_race = Some(race);
+                        flow.press(Press::Start);
+                    }
+                    Err(error) => link.line(&error),
+                }
+            }
+        } else if let Some(shown_menu) = &mut menu {
             let naming = shown_menu.naming().is_open();
             if down.contains(KeyPad::START) && !naming {
                 break;
@@ -1200,6 +1248,36 @@ fn run(
             }
             if start.is_some() {
                 flow.press(Press::Start);
+                grid_cell = None;
+            }
+            if shown_menu.take_campaign()
+                && let Some(shell) = &disc
+            {
+                match campaign::Screens::open(
+                    shell,
+                    &keeper,
+                    &offer,
+                    shown_menu.pick(),
+                    None,
+                    &mut world.pages,
+                ) {
+                    Ok((screens, lines)) => {
+                        campaign = Some(screens);
+                        for line in lines {
+                            link.line(&line);
+                        }
+                        for line in machine::memory() {
+                            link.line(&line);
+                        }
+                    }
+                    Err(error) => {
+                        println!("{error}");
+                        link.line(&error);
+                    }
+                }
+                link.save();
+                menu_input.begin_frame(menu_held(hid.keys_held()));
+                touched = at;
             }
             if !hid.keys_held().is_empty() {
                 touched = at;
@@ -1353,6 +1431,21 @@ fn run(
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
+            // RETURN TO GRID: the screens again, on the cell that was flown.
+            if let (Some(cell), Some(shell)) = (grid_cell.take(), &disc) {
+                let pick = menu.as_ref().map_or(&session.pick, Front::pick);
+                match campaign::Screens::open(
+                    shell,
+                    &keeper,
+                    &offer,
+                    pick,
+                    Some(&cell),
+                    &mut world.pages,
+                ) {
+                    Ok((screens, _)) => campaign = Some(screens),
+                    Err(error) => link.line(&error),
+                }
+            }
         }
         let started = start.is_some();
         let fresh = started || restart;
@@ -1365,13 +1458,19 @@ fn run(
             if !testing {
                 picks::keep(&pick, &options);
             }
-            let other = pick != session.pick || offer.language != session.language;
+            let other = cell_race.is_some()
+                || session.choice.cell.is_some()
+                || pick != session.pick
+                || offer.language != session.language;
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other || session.field.race.core.sim.world.tick > 0;
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
-                session = Session::new(&offer, &pick)?;
+                session = match cell_race.take() {
+                    Some(race) => Session::of(&offer, &pick, race)?,
+                    None => Session::new(&offer, &pick)?,
+                };
                 keeper.chase(&mut session.field);
                 let pages = world.pages.take();
                 world = screen.loading(|| {
@@ -1400,7 +1499,7 @@ fn run(
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
             audio.stop();
-            session = Session::new(&offer, &session.pick.clone())?;
+            session = Session::of(&offer, &session.pick.clone(), session.choice.clone())?;
             keeper.chase(&mut session.field);
             for line in audio.load(&offer, &mut session) {
                 link.line(&line);
@@ -1419,7 +1518,9 @@ fn run(
             audio.begin(off, &mut session);
         }
         if fresh && autopilot {
-            session.field.leave_no_record();
+            if !test_records {
+                session.field.leave_no_record();
+            }
             session.field.race.core.sim.set_autopilot(true);
         }
         let (x, y) = hid.circlepad_position();
@@ -1502,6 +1603,8 @@ fn run(
         let mut listed = None;
         if learning {
             listed = disc.as_ref().and_then(menu_gpu::learning_page);
+        } else if let (Some(screens), Some(shell)) = (&campaign, &mut disc) {
+            listed = screens.list(shell);
         } else if let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc) {
             listed = menu_gpu::page(shown_menu, shell);
         } else if let (true, Some(page), Some(shell)) = (flow.paused(), &mut disc_pause, &mut disc) {

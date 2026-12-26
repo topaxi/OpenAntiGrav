@@ -50,7 +50,15 @@ pub fn tree(
     strings: &StringTable,
     title: &'static oag_title::Title,
 ) -> Result<Definition, String> {
-    let support = parsed(support)?;
+    // `RACE CAMPAIGN` reads a grid-shaped campaign; a title without one does not list it.
+    let support = if title.campaign.definition_entry.is_none() {
+        parsed(&support.replace(
+            "serves action:open_campaign\n",
+            "lacks action:open_campaign no screens for this campaign yet\n",
+        ))?
+    } else {
+        parsed(support)?
+    };
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
@@ -119,7 +127,52 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         difficulty: oag_ai::Difficulty::from_name(&pick.difficulty).unwrap_or_default(),
         tuning: offer.tuning.clone(),
         language: offer.language.clone(),
+        cell: None,
     }
+}
+
+/// The race a confirmed campaign cell asks for: the cell's circuit, mode, class and laps, on
+/// the RACE page's team.
+///
+/// # Errors
+///
+/// A cell whose mode or circuit the data folder cannot race.
+pub fn cell_choice(
+    pick: &Pick,
+    offer: &Offer,
+    cell: &oag_tables::race_campaign::Cell,
+    difficulty: oag_tables::race_campaign::Difficulty,
+) -> Result<Choice, String> {
+    let ladder = offer
+        .title()
+        .race
+        .speed_classes
+        .map_or(&[][..], |classes| classes.names);
+    let plan =
+        oag_raceplay::campaign::launch::plan_cell_for(cell, &pick.class, ladder, |mode, id| {
+            offer
+                .circuits
+                .of(mode)
+                .iter()
+                .find(|c| c.id.eq_ignore_ascii_case(id))
+                .map(|c| c.entry.clone())
+        })
+        .map_err(|refusal| format!("{}: {refusal}", cell.name))?;
+    if plan.mode == oag_race::Mode::Tournament {
+        return Err(format!("{}: a tournament cannot run here yet", cell.name));
+    }
+    let mut race = choice(pick, offer);
+    race.mode = plan.mode;
+    race.track.clone_from(&plan.leg_entries[0]);
+    race.class.clone_from(&plan.class);
+    race.weapons = cell.weapons;
+    race.kill_target = plan.eliminator_kill_target;
+    race.cell = Some(Box::new(crate::field::CellRace {
+        cell: oag_raceplay::campaign::cell::raced_cell(cell, plan.mode, Some(difficulty)),
+        difficulty,
+        plan,
+    }));
+    Ok(race)
 }
 
 /// What names a race's speed plans ([`crate::plans::parts`]).
@@ -152,6 +205,8 @@ pub struct Front {
     pick: Pick,
     title: &'static oag_title::Title,
     circuits: Circuits,
+    /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
+    campaign: bool,
     naming: Naming,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
@@ -195,6 +250,7 @@ impl Front {
             pick: pick.clone(),
             title: offer.title(),
             circuits: offer.circuits.clone(),
+            campaign: false,
             naming: Naming::default(),
             strings: strings.clone(),
         })
@@ -216,6 +272,17 @@ impl Front {
         self.menu.seed("language", &Value::Text(current.into()));
         self.menu.settle();
         self
+    }
+
+    /// Whether `RACE CAMPAIGN` was taken, once.
+    pub fn take_campaign(&mut self) -> bool {
+        std::mem::take(&mut self.campaign)
+    }
+
+    /// What the RACE page holds.
+    #[must_use]
+    pub fn pick(&self) -> &Pick {
+        &self.pick
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where
@@ -299,6 +366,7 @@ impl Front {
                         );
                     }
                 }
+                MenuEvent::Fired(Action::OpenCampaign) => self.campaign = true,
                 MenuEvent::Fired(Action::EditPlayerName) => {
                     self.naming.edit(Field::Name, self.title, &self.strings);
                 }

@@ -534,11 +534,7 @@ impl Session {
             return;
         };
         self.inherit_cli_foreign_track(&mut race_options);
-        race_options.track = Some(plan.leg_entries[0].clone());
-        race_options.mode = mode;
-        race_options.class = plan.class;
-        race_options.no_driver_for_class = false;
-        race_options.weapons_override = None;
+        oag_raceplay::campaign::cell::apply_cell(&mut race_options, &cell, &plan, difficulty);
         race_options.grid_teams = Vec::new();
         let preset_team = extras.as_ref().and_then(|e| e.team.clone());
         let mut home = None;
@@ -580,19 +576,11 @@ impl Session {
             self.pipelines_ahead
                 .choose(race_options.track.as_deref(), kind);
         }
-        race_options.eliminator_kill_target = plan.eliminator_kill_target;
-        // A disc cell, and a mod event that names none, race the title's own rules.
+        // A mod event's own rule set; a disc cell's is the title's, which `apply_cell` left.
         race_options.eliminator_rules = extras
             .as_ref()
             .and_then(|extras| extras.eliminator_rules)
             .unwrap_or_default();
-        // A score Eliminator's cell authors its target per rung, `SPElimination_UpdateTarget`'s
-        // `cell+0xd4 + difficulty * 4` (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`).
-        race_options.eliminator_score_target = cell
-            .nitro_elimination_target_for_difficulty(
-                difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
-            )
-            .and_then(|target| u32::try_from(target).ok());
         // A FURY event of a mod ends on its gold target in points, as a kill event ends on its
         // gold count; with no gold target the rule's own stands.
         if race_options.eliminator_rules == oag_title::eliminator::RuleSet::Fury {
@@ -601,19 +589,6 @@ impl Session {
                 .filter(|target| *target > 0)
                 .or(race_options.eliminator_score_target);
         }
-        // A Zone Battle cell's target is the same per-rung triple: the HD cell screen heads a
-        // `NitroBattle` cell `TARGET 15 (SKILLED)` over `NitroElimSkilled Target="15"`
-        // (`docs/ui/campaign-screens.md`). The cell-to-`g_GameState+0xee` path is unread.
-        race_options.zone_battle_target = (plan.mode == oag_race::Mode::ZoneBattle)
-            .then(|| {
-                cell.nitro_elimination_target_for_difficulty(
-                    difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
-                )
-            })
-            .flatten()
-            .and_then(|target| u16::try_from(target).ok())
-            .filter(|target| *target > 0);
-        race_options.laps_override = plan.laps_override;
         race_options.campaign_board = self.stack.campaign_mut().and_then(|campaign| {
             let grid = campaign
                 .grids()
@@ -662,17 +637,9 @@ impl Session {
         run.campaign_add_on = add_on;
         run.campaign_home = home;
         // The HUD's pace reads the cell's flat targets, so a timed cell carries its rung's.
-        run.campaign_cell = Some(match difficulty {
-            Some(rung)
-                if matches!(
-                    plan_mode,
-                    oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap
-                ) =>
-            {
-                cell.at_difficulty(rung)
-            }
-            _ => cell,
-        });
+        run.campaign_cell = Some(oag_raceplay::campaign::cell::raced_cell(
+            &cell, plan_mode, difficulty,
+        ));
         run.campaign_custom =
             custom
                 .zip(extras)
@@ -793,7 +760,7 @@ impl Session {
         location: &str,
     ) -> Option<f32> {
         let stats = self.preps.campaign_stats.as_ref()?.get(location);
-        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats)
+        oag_raceplay::campaign::cell::skill_scale(cell, Some(rung), stats)
     }
 }
 

@@ -64,7 +64,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/boot/campaign2048.rs": 24,
     "crates/game/src/boot/fury.rs": 1,
     "crates/game/src/boot/movies.rs": 1,
-    "crates/game/src/campaign.rs": 28,
+    "crates/game/src/campaign.rs": 26,
     "crates/game/src/capture/campaign_page.rs": 3,
     "crates/game/src/capture/card.rs": 1,
     "crates/game/src/capture/endrace_touch_page.rs": 1,
@@ -101,6 +101,8 @@ BASELINE: dict[str, int] = {
     "crates/source/src/source.rs": 1,
     "crates/ui-screens/src/track_panel.rs": 4,
     "crates/ui/src/frontend.rs": 6,
+    # Moved with Pulse's campaign screen reading out of `oag-game`'s `campaign.rs`.
+    "crates/ui-screens/src/shell/campaign.rs": 2,
     "crates/ui/src/frontend/campaign_map.rs": 2,
     "crates/ui/src/frontend/event_card.rs": 1,
     "crates/ui/src/frontend/options2048.rs": 1,

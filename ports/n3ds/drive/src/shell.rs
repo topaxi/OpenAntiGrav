@@ -47,8 +47,65 @@ pub struct Shell {
     pub prompts: &'static oag_title::prompts::Prompts,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub legend: Option<NavigationLegend>,
+    /// What a screen read off the disc after the menu lays itself out with.
+    pub layout: Layout,
     /// The title's own rows for typing a name and a tag, where the disc gives them.
     pub names: Option<oag_ui_screens::tag_entry::Rows>,
+}
+
+/// The face scales, the design grid and the front-end root's globals of a loaded front end.
+#[derive(Debug, Clone, Default)]
+pub struct Layout {
+    pub faces: FaceScales,
+    pub grid: [f32; 2],
+    pub globals: Vec<(String, String)>,
+}
+
+fn root_screens(
+    archives: &mut oag_assets::Archives,
+    front_end: &'static oag_title::FrontEnd,
+    title: &oag_title::Title,
+    report: &mut Vec<String>,
+) -> Result<oag_ui::screen::Screens, String> {
+    screens::load_screens(
+        archives,
+        front_end.root,
+        title.plugin_definition,
+        front_end.boot,
+        front_end.boot.fallback_images,
+        "EU",
+        report,
+    )
+    .map_err(|e| format!("the front end's screens: {e}"))
+}
+
+fn root_sheet(
+    archives: &mut oag_assets::Archives,
+    shell: &oag_ui::screen::Screens,
+    front_end: &'static oag_title::FrontEnd,
+    report: &mut Vec<String>,
+) -> Sheet {
+    sprites::load(archives, &[shell], &[], front_end, report, |_, _| {
+        Vec::new()
+    })
+}
+
+/// The menu's sheet alone, read again for a screen that adds to it after [`load`]'s own pixels
+/// went to the GPU.
+///
+/// # Errors
+///
+/// The disc's front end does not read.
+pub fn menu_sheet(
+    source: &str,
+    title: &'static oag_title::Title,
+    report: &mut Vec<String>,
+) -> Result<Sheet, String> {
+    let front_end = title.front_end.ok_or("the title has no front end")?;
+    let mut archives =
+        oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
+    let screens = root_screens(&mut archives, front_end, title, report)?;
+    Ok(root_sheet(&mut archives, &screens, front_end, report))
 }
 
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
@@ -79,16 +136,7 @@ pub fn load(
     let chosen = oag_ui::language::load::chosen_language(&languages, preferred);
     let font = fonts::load_font(&mut archives, &languages, chosen, title.prompts, report)
         .with_prompts(title.prompts);
-    let shell = screens::load_screens(
-        &mut archives,
-        front_end.root,
-        title.plugin_definition,
-        front_end.boot,
-        front_end.boot.fallback_images,
-        "EU",
-        report,
-    )
-    .map_err(|e| format!("the front end's screens: {e}"))?;
+    let shell = root_screens(&mut archives, front_end, title, report)?;
     let language = chosen.map_or_else(String::new, |chosen| chosen.name.clone());
     let strings =
         oag_ui::language::load::load_strings(&mut archives, &languages, preferred, report);
@@ -105,9 +153,7 @@ pub fn load(
         title.prompts,
         report,
     );
-    let sheet = sprites::load(&mut archives, &[&shell], &[], front_end, report, |_, _| {
-        Vec::new()
-    });
+    let sheet = root_sheet(&mut archives, &shell, front_end, report);
     let space = oag_display::space::Space::of(archives.layout.platform);
     let mut frame = read_frame(
         &shell,
@@ -182,7 +228,7 @@ pub fn load(
         (None, source)
     } else {
         match read_pulse(&mut archives, &strings, scales, grid, &globals) {
-            Ok(screens) => (Some((screens.results, screens.menu)), None),
+            Ok(screens) => (Some((screens.results, screens.menu, screens.rewards)), None),
             Err(error) => {
                 report.push(format!("no end-of-race screens: {error:#}"));
                 (None, None)
@@ -193,6 +239,14 @@ pub fn load(
     let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
     let atlases = [Some(menu_font.unwrap_or(font)), body, third];
     let placed = sheet.entries().to_vec();
+    let layout = Layout {
+        faces: scales,
+        grid,
+        globals: globals
+            .iter()
+            .map(|(key, value)| ((*key).into(), (*value).into()))
+            .collect(),
+    };
     Ok(Shell {
         title,
         sheet,
@@ -207,10 +261,15 @@ pub fn load(
         strings,
         languages: offered,
         language,
-        end_race: board.map(|(results, menu)| Screens { results, menu }),
+        end_race: board.map(|(results, menu, rewards)| Screens {
+            results,
+            menu,
+            rewards,
+        }),
         pure_pages,
         prompts: title.prompts,
         legend,
+        layout,
         names,
     })
 }

@@ -19,6 +19,7 @@ fn the_psp_would_show_these_rows() {
     assert_eq!(
         rows(&tree),
         [
+            "main: RACE CAMPAIGN",
             "main: RACEBOX",
             "main: OPTIONS",
             "main: EXTRAS",

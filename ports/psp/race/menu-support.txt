@@ -3,6 +3,7 @@
 no-selection-screens
 
 serves action:launch_race
+serves action:open_campaign
 serves action:quit_race
 serves action:restart_race
 serves page:audio
@@ -46,7 +47,6 @@ lacks action:online_host no network and no split screen
 lacks action:online_join no network and no split screen
 lacks action:online_lobby no network and no split screen
 lacks action:online_open no network and no split screen
-lacks action:open_campaign no campaign screens yet
 lacks action:open_mod_settings no mods are loaded
 lacks action:photo_mode no photo mode
 lacks action:quit HOME leaves the program

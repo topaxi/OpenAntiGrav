@@ -34,7 +34,7 @@ pub fn read_nav_legend(
 /// `skin_xml`/`globals` pair [`read_nav_legend`] reads - mirrors that
 /// function for [`crate::campaign::footer::TickerLayout`], the ordinary
 /// menu pages' own footer read rather than `Cell Selection`'s own copy
-/// (`oag_game::campaign::read_footer`, which reads the same root a second
+/// (`crate::shell::campaign::read_footer`, which reads the same root a second
 /// time for the campaign screens - see that function's own doc for why it
 /// cannot share this one's parse). `None` when `skin_xml` is `None`, or the
 /// root authors no `TextInfoIsAlwaysLast` viewport - every title but Pulse
