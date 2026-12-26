@@ -4,19 +4,19 @@
 use oag_race::Mode;
 
 /// Every circuit, team, mode, class and weapons value of the disc at `image`, as the lines of
-/// `choices.txt`.
+/// `choices.txt`, worded in `language` or the source's default.
 ///
 /// # Errors
 ///
 /// The image does not read, or its title names no front end or race setup.
-pub fn choices(image: &str) -> Result<String, String> {
+pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
     let opened = oag_source::title::open_source(image, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
     let title = opened.title;
     let mut archives = opened.archives;
     let mut report = Vec::new();
     let front_end = title.front_end.ok_or("the title has no front end")?;
-    let plugins = front_end.offered_languages(archives.layout.serial.as_deref());
+    let plugins = front_end.offered_languages(serial(&archives, image).as_deref());
     let languages = oag_ui::language::load::load_languages(
         &mut archives,
         plugins,
@@ -24,7 +24,7 @@ pub fn choices(image: &str) -> Result<String, String> {
         &mut report,
     );
     let strings =
-        oag_ui::language::load::load_strings(&mut archives, &languages, None, &mut report);
+        oag_ui::language::load::load_strings(&mut archives, &languages, language, &mut report);
     let documents = oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
     let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
     let teams: Vec<_> = documents
@@ -107,4 +107,21 @@ fn list_entries(xml: &str, list: &str) -> Vec<(String, Option<String>)> {
             ))
         })
         .collect()
+}
+
+/// The release `source`'s serial: the disc's own, or the one a converted folder's manifest
+/// keeps of the disc it was made from.
+#[must_use]
+pub fn serial(archives: &oag_assets::Archives, source: &str) -> Option<String> {
+    archives.layout.serial.clone().or_else(|| {
+        oag_source::extract::Manifest::of(std::path::Path::new(source))
+            .map(|manifest| manifest.serial)
+            .filter(|serial| !serial.is_empty())
+    })
+}
+
+/// The file of a converted folder that words the offer in `language`.
+#[must_use]
+pub fn choices_file(language: &str) -> String {
+    format!("choices-{language}.txt")
 }

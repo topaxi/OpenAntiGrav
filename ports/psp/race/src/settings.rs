@@ -13,7 +13,7 @@ use crate::power::Power;
 use crate::records::{SETTINGS, Stick};
 use crate::report;
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
     power: String,

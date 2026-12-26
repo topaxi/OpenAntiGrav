@@ -11,7 +11,7 @@ use oag_raceplay::front::Offer;
 fn offer_of(name: &str) -> (String, Offer) {
     let image = oag_testdata::image(name).expect("the image");
     let image = image.to_str().expect("a path").to_string();
-    let offer = Offer::parse(&disc_offer::choices(&image).expect("choices")).expect("offer");
+    let offer = Offer::parse(&disc_offer::choices(&image, None).expect("choices")).expect("offer");
     (image, offer)
 }
 
@@ -104,8 +104,8 @@ fn pure_results_name_the_teams_as_the_definition_does() {
     let (image, offer) = offer_of("pure-psp-eu.chd");
     let support = include_str!("../../../psp/race/menu-support.txt");
     let title = offer.title();
-    let shell =
-        n3ds_drive::shell::load(&image, support, title, &mut Vec::new()).expect("the front end");
+    let shell = n3ds_drive::shell::load(&image, support, title, None, &mut Vec::new())
+        .expect("the front end");
     let mut field = races(&image, &offer);
     field.race.core.sim.set_autopilot(true);
     let slot = field.race.core.player_slot();
@@ -187,6 +187,47 @@ fn pures_four_zone_circuits_race() {
         let mut field = Field::load(&image, &choice).expect("the race");
         for _ in 0..60 {
             field.tick(InputSnapshot::default());
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs Wipeout Pulse and Pure disc images in data/images/"]
+fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
+    for name in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pure-psp-eu.chd"] {
+        let image = oag_testdata::image(name).expect("the image");
+        let image = image.to_str().expect("a path");
+        let title = oag_source::title::open_server_source(image, Vec::new(), Vec::new())
+            .expect("the disc opens")
+            .title;
+        let load = |preferred| {
+            n3ds_drive::shell::load(
+                image,
+                n3ds_drive::menu::SUPPORT,
+                title,
+                preferred,
+                &mut Vec::new(),
+            )
+            .expect("the menu reads")
+        };
+        let shell = load(None);
+        assert!(shell.languages.len() > 1 || name.contains("usa"), "{name}");
+        for language in &shell.languages {
+            let spoken = load(Some(language.value.as_str()));
+            assert_eq!(spoken.language, language.value, "{name}");
+            let offer =
+                Offer::parse(&disc_offer::choices(image, Some(&language.value)).expect("choices"))
+                    .expect("offer");
+            assert!(!offer.circuits.race.is_empty(), "{name} {}", language.value);
+        }
+        if let Some(french) = shell.languages.iter().find(|one| one.value == "French") {
+            assert_eq!(
+                load(Some(&french.value))
+                    .strings
+                    .get("OAG_OPTIONS_LANGUAGE"),
+                Some("LANGUE"),
+                "{name}"
+            );
         }
     }
 }

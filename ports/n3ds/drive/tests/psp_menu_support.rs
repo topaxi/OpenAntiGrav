@@ -34,6 +34,7 @@ fn the_psp_would_show_these_rows() {
             "race: BACK",
             "options: AUDIO",
             "options: CONTROLS",
+            "options: LANGUAGE",
             "options: BACK",
             "extras: LICENCES",
             "extras: BACK",

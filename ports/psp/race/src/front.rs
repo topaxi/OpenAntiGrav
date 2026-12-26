@@ -25,7 +25,9 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
-use oag_ui::menu::{Definition, Frame, Menu, MenuEvent, Skin, Value};
+use oag_ui::menu::{
+    Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
+};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
@@ -39,9 +41,12 @@ fn front_menu(
     pick: &Pick,
     settings: &Settings,
     strings: &StringTable,
+    (languages, language): (&[MenuChoice], &str),
 ) -> Menu {
     let mut menu = Menu::new(definition.clone());
     pick.supply(&mut menu, offer, strings);
+    menu.supply(ValueSource::Languages, languages);
+    menu.seed("language", &Value::Text(language.into()));
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
     settings.options.seed(&mut menu);
@@ -72,6 +77,8 @@ pub struct Front {
     reading: Option<Reader>,
     definition: Definition,
     strings: StringTable,
+    languages: Vec<MenuChoice>,
+    language: String,
     support: String,
     /// Where each picture sits on the sheet, for the widgets that name one.
     placed: Vec<(String, Placed)>,
@@ -100,6 +107,7 @@ impl Front {
         source: &str,
         support: &str,
         title: &'static oag_title::Title,
+        settings: Settings,
         report: &mut Vec<String>,
     ) -> Result<Self, String> {
         let Shell {
@@ -114,12 +122,20 @@ impl Front {
             pens,
             definition,
             strings,
+            languages,
+            language,
             end_race,
             pure_pages,
             legend,
             // The disc draws this console's own buttons.
             prompts: _,
-        } = shell::load(source, support, title, report)?;
+        } = shell::load(
+            source,
+            support,
+            title,
+            settings.options.language.as_deref(),
+            report,
+        )?;
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
             if let Some(atlas) = atlas {
@@ -132,7 +148,11 @@ impl Front {
             atlas.luma = Vec::new();
         }
         let sheet = sheet_bands(&sheet)?;
-        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
+        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(
+            source,
+            Some(language.as_str()),
+        )?)?;
+        offer.language = Some(language.clone());
         // The official mods' weapon values, as the converter writes them for this folder. It
         // converts a Pulse disc, so they are that disc's mods and no other's.
         let own = core::ptr::eq(title, oag_pulse::TITLE);
@@ -144,14 +164,20 @@ impl Front {
             "weapon values from the mods: {}",
             offer.tuning.0.len()
         ));
-        let settings = Settings::kept();
         // Our driver learns a speed plan first, minutes of work here, so a settings file
         // that names it still races the original's and keeps its own word.
         let pick = Pick {
             driver: String::new(),
             ..Pick::kept(&offer, &settings.race, &settings.ai)
         };
-        let menu = front_menu(&definition, &offer, &pick, &settings, &strings);
+        let menu = front_menu(
+            &definition,
+            &offer,
+            &pick,
+            &settings,
+            &strings,
+            (&languages, &language),
+        );
         Ok(Self {
             sheet,
             atlases,
@@ -166,6 +192,8 @@ impl Front {
             reading: None,
             definition,
             strings,
+            languages,
+            language,
             support: support.into(),
             placed,
             board: end_race,
@@ -191,6 +219,7 @@ impl Front {
             &self.pick,
             &self.settings,
             &self.strings,
+            (&self.languages, &self.language),
         );
     }
 
@@ -219,6 +248,7 @@ impl Front {
             }
             return None;
         }
+        let mut relanguage = false;
         for event in self.menu.update(input) {
             self.note = None;
             match event {
@@ -236,6 +266,7 @@ impl Front {
                         self.unwritten.changed(&self.menu.page().id);
                         // HOME waits for what the card does not hold yet.
                         power::unsaved(true);
+                        relanguage |= setting == "language";
                     } else {
                         self.pick.change(
                             &mut self.menu,
@@ -256,10 +287,42 @@ impl Front {
                 _ => {}
             }
         }
+        if relanguage {
+            self.relanguage();
+        }
         if self.unwritten.left(&self.menu.page().id) {
             self.keep();
         }
         None
+    }
+
+    /// Loads the disc's pages again in the LANGUAGE row's pick, the player left standing on
+    /// it. A language that does not load is said on the page, and the old one stays.
+    #[inline(never)]
+    fn relanguage(&mut self) {
+        let trail = self.menu.trail();
+        self.pick
+            .store(&mut self.settings.race, &mut self.settings.ai);
+        let settings = core::mem::take(&mut self.settings);
+        let kept = settings.clone();
+        let mut report = Vec::new();
+        match Self::load(
+            &self.source,
+            &self.support,
+            self.offer.title(),
+            settings,
+            &mut report,
+        ) {
+            Ok(mut next) => {
+                next.menu.restore_trail(&trail);
+                next.unwritten = core::mem::take(&mut self.unwritten);
+                *self = next;
+            }
+            Err(error) => {
+                self.settings = kept;
+                self.say(error);
+            }
+        }
     }
 
     /// What the OPTIONS rows hold, for the race about to start: not read back from the card.

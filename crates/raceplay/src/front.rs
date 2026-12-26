@@ -46,7 +46,7 @@ impl Circuits {
 }
 
 /// What the data folder can race.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Offer {
     /// Whose disc the folder was made from; [`Offer::parse`] refuses one without it.
     title: Option<&'static oag_title::Title>,
@@ -55,6 +55,8 @@ pub struct Offer {
     /// The disc's `Eliminations` list, the KILLS row's.
     pub kills: Vec<Item>,
     pub circuits: Circuits,
+    /// The LANGUAGE row's pick, for the strings a race reads; the source's default when `None`.
+    pub language: Option<String>,
     pub teams: Vec<Item>,
     pub classes: Vec<Item>,
     /// The disc's own values of the `Weapons` list, `On` and `Off`.

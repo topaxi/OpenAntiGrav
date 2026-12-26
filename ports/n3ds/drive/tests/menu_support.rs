@@ -36,6 +36,7 @@ fn the_3ds_shows_these_rows() {
             "race: BACK",
             "options: AUDIO",
             "options: CONTROLS",
+            "options: LANGUAGE",
             "options: BACK",
             "extras: LICENCES",
             "extras: BACK",

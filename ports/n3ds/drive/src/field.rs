@@ -32,6 +32,8 @@ pub struct Choice {
     pub difficulty: oag_ai::Difficulty,
     /// What the data folder's mods set on the weapon tables.
     pub tuning: oag_raceplay::front::tuning::Tuning,
+    /// The language the race's strings are read in; the source's default when `None`.
+    pub language: Option<String>,
 }
 
 impl Default for Choice {
@@ -46,6 +48,7 @@ impl Default for Choice {
             ai_ours: false,
             difficulty: oag_ai::Difficulty::default(),
             tuning: oag_raceplay::front::tuning::Tuning::default(),
+            language: None,
         }
     }
 }
@@ -65,6 +68,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         eliminator_kill_target: choice.kill_target,
         seed: Some(1),
         difficulty: choice.difficulty,
+        language: choice.language.clone(),
         ..Options::default()
     }
 }

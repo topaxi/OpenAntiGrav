@@ -31,9 +31,19 @@ fn a_pure_folders_archives_open_as_pure() {
         folder,
         n3ds_drive::menu::SUPPORT,
         opened.title,
+        None,
         &mut Vec::new(),
     )
     .expect("the menu reads off the folder");
+    // Every language the menu offers has its own offer, its words in that language.
+    for language in &shell.languages {
+        let file = out
+            .path()
+            .join(n3ds_drive::disc_offer::choices_file(&language.value));
+        let text = std::fs::read_to_string(&file).expect("the language's offer");
+        oag_raceplay::front::Offer::parse(&text).expect("the offer parses");
+    }
+    assert!(shell.languages.len() > 1, "{:?}", shell.languages);
     shell
         .pure_pages
         .expect("Pure names its pages")
