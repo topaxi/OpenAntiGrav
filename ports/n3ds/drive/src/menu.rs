@@ -12,7 +12,9 @@ use oag_raceplay::front::{Circuits, Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
-use oag_ui::menu::{Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, draw_list};
+use oag_ui::menu::{
+    Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource, draw_list,
+};
 
 use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::prompt::Outcome;
@@ -113,6 +115,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         ai_ours: pick.ai_ours(offer.title()),
         difficulty: oag_ai::Difficulty::from_name(&pick.difficulty).unwrap_or_default(),
         tuning: offer.tuning.clone(),
+        language: offer.language.clone(),
     }
 }
 
@@ -140,6 +143,8 @@ pub struct Front {
     options: Options,
     /// Set by a row of the OPTIONS pages, until the host takes it to keep.
     unwritten: Unwritten,
+    /// Set by the LANGUAGE row, until the host takes it and loads that language.
+    relanguage: bool,
     skin: Skin,
     pick: Pick,
     title: &'static oag_title::Title,
@@ -179,6 +184,7 @@ impl Front {
             labels: licences::labels(strings),
             options: Options::default(),
             unwritten: Unwritten::default(),
+            relanguage: false,
             skin,
             pick: pick.clone(),
             title: offer.title(),
@@ -193,6 +199,20 @@ impl Front {
         self.menu.settle();
         self.options = options;
         self
+    }
+
+    /// The LANGUAGE row's values, standing on `current`.
+    #[must_use]
+    pub fn with_languages(mut self, languages: &[oag_ui::menu::Choice], current: &str) -> Self {
+        self.menu.supply(ValueSource::Languages, languages);
+        self.menu.seed("language", &Value::Text(current.into()));
+        self.menu.settle();
+        self
+    }
+
+    /// The options holding a LANGUAGE pick the host has to load, once.
+    pub fn take_language(&mut self) -> Option<Options> {
+        std::mem::take(&mut self.relanguage).then(|| self.options.clone())
     }
 
     /// The options to write, once after the page of a changed row is left.
@@ -236,6 +256,7 @@ impl Front {
                 } => {
                     if self.options.change(&setting, &value) {
                         self.unwritten.changed(&self.menu.page().id);
+                        self.relanguage |= setting == "language";
                     } else {
                         self.pick.change(
                             &mut self.menu,

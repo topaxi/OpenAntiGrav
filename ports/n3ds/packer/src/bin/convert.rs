@@ -66,7 +66,7 @@ const EMPTY_PLANS: usize = 64;
 /// command line names, in its order. A title whose Zone circuits are its own, apart from the
 /// race ones, offers all of them where the command line names none.
 fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Offer> {
-    let mut offer = Offer::parse(&disc_offer::choices(image).map_err(|e| anyhow!(e))?)
+    let mut offer = Offer::parse(&disc_offer::choices(image, None).map_err(|e| anyhow!(e))?)
         .map_err(|e| anyhow!(e))?;
     offer.circuits = circuits_of(&offer.circuits, circuits)?;
     if offer.circuits.zone.is_empty() {
@@ -119,6 +119,54 @@ fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
                 })
         })
         .collect()
+}
+
+/// `choices.txt` of `offer`.
+fn choices_text(offer: &Offer, title: &oag_title::Title) -> String {
+    let mut text = format!("title\t{0}\t{0}\n", title.name);
+    for mode in &offer.modes {
+        text += &format!("mode\t{0}\t{0}\n", mode.name());
+    }
+    for Item { id, .. } in &offer.kills {
+        text += &format!("kills\t{id}\t{id}\n");
+    }
+    for (kind, items) in [
+        ("circuit", &offer.circuits.race),
+        ("zone", &offer.circuits.zone),
+    ] {
+        for Item { id, label, entry } in items {
+            text += &format!("{kind}\t{id}\t{label}\t{entry}\n");
+        }
+    }
+    for (kind, items) in [
+        ("team", &offer.teams),
+        ("class", &offer.classes),
+        ("weapons", &offer.weapons),
+    ] {
+        for Item { id, label, .. } in items {
+            text += &format!("{kind}\t{id}\t{label}\n");
+        }
+    }
+    text
+}
+
+/// `offer` worded as `worded`, the whole disc's offer in another language, words the same ids.
+fn relabelled(offer: &Offer, worded: &Offer) -> Offer {
+    let mut offer = offer.clone();
+    for (items, words) in [
+        (&mut offer.circuits.race, &worded.circuits.race),
+        (&mut offer.circuits.zone, &worded.circuits.zone),
+        (&mut offer.teams, &worded.teams),
+        (&mut offer.classes, &worded.classes),
+        (&mut offer.weapons, &worded.weapons),
+    ] {
+        for item in items {
+            if let Some(word) = words.iter().find(|word| word.id == item.id) {
+                item.label.clone_from(&word.label);
+            }
+        }
+    }
+    offer
 }
 
 fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Result<()> {
@@ -223,13 +271,35 @@ fn main() -> Result<()> {
         handling.push((team.clone(), file));
     }
     // And what the menu draws with.
-    let shell = n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, title, &mut Vec::new())
-        .map_err(|e| anyhow!("the disc's front end: {e}"))?;
-    // A race of Pure's ends on pages of its own, which the console reads as it starts.
-    if let Some(source) = &shell.pure_pages {
-        source
-            .read(image, title, &shell.strings)
-            .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
+    let shell = n3ds_drive::shell::load(
+        image,
+        n3ds_drive::menu::SUPPORT,
+        title,
+        None,
+        &mut Vec::new(),
+    )
+    .map_err(|e| anyhow!("the disc's front end: {e}"))?;
+    // Every language the LANGUAGE row offers is loaded once, so the folder holds them all.
+    let languages: Vec<String> = shell
+        .languages
+        .iter()
+        .map(|language| language.value.clone())
+        .collect();
+    for language in &languages {
+        let worded = n3ds_drive::shell::load(
+            image,
+            n3ds_drive::menu::SUPPORT,
+            title,
+            Some(language),
+            &mut Vec::new(),
+        )
+        .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
+        // A race of Pure's ends on pages of its own, which the console reads as it starts.
+        if let Some(source) = &worded.pure_pages {
+            source
+                .read(image, title, &worded.strings)
+                .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
+        }
     }
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
@@ -238,6 +308,7 @@ fn main() -> Result<()> {
     let manifest = Manifest {
         title: title.name.to_string(),
         extractor: "n3ds-packer".to_string(),
+        serial: disc.archives.layout.serial.clone().unwrap_or_default(),
         files: rows,
         ..Manifest::default()
     };
@@ -395,31 +466,16 @@ fn main() -> Result<()> {
         pack(out, image, entry, to, &["--weapon"])?;
     }
 
-    let mut choices = format!("title\t{0}\t{0}\n", title.name);
-    for mode in &lists.modes {
-        choices += &format!("mode\t{0}\t{0}\n", mode.name());
+    std::fs::write(out.join("choices.txt"), choices_text(&lists, title))?;
+    for language in &languages {
+        let worded =
+            Offer::parse(&disc_offer::choices(image, Some(language)).map_err(|e| anyhow!(e))?)
+                .map_err(|e| anyhow!(e))?;
+        std::fs::write(
+            out.join(n3ds_drive::disc_offer::choices_file(language)),
+            choices_text(&relabelled(&lists, &worded), title),
+        )?;
     }
-    for Item { id, .. } in &lists.kills {
-        choices += &format!("kills\t{id}\t{id}\n");
-    }
-    for (kind, items) in [
-        ("circuit", &lists.circuits.race),
-        ("zone", &lists.circuits.zone),
-    ] {
-        for Item { id, label, entry } in items {
-            choices += &format!("{kind}\t{id}\t{label}\t{entry}\n");
-        }
-    }
-    for (kind, items) in [
-        ("team", &lists.teams),
-        ("class", &lists.classes),
-        ("weapons", &lists.weapons),
-    ] {
-        for Item { id, label, .. } in items {
-            choices += &format!("{kind}\t{id}\t{label}\n");
-        }
-    }
-    std::fs::write(out.join("choices.txt"), choices)?;
     std::fs::write(out.join(tuning::FILE), mods.to_text())?;
     match oag_source::art::read(image, |_| None) {
         Some(art) => std::fs::write(out.join(n3ds_drive::art::FILE), n3ds_drive::art::bytes(art))?,

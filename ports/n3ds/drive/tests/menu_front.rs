@@ -129,3 +129,23 @@ fn the_folders_title_is_the_one_it_names_and_it_must_name_one() {
         .collect();
     assert!(Offer::parse(&unnamed).is_err());
 }
+
+#[test]
+fn a_language_step_is_handed_to_the_host_to_reload_in() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let languages =
+        ["English", "German"].map(|name| oag_ui::menu::Choice::plain(name));
+    let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
+        .expect("the menu")
+        .with_languages(&languages, "English");
+    // RACEBOX, OPTIONS; AUDIO, CONTROLS, LANGUAGE.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    assert!(front.take_language().is_none(), "nothing picked yet");
+    press(&mut front, Button::Right);
+    let options = front.take_language().expect("the row was stepped");
+    assert_eq!(options.language.as_deref(), Some("German"));
+    assert!(front.take_language().is_none(), "one reload");
+}

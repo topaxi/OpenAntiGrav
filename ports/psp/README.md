@@ -194,11 +194,12 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 (`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
 write none.
 
-OPTIONS holds AUDIO (SFX VOLUME, MASTER VOLUME) and CONTROLS (SIDESHIFT, PILOT ASSIST), and
-EXTRAS holds LICENCES. The pause screen has no GAME OPTIONS.
+OPTIONS holds AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST) and
+LANGUAGE, and EXTRAS holds LICENCES. The pause screen has no GAME OPTIONS. LANGUAGE lists what
+the desktop offers for the disc and reloads the menu in it, with no restart.
 
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
-sections, the OPTIONS rows in `[audio]` and `[controls]`, and the POWER MODE as `power`. It is
+sections, the OPTIONS rows in `[audio]`, `[controls]` and `language`, and the POWER MODE as `power`. It is
 written as `records.toml` is, in two copies. Without one the POWER MODE is Performance:
 
 | `power` | Processor | Pictures |

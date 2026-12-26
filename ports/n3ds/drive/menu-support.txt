@@ -17,6 +17,7 @@ serves setting:audio.master_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
+serves setting:language
 serves setting:licences.row
 serves setting:race.class
 serves setting:race.kill_target
@@ -135,7 +136,6 @@ lacks setting:graphics.upscale_sharpness fixed hardware: no display or graphics 
 lacks setting:graphics.water fixed hardware: no display or graphics settings
 lacks setting:graphics.weather fixed hardware: no display or graphics settings
 lacks setting:graphics.wingtip_contrails fixed hardware: no display or graphics settings
-lacks setting:language fixed hardware: no display or graphics settings
 lacks setting:mods.enabled no mods are loaded
 lacks setting:mods.order no mods are loaded
 lacks setting:mods.row no mods are loaded

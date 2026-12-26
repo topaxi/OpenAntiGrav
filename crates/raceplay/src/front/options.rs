@@ -11,13 +11,17 @@ use crate::RaceSim;
 /// The loudest a volume row offers.
 const FULL: u32 = 100;
 
-/// The `[audio]` and `[controls]` sections.
+/// The `[audio]` and `[controls]` sections, and the desktop's top-level `language` key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Options {
     #[serde(default)]
     pub audio: Volumes,
     #[serde(default)]
     pub controls: Pilot,
+    /// The LANGUAGE row's pick, by the plugin's English name; `None` until the row is
+    /// changed, and the source's own default language is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 /// The volume rows, in percent.
@@ -79,6 +83,9 @@ impl Options {
         ] {
             menu.seed(setting, &Value::Text(value));
         }
+        if let Some(language) = &self.language {
+            menu.seed("language", &Value::Text(language.clone()));
+        }
     }
 
     /// Takes a changed row; `false` for a setting that is not one of these.
@@ -88,6 +95,7 @@ impl Options {
             "audio.sfx_volume" => set_volume(&mut self.audio.sfx_volume, value),
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
+            "language" => self.language = Some(value.into()),
             _ => return false,
         }
         true
@@ -151,6 +159,7 @@ mod tests {
         assert!(options.change("controls.scheme", "novice"));
         assert!(options.change("controls.pilot_assist", "extreme"));
         assert!(!options.change("race.class", "FLASH"));
+        assert!(options.change("language", "German"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
