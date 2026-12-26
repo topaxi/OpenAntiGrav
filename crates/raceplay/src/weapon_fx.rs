@@ -57,6 +57,9 @@ pub(crate) struct WeaponStage<'a> {
 /// What the bounce and the blast read off the projectile pool before
 /// `oag_weapons::projectile::step` runs.
 pub(crate) struct BeforeProjectileStep {
+    /// The slots in use. What the rest holds of a free one is `Projectile::default()`'s, as the
+    /// slot itself does: whatever ends a projectile resets its slot.
+    pub(crate) flying: oag_weapons::projectile::Occupied,
     /// Each slot's bounce count, for the bounce burst and the two bounce cues: a bounce never
     /// stops a projectile, so it never reaches `impacts` and the only way to see one is to
     /// compare this counter before and after.
@@ -71,10 +74,18 @@ pub(crate) struct BeforeProjectileStep {
 
 impl BeforeProjectileStep {
     pub(crate) fn of(world: &oag_gameplay::World) -> Self {
-        Self {
-            bounces: std::array::from_fn(|slot| world.projectiles.slots[slot].bounces),
-            orientations: std::array::from_fn(|slot| world.projectiles.slots[slot].orientation),
+        let flying = world.projectiles.occupied();
+        let mut before = Self {
+            flying,
+            bounces: [0; MAX_PROJECTILES],
+            orientations: [Quat::IDENTITY; MAX_PROJECTILES],
+        };
+        for slot in flying.slots() {
+            let projectile = &world.projectiles.slots[slot];
+            before.bounces[slot] = projectile.bounces;
+            before.orientations[slot] = projectile.orientation;
         }
+        before
     }
 }
 
