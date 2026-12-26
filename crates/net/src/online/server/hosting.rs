@@ -10,6 +10,7 @@ use std::time::SystemTime;
 
 use web_time::{Duration, Instant};
 
+use super::super::visits::{End, Played, Racing};
 use super::paths::{self, PathSet};
 use super::{Server, random_seed, token};
 use crate::limits::Budget;
@@ -78,6 +79,11 @@ pub(super) struct HostedRace {
     pub(super) asks: Vec<Option<Budget>>,
     pub(super) up: bool,
     pub(super) launched: Instant,
+    /// For the day's counts: what it plays, its count once it came up, and whether the
+    /// host's link was lost.
+    played: Played,
+    counted: Option<Racing>,
+    lost: bool,
     /// When the host last said it is up: it says so once a second while the race runs.
     heard: Instant,
 }
@@ -270,6 +276,7 @@ impl Server {
         let host = launch.seats.first().map(|(id, _)| *id);
         let (Some(host), true) = (host, host.is_some_and(|id| self.hosts.contains_key(&id))) else {
             log::warn!("lobby: room {room}'s host is not registered");
+            self.visits.race_failed_to_start();
             self.rooms.launch_failed(room);
             return;
         };
@@ -296,6 +303,7 @@ impl Server {
         };
         let hash = crate::fair::params_hash(&job.params);
         let race_params = job.params.clone();
+        let played = Played::of(&race_params);
         let host_build = self
             .rooms
             .edition_of(host, &race_params.title)
@@ -335,6 +343,9 @@ impl Server {
                 hash,
                 up: false,
                 launched: Instant::now(),
+                played,
+                counted: None,
+                lost: false,
                 heard: Instant::now(),
             },
         );
@@ -379,16 +390,44 @@ impl Server {
             return;
         }
         race.up = true;
+        let played = race.played;
+        self.rooms.raced(room);
         if let Some(case) = self.referee.races.get_mut(&room) {
             case.up = Some(Instant::now());
         }
         let seats: Vec<ClientId> = race.seats.iter().map(|(seat, _, _)| *seat).collect();
+        let mut sent = 0;
         for seat in seats {
             if let (Some(message), Some(client)) =
                 (self.hosted_handoff(room, seat), self.clients.get_mut(&seat))
             {
                 client.link.send_lobby(&message);
+                sent += 1;
             }
+        }
+        let counted = self.visits.race_started(played, sent, true);
+        if let Some(race) = self.hosted.get_mut(&room) {
+            race.counted = Some(counted);
+        }
+    }
+
+    /// Takes the hosted race of `room` off the books, counted as `end` if it had come up.
+    /// Returns whether it had not.
+    fn end_hosted(&mut self, room: u32, end: End) -> bool {
+        match self.hosted.remove(&room).map(|race| race.counted) {
+            Some(Some(counted)) => {
+                self.visits.race_ended(counted, end);
+                false
+            }
+            Some(None) => true,
+            None => false,
+        }
+    }
+
+    /// The link of `id` was lost, not closed by its game: a race it hosts dies with it.
+    pub(super) fn hosted_lost(&mut self, id: ClientId) {
+        for race in self.hosted.values_mut().filter(|race| race.host == id) {
+            race.lost = true;
         }
     }
 
@@ -397,7 +436,14 @@ impl Server {
         if self.hosted.get(&room).is_none_or(|race| race.host != id) {
             return;
         }
-        self.hosted.remove(&room);
+        let end = if board.rows.is_empty() {
+            End::Aborted
+        } else {
+            End::Finished
+        };
+        if self.end_hosted(room, end) {
+            self.visits.race_failed_to_start();
+        }
         // The host's own words: a newline in them must not start a line of this log.
         log::info!(
             "host-log: room {room}'s hosted race is over: {}",
@@ -444,12 +490,17 @@ impl Server {
             };
             let why = if !self.rooms.exists(room) {
                 // Its host left, and the rooms closed it and told its people.
-                self.hosted.remove(&room);
+                let end = if race.lost {
+                    End::Crashed
+                } else {
+                    End::Aborted
+                };
+                self.end_hosted(room, end);
                 log::info!("host-log: room {room}'s hosted race ended with its host");
                 continue;
             } else if race.up && race.heard.elapsed() > HOSTED_QUIET_TIMEOUT {
                 // A machine that was killed closes no link; its silence is the sign.
-                self.hosted.remove(&room);
+                self.end_hosted(room, End::Crashed);
                 log::info!("host-log: room {room}'s host went quiet: closing the room");
                 self.rooms.close(room, HOST_LEFT_RACING);
                 continue;
@@ -460,7 +511,9 @@ impl Server {
             } else {
                 continue;
             };
-            self.hosted.remove(&room);
+            if self.end_hosted(room, End::Aborted) {
+                self.visits.race_failed_to_start();
+            }
             log::info!("host-log: room {room}'s hosted race is over: {why}");
             self.rooms.race_over(room, why, Board::default());
         }
@@ -491,7 +544,7 @@ impl Server {
                     "host-log: room {room} delisted: key {} addr {addr} is banned: {reason}",
                     short(&key)
                 );
-                self.hosted.remove(&room);
+                self.end_hosted(room, End::Aborted);
                 self.rooms.close(room, &notes::closed_may_not_host(reason));
             }
         }
