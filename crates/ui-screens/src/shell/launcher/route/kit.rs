@@ -102,6 +102,11 @@ impl<'a> Ink<'a> {
         });
     }
 
+    /// Whether the sheet has the shapes yet.
+    pub fn has_shapes(&self) -> bool {
+        self.primitive("disc", 1.0).is_some()
+    }
+
     pub fn disc(&mut self, centre: [f32; 2], radius: f32, color: Rgba) {
         self.whole("disc", centre, radius, color);
     }
@@ -112,11 +117,12 @@ impl<'a> Ink<'a> {
 
     /// A block with its top left corner cut off, `cut` along each side.
     pub fn tag(&mut self, [x, y, w, h]: Rect, cut: f32, color: Rgba) {
-        self.fill([x + cut, y, w - cut, cut], color);
-        self.fill([x, y + cut, w, h - cut], color);
         let Some((placed, texels)) = self.primitive("slope", cut) else {
+            self.fill([x, y, w, h], color);
             return;
         };
+        self.fill([x + cut, y, w - cut, cut], color);
+        self.fill([x, y + cut, w, h - cut], color);
         // The triangle fills the top left of its square: turned over, the bottom right.
         let (left, top) = (placed.x as f32 + PAD as f32, placed.y as f32 + PAD as f32);
         self.out.push(Draw::Sprite {

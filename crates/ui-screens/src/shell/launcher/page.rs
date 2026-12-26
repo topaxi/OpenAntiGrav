@@ -176,6 +176,10 @@ impl Page<'_> {
     /// The route under everything but the ground, its stops over it.
     #[must_use]
     pub fn finish(mut self) -> Vec<Draw> {
+        // Its bends and stops are shapes: it comes with the title once they are read.
+        if !self.ink.has_shapes() {
+            return self.ink.out;
+        }
         let theme = self.ink.theme;
         let left = -self.chooser.bands.0.max(self.chooser.bands.1) - TRACK;
         let bend = 8.0;
