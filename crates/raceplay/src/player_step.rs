@@ -649,6 +649,20 @@ impl SimRace {
     }
 }
 
+/// Whether a race of `mode` can raise the zone milestone announcement [`Race::player_step`]
+/// queues.
+#[cfg(feature = "sound")]
+pub(crate) fn raises_milestones(mode: oag_race::Mode) -> bool {
+    mode.counts_zones()
+}
+
+/// Whether it can raise the speed-class one too: on a title whose zone-to-stage ladder is
+/// recovered.
+#[cfg(feature = "sound")]
+pub(crate) fn raises_classes(mode: oag_race::Mode, stages: Option<&oag_title::ZoneStages>) -> bool {
+    raises_milestones(mode) && stages.is_some()
+}
+
 /// Whether this tick's contact sets the original's `0x20` bit of `craft+0x860`
 /// (`contact-response.md`, reaction #2): the hull-damage branch of
 /// `FUN_088418e0`'s loop, taken for **every** contact record whose combined

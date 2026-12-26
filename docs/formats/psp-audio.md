@@ -1946,7 +1946,7 @@ What our mixer does that `sceSas` has no counterpart for:
 | a start inside a tick, a delayed start | the next grain boundary |
 | rear low-pass, HRTF | not used by Pulse; dropped |
 | levels above unity | clamped |
-| the Zone announcer's stitched lines (Pulse) | one delayed voice a grain, the grains and delays the desktop lays into one sound; each starts on the next grain boundary |
+| the Zone announcer's stitched lines (Pulse) | one delayed voice a grain, the grains and delays the desktop lays into one sound; each starts on a grain boundary, up to one grain (17.4 ms) early |
 
 The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::Form::Adpcm`): 1.0 to 1.3 MB for a
 race (1,070,528 B on 03_Track, 1,286,688 B for Zone there), against 2.3 MB and more decoded.

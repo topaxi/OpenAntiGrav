@@ -347,3 +347,47 @@ fn a_compressed_load_keys_each_grain_of_a_milestone_on_its_own_delay() {
         }
     }
 }
+
+/// What [`oag_raceplay::sound::load_race_sounds`] reads of the announcers for `mode`.
+fn announcers_of(mode: oag_race::Mode, form: pcm_memo::Form) -> Option<(bool, bool)> {
+    let mut opened = open("pulse-psp-eu.chd")?;
+    let track = r"Data\Environments\16_Track\track.vex";
+    let blob = opened.archives.read_name(track).expect("the circuit reads");
+    let teams = vec![String::from("Feisar")];
+    let request = oag_raceplay::sound::SoundRequest {
+        title: opened.title,
+        mode,
+        track,
+        emitters: oag_sound::sfx::TrackEmitters::parse(track, &blob),
+        slot_teams: &teams,
+        language: None,
+    };
+    let sounds = pcm_memo::scoped_as(form, || {
+        oag_raceplay::sound::load_race_sounds(&mut opened.archives, &request, &mut Vec::new())
+    });
+    Some((
+        sounds.announcer.is_empty(),
+        sounds.class_announcer.is_empty(),
+    ))
+}
+
+/// A load that keeps waveforms compressed reads an announcer only for a race that can raise
+/// it; a decoded load reads it in every race.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_compressed_load_reads_the_announcer_only_where_a_race_can_raise_it() {
+    use oag_race::Mode::{SingleRace, Zone};
+    use pcm_memo::Form::{Adpcm, Decoded};
+    let Some((silent, _)) = announcers_of(SingleRace, Adpcm) else {
+        return;
+    };
+    assert!(silent, "a single race never raises a milestone");
+    assert_eq!(
+        announcers_of(Zone, Adpcm).map(|(empty, _)| empty),
+        Some(false)
+    );
+    assert_eq!(
+        announcers_of(SingleRace, Decoded).map(|(empty, _)| empty),
+        Some(false)
+    );
+}
