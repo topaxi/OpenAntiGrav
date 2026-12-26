@@ -42,6 +42,9 @@ from niri_shot import find_window, screenshot
 from ppsspp_debugger import Debugger
 from psp_trace_fields import (
     BODY_FIELDS,
+    CAMERA_FIELDS,
+    CAMERA_NODE_OFFSET,
+    CAMERA_UPDATE_BREAK,
     CONTROL_FIELDS,
     CONTROLS_POINTER,
     CRAFT_FIELDS,
@@ -328,7 +331,14 @@ def main():
         "what the controller chose. Repeatable. For a capture that needs one input "
         "held over one feature of the track, wherever the closed loop reaches it.",
     )
+    parser.add_argument(
+        "--camera",
+        action="store_true",
+        help="add psp-trace.py's cam_* columns (the player camera's pose) to --trace-out",
+    )
     args = parser.parse_args()
+    if args.camera and not args.trace_out:
+        parser.error("--camera needs --trace-out")
     holds = []
     for text in args.hold_near:
         *numbers, buttons = text.split(",")
@@ -358,6 +368,15 @@ def main():
     )
 
     dbg = Debugger(args.port)
+    camera_node = None
+    if args.camera:
+        dbg.brk()
+        for _, _ in dbg.each_hit(CAMERA_UPDATE_BREAK, 1, timeout=60):
+            registers = dbg.call("cpu.getAllRegs")
+            gpr = next(c for c in registers["categories"] if c["name"] == "GPR")
+            s7 = dict(zip(gpr["registerNames"], gpr["uintValues"]))["s7"]
+            camera_node = dbg.read_u32(s7 + CAMERA_NODE_OFFSET)
+        print("camera node at 0x%08x" % camera_node, file=sys.stderr)
     dbg.resume()
 
     trace = args.trace_out.open("w") if args.trace_out else None
@@ -369,6 +388,7 @@ def main():
                 + [n for n, _ in ENTITY_FIELDS]
                 + [n for n, _ in BODY_FIELDS]
                 + [n for n, _ in CONTROL_FIELDS]
+                + ([n for n, _ in CAMERA_FIELDS] if args.camera else [])
             )
             + "\n"
         )
@@ -519,6 +539,12 @@ def main():
                 values += [
                     struct.unpack_from("<f", controls_blob, at)[0] for _, at in CONTROL_FIELDS
                 ]
+                if camera_node is not None:
+                    blob = dbg.read(camera_node, 0x40)
+                    for name, at in CAMERA_FIELDS:
+                        value = struct.unpack_from("<f", blob, at)[0]
+                        # The node stores the negated eye; see psp_trace_fields.
+                        values.append(-value if name.startswith("cam_pos") else value)
                 trace.write("%d,%s\n" % (tick, ",".join("%.7g" % v for v in values)))
 
             if sent is None or script_state != sent:
