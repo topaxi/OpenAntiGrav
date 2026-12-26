@@ -782,3 +782,23 @@ start line that matched the original is an ordinary animated display, and the ca
 in front of it is blank blue at every tick tried, so the flipped and unflipped frames
 are pixel-identical there. PS2 inherits the flip under the project's PSP-over-PS2 rule;
 its GS dump was not read for a texture matrix.
+
+## Pure (PSP): the same pass
+
+2026-12-26. PPSSPP software renderer, EU `UCES-00001`, GE lists at Sebenco Climb 17 % and Citta
+Nuova 33 % (one dump each; frames at two moments about 3 s apart).
+
+- **The original draws Pure's adverts exactly as Pulse's**: perspective passes into `0x04154000`
+  with an identity view rotation, and track quads that sample that buffer straight after each
+  pass (22 and 4 samplers). Near solves to 1.2, far to about 2017. The samplers carry `TEXSCALE`
+  V `-1` and `TEXWRAP` 0; the passes have lighting off. Confidence **90**.
+- **The camera is the model's own**, class **`0xf1`** in Pure's version-4 files (its transform is
+  `0x6d`), with the 48-byte payload layout `oag_vex::camera` reads for `0xf7`. The advert files
+  checked carry `camera1`/`cameraShape1`. A payload with field of view `0x1bab` and aspect 0.5
+  gives the projection `(5.833, 2.917)` seen in a captured pass. Confidence **90**.
+- `advert_010.vex` authors two cameras, identical in payload and world transform.
+- **Our side, one build**: with class `0xf1` accepted and Pulse's `Adverts` block given to Pure,
+  seven of eight blank screens fill (the eighth is `advert_010`, refused for two cameras). The
+  cards shown are not checked against the original's choice.
+- Pure's circuit files carry many camera nodes as well (8 to 52 names per `track.vex`), which
+  `cameras()` does not return today.
