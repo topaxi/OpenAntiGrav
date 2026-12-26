@@ -61,5 +61,5 @@ A debug build reads three variables; a release build ignores them.
 
 ## Open
 
-- The retry of a pilot file and of KEEP has no test.
+- The retry of a pilot file, of KEEP and of the race music's place has no test.
 - A console build draws the line with `save_notice::bounds` and `draw`; none does yet.

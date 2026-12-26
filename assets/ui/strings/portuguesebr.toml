@@ -20,6 +20,7 @@
 OAG_SAVE_BUSY = { text = "SALVANDO", human = false }
 OAG_SAVE_DONE = { text = "SALVO", human = false }
 OAG_SAVE_FAILED = { text = "FALHA AO SALVAR. TENTAR DE NOVO?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "FALHA AO SALVAR. TENTAR DE NOVO?", human = false }
 OAG_SAVE_RETRY = { text = "TENTAR DE NOVO", human = false }
 OAG_SAVE_DISMISS = { text = "CONTINUAR", human = false }
 

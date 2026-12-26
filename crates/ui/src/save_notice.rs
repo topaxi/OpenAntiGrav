@@ -26,7 +26,7 @@ pub mod words {
     pub const FAILED: &str = "OAG_SAVE_FAILED";
     /// The line of a save that failed, which is up where there is nothing to answer too. Its own
     /// name so the line's wording is changed here without changing the prompt's.
-    pub const FAILED_LINE: &str = FAILED;
+    pub const FAILED_LINE: &str = "OAG_SAVE_FAILED_LINE";
     /// The prompt's answer that saves again.
     pub const RETRY: &str = "OAG_SAVE_RETRY";
     /// The prompt's answer that leaves it.
