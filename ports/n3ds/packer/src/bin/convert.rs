@@ -21,6 +21,9 @@ use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Circuits, Item, Offer};
 use oag_source::extract::{self, MANIFEST, Manifest};
 
+#[path = "../music.rs"]
+mod music;
+
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
 
 /// What the project's official mods that are on unless switched off set on `title`'s weapon
@@ -482,6 +485,13 @@ fn main() -> Result<()> {
         None => println!("  no picture on the disc"),
     }
     // Last: a folder a run did not finish has none.
+    // `OAG_MUSIC_SONGS` keeps a folder that goes inside a program small.
+    let songs = std::env::var("OAG_MUSIC_SONGS")
+        .ok()
+        .and_then(|count| count.parse().ok());
+    for line in music::pack(out, image, songs)? {
+        println!("{line}");
+    }
     std::fs::write(out.join("version"), DATA_VERSION)?;
     Ok(())
 }

@@ -1399,6 +1399,7 @@ pub fn archive_spec(source: &str, relative: &str) -> String {
 }
 
 mod neighbour;
+mod stored;
 mod update;
 
 #[cfg(test)]

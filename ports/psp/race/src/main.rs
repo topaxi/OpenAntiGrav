@@ -52,6 +52,7 @@ mod iso;
 mod math;
 #[path = "../../../n3ds/app/src/moving.rs"]
 mod moving;
+mod music;
 mod musicprobe;
 mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
@@ -1152,6 +1153,16 @@ fn race(
         if let Some(sound) = &mut picture.sound {
             sound.follow(pausing.paused());
         }
+        music::follow(music::Race {
+            tick: session.field.race.core.sim.world.tick,
+            paused: pausing.paused(),
+            waits_for_go: session
+                .field
+                .title
+                .music
+                .is_some_and(oag_title::Music::song_waits_for_go),
+            percent: course.options.audio.master_volume,
+        });
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;
@@ -1178,6 +1189,7 @@ fn race(
                 report.save();
             }
             pausing.close();
+            music::hold();
             screen.reset_buffers();
             keeper.drop_race(report);
             return true;
@@ -1456,6 +1468,7 @@ fn race(
     if again {
         // Or the new race starts under this one's results.
         pausing.close();
+        music::hold();
         report.say("again".into());
         report.save();
         return true;
@@ -1723,7 +1736,7 @@ fn run() {
         start.0, start.1
     ));
     report.say("loading...".into());
-    musicprobe::run_if_asked(&mut report);
+    musicprobe::run_if_asked();
     // The measuring words go straight to the recorded races; a player has the menu.
     if std::fs::metadata("quick.txt").is_err() || has_word("front") {
         play::menu(&mut report);

@@ -11,6 +11,7 @@ use n3ds_drive::field::Choice;
 use oag_raceplay::flow::{Flow, Press};
 use psp::sys::CtrlButtons;
 
+use crate::music;
 use crate::pause::Pausing;
 use crate::power::{self, Power};
 use crate::{
@@ -86,6 +87,16 @@ pub(crate) fn menu(report: &mut Report) {
         after.1
     ));
     report.save();
+    match music::open(&source) {
+        Ok(line) => report.say(line),
+        Err(why) => report.say(format!("no music: {why}")),
+    }
+    report.say(format!(
+        "free with the music opened: largest {} total {} B",
+        free().0,
+        free().1
+    ));
+    report.save();
     // Where the player is: the steps are shared with the other port.
     let mut flow = Flow::default();
     let mut asked = script::races().into_iter();
@@ -111,7 +122,9 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
+        music::enter_menu(front.options().audio.master_volume);
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
+            music::stop();
             return;
         };
         flow.press(Press::Start);
@@ -128,6 +141,7 @@ pub(crate) fn menu(report: &mut Report) {
         for step in flow.take_log() {
             report.say(format!("flow {step:?}"));
         }
+        report.say(music::figures());
         report.save();
     }
 }
@@ -139,6 +153,7 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     screen.flush();
     let mut input = Input::default();
     let mut held = pad().buttons;
+    let mut frame = 0_u32;
     let picked = loop {
         let data = pad();
         if data.buttons.bits() != held.bits() {
@@ -160,6 +175,12 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
             break None;
         }
         *idle = idle.saturating_sub(1);
+        frame = frame.wrapping_add(1);
+        music::log(frame);
+        // A VOLUME row changed on a page is heard while the page is up.
+        if frame.is_multiple_of(30) {
+            music::play_menu(front.options().audio.master_volume);
+        }
         present(&mut screen, front);
     };
     if picked.is_some() {
@@ -250,6 +271,7 @@ fn one_race(
         options: front.options(),
     };
     let pausing = &mut Pausing::disc(flow, front);
+    music::stop();
     while race(
         &mut report_race,
         &camera,
@@ -268,6 +290,7 @@ fn one_race(
             picture = Picture::from_disc(&mut report_race, source, choice)?;
         }
     }
+    music::hold();
     Ok(pausing
         .take_next()
         .then(|| pausing.next_circuit(&choice.track, choice.mode))

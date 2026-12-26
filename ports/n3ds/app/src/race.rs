@@ -58,6 +58,7 @@ mod machine;
 mod menu_gpu;
 mod meter;
 mod moving;
+mod music;
 mod picks;
 mod records;
 mod scene;
@@ -959,7 +960,12 @@ fn run(
         Err(_) => Vec::new(),
     };
     let opening = if testing {
-        offer.first()
+        let mut pick = offer.first();
+        // A test file: the MODE row's word for the race a test build opens on.
+        if let Ok(mode) = std::fs::read_to_string("romfs:/mode") {
+            pick.mode = mode.trim().to_owned();
+        }
+        pick
     } else {
         picks::opening(&offer)
     };
@@ -981,8 +987,9 @@ fn run(
     let mix: Option<u32> = std::fs::read_to_string("romfs:/mix")
         .ok()
         .and_then(|ticks| ticks.trim().parse().ok());
-    let mut audio = sound::Audio::open(mix.is_some());
+    let mut audio = sound::Audio::open(root, mix.is_some());
     report.push(audio.line().to_owned());
+    report.extend(audio.music_line());
     report.extend(audio.load(&offer, &mut session));
     apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
@@ -1396,7 +1403,7 @@ fn run(
         if learning || flow.paused() || menu.is_some() || still {
             owed = 0.0;
         }
-        audio.follow(flow.paused(), menu.is_some());
+        audio.follow(flow.paused(), menu.is_some(), &session);
         let steps = flow.take_log();
         for step in &steps {
             link.line(&format!("flow {step:?}"));

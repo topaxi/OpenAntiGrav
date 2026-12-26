@@ -12,6 +12,8 @@ pub mod gantry;
 pub mod glow;
 pub mod licences;
 pub mod menu;
+#[cfg(feature = "sound")]
+pub mod music;
 pub mod painter;
 pub mod plans;
 pub mod pure_results;

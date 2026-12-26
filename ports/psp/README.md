@@ -49,6 +49,10 @@ sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
 it makes 0 to 2.
 
+Open: Pure's largest circuits have the least room. `08_Sinucit` flown by one craft in PPSSPP at a
+console's memory had 5.3 MB free at its lowest; a Single Race of eight there is unmeasured. A
+restart there may reload its pictures.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 

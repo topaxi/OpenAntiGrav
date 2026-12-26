@@ -93,7 +93,24 @@ A race plays the desktop's effects and announcer, mixed by the engine's own fixe
 (`integer-playhead`) into one stereo `ndsp` channel at 32,728 Hz, four buffers of 512 frames,
 on a thread of its own (the New 3DS's second application core; else core 1, else core 0).
 The banks are read from `disc/` in the data folder, so a folder converted before sound was
-added runs silent and says so in the report lines. Music is not played.
+added runs silent and says so in the report lines.
+
+## Music
+
+The converter decodes the disc's menu song and soundtrack, brings them to 32,728 Hz and writes
+them as stereo PS-ADPCM to `music/` in the data folder (about 7 MB a song, 110 MB for Pulse).
+`OAG_MUSIC_SONGS=<n>` writes only the first `n` songs, for a folder that goes inside a program.
+A thread above the race's reads 16 KiB at a time into the mixer's stream
+(`drive/src/music.rs`, `oag_audio::MusicStream`), which keeps about 1.7 s. The menu's song loops
+behind the menu; a race plays the soundtrack from GO, holds it through pauses and loads, keeps
+its place for the next race, and goes on to the next song at the end of one. A song that cannot
+be read is tried for five seconds and then left until another is wanted. A folder without
+`music/` races without it and says so. The music's figures follow the `sound:` line of the log.
+
+Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
+0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us
+of the 15,640 a buffer lasts, the race's thread 120 us a tick (worst 1,343); pictures 16.7 ms
+mean, none late at tick 789. What eight craft cost with and without music is not measured.
 
 `ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
 does not ship. Without it the race is silent and one line says why.
@@ -186,7 +203,8 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
 flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
-[give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+[give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
+row's word (`single_race` flies eight craft).
 
 ## Billboards
 

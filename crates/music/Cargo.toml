@@ -49,6 +49,8 @@ oag-testdata.workspace = true
 oag-disc.workspace = true
 # The Omega soundtrack ground truth names its `MUSIC` declaration.
 oag-omega.workspace = true
+# `tests/stored_tracks_ground_truth.rs` lists Pulse's songs.
+oag-pulse.workspace = true
 
 [lints]
 workspace = true
