@@ -415,13 +415,19 @@ pub(crate) fn banks_and_announcers(
 
     // Loaded regardless of mode, on the same terms `sounds` is: an announcer
     // with nothing to say (not Zone, or a title with no recovered ladder) is
-    // an empty map.
-    let mut announcer = oag_sound::sfx::Announcer::load(
-        archives,
-        cfg.zone_announcer,
-        banks.cue_level_law.value,
-        language,
-    );
+    // an empty map. A load that keeps waveforms compressed pays for every byte,
+    // so it reads only the announcers this race can raise.
+    let compressed = oag_sound::sfx::pcm_memo::compressed();
+    let mut announcer = if compressed && !crate::player_step::raises_milestones(mode) {
+        oag_sound::sfx::Announcer::default()
+    } else {
+        oag_sound::sfx::Announcer::load(
+            archives,
+            cfg.zone_announcer,
+            banks.cue_level_law.value,
+            language,
+        )
+    };
     if let (Mode::Zone, Some(lineage)) = (mode, lineage) {
         announcer.load_class_lines(
             archives,
@@ -434,12 +440,17 @@ pub(crate) fn banks_and_announcers(
     report.extend(announcer.report.iter().cloned());
 
     // `announcer`'s sibling, keyed by stage instead of milestone.
-    let class_announcer = oag_sound::sfx::ClassAnnouncer::load(
-        archives,
-        lineage.map_or(race.zone_class_announcer, |l| Some(l.class_tone)),
-        banks.cue_level_law.value,
-        language,
-    );
+    let class_announcer =
+        if compressed && !crate::player_step::raises_classes(mode, race.zone_stages) {
+            oag_sound::sfx::ClassAnnouncer::default()
+        } else {
+            oag_sound::sfx::ClassAnnouncer::load(
+                archives,
+                lineage.map_or(race.zone_class_announcer, |l| Some(l.class_tone)),
+                banks.cue_level_law.value,
+                language,
+            )
+        };
     report.extend(class_announcer.report.iter().cloned());
 
     (sounds, announcer, class_announcer)
