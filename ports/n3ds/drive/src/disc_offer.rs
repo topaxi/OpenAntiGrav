@@ -66,6 +66,15 @@ pub fn choices(image: &str) -> Result<String, String> {
     for class in classes.names {
         choices += &format!("class\t{class}\t{class}\n");
     }
+    // The circuits of the CIRCUIT row in Zone, as the desktop lists them.
+    if modes.contains(&Mode::Zone) {
+        let (zone, _) =
+            oag_raceplay::catalogue::zone::tracks(&archives, title.race.zone, &documents);
+        for track in &zone {
+            let label = oag_raceplay::catalogue::label(track, &names, &strings, &zone);
+            choices += &format!("zone\t{}\t{label}\t{}\n", track.id, track.entry_name());
+        }
+    }
     for (id, value) in list_entries(&setup, "Weapons") {
         if let Some(value) = value {
             choices += &format!("weapons\t{value}\t{}\n", strings.get_or_id(&id));

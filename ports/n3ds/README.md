@@ -191,8 +191,13 @@ measured. Each card takes 64 KiB of video memory, computed: its picture and its 
 
 ## Zone, and a circuit with no gantry
 
-Zone flies the disc's Zone environment, which stands no gantry. `convert` packs it in each
-circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
+Zone flies the disc's Zone environment, which stands no gantry, and its CIRCUIT row lists what
+the desktop's does (`oag_raceplay::catalogue::zone`): Pulse's circuits that have a Zone
+environment, Pure's own `Zone 1` to `Zone 4`. `choices.txt` names them on `zone` lines.
+`convert` takes the Zone circuits among the named ids; where a title keeps them apart from the
+race ones (Pure) and none is named, it takes all of them. A folder converted before has no
+`zone` lines: it lists the circuits it holds Zone's files of. `convert` packs the environment in
+each such circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
 draws those two where a circuit has no `gantry.pack`, on the desktop's own clock and pass
 (`app/src/countdown.rs`): Pulse's digits over the race display, Pure's rings under it with its
 `READY...` and `GO!`. A folder converted before has neither: a Zone race says

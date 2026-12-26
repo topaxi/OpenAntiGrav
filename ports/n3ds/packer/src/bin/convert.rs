@@ -18,7 +18,7 @@ use n3ds_drive::plans;
 use n3ds_drive::sound::{self, Sound};
 use oag_console_pack::DATA_VERSION;
 use oag_raceplay::front::tuning::{self, Tuning};
-use oag_raceplay::front::{Item, Offer};
+use oag_raceplay::front::{Circuits, Item, Offer};
 use oag_source::extract::{self, MANIFEST, Manifest};
 
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
@@ -63,14 +63,46 @@ fn official_tuning(title: &oag_title::Title) -> Result<Tuning> {
 const EMPTY_PLANS: usize = 64;
 
 /// The disc's own offer ([`disc_offer`]), narrowed to the circuits, teams and classes the
-/// command line names, in its order.
+/// command line names, in its order. A title whose Zone circuits are its own, apart from the
+/// race ones, offers all of them where the command line names none.
 fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Offer> {
     let mut offer = Offer::parse(&disc_offer::choices(image).map_err(|e| anyhow!(e))?)
         .map_err(|e| anyhow!(e))?;
-    offer.circuits = named(&offer.circuits, circuits, "circuit")?;
+    offer.circuits = circuits_of(&offer.circuits, circuits)?;
+    if offer.circuits.zone.is_empty() {
+        offer.modes.retain(|&mode| mode != oag_race::Mode::Zone);
+    }
     offer.teams = named(&offer.teams, teams, "team")?;
     offer.classes = named(&offer.classes, classes, "class")?;
     Ok(offer)
+}
+
+/// The circuits the comma-separated `ids` name, on whichever of the two lists holds each.
+fn circuits_of(offered: &Circuits, ids: &str) -> Result<Circuits> {
+    let holds = |list: &[Item], id: &str| list.iter().any(|item| item.id.eq_ignore_ascii_case(id));
+    let mut picked = Circuits::default();
+    for id in ids.split(',') {
+        let mut found = false;
+        for (from, to) in [
+            (&offered.race, &mut picked.race),
+            (&offered.zone, &mut picked.zone),
+        ] {
+            if let Some(item) = from.iter().find(|item| item.id.eq_ignore_ascii_case(id)) {
+                to.push(item.clone());
+                found = true;
+            }
+        }
+        ensure!(found, "no circuit {id} on the disc");
+    }
+    let apart = offered
+        .race
+        .iter()
+        .all(|item| !holds(&offered.zone, &item.id));
+    if apart && picked.zone.is_empty() {
+        picked.zone.clone_from(&offered.zone);
+    }
+    ensure!(!picked.race.is_empty(), "no race circuit named");
+    Ok(picked)
 }
 
 /// The `items` whose ids the comma-separated `ids` name, in that order.
@@ -156,19 +188,6 @@ fn main() -> Result<()> {
         std::fs::create_dir_all(out.join(folder))?;
     }
 
-    // A circuit whose Zone race flies an environment the disc does not hold has no Zone.
-    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    let zoneless: BTreeSet<String> = lists
-        .circuits
-        .iter()
-        .map(|circuit| circuit.entry.clone())
-        .filter(|entry| {
-            disc.archives
-                .read_name(&title.race.zone.variant_of(entry))
-                .is_err()
-        })
-        .collect();
-
     // The hulls a circuit flies instead of a team's own, where the title has any.
     let mut circuit_hulls = BTreeSet::new();
     // Everything a race of any choice reads of the disc, recorded over one load of each.
@@ -176,10 +195,7 @@ fn main() -> Result<()> {
     let mut handling = Vec::new();
     let mut sound = Sound::new(sound::RATE);
     for &mode in &lists.modes {
-        for Item { entry, .. } in &lists.circuits {
-            if mode == oag_race::Mode::Zone && zoneless.contains(entry) {
-                continue;
-            }
+        for Item { entry, .. } in lists.circuits.of(mode) {
             for Item { id: team, .. } in &lists.teams {
                 for (index, class) in lists.classes.iter().enumerate() {
                     let choice = choice(mode, entry, team, &class.id);
@@ -241,7 +257,7 @@ fn main() -> Result<()> {
     } else {
         lists.weapons.iter().map(|item| item.id.clone()).collect()
     };
-    for Item { id, entry, .. } in &lists.circuits {
+    for Item { id, entry, .. } in &lists.circuits.race {
         for Item { id: class, .. } in &lists.classes {
             for Item { id: team, .. } in &lists.teams {
                 // Plans are learned for one race: each mode with opponents, and with weapons
@@ -272,7 +288,7 @@ fn main() -> Result<()> {
     }
 
     let cards = title.adverts.filter(|adverts| adverts.gantry_card);
-    for Item { id, entry, .. } in &lists.circuits {
+    for Item { id, entry, .. } in &lists.circuits.race {
         let at = PathBuf::from("circuits").join(id);
         std::fs::create_dir_all(out.join(&at))?;
         pack(out, image, entry, at.join("circuit.pack"), &[])?;
@@ -289,19 +305,23 @@ fn main() -> Result<()> {
         if title.adverts.is_some() {
             pack_adverts(out, image, entry, &at)?;
         }
-        // Zone flies an environment of its own, which stands no gantry.
+    }
+    // Zone flies an environment of its own, which stands no gantry. A circuit that is its
+    // own Zone environment is packed as one.
+    let zoned = lists
+        .modes
+        .contains(&oag_race::Mode::Zone)
+        .then_some(&lists.circuits.zone);
+    for Item { id, entry, .. } in zoned.into_iter().flatten() {
         let zone = title.race.zone.variant_of(entry);
-        if lists.modes.contains(&oag_race::Mode::Zone)
-            && zone != *entry
-            && !zoneless.contains(entry)
-        {
-            let at = at.join(oag_console_pack::ZONE_FOLDER);
-            std::fs::create_dir_all(out.join(&at))?;
-            pack(out, image, &zone, at.join("circuit.pack"), &[])?;
-            pack(out, image, &zone, at.join("sky.pack"), &["--sky"])?;
-            if title.adverts.is_some() {
-                pack_adverts(out, image, &zone, &at)?;
-            }
+        let at = PathBuf::from("circuits")
+            .join(id)
+            .join(oag_console_pack::ZONE_FOLDER);
+        std::fs::create_dir_all(out.join(&at))?;
+        pack(out, image, &zone, at.join("circuit.pack"), &[])?;
+        pack(out, image, &zone, at.join("sky.pack"), &["--sky"])?;
+        if title.adverts.is_some() {
+            pack_adverts(out, image, &zone, &at)?;
         }
     }
     // The whole grid's hulls, whichever team the person flies.
@@ -309,7 +329,7 @@ fn main() -> Result<()> {
         disc,
         &choice(
             oag_race::Mode::SingleRace,
-            &lists.circuits[0].entry,
+            &lists.circuits.race[0].entry,
             &lists.teams[0].id,
             &lists.classes[0].id,
         ),
@@ -339,7 +359,7 @@ fn main() -> Result<()> {
         disc,
         &choice(
             oag_race::Mode::TimeTrial,
-            &lists.circuits[0].entry,
+            &lists.circuits.race[0].entry,
             &lists.teams[0].id,
             &lists.classes[0].id,
         ),
@@ -382,8 +402,13 @@ fn main() -> Result<()> {
     for Item { id, .. } in &lists.kills {
         choices += &format!("kills\t{id}\t{id}\n");
     }
-    for Item { id, label, entry } in &lists.circuits {
-        choices += &format!("circuit\t{id}\t{label}\t{entry}\n");
+    for (kind, items) in [
+        ("circuit", &lists.circuits.race),
+        ("zone", &lists.circuits.zone),
+    ] {
+        for Item { id, label, entry } in items {
+            choices += &format!("{kind}\t{id}\t{label}\t{entry}\n");
+        }
     }
     for (kind, items) in [
         ("team", &lists.teams),
@@ -407,6 +432,49 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::{Circuits, Item, circuits_of};
+
+    fn items(ids: &[&str]) -> Vec<Item> {
+        ids.iter()
+            .map(|id| Item {
+                id: (*id).into(),
+                label: String::new(),
+                entry: String::new(),
+            })
+            .collect()
+    }
+
+    fn ids(items: &[Item]) -> Vec<&str> {
+        items.iter().map(|item| item.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_zone_list_apart_from_the_race_one_comes_whole() {
+        let offered = Circuits {
+            race: items(&["Vineta K", "Sol 2"]),
+            zone: items(&["Zone 1", "Zone 2"]),
+        };
+        let picked = circuits_of(&offered, "vineta k").expect("circuits");
+        assert_eq!(ids(&picked.race), ["Vineta K"]);
+        assert_eq!(ids(&picked.zone), ["Zone 1", "Zone 2"]);
+        let one = circuits_of(&offered, "Vineta K,Zone 2").expect("circuits");
+        assert_eq!(ids(&one.zone), ["Zone 2"]);
+        assert!(circuits_of(&offered, "Zone 2").is_err());
+    }
+
+    #[test]
+    fn a_zone_list_of_race_circuits_takes_only_the_named_ones() {
+        let offered = Circuits {
+            race: items(&["16_Track", "07_Track"]),
+            zone: items(&["16_Track"]),
+        };
+        let picked = circuits_of(&offered, "07_Track").expect("circuits");
+        assert_eq!(ids(&picked.race), ["07_Track"]);
+        assert!(picked.zone.is_empty());
+        let both = circuits_of(&offered, "16_Track,07_Track").expect("circuits");
+        assert_eq!(ids(&both.zone), ["16_Track"]);
+    }
+
     #[test]
     fn the_folder_takes_the_rebalance_from_its_own_manifest() {
         let set = super::official_tuning(oag_pulse::TITLE).expect("official mods");

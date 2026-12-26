@@ -237,8 +237,13 @@ impl Front {
                         // HOME waits for what the card does not hold yet.
                         power::unsaved(true);
                     } else {
-                        self.pick
-                            .change(&mut self.menu, self.offer.title(), &setting, value);
+                        self.pick.change(
+                            &mut self.menu,
+                            self.offer.title(),
+                            &self.offer.circuits,
+                            &setting,
+                            value,
+                        );
                     }
                 }
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
@@ -403,8 +408,14 @@ impl Front {
 
     /// The circuit `Next Race` runs after `current`, a row of the CIRCUIT list's entry.
     #[must_use]
-    pub fn next_circuit(&self, current: &str) -> Option<String> {
-        let circuits: Vec<String> = self.offer.circuits.iter().map(|c| c.entry.clone()).collect();
+    pub fn next_circuit(&self, current: &str, mode: oag_race::Mode) -> Option<String> {
+        let circuits: Vec<String> = self
+            .offer
+            .circuits
+            .of(mode)
+            .iter()
+            .map(|c| c.entry.clone())
+            .collect();
         oag_ui_screens::endrace::pure::next_circuit(&circuits, Some(current)).cloned()
     }
 
