@@ -304,6 +304,8 @@ pub struct Flame {
     spark: Option<Spark>,
     flare: Option<Picture>,
     ribbon: Option<Picture>,
+    /// The craft's ribbon being drawn.
+    trail: Ribbon,
     ps2: bool,
 }
 
@@ -316,6 +318,7 @@ impl Flame {
             spark: None,
             flare: None,
             ribbon: None,
+            trail: Ribbon::default(),
             ps2: false,
         };
         let Ok(mut disc) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
@@ -394,11 +397,11 @@ impl Flame {
                     alpha: 1.0,
                 };
                 let law = TrailLaw::for_ps2(self.ps2);
-                if let Some(trail) = exhaust.ribbon(Some(head), right, up, law) {
+                if exhaust.ribbon_into(&mut self.trail, Some(head), right, up, law) {
                     // SAFETY: inside the frame.
                     unsafe {
                         ribbon.bind();
-                        add_ribbon(&trail, weight);
+                        add_ribbon(&self.trail, weight);
                     }
                 }
             }
