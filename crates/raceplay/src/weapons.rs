@@ -296,7 +296,8 @@ impl Race {
                     // around it use for a missing table: that shape is for
                     // nothing having happened, and here something did.
                     if self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
-                        self.core.sim.world.ships[slot].raise_shield(simple.time);
+                        let seconds = self.core.sim.shield_pickup_seconds(slot, simple.time);
+                        self.core.sim.world.ships[slot].raise_shield(seconds);
                         #[cfg(feature = "fx")]
                         self.shield_activate(slot);
                     }

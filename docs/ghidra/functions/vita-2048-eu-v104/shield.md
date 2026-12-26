@@ -280,16 +280,46 @@ rectangle (`omega_2048_mode_hud_names_are_authored_by_its_layouts`) and its
 ([`hud-radar.md`](../ps4-omega-eu/hud-radar.md)); the update that would drain it
 was not read. **HD**: no `ManualShield`; it draws the countdown instead.
 
-**Open**: how long the pickup's Shield lasts in 2048's own modes. Under
-`GameMode_IsHdLineage` (`0x81000930`) the start at `0x8120eaae` takes the time
-from the weapon table's side (`0x8120eb70`); otherwise it takes the ship's
-`ManualShieldStats` `life_time` (`stats+0x4cc`, `3` in all 20 base
-`handlingstats.xml`), where the Race table's Shield authors `5`. Confidence 60,
-not wired: it is simulation, and ours always takes the table's.
+## How long a pickup's Shield lasts
 
-**Open**: ours also arms the same timer on an Eliminator absorb
-(`oag_raceplay`'s `eliminator_absorb`, Pulse's law), so the drain shows there
-too; whether 2048's absorb goes through `slot+0x1b8` was not read.
+2026-12-26, static on both executables. **Confidence 85** (two independent
+executables, the parser and the constructor agree; no live run).
+
+The slot's update tests `slot+0x1f4 & 0x20`, then calls
+`GameMode_IsHdLineage` (`0x8120eaae`):
+
+- **2048's own modes** (`0x8120eab6`): `craft->0x5640->0x80->0x4cc`, the ship's own
+  `<Stats><ManualShieldStats life_time>`. The parser stores it at
+  `0x811ae2b0` (`FUN_811ad9d6`, the string at `0x8148fb98`), and
+  `Handling_InitDefaults` starts it at `0` (`0x811ab912`).
+- **HD-lineage modes** (`0x8120eb70`): the weapon table's `time`.
+
+Both then share the rest: a running Shield or a time at or below zero drops the
+request, else the timer and the HUD's full length (`+0x1b8`, `+0x1bc`) take the same
+number, so `ManualShield` drains over the ship's time.
+
+| Craft | `life_time` | Race table | Elimination table |
+| --- | --- | --- | --- |
+| all 20 of 2048's own (five teams, four ships each) | `3` | `5` | `2.5` |
+| the same 20 on Omega | `3` | `5` | `2.5` |
+| HD's and Fury's craft, Pulse's, Pure's | not authored | n/a | n/a |
+
+**Omega** (`FUN_013a2cd0`) has the same test: mode `>= 0x17` loads the ship's
+`+0x4cc` at `0x013a5c33`, the others the table's `+0x104`.
+
+**The AI** reads no Shield length: an opponent's press sets the same bit `0x20`, so it
+gets the same time.
+
+**Wired**: `WeaponShields::pickup_lasts_craft_time` with
+`CraftArmament::shield_life_time`, through `RaceSim::shield_pickup_seconds`, for the
+player, second pads, opponents and a mod's `give-shield`. An HD guest craft in one of
+2048's own events authors no time: the original would raise nothing for it, ours keeps
+the table's (chosen). **HD**: checked, differs, always the table's.
+
+**Open**: an Eliminator absorb raises no Shield in 2048. `Craft_AbsorbHeldWeapon`
+(`0x812d0000`) sets no bit `0x20`, and an instruction search finds one setter on the
+weapon slot, the fire press (`0x8120f876`). Ours still runs Pulse's absorb there
+(`oag_raceplay`'s `eliminator_absorb`) for the weapon table's time.
 
 ## Open
 

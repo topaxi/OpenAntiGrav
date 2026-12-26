@@ -16,6 +16,17 @@ impl RaceSim {
         }
     }
 
+    /// How long the Shield pickup `slot` holds will run: the craft's own time where the title
+    /// says so, else the weapon table's `seconds`. A craft whose file authors none keeps the
+    /// table's (chosen: the original raises nothing for it, and only its HD guests lack one).
+    pub(crate) fn shield_pickup_seconds(&self, slot: usize, seconds: f32) -> f32 {
+        self.world.ships[slot]
+            .armament
+            .shield_life_time
+            .filter(|_| self.weapon_shields.pickup_lasts_craft_time)
+            .unwrap_or(seconds)
+    }
+
     /// `slot`'s Autopilot is over or its beam has left the pool: its Shield goes down with it,
     /// a picked-up one too, where the title says so.
     pub(crate) fn weapon_ends_shield(&mut self, slot: usize) {

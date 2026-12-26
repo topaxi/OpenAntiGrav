@@ -272,3 +272,13 @@ Wired (lane `omega-shield-lightning`): the alpha channel of the first (`slots::a
 **Open from the lane:** the lightning term is added after the shader's fog (the program fogs the sum), so it escapes fog at distance; and the Omega-side look is unjudged against an original frame (a wipeout_pc capture with a raised shield, which the maintainer launches, would settle brightness, the pair assignment and `constantAmbientColour`).
 
 The builder's default for every Vita/PS4 model reads the **red** channel as alpha; for the shield it is overridden (above). Other materials: unexamined beyond the census in the lane report.
+
+## How long a pickup's Shield lasts
+
+2026-12-26, static, **confidence 85**. `FUN_013a2cd0` on the request bit `0x20`: mode `>= 0x17`
+loads the ship's `+0x4cc` (`0x013a5c33`), the craft's own `ManualShieldStats` `life_time`; any
+other mode loads the weapon table's time (`+0x104`, or the slot's `+0x340` in modes `0xd` and
+`0x15`). The parser is `FUN_012f1c50` (`0x012f42b7`). All 20 2048 craft author `3`, as on the
+Vita, which has [the same test](../vita-2048-eu-v104/shield.md#how-long-a-pickups-shield-lasts).
+**Wired** on the 2048 circuits (`WeaponShields::pickup_lasts_craft_time`); the HD circuits keep
+the table's.

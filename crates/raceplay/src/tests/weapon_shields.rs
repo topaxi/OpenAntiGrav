@@ -229,3 +229,75 @@ fn the_end_of_a_hand_back_leaves_the_shield_alone() {
         assert_eq!(shield(&race, 0), 5.0, "cancelled: {cancelled}");
     }
 }
+
+/// Every craft's file at three seconds, beside the table's own time.
+fn holding_a_shield(shields: WeaponShields) -> Race {
+    let mut race = race_under(shields);
+    race.core.sim.weapons = Some(Arc::new(weapons::one_shield_table()));
+    for ship in &mut race.core.sim.world.ships {
+        ship.armament.shield_life_time = Some(CRAFT_SECONDS);
+    }
+    race
+}
+
+const CRAFT_SECONDS: f32 = 3.0;
+
+fn table_seconds() -> f32 {
+    let shield = weapons::one_shield_table().simple(Weapon::Shield);
+    let seconds = shield.expect("the fixture authors a Shield").time;
+    assert_ne!(seconds, CRAFT_SECONDS);
+    seconds
+}
+
+#[test]
+fn a_shield_pickup_lasts_the_crafts_own_time_where_the_title_says_so() {
+    for (law, seconds) in [
+        (WeaponShields::RAISED, CRAFT_SECONDS),
+        (WeaponShields::ENDED, table_seconds()),
+        (WeaponShields::NONE, table_seconds()),
+    ] {
+        let mut race = holding_a_shield(law);
+        fire(&mut race, Weapon::Shield, None);
+        assert_raised(shield(&race, 0), seconds);
+        // Half a second in, the HUD's drain is a fraction of the same length.
+        for _ in 0..30 {
+            race.tick(&PlayerInputs::none());
+        }
+        let drain = race.readout_for(0).shield_drain_fraction;
+        let expected = shield(&race, 0) / seconds;
+        assert!((drain - expected).abs() < 0.01, "{drain} of {expected}");
+    }
+}
+
+#[test]
+fn a_craft_that_authors_no_time_keeps_the_tables() {
+    let mut race = holding_a_shield(WeaponShields::RAISED);
+    race.core.sim.world.ships[0].armament.shield_life_time = None;
+    fire(&mut race, Weapon::Shield, None);
+    assert_raised(shield(&race, 0), table_seconds());
+}
+
+#[test]
+fn an_opponents_shield_pickup_lasts_its_crafts_own_time() {
+    for (law, seconds) in [
+        (WeaponShields::RAISED, CRAFT_SECONDS),
+        (WeaponShields::ENDED, table_seconds()),
+    ] {
+        let mut race = holding_a_shield(law);
+        let body = race.core.sim.world.ships[1].physics.body;
+        race.core.sim.world.ships[1].pickup.weapon = Some(Weapon::Shield);
+        race.core.sim.world.projectiles.slots[0] = oag_weapons::projectile::Projectile {
+            kind: Some(Weapon::Rocket),
+            position: body.position - body.forward() * 50.0,
+            velocity: body.forward() * 300.0,
+            owner: 2,
+            ..oag_weapons::projectile::Projectile::default()
+        };
+        race.spend_opponent_pickup(
+            1,
+            &oag_physics::ShipControls::default(),
+            &oag_ai::Field::EMPTY,
+        );
+        assert_eq!(shield(&race, 1), seconds, "{law:?}");
+    }
+}

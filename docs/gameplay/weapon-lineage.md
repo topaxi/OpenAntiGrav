@@ -180,7 +180,9 @@ Notes on the cells the code does not explain by itself:
 - **`weapons.weapon_shields`**: whether an Autopilot and a locked LeachBeam raise their firer's
   Shield, and whether their end takes a running one down. The row is the title's own circuits;
   Omega's 2048 circuits are `RAISED` (`CircuitLineage::weapon_shields`) and the HD and Fury packs'
-  events on 2048 are `ENDED` (`Title::weapon_shields`). Read on 2048, Omega and HD, 85
+  events on 2048 are `ENDED` (`Title::weapon_shields`). `RAISED` also makes a Shield pickup last
+  the craft's own `ManualShieldStats` `life_time` (`3` s) instead of the table's time. Read on
+  2048, Omega and HD, 85
   ([2048's shield.md](../ghidra/functions/vita-2048-eu-v104/shield.md#raised-by-an-autopilot-or-a-leech-beam)).
 - **`weapons.leach_beams`**: how many LeachBeams a race holds at once. 2048 and Omega measure eight
   (`weapon-instance-limits.md`, 85). Pulse (PSP, PS2) and HD/Fury measure **one** and run eight as a

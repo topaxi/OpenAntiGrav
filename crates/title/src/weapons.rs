@@ -417,9 +417,9 @@ pub enum BombReach {
     AllButLayer,
 }
 
-/// What an Autopilot and a LeachBeam do to their firer's Shield.
+/// What an Autopilot and a LeachBeam do to their firer's Shield, and whose time a pickup's takes.
 ///
-/// 2048's and Omega's executables hold both laws, and `GameMode_IsHdLineage` gates only the first
+/// 2048's and Omega's executables hold all of it, and `GameMode_IsHdLineage` gates all but the ends
 /// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech
 /// Beam").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -431,6 +431,10 @@ pub struct WeaponShields {
     /// The end of an Autopilot, and the retiring of a LeachBeam, end their firer's running
     /// Shield, whoever raised it.
     pub ended: bool,
+    /// A Shield pickup runs for the craft's own `<ManualShieldStats life_time>` instead of the
+    /// weapon table's time (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "How long a
+    /// pickup's Shield lasts").
+    pub pickup_lasts_craft_time: bool,
 }
 
 impl WeaponShields {
@@ -438,16 +442,19 @@ impl WeaponShields {
     pub const NONE: Self = Self {
         raised: false,
         ended: false,
+        pickup_lasts_craft_time: false,
     };
     /// 2048's and Omega's HD-lineage events: nothing is raised, and the ends still end one.
     pub const ENDED: Self = Self {
         raised: false,
         ended: true,
+        pickup_lasts_craft_time: false,
     };
     /// 2048's own events, on either title.
     pub const RAISED: Self = Self {
         raised: true,
         ended: true,
+        pickup_lasts_craft_time: true,
     };
 }
 

@@ -93,8 +93,10 @@ impl crate::Title {
             .circuit_lineage(circuit)
             .and_then(|lineage| lineage.weapon_shields)
             .unwrap_or(self.weapons.weapon_shields.value);
+        let hd_lineage = self.hd_lineage_event(add_on_campaign);
         WeaponShields {
-            raised: own.raised && !self.hd_lineage_event(add_on_campaign),
+            raised: own.raised && !hd_lineage,
+            pickup_lasts_craft_time: own.pickup_lasts_craft_time && !hd_lineage,
             ..own
         }
     }

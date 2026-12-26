@@ -583,9 +583,10 @@ impl Race {
             let Some(simple) = simple else {
                 return;
             };
+            let seconds = self.core.sim.shield_pickup_seconds(slot, simple.time);
             let ship = &mut self.core.sim.world.ships[slot];
             if ship.physics.shield_pickup_timer <= 0.0 {
-                ship.raise_shield(simple.time);
+                ship.raise_shield(seconds);
                 #[cfg(feature = "fx")]
                 self.shield_activate(slot);
             }

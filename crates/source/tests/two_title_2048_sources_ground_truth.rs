@@ -94,7 +94,8 @@ fn check_prototype_hud(source: &str, craft: &[Craft]) {
 }
 
 /// What each craft authors beyond its weapon set: `weapon_damage_multiplier` on every one of
-/// the twenty (a team's four rows, Fighter to Prototype), and `can_absorb="false"`,
+/// the twenty (a team's four rows, Fighter to Prototype), a Shield pickup of `3` seconds on
+/// every one, and `can_absorb="false"`,
 /// `regenerate_health` and zero slowdown and blast-push multipliers on Auricom's prototype alone
 /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
 fn check_prototype_attributes(source: &str, craft: &[Craft]) {
@@ -116,6 +117,7 @@ fn check_prototype_attributes(source: &str, craft: &[Craft]) {
             .find(|(named, _)| *named == team)
             .unwrap_or_else(|| panic!("{source}: unexpected team {team}"));
         assert_eq!(armament.damage_multiplier, row[class - 1], "{source} {id}");
+        assert_eq!(armament.shield_life_time, Some(3.0), "{source} {id}");
         let auricom_prototype = id == "auricom2048\\4";
         assert_eq!(armament.can_absorb, !auricom_prototype, "{source} {id}");
         let taken = if auricom_prototype { 0.0 } else { 1.0 };
@@ -299,6 +301,7 @@ fn the_other_titles_author_no_weapon_counts_or_set() {
                 handling::WeaponSet::default(),
                 "{what} {name} authors a weapon set"
             );
+            assert_eq!(stats.shield_life_time, None, "{what} {name}");
             assert!(
                 stats.auto_airbrakes.is_none() && !stats.auto_thrust,
                 "{what} {name} authors a person's ability"
