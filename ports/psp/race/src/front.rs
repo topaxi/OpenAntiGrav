@@ -59,8 +59,8 @@ pub struct Front {
     skin: Skin,
     pens: oag_ui::font::Pens,
     menu: Menu,
-    /// The licence text over the list, where one is open.
     unwritten: Unwritten,
+    /// The licence text over the list, where one is open.
     reading: Option<Reader>,
     definition: Definition,
     strings: StringTable,
