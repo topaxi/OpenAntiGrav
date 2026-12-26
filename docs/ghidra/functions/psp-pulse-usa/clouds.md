@@ -607,6 +607,91 @@ wrap. Each channel of the average is multiplied by 255 and truncated, then
 packed with red in the low byte (`A << 24 | B << 16 | G << 8 | R`), the GE's
 8888 vertex colour.
 
+## HD/Fury
+
+Binary: `EBOOT.elf` (PS3, BCES-00664, the decrypted ELF of
+[`ps3-hdfury-eu/README.md`](../ps3-hdfury-eu/README.md)). Read 2026-12-26.
+HD draws its circuits from `.rcsmodel`, but the clouds stay in the circuit's
+`.vex` tree with Pulse's class IDs.
+
+### Census
+
+| Disc | Circuits with clouds | Confidence |
+| --- | --- | --- |
+| HD/Fury (PS3) | `12_Sol_2` alone, both layouts: 15 `cloudGroup` (8 with a cube of their own), 85 `cloudCube` (56 `kind` 0, 29 `kind` 1) | 95 |
+| Pulse PS2 (EU) | 6 groups, 8 cubes across the disc's `.wad` archives (the two audio archives hold no `.vex`) | 90 |
+| Pure (PSP, both pressings) | two `.vex` files of `Data.wad` hold nodes that carry `SpriteRadius`, class `0x38b` (15 and 14, beside 29 of `0x38a` in each): Pure's own class IDs, not Pulse's | 85 that these are cloud groups |
+
+The two seeds HD builds are authored: 7976 (overlap 0.8, `SpriteRadius` 6,
+variation 0.5) and 9463 (overlap 0.75, radius 4 or 6, variation 0.25). No
+chosen seed stands in. Pinned by
+`hd_sol_2_authors_85_cubes_of_two_kinds_from_authored_seeds`
+(`crates/vex/tests/cloud_ground_truth.rs`).
+
+### Functions
+
+| Address | Name | Confidence | What it does |
+| --- | --- | --- | --- |
+| `0x002e9b40` | `CloudGroup_Init` | 90 | reads `Overlap` (`+0xec`), `Seed` (`+0xf0`, rolled 1..9999 if 0), `SpriteRadius` (`+0xe4`), `SpriteRadiusVar` (`+0xe8`), the three colours (`+0x1b0`, `+0x1c0`, `+0x1d0`) and `Midpoint` (`+0x1e4`); fills a 4x4 atlas table; builds the draw state; collects up to 32 cubes |
+| `0x002e7f70` | `CloudCube_Init` | 80 | the cube's three axis lengths; record count is their product times 0.1 |
+| `0x002e7c48` | `CloudCube_ScatterRecords` | 85 | x, y, z, half size per record, as Pulse |
+| `0x002e9620` | `CloudGroup_BuildField` | 85 | count, reseed (`0x0028c700`, Pulse's buffer fill), scatter, overlap cull |
+| `0x002e8d00` | `CloudGroup_BuildDisplayList` | 85 | colour ramp as Pulse; cell, phase and rate per `kind` |
+| `0x002e8548` | `CloudGroup_Draw` | 85 | billboard, near fade, submit |
+
+### The law where HD differs from Pulse
+
+| Item | HD | Confidence |
+| --- | --- | --- |
+| Texture | `/data/tex/cloud/wipeout_clouds_c.gtf`, 512x512 DXT5, 4x4 atlas | 90 |
+| Cells per `kind` (table `0x00766d00`) | kind 0: 0-3, kind 1: 4-9, kind 2: 10-15, kind 3: 0 | 90 |
+| Phase and rate | kind 0 and 2 draw both, kind 1 a phase with rate 0, kind 3 a rate of +-pi/16 | 85 |
+| Near fade | on view depth `d`: none drawn under 10, `(d - 10) / 70` up to 80, full past it | 90 |
+| Shading | the program pair at `0x00928700` / `0x00927f00` is `texture * vertex colour`: no fog, no soft depth | 85 |
+| Blend and depth | `PartRender` blend 3: source alpha over; alpha channel `(ZERO, ONE_MINUS_SRC_ALPHA)`, so a sprite erases the glow mask behind it; depth test `LEQUAL`, no depth write, no cull ([`particle-render.md`](../ps3-hdfury-eu/particle-render.md)) | 85 |
+| Order | the particle queue (`0x002c4ad0`), after layers `0x4d0`/`0x4d3` and before `0x570`/`0x5b0` | 70 |
+
+The overlap cull matches Pulse's in the disassembly, and the generator is
+Pulse's `RANROT-B` (confidence 90). **Inherited from Pulse, unread on HD:** the
+turn by camera roll minus phase (assumed), and the per-section visibility gate.
+
+Under the engine's colour rules the near-linear product is taken on the decoded
+texel and the authored vertex colour (`crates/fx-render/shaders/cloud.wesl`,
+`linear_vertex_colour`), then stored encoded.
+
+### Against the original
+
+Sol 2 17 % and 50 % and Sol 2 Reverse 67 %, the circuit tour's pairs, mean RGB
+over a box on the bank and one on its edge (1920x1080 pixels). All six are
+within 15 per channel; the sky was clear before.
+
+| Pair, box | original | ours |
+| --- | --- | --- |
+| 17 %, bank 360x200+300+280 | 205 212 215 | 198 206 209 |
+| 17 %, edge 200x160+1160+200 | 163 185 205 | 157 182 202 |
+| 50 %, bank 320x180+80+260 | 208 215 216 | 196 205 208 |
+| 50 %, edge 160x120+500+140 | 195 206 212 | 184 195 200 |
+| Reverse 67 %, bank 300x160+340+180 | 213 222 224 | 213 221 224 |
+| Reverse 67 %, edge 160x120+640+80 | 203 211 212 | 192 201 204 |
+
+**Open difference.** At 50 % ours also hazes the sky beside the hovering saucer
+(box 80x60+700+200: original 98 137 175, ours 173 188 198). Two sprites cover
+it, both `kind` 1 (rate 0, so no drift phase moves them), 69.6 and 101.5 units
+deep with half sizes 85 and 74. Why the original leaves that sky clear is not
+found (confidence in any cause below 50).
+
+### The other titles
+
+- **Omega:** checked, applies, not wired. `12_Sol_2`'s `track.vex` carries 8
+  groups and 85 cubes and the disc ships `Wipeout_Clouds_C.gnf` (the reversed
+  layout was not read). Omega's draw is unread, and the reader has no `.gnf`
+  path.
+- **2048:** checked, differs. Its `Sol_2` `track.vex` and reversed file (DLC
+  pack 1) hold no cloud node.
+- **Pulse PS2:** takes Pulse's look through the same data.
+- **Pure:** checked, applies, not wired. Its cloud classes are not in the class
+  table ours maps, its draw is unread, and it has no look, so it draws none.
+
 ## Open
 
 - **A matched frame, by shape and colour, not by mask (2026-10-12).** De
@@ -646,6 +731,5 @@ packed with red in the low byte (`A << 24 | B << 16 | G << 8 | R`), the GE's
 - **The shared particle stream is not reproduced.** Building a group reseeds
   the generator every emitter draws from. Ours gives each group its own
   generator ([ADR-0056](../../../architecture/adr/0056-a-render-side-port-of-the-particle-generator.md)).
-- **Pure and PS2 parity not checked.** Pure's class-ID table is renumbered
-  (`vex.md`), so `0x3d8`/`0x3d9` there would look for the wrong class
-  entirely; a real check needs Pure's own table read first.
+- **Pure's clouds are not drawn** (see "The other titles"): map its class IDs
+  from its own registrations and read its draw. PS2's draw is unread.
