@@ -1238,9 +1238,10 @@ pub(super) fn cloud_layer(
     archives: &mut oag_assets::Archives,
     track_blob: &[u8],
     look: Option<oag_title::clouds::CloudLook>,
+    mode: oag_race::Mode,
     report: &mut Vec<String>,
 ) -> Option<(oag_fx::cloud::Layer, FlareTexture)> {
-    let look = look?;
+    let look = look.filter(|look| look.draws_in_zone || !mode.on_zone_mask())?;
     let name = look.texture;
     let nodes = vex::nodes(track_blob).unwrap_or_default();
     let layer =

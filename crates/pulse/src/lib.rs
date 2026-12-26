@@ -49,6 +49,7 @@ pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
     linear_vertex_colour: false,
     // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
     erases_glow_mask: false,
+    draws_in_zone: true,
 };
 
 pub const TITLE: &Title = &Title {

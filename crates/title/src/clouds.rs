@@ -24,6 +24,9 @@ pub struct CloudLook {
     /// Whether the draw also scales the destination alpha, the bloom's glow
     /// mask, by one minus its own, so a cloud hides the glow of what it covers.
     pub erases_glow_mask: bool,
+    /// Whether the clouds also draw in the Zone modes
+    /// (`Mode::on_zone_mask`).
+    pub draws_in_zone: bool,
 }
 
 /// Alpha is scaled by `clamp((depth - near) / span, 0, 1)`, `depth` being the

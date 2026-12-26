@@ -653,7 +653,15 @@ chosen seed stands in. Pinned by
 
 The overlap cull matches Pulse's in the disassembly, and the generator is
 Pulse's `RANROT-B` (confidence 90). **Inherited from Pulse, unread on HD:** the
-turn by camera roll minus phase (assumed), and the per-section visibility gate.
+turn by camera roll minus phase (assumed).
+
+**No visibility gate is applied on HD.** Ours builds the per-section partition
+only for a circuit drawn from its `.vex`, so HD passes every section as visible
+and all groups draw from everywhere. HD's `track.vex` does carry Pulse-shaped
+section rows; whether its own walk reads them for clouds is unread.
+
+**HD Zone modes draw no cloud** (`CloudLook::draws_in_zone`): no original Zone
+frame of Sol 2 was compared, and HD's Zone draw of these nodes is unread.
 
 Under the engine's colour rules the near-linear product is taken on the decoded
 texel and the authored vertex colour (`crates/fx-render/shaders/cloud.wesl`,
