@@ -74,7 +74,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `Data\particles` set, which is the era each circuit's own directory
     // already names.
     effect_dir: r"Data\particles",
-    effect_dir_by_circuit: &[(r"Data\environments2048\", r"Data\particles2048")],
+    effect_dir_by_circuit: &[(ENVIRONMENTS_2048, r"Data\particles2048")],
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: LINEAGES,
@@ -312,6 +312,9 @@ pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassR
     row_reason: "",
 }];
 
+/// Where Omega keeps 2048's circuits: the directory is what tells one from HD's.
+pub const ENVIRONMENTS_2048: &str = r"Data\environments2048\";
+
 /// The 2048-era circuits (`Data\Environments2048\`) are raced under 2048's rules: its HUD set,
 /// its layout grid and its Race Box lap counts.
 ///
@@ -323,7 +326,7 @@ pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassR
 /// The Race Box authors no lap count (`racebox.xml`'s `m_numOfLaps` is `0` for every 2048-mode
 /// entry), so the numbers are the executable's own.
 pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::CircuitLineage {
-    prefix: r"Data\environments2048\",
+    prefix: ENVIRONMENTS_2048,
     layouts: crate::hud::LAYOUTS_2048,
     art: crate::hud::ART_2048,
     grid: Some(oag_title::Platform::Vita),

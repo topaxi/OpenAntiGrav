@@ -350,6 +350,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         speedup_pads,
         weapon_pads,
         pad_rules,
+        air_seconds,
         props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
@@ -945,7 +946,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         rocket_open_air: craft_title.weapons.rocket_open_air.value,
         plasma_fall: craft_title.weapons.plasma_fall.value,
         missile_endings: craft_title.weapons.missile_endings.value,
-        reset_triggers: crate::respawn::reset_triggers_for(&title.reset_enables),
+        reset_triggers: crate::respawn::reset_triggers_for(
+            &title.reset_enables,
+            title.reset_clocks.on(&track),
+            air_seconds,
+        ),
         contact_cues: craft_title.contact_cues,
         opponent_fire: craft_title.weapons.opponent_fire.value,
         score_law: rule.law,

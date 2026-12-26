@@ -219,6 +219,7 @@ pub fn oval() -> Track {
         title: "Fixture Octagon".to_string(),
         host: None,
         titles: Vec::new(),
+        air_seconds: None,
         ai: AiTrack {
             version: SHORT_POINT_VERSION,
             paths: vec![Path {

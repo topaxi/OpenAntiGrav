@@ -35,13 +35,25 @@ struct BakedHull {
 /// The race's state hash with every craft's shield pool set aside. The pool is the one thing
 /// the difficulty changes on the grid, and the learning never comes near emptying it: the
 /// plans are the same at every rung (`docs/gameplay/ai.md`, "The speed plan").
+///
+/// The clocks a craft is put back by are learned with and are no part of the state, so they are
+/// hashed in where they are not Pulse's: the plans stored for a race on Pulse's stay good.
 fn stamp(sim: &RaceSim) -> u64 {
     let mut sim = sim.clone();
     for ship in &mut sim.world.ships {
         ship.physics.shield = 0.0;
         ship.handling.dimensions.shield = 0.0;
     }
-    sim.state_hash()
+    let state = sim.state_hash();
+    if sim.reset_triggers == oag_race::recovery::ResetTriggers::PULSE {
+        return state;
+    }
+    let mut hasher = oag_core::hash::StateHasher::new();
+    hasher.write_u64(state);
+    for byte in format!("{:?}", sim.reset_triggers).bytes() {
+        hasher.write_u8(byte);
+    }
+    hasher.finish()
 }
 
 impl Baked {
