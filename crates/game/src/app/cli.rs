@@ -35,6 +35,7 @@ mod race_setup;
 mod render;
 mod render_overrides;
 pub(crate) mod steam;
+mod weather;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -176,6 +177,9 @@ pub(crate) struct Cli {
     pub(crate) placement: placement::PlacementArgs,
     #[command(flatten)]
     pub(crate) hud: hud::HudArgs,
+
+    #[command(flatten)]
+    pub(crate) weather: weather::WeatherArgs,
     #[command(flatten)]
     pub(crate) capture_view: capture_view::CaptureViewArgs,
     #[command(flatten)]

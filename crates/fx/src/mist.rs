@@ -151,6 +151,20 @@ struct Rect {
     v1: f32,
 }
 
+/// One layer's running state as read out of the original (`mist+0x3c..+0x70`), for a capture
+/// that draws its frame: see [`Layers::pin`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PinnedLayer {
+    /// The zoom phase, `+0x44`/`+0x50`.
+    pub phase: f32,
+    /// The sideways and vertical scrolls, `+0x3c`/`+0x40` and `+0x48`/`+0x4c`.
+    pub scroll: [f32; 2],
+    /// The turn's scrolls, `+0x54`/`+0x58` and `+0x5c`/`+0x60`.
+    pub turn: [f32; 2],
+    /// The random UV offsets, `+0x64..+0x70`.
+    pub offset: [f32; 2],
+}
+
 /// The two layers' running state, `mist+0x3c..+0x80` and the quads they
 /// leave.
 #[derive(Debug, Clone, PartialEq)]
@@ -219,6 +233,28 @@ impl Layers {
     /// frame): the next draw shows the current state at every alpha, and the
     /// first step after it does not blend from a stale one.
     pub fn hold(&mut self) {
+        self.before = None;
+    }
+
+    /// Puts both layers in `state` and draws their quads from it at `opacity`, turned by
+    /// `roll`. Nothing moves and nothing re-rolls: the phase is the one given, so is the offset.
+    pub fn pin(
+        &mut self,
+        config: &Config,
+        state: &[PinnedLayer; 2],
+        opacity: f32,
+        roll: f32,
+        rng: &mut Rng,
+    ) {
+        for (layer, pinned) in state.iter().enumerate() {
+            self.phase[layer] = pinned.phase;
+            self.t[layer] = 1.0 - pinned.phase;
+            self.scroll[layer] = pinned.scroll;
+            self.turn[layer] = pinned.turn;
+            self.offset[layer] = pinned.offset;
+            self.step_layer(layer, config, &Motion::default(), opacity, rng);
+        }
+        self.roll = roll;
         self.before = None;
     }
 
@@ -406,4 +442,34 @@ pub fn vertices(quads: &[[[f32; 2]; 4]; 2], alphas: [f32; 2]) -> [Vertex; VERTIC
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pin_draws_the_given_state_without_rerolling() {
+        let config = Config {
+            tex_scale: 3.1,
+            aspect: 0.5625,
+            display_scale: 0.8,
+        };
+        let mut rng = Rng::new(1);
+        let mut layers = Layers::new(&mut rng);
+        let layer = |phase, u| PinnedLayer {
+            phase,
+            scroll: [0.0, 0.0],
+            turn: [0.0, 0.0],
+            offset: [u, 0.0],
+        };
+        layers.pin(
+            &config,
+            &[layer(0.25, 0.3), layer(0.75, 0.6)],
+            0.4,
+            0.0,
+            &mut rng,
+        );
+        // `t = 1 - phase`, faded `2t` below a half and `2 - 2t` above it.
+        assert_eq!(layers.alphas(1.0), [0.2, 0.2]);
+        assert_eq!(layers.offset, [[0.3, 0.0], [0.6, 0.0]]);
+        assert_eq!(layers.phase, [0.25, 0.75]);
+    }
+}

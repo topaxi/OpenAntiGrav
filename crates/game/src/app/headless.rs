@@ -996,6 +996,7 @@ pub(crate) fn race_launch(
                 pose_launch: crate::app::args::pose_launch(cli.pose_hold_launch())?,
                 pose_lean: pose_lean(cli)?,
                 pose_flaps: pose_flaps(cli)?,
+                weather_pin: cli.weather.pin()?,
                 stow_grid_flaps: cli.pose_draw.no_grid_flaps
                     || cli.placement.pose_from.is_some()
                     || cli.placement.field_from.is_some()
