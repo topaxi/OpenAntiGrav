@@ -983,7 +983,7 @@ pub const OPTION_LOCKED: i64 = 0x10;
 /// stores its complement in the flag `WeaponPads_ArmSets` reads (Omega's `0x0159d360` the same).
 pub const OPTION_NO_SPEED_PADS: i64 = 0x1;
 
-/// `event`'s authored `m_options`, `0` (the constructor's value) when unauthored.
+/// An Elimination event's `M_TIMELIMIT` in whole seconds.
 fn time_limit_of(document: &Document, event: &Event) -> Option<u32> {
     let seconds = (event.kind == EventKind::Elimination)
         .then(|| document.instance(event.instance_id))
@@ -993,6 +993,7 @@ fn time_limit_of(document: &Document, event: &Event) -> Option<u32> {
     (seconds >= 1.0).then_some(seconds.round() as u32)
 }
 
+/// `event`'s authored `m_options`, `0` (the constructor's value) when unauthored.
 fn options_of(document: &Document, event: &Event) -> i64 {
     document
         .instance(event.instance_id)

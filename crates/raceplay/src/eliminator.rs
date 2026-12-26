@@ -456,22 +456,6 @@ impl RaceSim {
         1.0 - (1.0 - PACK_MIN_THRUST) * out_of_reach
     }
 
-    /// Credits the craft that destroyed `victim`, the tick `victim` goes down.
-    ///
-    /// **Measured**, `Ship_Damage` (`0x088439ac`), confidence 85: on the blow
-    /// that takes a shield to zero in game mode 8, and only when that blow's
-    /// source is a weapon, the attacker recorded on the victim (`+0x4c`'s
-    /// `+0x13c`, never cleared by anything read) has its kill counter
-    /// (`+0x8d8`) raised, unless it is the victim itself. A wall that finishes
-    /// a craft off credits nobody, and a wall scrape *earlier* does not erase
-    /// the credit for a rocket that finishes it later - which this build used
-    /// to, and which is why a third of Eliminator deaths credited nobody.
-    ///
-    /// **Ours**: the attacker id is [`RaceSim::last_damager`], set by a direct
-    /// hit or by the nearest blast that reached the craft
-    /// ([`Self::credit_blast`]); and "the fatal blow was a weapon" is a weapon
-    /// hit within [`FATAL_BLOW_WINDOW_TICKS`] of the craft being seen down, since the
-    /// destroyed sequence sits between the two.
     /// Ticks left on a timed Eliminator's clock, which starts at GO; `None` without one.
     #[cfg(feature = "view")]
     pub(crate) fn eliminator_time_left(&self) -> Option<u64> {
@@ -490,6 +474,22 @@ impl RaceSim {
         self.eliminator_time_limit.is_some() && self.finished()
     }
 
+    /// Credits the craft that destroyed `victim`, the tick `victim` goes down.
+    ///
+    /// **Measured**, `Ship_Damage` (`0x088439ac`), confidence 85: on the blow
+    /// that takes a shield to zero in game mode 8, and only when that blow's
+    /// source is a weapon, the attacker recorded on the victim (`+0x4c`'s
+    /// `+0x13c`, never cleared by anything read) has its kill counter
+    /// (`+0x8d8`) raised, unless it is the victim itself. A wall that finishes
+    /// a craft off credits nobody, and a wall scrape *earlier* does not erase
+    /// the credit for a rocket that finishes it later - which this build used
+    /// to, and which is why a third of Eliminator deaths credited nobody.
+    ///
+    /// **Ours**: the attacker id is [`RaceSim::last_damager`], set by a direct
+    /// hit or by the nearest blast that reached the craft
+    /// ([`Self::credit_blast`]); and "the fatal blow was a weapon" is a weapon
+    /// hit within [`FATAL_BLOW_WINDOW_TICKS`] of the craft being seen down, since the
+    /// destroyed sequence sits between the two.
     pub(super) fn credit_kill(&mut self, victim: usize) {
         if self.scoring_closed() {
             return;
