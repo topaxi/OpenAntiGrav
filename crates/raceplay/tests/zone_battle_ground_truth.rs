@@ -411,16 +411,17 @@ fn check_barrier_ahead(loaded: &race::Loaded) {
     // Slot 3's own road over the next stretch, half a second (about 60 units) between probes.
     let path: Vec<_> = (0..60)
         .map(|_| {
-            let world = race.core.sim.world.clone();
+            // The whole simulation: what it keeps beside the world would carry one probe into the next.
+            let sim = race.core.sim.clone();
             for _ in 0..30 {
                 race.tick(&PlayerInputs::none());
             }
-            world
+            sim
         })
         .collect();
     let mut tried = |from: usize, at: usize, consumed: bool| {
-        let there = path[at].ships[3].physics.body;
-        race.core.sim.world = path[from].clone();
+        let there = path[at].world.ships[3].physics.body;
+        race.core.sim = path[from].clone();
         let ship = &mut race.core.sim.world.ships[3];
         ship.physics.shield = ship.handling.dimensions.shield;
         let energy = ship.physics.shield;
