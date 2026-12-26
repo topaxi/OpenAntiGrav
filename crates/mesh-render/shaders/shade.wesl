@@ -1963,9 +1963,6 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // The noise is decoded like every colour unit read live: **chosen, not measured**.
         var lcd_glow = vec3<f32>(0.0);
         var banner_gloss = vec3<f32>(0.0);
-        // 2048's (`row_scale.w`) takes the cells from the third binding at the second coordinate
-        // pair, weighs them toward grazing angles by the program's own literals and declares no
-        // highlight.
         // 2048's (`row_scale.w` 1 or 2) take the cells from the third binding at the second
         // coordinate pair. 2 weighs them toward grazing angles by the program's own literals,
         // and `row_scale.x` is its sun Phong power, 0 where it declares no specular.
