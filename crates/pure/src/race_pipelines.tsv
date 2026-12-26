@@ -2,45 +2,51 @@
 # state: what the pipeline is created from but for its overrides, as TOML.
 # A pipeline: the circuits (bit n: the nth of them), its state and its overrides (the nth of each, from 0).
 circuits	*craft	*craft#zone_battle	01_karbonis	01_karbonis#zone_battle	01_vineta_k	01_vineta_k#zone_battle	01_zone#zone	02_exostra_run	02_exostra_run#zone_battle	02_sagarmartha	02_sagarmartha#zone_battle	02_zone#zone	03_manor_top	03_manor_top#zone_battle	03_modesto_heights	03_modesto_heights#zone_battle	03_zone#zone	04_chenghou_project	04_chenghou_project#zone_battle	04_mandrashee	04_mandrashee#zone_battle	04_zone#zone	05_ubermall	05_ubermall#zone_battle	06_staten_park	06_staten_park#zone_battle	07_blue_ridge	07_blue_ridge#zone_battle	08_sinucit	08_sinucit#zone_battle	09_citta_nuova_v	09_citta_nuova_v#zone_battle	10_sebenco_climb	10_sebenco_climb#zone_battle	11_sebenco_peak	11_sebenco_peak#zone_battle	12_sol_2	12_sol_2#zone_battle	18_jonburgerman	18_jonburgerman#zone_battle	19_markjames	19_markjames#zone_battle	20_neilmcfarland	20_neilmcfarland#zone_battle	21_123klan	21_123klan#zone_battle	puma_anulpha_pass	puma_anulpha_pass#zone_battle	puma_iridia	puma_iridia#zone_battle	puma_khara_descent	puma_khara_descent#zone_battle	puma_koltiwa	puma_koltiwa#zone_battle
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = true, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = true, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = true, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
-state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
-state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
 state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = true, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "zero" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_stamp_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 8 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less-equal"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
 override	alpha_test_ref=0
 override	alpha_test_ref=0.062745101749897
 override	alpha_test_ref=0.49803921580314636
@@ -51,6 +57,8 @@ override	glow_stamp=1
 override	light_rig=0
 override	nova_prelit=0
 override	nova_vertices=0
+override	packed_gamma=1
+override	packed_out=1
 override	program_codes=1
 override	program_codes=131073
 override	program_codes_hi=0
@@ -75,113 +83,119 @@ override	texlod_frame=-0.6799439787864685
 override	texlod_slope=0.00390625
 override	weapon_glow_rows=0
 override	zone_race=0
-3ffffffffffffc	9	6 15 31 29 30 3 21 9 28 4 13 32 8 7 17 33 0
-3ffffffffffffc	13	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	13	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	15	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	15	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	18	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	18	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	20	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	20	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	22	31 29 30 3 23 9 28 5 32 8 7 17 33
-3ffffffffffffc	24	19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	25	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	27	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	27	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33 27
-3ffffffffffffc	27	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	27	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33 27
-3ffffffffffffc	29	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	29	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33 27
-3ffffffffffffc	30	6 15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	34	6 15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	34	6 15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	35	6 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	38	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffffffffffc	38	15 31 29 30 3 21 9 28 4 13 32 8 7 17 33
-3ffffff3ffffcc	2	4 13 10 12
-3fffffffdef7bc	9	6 15 31 29 30 3 19 9 28 4 13 32 8 7 17 33 2
-3ffffff3ffffcc	13	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3f3fffffffffcc	14	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffff3ffffcc	15	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffffff3ffffcc	18	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3f3fffffffffcc	19	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffff3ffffcc	20	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3fffffffdef7bc	29	15 31 29 30 3 19 9 28 4 13 32 8 7 17 33
-3ffffff3ffffcc	30	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffffff3ffffcc	31	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffffff3ffffcc	34	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffffff3ffffcc	35	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffffcf3ffffc0	27	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3ffc3ff3dfffcc	4	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 1
-3ffc3ff3dfffcc	8	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 1
-3fffffffc6c1b3	21	31 29 30 3 23 9 28 5 32 8 7 17 33
-3fffffffc6c1b3	23	19 9 28 4 13 32 8 7 17 33
-3fcffff3def78c	27	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 27
-3ffffff3e7c9cc	29	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33
-3fff3ff3dff60c	29	16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 27
-3ff33fffc6c180	1	31 29 30 3 23 9 28 5 32 8 7 17 33
-3fccfff3c6c180	5	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 2
-3fccfff3c6c180	9	6 16 31 29 30 3 21 9 28 4 13 32 10 12 14 8 7 17 33 2
-33c03cffc00180	0	31 29 30 3 23 9 28 5 32 8 7 17 33
-c000030	2	5 11 12
-c00000000030	12	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-c00000000030	17	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-c03000000	26	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-c03000000	28	31 29 30 3 19 9 28 4 13 32 8 7 17 33 27
-c0000000000	0	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-30	0	31 29 30 3 24 9 28 5 32 8 7 17 33
-c0000000000	1	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-30	1	31 29 30 3 24 9 28 5 32 8 7 17 33
-30	3	5 11 12
-c000000	4	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 1
-30	4	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 1
-c000000	5	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 2
-30	5	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 2
-30	6	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 1
-30	7	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 2
-c000000	8	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 1
-30	8	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 1
-c000000	9	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 2
-30	9	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 2
-30	10	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 1
-30	11	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 2
-c000000	13	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	13	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-c000000	15	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	15	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	16	31 29 30 3 20 9 28 4 13 32 8 7 17 33
-c000000	18	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	18	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-c000000	20	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	20	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-3	22	31 29 30 3 19 9 28 4 13 32 8 7 17 33
-c000000	27	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 27
-30	27	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	27	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 27
-c000000	29	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-c000000	29	16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33 27
-30	29	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	29	16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33 27
-c000000	30	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	30	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-c000000	31	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 19 4 18
-30	31	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 20 4 18
-c000000	31	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	31	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	32	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	33	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 20 4 18
-30	33	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-c000000	34	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	34	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-c000000	35	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 19 4 18
-30	35	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 20 4 18
-c000000	35	6 16 31 29 30 3 25 9 28 5 32 11 12 14 8 7 17 33
-30	35	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	36	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-30	37	6 16 31 29 30 3 9 28 32 11 12 14 8 7 17 33 20 4 18
-30	37	6 16 31 29 30 3 26 9 28 5 32 11 12 14 8 7 17 33
-10	9	6 15 31 29 30 3 22 9 28 4 13 32 8 7 17 33 0
-10	15	15 31 29 30 3 22 9 28 4 13 32 8 7 17 33
-10	20	15 31 29 30 3 22 9 28 4 13 32 8 7 17 33
-10	34	6 15 31 29 30 3 22 9 28 4 13 32 8 7 17 33
+3ffffffffffffc	2	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	2	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	3	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	3	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	4	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	5	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	5	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35 29
+3ffffffffffffc	5	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	5	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35 29
+3ffffffffffffc	13	6 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	17	6 17 33 31 32 3 23 9 30 4 15 34 8 7 19 35 0
+3ffffffffffffc	19	6 17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	20	6 17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	20	6 17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	21	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	21	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	26	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	26	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	27	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	27	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	28	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35
+3ffffffffffffc	28	17 33 31 32 3 23 9 30 4 15 34 8 7 19 35 29
+3ffffffffffffc	33	33 31 32 3 25 9 30 5 34 8 7 19 35
+3ffffffffffffc	34	21 9 30 4 15 34 8 7 19 35
+3ffffff3ffffcc	2	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	3	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	12	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	13	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	14	4 15 12 14
+3fffffffdef7bc	17	6 17 33 31 32 3 21 9 30 4 15 34 8 7 19 35 2
+3ffffff3ffffcc	19	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	20	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	26	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffffff3ffffcc	27	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3fffffffdef7bc	28	17 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3f3fffffffffcc	29	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3f3fffffffffcc	31	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ffffcf3ffffc0	5	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3ffc3ff3dfffcc	22	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 1
+3ffc3ff3dfffcc	23	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 1
+3fcffff3def78c	5	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 29
+3fffffffc6c1b3	9	33 31 32 3 25 9 30 5 34 8 7 19 35
+3fffffffc6c1b3	10	21 9 30 4 15 34 8 7 19 35
+3ffffff3e7c9cc	28	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35
+3fff3ff3dff60c	28	18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 29
+fc3ffffc6c1b0	18	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+fc3ffffc6c1b0	24	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+fc3ffffc6c1b0	25	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3ff33fffc6c180	32	33 31 32 3 25 9 30 5 34 8 7 19 35
+fc0ffffc6c1b0	0	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+fc0ffffc6c1b0	1	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35
+3fccfff3c6c180	16	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 2
+3fccfff3c6c180	17	6 18 33 31 32 3 23 9 30 4 15 34 12 14 16 8 7 19 35 2
+33c03cffc00180	8	33 31 32 3 25 9 30 5 34 8 7 19 35
+300c0060000	15	11 10 33 31 32 3 21 9 30 4 15 34 8 7 19 35 2
+c00000000030	6	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+c00000000030	7	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+c03000000	11	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+c000030	14	5 13 14
+c03000000	35	33 31 32 3 21 9 30 4 15 34 8 7 19 35 29
+c000000	2	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	2	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	3	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	3	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	5	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 29
+30	5	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	5	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 29
+c0000000000	8	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+30	8	33 31 32 3 26 9 30 5 34 8 7 19 35
+c000000	12	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 21 4 20
+30	12	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 22 4 20
+c000000	12	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	12	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	13	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 21 4 20
+30	13	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 22 4 20
+c000000	13	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	13	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	16	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 2
+30	16	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 2
+c000000	17	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 2
+30	17	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 2
+c000000	19	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	19	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	20	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	20	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	22	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 1
+30	22	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 1
+c000000	23	6 18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 1
+30	23	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 1
+c000000	26	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	26	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	27	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+30	27	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+c000000	28	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35
+c000000	28	18 33 31 32 3 27 9 30 5 34 13 14 16 8 7 19 35 29
+30	28	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	28	18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 29
+30	30	33 31 32 3 22 9 30 4 15 34 8 7 19 35
+c0000000000	32	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+30	32	33 31 32 3 26 9 30 5 34 8 7 19 35
+3	33	33 31 32 3 21 9 30 4 15 34 8 7 19 35
+30	36	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 22 4 20
+30	36	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	37	6 18 33 31 32 3 9 30 34 13 14 16 8 7 19 35 22 4 20
+30	37	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	38	5 13 14
+30	39	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 2
+30	40	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 2
+30	41	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	42	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35
+30	43	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 1
+30	44	6 18 33 31 32 3 28 9 30 5 34 13 14 16 8 7 19 35 1
+10	17	6 17 33 31 32 3 24 9 30 4 15 34 8 7 19 35 0
+10	20	6 17 33 31 32 3 24 9 30 4 15 34 8 7 19 35
+10	26	17 33 31 32 3 24 9 30 4 15 34 8 7 19 35
+10	27	17 33 31 32 3 24 9 30 4 15 34 8 7 19 35
