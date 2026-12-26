@@ -35,6 +35,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -289,18 +290,31 @@ def hop_vector(text):
     return tuple(parts)
 
 
-def is_close(tripod):
-    """Whether the tripod (read with its craft) is the Close chase view: 11.643 units from the body."""
-    return abs(math.dist([-v for v in tripod["neg_eye"]], tripod["body"]["pos"]) - CLOSE_DISTANCE) < 0.1
+def close_eye(oag_game, image, team):
+    """The Close eye `(up, back)` in the body frame for `team`: its `handlingstats.xml`'s `ExternalCameraClose` offsets at the
+    craft scale 0.75 (camera.md). Read off the disc, because Medievil authors a shorter camera than the rest."""
+    wad = Path(oag_game).resolve().parent / "oag-wad"
+    xml = subprocess.run([str(wad), "cat", "%s:PSP_GAME/USRDIR/Data.wad" % image, "Data\\Ships\\%s\\handlingstats.xml" % team],
+                         capture_output=True, check=True).stdout.decode("latin-1")
+    tag = re.search(r"<ExternalCameraClose\b[^>]*>", xml)
+    if tag is None:
+        sys.exit("no ExternalCameraClose in %s's handlingstats.xml" % team)
+    value = lambda name: float(re.search(r'%s="([^"]+)"' % name, tag.group(0)).group(1))
+    return value("pos_height") * 0.75, -value("pos_length") * 0.75
 
 
-def ensure_close_view(dbg, craft, pair, tries=4):
-    """Press SELECT (the view cycle) until the active tripod is the Close chase one, 11.643 units from the body. A minted
+def is_close(tripod, eye):
+    """Whether the tripod (read with its craft) is the Close chase view: `eye`'s distance from the body."""
+    return abs(math.dist([-v for v in tripod["neg_eye"]], tripod["body"]["pos"]) - math.hypot(*eye)) < 0.1
+
+
+def ensure_close_view(dbg, craft, pair, eye, tries=4):
+    """Press SELECT (the view cycle) until the active tripod is the Close chase one. A minted
     state can come up in Far or the cockpit view; the picture and the camera check need Close. The presses are recorded."""
     presses = 0
     for _ in range(tries):
         tripod = read_tripod(dbg, craft)
-        if is_close(tripod):
+        if is_close(tripod, eye):
             break
         dbg.call("input.buttons.send", buttons={"select": True})
         # Counted in the game's own updates, not wall time: a loaded machine once delivered the press after the read.
@@ -409,8 +423,9 @@ def main():
     pose1 = read_pose(dbg)
     held_now = None if args.hold is None else hold_pickup(dbg, args.hold)
     posed = pose0
+    rig = None if zone else close_eye(args.oag_game, image, args.team or "Feisar")
     if not zone:
-        tripod = ensure_close_view(dbg, pose1["craft"], pair)
+        tripod = ensure_close_view(dbg, pose1["craft"], pair, rig)
         body = dbg.read_u32(pose1["craft"] + BODY_POINTER)
         posed = dict(tripod["body"], vel=struct.unpack("<3f", dbg.read(body + BODY_VELOCITY, 12)))
     if args.place:
@@ -420,9 +435,9 @@ def main():
         tripod = read_tripod(dbg, pose1["craft"])
         # A hop or the hold can leave another view (the cockpit, at some tunnels): switch back and settle again.
         for _ in range(2):
-            if is_close(tripod):
+            if is_close(tripod, rig):
                 break
-            ensure_close_view(dbg, pose1["craft"], pair)
+            ensure_close_view(dbg, pose1["craft"], pair, rig)
             load_drive().hold_at(dbg, pose1["craft"], args.place, args.tangent, args.up, args.place_ticks, load_drive().PURE)
             tripod = read_tripod(dbg, pose1["craft"])
         body = dbg.read_u32(pose1["craft"] + BODY_POINTER)
@@ -505,8 +520,10 @@ def main():
                     "between the stops); the racing Close rig is (0, 3.000, -11.250), %.3f. Zone_01's file authors Close at pos_height 3.0 and pos_length -9.5, "
                     "7.125 back and 2.25 up after the 0.75 scale, which ours' own rig reads" % (*tick_eye, tick_dist, eye_text.split("= ")[1], math.dist(pose0["pos"], tb["pos"]), CLOSE_DISTANCE))
     else:
-        pair.check("the original's camera is the Close chase view (11.643 units from the body, 3.0 up, 11.25 back)",
-                   abs(dist - CLOSE_DISTANCE) < 0.1 and abs(eye_body[1] - 3.0) < 0.05 and abs(eye_body[2] + 11.25) < 0.1, eye_text)
+        pair.check("the original's camera is the Close chase view (%.3f units from the body, %.2f up, %.2f back)"
+                   % (math.hypot(*rig), rig[0], rig[1]),
+                   abs(dist - math.hypot(*rig)) < 0.1 and abs(eye_body[1] - rig[0]) < 0.05 and abs(eye_body[2] + rig[1]) < 0.1,
+                   eye_text)
     fov = tripod["fov"]
     pair.rec["original"]["fov_deg"] = fov
     pair.rec["original"]["camera"] = {"pos": eye, "right": tripod["right"], "up": tripod["up"], "fwd": tripod["fwd"],
