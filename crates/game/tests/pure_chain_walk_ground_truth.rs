@@ -315,7 +315,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         .finish_tick
         .expect("a finished race has a finish tick");
     let centiseconds =
-        oag_game::medal_watch::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
+        oag_raceplay::campaign::value::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
     let medal = event
         .cell
         .evaluate_medal(centiseconds, oag_pure::TITLE.campaign.counting_modes);
