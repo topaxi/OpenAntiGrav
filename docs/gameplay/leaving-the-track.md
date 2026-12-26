@@ -60,7 +60,7 @@ races on `ResetTriggers::PULSE`'s numbers.
 | Pulse, PSP (`FUN_088418e0`) | 4.0 s | 200 units for 0.5 s | see above |
 | HD/Fury (`Ship_UpdateEntity`, `0x000eadb8`) | 4.0 s (`0x000ec1e0`) | 200 units for 0.5 s (`0x000eb244`) | 84 |
 | 2048's own craft (`0x812cb4da`) | **8.0 s** | **200 units for 2.0 s, and only after 2.0 s in the air** | 95 |
-| 2048's craft for the HD and Fury campaigns (`0x811c0c60`) | 4.0 s | 300 units for 0.7 s (`0x811c10e8`) | 82 |
+| 2048's craft for the HD and Fury campaigns (`0x811c0c60`) | 4.0 s | 300 units for 0.7 s (`0x811c10e8`) | 95 |
 | Omega's 2048 craft (`FUN_017b1850`) | **8.0 s** (`0x017b2468`) | **as 2048's own** | 84 |
 | Omega's HD craft (`FUN_01304ab0`) | 4.0 s (`0x01305cb6`) | 300 units for 0.7 s (`0x01305c48`) | 82 |
 
@@ -91,8 +91,17 @@ by writing their bodies, timed on the race clock; one step is 0.067 s):
 | 60 units up, moved 260 off at 5.0 s | 6.93 s |
 | 60 units up, let go at 7.0 s | landed at 7.2 s, not put back; the clock went to 0 |
 
-The HD-lineage craft of 2048 and both of Omega's are read in the executable only. No run on HD
-either: its read is Pulse's rule.
+The same on Vineta K in 2048's HD Campaign (VENOM, vtable `0x81511d00`):
+
+| Held | Put back after |
+| --- | --- |
+| upright, 60 units up (the player and an opponent) | 4.02 s; the player's shield 140 to 135 |
+| upside down, 60 units up | 4.02 s |
+| 250 units off | 4.02 s, so 200 is not the distance here |
+| 330 units off | 0.72 s, with the state word seen at 3 on a later one |
+| 330 units off for 0.5 s, then 60 | 4.02 s |
+
+Both of Omega's craft are read in the executable only. No run on HD either: its read is Pulse's rule.
 
 ### Where the four second clock is wrong for a player
 
