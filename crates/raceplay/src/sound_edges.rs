@@ -269,6 +269,15 @@ impl Race {
         self.wrong_way[0] = warning;
     }
 
+    /// The race on screen was moved back to `tick`, to be played on from there. From the
+    /// race's start (or a frame with no ticks played into it) no warning is up; later the ticks played before the frame outlast the
+    /// delay, and the warnings follow them.
+    pub(crate) fn rewound_to(&mut self, tick: u64) {
+        if tick == 0 {
+            self.wrong_way = Default::default();
+        }
+    }
+
     /// How long a craft must face back before its warning comes up.
     fn wrong_way_delay(&self) -> f32 {
         let zone = matches!(

@@ -490,6 +490,7 @@ impl Viewer {
         }
         race.restore_for_viewing(&self.timeline.probe().core.sim);
         self.at = self.timeline.tick();
+        race.rewound_to(self.at);
         while self.at < target {
             self.advance_silently(race);
         }

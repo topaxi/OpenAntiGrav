@@ -141,12 +141,18 @@ Modesto's pose faces across the road, 113.6 degrees off, 0.0002 inside the thres
 original's one frame shows no text there; HD's own raw threshold is not resolved (above) and a
 single frame can fall in the dark half of a blink.
 
-**A player does not reach this.** Run on HD (2026-12-26): twelve reversed circuits left 600
+**Play does not reach the held pose's fault.** Run on HD (2026-12-26): twelve reversed circuits left 600
 ticks on the grid, a craft moved half a lap ahead, and one dropped off the track and put back
 never lit the warning facing the road's way; a warning already up went off within 0.7 s of the
-put-back. A photo mode rewind replays 60 drawn ticks up to the tick it shows, longer than the
-delay, so the warning follows the rewound craft (checked at five ticks of one recording). A
-target inside the first half second of the race has fewer ticks than the delay behind it.
+put-back.
+
+**A rewind did, at the race's start.** Photo mode's rewind and the replay viewer's jump play up
+to 60 drawn ticks into the tick they show, longer than the delay, so the warning follows them.
+A target in the first half second has fewer ticks than that behind it, and kept the warning of
+wherever it had jumped from. A seek from tick 0 now starts with no warning, and leaving photo
+mode puts the live race's warning back (2026-12-26;
+`a_rewind_to_the_start_shows_no_warning_from_the_live_race`,
+`a_seek_to_the_start_shows_no_warning_from_where_it_stood`).
 
 ## Not ported
 
