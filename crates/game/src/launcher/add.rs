@@ -29,6 +29,8 @@ mod update;
 pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
 pub use skin::{into_team, offer_downloadable, settle as settle_skins, with_info};
+#[cfg(test)]
+pub(crate) use team::SkinGame;
 pub use team::{Choice, Choices, Unteamed};
 pub use update::{Update, updates_beside};
 
@@ -538,6 +540,8 @@ pub fn drops_files(display: winit::raw_window_handle::RawDisplayHandle) -> bool 
 /// How much larger a phone draws this screen: its glyphs, at the size a desktop window shows them,
 /// are under two millimetres tall on a 6-inch panel.
 const PHONE_SCALE: f32 = 1.5;
+/// Where a page's last button has to end on a phone.
+const PAGE_END: f32 = 268.0;
 
 /// `trouble` as `OAG_ADD_FAILED` carries it: that sentence ends with its own full stop.
 pub fn trouble_reason(trouble: Trouble, words: &super::package::Words) -> String {
@@ -1058,24 +1062,31 @@ impl Launcher {
         }
     }
 
-    /// The size this screen is drawn at: 1 on a desktop, larger on a phone.
+    /// The size this screen is drawn at: 1 on a desktop, larger on a phone as far as its last
+    /// button stays on the page.
     fn scale(&self) -> f32 {
-        if self.add.phone { PHONE_SCALE } else { 1.0 }
-    }
-
-    /// The characters a line may hold at this screen's size.
-    fn columns(&self) -> usize {
-        page::columns(self.scale())
+        if !self.add.phone {
+            return 1.0;
+        }
+        let fits = |&scale: &f32| {
+            let buttons = self.button_rects_at(self.buttons_top_at(scale), scale);
+            buttons.iter().all(|(_, [_, y, _, h])| y + h <= PAGE_END)
+        };
+        [PHONE_SCALE, 1.25].into_iter().find(fits).unwrap_or(1.0)
     }
 
     /// The note under MOVE, broken to this screen's width.
-    fn move_note(&self) -> Vec<String> {
-        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), self.columns())
+    fn move_note(&self, scale: f32) -> Vec<String> {
+        super::package::wrap_at(&self.words().say("OAG_ADD_MOVE_NOTE"), page::columns(scale))
     }
 
-    /// Where the buttons are, one under another from `top`.
-    fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
-        let s = self.scale();
+    /// Where the buttons are, one under another below the text.
+    fn button_rects(&self) -> Vec<(Action, [f32; 4])> {
+        let scale = self.scale();
+        self.button_rects_at(self.buttons_top_at(scale), scale)
+    }
+
+    fn button_rects_at(&self, top: f32, s: f32) -> Vec<(Action, [f32; 4])> {
         if let Step::Team(questions) = &self.add.step
             && questions.lists_teams()
         {
@@ -1089,7 +1100,7 @@ impl Launcher {
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 // The note under MOVE pushes what follows it down.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
-                    ROW * s * self.move_note().len() as f32
+                    ROW * s * self.move_note(s).len() as f32
                 } else {
                     0.0
                 };
@@ -1138,7 +1149,7 @@ impl Launcher {
                 }
                 if let Some(note) = &self.add.note {
                     lines.push(String::new());
-                    lines.extend(super::package::wrap_at(note, self.columns()));
+                    lines.push(note.clone());
                 }
                 (say("OAG_ADD_HEADING"), lines, wrong)
             }
@@ -1249,7 +1260,7 @@ impl Launcher {
         let mut y = self.text_top();
         for (i, line) in lines.iter().enumerate() {
             let colour = if i < wrong { theme.text } else { theme.error };
-            let rows = super::package::wrap_at(line, self.columns());
+            let rows = super::package::wrap_at(line, page::columns(s));
             let first = i == wrong || i > wrong && lines[i - 1].is_empty();
             if first && !rows.is_empty() {
                 page.fault(y + 3.5 * (s - 1.0));
@@ -1266,7 +1277,7 @@ impl Launcher {
             page.progress(y + 8.0, f32::from(*percent) / 100.0);
         }
         let grid = matches!(&self.add.step, Step::Team(q) if q.lists_teams());
-        let rects = self.button_rects(self.buttons_top());
+        let rects = self.button_rects();
         let last = rects.len().saturating_sub(1);
         for (i, (action, rect)) in rects.into_iter().enumerate() {
             let focused = i == self.add.focus;
@@ -1277,7 +1288,7 @@ impl Launcher {
                 page.button(rect, s, &label, focused);
             }
             if action == Action::Move {
-                for (row, line) in self.move_note().iter().enumerate() {
+                for (row, line) in self.move_note(s).iter().enumerate() {
                     let y = rect[1] + HEIGHT * s + 3.0 + ROW * s * row as f32;
                     page.text([LEFT, y], s, theme.quiet_text, line);
                 }
@@ -1350,7 +1361,7 @@ impl Launcher {
 
     #[cfg(test)]
     pub(crate) fn all_buttons(&self) -> Vec<(String, [f32; 4])> {
-        self.button_rects(self.buttons_top())
+        self.button_rects()
             .into_iter()
             .map(|(action, rect)| (self.button_label(action), rect))
             .collect()
@@ -1358,8 +1369,7 @@ impl Launcher {
 
     #[cfg(test)]
     pub(crate) fn button_at(&self, label: &str) -> Option<[f32; 4]> {
-        let top = self.buttons_top();
-        self.button_rects(top)
+        self.button_rects()
             .into_iter()
             .find(|(action, _)| self.button_label(*action) == label)
             .map(|(_, rect)| rect)
@@ -1375,7 +1385,7 @@ impl Launcher {
             return None;
         }
         if matches!(&self.add.step, Step::Team(q) if q.lists_teams()) {
-            let buttons = self.button_rects(self.buttons_top());
+            let buttons = self.button_rects();
             self.add.focus = team::step(self.add.focus, &buttons, input);
         } else {
             if input.take(Button::Down) {
@@ -1393,12 +1403,11 @@ impl Launcher {
     }
 
     /// Where the first button goes: under the lines, and the bar of a running copy.
-    fn buttons_top(&self) -> f32 {
+    fn buttons_top_at(&self, s: f32) -> f32 {
         let (_, lines, _) = self.lines();
-        let s = self.scale();
         let mut y = self.text_top();
         for line in &lines {
-            y += ROW * s * super::package::wrap_at(line, self.columns()).len().max(1) as f32;
+            y += ROW * s * super::package::wrap_at(line, page::columns(s)).len().max(1) as f32;
         }
         if matches!(self.add.step, Step::Working { .. }) {
             y += 18.0;
@@ -1408,7 +1417,7 @@ impl Launcher {
 
     /// A tick of the pointer on the add screen: hover focuses, a click presses.
     pub(crate) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
-        let rects = self.button_rects(self.buttons_top());
+        let rects = self.button_rects();
         let over = pointer.at.and_then(|(px, py)| {
             rects
                 .iter()

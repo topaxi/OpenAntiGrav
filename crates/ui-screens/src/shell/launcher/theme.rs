@@ -70,3 +70,43 @@ pub const fn rgb(code: u32) -> Rgba {
         1.0,
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How far apart two colours are in lightness, as WCAG 2 has it: 1 to 21.
+    fn contrast(a: Rgba, b: Rgba) -> f32 {
+        let light = |color: Rgba| {
+            let linear = |v: f32| {
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2])
+        };
+        let (a, b) = (light(a), light(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn every_text_stands_out_from_what_it_lies_on() {
+        let t = LIGHT;
+        for (what, text, ground) in [
+            ("text", t.text, t.background),
+            ("quiet text", t.quiet_text, t.background),
+            ("an error", t.error, t.background),
+            ("a game that will not open", t.disabled, t.background),
+            ("a button", t.button_text, t.button),
+            ("the focused button", t.focus_text, t.focus),
+            ("a counter's quieter half", t.text, t.track),
+            ("a badge", t.shade_text, t.shade),
+            ("a name in place of a picture", t.shade_text, t.picture_back),
+        ] {
+            let ratio = contrast(text, ground);
+            assert!(ratio >= 4.5, "{what}: {ratio}");
+        }
+    }
+}

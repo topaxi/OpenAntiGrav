@@ -641,4 +641,63 @@ mod tests {
         picture.join().expect("the picture");
         waited.expect("turn waited for the fields");
     }
+
+    /// The sprites of `title` at rest, each with its place, off a sheet with the lettering alone.
+    fn drawn(title: &str) -> Vec<Rect> {
+        let sheet = oag_hud::sprite::Sheet::build_with(&[], artwork(1.0), &mut Vec::new());
+        let mut ink = Ink::new(&sheet, 1.0, super::super::super::theme::LIGHT);
+        turn(&mut ink, title, title, ROOM, [1.0; 4], 1.0);
+        ink.out
+            .iter()
+            .map(|draw| match draw {
+                Draw::Sprite { rect, .. } => *rect,
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    }
+
+    /// Every accented capital of the four languages is its letter with a mark over or under it,
+    /// and neither reaches the header or the line under the title.
+    #[test]
+    fn an_accented_capital_keeps_its_mark() {
+        let accented = "ÄÖÜÉÈÊËÀÂÇÃÕÁÍÓÚÎÏÔÛÙŸ";
+        for letter in accented.chars() {
+            let (base, mark) = bare(letter);
+            assert!(mark.is_some() && base.is_ascii_uppercase(), "{letter}");
+            for title in [letter.to_string(), letter.to_lowercase().to_string()] {
+                let [mark, body] = drawn(&title)[..] else {
+                    panic!("{letter} is a letter and a mark");
+                };
+                let middle = |[_, y, _, h]: Rect| y + h / 2.0;
+                if letter == 'Ç' {
+                    assert!(middle(mark) > middle(body) + body[3] / 4.0, "{letter}");
+                } else {
+                    assert!(middle(mark) < middle(body) - body[3] / 4.0, "{letter}");
+                }
+                let texel = PAD * 32.5 / 48.0;
+                assert!(
+                    mark[1] + texel >= ROOM[1] - SPARE_ABOVE - 0.01,
+                    "{letter}: {mark:?}"
+                );
+                let floor = ROOM[1] + ROOM[3] + SPARE_BELOW;
+                assert!(
+                    mark[1] + mark[3] - texel <= floor + 1.0,
+                    "{letter}: {mark:?}"
+                );
+            }
+        }
+        for whole in "ÆØŒ".chars() {
+            assert_eq!(drawn(&whole.to_string()).len(), 1, "{whole}");
+        }
+    }
+
+    #[test]
+    fn a_letter_the_face_lacks_shows_as_missing() {
+        let letters = |title: &str| -> String {
+            let words = place(title, ROOM);
+            words.iter().flatten().map(|slot| slot.letter).collect()
+        };
+        assert_eq!(letters("Łódź"), "?ÓD?");
+        assert_eq!(letters("night_run"), "NIGHTRUN");
+    }
 }

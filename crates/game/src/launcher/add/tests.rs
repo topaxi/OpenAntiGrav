@@ -1,6 +1,7 @@
 use super::*;
 use oag_display::space::SCREEN;
 use oag_gameplay::input::Input;
+use oag_ui::frontend::Align;
 use oag_ui::pointer::Pointer;
 
 fn words() -> super::super::package::Words {
@@ -25,6 +26,36 @@ fn labels(draws: &[Draw]) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// What a screen says below its header: the title, which is drawn as a picture, then its text.
+fn said(launcher: &Launcher) -> Vec<String> {
+    let mut words = vec![launcher.add_title()];
+    words.extend(labels(&launcher.draw_add(&Sheet::default())).split_off(HEADER));
+    words
+}
+
+/// The texts of the header, which a screen draws first: the program's name and the build.
+const HEADER: usize = 2;
+
+/// Where a text ends to the right.
+fn end(draw: &Draw) -> Option<f32> {
+    let Draw::Text {
+        x,
+        scale,
+        align,
+        text,
+        ..
+    } = draw
+    else {
+        return None;
+    };
+    let width = oag_ui::font::measure(&oag_ui::font::Atlas::build(), text) * scale;
+    Some(match align {
+        Align::Left => x + width,
+        Align::Centre => x + width / 2.0,
+        Align::Right => *x,
+    })
 }
 
 /// A click in the middle of the button the screen really draws for `label`: its rect is read from
@@ -85,7 +116,7 @@ fn asked(plan: Plan) -> Launcher {
 #[test]
 fn the_first_screen_offers_three_buttons_and_each_works_by_keyboard_pad_and_pointer() {
     let launcher = first();
-    let words = labels(&launcher.draw_add(&Sheet::default()));
+    let words = said(&launcher);
     for label in ["ADD GAME, DLC OR MOD", "OPEN GAMES FOLDER", "QUIT"] {
         assert!(words.iter().any(|w| w == label), "{label} in {words:?}");
     }
@@ -139,7 +170,7 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
         panic!("a text file is not a game")
     };
     l.set_checked(Checked::Refused(lines));
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("notes.txt"), "{shown}");
     assert!(
         shown.contains("This file is not a game, DLC or mod OpenAntiGrav can use."),
@@ -147,9 +178,7 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     );
     press(&mut l, Button::Cross);
     assert!(
-        labels(&l.draw_add(&Sheet::default()))
-            .iter()
-            .any(|w| w == "ADD GAME, DLC OR MOD"),
+        said(&l).iter().any(|w| w == "ADD GAME, DLC OR MOD"),
         "OK is back at the first screen"
     );
 }
@@ -196,7 +225,7 @@ fn several_drops_in_one_go_are_one_batch() {
 #[test]
 fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
     let l = asked(plan(26_000_000_000, 100_000_000_000, false));
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("ADD WIPEOUT PULSE"), "{shown}");
     assert!(
         shown.contains("Space needed: 26.0 GB. Space free: 100.0 GB."),
@@ -229,14 +258,14 @@ fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
 #[test]
 fn without_room_a_copy_is_not_offered_and_a_move_on_the_same_drive_is() {
     let l = asked(plan(26_000_000_000, 1_000_000_000, true));
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("Not enough free space to copy."), "{shown}");
     assert!(shown.contains("Moving needs no extra space."));
     assert!(!shown.contains("COPY, KEEP THE ORIGINAL"), "{shown}");
     assert!(shown.contains("MOVE"));
 
     let l = asked(plan(26_000_000_000, 1_000_000_000, false));
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(
         shown.contains("Not enough free space, even to move."),
         "{shown}"
@@ -258,13 +287,13 @@ fn the_copy_shows_progress_and_cancel_asks_it_to_stop() {
     click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.set_copy_percent(42);
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("Copying... 42%"), "{shown}");
     assert!(!l.copy_cancelled());
     click_on(&mut l, "CANCEL");
     assert!(l.copy_cancelled());
     l.finish_add(Added::Cancelled);
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(
         shown.contains("Cancelled. Your original file was not changed."),
         "{shown}"
@@ -296,7 +325,7 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     );
     assert_eq!(l.rows().len(), 1);
     assert!(l.notice().is_none());
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
     assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
     assert!(!l.add_screen(), "the chooser is the screen now");
@@ -315,7 +344,7 @@ fn a_game_added_without_its_update_says_so_under_the_ready_line() {
         left_behind: Vec::new(),
         without_update: true,
     });
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(
         shown.contains("Wipeout HD is ready to play.\nThe game was added without its update."),
         "{shown}"
@@ -335,7 +364,8 @@ fn a_move_that_left_the_original_says_the_game_plays_and_names_the_file() {
         left_behind: vec!["old/g.iso".into()],
         without_update: false,
     });
-    let shown = labels(&l.draw_add(&Sheet::default())).join(" ");
+    let shown = said(&l).join(" ");
+    let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         shown.contains(
             "Wipeout Pulse is ready to play. The original could not be removed: old/g.iso"
@@ -350,7 +380,7 @@ fn a_failed_add_says_the_original_is_unchanged() {
     click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.finish_add(Added::Failed("the disk is full".into()));
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(
         shown.contains("That did not work: the disk is full. Your original file was not changed."),
         "{shown}"
@@ -423,7 +453,7 @@ fn a_start_with_only_refused_files_is_the_first_screen_with_the_reasons_above_it
     };
     let l = Launcher::new(vec![refused]).with_first_screen(PathBuf::from("games"));
     assert!(l.add_screen());
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(
         shown.contains("x.iso: This PS3 image is encrypted."),
         "{shown}"
@@ -436,9 +466,9 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
     let l = asked(plan(10, 100, false));
     assert_eq!(l.actions(), [Action::Move, Action::Copy, Action::Cancel]);
     assert_eq!(l.add.focus, 1, "COPY, KEEP THE ORIGINAL first");
-    let shown = labels(&l.draw_add(&Sheet::default()));
+    let shown = said(&l);
     let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
-    let note = l.move_note();
+    let note = l.move_note(1.0);
     assert_eq!(
         note.iter()
             .map(|line| line.trim())
@@ -446,7 +476,8 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
             .join(" "),
         "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place."
     );
-    assert_eq!(at("MOVE"), at(&note[0]) + note.len());
+    assert_eq!(at(&note[0]), at("MOVE") + 1, "the note follows MOVE");
+    assert_eq!(at("COPY, KEEP THE ORIGINAL"), at("MOVE") + 1 + note.len());
     // Without room to copy the focus is on CANCEL.
     let l = asked(plan(26_000_000_000, 1_000_000_000, true));
     assert_eq!(l.actions(), [Action::Move, Action::Cancel]);
@@ -462,7 +493,7 @@ fn phone() -> Launcher {
 #[test]
 fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
     let mut launcher = phone();
-    let shown = labels(&launcher.draw_add(&Sheet::default()));
+    let shown = said(&launcher);
     assert!(
         shown.iter().any(|w| w == "ADD GAME, DLC OR MOD"),
         "{shown:?}"
@@ -474,7 +505,7 @@ fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
         !shown.join("\n").to_lowercase().contains("drop"),
         "no drop line on a touch screen: {shown:?}"
     );
-    let phone_labels = labels(&launcher.draw_add(&Sheet::default()));
+    let phone_labels = said(&launcher);
     assert!(phone_labels.len() >= 3, "{phone_labels:?}");
     let sizes: Vec<f32> = launcher
         .draw_add(&Sheet::default())
@@ -483,6 +514,7 @@ fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
             Draw::Text { scale, .. } => Some(*scale),
             _ => None,
         })
+        .skip(HEADER)
         .collect();
     assert!(
         sizes.iter().all(|s| (*s - 1.5).abs() < f32::EPSILON),
@@ -494,7 +526,7 @@ fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
     click_on(&mut launcher, "ADD GAME, DLC OR MOD");
     assert!(launcher.take_pick_request(), "a tap opens the picker");
     launcher.set_no_dialog();
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&launcher).join("\n");
     assert!(shown.contains("file picker did not open"), "{shown}");
     assert!(!shown.contains("OPEN GAMES FOLDER"), "{shown}");
 }
@@ -516,18 +548,18 @@ fn a_window_no_file_can_be_dropped_on_offers_no_drop() {
 
     let mut launcher = first();
     launcher.set_no_drop();
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&launcher).join("\n");
     assert!(!shown.to_lowercase().contains("drop"), "{shown}");
     assert!(shown.contains("OPEN GAMES FOLDER"), "{shown}");
     launcher.set_no_dialog();
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&launcher).join("\n");
     assert!(!shown.to_lowercase().contains("drop"), "{shown}");
 
     // A chooser that lists a game has no OPEN GAMES FOLDER either.
     let mut chooser = Launcher::new(Vec::new());
     chooser.set_no_drop();
     chooser.set_no_dialog();
-    let shown = labels(&chooser.draw_add(&Sheet::default())).join(" ");
+    let shown = said(&chooser).join(" ");
     assert!(shown.contains("file picker did not open"), "{shown}");
     assert!(!shown.to_lowercase().contains("drop"), "{shown}");
 }
@@ -546,7 +578,7 @@ fn a_picked_document_is_copied_never_moved() {
         teams: Default::default(),
     });
     assert_eq!(launcher.actions(), [Action::Copy, Action::Cancel]);
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&launcher).join("\n");
     assert!(!shown.contains("MOVE"), "{shown}");
     assert!(
         shown.contains("Space needed") && shown.contains("Space free"),
@@ -573,7 +605,7 @@ fn a_picked_document_is_copied_never_moved() {
 fn a_document_that_will_not_open_is_reported_as_a_failure() {
     let mut launcher = phone();
     launcher.set_pick_failed(Trouble::Size);
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join(" ");
+    let shown = said(&launcher).join(" ");
     let one_line = shown.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         one_line.contains(
@@ -588,18 +620,15 @@ fn a_document_that_will_not_open_is_reported_as_a_failure() {
 /// language, and the note under MOVE ends above the next button.
 #[test]
 fn the_desktops_screens_fit_the_screen_in_every_language() {
-    let atlas = oag_ui::font::Atlas::build();
     for language in [None, Some("german"), Some("french"), Some("portuguesebr")] {
         let first = first().with_strings(oag_ui::strings::project_table(language));
         let ask =
             asked(plan(10, 100, false)).with_strings(oag_ui::strings::project_table(language));
         for launcher in [&first, &ask] {
             for draw in launcher.draw_add(&Sheet::default()) {
-                if let Draw::Text {
-                    x, y, scale, text, ..
-                } = draw
+                if let Some(end) = end(&draw)
+                    && let Draw::Text { y, scale, text, .. } = draw
                 {
-                    let end = x + oag_ui::font::measure(&atlas, &text) * scale;
                     assert!(end <= SCREEN.0, "{language:?} {text:?} runs off: {end}");
                     assert!(
                         y + 7.0 * scale <= SCREEN.1,
@@ -608,8 +637,8 @@ fn the_desktops_screens_fit_the_screen_in_every_language() {
                 }
             }
         }
-        let note = ask.move_note();
-        let rects = ask.button_rects(100.0);
+        let note = ask.move_note(1.0);
+        let rects = ask.button_rects_at(100.0, 1.0);
         let note_end = rects[0].1[1] + HEIGHT + 3.0 + ROW * note.len() as f32;
         assert!(note.len() > 1 && note_end <= rects[1].1[1] + ROW);
     }
@@ -618,15 +647,12 @@ fn the_desktops_screens_fit_the_screen_in_every_language() {
 /// Every text of a phone's screens, at its larger size, ends inside the 480-unit screen.
 #[test]
 fn the_phones_screens_fit_the_screen_at_their_larger_size() {
-    let atlas = oag_ui::font::Atlas::build();
     let fits = |launcher: &Launcher| {
         for draw in launcher.draw_add(&Sheet::default()) {
-            if let Draw::Text {
-                x, y, scale, text, ..
-            } = draw
+            if let Some(end) = end(&draw)
+                && let Draw::Text { y, scale, text, .. } = draw
             {
-                let width = oag_ui::font::measure(&atlas, &text) * scale;
-                assert!(x + width <= SCREEN.0, "{text:?} runs off: {x} + {width}");
+                assert!(end <= SCREEN.0, "{text:?} runs off: {end}");
                 assert!(y + 7.0 * scale <= SCREEN.1, "{text:?} runs off the bottom");
             }
         }
@@ -709,11 +735,15 @@ fn a_chooser_with_games_offers_the_button_in_the_list_and_in_the_cards() {
 }
 
 #[test]
-fn the_button_sits_between_the_cards_and_the_footer_and_clear_of_both() {
+fn the_button_sits_under_the_cards_beside_the_footer_and_clear_of_both() {
     let launcher = chooser(true);
     let [x, y, w, h] = launcher.add_button_rect();
-    assert!(y + h <= SCREEN.1 - 20.0, "above the footer's keys");
-    assert!(x + w <= SCREEN.0 / 2.0, "left of the build label");
+    assert!(x + w <= SCREEN.0 && y + h <= SCREEN.1, "on the screen");
+    let keys = crate::launcher::hints(&launcher);
+    assert!(!keys.is_empty());
+    for key in keys {
+        assert!(key.rect[0] + key.rect[2] < x, "right of {key:?}");
+    }
     for count in 1..=12 {
         for notes in 0..=super::super::cards::MAX_NOTES {
             let cards = super::super::cards::layout(count, notes);
@@ -839,7 +869,7 @@ fn a_chooser_whose_file_window_will_not_open_says_so_where_a_player_reads_it() {
     let mut launcher = chooser(false);
     launcher.set_no_dialog();
     assert_eq!(launcher.add_page(), Some("launcher-add-report"));
-    let shown = labels(&launcher.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&launcher).join("\n");
     assert!(
         shown.contains("OAG_ADD_NO_DIALOG_DROP") || shown.contains("Drop the file"),
         "{shown}"
@@ -883,7 +913,7 @@ fn what_a_picked_document_turned_out_to_be_is_asked_with_a_confirm_and_cancel() 
     let l = confirming();
     assert_eq!(l.add_page(), Some("launcher-add-confirm"));
     assert_eq!(l.actions(), [Action::Confirm, Action::Cancel]);
-    let shown = labels(&l.draw_add(&Sheet::default())).join("\n");
+    let shown = said(&l).join("\n");
     assert!(shown.contains("ADD EXAMPLE MOD"), "{shown}");
     assert!(shown.contains("This is a mod."), "{shown}");
     assert!(shown.contains("OK") && shown.contains("CANCEL"), "{shown}");
