@@ -83,11 +83,17 @@ pub(crate) fn menu(report: &mut Report) {
     // Where the player is: the steps are shared with the other port.
     let mut flow = Flow::default();
     let mut asked = script::races().into_iter();
+    let mut unattended = asked.len() > 0;
     loop {
         // What the last race cut its small buffers from and no longer holds.
         crate::oag_trim_heap();
         // A test run's races fly themselves one after the other, then the menu stays.
-        let next = asked.next().map(|track| {
+        let track = asked.next();
+        if unattended && track.is_none() {
+            unattended = false;
+            script::done(report);
+        }
+        let next = track.map(|track| {
             idle = u32::MAX;
             let track = format!(r"Data\Environments\{track}\track.vex");
             (

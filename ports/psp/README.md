@@ -117,7 +117,8 @@ PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 
 `front race=07_Track race=03_Track` in `quick.txt` is a run nobody attends: each named circuit
 in turn, eight craft on the autopilot, everything drawn on every lap, figures in
-`result-menu.txt`, then the menu.
+`result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
+start is a player's, on the launcher.
 
 The program opens on the desktop's launcher when the card's `ISO` folder holds two PSP games it
 can race (Wipeout Pulse and Pure), and on that game's own menu when it holds one. A run nobody

@@ -2,12 +2,16 @@
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty), as `oag-game --race` takes them.
 
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use n3ds_drive::Button;
 use n3ds_drive::replay::Pad;
 use oag_tables::weapons::Weapon;
+use psp::sys;
+
+use crate::report::{self, Report};
 
 /// The circuits of the `race=<circuit folder>` words, in their order: a run nobody attends.
 /// Each is an eight-craft Single Race on the autopilot that draws everything on every lap and
@@ -17,6 +21,27 @@ pub fn races() -> Vec<String> {
     text.split_whitespace()
         .filter_map(|word| word.strip_prefix("race=").map(Into::into))
         .collect()
+}
+
+/// Puts `quick.txt` aside once its races are over: what comes next, in this sitting or after
+/// another start, is a person's, launcher and steering included.
+pub fn done(report: &mut Report) {
+    let folder = report::folder().unwrap_or_default();
+    let (from, to) = (
+        format!("{folder}quick.txt\0"),
+        format!("{folder}quick-done.txt\0"),
+    );
+    // SAFETY: both paths end in a nul. A name that is taken is an error, so the last one goes.
+    let moved = unsafe {
+        sys::sceIoRemove(to.as_ptr());
+        sys::sceIoRename(from.as_ptr(), to.as_ptr())
+    };
+    report.say(if moved >= 0 {
+        "the test run is over, quick.txt is quick-done.txt now".into()
+    } else {
+        format!("quick.txt stays: error {moved:#x}")
+    });
+    report.save();
 }
 
 /// `image=` in `quick.txt`: a part of the file name of the image a run takes.
