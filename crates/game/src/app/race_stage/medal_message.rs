@@ -66,7 +66,9 @@ mod tests {
     #[test]
     fn the_campaign_launch_hands_the_race_the_cell_at_its_rung() {
         let launch = include_str!("../session/campaign.rs");
-        assert!(launch.contains("cell.at_difficulty(rung)"));
+        assert!(launch.contains("oag_raceplay::campaign::cell::raced_cell("));
+        let raced = include_str!("../../../../raceplay/src/campaign/cell.rs");
+        assert!(raced.contains("cell.at_difficulty(rung)"));
     }
 
     /// Detonator's medal models: a cell's targets reach the race through the shared watch, from
