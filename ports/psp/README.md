@@ -124,6 +124,10 @@ can race (Wipeout Pulse and Pure), and on that game's own menu when it holds one
 attends names the game with `image=<part of the file name>`, and takes the first one without it;
 `launcher` with `image=` opens the launcher and picks that card by itself after a moment, to
 measure what it takes.
+Once a game is picked there is no way back to the launcher: HOME quits, and the program starts
+on it again. The launcher draws at once; the title's letters can turn into one another a few
+seconds later. A race after it has one allocator chunk (256 KiB) less than one after a single
+game, from slots left in size classes the race needs fewer of.
 
 A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the
 banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
