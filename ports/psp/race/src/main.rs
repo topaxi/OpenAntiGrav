@@ -1110,7 +1110,7 @@ fn race(
         if finished {
             pausing.flow.finished();
         }
-        if finished && pausing.finish(&session.field) {
+        if finished && pausing.finish(&session.field, &mut |line| report.say(line.into())) {
             report.say(format!("results at tick {}", session.field.race.core.sim.world.tick));
             report.save();
         }
