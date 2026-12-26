@@ -155,6 +155,13 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Whether a run of this mode counts zones: what advances the zone counter, and so what
+    /// can raise a zone announcement.
+    #[must_use]
+    pub const fn counts_zones(self) -> bool {
+        matches!(self, Self::Zone)
+    }
+
     /// Whether a run of this mode races a ghost: the two modes Pulse builds one
     /// for (`TimeTrial_Construct`, which both share - see
     /// `docs/ghidra/functions/psp-pulse-usa/ghost.md`).

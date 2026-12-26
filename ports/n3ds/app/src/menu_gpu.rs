@@ -198,12 +198,22 @@ fn nintendo(prompts: &Prompts) -> Substitution {
 
 /// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
 /// folder has none or it does not load, and the menu is then drawn over the race alone.
-pub fn disc_front(title: &'static oag_title::Title, report: &mut Vec<String>) -> Option<Shell> {
+pub fn disc_front(
+    title: &'static oag_title::Title,
+    language: Option<&str>,
+    report: &mut Vec<String>,
+) -> Option<Shell> {
     if std::fs::metadata("disc").is_err() {
         return None;
     }
     let mut lines = Vec::new();
-    match shell::load("disc", n3ds_drive::menu::SUPPORT, title, &mut lines) {
+    match shell::load(
+        "disc",
+        n3ds_drive::menu::SUPPORT,
+        title,
+        language,
+        &mut lines,
+    ) {
         Ok(shell) => Some(shell),
         Err(error) => {
             report.push(format!("no disc menu: {error}"));

@@ -87,7 +87,12 @@ impl Finished {
 
 /// `pick` on the circuit `Next Race` runs: the one after it in the folder, or the first.
 pub fn next(offer: &Offer, pick: &Pick) -> Pick {
-    let circuits: Vec<String> = offer.circuits.iter().map(|c| c.id.clone()).collect();
+    let circuits: Vec<String> = offer
+        .circuits
+        .of(pick.mode())
+        .iter()
+        .map(|c| c.id.clone())
+        .collect();
     let mut next = pick.clone();
     if let Some(circuit) = next_circuit(&circuits, Some(&pick.circuit)) {
         next.circuit = circuit.clone();

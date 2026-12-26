@@ -45,9 +45,18 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds AUDIO (SFX VOLUME, MASTER
-VOLUME) and CONTROLS (SIDESHIFT, PILOT ASSIST), and EXTRAS holds LICENCES; the pause screen has
-no GAME OPTIONS.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
+AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST) and LANGUAGE, and EXTRAS
+holds LICENCES; the pause screen has no GAME OPTIONS. SELECT in a race cycles the camera view
+(close, far, internal), as on the desktop; the view pressed is written when the race pauses or
+ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
+there); this draws it flat.
+
+LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
+the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`
+for each (about 3 KB in all); a folder converted before has none and offers only the language it
+was made in until the disc is converted again.
+Open: the first-boot language picker (the disc's own screen, which no port runs).
 
 A data folder is either `sdmc:/oag-n3ds/` itself or a folder directly inside it. With one, the
 program starts its game. With several (Pulse and Pure), it opens the desktop's launcher:
@@ -56,7 +65,7 @@ and learned speed plans stay at `sdmc:/oag-n3ds/` and are shared. A folder of an
 version is listed and says to convert again. `art.bin` in a folder is the launcher's picture of
 its game; a folder converted before has none and is listed without one. The picks of the last
 race started from the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]`
-and `[ai]` sections, and the OPTIONS rows in `[audio]` and `[controls]`, written as
+and `[ai]` sections, and the OPTIONS rows in `[audio]`, `[controls]`, `[graphics]` and `language`, written as
 `records.toml` is, in two copies; a test build neither reads nor writes it.
 
 The steps of the walk (menu, loading, race, pause, results) and what each press does in them
@@ -191,8 +200,13 @@ measured. Each card takes 64 KiB of video memory, computed: its picture and its 
 
 ## Zone, and a circuit with no gantry
 
-Zone flies the disc's Zone environment, which stands no gantry. `convert` packs it in each
-circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
+Zone flies the disc's Zone environment, which stands no gantry, and its CIRCUIT row lists what
+the desktop's does (`oag_raceplay::catalogue::zone`): Pulse's circuits that have a Zone
+environment, Pure's own `Zone 1` to `Zone 4`. `choices.txt` names them on `zone` lines.
+`convert` takes the Zone circuits among the named ids; where a title keeps them apart from the
+race ones (Pure) and none is named, it takes all of them. A folder converted before has no
+`zone` lines: it lists the circuits it holds Zone's files of. `convert` packs the environment in
+each such circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
 draws those two where a circuit has no `gantry.pack`, on the desktop's own clock and pass
 (`app/src/countdown.rs`): Pulse's digits over the race display, Pure's rings under it with its
 `READY...` and `GO!`. A folder converted before has neither: a Zone race says

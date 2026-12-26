@@ -8,6 +8,7 @@ serves action:restart_race
 serves page:audio
 serves page:controls
 serves page:extras
+serves page:graphics
 serves page:licences
 serves page:options
 serves page:race
@@ -17,6 +18,8 @@ serves setting:audio.master_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
+serves setting:graphics.camera_view
+serves setting:language
 serves setting:licences.row
 serves setting:race.class
 serves setting:race.kill_target
@@ -51,7 +54,6 @@ lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
 lacks binding the buttons are fixed
 lacks page:display fixed hardware: no display or graphics settings
-lacks page:graphics fixed hardware: no display or graphics settings
 lacks page:graphics_advanced fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
 lacks page:mods no mods are loaded
@@ -102,7 +104,6 @@ lacks setting:graphics.anisotropy fixed hardware: no display or graphics setting
 lacks setting:graphics.bloom fixed hardware: no display or graphics settings
 lacks setting:graphics.boost_fov_kick fixed hardware: no display or graphics settings
 lacks setting:graphics.boost_zoom fixed hardware: no display or graphics settings
-lacks setting:graphics.camera_view fixed hardware: no display or graphics settings
 lacks setting:graphics.circuit_lighting fixed hardware: no display or graphics settings
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.fov fixed hardware: no display or graphics settings
@@ -135,7 +136,6 @@ lacks setting:graphics.upscale_sharpness fixed hardware: no display or graphics 
 lacks setting:graphics.water fixed hardware: no display or graphics settings
 lacks setting:graphics.weather fixed hardware: no display or graphics settings
 lacks setting:graphics.wingtip_contrails fixed hardware: no display or graphics settings
-lacks setting:language fixed hardware: no display or graphics settings
 lacks setting:mods.enabled no mods are loaded
 lacks setting:mods.order no mods are loaded
 lacks setting:mods.row no mods are loaded

@@ -34,11 +34,15 @@ fn the_3ds_shows_these_rows() {
             "race: TRACK",
             "race: START",
             "race: BACK",
+            "options: GRAPHICS",
             "options: AUDIO",
             "options: CONTROLS",
+            "options: LANGUAGE",
             "options: BACK",
             "extras: LICENCES",
             "extras: BACK",
+            "graphics: CAMERA VIEW",
+            "graphics: BACK",
             "audio: SFX VOLUME",
             "audio: MASTER VOLUME",
             "audio: BACK",
@@ -61,7 +65,11 @@ fn the_3ds_races_every_mode_the_page_offers() {
 
 #[test]
 fn the_3ds_takes_every_row_it_shows() {
-    let tree = n3ds_drive::menu::tree(n3ds_drive::menu::SUPPORT, &StringTable::default(), oag_pulse::TITLE)
-        .expect("the tree");
+    let tree = n3ds_drive::menu::tree(
+        n3ds_drive::menu::SUPPORT,
+        &StringTable::default(),
+        oag_pulse::TITLE,
+    )
+    .expect("the tree");
     every_setting_row_does_something(&tree, &["licences.row"]);
 }

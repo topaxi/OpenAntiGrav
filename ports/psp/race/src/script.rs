@@ -1,6 +1,6 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
-//! (the pickup slot is filled whenever it is empty) and `again=<times>` (SELECT), as `oag-game --race` takes them.
+//! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
 
 use crate::iso::Game;
 use alloc::format;
@@ -16,13 +16,24 @@ use psp::sys;
 use crate::report::{self, Report};
 
 /// The circuits of the `race=<circuit folder>` words, in their order: a run nobody attends.
-/// Each is an eight-craft Single Race on the autopilot that draws everything on every lap and
+/// Each is an eight-craft Single Race (or `mode=`'s) on the autopilot that draws everything on every lap and
 /// ends by itself.
 pub fn races() -> Vec<String> {
     let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
     text.split_whitespace()
         .filter_map(|word| word.strip_prefix("race=").map(Into::into))
         .collect()
+}
+
+/// `mode=<name>` in `quick.txt`: the mode of its `race=` races, a Single Race without it.
+pub fn mode() -> oag_race::Mode {
+    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+    text.split_whitespace()
+        .find_map(|word| {
+            word.strip_prefix("mode=")
+                .and_then(oag_race::Mode::from_name)
+        })
+        .unwrap_or(oag_race::Mode::SingleRace)
 }
 
 /// Puts `quick.txt` aside once its races are over: what comes next, in this sitting or after
@@ -116,7 +127,7 @@ impl Script {
             || self.give.is_some()
     }
 
-    /// Whether `again=<times>` restarts the race at `tick`, as SELECT does.
+    /// Whether `again=<times>` restarts the race at `tick`, as RESTART RACE does.
     pub fn restarts(&self, tick: u64) -> bool {
         tick == RESTART_AT
             && RESTARTED.load(Ordering::Relaxed) < self.again

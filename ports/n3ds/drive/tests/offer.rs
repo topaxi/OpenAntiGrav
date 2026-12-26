@@ -11,7 +11,7 @@ use oag_raceplay::front::Offer;
 fn offer_of(name: &str) -> (String, Offer) {
     let image = oag_testdata::image(name).expect("the image");
     let image = image.to_str().expect("a path").to_string();
-    let offer = Offer::parse(&disc_offer::choices(&image).expect("choices")).expect("offer");
+    let offer = Offer::parse(&disc_offer::choices(&image, None).expect("choices")).expect("offer");
     (image, offer)
 }
 
@@ -32,7 +32,10 @@ fn says_the_start_words(field: &mut Field) {
         .flat_map(|list| list.iter())
         .any(|draw| matches!(draw, oag_ui::frontend::Draw::Text { text, .. } if text == word))
     };
-    for (tick, id) in [(art.ready_tick + 40, art.ready_string), (art.go_tick + 2, art.go_string)] {
+    for (tick, id) in [
+        (art.ready_tick + 40, art.ready_string),
+        (art.go_tick + 2, art.go_string),
+    ] {
         while field.race.core.sim.world.tick < tick {
             field.tick(InputSnapshot::default());
         }
@@ -67,7 +70,7 @@ fn pure_offers_five_classes_no_lists_and_races() {
 #[ignore = "needs a Wipeout Pure disc image in data/images/"]
 fn a_pure_classic_circuit_flies_the_classic_hull() {
     let (image, offer) = offer_of("pure-psp-eu.chd");
-    let found = offer.circuits.iter().find_map(|circuit| {
+    let found = offer.circuits.race.iter().find_map(|circuit| {
         let mut pick = offer.first();
         pick.circuit.clone_from(&circuit.id);
         let field = Field::load(&image, &choice(&pick, &offer)).expect("the race");
@@ -101,13 +104,16 @@ fn pure_results_name_the_teams_as_the_definition_does() {
     let (image, offer) = offer_of("pure-psp-eu.chd");
     let support = include_str!("../../../psp/race/menu-support.txt");
     let title = offer.title();
-    let shell =
-        n3ds_drive::shell::load(&image, support, title, &mut Vec::new()).expect("the front end");
+    let shell = n3ds_drive::shell::load(&image, support, title, None, &mut Vec::new())
+        .expect("the front end");
     let mut field = races(&image, &offer);
     field.race.core.sim.set_autopilot(true);
     let slot = field.race.core.player_slot();
     while !field.race.core.sim.world.race[slot].finished {
-        assert!(field.race.core.sim.world.tick < 30_000, "the lap never ends");
+        assert!(
+            field.race.core.sim.world.tick < 30_000,
+            "the lap never ends"
+        );
         field.tick(InputSnapshot::default());
     }
     let source = shell.pure_pages.expect("Pure's pages");
@@ -127,4 +133,104 @@ fn pure_results_name_the_teams_as_the_definition_does() {
         .collect();
     assert!(words.iter().any(|word| word == "AG SYSTEMS"), "{words:?}");
     assert!(!words.iter().any(|word| word.contains('_')), "{words:?}");
+}
+
+/// The Zone CIRCUIT list is the desktop's, on each disc: Pulse's sixteen with a Zone
+/// environment, Pure's own four.
+#[test]
+#[ignore = "needs Wipeout Pulse and Pure disc images in data/images/"]
+fn each_disc_offers_the_desktops_zone_circuits() {
+    const PULSE: [&str; 16] = [
+        "16_Track", "32_Track", "03_Track", "19_Track", "10_Track", "26_Track", "21_Track",
+        "05_Track", "04_Track", "20_Track", "30_Track", "14_Track", "17_Track", "01_Track",
+        "13_Track", "29_Track",
+    ];
+    const PURE: [&str; 4] = ["Zone 1", "Zone 2", "Zone 3", "Zone 4"];
+    for (name, expected) in [
+        ("pulse-psp-eu.chd", &PULSE[..]),
+        ("pulse-psp-usa.chd", &PULSE[..]),
+        ("pure-psp-eu.chd", &PURE[..]),
+    ] {
+        let (image, offer) = offer_of(name);
+        let listed: Vec<&str> = offer
+            .circuits
+            .zone
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect();
+        assert_eq!(listed, expected, "{name}");
+        let opened = oag_source::title::open_source(&image, Vec::new(), Vec::new()).expect("disc");
+        let title = opened.title;
+        let documents = oag_raceplay::catalogue::documents(
+            &mut { opened.archives },
+            &[title.plugin_definition],
+        );
+        let archives = oag_assets::Archives::open(&image, title).expect("archives");
+        let (desktop, _) = oag_raceplay::catalogue::zone::tracks(
+            |entry| archives.locate(entry).is_some(),
+            title.race.zone,
+            &documents,
+        );
+        let desktop: Vec<&str> = desktop.iter().map(|track| track.id.as_str()).collect();
+        assert_eq!(listed, desktop, "{name}");
+    }
+}
+
+/// Every Zone circuit of Pure's loads and ticks: three of them no port reached before.
+#[test]
+#[ignore = "needs a Wipeout Pure disc image in data/images/"]
+fn pures_four_zone_circuits_race() {
+    let (image, offer) = offer_of("pure-psp-eu.chd");
+    for circuit in offer.circuits.zone.clone() {
+        let mut pick = offer.first();
+        pick.mode = oag_race::Mode::Zone.name().into();
+        pick.circuit.clone_from(&circuit.id);
+        let choice = choice(&pick, &offer);
+        assert_eq!(choice.track, circuit.entry);
+        let mut field = Field::load(&image, &choice).expect("the race");
+        for _ in 0..60 {
+            field.tick(InputSnapshot::default());
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs Wipeout Pulse and Pure disc images in data/images/"]
+fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
+    for name in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pure-psp-eu.chd"] {
+        let image = oag_testdata::image(name).expect("the image");
+        let image = image.to_str().expect("a path");
+        let title = oag_source::title::open_server_source(image, Vec::new(), Vec::new())
+            .expect("the disc opens")
+            .title;
+        let load = |preferred| {
+            n3ds_drive::shell::load(
+                image,
+                n3ds_drive::menu::SUPPORT,
+                title,
+                preferred,
+                &mut Vec::new(),
+            )
+            .expect("the menu reads")
+        };
+        let shell = load(None);
+        assert!(shell.languages.len() > 1 || name.contains("usa"), "{name}");
+        for language in &shell.languages {
+            let spoken = load(Some(language.value.as_str()));
+            assert_eq!(spoken.language, language.value, "{name}");
+            let offer =
+                Offer::parse(&disc_offer::choices(image, Some(&language.value)).expect("choices"))
+                    .expect("offer");
+            assert!(!offer.circuits.race.is_empty(), "{name} {}", language.value);
+        }
+        if let Some(french) = shell.languages.iter().find(|one| one.value == "French") {
+            assert_eq!(
+                load(Some(&french.value))
+                    .strings
+                    .get("OAG_OPTIONS_LANGUAGE"),
+                Some("LANGUE"),
+                "{name}"
+            );
+        }
+    }
 }

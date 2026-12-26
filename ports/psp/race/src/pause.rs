@@ -49,6 +49,20 @@ impl<'a> Pausing<'a> {
         }
     }
 
+    /// The view the person chose with SELECT, where there is a menu to hold it.
+    pub fn keep_camera_view(&mut self, view: oag_display::display::CameraView) {
+        if let Some(front) = &mut self.front {
+            front.keep_camera_view(view);
+        }
+    }
+
+    /// The menu's view, for a race that starts again.
+    pub fn camera_view(&self) -> Option<oag_display::display::CameraView> {
+        self.front
+            .as_ref()
+            .map(|front| front.options().graphics.camera_view)
+    }
+
     pub fn disc(flow: &'a mut Flow, front: &'a mut Front) -> Self {
         Self {
             front: Some(front),
@@ -86,8 +100,8 @@ impl<'a> Pausing<'a> {
     }
 
     /// The circuit NEXT RACE runs after `current`.
-    pub fn next_circuit(&self, current: &str) -> Option<String> {
-        self.front.as_deref()?.next_circuit(current)
+    pub fn next_circuit(&self, current: &str, mode: oag_race::Mode) -> Option<String> {
+        self.front.as_deref()?.next_circuit(current, mode)
     }
 
     /// Puts up the screens of the race `field` has finished, where the disc's read; whether
@@ -191,7 +205,7 @@ impl<'a> Pausing<'a> {
         self.run(command, press)
     }
 
-    /// SELECT: the race starts again.
+    /// The script's `again=` word: the race starts again, as RESTART RACE does.
     pub fn restart(&mut self) -> bool {
         self.flow.press(Key::Restart) == Some(Command::Restart)
     }

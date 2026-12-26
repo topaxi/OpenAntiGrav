@@ -55,7 +55,13 @@ pub(crate) fn menu(report: &mut Report) {
         };
         let mut lines = Vec::new();
         let began = now();
-        let loaded = front::Front::load(&game.path, MENU_SUPPORT, game.title, &mut lines);
+        let loaded = front::Front::load(
+            &game.path,
+            MENU_SUPPORT,
+            game.title,
+            crate::settings::Settings::kept(),
+            &mut lines,
+        );
         for line in lines {
             report.say(line);
         }
@@ -99,6 +105,7 @@ pub(crate) fn menu(report: &mut Report) {
             (
                 Choice {
                     track,
+                    mode: script::mode(),
                     ..Choice::default()
                 },
                 Power::Performance,
@@ -263,7 +270,7 @@ fn one_race(
     }
     Ok(pausing
         .take_next()
-        .then(|| pausing.next_circuit(&choice.track))
+        .then(|| pausing.next_circuit(&choice.track, choice.mode))
         .flatten())
 }
 

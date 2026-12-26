@@ -1,7 +1,7 @@
 //! A Single Race of eight round a Pulse circuit: the desktop's own `oag_raceplay` race,
 //! headless, drawn from the console packs. The buttons sit where the PSP's do: B thrusts, A
 //! absorbs, Y fires, X looks back, L and R are the airbrakes, the circle pad or d-pad steers
-//! and pitches. SELECT restarts, START pauses.
+//! and pitches. SELECT changes the view, START pauses.
 //!
 //! The program holds no game data. It reads the converter's folder (`convert`, in
 //! `packer/`) from `sdmc:/oag-n3ds/`, or from its own RomFS in a test build, and opens on a
@@ -29,8 +29,8 @@ use oag_ui::menu::{Action, Menu, MenuEvent};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
+use oag_display::display::CameraView;
 use oag_gameplay::MAX_SHIPS;
-use oag_race::chase_rig::ChaseParams;
 use oag_raceplay::airbrake_flaps;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
 use oag_tables::handling;
@@ -156,9 +156,7 @@ struct Session {
     title: &'static oag_title::Title,
     pick: Pick,
     field: Field,
-    params: ChaseParams,
-    rear: handling::Camera,
-    rig: oag_title::look_back::LookBackRig,
+    views: view::Views,
     camera: chase::Chase,
     buttons: Input,
     look_back: bool,
@@ -175,6 +173,8 @@ struct Session {
     took: (f64, f64),
     /// Where the plans still to be learned are saved, and under which key.
     unsaved: Option<(std::path::PathBuf, u64)>,
+    /// The LANGUAGE the race's strings were read in.
+    language: Option<String>,
 }
 
 impl Session {
@@ -202,24 +202,23 @@ impl Session {
         let learning = now();
         let unsaved = saved_plans(&mut field, pick, &choice);
         let learned = ms((now() - learning) as f64);
-        let params = view::params_of(stats.external_camera_close);
+        let views = view::Views::new(&stats, title.race.look_back_rig);
         let slot = field.race.core.player_slot();
         let ship = &field.race.core.sim.world.ships[slot].physics;
-        let camera = chase::Chase::snapped(view::target_of(ship), &params);
+        let camera = chase::Chase::snapped(view::target_of(ship), views.chase());
         Ok(Self {
             title,
             before: light::located(&field.race),
             effects,
             weapons: choice.weapons,
             pick: pick.clone(),
+            language: choice.language.clone(),
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
             unsaved,
             field,
-            params,
-            rear: stats.backward_camera,
-            rig: title.race.look_back_rig,
+            views,
             camera,
             buttons: Input::default(),
             look_back: false,
@@ -262,22 +261,30 @@ impl Session {
         let target = view::target_of(ship);
         // Farther than a craft flies in a tick: it was put back on the track.
         if ship.body.position.distance_squared(before) > 100.0 {
-            self.camera = chase::Chase::snapped(target, &self.params);
+            self.camera = chase::Chase::snapped(target, self.views.chase());
         } else {
-            self.camera.advance(target, &self.params, TICK_SECONDS);
+            self.camera.advance(target, self.views.chase(), TICK_SECONDS);
         }
     }
 
     fn view(&self) -> (Mat4, f32, Vec3) {
         let slot = self.field.race.core.player_slot();
-        view::of(
+        self.views.of(
             &self.field.race.core.sim.world.ships[slot].physics,
             &self.camera,
-            &self.params,
-            self.rear,
-            self.rig,
             self.look_back,
         )
+    }
+
+    /// Takes a view and snaps the chase eye to it, as the desktop's `set_camera_view`.
+    fn look_from(&mut self, view: CameraView) {
+        if view == self.views.picked() {
+            return;
+        }
+        self.views.pick(view);
+        let slot = self.field.race.core.player_slot();
+        let ship = &self.field.race.core.sim.world.ships[slot].physics;
+        self.camera = chase::Chase::snapped(view::target_of(ship), self.views.chase());
     }
 }
 
@@ -304,7 +311,7 @@ impl World {
             })
             .collect();
         let craft = (0..usize::from(world.ship_count))
-            .filter(|&i| !(i == slot && session.look_back))
+            .filter(|&i| i != slot || session.views.draws_own_ship(session.look_back))
             .filter(|&i| {
                 let at = world.ships[i].physics.body.position.to_array();
                 camera::sees_at(&view, at, CRAFT_RADIUS, fov)
@@ -343,9 +350,10 @@ impl World {
     fn cast_shadows(&mut self, session: &Session, seen: &Seen) {
         let world = &session.field.race.core.sim.world;
         let me = session.field.race.core.player_slot();
-        // The desktop casts the person's own in the rear view too, where the hull is hidden.
+        // The desktop casts the person's own where the hull is hidden too (rear view,
+        // cockpit).
         let mut craft = seen.craft.clone();
-        if session.look_back {
+        if !session.views.draws_own_ship(session.look_back) {
             craft.push(me);
         }
         let (.., eye_at) = session.view();
@@ -627,7 +635,7 @@ fn hud(
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
     lines.resize(28, String::new());
     lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
-    lines.push("L/R brake  SELECT new  START pause".to_owned());
+    lines.push("L/R brake  SELECT view  START pause".to_owned());
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
         if line != *old {
@@ -797,8 +805,9 @@ fn load_world(session: &Session) -> Result<World, String> {
     })
 }
 
-/// The data folder's choices, when it is one this program reads.
-fn offer(root: &str) -> Result<Offer, String> {
+/// The data folder's choices, when it is one this program reads, worded in `language` where
+/// the folder holds that file.
+fn offer(root: &str, language: Option<&str>) -> Result<Offer, String> {
     match std::fs::read_to_string("version") {
         Ok(version) => {
             if let Some(why) = folders::refusal(root, &version) {
@@ -813,8 +822,30 @@ fn offer(root: &str) -> Result<Offer, String> {
             );
         }
     }
-    let text = std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?;
+    let worded = language.and_then(|name| {
+        std::fs::read_to_string(n3ds_drive::disc_offer::choices_file(name)).ok()
+    });
+    let text = match worded {
+        Some(text) => text,
+        None => {
+            std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?
+        }
+    };
     let mut offer = Offer::parse(&text)?;
+    offer.language = language.map(str::to_string);
+    // A folder converted before lists no Zone circuits: offer the ones it holds Zone's files of.
+    if offer.circuits.zone.is_empty() {
+        offer.circuits.zone = offer
+            .circuits
+            .race
+            .iter()
+            .filter(|item| {
+                let at = format!("circuits/{}/{}/circuit.pack", item.id, pack::ZONE_FOLDER);
+                std::path::Path::new(&at).exists()
+            })
+            .cloned()
+            .collect();
+    }
     // A folder without the file races the disc's own numbers, and the log says so.
     if let Ok(mods) = std::fs::read_to_string(tuning::FILE) {
         offer.tuning = Tuning::parse(&mods)?;
@@ -831,8 +862,11 @@ fn front(
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
-        return Front::new(offer, &session.pick, &shell.strings, rows.line_height)
-            .map(|front| front.with_options(options.clone()));
+        return Front::new(offer, &session.pick, &shell.strings, rows.line_height).map(|front| {
+            front
+                .with_languages(&held_languages(shell), &shell.language)
+                .with_options(options.clone())
+        });
     }
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
@@ -845,9 +879,25 @@ fn front(
     .map(|front| front.with_options(options.clone()))
 }
 
+/// The languages of `shell` the data folder words its choices in; a folder converted before
+/// words one, and the row holds the language it is drawn in alone.
+fn held_languages(shell: &Shell) -> Vec<oag_ui::menu::Choice> {
+    shell
+        .languages
+        .iter()
+        .filter(|language| {
+            language.value == shell.language
+                || std::path::Path::new(&n3ds_drive::disc_offer::choices_file(&language.value))
+                    .exists()
+        })
+        .cloned()
+        .collect()
+}
+
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
     options.apply(&mut session.field.race.core.sim);
+    session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }
 
@@ -889,7 +939,15 @@ fn run(
     mut screen: gpu::Gpu,
     root: &str,
 ) -> Result<(), String> {
-    let offer = offer(root)?;
+    // A test build: one that carries its data, unless a `play` file says it is for playing.
+    // It opens on the data's first entries, whatever the card kept.
+    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
+    let mut options = if testing {
+        Options::default()
+    } else {
+        picks::options()
+    };
+    let mut offer = offer(root, options.language.as_deref())?;
     println!("loading...");
     // The desktop's race is flown again only when asked: it costs a second load.
     let mut report = match std::fs::metadata("romfs:/compare") {
@@ -900,9 +958,6 @@ fn run(
         }
         Err(_) => Vec::new(),
     };
-    // A test build: one that carries its data, unless a `play` file says it is for playing.
-    // It opens on the data's first entries, whatever the card kept.
-    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
     let opening = if testing {
         offer.first()
     } else {
@@ -912,7 +967,8 @@ fn run(
     let (mut keeper, kept_lines) = records::Keeper::open(testing);
     report.extend(kept_lines);
     keeper.chase(&mut session.field);
-    let mut disc = menu_gpu::disc_front(offer.title(), &mut report);
+    let mut disc =
+        menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
     let mut world = load_world(&session)?;
     if let Some(shell) = &disc {
         world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
@@ -928,11 +984,6 @@ fn run(
     let mut audio = sound::Audio::open(mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.load(&offer, &mut session));
-    let mut options = if testing {
-        Options::default()
-    } else {
-        picks::options()
-    };
     apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
         report.push(audio.mix_test(&mut session, ticks)?);
@@ -1013,7 +1064,7 @@ fn run(
     let mut menu_input = Input::default();
     // The disc's results screens over a finished race.
     let mut board: Option<Finished> = None;
-    let pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
+    let mut pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
     // The disc's pause page, where the data folder has the menu's extract.
     let mut disc_pause: Option<Menu> = None;
     let mut touched = now();
@@ -1077,11 +1128,12 @@ fn run(
         }
         let disc_screens = finished::has(disc.as_ref(), pages.as_ref());
         let mut command = None;
-        if menu.is_none() && down.contains(KeyPad::SELECT) {
-            command = flow.press(Press::Restart);
+        if menu.is_none() && !finished && down.contains(KeyPad::SELECT) {
+            session.look_from(session.views.picked().next());
         }
         let mut start = None;
         let mut begun = false;
+        let mut relanguaged = None;
         if let Some(shown_menu) = &mut menu {
             if down.contains(KeyPad::START) {
                 break;
@@ -1094,6 +1146,9 @@ fn run(
                 &mut menu_input,
                 face.unwrap_or(&session.field.hud.default_font),
             );
+            if let Some(changed) = shown_menu.take_language() {
+                relanguaged = Some((changed, shown_menu.menu_mut().trail()));
+            }
             if let Some(changed) = shown_menu.take_options() {
                 options = changed;
                 if !testing {
@@ -1176,6 +1231,16 @@ fn run(
         if !flow.paused() {
             disc_pause = None;
         }
+        // A write can take 200 ms: only where the race stands still.
+        if menu.is_none()
+            && (flow.paused() || finished || command == Some(Command::Leave))
+            && options.graphics.camera_view != session.views.picked()
+        {
+            options.graphics.camera_view = session.views.picked();
+            if !testing {
+                picks::keep(&session.pick, &options);
+            }
+        }
         if let Some(shell) = &disc
             && flow.step() == Step::Results
             && menu.is_none()
@@ -1202,6 +1267,30 @@ fn run(
             }
         } else {
             board = None;
+        }
+        if let Some((changed, trail)) = relanguaged {
+            // The disc's pages, faces and words again in the new language, the player left
+            // standing on the row.
+            options = changed;
+            if !testing {
+                picks::keep(&session.pick, &options);
+            }
+            offer = self::offer(root, options.language.as_deref())?;
+            let mut lines = Vec::new();
+            world.pages = None;
+            disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut lines);
+            if let Some(shell) = &disc {
+                world.pages =
+                    Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
+            }
+            for line in &lines {
+                link.line(line);
+            }
+            pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
+            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options)?;
+            shown_menu.menu_mut().restore_trail(&trail);
+            menu = Some(shown_menu);
+            (last, owed) = (now(), 0.0);
         }
         let restart = command == Some(Command::Restart);
         let open_menu = command == Some(Command::Leave);
@@ -1232,7 +1321,7 @@ fn run(
             if !testing {
                 picks::keep(&pick, &options);
             }
-            let other = pick != session.pick;
+            let other = pick != session.pick || offer.language != session.language;
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other || session.field.race.core.sim.world.tick > 0;
             if other {
