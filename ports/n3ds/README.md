@@ -62,7 +62,8 @@ converted with shows its lock, as do Tournament cells, whose legs the port canno
 every circuit to play the whole campaign. A folder converted before the campaign has to be
 converted again. Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
-Open: Team Selection for a cell, Pure's chain of cells, trophies.
+Open: Team Selection for a cell, Pure's chain of cells, trophies, the desktop's in-race medal
+message.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit, speed class or team the records have not opened is absent, and a pick that has become

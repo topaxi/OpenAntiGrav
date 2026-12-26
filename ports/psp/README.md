@@ -173,7 +173,7 @@ Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
 what the desktop's launch writes; its results are followed by `EndRace Rewards` (medal and
 loyalty) and RETURN TO GRID lands on the cell. Open, not decisions of the port: there is no
 Team Selection screen yet, so a cell flies the RACE page's TEAM; trophies are not drawn; the
-screens have no title ticker or hex glow; a Tournament cell shows its lock because the port
+screens have no title ticker or hex glow; the desktop's in-race medal message is not shown; a Tournament cell shows its lock because the port
 cannot run its legs yet.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
