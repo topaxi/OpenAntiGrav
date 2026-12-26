@@ -289,6 +289,7 @@ impl Mixer {
             }
         }
 
+        self.mix_stream(out, from);
         self.sum_groups(out);
         self.retire_groups(out.len() / CHANNELS);
 
