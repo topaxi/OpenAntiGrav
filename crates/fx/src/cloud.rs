@@ -291,8 +291,18 @@ impl Layer {
     /// counter-rotated by its roll per [`Sprite::vertices`], for the groups the
     /// node walk reaches under `visible` (see [`Self::advance`]). The original
     /// reads the roll every frame, not every tick.
-    pub fn extend_vertices(&self, out: &mut Vec<GpuVertex>, camera: &Frame, visible: u64) {
+    ///
+    /// `alpha` is how far the drawn instant lies between the previous tick and
+    /// this one: `1.0` is this tick, `0.0` the previous one.
+    pub fn extend_vertices(
+        &self,
+        out: &mut Vec<GpuVertex>,
+        camera: &Frame,
+        visible: u64,
+        alpha: f32,
+    ) {
         let roll = crate::mist::camera_roll(camera);
+        let behind = 1.0 - alpha.clamp(0.0, 1.0);
         out.reserve(self.sprites.len() * 6);
         for span in self.groups.iter().filter(|span| span.reached(visible)) {
             for sprite in &self.sprites[span.start..span.end] {
@@ -302,7 +312,7 @@ impl Layer {
                 out.extend_from_slice(&sprite.vertices(
                     camera.right,
                     camera.up,
-                    roll,
+                    roll + sprite.rate * behind,
                     self.look.atlas_rows,
                 ));
             }

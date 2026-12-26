@@ -699,8 +699,11 @@ the `.vex` rows, so Pulse's gate would not remove either. HD's own gate is
 unread, and why the original leaves those patches clear is not found
 (confidence in any cause below 50).
 
-The drift also advances once per simulation tick, so it steps at 60 Hz on a
-faster display, as Pulse's does here (at most 0.002 radians a step).
+The drift advances once per simulation tick and is drawn blended between the
+previous tick and this one by the frame's draw alpha, on every title through
+the one layer (`Layer::extend_vertices`), so it does not step at 60 Hz on a
+faster display. A held race draws alpha 1.0 and cannot drift
+(`the_cloud_drift_moves_between_ticks`, `crates/game/tests`).
 
 ### Frame cost
 

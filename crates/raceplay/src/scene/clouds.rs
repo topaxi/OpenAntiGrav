@@ -59,6 +59,7 @@ impl Clouds {
         tick: u64,
         camera: &oag_fx::psys::field::Frame,
         visible: u64,
+        alpha: f32,
     ) {
         let Some((layer, pipeline)) = self.state.as_mut() else {
             return;
@@ -70,7 +71,7 @@ impl Clouds {
             layer.advance(visible);
         }
         let mut vertices = Vec::new();
-        layer.extend_vertices(&mut vertices, camera, visible);
+        layer.extend_vertices(&mut vertices, camera, visible, alpha);
         pipeline.upload(queue, view_projection, &vertices);
     }
 

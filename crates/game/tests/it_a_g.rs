@@ -29,6 +29,7 @@ mod campaign_medal;
 mod campaign_pointer_ground_truth;
 mod campaign_return_2048_ground_truth;
 mod caustic_pass_ground_truth;
+mod cloud_drift_ground_truth;
 mod cockpit_hit_ground_truth;
 mod countdown_voice_ground_truth;
 mod custom_campaign_ground_truth;
