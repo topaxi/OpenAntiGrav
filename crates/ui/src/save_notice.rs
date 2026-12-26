@@ -183,15 +183,19 @@ const PANEL_WIDTH: f32 = 960.0;
 const ICON_HEIGHT: f32 = 64.0;
 
 /// The icon's box `[x, y, width, height]` in a `grid` of square units `(width, height)`, for a
-/// picture `aspect` times as wide as it is tall, at `spot`. Its height follows the grid's height
-/// alone.
+/// picture `aspect` times as wide as it is tall, at `spot`. Measured against the picture: 2048's
+/// screen shape fitted into the grid, which is where the menus and HUD stand in a window of
+/// another shape.
 #[must_use]
 pub fn icon_rect(grid: (f32, f32), aspect: f32, spot: Spot) -> [f32; 4] {
-    let height = grid.1 * ICON_HEIGHT / PANEL_HEIGHT;
+    let scale = (grid.0 / PANEL_WIDTH).min(grid.1 / PANEL_HEIGHT);
+    let (wide, high) = (PANEL_WIDTH * scale, PANEL_HEIGHT * scale);
+    let (left, top) = ((grid.0 - wide) * 0.5, (grid.1 - high) * 0.5);
+    let height = ICON_HEIGHT * scale;
     let width = height * aspect;
     [
-        grid.0 * (1.0 - f32::from(spot.right) / PANEL_WIDTH) - width,
-        grid.1 * f32::from(spot.top) / PANEL_HEIGHT,
+        left + wide - f32::from(spot.right) * scale - width,
+        top + f32::from(spot.top) * scale,
         width,
         height,
     ]

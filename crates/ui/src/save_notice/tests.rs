@@ -75,14 +75,15 @@ fn the_icon_pulses_as_2048s_does() {
 }
 
 #[test]
-fn the_icon_stands_where_2048_puts_it_at_any_shape() {
-    for (width, height) in [(960.0, 544.0), (640.0, 480.0), (2560.0, 1080.0)] {
-        let [x, y, wide, high] = icon_rect((width, height), 1.0, Spot::CORNER);
-        assert_eq!(high, height * 64.0 / 544.0);
-        assert_eq!(wide, high);
-        assert_eq!(y, height * 8.0 / 544.0);
-        assert!((width - (x + wide) - width * 0.1).abs() < 1e-3);
-    }
+fn the_icon_stands_where_2048_puts_it_in_the_picture_of_any_window() {
+    let [x, y, wide, high] = icon_rect((960.0, 544.0), 1.0, Spot::CORNER);
+    assert_eq!([x, y, wide, high], [800.0, 8.0, 64.0, 64.0]);
+    // A 4:3 window holds the picture in a band across its middle.
+    let [x, y, _, high] = icon_rect((960.0, 720.0), 1.0, Spot::CORNER);
+    assert_eq!([x, y, high], [800.0, 96.0, 64.0]);
+    // A wider one holds it between bars at the sides.
+    let [x, y, _, high] = icon_rect((1360.0, 544.0), 1.0, Spot::CORNER);
+    assert_eq!([x, y, high], [1000.0, 8.0, 64.0]);
     let [_, _, wide, high] = icon_rect((960.0, 544.0), 2.0, Spot::CORNER);
     assert_eq!(wide, 2.0 * high, "a wide picture keeps its shape");
     let [_, y, _, _] = icon_rect((960.0, 544.0), 1.0, Spot::under(72));
