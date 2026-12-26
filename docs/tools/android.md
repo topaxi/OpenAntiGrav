@@ -441,7 +441,8 @@ written; none of it has run on a phone yet.
 - **A folder.** ADD GAMES FOLDER (`ACTION_OPEN_DOCUMENT_TREE`) keeps a
   read-only grant on the folder. Its files are read each start, so new ones
   appear; nothing is written there. Files that are no game known here are left
-  out without a word, sub-folders are not searched.
+  out without a word, sub-folders are not searched. A picked folder that adds
+  nothing (no game, or all listed already) says so.
 - **Keeping.** `takePersistableUriPermission` and one line per game or folder in
   the app's preferences (`OagActivity`, `sharedGames`).
 - **Reading.** `openFileDescriptor`, checked seekable with `Os.lseek`, detached
