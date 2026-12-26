@@ -214,6 +214,9 @@ pub fn disc_front(title: &'static oag_title::Title, report: &mut Vec<String>) ->
 
 /// `front`'s page as the desktop lists it, over a black screen.
 pub fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<Draw>> {
+    if let Some(reader) = front.reading() {
+        return Some(reader);
+    }
     let rows = shell.atlases[shell::ROWS].as_ref()?;
     shell.skin.tick_pulse(1.0 / 60.0);
     // The grid is not the screen's shape: what it leaves is black.

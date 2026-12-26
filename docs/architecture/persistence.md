@@ -509,6 +509,13 @@ walked); Pure and 2048 have no cell screen with a rung.
 
 ## A port's records file
 
+The ports' `settings.toml` is written the same way (two sealed copies, `copies::text` to read,
+`copies::save` to write); only the check that a file is whole differs, being TOML alone. The
+OPTIONS rows' `[audio]` and `[controls]` sections are `oag_raceplay::front::options`. A save takes long
+enough to stall the menu, so a changed OPTIONS row stays in memory until its page is left, a
+race starts or the program is closed (`front::options::Unwritten`), and the race reads it from
+memory.
+
 Every build keeps the same file through `oag-records` (`crates/records`): it takes text and
 gives text, and reads no file, thread or clock. In order, a port:
 

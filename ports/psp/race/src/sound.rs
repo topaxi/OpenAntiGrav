@@ -5,6 +5,7 @@
 //! The thread allocates and frees nothing, because the port's allocator serves one thread.
 //! It gets plain numbers through a ring, and the race thread owns every waveform it names.
 
+use oag_raceplay::front::options::Volumes;
 use core::cell::UnsafeCell;
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -411,6 +412,10 @@ impl Player {
     ///
     /// The source does not open or lacks the circuit.
     #[inline(never)]
+    pub(crate) fn set_mix(&mut self, volumes: &Volumes) {
+        self.sound.set_mix(volumes);
+    }
+
     pub(crate) fn begin(
         &mut self,
         source: &str,

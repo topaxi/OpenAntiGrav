@@ -10,6 +10,7 @@ pub mod folders;
 pub mod fx;
 pub mod gantry;
 pub mod glow;
+pub mod licences;
 pub mod menu;
 pub mod painter;
 pub mod plans;

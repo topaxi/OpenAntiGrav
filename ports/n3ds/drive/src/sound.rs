@@ -4,9 +4,10 @@
 //! built with [`Sound::compressed`], takes [`Sound::commands`] to its sound chip.
 
 use oag_audio::{Listener, MixerHandle};
+use oag_raceplay::front::options::Volumes;
 use oag_raceplay::sound::{self, Ears, Queued, RaceSounds, SoundRequest};
 use oag_sound::sfx::pcm_memo;
-use oag_sound::{Audio, settings::Settings};
+use oag_sound::{Audio, Volume, settings::Settings};
 
 use crate::field::{Choice, Field};
 use crate::voices::{self, Command, Tracker};
@@ -53,6 +54,16 @@ impl Sound {
             log: None,
             tick: 0,
         }
+    }
+
+    /// The volume rows, as the desktop's buses take them.
+    pub fn set_mix(&mut self, volumes: &Volumes) {
+        let percent = |percent: u32| Volume::try_from(percent.min(100)).unwrap_or_default();
+        self.audio.apply(&Settings {
+            master_volume: percent(volumes.master_volume),
+            sfx_volume: percent(volumes.sfx_volume),
+            ..Settings::default()
+        });
     }
 
     /// A player for a console whose sound chip plays the banks' own waveforms. Its mixer

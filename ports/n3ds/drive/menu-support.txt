@@ -5,9 +5,19 @@ no-selection-screens
 serves action:launch_race
 serves action:quit_race
 serves action:restart_race
+serves page:audio
+serves page:controls
+serves page:extras
+serves page:licences
+serves page:options
 serves page:race
 serves setting:ai.difficulty
 serves setting:ai.driver
+serves setting:audio.master_volume
+serves setting:audio.sfx_volume
+serves setting:controls.pilot_assist
+serves setting:controls.scheme
+serves setting:licences.row
 serves setting:race.class
 serves setting:race.kill_target
 serves setting:race.mode
@@ -40,40 +50,31 @@ lacks action:rename_pilot no pilot editor
 lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
 lacks binding the buttons are fixed
-lacks page:audio no audio settings yet
-lacks page:controls the buttons are fixed
 lacks page:display fixed hardware: no display or graphics settings
-lacks page:extras no benchmark runs on a console yet
 lacks page:graphics fixed hardware: no display or graphics settings
 lacks page:graphics_advanced fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
-lacks page:licences no licence list is drawn yet
 lacks page:mods no mods are loaded
 lacks page:multiplayer no network and no split screen
-lacks page:music no audio settings yet
-lacks page:options no options page yet
+lacks page:music no music is played
 lacks page:pilots no pilot editor
 lacks page:records no times are kept
 lacks page:replays no replays are recorded
 lacks page:touch_controls the buttons are fixed
 lacks setting:ai.prototypes the console races without prototypes
 lacks setting:display.opponent_paint fixed hardware: no display or graphics settings
-lacks setting:audio.master_volume no audio settings yet
-lacks setting:audio.music_order no audio settings yet
-lacks setting:audio.music_pool no audio settings yet
-lacks setting:audio.music_source no audio settings yet
-lacks setting:audio.music_volume no audio settings yet
-lacks setting:audio.sfx_volume no audio settings yet
-lacks setting:audio.spatial_audio no audio settings yet
-lacks setting:audio.speech_volume no audio settings yet
+lacks setting:audio.music_order no music is played
+lacks setting:audio.music_pool no music is played
+lacks setting:audio.music_source no music is played
+lacks setting:audio.music_volume no music is played
+lacks setting:audio.spatial_audio the console has one way to play
+lacks setting:audio.speech_volume no announcer is played
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
 lacks setting:benchmark.vsync no benchmark runs on a console yet
-lacks setting:controls.menu_back the buttons are fixed
-lacks setting:controls.pilot_assist the buttons are fixed
+lacks setting:controls.menu_back the pause and results screens take the console's own back
 lacks setting:controls.rumble the buttons are fixed
-lacks setting:controls.scheme the buttons are fixed
 lacks setting:controls.touch_go_zones the buttons are fixed
 lacks setting:controls.touch_opacity the buttons are fixed
 lacks setting:controls.touch_scheme the buttons are fixed
@@ -135,7 +136,6 @@ lacks setting:graphics.water fixed hardware: no display or graphics settings
 lacks setting:graphics.weather fixed hardware: no display or graphics settings
 lacks setting:graphics.wingtip_contrails fixed hardware: no display or graphics settings
 lacks setting:language fixed hardware: no display or graphics settings
-lacks setting:licences.row no licence list is drawn yet
 lacks setting:mods.enabled no mods are loaded
 lacks setting:mods.order no mods are loaded
 lacks setting:mods.row no mods are loaded

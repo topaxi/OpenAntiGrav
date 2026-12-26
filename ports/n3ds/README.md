@@ -45,16 +45,19 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds AUDIO (SFX VOLUME, MASTER
+VOLUME) and CONTROLS (SIDESHIFT, PILOT ASSIST), and EXTRAS holds LICENCES; the pause screen has
+no GAME OPTIONS.
 
 A data folder is either `sdmc:/oag-n3ds/` itself or a folder directly inside it. With one, the
 program starts its game. With several (Pulse and Pure), it opens the desktop's launcher:
 right and left choose, A starts, START leaves, the 3D slider sets the depth. Settings, records
 and learned speed plans stay at `sdmc:/oag-n3ds/` and are shared. A folder of another format
 version is listed and says to convert again. `art.bin` in a folder is the launcher's picture of
-its game; a folder converted before has none and is listed without one. The picks of the last race started from
-the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]` and `[ai]`
-sections; a test build neither reads nor writes it.
+its game; a folder converted before has none and is listed without one. The picks of the last
+race started from the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]`
+and `[ai]` sections, and the OPTIONS rows in `[audio]` and `[controls]`, written as
+`records.toml` is, in two copies; a test build neither reads nor writes it.
 
 The steps of the walk (menu, loading, race, pause, results) and what each press does in them
 are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,

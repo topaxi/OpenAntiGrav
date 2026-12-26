@@ -2,6 +2,7 @@
 //! engine's mixer into a looped set of `ndsp` buffers. A console without the DSP firmware
 //! file has no `ndsp`, and races silent.
 
+use oag_raceplay::front::options::Volumes;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -137,6 +138,13 @@ impl Audio {
                 )]
             }
             Err(why) => vec![format!("sound banks not loaded: {why}")],
+        }
+    }
+
+    /// The volume rows, onto the buses the races play through.
+    pub fn set_mix(&mut self, volumes: &Volumes) {
+        if let Some(sound) = &mut self.sound {
+            sound.set_mix(volumes);
         }
     }
 

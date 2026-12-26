@@ -5,6 +5,7 @@
 //! page (ADR-0133). The desktop supplies the same rows from its own catalogue in
 //! `oag_game`, which adds unlocks, rooms and variants.
 
+pub mod options;
 pub mod tuning;
 
 use oag_ui::language::StringTable;
@@ -12,6 +13,7 @@ use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Ai, Race};
+use options::Options;
 use tuning::Tuning;
 
 /// One entry of `choices.txt`.
@@ -276,13 +278,15 @@ impl Pick {
     }
 }
 
-/// The `[race]` and `[ai]` sections of a port's `settings.toml`.
+/// The sections of a port's `settings.toml` the RACE and OPTIONS pages write.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Kept {
     #[serde(default)]
     pub race: Race,
     #[serde(default)]
     pub ai: Ai,
+    #[serde(flatten)]
+    pub options: Options,
 }
 
 impl Kept {

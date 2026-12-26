@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{decides_every_row, pause_words, rows};
+use common::{decides_every_row, every_setting_row_does_something, pause_words, rows};
 use oag_ui::language::StringTable;
 
 const PSP: &str = include_str!("../../../psp/race/menu-support.txt");
@@ -20,6 +20,8 @@ fn the_psp_would_show_these_rows() {
         rows(&tree),
         [
             "main: RACEBOX",
+            "main: OPTIONS",
+            "main: EXTRAS",
             "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
@@ -30,6 +32,19 @@ fn the_psp_would_show_these_rows() {
             "race: POWER MODE",
             "race: START",
             "race: BACK",
+            "options: AUDIO",
+            "options: CONTROLS",
+            "options: BACK",
+            "extras: LICENCES",
+            "extras: BACK",
+            "audio: SFX VOLUME",
+            "audio: MASTER VOLUME",
+            "audio: BACK",
+            "controls: SIDESHIFT",
+            "controls: PILOT ASSIST",
+            "controls: BACK",
+            "licences: COMPONENT",
+            "licences: BACK",
         ]
     );
 }
@@ -43,4 +58,11 @@ fn the_psp_pause_screen_has_the_rows_it_can_serve() {
         .filter_map(|row| row.strip_prefix("pause: ").map(str::to_string))
         .collect();
     assert_eq!(pause, ["IG_PAUSE_CONT", "IG_PAUSE_REST", "IG_PAUSE_QUIT"]);
+}
+
+#[test]
+fn the_psp_takes_every_row_it_shows() {
+    let tree = n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE)
+        .expect("the tree");
+    every_setting_row_does_something(&tree, &["licences.row", "power.mode"]);
 }

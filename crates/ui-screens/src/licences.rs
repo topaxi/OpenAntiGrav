@@ -26,7 +26,13 @@ use serde::Deserialize;
 use crate::prompt::{NavLog, Outcome};
 
 /// The generated list, read at build time so the binary carries what it is bound to show.
+/// A console port links other crates than the desktop's builds, so it carries its own.
+#[cfg(not(any(target_os = "psp", target_os = "horizon")))]
 const DATA: &str = include_str!("../../../assets/ui/licences.toml");
+#[cfg(target_os = "psp")]
+const DATA: &str = include_str!("../../../assets/ui/licences-psp.toml");
+#[cfg(target_os = "horizon")]
+const DATA: &str = include_str!("../../../assets/ui/licences-3ds.toml");
 
 /// The id of the list page in `assets/ui/menu.toml`.
 pub const PAGE: &str = "licences";
@@ -95,6 +101,17 @@ impl Document {
         Ok(document)
     }
 
+    /// The embedded file read anew, for a host that keeps none of it between two looks
+    /// (`docs/tools/licences.md`, "On the consoles").
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::embedded`].
+    #[must_use]
+    pub fn this_builds() -> Self {
+        Self::parse(DATA).unwrap_or_else(|e| panic!("licences.toml: {e}"))
+    }
+
     /// The embedded file.
     ///
     /// # Panics
@@ -103,7 +120,7 @@ impl Document {
     #[must_use]
     pub fn embedded() -> &'static Self {
         static DOCUMENT: OnceLock<Document> = OnceLock::new();
-        DOCUMENT.get_or_init(|| Self::parse(DATA).unwrap_or_else(|e| panic!("licences.toml: {e}")))
+        DOCUMENT.get_or_init(Self::this_builds)
     }
 
     /// What a build labelled `target` carries: the project first, then each component, in the
@@ -123,7 +140,11 @@ impl Document {
 /// This build's label in [`Document::targets`].
 #[must_use]
 pub const fn this_build() -> &'static str {
-    if cfg!(target_arch = "wasm32") {
+    if cfg!(target_os = "psp") {
+        "psp"
+    } else if cfg!(target_os = "horizon") {
+        "3ds"
+    } else if cfg!(target_arch = "wasm32") {
         "web"
     } else if cfg!(target_os = "android") {
         "android"
@@ -173,7 +194,13 @@ pub fn heading(component: &Component) -> String {
 /// [`Document::shipped`], which is what [`component_of`] reads back.
 #[must_use]
 pub fn rows() -> Vec<RowItem> {
-    let shipped = Document::embedded().shipped(this_build());
+    rows_of(Document::embedded(), this_build())
+}
+
+/// [`rows`] of `document`, for the build labelled `target`.
+#[must_use]
+pub fn rows_of(document: &Document, target: &str) -> Vec<RowItem> {
+    let shipped = document.shipped(target);
     let mut named: BTreeMap<&str, usize> = BTreeMap::new();
     for component in &shipped {
         *named.entry(component.name.as_str()).or_default() += 1;
@@ -227,17 +254,25 @@ fn detail(component: &Component) -> String {
 
 /// Replaces the list page's template row with [`rows`].
 pub fn expand(definition: &mut Definition) {
-    definition.expand_rows(ValueSource::LicenceList, &rows());
+    expand_from(definition, Document::embedded());
+}
+
+/// [`expand`] with `document`'s rows, which the definition copies.
+pub fn expand_from(definition: &mut Definition, document: &Document) {
+    definition.expand_rows(ValueSource::LicenceList, &rows_of(document, this_build()));
 }
 
 /// The component of the row `id` that [`rows`] made.
 #[must_use]
 pub fn component_of(id: &str) -> Option<&'static Component> {
+    component_in(Document::embedded(), id)
+}
+
+/// [`component_of`] in `document`.
+#[must_use]
+pub fn component_in<'a>(document: &'a Document, id: &str) -> Option<&'a Component> {
     let place: usize = id.parse().ok()?;
-    Document::embedded()
-        .shipped(this_build())
-        .get(place)
-        .copied()
+    document.shipped(this_build()).get(place).copied()
 }
 
 /// The words the reader draws, already in the player's language.
@@ -412,6 +447,18 @@ impl Reader {
     /// `Default` role draws in.
     #[must_use]
     pub fn new(component: &Component, labels: &Labels, skin: &Skin, atlas: &Atlas) -> Self {
+        Self::of(Document::embedded(), component, labels, skin, atlas)
+    }
+
+    /// [`Self::new`] for a component of `document`, whose texts it copies.
+    #[must_use]
+    pub fn of(
+        document: &Document,
+        component: &Component,
+        labels: &Labels,
+        skin: &Skin,
+        atlas: &Atlas,
+    ) -> Self {
         let layout = Layout::of(skin, atlas);
         let pens = skin.pens();
         let scale = layout.body_scale;
@@ -447,7 +494,6 @@ impl Reader {
                 push(&line, false);
             }
         }
-        let document = Document::embedded();
         for id in &component.texts {
             let Some(text) = document.text.get(id) else {
                 continue;

@@ -35,8 +35,48 @@ fn press(button: Button) -> Input {
 
 #[test]
 fn every_component_has_its_texts_and_a_holder() {
-    let document = Document::embedded();
-    assert!(document.components.len() > 300);
+    let desktop = Document::embedded();
+    assert!(desktop.components.len() > 300);
+    every_component_is_complete(desktop);
+}
+
+/// Each console port's list, which only its own build embeds: what a program under that
+/// console's libraries must name.
+#[test]
+fn the_console_lists_are_complete_and_name_their_libraries() {
+    for (label, text, libraries) in [
+        (
+            "psp",
+            include_str!("../../../../assets/ui/licences-psp.toml"),
+            &["psp", "libunwind (LLVM)", "Unbounded"][..],
+        ),
+        (
+            "3ds",
+            include_str!("../../../../assets/ui/licences-3ds.toml"),
+            &[
+                "ctru-rs",
+                "libctru",
+                "citro3d",
+                "newlib",
+                "devkitARM start-up code (crtls)",
+                "GCC runtime (libgcc and start files)",
+            ][..],
+        ),
+    ] {
+        let document = Document::parse(text).unwrap_or_else(|e| panic!("{label}: {e}"));
+        assert_eq!(document.targets, [label]);
+        every_component_is_complete(&document);
+        let shipped: Vec<&str> = (document.shipped(label).iter())
+            .map(|c| c.name.as_str())
+            .collect();
+        for name in ["PromptFont", "Rust std library"].iter().chain(libraries) {
+            assert!(shipped.contains(name), "{label}: no {name}");
+        }
+        assert!(!shipped.contains(&"wgpu"), "{label}: a desktop crate");
+    }
+}
+
+fn every_component_is_complete(document: &Document) {
     for component in std::iter::once(&document.project).chain(&document.components) {
         let name = heading(component);
         assert!(!component.license.is_empty(), "{name}: no licence");

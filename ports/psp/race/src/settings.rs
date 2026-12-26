@@ -1,15 +1,17 @@
 //! `settings.toml` beside `EBOOT.PBP`: the POWER MODE choice and, in the desktop's own
-//! `[race]` and `[ai]` sections, what the RACE page last chose.
+//! sections, what the RACE page last chose (`[race]`, `[ai]`) and what the OPTIONS rows hold
+//! (`[audio]`, `[controls]`). Two copies, written as the records are.
 
 use std::string::String;
 
+use oag_raceplay::front::options::Options;
 use oag_raceplay::settings::{Ai, Race};
-use psp::sys;
+use oag_records::copies;
 use serde::{Deserialize, Serialize};
 
 use crate::power::Power;
-
-const FILE: &core::ffi::CStr = c"settings.toml";
+use crate::records::{SETTINGS, Stick};
+use crate::report;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Settings {
@@ -19,13 +21,14 @@ pub struct Settings {
     pub race: Race,
     #[serde(default)]
     pub ai: Ai,
+    #[serde(flatten)]
+    pub options: Options,
 }
 
 impl Settings {
     /// What the card holds; the defaults where there is none to read.
     pub fn kept() -> Self {
-        let text = std::fs::read_to_string("settings.toml").unwrap_or_default();
-        toml::from_str(&text).unwrap_or_default()
+        toml::from_str(&text()).unwrap_or_default()
     }
 
     pub fn power(&self) -> Power {
@@ -47,21 +50,21 @@ impl Settings {
     /// Writes the choices to the card. A card that takes nothing leaves them for this run
     /// alone.
     pub fn keep(&self) {
-        let previous = std::fs::read_to_string("settings.toml").unwrap_or_default();
-        let Some(text) = oag_raceplay::front::merged(&previous, self) else {
+        let Some(text) = oag_raceplay::front::merged(&text(), self) else {
             return;
         };
-        // SAFETY: the path ends in a nul and the handle is closed.
-        unsafe {
-            let file = sys::sceIoOpen(
-                FILE.as_ptr().cast(),
-                sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
-                0o777,
-            );
-            if file.0 >= 0 {
-                sys::sceIoWrite(file, text.as_ptr().cast(), text.len());
-                sys::sceIoClose(file);
-            }
-        }
+        copies::save(&mut card(), &text).ok();
     }
+}
+
+fn card() -> Stick {
+    Stick {
+        folder: report::folder().unwrap_or_default(),
+        name: SETTINGS,
+    }
+}
+
+/// The file's text; empty for a card that holds none or does not give it.
+fn text() -> String {
+    copies::text(&mut card()).map_or_else(|_| String::new(), |(text, _)| text)
 }
