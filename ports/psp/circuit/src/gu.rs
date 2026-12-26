@@ -828,10 +828,21 @@ impl Gpu {
     /// depth, the original's slope and trilinear filter
     /// (`docs/rendering/frame-audit.md`, "The level law, measured").
     pub fn sampling(&mut self, levels: usize, lod_code: f32) {
+        self.level_bias(lod_code);
+        self.filtering(levels);
+    }
+
+    /// The part of [`Gpu::sampling`] that goes with the camera.
+    pub fn level_bias(&mut self, lod_code: f32) {
+        // SAFETY: a state call inside a frame.
+        unsafe { sys::sceGuTexLevelMode(TextureLevelMode::Slope, self.bias(lod_code)) };
+    }
+
+    /// The part of [`Gpu::sampling`] that stays as it is.
+    pub fn filtering(&mut self, levels: usize) {
         // SAFETY: state calls inside a frame.
         unsafe {
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
-            sys::sceGuTexLevelMode(TextureLevelMode::Slope, self.bias(lod_code));
             sys::sceGuTexSlope(1.0 / 256.0);
             let min = if levels > 1 {
                 TextureFilter::LinearMipmapLinear

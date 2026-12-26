@@ -59,6 +59,14 @@ struct Texture {
     lod_code: f32,
 }
 
+impl Texture {
+    /// How much of a list [`set`] takes, in sixteen bytes each: three words and a flush a
+    /// level, and thirteen more with the return.
+    fn room(&self) -> usize {
+        self.levels.len() + 4
+    }
+}
+
 /// Where a craft's `LodGroup` sits in the model, and the authored distance past which its
 /// coarse tier draws.
 #[derive(Clone, Copy)]
@@ -121,6 +129,14 @@ struct Piece {
     pad: Option<(u16, Option<vex::VertexLayout>)>,
 }
 
+impl Weight {
+    fn count(&mut self, piece: &Piece) {
+        self.draws += 1;
+        self.vertices += piece.count as u32;
+        self.triangles += piece.triangles();
+    }
+}
+
 impl Piece {
     fn triangles(&self) -> u32 {
         if self.strip {
@@ -131,9 +147,22 @@ impl Piece {
     }
 }
 
-/// What decides whether the camera sees a piece, apart from the pieces: their table is many
-/// times the processor's cache, and most of a circuit is out of sight.
+/// What decides whether the camera sees a piece, apart from what draws it: the pieces' table is
+/// many times the processor's cache, and most of a circuit is out of sight.
 struct Bounds {
+    centre: [f32; 3],
+    radius: f32,
+    /// The animated node it hangs on, [`Bounds::STILL`] for none.
+    node: u16,
+    weapon_pad: bool,
+}
+
+impl Bounds {
+    const STILL: u16 = u16::MAX;
+}
+
+/// What draws a piece the camera sees.
+struct Near {
     /// Its place in [`Circuit::pieces`].
     piece: usize,
     /// Where its list is in [`Circuit::lists`], once written.
@@ -142,10 +171,6 @@ struct Bounds {
     scroll: bool,
     count: u32,
     triangles: u32,
-    node: Option<usize>,
-    centre: [f32; 3],
-    radius: f32,
-    weapon_pad: bool,
 }
 
 pub struct Circuit {
@@ -161,13 +186,19 @@ pub struct Circuit {
     /// Each piece's [`Piece::sections`].
     sections: Vec<u64>,
     /// The pieces in a section of `near_to`, in their order.
-    near: Vec<Bounds>,
+    near: Vec<Near>,
+    /// Where each of `near` is.
+    bounds: Vec<Bounds>,
+    /// Those of `near` that show the gantry's card.
+    near_cards: Vec<usize>,
     near_to: Option<u64>,
     /// What draws each piece, written once by [`Circuit::record`]: all but its texture, the
     /// place of one that moves and the coordinates of one that scrolls. `list_at` has each
     /// piece's start.
     lists: Vec<u128>,
     list_at: Vec<u32>,
+    /// Where in `lists` what sets each texture starts, for those there are.
+    texture_at: Vec<Option<u32>>,
     /// Whether each of `nodes` moves something in `near`.
     moves: Vec<bool>,
     /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
@@ -215,9 +246,12 @@ impl Circuit {
             pieces: Vec::new(),
             sections: Vec::new(),
             near: Vec::new(),
+            bounds: Vec::new(),
+            near_cards: Vec::new(),
             near_to: None,
             lists: Vec::new(),
             list_at: Vec::new(),
+            texture_at: Vec::new(),
             moves: Vec::new(),
             sky: Vec::new(),
             vertices: 0,
@@ -231,8 +265,6 @@ impl Circuit {
         }
     }
 
-    /// Each weapon pad's colour now, by its place in the race's list; with none, the
-    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
     /// Writes `rgba` over every vertex colour, for a model drawn in one tint.
     pub fn tint(&mut self, rgba: [u8; 4]) {
         let file = &mut self.file;
@@ -257,13 +289,21 @@ impl Circuit {
         }
     }
 
-    pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
+    /// Each weapon pad's colour now, by its place in the race's list; with none, the
+    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
+    ///
+    /// Only those in a section of `in_sight` are gone over.
+    pub fn colour_pads(&mut self, colours: &[[u8; 3]], in_sight: u64) {
         self.pads_shown = !colours.is_empty();
         let file = &mut self.file;
         if colours.is_empty() {
             return;
         }
-        for piece in self.pad_pieces.iter().map(|&i| &self.pieces[i]) {
+        for &at in &self.pad_pieces {
+            if self.sections[at] & in_sight == 0 {
+                continue;
+            }
+            let piece = &self.pieces[at];
             let Some((pad, Some(layout))) = &piece.pad else {
                 continue;
             };
@@ -324,21 +364,29 @@ impl Circuit {
         }
         self.near_to = Some(in_sight);
         self.near.clear();
+        self.bounds.clear();
+        self.near_cards.clear();
         self.moves.clear();
         self.moves.resize(self.nodes.len(), in_sight == EVERYWHERE);
         for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
             let piece = &self.pieces[at];
-            self.near.push(Bounds {
+            if piece.card {
+                self.near_cards.push(self.near.len());
+            }
+            self.bounds.push(Bounds {
+                centre: piece.centre,
+                radius: piece.radius,
+                // No file has as many nodes as `STILL`.
+                node: piece.node.map_or(Bounds::STILL, |node| node as u16),
+                weapon_pad: piece.pad.is_some(),
+            });
+            self.near.push(Near {
                 piece: at,
                 list: self.list_at.get(at).copied(),
                 texture: piece.texture,
                 scroll: piece.scroll.is_some(),
                 count: piece.count as u32,
                 triangles: piece.triangles(),
-                node: piece.node,
-                centre: piece.centre,
-                radius: piece.radius,
-                weapon_pad: piece.pad.is_some(),
             });
             let mut node = piece.node;
             while let Some(at) = node.filter(|&at| at < self.moves.len()) {
@@ -575,9 +623,12 @@ impl Circuit {
             sections: pieces.iter().map(|p| p.sections).collect(),
             pieces,
             near: Vec::new(),
+            bounds: Vec::new(),
+            near_cards: Vec::new(),
             near_to: None,
             lists: Vec::new(),
             list_at: Vec::new(),
+            texture_at: Vec::new(),
             moves: Vec::new(),
             sky,
             vertices,
@@ -600,6 +651,7 @@ impl Circuit {
             piece.card = piece.texture.is_some_and(|t| textures.contains(&t));
         }
         self.card = Some((textures, at));
+        self.near_to = None;
     }
 
     /// The texture a piece binds, by its place in the file.
@@ -684,12 +736,22 @@ impl Circuit {
     /// One tier of a craft that `place` puts in the world.
     pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, far: bool, weight: &mut Weight) {
         let mut bound = None;
-        for piece in self
-            .pieces
-            .iter()
-            .filter(|p| p.tier.is_none_or(|t| t == far))
+        for (at, piece) in
+            (self.pieces.iter().enumerate()).filter(|(_, p)| p.tier.is_none_or(|t| t == far))
         {
-            self.submit(screen, piece, place * piece.model, &mut bound, weight);
+            let model = place * piece.model;
+            let Some(&list) = self.list_at.get(at) else {
+                self.submit(screen, piece, model, &mut bound, weight);
+                continue;
+            };
+            self.bind(screen, piece.texture, &mut bound);
+            weight.count(piece);
+            // SAFETY: inside a frame, and a list `record_placed` wrote, which lives as long
+            // as `self`.
+            unsafe {
+                sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model));
+                screen.call(self.lists.as_ptr().add(list as usize));
+            }
         }
     }
 
@@ -714,9 +776,9 @@ impl Circuit {
     }
 
     /// The sphere of a piece near by, where its node stands now.
-    fn stands(&self, near: &Bounds) -> ([f32; 3], f32) {
-        let (mut centre, mut radius) = (near.centre, near.radius);
-        if let Some(world) = near.node.and_then(|node| self.worlds.get(node)) {
+    fn stands(&self, bounds: &Bounds) -> ([f32; 3], f32) {
+        let (mut centre, mut radius) = (bounds.centre, bounds.radius);
+        if let Some(world) = self.worlds.get(usize::from(bounds.node)) {
             centre = world.transform_point3(centre.into()).to_array();
             radius *= [world.x_axis, world.y_axis, world.z_axis]
                 .map(|axis| axis.truncate().length())
@@ -729,13 +791,9 @@ impl Circuit {
     /// Whether [`Circuit::draw`] would draw a quad that shows the card.
     pub fn card_in_sight(&mut self, view: &Mat4, tan: (f32, f32), in_sight: u64) -> bool {
         self.look(in_sight);
-        let Some((card, _)) = &self.card else {
-            return false;
-        };
-        self.near.iter().any(|near| {
-            let (centre, radius) = self.stands(near);
-            near.texture.is_some_and(|t| card.contains(&t))
-                && camera::sees_in(view, tan.0, tan.1, centre, radius)
+        self.near_cards.iter().any(|&at| {
+            let (centre, radius) = self.stands(&self.bounds[at]);
+            camera::sees_in(view, tan.0, tan.1, centre, radius)
         })
     }
 
@@ -750,15 +808,16 @@ impl Circuit {
     ) {
         self.look(in_sight);
         let mut bound = None;
-        for near in &self.near {
-            if near.weapon_pad && !self.pads_shown {
+        for (at, bounds) in self.bounds.iter().enumerate() {
+            if bounds.weapon_pad && !self.pads_shown {
                 continue;
             }
-            let (centre, radius) = self.stands(near);
-            let world = near.node.and_then(|node| self.worlds.get(node));
+            let (centre, radius) = self.stands(bounds);
             if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
                 continue;
             }
+            let world = self.worlds.get(usize::from(bounds.node));
+            let near = &self.near[at];
             let Some(list) = near.list else {
                 let piece = &self.pieces[near.piece];
                 let model = world.map_or(piece.model, |world| *world * piece.model);
@@ -784,17 +843,36 @@ impl Circuit {
 
     /// Writes what stays the same of every piece as a list, once: drawing one is then a call.
     pub fn record(&mut self, screen: &mut gu::Gpu) {
+        self.record_with(screen, false);
+    }
+
+    /// [`Circuit::record`] for a model that [`Circuit::draw_at`] puts somewhere else each time.
+    pub fn record_placed(&mut self, screen: &mut gu::Gpu) {
+        self.record_with(screen, true);
+    }
+
+    fn record_with(&mut self, screen: &mut gu::Gpu, placed: bool) {
         /// The words a piece takes at most, in sixteen bytes each: the material's nine, the
         /// coordinates' four, a colour's two, a matrix' thirteen, a draw's four and the return.
         const ROOM: usize = 10;
         if !self.list_at.is_empty() {
             return;
         }
-        let mut lists = vec![0_u128; self.pieces.len() * ROOM];
+        let mut room = self.pieces.len() * ROOM;
+        self.texture_at = (self.textures.iter())
+            .map(|texture| {
+                let at = room as u32;
+                texture.as_ref().map(|texture| {
+                    room += texture.room();
+                    at
+                })
+            })
+            .collect();
+        let mut lists = vec![0_u128; room];
         // SAFETY: a cache writeback takes no arguments. The lists are written past the cache.
         unsafe { sys::sceKernelDcacheWritebackInvalidateAll() };
         for (i, piece) in self.pieces.iter().enumerate() {
-            let moves = piece.node.is_some_and(|node| node < self.worlds.len());
+            let moves = placed || piece.node.is_some_and(|node| node < self.worlds.len());
             // SAFETY: `ROOM` is the piece's, and the vector is not touched again.
             let words = unsafe {
                 screen.record(lists.as_mut_ptr().add(i * ROOM), |screen| {
@@ -810,10 +888,25 @@ impl Circuit {
             };
             assert!(words <= ROOM * 4, "a piece's list ran over");
         }
+        for (texture, at) in self.textures.iter().zip(&self.texture_at) {
+            let (Some(texture), Some(at)) = (texture, at) else {
+                continue;
+            };
+            // SAFETY: the room is the texture's, and the vector is not touched again.
+            let words = unsafe {
+                screen.record(lists.as_mut_ptr().add(*at as usize), |screen| {
+                    set(screen, texture);
+                })
+            };
+            assert!(words <= texture.room() * 4, "a texture's list ran over");
+        }
         self.list_at = (0..self.pieces.len()).map(|i| (i * ROOM) as u32).collect();
         self.lists = lists;
         // So no picture allocates, whichever sections come into sight.
         self.near.reserve(self.pieces.len());
+        self.bounds.reserve(self.pieces.len());
+        self.near_cards
+            .reserve(self.pieces.iter().filter(|p| p.card).count());
         // The pieces near by were noted without their lists.
         self.near_to = None;
     }
@@ -832,9 +925,16 @@ impl Circuit {
                 screen.card_texture(*at);
                 return;
             }
-            match texture.and_then(|t| self.textures[t].as_ref()) {
-                Some(texture) => bind(screen, texture),
-                None => screen.texture(None),
+            let Some((at, texture)) = texture.and_then(|t| Some((t, self.textures[t].as_ref()?)))
+            else {
+                screen.texture(None);
+                return;
+            };
+            screen.level_bias(texture.lod_code);
+            match self.texture_at.get(at).copied().flatten() {
+                // SAFETY: a list `record` wrote, which lives as long as `self`.
+                Some(at) => unsafe { screen.call(self.lists.as_ptr().add(at as usize)) },
+                None => set(screen, texture),
             }
         }
     }
@@ -884,9 +984,7 @@ impl Circuit {
     ) {
         screen.material(&piece.material, piece.culled, piece.writes_depth);
         self.bind(screen, piece.texture, bound);
-        weight.draws += 1;
-        weight.vertices += piece.count as u32;
-        weight.triangles += piece.triangles();
+        weight.count(piece);
         self.scroll(piece);
         // SAFETY: a state call inside a frame.
         unsafe { sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model)) };
@@ -958,7 +1056,8 @@ fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, ve
         .collect())
 }
 
-fn bind(screen: &mut gu::Gpu, texture: &Texture) {
+/// All that a texture sets but its level bias.
+fn set(screen: &mut gu::Gpu, texture: &Texture) {
     // SAFETY: state calls inside a frame; palette and texels live as long as the circuit
     // and were written back.
     unsafe {
@@ -985,5 +1084,5 @@ fn bind(screen: &mut gu::Gpu, texture: &Texture) {
             );
         }
     }
-    screen.sampling(texture.levels.len(), texture.lod_code);
+    screen.filtering(texture.levels.len());
 }

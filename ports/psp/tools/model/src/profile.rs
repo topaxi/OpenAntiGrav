@@ -20,6 +20,18 @@ pub struct Counts {
     depth: u32,
 }
 
+/// Where the data of a miss lies.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Holds {
+    Program,
+    Stack,
+    Heap,
+}
+
+/// The calls a thread is in.
+#[derive(Default)]
+pub struct Stack(Vec<Call>);
+
 struct Call {
     returns_to: u32,
     function: usize,
@@ -31,9 +43,13 @@ pub struct Profile {
     /// Whether what happens now is counted.
     pub on: bool,
     pub functions: Vec<Counts>,
-    stack: Vec<Call>,
+    pub stack: Stack,
     edges: HashMap<(usize, usize), (u64, f64)>,
     system: HashMap<(usize, usize), u64>,
+    /// How often a copy of so many bytes was made, by where it returns to.
+    copies: HashMap<(u32, u32), u64>,
+    /// Misses by instruction: of itself, or of the data it wanted.
+    misses: HashMap<(u32, Option<Holds>), u64>,
 }
 
 impl Profile {
@@ -41,9 +57,11 @@ impl Profile {
         Self {
             on: false,
             functions: vec![Counts::default(); functions],
-            stack: Vec::new(),
+            stack: Stack::default(),
             edges: HashMap::new(),
             system: HashMap::new(),
+            copies: HashMap::new(),
+            misses: HashMap::new(),
         }
     }
 
@@ -51,7 +69,7 @@ impl Profile {
         if self.on {
             self.functions[function].calls += 1;
             self.functions[function].depth += 1;
-            self.stack.push(Call {
+            self.stack.0.push(Call {
                 returns_to,
                 function,
                 caller,
@@ -67,12 +85,13 @@ impl Profile {
         // A function that ended by jumping into another leaves its own call open above.
         while let Some(near) = self
             .stack
+            .0
             .iter()
             .rev()
             .take(41)
             .position(|c| c.returns_to == to)
         {
-            let call = self.stack.pop().unwrap();
+            let call = self.stack.0.pop().unwrap();
             let time = now - call.since;
             let counts = &mut self.functions[call.function];
             counts.depth -= 1;
@@ -88,10 +107,31 @@ impl Profile {
         }
     }
 
+    pub fn copy(&mut self, returns_to: u32, bytes: u32) {
+        if self.on {
+            *self.copies.entry((returns_to, bytes)).or_default() += 1;
+        }
+    }
+
+    pub fn missed(&mut self, instruction: u32, data: Option<Holds>) {
+        *self.misses.entry((instruction, data)).or_default() += 1;
+    }
+
+    pub fn write_misses(&self, mut out: impl Write) -> io::Result<()> {
+        let mut misses: Vec<_> = self.misses.iter().collect();
+        misses.sort();
+        writeln!(out, "address count what")?;
+        for ((at, data), count) in misses {
+            let what = data.map_or("Code".into(), |d| format!("{d:?}"));
+            writeln!(out, "{:07x} {count} {what}", at - BASE)?;
+        }
+        Ok(())
+    }
+
     pub fn system_call(&mut self, call: usize) {
         if self.on {
             // The stub itself is on top, the function that wanted it below.
-            let caller = self.stack.iter().nth_back(1).map_or(0, |c| c.function);
+            let caller = self.stack.0.iter().nth_back(1).map_or(0, |c| c.function);
             *self.system.entry((call, caller)).or_default() += 1;
         }
     }
@@ -137,6 +177,19 @@ impl Profile {
         for ((call, caller), count) in system {
             let (call, caller) = (&program.calls[*call], name(*caller));
             writeln!(out, "system {count:8} {call} <- {caller}")?;
+        }
+        let mut copies: Vec<_> = self.copies.iter().collect();
+        copies.sort_by_key(|((at, bytes), count)| {
+            (std::cmp::Reverse(u64::from(*bytes) * **count), *at)
+        });
+        for ((at, bytes), count) in copies.into_iter().take(300) {
+            let at = at - BASE;
+            let owner = program.functions.partition_point(|f| f.start <= at) - 1;
+            writeln!(
+                out,
+                "copy {count:8} of {bytes:6} B to {at:07x} {}",
+                name(owner)
+            )?;
         }
         Ok(())
     }

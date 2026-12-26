@@ -946,8 +946,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         // `shield_bar::tint`. `None` outside the absorb window.
         let mut flash = None;
         let mut added = None;
-        let is_bar = bar_fraction(&sprite.name, readout, cx.art).is_some();
-        let drawn = match bar_fraction(&sprite.name, readout, cx.art) {
+        let bar = bar_fraction(&sprite.name, readout, cx.art);
+        let drawn = match bar {
             // A bar at zero is not drawn at all: a zero-width quad is a
             // degenerate triangle pair, and asking the rasteriser to do nothing
             // is worse than not asking.
@@ -1010,10 +1010,9 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         };
         let element = super::ext_draws::element_of(&sprite.name);
         let recolour = !sprite.name.ends_with("Bg") && !sprite.name.ends_with("BG");
-        let styled = |draw: Draw, recolour: bool| {
-            element.map_or(draw.clone(), |element| {
-                super::ext_draws::style(&readout.ext, element, recolour, draw)
-            })
+        let styled = |draw: Draw, recolour: bool| match element {
+            Some(element) => super::ext_draws::style(&readout.ext, element, recolour, draw),
+            None => draw,
         };
         frame.sprites.extend(flash.map(|draw| styled(draw, false)));
         if cx
@@ -1042,7 +1041,13 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         // A bar's fill keeps its own alpha, as does the shield fill; every other lit panel scales.
         frame.sprites.extend(
             drawn
-                .map(|draw| if is_bar { draw } else { lit_draw(cx, draw) })
+                .map(|draw| {
+                    if bar.is_some() {
+                        draw
+                    } else {
+                        lit_draw(cx, draw)
+                    }
+                })
                 .map(|draw| styled(draw, recolour)),
         );
         frame.sprites.extend(added.map(|draw| styled(draw, false)));

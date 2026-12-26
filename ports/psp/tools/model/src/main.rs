@@ -11,6 +11,7 @@ mod profile;
 mod program;
 mod search;
 mod system;
+mod threads;
 
 use costs::Costs;
 use machine::{Machine, Wanted};
@@ -26,13 +27,15 @@ use system::System;
 const USAGE: &str = "\
 psp-model <EBOOT.PBP> <folder> <out> [name=value ...]
 
-Runs the program with <folder> as its memory stick and writes <out>.lists, .functions, .calls
+Runs the program with <folder> as its memory stick and writes <out>.lists, .functions, .calls,
+.misses (cache misses by instruction, and whether the data was the program's, a stack's or heap)
 and whatever the program itself writes, as <out>.<its name>.
 
   costs=FILE         other costs than costs.txt; any one of them can also be given by name
   from=N             the first race step that is counted (1)
   leave=N            the race step at which the race is left by its menu (never)
   placement=N        functions elsewhere in the instruction cache, N a random seed (0: as linked)
+  pad=ADDRESS        16 KB from this hexadecimal address on cost nothing, as in the scratchpad
   tick=NAME          the end of the name of the function that is a race step
   trace=N,N,...      race steps to search a placement for, which goes to <out>.places
   passes=N           how often the search goes through all functions (6)";
@@ -61,6 +64,7 @@ impl Options {
                 tick: "oag_raceplay::Race>::tick_body".into(),
                 from: 1,
                 placement: 0,
+                in_pad: 0..0,
             },
             leave: u64::MAX,
             trace: Vec::new(),
@@ -72,6 +76,10 @@ impl Options {
                 "from" => options.wanted.from = value.parse()?,
                 "leave" => options.leave = value.parse()?,
                 "placement" => options.wanted.placement = value.parse()?,
+                "pad" => {
+                    let start = u32::from_str_radix(value, 16)?;
+                    options.wanted.in_pad = start..start + 0x4000;
+                }
                 "tick" => options.wanted.tick = value.into(),
                 "trace" => {
                     options.trace = value.split(',').map(str::parse).collect::<Result<_, _>>()?
@@ -114,6 +122,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     machine
         .profile
         .write_functions(&program, file("functions")?)?;
+    machine.profile.write_misses(file("misses")?)?;
     machine.profile.write_calls(&program, file("calls")?)?;
     if !machine.trace.pictures.is_empty() {
         let pictures = &machine.trace.pictures;

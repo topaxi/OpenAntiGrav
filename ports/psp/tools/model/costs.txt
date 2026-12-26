@@ -2,9 +2,9 @@
 # Guessed so that the model's times come near the few that a console has shown; none of them
 # is a console's own figure. The README says which matter most.
 
-# A line fetched from memory. 105 is a guess until a console has measured it.
-instruction_miss = 105
-data_miss = 105
+# A line fetched from memory. Fitted to one race's times on a console (README, "What is a guess").
+instruction_miss = 125
+data_miss = 50
 # A changed line written back to make room.
 write_back = 20
 # Every instruction, and what a taken branch adds.
@@ -17,10 +17,14 @@ divide = 36
 float_op = 3
 float_compare = 1
 float_divide = 28
+# A whole sine or cosine of the vector unit.
+vector = 20
 # An access past the cache, and `sync`.
 uncached = 4
 sync = 4
 system_call = 400
+# The firmware's mixer for one grain of 768 samples: 3134 us at 333 MHz on a console.
+sound_grain = 1043600
 
 # The processor's clock in MHz: 333 in Performance, 222 in Battery.
 clock = 333

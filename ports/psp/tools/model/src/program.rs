@@ -47,10 +47,14 @@ impl Fields<'_> {
 
 struct Section {
     kind: u32,
+    /// Whether it is in memory as the program runs, which debug sections are not.
+    loaded: bool,
     address: u32,
     offset: usize,
     size: usize,
     link: usize,
+    /// For relocations, the section they change.
+    about: usize,
 }
 
 const SYMBOLS: u32 = 2;
@@ -77,10 +81,12 @@ impl Program {
             .map(|i| table + i * 40)
             .map(|at| Section {
                 kind: elf.word(at + 4),
+                loaded: elf.word(at + 8) & 2 != 0,
                 address: elf.word(at + 12),
                 offset: elf.word(at + 16) as usize,
                 size: elf.word(at + 20) as usize,
                 link: elf.word(at + 24) as usize,
+                about: elf.word(at + 28) as usize,
             })
             .collect();
         let text = sections[1].address + sections[1].size as u32;
@@ -91,7 +97,7 @@ impl Program {
         let mut calls = Vec::new();
         for section in &sections {
             let entries = |size| (section.offset..section.offset + section.size).step_by(size);
-            if RELOCATIONS.contains(&section.kind) {
+            if RELOCATIONS.contains(&section.kind) && sections[section.about].loaded {
                 relocate(
                     memory,
                     entries(8).map(|at| (elf.word(at), elf.word(at + 4))),
