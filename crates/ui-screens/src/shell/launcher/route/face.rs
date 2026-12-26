@@ -686,7 +686,7 @@ mod tests {
                 );
             }
         }
-        for whole in "ÆØŒ".chars() {
+        for whole in "ÆØŒ[]".chars() {
             assert_eq!(drawn(&whole.to_string()).len(), 1, "{whole}");
         }
     }

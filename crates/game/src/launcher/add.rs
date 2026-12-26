@@ -1231,13 +1231,8 @@ impl Launcher {
                     .map(str::trim_end);
                 let (title, rest, named) = match name {
                     Some(name) if fits => (name.to_string(), lines[1..].to_vec(), 0),
-                    // The title is cut, so the name is told in full too, with gaps for the
-                    // underscores the text's font lacks.
-                    Some(name) => {
-                        let mut rest = lines.clone();
-                        rest[0] = rest[0].replace('_', " ");
-                        (name.to_string(), rest, 1)
-                    }
+                    // The title is cut, so the name is told in full too.
+                    Some(name) => (name.to_string(), lines.clone(), 1),
                     None if *wrong && !title.is_empty() => (title.clone(), lines.clone(), 0),
                     None if fits && !lines.is_empty() => {
                         (first.to_string(), lines[1..].to_vec(), 0)

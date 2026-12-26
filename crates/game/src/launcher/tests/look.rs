@@ -568,13 +568,17 @@ fn a_long_file_name_is_cut_in_the_title_and_told_in_full_below() {
     let said = |launcher: &Launcher| {
         let texts = boxes(&draw(launcher, &Sheet::default()));
         let lines: Vec<_> = texts.iter().map(|(text, _)| text.trim()).collect();
-        lines.join(" ")
+        // A name longer than a line is broken anywhere.
+        lines.concat()
     };
     let long = screen("refused, a long name");
     let title = long.add_title();
     assert_eq!(title, "Wipeout_Pulse_(Europe)_(En,Fr,...iso");
-    let full = LONG.replace('_', " ");
-    assert!(said(&long).contains(&full), "{}", said(&long));
+    assert!(said(&long).contains(LONG), "{}", said(&long));
+    let font = oag_ui::font::builtin();
+    for sign in LONG.chars() {
+        assert!(font.cell(sign).is_some(), "the text's font has no {sign:?}");
+    }
 
     let short = screen("refused");
     assert_eq!(short.add_title(), "notes.txt");

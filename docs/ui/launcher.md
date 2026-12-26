@@ -33,9 +33,10 @@ not-found screen are pages. The classic cards share the colours, the header and 
 - **Titles**: at most 36 letters. A longer file name is cut before its extension
   (`WIPEOUT PULSE (EUROPE) MY VERY...TXT`) and told in full in the text. A report whose first line
   is no title is called by the name the copy had, else by the add button's words. Accents are the
-  face's own (`route/unbounded.txt`, `mark` and `accent` lines); a title with one is set smaller
-  where it would reach the header or the line. A letter the face lacks shows as `?`. The small text
-  font has no underscore, so a name told in full has spaces for them.
+  face's own (`route/unbounded.txt`, `mark` and `accent` lines, from Unbounded 1.701 at weight 800,
+  whose other letters are the same as the ones already there); a title with one is set smaller
+  where it would reach the header or the line. A letter the face lacks shows as `?`. An
+  underscore is a gap in a title; the small text keeps it.
 - **Until the sheet is read** a page shows its text and plain buttons, and no title or line.
 
 ### Colours, and a second theme
