@@ -813,8 +813,11 @@ impl RaceSim {
             && let (Some(course), Some(progress)) = (self.course.as_deref(), mine.standing.progress)
         {
             let length = course.length();
-            let path = wave.fronts.and_then(|_| self.path_under(body.position));
-            for front in self.quake_fronts_at(wave, path).into_iter().flatten() {
+            for front in self
+                .quake_fronts_at(wave, body.position)
+                .into_iter()
+                .flatten()
+            {
                 let mut gap = (progress - front) * wave.direction;
                 if length > 0.0 {
                     while gap < 0.0 {

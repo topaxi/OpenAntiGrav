@@ -63,11 +63,38 @@ impl RaceSim {
         self.quake_hit.rides_wave() && self.spline.has_forks()
     }
 
-    /// The path `position` is on, read off its nearest spline sample.
-    pub(crate) fn path_under(&self, position: Vec3) -> Option<u16> {
-        self.spline
-            .nearest(position)
-            .and_then(|(index, _, _)| self.spline.path_of(index))
+    /// Whether `position` stands on the road of `path`: across it, within its authored edges,
+    /// and near its height.
+    ///
+    /// **Chosen, not measured:** the original keeps the path each craft is on
+    /// (`Quake_SpanIntensityAt` compares it with the front's); where two routes share road the
+    /// nearest sample of the whole track picks either, so this asks the front's own road.
+    pub(crate) fn on_road(&self, path: u16, position: Vec3) -> bool {
+        const EDGE: f32 = 2.0;
+        const HEIGHT: f32 = 20.0;
+        const ALONG: f32 = 8.0;
+        (0..self.spline.control_count(path))
+            .filter_map(|node| self.spline.control(path, node))
+            .any(|point| {
+                let away = position - lifted(point);
+                let lateral = Vec3::from_array(point.lateral).normalize_or_zero();
+                let tangent = Vec3::from_array(point.tangent).normalize_or_zero();
+                let across = away.dot(lateral);
+                let along = away.dot(tangent);
+                along.abs() <= ALONG
+                    && across >= -(point.half_width_left + EDGE)
+                    && across <= point.half_width_right + EDGE
+                    && (away - lateral * across - tangent * along).length() <= HEIGHT
+            })
+    }
+
+    /// Which of `wave`'s fronts `position` is on the road of: both on a wave that has none.
+    pub(crate) fn fronts_under(&self, wave: &Wave, position: Vec3) -> [bool; 2] {
+        let Some(fronts) = wave.fronts else {
+            return [true; 2];
+        };
+        [Some(fronts.lead), fronts.second]
+            .map(|front| front.is_some_and(|front| self.on_road(front.path, position)))
     }
 
     /// The control point of `path` nearest `position`, and how far it stands.
@@ -144,25 +171,19 @@ impl RaceSim {
         Some(line_between(from, to, gone, wave))
     }
 
-    /// Where each of `wave`'s fronts lifts the road, and who it reaches.
+    /// Where each of `wave`'s fronts lifts the road.
     pub(crate) fn quake_lanes(&self, wave: &Wave) -> [Option<Lane>; 2] {
         let Some(fronts) = wave.fronts else {
-            return [
-                self.quake_line(wave).map(|line| Lane { line, path: None }),
-                None,
-            ];
+            return [self.quake_line(wave).map(|line| Lane { line }), None];
         };
         [Some(fronts.lead), fronts.second].map(|front| {
-            let front = front?;
             Some(Lane {
-                line: self.front_line(wave, &front)?,
-                path: Some(front.path),
+                line: self.front_line(wave, &front?)?,
             })
         })
     }
 
-    /// [`Self::quake_lanes`] and, on a circuit that forks, the path each craft is on: a front
-    /// reaches only those on its own.
+    /// [`Self::quake_lanes`] and which of them each craft stands on the road of.
     pub(crate) fn quake_road(&self, wave: &Wave) -> Road {
         let mut road = Road {
             lanes: self.quake_lanes(wave),
@@ -170,8 +191,8 @@ impl RaceSim {
         };
         if wave.fronts.is_some() {
             let ships = self.world.ships.iter().take(self.world.ship_count as usize);
-            for (path, ship) in road.paths.iter_mut().zip(ships) {
-                *path = self.path_under(ship.physics.body.position);
+            for (on, ship) in road.on.iter_mut().zip(ships) {
+                *on = self.fronts_under(wave, ship.physics.body.position);
             }
         }
         road
@@ -193,16 +214,16 @@ impl RaceSim {
     pub(crate) fn front_progress(&self, wave: &Wave, front: &Cursor) -> Option<f32> {
         let (from, to, gone) = self.front_span(wave, front)?;
         let at = lifted(from).lerp(lifted(to), gone);
-        Some(self.course.as_deref()?.locate(at, None)?.progress)
+        self.course.as_deref()?.progress_between(at, None)
     }
 
-    /// The progress of every front of `wave` that reaches a craft on `path`.
-    pub(crate) fn quake_fronts_at(&self, wave: &Wave, path: Option<u16>) -> [Option<f32>; 2] {
+    /// The progress of every front of `wave` whose road `position` is on.
+    pub(crate) fn quake_fronts_at(&self, wave: &Wave, position: Vec3) -> [Option<f32>; 2] {
         match wave.fronts {
             None => [Some(wave.progress), None],
             Some(fronts) => [Some(fronts.lead), fronts.second].map(|front| {
                 front
-                    .filter(|front| Some(front.path) == path)
+                    .filter(|front| self.on_road(front.path, position))
                     .and_then(|front| self.front_progress(wave, &front))
             }),
         }

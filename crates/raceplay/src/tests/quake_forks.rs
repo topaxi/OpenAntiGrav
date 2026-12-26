@@ -10,12 +10,19 @@ use oag_gameplay::PlayerInputs;
 const ALTIMA: &str = r"data\art\published\environments\altima\track.vex";
 
 /// Every 2048 circuit whose track forks, `mall`'s chains and nested forks among them.
-const FORKED: [&str; 5] = [
+const FORKED: [&str; 12] = [
     ALTIMA,
-    r"data\art\published\environments\square\track.vex",
+    r"data\art\published\environments\arena\track.vex",
+    r"data\art\published\environments\bridge\track.vex",
     r"data\art\published\environments\mall\track.vex",
+    r"data\art\published\environments\park\track.vex",
     r"data\art\published\environments\sol\track.vex",
+    r"data\art\published\environments\square\track.vex",
+    r"data\art\published\environments\subway\track.vex",
+    r"data\art\published\environments\tower\track.vex",
     r"data\art\published\DLC1\environments\zone_3\track.vex",
+    r"data\art\published\DLC1\environments\anulpha_pass\track.vex",
+    r"data\art\published\DLC1\environments\ubermall\track.vex",
 ];
 
 /// The ring path before the first fork, the route it keeps and the side route.
@@ -176,6 +183,43 @@ fn a_split_wave_is_drawn_and_heard_on_both_routes() {
     assert!(twice, "the fronts were never drawn apart");
 }
 
+/// Walks a front into each of `race`'s forks: it splits, and later there is one again.
+fn splits_and_joins(race: &Race, track: &str) {
+    let spline = &race.core.sim.spline;
+    let mut forks = 0;
+    for path in 0..u16::MAX {
+        if spline.control_count(path) == 0 {
+            break;
+        }
+        let next = oag_weapons::projectile::quake::fronts::Paths::next(&**spline, path);
+        if next[1].is_none() {
+            continue;
+        }
+        forks += 1;
+        let mut fronts = oag_weapons::projectile::quake::fronts::Fronts {
+            lead: oag_weapons::projectile::quake::fronts::Cursor {
+                path,
+                node: u16::try_from(spline.control_count(path) - 2).expect("a node"),
+                past: 0.0,
+            },
+            second: None,
+        };
+        let (mut split, mut joined) = (false, false);
+        // 270 units a second for two minutes, well past any lap.
+        for _ in 0..7200 {
+            fronts.walk(&**spline, 4.5, false);
+            split |= fronts.second.is_some();
+            if split && fronts.second.is_none() {
+                joined = true;
+                break;
+            }
+        }
+        assert!(split, "{track}: path {path}'s fork never split the wave");
+        assert!(joined, "{track}: path {path}'s fronts never joined");
+    }
+    assert!(forks > 0, "{track}: no fork");
+}
+
 /// Every fork of every forked circuit splits the walk and later leaves one front again, the
 /// shorter route's and the longer's alike.
 #[test]
@@ -185,38 +229,76 @@ fn every_2048_fork_splits_the_wave_and_joins_it_again() {
         let Some(race) = start(track) else {
             return;
         };
+        splits_and_joins(&race, track);
+    }
+}
+
+/// The screen flash starts from the front beside the player, not from whichever was drawn last.
+#[test]
+fn the_flash_is_the_nearer_fronts() {
+    use crate::quake_road::nearest_flash;
+    let eye = Vec3::new(100.0, 0.0, 0.0);
+    let beside = (Vec3::new(110.0, 0.0, 0.0), Vec3::new(111.0, 0.0, 0.0));
+    let away = (Vec3::new(400.0, 0.0, 0.0), Vec3::new(401.0, 0.0, 0.0));
+    for fronts in [[Some(beside), Some(away)], [Some(away), Some(beside)]] {
+        assert_eq!(nearest_flash(fronts, eye), Some(beside.1));
+    }
+    assert_eq!(nearest_flash([None, None], eye), None);
+}
+
+/// The HD circuits that fork, on HD's own disc.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn every_hd_fork_splits_the_wave_and_joins_it_again() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    for track in super::emp_fork::FORKED {
+        let loaded = crate::load(&crate::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: Mode::SingleRace,
+            track: Some(track.to_string()),
+            no_effects: true,
+            ..crate::Options::default()
+        })
+        .expect("loading an HD race");
+        let race = Race::start(loaded.setup, loaded.view, loaded.modules);
+        assert!(
+            race.core.sim.quake_forks(),
+            "{track}: the wave does not fork"
+        );
+        splits_and_joins(&race, track);
+    }
+}
+
+/// A road two routes share at no point is one route's alone: every control point away from
+/// the joins stands on its own path, across the road's whole width.
+#[test]
+#[ignore = "needs the unpacked 2048 packages in data/extracted/"]
+fn a_craft_anywhere_across_a_route_is_on_its_road() {
+    for track in FORKED {
+        let Some(race) = start(track) else {
+            return;
+        };
         let spline = &race.core.sim.spline;
-        let mut forks = 0;
-        for path in 0..u16::MAX {
-            if spline.control_count(path) == 0 {
-                break;
-            }
-            let next = oag_weapons::projectile::quake::fronts::Paths::next(&**spline, path);
-            if next[1].is_none() {
-                continue;
-            }
-            forks += 1;
-            let mut fronts = oag_weapons::projectile::quake::fronts::Fronts {
-                lead: oag_weapons::projectile::quake::fronts::Cursor {
-                    path,
-                    node: u16::try_from(spline.control_count(path) - 2).expect("a node"),
-                    past: 0.0,
-                },
-                second: None,
-            };
-            let (mut split, mut joined) = (false, false);
-            // 270 units a second for two minutes, well past any lap.
-            for _ in 0..7200 {
-                fronts.walk(&**spline, 4.5, false);
-                split |= fronts.second.is_some();
-                if split && fronts.second.is_none() {
-                    joined = true;
-                    break;
+        let paths = (0..u16::MAX).take_while(|&path| spline.control_count(path) > 0);
+        for path in paths {
+            for node in 0..spline.control_count(path) {
+                let point = spline.control(path, node).expect("a node");
+                let lateral = Vec3::from_array(point.lateral);
+                for off in [
+                    -0.9 * point.half_width_left,
+                    0.0,
+                    0.9 * point.half_width_right,
+                ] {
+                    let at = Vec3::from_array(point.lifted_pos()) + lateral * off + Vec3::Y * 2.0;
+                    assert!(
+                        race.core.sim.on_road(path, at),
+                        "{track}: path {path} node {node} offset {off}"
+                    );
                 }
             }
-            assert!(split, "{track}: path {path}'s fork never split the wave");
-            assert!(joined, "{track}: path {path}'s fronts never joined");
         }
-        assert!(forks > 0, "{track}: no fork");
     }
 }

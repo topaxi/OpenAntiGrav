@@ -160,15 +160,16 @@ pub struct CrossLine {
 pub struct Road {
     /// Where each front lifts it.
     pub lanes: [Option<Lane>; 2],
-    /// The path each craft is on, on a circuit that forks.
-    pub paths: [Option<u16>; MAX_SHIPS],
+    /// Which of the fronts each craft stands on the road of. All on a circuit that does not
+    /// fork.
+    pub on: [[bool; 2]; MAX_SHIPS],
 }
 
 impl Road {
     /// No wave on the road.
     pub const NONE: Self = Self {
         lanes: [None; 2],
-        paths: [None; MAX_SHIPS],
+        on: [[true; 2]; MAX_SHIPS],
     };
 }
 
@@ -177,9 +178,6 @@ impl Road {
 pub struct Lane {
     /// The front's line across the road.
     pub line: CrossLine,
-    /// The one path a craft or Mine must be on for the front to reach it, on a circuit that
-    /// forks; `None` reaches any.
-    pub path: Option<u16>,
 }
 
 impl CrossLine {
@@ -378,14 +376,14 @@ impl Wave {
         }
     }
 
-    /// HD's raw height at `point` on `path`: the highest [`Self::raw_rise`] of the fronts that
-    /// reach that path.
+    /// HD's raw height at `point`: the highest [`Self::raw_rise`] of the fronts `on` marks as
+    /// being on its road.
     #[must_use]
-    pub fn raw_rise_in(&self, lanes: &[Option<Lane>; 2], path: Option<u16>, point: Vec3) -> f32 {
+    pub fn raw_rise_in(&self, lanes: &[Option<Lane>; 2], on: [bool; 2], point: Vec3) -> f32 {
         lanes
             .iter()
-            .flatten()
-            .filter(|lane| lane.path.is_none_or(|on| Some(on) == path))
+            .zip(on)
+            .filter_map(|(lane, on)| lane.as_ref().filter(|_| on))
             .map(|lane| self.raw_rise(&lane.line, point))
             .fold(0.0, f32::max)
     }
@@ -407,7 +405,7 @@ impl Wave {
         law: LiftLaw,
         dt: f32,
     ) {
-        for (ship, &path) in ships.iter_mut().zip(&road.paths).take(ship_count as usize) {
+        for (ship, &on) in ships.iter_mut().zip(&road.on).take(ship_count as usize) {
             let reached = wave.filter(|_| ship.active());
             let lift = match law {
                 LiftLaw::Smoothed => {
@@ -419,7 +417,7 @@ impl Wave {
                 }
                 LiftLaw::Rise => {
                     let raw = reached.map_or(0.0, |wave| {
-                        wave.raw_rise_in(&road.lanes, path, ship.physics().body.position)
+                        wave.raw_rise_in(&road.lanes, on, ship.physics().body.position)
                     });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(ship.quake_lift(), raw, cap, dt)

@@ -392,12 +392,8 @@ impl Race {
                         wave.raw_lift(located.progress, length, dt)
                     }
                     oag_weapons::projectile::quake::LiftLaw::Rise => {
-                        let path = wave
-                            .fronts
-                            .is_some()
-                            .then(|| self.core.sim.path_under(laid.position))
-                            .flatten();
-                        wave.raw_rise_in(&road.lanes, path, laid.position)
+                        let on = self.core.sim.fronts_under(&wave, laid.position);
+                        wave.raw_rise_in(&road.lanes, on, laid.position)
                     }
                 };
                 (height > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)

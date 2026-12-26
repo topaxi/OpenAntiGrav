@@ -3,7 +3,7 @@
 //! Split out of `visuals.rs` under the 1,000-line rule; a move.
 
 use super::*;
-use crate::quake_road::wave_sections;
+use crate::quake_road::{nearest_flash, wave_sections};
 
 /// How far from the wave's midpoint the road still lifts, in world units:
 /// `quakePointA.w`, read live off Wipeout HD's `StaticQuake` registers at two
@@ -62,7 +62,7 @@ impl QuakeFx {
         {
             let raw = match (wave, &road) {
                 (Some(wave), Some(road)) if ship.active => {
-                    wave.raw_rise_in(&road.lanes, road.paths[slot], ship.physics.body.position)
+                    wave.raw_rise_in(&road.lanes, road.on[slot], ship.physics.body.position)
                 }
                 _ => 0.0,
             };
@@ -180,6 +180,7 @@ impl RaceView {
         let rides = core.sim.quake_hit.rides_wave() || self.quake_fx.is_some();
         let wave = core.sim.world.quake;
         let sections = wave.map_or([None; 2], |wave| wave_sections(core, &wave, rides));
+        let mut flashes = [None; 2];
         for (front, section) in sections.into_iter().enumerate() {
             let Some((wave, (left, right, track_up))) = wave.zip(section) else {
                 // A front that has ended hands its effect back; a wave that only lost its
@@ -193,7 +194,17 @@ impl RaceView {
                 }
                 continue;
             };
-            self.draw_quake_front(core, front, wave.age, (left, right, track_up));
+            flashes[front] = self.draw_quake_front(core, front, wave.age, (left, right, track_up));
+        }
+        // Every frame the wave's instance lives, at the span's first edge point - `left`,
+        // the same reading `across` makes (chosen: which of `Quake_SampleSpan`'s two points
+        // is `A` is not read). One flash a frame, the nearer front's: its falloff is
+        // measured from the eye.
+        if let (Some(at), Some(flash)) = (
+            nearest_flash(flashes, core.ship().physics.body.position),
+            &mut self.screen_flash,
+        ) {
+            flash.start(oag_fx::flash::QUAKE, at);
         }
     }
 
@@ -204,7 +215,7 @@ impl RaceView {
         front: usize,
         age: f32,
         (left, right, track_up): (Vec3, Vec3, Vec3),
-    ) {
+    ) -> Option<(Vec3, Vec3)> {
         let midpoint = (left + right) * 0.5;
         self.quake_point[front] = Some(midpoint);
         // The road itself: lifted wherever a surface carries
@@ -219,9 +230,7 @@ impl RaceView {
         // from `normalize(B - A)` as its first row (`0x0891da08`).
         let across = right - left;
 
-        let Some(effect) = self.handles.get(Trigger::Quake).cloned() else {
-            return;
-        };
+        let effect = self.handles.get(Trigger::Quake).cloned()?;
         // Where the extent law is on (Pulse on the PSP), severity stays
         // `1.0` and the `/ 50` lands on the instance's extent co-factor, not
         // on size or speed - see `oag_fx::psys::spawn`. Everywhere else
@@ -266,11 +275,6 @@ impl RaceView {
             self.stage.stretch(playing, scale, across);
             self.stage.orient(playing, frame_up);
         }
-        // Every frame the wave's instance lives, at the span's first edge
-        // point - `left` here, the same reading `across` makes (chosen: which
-        // of `Quake_SampleSpan`'s two points is `A` is not read).
-        if let (Some(_), Some(flash)) = (playing, &mut self.screen_flash) {
-            flash.start(oag_fx::flash::QUAKE, left);
-        }
+        playing.map(|_| (midpoint, left))
     }
 }

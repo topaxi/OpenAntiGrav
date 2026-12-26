@@ -59,6 +59,17 @@ pub(crate) fn wave_sections(
     })
 }
 
+/// Where the wave's screen flash starts: the edge point of the front whose road midpoint is
+/// nearest `eye`. Each entry is a front's `(midpoint, edge)`.
+#[cfg(feature = "view")]
+pub(crate) fn nearest_flash(fronts: [Option<(Vec3, Vec3)>; 2], eye: Vec3) -> Option<Vec3> {
+    fronts
+        .into_iter()
+        .flatten()
+        .min_by(|a, b| a.0.distance(eye).total_cmp(&b.0.distance(eye)))
+        .map(|(_, edge)| edge)
+}
+
 /// A track sample's up, `Y` where it authors no axis.
 fn up_of(sample: &oag_vex::track::Sample) -> Vec3 {
     (-Vec3::from_array(sample.down))

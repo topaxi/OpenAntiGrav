@@ -129,6 +129,17 @@ circuit whose graph forks; a circuit with one ring keeps the single course-progr
 neighbour test is taken as always true, as the detonator placement takes it. The road shader reads
 one register set per front (`quake.wesl`).
 
+**Which craft a front reaches is chosen, not measured.** The original compares the craft's own
+tracked path with the front's. Ours asks whether the craft stands on the front's road (across it
+within the authored half widths, within 20 units of its height), because the nearest sample of the
+whole track names the sibling for 5 to 20 per cent of positions near a split on the 2048 circuits.
+Where two routes share road, both fronts reach it.
+
+The circuits whose track forks: 2048's `altima`, `arena`, `bridge`, `mall`, `park`, `sol`,
+`square`, `subway`, `tower`, DLC1 `zone_3`, `anulpha_pass` and `ubermall`; HD's `zone_3`,
+`05_ubermall` (both directions) and `15_anulpha_pass`. Every fork of each splits the walk and
+joins again (`crates/raceplay/src/tests/quake_forks.rs`).
+
 ## Where the Mine and Bomb are laid
 
 The pickup record holds three anchor matrices and `record + 4` points at the one the held weapon
