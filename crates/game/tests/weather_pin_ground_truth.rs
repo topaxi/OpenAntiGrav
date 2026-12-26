@@ -31,9 +31,7 @@ fn capture(image: &Path, scratch: &Path, name: &str, extra: &[&str]) -> Vec<u8> 
     assert!(status.success());
     // The pixels alone: the PNG's text chunk carries the flags, so its bytes differ by itself.
     let png = std::fs::read(&png).expect("the screenshot");
-    oag_texture::replacer::decode_png(&png)
-        .expect("a PNG")
-        .rgba
+    oag_texture::replacer::decode_png(&png).expect("a PNG").rgba
 }
 
 #[test]
