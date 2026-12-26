@@ -596,6 +596,9 @@ pub struct CellSelection {
     /// Parallel to [`Self::cells`]: every tier's target for the cell, best tier first, see
     /// [`Self::with_tier_targets`]. Empty (or `None`) is the title's own three target rows.
     tier_targets: Vec<Option<Vec<i64>>>,
+    /// Parallel to [`Self::cells`]: what a cell's speed class is called where the circuit's own
+    /// word for it replaces the file's, see [`Self::with_class_words`].
+    class_words: Vec<Option<String>>,
     /// `Selector`'s pulse clock, see [`pulse::SelectorPulse`].
     pulse: pulse::SelectorPulse,
     /// Seconds since the page became current, which its `vwipe` images count their `delay` from.
@@ -701,6 +704,7 @@ impl CellSelection {
             medal_art: MedalArt::default(),
             tiers: MedalTiers::default(),
             tier_targets: Vec::new(),
+            class_words: Vec::new(),
             pulse: pulse::SelectorPulse::default(),
             entry: EntryClock::default(),
             refreshed_at: None,
@@ -742,6 +746,19 @@ impl CellSelection {
             .map(|cell| targets_of(&cell.name))
             .collect();
         self
+    }
+
+    /// The words a cell's speed class is shown as; `None` for a cell keeps its own.
+    #[must_use]
+    pub fn with_class_words(mut self, word_of: &dyn Fn(&Cell) -> Option<String>) -> Self {
+        self.class_words = self.cells.iter().map(word_of).collect();
+        self
+    }
+
+    /// The selected cell's speed class as the screen shows it.
+    #[must_use]
+    pub fn class_word(&self) -> Option<&str> {
+        self.class_words.get(self.index)?.as_deref()
     }
 
     /// The selected cell's target rows: the tier and its target, best three tiers it awards;

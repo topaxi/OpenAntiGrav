@@ -54,6 +54,29 @@ pub fn relabel(
     }
 }
 
+/// [`shown`] for a campaign event, whose circuit is one of `folders` (circuit id to folder).
+#[must_use]
+pub fn event_word(
+    title: &oag_title::Title,
+    folders: &std::collections::HashMap<String, String>,
+    cell: &oag_tables::race_campaign::Cell,
+    strings: &StringTable,
+) -> Option<String> {
+    let folder = folders.get(cell.track.as_deref()?)?;
+    shown(title, folder, &cell.class, strings)
+}
+
+/// Circuit id to folder, for [`event_word`].
+#[must_use]
+pub fn folders<'a>(
+    tracks: impl IntoIterator<Item = &'a oag_raceplay::catalogue::Track>,
+) -> std::collections::HashMap<String, String> {
+    tracks
+        .into_iter()
+        .map(|track| (track.id.clone(), track.location.clone()))
+        .collect()
+}
+
 /// Names a two-title race page's class rows, which list every title's ladder (`union`), for the
 /// circuit its TRACK row holds. `circuit` answers (title name, track id) with that title and the
 /// circuit's folder; where it has no answer the rungs keep their own names.

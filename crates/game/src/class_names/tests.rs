@@ -66,3 +66,45 @@ fn a_title_is_named_by_the_name_a_room_holds() {
     );
     assert!(title_named("Wipeout 9").is_none());
 }
+
+#[test]
+fn a_campaign_event_is_named_for_its_own_circuit() {
+    let folders = std::collections::HashMap::from([
+        (
+            "altima".to_string(),
+            r"Data\art\published\environments\altima".to_string(),
+        ),
+        (
+            "Vineta_K".to_string(),
+            r"Data\art\published\DLC1\environments\Vineta_K".to_string(),
+        ),
+    ]);
+    let mut cell = oag_tables::race_campaign::Cell {
+        name: "c".into(),
+        track: Some("altima".into()),
+        mode: oag_tables::race_campaign::Mode::Race,
+        class: "Venom".into(),
+        weapons: true,
+        damage: true,
+        locked: None,
+        status: None,
+        ai_count: None,
+        skill: None,
+        skill_easy: None,
+        skill_hard: None,
+        laps: None,
+        ship: None,
+        ship_choice: None,
+        gold: 1,
+        silver: 2,
+        bronze: 3,
+        tournament_tracks: Vec::new(),
+        difficulty_targets: None,
+        nitro_elimination_targets: None,
+    };
+    let strings = StringTable::default();
+    let word = |cell: &_| event_word(oag_2048::TITLE, &folders, cell, &strings);
+    assert_eq!(word(&cell).as_deref(), Some("D CLASS"));
+    cell.track = Some("Vineta_K".into());
+    assert_eq!(word(&cell), None);
+}

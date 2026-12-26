@@ -74,6 +74,8 @@ impl Session {
             );
         }
         let circuit_names = shell.circuit_names.clone();
+        let circuit_folders =
+            crate::class_names::folders(shell.tracks.iter().map(|(track, _)| track));
         let records = self.records.clone();
         if let Some(law) = title_ref
             .front_end
@@ -147,6 +149,7 @@ impl Session {
                 records,
                 flyers: campaign.flyers,
                 circuit_emblems: campaign.circuit_emblems,
+                circuit_folders,
                 custom,
             });
             stage.resume_selector(phases);
