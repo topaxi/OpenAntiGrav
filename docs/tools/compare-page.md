@@ -3040,6 +3040,35 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
 
 About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
 
+### Pure (PSP) tours (2026-12-26, `tours-pure`)
+
+`scripts/psp-tour.py --title pure` takes the start grid and 17, 33, 50, 67 and 83 % of the lap on the 12 circuits of
+`scripts/tour-places-pure.json`: eight Race and four Classic, Time Trial, Vector, one team per circuit, all nine teams flown. 72 of 72
+places were accepted on the USA image (UCUS98612; the live addresses are recovered on USA only) with the fixed-palette PPSSPP 1.20.4
+build and its software renderer.
+
+**Falsifier, written before the first held capture** (Vineta K, 17 %): the craft stands on the place, the eye reads the Close offsets
+and fov 60, and ours posed on the read pose puts its hull on the original's. A thrown-back craft, a camera that does not follow or a
+picture of the grid would have broken it; none did.
+
+How a place is taken (`psp-pure-pair.py --place`, `psp_pure_tour.py`):
+
+- The rigid body is written at every `Ship_UpdateCraft` stop (30 Hz) for 180 updates: position `+0x30`, basis `+0x00`, transpose
+  `+0x100`, velocity `+0x180`, omega `+0x190`, `+0x1a0` (`psp-drive.py`, `PURE`). After 90 updates a craft was still moving at 1 to
+  2 units/s.
+- The craft is put back only when it sinks 8 units. Pure's hover rests about 3 units under our ride height at some places, and at
+  Pulse's 2 units a held craft never landed: it was read falling at Blue Ridge and the game changed camera.
+- SELECT is pressed, counted in craft updates, until the view is Close; again after the hold if the hold left another view.
+- The Close eye is the team's own `ExternalCameraClose` times 0.75: (3.0 up, 11.25 back) for eight teams, **(2.25, 9.0) for
+  Medievil**.
+- Ours takes `--pose-hold-ticks`: with `--pose-hold` alone the hull drifts off its place mid-lap.
+- A placed craft holds the free Turbo; its id is read from RAM and given to ours.
+- Sagarmartha's grid keeps the 4 px hull shift of the grid pairs above as a `pair.json` caveat; its five other places pass the gate.
+
+Left out: the Zone circuits and the Zone craft (a later drive); Pure's seven PSN packs, which are encrypted and which our build
+refuses ([`dlc-pack.md`](../formats/dlc-pack.md#pures-packs-are-encrypted)). Pure ships no reversed layout (its plugin definition
+has no `Reversed` attribute, `crates/pure/src/race.rs`).
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on
