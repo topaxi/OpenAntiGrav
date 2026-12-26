@@ -3,6 +3,7 @@
 //! turning, a restart, and that the file and the line name nobody. No disc, and the lobby's
 //! own clock.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -12,10 +13,14 @@ use oag_net::online::client::LobbyClient;
 use oag_net::online::hostkey::PlayerKey;
 use oag_net::online::race_proc::{Ended, Handle, Runner, Status};
 use oag_net::online::visits::{Day, Visits};
+use oag_net::wire::PROTOCOL;
 use oag_net::wire::board::{Board, BoardRow};
 use oag_net::wire::online::RaceJob;
+use oag_net::wire::online::{Message, Phase as RoomPhase};
 
-use crate::online::{Lab, TITLE, config, settings};
+use crate::online::{
+    Lab, TITLE, child_runner, config, edition, fake_race, gate, settings, wait_at,
+};
 use crate::player_host::{hosted_room_starts_keyed, player_host};
 
 /// 2026-10-25T00:00:00Z, in seconds since the epoch.
@@ -81,6 +86,18 @@ impl Handle for Script {
     }
 }
 
+/// Every launch of the race under way fails before it comes up, until the lobby gives up.
+fn dies_at_launch(lab: &mut Lab, race: &Script, owner: usize) {
+    let started = std::time::Instant::now();
+    while lab.phase(owner) != Some(RoomPhase::Open) || !lab.server.racing_rooms().is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(60), "never gave up");
+        if !lab.server.racing_rooms().is_empty() {
+            race.says(Status::Over(Ended::without_board("died")));
+        }
+        lab.pump();
+    }
+}
+
 fn board() -> Board {
     Board {
         rows: vec![BoardRow {
@@ -95,6 +112,10 @@ fn board() -> Board {
             eliminations: 0,
         }],
     }
+}
+
+fn one(key: &str) -> BTreeMap<String, u64> {
+    [(key.to_string(), 1)].into()
 }
 
 fn today(lab: &Lab) -> Day {
@@ -128,8 +149,7 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
     // A room whose race fails to come up, then one that runs to a board.
     lab.room_starts(ada, bob, ["Feisar", "Qirex"]);
     lab.until("launched", |lab| !lab.server.racing_rooms().is_empty());
-    race.says(Status::Over(Ended::without_board("died")));
-    lab.until("the failure", |lab| lab.server.racing_rooms().is_empty());
+    dies_at_launch(&mut lab, &race, ada);
     for who in [bob, ada] {
         lab.people[who].leave();
         lab.until("left", |lab| !in_room(lab, who));
@@ -141,6 +161,7 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
     race.says(Status::Over(Ended {
         reason: "every person has finished".into(),
         board: board(),
+        lost: false,
     }));
     lab.until("the end", |lab| lab.server.racing_rooms().is_empty());
     for who in [bob, ada] {
@@ -156,9 +177,14 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
             peak_people: 2,
             rooms_opened: 3,
             rooms_closed_without_race: 2,
+            races_failed_to_start: 1,
             races_started: 1,
             races_finished: 1,
-            player_hosted_races: 0,
+            peak_races: 1,
+            racers: 2,
+            races_by_title: one("other"),
+            races_by_mode: one("single_race"),
+            ..Day::default()
         }
     );
 
@@ -207,10 +233,14 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
         races_started: 1,
         races_finished: 1,
         player_hosted_races: 1,
-        ..expected
+        peak_races: 1,
+        racers: 2,
+        races_by_title: one("other"),
+        races_by_mode: one("single_race"),
+        ..expected.clone()
     };
     assert_eq!(today(&lab), second);
-    let line = second.line();
+    let line = second.lines().join("\n");
     let secrets = [
         "zebediah".to_string(),
         "quillon".to_string(),
@@ -251,4 +281,204 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
     let days = again.server.visits().days();
     assert_eq!(days.len(), 2);
     assert_eq!(days[0].connections, 2);
+}
+
+/// How each race that came up ended, the line for a slot, and what is left running at a stop.
+#[test]
+fn every_started_race_ends_in_one_count_and_the_line_for_a_slot_is_measured() {
+    let dir = oag_testdata::scratch::dir("net-visits-ends");
+    let file = dir.path().join("visits.json");
+    let clock = Hand::at(3600);
+    let race = Script::default();
+    let mut lab = clock.lab(&file, Box::new(race.clone()));
+    let (ada, bob) = (lab.join("Zebediah"), lab.join("Quillon"));
+    let (cy, dee) = (lab.join("Ysolde"), lab.join("Wendel"));
+
+    // Aborted: the race came up and ended with no board, its process saying why.
+    lab.room_starts(ada, bob, ["Feisar", "Qirex"]);
+    lab.until("launched", |lab| !lab.server.racing_rooms().is_empty());
+    race.up();
+    lab.until("the hand-offs", |lab| lab.people[bob].has_handoff());
+    // A second room stands in line for the one slot.
+    lab.room_starts(cy, dee, ["Auricom", "Assegai"]);
+    lab.until("told it is next", |lab| {
+        lab.phase(cy) == Some(RoomPhase::Queued { position: 1 })
+    });
+    clock.set(3690);
+    lab.pump();
+    race.says(Status::Over(Ended::without_board("everybody left")));
+    lab.until("the second room's turn", |lab| {
+        lab.phase(cy) == Some(RoomPhase::Racing)
+    });
+
+    // Crashed: the process was lost.
+    race.up();
+    lab.until("the hand-offs", |lab| lab.people[dee].has_handoff());
+    race.says(Status::Over(Ended::lost("gone")));
+    lab.until("the end", |lab| lab.server.racing_rooms().is_empty());
+
+    // Cut by the lobby's stop.
+    for who in [bob, ada] {
+        lab.people[who].leave();
+        lab.until("left", |lab| !in_room(lab, who));
+    }
+    let _ = lab.people[bob].take_handoff();
+    lab.room_starts(ada, bob, ["Feisar", "Qirex"]);
+    lab.until("launched", |lab| !lab.server.racing_rooms().is_empty());
+    race.up();
+    lab.until("the hand-offs", |lab| lab.people[bob].has_handoff());
+    let day = today(&lab);
+    lab.server.finish();
+    assert_eq!(
+        (day.peak_queue, day.longest_wait_s, day.peak_races),
+        (1, 90, 1)
+    );
+
+    let stopped = Visits::open(file);
+    let [day] = stopped.days() else {
+        panic!("one day: {:?}", stopped.days());
+    };
+    assert_eq!(
+        (
+            day.races_started,
+            day.races_finished,
+            day.races_aborted,
+            day.races_crashed,
+            day.races_cut_by_stop,
+            day.racers,
+        ),
+        (3, 0, 1, 1, 1, 6)
+    );
+}
+
+/// A race process that dies is a crash, a host that leaves its race closed it, and a host
+/// whose link is lost is a crash.
+#[test]
+fn a_dead_process_and_a_lost_host_are_crashes_and_a_host_that_leaves_is_not() {
+    let dir = oag_testdata::scratch::dir("net-visits-crash");
+    let file = dir.path().join("visits.json");
+    let go = gate(&dir, "crash");
+    let script = fake_race(
+        &dir,
+        "crash",
+        &format!(
+            "echo 'listening on [::]:45690'\n\
+             echo 'cert-hash 0101010101010101010101010101010101010101010101010101010101010101'\n\
+             {}\n\
+             exit 3",
+            wait_at(&go)
+        ),
+    );
+    let clock = Hand::at(3600);
+    let mut lab = clock.lab(&file, child_runner(script));
+    let (ada, bob) = (lab.join("Zebediah"), lab.join("Quillon"));
+    lab.room_starts(ada, bob, ["Feisar", "Qirex"]);
+    lab.until("the hand-off", |lab| lab.people[ada].has_handoff());
+    std::fs::write(&go, b"").expect("lets the child die");
+    lab.until("back open", |lab| lab.phase(ada) == Some(RoomPhase::Open));
+    assert_eq!(today(&lab).races_crashed, 1);
+    for who in [bob, ada] {
+        lab.people[who].leave();
+        lab.until("left", |lab| !in_room(lab, who));
+    }
+
+    let key = PlayerKey::generate().expect("a key");
+    let cy = lab.join_keyed("Ysolde", key.public());
+    let mut host = player_host(360);
+    hosted_room_starts_keyed(&mut lab, cy, bob, &mut host, &key);
+    lab.people[cy].leave();
+    lab.until("closed", |lab| {
+        lab.server.hosted_races() == 0 && !in_room(lab, bob)
+    });
+    drop(host);
+    assert_eq!(
+        (today(&lab).races_aborted, today(&lab).races_crashed),
+        (1, 1)
+    );
+
+    // Another person hosts: one person's requests are spaced apart.
+    let dee = lab.join_keyed("Wendel", key.public());
+    let mut host = player_host(360);
+    hosted_room_starts_keyed(&mut lab, dee, bob, &mut host, &key);
+    // Gone without a word: the link is dropped, not quit.
+    let (gone, _) = oag_net::link::Loopback::pair();
+    lab.people[dee] = LobbyClient::connect(
+        Box::new(gone) as Box<dyn Link>,
+        "nobody",
+        std::slice::from_ref(&edition()),
+        "",
+    );
+    lab.until("closed", |lab| lab.server.hosted_races() == 0);
+    drop(host);
+    let day = today(&lab);
+    assert_eq!(
+        (day.races_started, day.races_aborted, day.races_crashed),
+        (3, 1, 2)
+    );
+}
+
+#[test]
+fn the_lobby_counts_whom_it_turns_away_by_reason() {
+    let dir = oag_testdata::scratch::dir("net-visits-refused");
+    let clock = Hand::at(3600);
+    let mut lab = clock.lab(&dir.path().join("visits.json"), Box::new(Script::default()));
+    let hello = |protocol: u16, name: &str, build: &str| {
+        let mut theirs = edition();
+        theirs.build = build.into();
+        Message::Hello {
+            protocol,
+            name: name.into(),
+            titles: vec![theirs],
+            token: String::new(),
+            key: [0; 32],
+            proof: [0; 64],
+        }
+    };
+    let build = edition().build;
+    lab.join("Zebediah");
+    let mut dialled = Vec::new();
+    let mut send = |lab: &mut Lab, message: &Message| {
+        let mut link = oag_net::wt::connect(&lab.addr(), lab.server.cert_hash()).expect("connects");
+        link.send_lobby(message);
+        dialled.push(link);
+    };
+    send(&mut lab, &hello(PROTOCOL + 1, "Quillon", &build));
+    send(&mut lab, &hello(PROTOCOL, "Quillon", "0.0 (other)"));
+    send(&mut lab, &hello(PROTOCOL, "Zebediah", &build));
+    send(&mut lab, &Message::ListRooms);
+    lab.until("all four refused", |lab| {
+        let day = today(lab);
+        day.refused_wrong_build + day.refused_other == 4
+    });
+    let day = today(&lab);
+    assert_eq!(
+        (day.refused_wrong_build, day.refused_other, day.connections),
+        (2, 2, 1)
+    );
+
+    // A lobby that holds nobody, and one that bans this address.
+    let bans = dir.path().join("bans.txt");
+    std::fs::write(&bans, "addr 127.0.0.1 2026-01-01T00:00:00.000Z banned\n").expect("writes");
+    for full in [true, false] {
+        let mut limits = config();
+        if full {
+            limits.max_connections = 0;
+        } else {
+            limits.ban_file = Some(bans.clone());
+        }
+        let mut lab = Lab::with_config(limits, Box::new(Script::default()));
+        let mut link = oag_net::wt::connect(&lab.addr(), lab.server.cert_hash()).expect("connects");
+        link.send_lobby(&hello(PROTOCOL, "Quillon", &build));
+        lab.until("refused", |lab| {
+            lab.server
+                .visits()
+                .today()
+                .is_some_and(|d| d.refused_full + d.refused_banned == 1)
+        });
+        let day = today(&lab);
+        assert_eq!(
+            (day.refused_full, day.refused_banned, day.connections),
+            (u64::from(full), u64::from(!full), 0)
+        );
+    }
 }

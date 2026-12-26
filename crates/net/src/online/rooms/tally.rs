@@ -18,6 +18,11 @@ impl Rooms {
         std::mem::take(&mut self.tally)
     }
 
+    /// The rooms in line for a race slot.
+    pub fn waiting(&self) -> impl Iterator<Item = u32> {
+        self.queue.iter().copied()
+    }
+
     /// A race of `room` came up and its people were sent to it.
     pub fn raced(&mut self, room: u32) {
         if let Some(index) = self.room_index(room) {

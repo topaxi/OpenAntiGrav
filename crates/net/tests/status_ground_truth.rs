@@ -100,7 +100,12 @@ fn the_status_file_follows_a_real_lobby_from_idle_to_stopped() {
     };
     assert_eq!((day.connections, day.peak_people), (2, 2));
     assert_eq!((day.rooms_opened, day.races_started), (1, 1));
-    assert_eq!(day.races_finished, 0, "cut before it ended");
+    assert_eq!(
+        (day.races_finished, day.races_cut_by_stop, day.racers),
+        (0, 1, 2),
+        "cut before it ended"
+    );
+    assert_eq!(day.races_by_title.get("wipeout-pulse"), Some(&1));
     assert!(lobby.log().contains("lobby: stopping, so far on day "));
 }
 

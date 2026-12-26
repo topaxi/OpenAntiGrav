@@ -19,7 +19,7 @@ use super::hostkey;
 use super::moderation::{BanFile, subnet};
 use super::race_proc::{Handle, Runner, Status};
 use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms, names};
-use super::visits::Visits;
+use super::visits::{End, Played, Racing, Turned, Visits};
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
 use crate::online::notes;
@@ -130,6 +130,9 @@ struct Running {
     /// The race's title, and when it was brought up, for the status file.
     title: String,
     since: Instant,
+    /// For the day's counts: what it plays, and its count once it came up.
+    played: Played,
+    counted: Option<Racing>,
 }
 
 fn message_budget() -> Budget {
@@ -336,6 +339,7 @@ impl Server {
     fn count_rooms(&mut self) {
         let tally = self.rooms.take_tally();
         self.visits.rooms(tally.opened, tally.closed_without_race);
+        self.visits.queue(self.rooms.waiting());
     }
 
     /// Polls until `stop` says so.
@@ -362,6 +366,7 @@ impl Server {
                 let text = banned_text(&refused);
                 self.refusals
                     .warn(|| format!("lobby: refused {ip}: {text}"));
+                self.visits.turned_away(Turned::Banned);
                 link.send_lobby(&Message::Rejected {
                     code: Refusal::Banned,
                     text,
@@ -436,6 +441,7 @@ impl Server {
                     self.hello(pending.link, protocol, &name, titles, &token, key);
                 }
                 Ok(_) => {
+                    self.visits.turned_away(Turned::Other);
                     let mut link = pending.link;
                     link.send_lobby(&Message::Rejected {
                         code: Refusal::BadName,
@@ -443,12 +449,14 @@ impl Server {
                     });
                 }
                 Err(_) if matches!(Control::decode(&bytes), Ok(Control::Hello { .. })) => {
+                    self.visits.turned_away(Turned::Other);
                     let mut link = pending.link;
                     link.send_control(&Control::Reject {
                         reason: sentences::THIS_IS_THE_LOBBY.into(),
                     });
                 }
                 Err(e) => {
+                    self.visits.turned_away(Turned::WrongBuild);
                     let mut link = pending.link;
                     link.send_lobby(&Message::Rejected {
                         code: Refusal::Version,
@@ -463,6 +471,7 @@ impl Server {
         let ip = link.peer().ip();
         self.refusals
             .warn(|| format!("lobby: refused {ip}: {what}"));
+        self.visits.turned_away(Turned::Full);
         link.send_lobby(&Message::Rejected {
             code: Refusal::Full,
             text: what,
@@ -507,6 +516,7 @@ impl Server {
         // Again here: the ban may have landed while this connection was still silent.
         let ip = link.peer().ip();
         if let Some(refused) = self.bans.bans().address_banned(ip, SystemTime::now()) {
+            self.visits.turned_away(Turned::Banned);
             link.send_lobby(&Message::Rejected {
                 code: Refusal::Banned,
                 text: banned_text(&refused),
@@ -514,6 +524,7 @@ impl Server {
             return;
         }
         if protocol != PROTOCOL {
+            self.visits.turned_away(Turned::WrongBuild);
             link.send_lobby(&Message::Rejected {
                 code: Refusal::Version,
                 text: format!("this lobby speaks protocol {PROTOCOL}, you speak {protocol}"),
@@ -551,7 +562,15 @@ impl Server {
         }
         let id = self.next_client;
         match self.rooms.connect(id, name, titles) {
-            Err((code, text)) => link.send_lobby(&Message::Rejected { code, text }),
+            Err((code, text)) => {
+                self.visits.turned_away(match code {
+                    Refusal::Version => Turned::WrongBuild,
+                    Refusal::Full => Turned::Full,
+                    Refusal::Banned => Turned::Banned,
+                    _ => Turned::Other,
+                });
+                link.send_lobby(&Message::Rejected { code, text });
+            }
             Ok(()) => {
                 self.next_client += 1;
                 let ip = link.peer().ip();
@@ -739,6 +758,9 @@ impl Server {
                         continue;
                     }
                 }
+                if self.clients.get(&id).is_some_and(|c| !c.link.peer_quit()) {
+                    self.hosted_lost(id);
+                }
                 self.note(|_| format!("lobby: client {id} left: {why}"));
                 self.drop_client(id);
             }
@@ -761,6 +783,7 @@ impl Server {
                 "lobby: race slot {slot} is not free for room {}",
                 launch.room
             );
+            self.visits.race_failed_to_start();
             self.rooms.launch_failed(launch.room);
             return;
         }
@@ -783,6 +806,7 @@ impl Server {
             keys: Vec::new(),
         };
         let title = job.params.title.clone();
+        let played = Played::of(&job.params);
         let params = crate::fair::params_hash(&job.params);
         match self.runner.launch(&job, slot) {
             Ok(handle) => {
@@ -797,11 +821,14 @@ impl Server {
                     params,
                     title,
                     since: Instant::now(),
+                    played,
+                    counted: None,
                 });
             }
             Err(why) => {
                 log::warn!("lobby: room {} could not race: {why}", launch.room);
                 if !self.rooms.start_again(launch.room) {
+                    self.visits.race_failed_to_start();
                     self.rooms.launch_failed(launch.room);
                 }
             }
@@ -835,8 +862,8 @@ impl Server {
                 running.up = Some((port, cert_hash));
                 if !running.handed_off {
                     running.handed_off = true;
-                    self.visits.race_started(false);
                     self.rooms.raced(running.room);
+                    let mut sent = 0;
                     for (id, name, token) in &running.seats {
                         // Whoever left the room while the race loaded is not sent into it.
                         if self.rooms.room_of(*id) != Some(running.room) {
@@ -853,8 +880,10 @@ impl Server {
                                 host_key: [0; 32],
                                 punched: false,
                             });
+                            sent += 1;
                         }
                     }
+                    running.counted = Some(self.visits.race_started(running.played, sent, false));
                 }
             }
             Status::Over(ended) => {
@@ -863,14 +892,24 @@ impl Server {
                 // The handle goes first: its drop reaps the process, which frees the port
                 // before the slot is handed to the next room.
                 let never_up = running.up.is_none();
-                // A board is a result: a crash or a race that never came up has none.
-                if !never_up && !ended.board.rows.is_empty() {
-                    self.visits.race_finished();
+                if let Some(counted) = running.counted.take() {
+                    // A board is a result.
+                    let end = if !ended.board.rows.is_empty() {
+                        End::Finished
+                    } else if ended.lost {
+                        End::Crashed
+                    } else {
+                        End::Aborted
+                    };
+                    self.visits.race_ended(counted, end);
                 }
                 self.races[slot] = None;
                 // A race that never came up failed on this machine: a port still held, a
                 // process that died loading.
                 if !(never_up && self.rooms.start_again(room)) {
+                    if never_up {
+                        self.visits.race_failed_to_start();
+                    }
                     self.rooms.race_over(room, &ended.reason, ended.board);
                 }
             }
