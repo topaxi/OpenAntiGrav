@@ -3495,6 +3495,7 @@ dependencies = [
  "oag-formats",
  "oag-io",
  "oag-omega",
+ "oag-pulse",
  "oag-tables",
  "oag-testdata",
  "oag-thread",

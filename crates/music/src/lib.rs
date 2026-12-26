@@ -127,6 +127,21 @@ pub fn listing(title: &Title, archives: &mut Archives) -> Result<Vec<Entry>> {
     }
 }
 
+/// Where the track [`listing`] put at `at` lies in a raw disc image, for a player that
+/// streams it: the byte offset and length. `None` where it has no such range
+/// ([`Archives::stored_in_image`]).
+pub fn stored_in_image(title: &Title, archives: &mut Archives, at: u32) -> Option<(u64, u64)> {
+    match title.music.and_then(|music| music.tracks) {
+        Some(tracks) => {
+            let name = declared_names(archives, tracks)
+                .into_iter()
+                .nth(at as usize)?;
+            archives.stored_in_image(&name)
+        }
+        None => archives.stored_in_image_hashed(at),
+    }
+}
+
 /// The tracks a title's own plugin definition declares, in file order.
 ///
 /// An entry that is declared and then absent is **skipped rather than
