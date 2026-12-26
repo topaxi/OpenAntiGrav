@@ -1500,6 +1500,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     }
     let in_pass = pass.is_some();
     if let Some(passing) = pass {
+        for _ in 0..3 {
+            link.line(&records::save_test());
+        }
         link.line("figures DONE");
         link.save();
         println!(

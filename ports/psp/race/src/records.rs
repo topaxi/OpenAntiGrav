@@ -23,7 +23,15 @@ const NOT_FOUND: u32 = 0x8001_0002;
 struct Stick {
     /// The program's folder, with its slash: a new thread has no working directory.
     folder: &'static str,
+    /// The file name before `.toml`.
+    name: &'static str,
 }
+
+/// The records' own name, and the one a save test writes and removes again.
+const RECORDS: &str = "records";
+const SAVE_TEST: &str = "savetest";
+/// The size of a save test's file: a records file with some forty rows.
+const SAVE_TEST_BYTES: usize = 8192;
 
 impl Stick {
     fn path(&self, name: &str) -> Vec<u8> {
@@ -31,9 +39,9 @@ impl Stick {
     }
 
     fn of(&self, slot: Slot) -> Vec<u8> {
-        self.path(match slot {
-            Slot::Main => "records.toml",
-            Slot::Second => "records.toml.new",
+        self.path(&match slot {
+            Slot::Main => format!("{}.toml", self.name),
+            Slot::Second => format!("{}.toml.new", self.name),
         })
     }
 }
@@ -88,8 +96,8 @@ impl Card for Stick {
     }
 
     fn set_aside(&mut self) -> bool {
-        let from = self.path("records.toml");
-        let to = self.path("records.toml.invalid");
+        let from = self.of(Slot::Main);
+        let to = self.path(&format!("{}.toml.invalid", self.name));
         // SAFETY: both paths end in a nul.
         unsafe { sys::sceIoRename(from.as_ptr(), to.as_ptr()) >= 0 }
     }
@@ -98,6 +106,7 @@ impl Card for Stick {
 /// A write handed to the other thread, which leaves its lines here.
 struct Job {
     folder: &'static str,
+    name: &'static str,
     text: String,
     lines: Vec<String>,
 }
@@ -107,15 +116,22 @@ impl Job {
         let started = crate::now();
         let mut stick = Stick {
             folder: self.folder,
+            name: self.name,
         };
         self.lines = match copies::save(&mut stick, &self.text) {
             Ok(mut lines) => {
                 let took = crate::now().wrapping_sub(started);
-                lines.push(format!("records written in {took} us, off the race"));
+                lines.push(format!("{} written in {took} us, off the race", self.name));
                 lines
             }
-            Err(why) => vec![format!("records not written: {why}")],
+            Err(why) => vec![format!("{} not written: {why}", self.name)],
         };
+        if self.name == SAVE_TEST {
+            for slot in [Slot::Main, Slot::Second] {
+                // SAFETY: the path ends in a nul.
+                unsafe { sys::sceIoRemove(stick.of(slot).as_ptr()) };
+            }
+        }
         power::unsaved(false);
     }
 }
@@ -126,6 +142,9 @@ pub struct Keeper {
     /// `None` where the program does not know its own folder.
     folder: Option<&'static str>,
     writing: Option<(SceUid, *mut Job)>,
+    /// `savetest` in `quick.txt`: a race that leaves no record still writes a file as large as
+    /// a full one when it ends, for the time that takes on the card.
+    save_test: bool,
 }
 
 impl Keeper {
@@ -133,7 +152,8 @@ impl Keeper {
     /// `counts` for the records where the person starts and drives it.
     #[inline(never)]
     pub fn begin(report: &mut Report, field: &mut Field, counts: bool) -> Self {
-        let (keeper, lines) = Self::open();
+        let (mut keeper, lines) = Self::open();
+        keeper.save_test = !counts && crate::has_word(SAVE_TEST);
         for line in lines {
             report.say(line);
         }
@@ -178,7 +198,10 @@ impl Keeper {
     fn open() -> (Self, Vec<String>) {
         let folder = report::folder();
         let (records, lines) = match folder {
-            Some(folder) => Records::open(&mut Stick { folder }),
+            Some(folder) => Records::open(&mut Stick {
+                folder,
+                name: RECORDS,
+            }),
             None => (Records::default(), vec!["no records: no folder".to_string()]),
         };
         (
@@ -186,6 +209,7 @@ impl Keeper {
                 records,
                 folder,
                 writing: None,
+                save_test: false,
             },
             lines,
         )
@@ -193,13 +217,19 @@ impl Keeper {
 
     /// Files the race, once, and writes the card off this thread.
     fn file(&mut self, report: &mut Report, field: &mut Field) {
-        let (Some(text), Some(folder)) = (self.records.file(field), self.folder) else {
+        let (text, name) = if core::mem::take(&mut self.save_test) {
+            (Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)), SAVE_TEST)
+        } else {
+            (self.records.file(field), RECORDS)
+        };
+        let (Some(text), Some(folder)) = (text, self.folder) else {
             return;
         };
         self.wait(report);
         power::unsaved(true);
         let job = Box::into_raw(Box::new(Job {
             folder,
+            name,
             text,
             lines: Vec::new(),
         }));

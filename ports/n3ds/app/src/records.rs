@@ -39,6 +39,50 @@ impl Card for Sd {
     }
 }
 
+/// A save test's two files, removed again.
+struct SaveTest;
+
+fn test_path(slot: Slot) -> &'static str {
+    match slot {
+        Slot::Main => "sdmc:/oag-n3ds/savetest.toml",
+        Slot::Second => "sdmc:/oag-n3ds/savetest.toml.new",
+    }
+}
+
+impl Card for SaveTest {
+    fn read(&mut self, slot: Slot) -> Result<Option<Vec<u8>>, String> {
+        match std::fs::read(test_path(slot)) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("{}: {e}", test_path(slot))),
+        }
+    }
+
+    fn write(&mut self, slot: Slot, bytes: &[u8]) -> bool {
+        std::fs::write(test_path(slot), bytes).is_ok()
+    }
+
+    fn set_aside(&mut self) -> bool {
+        std::fs::remove_file(test_path(Slot::Main)).is_ok()
+    }
+}
+
+/// Writes a file as large as a full records file the way the records are written, for the
+/// time it takes on this card, and removes it.
+pub fn save_test() -> String {
+    let text = "# a save test\n".repeat(8192 / 14);
+    let started = std::time::Instant::now();
+    let saved = copies::save(&mut SaveTest, &text);
+    let took = started.elapsed().as_millis();
+    for slot in [Slot::Main, Slot::Second] {
+        std::fs::remove_file(test_path(slot)).ok();
+    }
+    match saved {
+        Ok(_) => format!("save test: {} bytes, two copies, {took} ms", text.len()),
+        Err(why) => format!("save test: not written: {why}"),
+    }
+}
+
 /// The records of this run and the thread writing them.
 pub struct Keeper {
     /// `None` in a test build, which neither reads nor writes.
