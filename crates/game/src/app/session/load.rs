@@ -556,7 +556,7 @@ impl Session {
         // A campaign cell races at its own rung, which the shield pool follows as the original
         // driver's pack shuffle does (`advance_race_build`); any other launch takes `[ai]
         // difficulty`.
-        options.skill_level = campaign_skill_level(
+        options.skill_level = oag_raceplay::campaign::cell::campaign_skill_level(
             run.campaign_cell.is_some(),
             run.campaign_custom.as_ref().and_then(|launch| launch.level),
             run.campaign_difficulty,
@@ -1210,15 +1210,6 @@ impl Session {
     }
 }
 
-/// The integer rung a campaign cell races at: a mod event's own, else the cell's rung, else
-/// Medium (**chosen, not measured**: a cell that authors none).
-pub(super) fn campaign_level(
-    custom: Option<usize>,
-    rung: Option<oag_tables::race_campaign::Difficulty>,
-) -> usize {
-    custom.unwrap_or_else(|| rung.map_or(1, rung_level))
-}
-
 /// The AI difficulty a mod campaign event flown by the original driver races at: its own rung,
 /// else the screen's (`rung`), on the ladder `docs/formats/custom-campaign.md` maps (`easy` is
 /// `novice`, `medium` `skilled`, `hard` `ace`), which the load's ambient skill reads back as
@@ -1229,7 +1220,7 @@ pub(super) fn mod_event_difficulty(
     rung: Option<oag_tables::race_campaign::Difficulty>,
 ) -> Option<oag_ai::Difficulty> {
     (event.ai == crate::campaign::custom::Ai::Original).then(|| {
-        match campaign_level(event.level, rung) {
+        match oag_raceplay::campaign::cell::campaign_level(event.level, rung) {
             0 => oag_ai::Difficulty::Novice,
             1 => oag_ai::Difficulty::Skilled,
             _ => oag_ai::Difficulty::Ace,
@@ -1237,31 +1228,10 @@ pub(super) fn mod_event_difficulty(
     })
 }
 
-/// The rung a launch names for the shield pools: a campaign cell's, `None` for any other
-/// launch (which takes `[ai] difficulty`).
-pub(super) fn campaign_skill_level(
-    campaign: bool,
-    custom: Option<usize>,
-    rung: Option<oag_tables::race_campaign::Difficulty>,
-) -> Option<u8> {
-    campaign.then(|| u8::try_from(campaign_level(custom, rung)).unwrap_or(u8::MAX))
-}
-
 /// `OAG_NO_READ_AHEAD` set: no circuit is read before its load starts (the run to measure the
 /// read-ahead against).
 pub(super) fn read_ahead_is_off() -> bool {
     std::env::var_os("OAG_NO_READ_AHEAD").is_some()
-}
-
-/// A campaign rung as the original's integer `g_skill_level`: Easy `0`,
-/// Medium `1`, Hard `2` (`race-campaign.md`, `CellSelection_CommitSelection`).
-/// A cell with no rung reads Medium, **chosen, not measured**.
-fn rung_level(rung: oag_tables::race_campaign::Difficulty) -> usize {
-    match rung {
-        oag_tables::race_campaign::Difficulty::Easy => 0,
-        oag_tables::race_campaign::Difficulty::Medium => 1,
-        oag_tables::race_campaign::Difficulty::Hard => 2,
-    }
 }
 
 #[cfg(test)]

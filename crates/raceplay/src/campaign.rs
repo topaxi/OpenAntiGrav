@@ -3,6 +3,7 @@
 //! `oag_tables::race_campaign`'s, what a race earns them by is [`value`]'s, drawing and the screens are
 //! the host's.
 
+pub mod cell;
 pub mod filing;
 pub mod launch;
 pub mod loyalty;
