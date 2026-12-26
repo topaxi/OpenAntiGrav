@@ -39,6 +39,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
+    class_rules: &[],
     // `true`: unverified, see `ZONE_TRACKS`'s own docs and
     // `oag_title::ZoneCircuit::Separate`'s - a play-based lead says ordinary
     // HD/Fury circuits belong in the Zone picker too, not just these four.

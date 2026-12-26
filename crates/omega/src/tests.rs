@@ -322,3 +322,39 @@ fn hull_shade_is_the_circuit_and_the_craft_at_377() {
         oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 }
     );
 }
+
+/// Omega's race box opens Sol in A and A+ alone, in every mode of 2048's but Zone; its other
+/// circuits, HD's Sol 2 among them, open in every class.
+#[test]
+fn sol_is_raced_in_a_and_a_plus_alone() {
+    let hint = |circuit: &str, mode, class| {
+        let rule = TITLE.race.class_refusal(circuit, mode, class);
+        rule.map(|rule| rule.hint)
+    };
+    const SOL: &str = r"data\environments2048\sol";
+    for mode in [
+        "single_race",
+        "tournament",
+        "time_trial",
+        "speed_lap",
+        "eliminator",
+    ] {
+        for class in ["VENOM", "Flash", "RAPIER"] {
+            assert_eq!(hint(SOL, mode, class), Some("SolHint"), "{mode} {class}");
+        }
+        for class in ["PHANTOM", "SUPERPHANTOM"] {
+            assert_eq!(hint(SOL, mode, class), None, "{mode} {class}");
+        }
+    }
+    assert_eq!(hint(SOL, "zone", "VENOM"), None);
+    // A race's own file, either slash.
+    let file = "Data/Environments2048/Sol/track.vex";
+    assert_eq!(hint(file, "single_race", "VENOM"), Some("SolHint"));
+    for open in [
+        r"Data\Environments\12_Sol_2",
+        r"data\environments2048\tower",
+        r"data\environments2048\solar",
+    ] {
+        assert_eq!(hint(open, "single_race", "VENOM"), None, "{open}");
+    }
+}

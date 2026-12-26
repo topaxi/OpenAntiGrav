@@ -175,6 +175,7 @@ impl ShipPaths {
 }
 
 mod announcer;
+mod class_rule;
 mod fresh;
 mod lineage;
 pub mod sound;
@@ -187,6 +188,7 @@ pub use announcer::{
     CountdownEvent, CountdownVoice, LineStreams, SequenceTick, StartCue, ZoneAnnouncer,
     ZoneClassAnnouncer, ZoneClassTone,
 };
+pub use class_rule::{ClassRule, class_refusal};
 pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::{CircuitLineage, WeaponTables};
 pub use sound::{
@@ -257,6 +259,9 @@ pub struct RaceDefaults {
     /// Circuit families raced under another game's HUD and lap counts; see
     /// [`Self::circuit_lineage`]. Empty on a title with one game in it.
     pub circuit_lineages: &'static [CircuitLineage],
+    /// The circuits the race box refuses in some speed classes, see [`Self::class_refusal`]. Empty
+    /// on a title whose every circuit is raced in every class.
+    pub class_rules: &'static [ClassRule],
     /// How this title names the circuit a Zone race runs on. See [`ZoneCircuit`].
     pub zone: ZoneCircuit,
     /// Where this title keeps the craft a Zone race flies. See [`ZoneCraft`].

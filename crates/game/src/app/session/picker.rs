@@ -169,6 +169,10 @@ impl Session {
             Some(self.settings.race.track.as_str()),
             None,
         );
+        let refused = (listed.iter())
+            .map(|(track, _)| crate::unlock::refused_hint(title, track, raced))
+            .collect();
+        let model = model.with_refused(refused);
         // HD's circuits step left/right - see `Picker::with_entries_across`.
         let model = if hd { model.with_rows(columns) } else { model };
         Some(TrackScreen {

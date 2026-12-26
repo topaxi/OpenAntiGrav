@@ -57,6 +57,8 @@ pub struct Offered {
     pub absent: Vec<String>,
     /// The modes a room may ask for, by `oag_race::Mode::name`.
     pub modes: Vec<String>,
+    /// The circuits the title's race box refuses in some speed classes, a room's too.
+    pub class_rules: &'static [oag_title::race::ClassRule],
 }
 
 /// An archive entry name with case and separators aside.
@@ -155,6 +157,15 @@ impl Rooms {
         }
         if offered.is_some_and(|o| !o.modes.contains(&settings.mode)) {
             return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_MODE));
+        }
+        let refused = |o: &Offered| {
+            oag_title::race::class_refusal(o.class_rules, track, &settings.mode, class).is_some()
+        };
+        if offered.is_some_and(refused) {
+            return Err(refuse(
+                Refusal::BadSettings,
+                "that circuit is not raced in that speed class",
+            ));
         }
         Ok(())
     }

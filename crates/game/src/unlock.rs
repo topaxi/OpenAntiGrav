@@ -134,6 +134,19 @@ pub struct Raced<'a> {
     pub class: &'a str,
 }
 
+/// The hint widget Track Select shows on `track` where the title's race box refuses it in the
+/// race asked for ([`oag_title::race::ClassRule`]), `None` where the circuit can be confirmed.
+#[must_use]
+pub fn refused_hint(
+    title: &oag_title::Title,
+    track: &Track,
+    raced: Raced<'_>,
+) -> Option<&'static str> {
+    (title.race)
+        .class_refusal(&track.location, raced.mode.name(), raced.class)
+        .map(|rule| rule.hint)
+}
+
 impl Raced<'_> {
     fn pure_class(self) -> PureClass {
         PureClass::ALL
