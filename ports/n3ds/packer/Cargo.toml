@@ -26,3 +26,7 @@ oag-title = { path = "../../../crates/title" }
 oag-mod = { path = "../../../crates/mod" }
 oag-tables = { path = "../../../crates/tables" }
 oag-ui = { path = "../../../crates/ui" }
+
+[dev-dependencies]
+oag-pure = { path = "../../../crates/pure" }
+oag-testdata = { path = "../../../crates/testdata" }

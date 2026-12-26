@@ -14,6 +14,11 @@ oag-records = { path = "../../../crates/records" }
 oag-console-pack = { path = "../pack" }
 oag-audio = { path = "../../../crates/audio", default-features = false }
 oag-core = { path = "../../../crates/core" }
+oag-disc = { path = "../../../crates/disc" }
+oag-display = { path = "../../../crates/display" }
+oag-source = { path = "../../../crates/source" }
+oag-texture = { path = "../../../crates/texture" }
+oag-ui-screens = { path = "../../../crates/ui-screens", features = ["baked-icons"] }
 oag-mesh = { path = "../../../crates/mesh" }
 oag-ui = { path = "../../../crates/ui" }
 oag-vex = { path = "../../../crates/vex" }

@@ -27,7 +27,7 @@ pub struct Level {
 ///
 /// The source does not open, lacks the circuit, or holds no loop.
 pub fn loops(source: &str) -> Result<Vec<Arc<Sound>>, String> {
-    let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+    let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
     let blob = disc.archives.read_name(TRACK).map_err(|e| e.to_string())?;
     let emitters = oag_sound::sfx::TrackEmitters::parse(TRACK, &blob);

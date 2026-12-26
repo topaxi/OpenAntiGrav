@@ -91,14 +91,19 @@ impl Session {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        let layout =
-            match crate::endrace::pure::reveal_layout(xml, &strings, faces, grid, &global_refs) {
-                Ok(layout) => layout,
-                Err(error) => {
-                    warn!("{error:#} - no Show Unlocks reveal");
-                    return;
-                }
-            };
+        let layout = match oag_ui_screens::shell::endrace::pure::reveal_layout(
+            xml,
+            &strings,
+            faces,
+            grid,
+            &global_refs,
+        ) {
+            Ok(layout) => layout,
+            Err(error) => {
+                warn!("{error:#} - no Show Unlocks reveal");
+                return;
+            }
+        };
         let pages = entries.iter().map(|entry| entry.words(&strings)).collect();
         let Some(reveal) = Reveal::new(pages) else {
             return;

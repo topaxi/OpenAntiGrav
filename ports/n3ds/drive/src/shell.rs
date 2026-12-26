@@ -2,6 +2,7 @@
 //! sprites, frame, strings, menu definition and end-of-race screens
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). How they are drawn is the port's.
 
+use crate::pure_results;
 use crate::results::Screens;
 use oag_hud::sprite::Sheet;
 use oag_ui::font::Atlas;
@@ -36,6 +37,8 @@ pub struct Shell {
     pub strings: StringTable,
     /// The results table and the end menu, where the disc's read.
     pub end_race: Option<Screens>,
+    /// Where a title whose race ends in Pure's chain reads it from, after the race.
+    pub pure_pages: Option<pure_results::Source>,
     /// The title's stand-ins for buttons in its strings, for a port whose buttons differ.
     pub prompts: &'static oag_title::prompts::Prompts,
     /// The footer's `Confirm` and `Back`, off the front-end root.
@@ -126,17 +129,29 @@ pub fn load(
         small_role: skin.small_font(),
         ..FaceScales::default()
     };
-    let board = match read_pulse(
-        &mut archives,
-        &strings,
-        scales,
-        [space.size.0, space.size.1],
-        &globals,
-    ) {
-        Ok(screens) => Some((screens.results, screens.menu)),
-        Err(error) => {
-            report.push(format!("no end-of-race screens: {error:#}"));
-            None
+    let grid = [space.size.0, space.size.1];
+    let dialect = front_end.endrace_style.map(|style| style.dialect);
+    let (board, pure_pages) = if dialect == Some(oag_title::EndRaceDialect::Pure) {
+        let source = front_end.endrace_entry.map(|entry| pure_results::Source {
+            entry,
+            faces: FaceScales {
+                default: scales.default,
+                ..FaceScales::default()
+            },
+            grid,
+            globals: globals
+                .iter()
+                .map(|(key, value)| ((*key).into(), (*value).into()))
+                .collect(),
+        });
+        (None, source)
+    } else {
+        match read_pulse(&mut archives, &strings, scales, grid, &globals) {
+            Ok(screens) => (Some((screens.results, screens.menu)), None),
+            Err(error) => {
+                report.push(format!("no end-of-race screens: {error:#}"));
+                (None, None)
+            }
         }
     };
     let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
@@ -156,6 +171,7 @@ pub fn load(
         definition,
         strings,
         end_race: board.map(|(results, menu)| Screens { results, menu }),
+        pure_pages,
         prompts: title.prompts,
         legend,
     })

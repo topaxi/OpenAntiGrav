@@ -176,7 +176,8 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
 /// up to 6.5 MB, is read into one, and what is made of it stands beside it for a while.
 const RESTART_ROOM: usize = 8 * 1024 * 1024;
 
-/// One race of `choice` from the ISO, until the person leaves it.
+/// The races of `choice` from the ISO: one, and the next circuit's for every NEXT RACE, until
+/// the person leaves.
 fn run(
     report: &mut Report,
     flow: &mut Flow,
@@ -185,6 +186,35 @@ fn run(
     choice: &Choice,
     power: Power,
 ) -> Result<(), String> {
+    let mut choice = choice.clone();
+    while let Some(track) = one_race(report, flow, front, source, &choice, power)? {
+        report.say(format!("next race: {track}"));
+        report.save();
+        choice.track = track;
+        // As between races from the menu: what the last one cut and no longer holds.
+        crate::oag_trim_heap();
+    }
+    // A press that left the race is not one on the menu.
+    while pad()
+        .buttons
+        .intersects(CtrlButtons::CROSS | CtrlButtons::START)
+    {
+        crate::vblank();
+    }
+    Ok(())
+}
+
+/// One race of `choice`, run again while RACE AGAIN asks; the circuit NEXT RACE runs, where
+/// that was taken. Everything the race loaded is let go on return.
+#[inline(never)]
+fn one_race(
+    report: &mut Report,
+    flow: &mut Flow,
+    front: &mut front::Front,
+    source: &str,
+    choice: &Choice,
+    power: Power,
+) -> Result<Option<String>, String> {
     let mut report_race = Report::appending(c"result-menu.txt");
     report_race.say(crate::NAME.into());
     report_race.say(format!(
@@ -196,6 +226,7 @@ fn run(
     ));
     report_race.save();
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
+    front.read_pages(&mut |line| report_race.say(line));
     let camera = camera_of(source, &choice.team)?;
     let after = free();
     report.say(format!(
@@ -224,20 +255,16 @@ fn run(
         crate::oag_trim_heap();
         let largest = free().0;
         if largest < RESTART_ROOM {
-            report.say(format!("the pictures load again: {largest} B in one block"));
+            report_race.say(format!("the pictures load again: {largest} B in one block"));
             drop(picture);
             crate::oag_trim_heap();
             picture = Picture::from_disc(&mut report_race, source, choice)?;
         }
     }
-    // A press that left the race is not one on the menu.
-    while pad()
-        .buttons
-        .intersects(CtrlButtons::CROSS | CtrlButtons::START)
-    {
-        crate::vblank();
-    }
-    Ok(())
+    Ok(pausing
+        .take_next()
+        .then(|| pausing.next_circuit(&choice.track))
+        .flatten())
 }
 
 /// The circuit's file a race of `choice` flies: a Zone race's is the title's Zone environment,

@@ -8,6 +8,8 @@ publish = false
 # sounds. `check/` compares it with the desktop's race.
 [dependencies]
 oag-ai = { path = "../../../crates/ai" }
+oag-console-pack = { path = "../pack" }
+oag-texture = { path = "../../../crates/texture" }
 oag-core = { path = "../../../crates/core" }
 oag-display = { path = "../../../crates/display" }
 oag-hud = { path = "../../../crates/hud" }
@@ -21,7 +23,7 @@ oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 oag-vex = { path = "../../../crates/vex" }
 oag-records = { path = "../../../crates/records" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans", "fx", "front", "gantry-clock", "hud"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans", "endrace-pages", "fx", "front", "gantry-clock", "hud"] }
 oag-assets = { path = "../../../crates/assets" }
 oag-fx = { path = "../../../crates/fx" }
 oag-source = { path = "../../../crates/source" }
@@ -36,3 +38,4 @@ sound = ["oag-raceplay/sound", "dep:oag-audio", "dep:oag-sound", "oag-audio/inte
 
 [dev-dependencies]
 oag-testdata = { path = "../../../crates/testdata" }
+oag-pure = { path = "../../../crates/pure" }

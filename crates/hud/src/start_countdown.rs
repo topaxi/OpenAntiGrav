@@ -55,6 +55,19 @@ pub struct Word {
     pub scale: f32,
 }
 
+impl Word {
+    /// The glyphs shown, `None` where the disc has no such string.
+    #[must_use]
+    pub fn text(&self, strings: &oag_ui::language::StringTable) -> Option<String> {
+        let full = strings.get(self.string)?;
+        Some(
+            full.chars()
+                .take(self.typed.unwrap_or(usize::MAX))
+                .collect(),
+        )
+    }
+}
+
 /// What a start shows at one moment.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Shown {

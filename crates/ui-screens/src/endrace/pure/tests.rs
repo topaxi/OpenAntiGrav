@@ -163,3 +163,14 @@ fn a_click_on_a_page_without_a_menu_turns_it() {
     assert_eq!(pointer(&mut flow, &at(10.0, 10.0, true, false), &[]), None);
     assert_ne!(flow.page(), before);
 }
+
+#[test]
+fn next_race_takes_the_circuit_after_this_one_and_wraps() {
+    let list: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+    let next = |current| next_circuit(&list, current).map(String::as_str);
+    assert_eq!(next(Some("a")), Some("b"));
+    assert_eq!(next(Some("c")), Some("a"), "past the last is the first");
+    assert_eq!(next(Some("not listed")), Some("a"));
+    assert_eq!(next(None), Some("a"));
+    assert_eq!(next_circuit(&[], Some("a")), None);
+}
