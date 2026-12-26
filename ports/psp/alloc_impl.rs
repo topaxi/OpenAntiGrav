@@ -1,9 +1,10 @@
 //! The PSP's allocator for the engine, put in place of the `psp` crate's by
 //! `build-pulse.sh`. The crate's asks the kernel for a block per allocation, and the kernel
 //! has too few for the thousands a track load makes. Here small requests come from power of
-//! two free lists cut out of large blocks; a large one is still a kernel block of its own. The
-//! chunks of the lists are never given back, so they are taken from the top of the heap: left
-//! between the large blocks, they cut the free memory into pieces too small for a race.
+//! two free lists cut out of large blocks; a large one is still a kernel block of its own. A
+//! chunk of the lists goes back to the kernel only in [`oag_trim_heap`], and only when nothing
+//! in it is live, so chunks are taken from the top of the heap: left between the large blocks,
+//! they cut the free memory into pieces too small for a race.
 
 use crate::sys::{self, SceSysMemBlockTypes, SceSysMemPartitionId, SceUid};
 use alloc::alloc::{GlobalAlloc, Layout};
@@ -14,13 +15,24 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// Bytes before every allocation: its list, or its kernel block and the way back to it.
 const HEADER: usize = 16;
-/// The largest slot of the lists, and the block they are cut from.
-const LARGEST: usize = 32 * 1024;
+/// The largest slot of the lists, and the block they are cut from. A larger request is a
+/// kernel block, given back when freed. Smaller would make a race ask the kernel several
+/// times a picture for its 9 to 14 KB buffers (`ports/psp/README.md`, "Memory").
+const LARGEST: usize = 16 * 1024;
 const CHUNK: usize = 256 * 1024;
-const LISTS: usize = 16;
+const LISTS: usize = LARGEST.trailing_zeros() as usize + 1;
 const LARGE: u32 = u32::MAX;
 
+/// At the head of each chunk, in its own [`HEADER`] bytes.
+struct Chunk {
+    next: *mut Chunk,
+    id: SceUid,
+    /// Slots of this chunk handed out and not freed.
+    live: u32,
+}
+
 struct State {
+    chunks: *mut Chunk,
     free: [*mut u8; LISTS],
     next: *mut u8,
     end: *mut u8,
@@ -30,6 +42,44 @@ struct State {
 struct Heap(UnsafeCell<State>);
 
 unsafe impl Sync for Heap {}
+
+/// The chunk a slot of the lists was cut from, as its header names it.
+unsafe fn chunk_of(at: *mut u8) -> *mut Chunk {
+    *at.sub(HEADER).cast::<u32>().add(1) as *mut Chunk
+}
+
+/// Gives back every chunk with nothing live in it. It walks every free list, so it belongs
+/// between races, on the thread that allocates.
+#[no_mangle]
+pub unsafe fn oag_trim_heap() {
+    let state = &mut *ALLOC.0.get();
+    for list in &mut state.free {
+        let mut link: *mut *mut u8 = list;
+        while !(*link).is_null() {
+            let at = *link;
+            if (*chunk_of(at)).live == 0 {
+                *link = *at.cast::<*mut u8>();
+            } else {
+                link = at.cast();
+            }
+        }
+    }
+    let mut link: *mut *mut Chunk = &mut state.chunks;
+    while !(*link).is_null() {
+        let chunk = *link;
+        if (*chunk).live > 0 {
+            link = &mut (*chunk).next;
+            continue;
+        }
+        *link = (*chunk).next;
+        // The chunk being cut from goes with its uncut end.
+        if state.end > chunk.cast() && state.end <= chunk.cast::<u8>().add(HEADER + CHUNK + HEADER) {
+            state.next = ptr::null_mut();
+            state.end = ptr::null_mut();
+        }
+        sys::sceKernelFreePartitionMemory((*chunk).id);
+    }
+}
 
 /// The least the kernel has had free since the program last wrote its own figure here.
 #[no_mangle]
@@ -125,19 +175,29 @@ unsafe impl GlobalAlloc for Heap {
         let free = state.free[list];
         if !free.is_null() {
             state.free[list] = *free.cast::<*mut u8>();
+            (*chunk_of(free)).live += 1;
             return free;
         }
         if state.end as usize - (state.next as usize) < slot {
-            let (_, head) = block(CHUNK + HEADER, SceSysMemBlockTypes::High);
+            let (id, head) = block(CHUNK + 2 * HEADER, SceSysMemBlockTypes::High);
             if head.is_null() {
                 say_failed(CHUNK);
             }
-            state.next = head.add(head.align_offset(HEADER));
+            let chunk = head.add(head.align_offset(HEADER)).cast::<Chunk>();
+            chunk.write(Chunk {
+                next: state.chunks,
+                id,
+                live: 0,
+            });
+            state.chunks = chunk;
+            state.next = chunk.cast::<u8>().add(HEADER);
             state.end = state.next.add(CHUNK);
         }
         let at = state.next.add(HEADER);
         state.next = state.next.add(slot);
-        put(at, list as u32, SceUid(0), 0);
+        // The newest chunk is the one being cut from.
+        (*state.chunks).live += 1;
+        put(at, list as u32, SceUid(state.chunks as i32), 0);
         at
     }
 
@@ -149,6 +209,7 @@ unsafe impl GlobalAlloc for Heap {
             return;
         }
         let state = &mut *self.0.get();
+        (*chunk_of(at)).live -= 1;
         *at.cast::<*mut u8>() = state.free[list as usize];
         state.free[list as usize] = at;
     }
@@ -156,6 +217,7 @@ unsafe impl GlobalAlloc for Heap {
 
 #[global_allocator]
 static ALLOC: Heap = Heap(UnsafeCell::new(State {
+    chunks: ptr::null_mut(),
     free: [ptr::null_mut(); LISTS],
     next: ptr::null_mut(),
     end: ptr::null_mut(),

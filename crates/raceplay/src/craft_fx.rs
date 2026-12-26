@@ -72,6 +72,26 @@ pub fn spark_art(
     SparkArt { library, spark }
 }
 
+/// [`spark_art`] for a program that draws the collision spark and no other effect: the
+/// library holds that one effect and its sprite, and nothing else is read or decoded.
+pub fn collision_spark_art(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    report: &mut Vec<String>,
+) -> SparkArt {
+    let mut library = psys::Library::new();
+    if title.looks.every_texture_lod_levels() != 0.0 {
+        library.chain_every_sprite();
+    }
+    crate::load::effect_library::load_collision_spark(archives, title, track, &mut library, report);
+    let spark = title
+        .effect_on(Trigger::CollisionSpark)
+        .and_then(|spec| library.get(spec.effect))
+        .cloned();
+    SparkArt { library, spark }
+}
+
 /// The exhaust flicker seed for one craft.
 ///
 /// Slot 0 is [`EXHAUST_SEED`] itself and an opponent is that plus its slot, so

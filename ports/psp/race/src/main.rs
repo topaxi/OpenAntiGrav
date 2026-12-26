@@ -1647,6 +1647,8 @@ fn hold_console_shortfall(report: &mut Report) {
 }
 
 unsafe extern "Rust" {
+    /// Gives the kernel back the allocator's empty chunks (`alloc_impl.rs`).
+    pub(crate) safe fn oag_trim_heap();
     /// The allocator's low mark (`alloc_impl.rs`).
     safe static OAG_LOWEST_FREE: core::sync::atomic::AtomicUsize;
 }

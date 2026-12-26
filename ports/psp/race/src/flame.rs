@@ -337,13 +337,10 @@ impl Flame {
                 .ok()
         });
         if let Some(hull) = hull {
-            // The whole effect library is read for one effect; it goes at the end of this.
-            let art = craft_fx::spark_art(
+            let art = craft_fx::collision_spark_art(
                 &mut disc.archives,
                 disc.title,
                 n3ds_drive::field::TRACK,
-                true,
-                oag_race::Mode::SingleRace,
                 &mut report,
             );
             flame.spark = Spark::cut(&art);

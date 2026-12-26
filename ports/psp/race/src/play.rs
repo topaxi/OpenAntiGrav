@@ -84,6 +84,8 @@ pub(crate) fn menu(report: &mut Report) {
     let mut flow = Flow::default();
     let mut asked = script::races().into_iter();
     loop {
+        // What the last race cut its small buffers from and no longer holds.
+        crate::oag_trim_heap();
         // A test run's races fly themselves one after the other, then the menu stays.
         let next = asked.next().map(|track| {
             idle = u32::MAX;
