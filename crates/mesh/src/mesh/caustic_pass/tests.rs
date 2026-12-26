@@ -1,3 +1,4 @@
+use super::super::Bounds;
 use super::*;
 
 #[test]
@@ -41,4 +42,69 @@ fn a_tile_is_seventy_one_and_a_bit_units_and_height_moves_nothing() {
         uv([4.0, 9.0, 4.0], [0.0; 3])
     );
     assert_eq!(UV_SCALE, 0.014);
+}
+
+/// The original lights the pass with no lights, so the GE's colour is the tint times the
+/// vertex colour (`MATERIALUPDATE` 7): a dim vertex takes a dim web, and a vertex that
+/// authors no colour takes the whole tint.
+#[test]
+fn the_pass_is_the_tint_times_the_vertex_colour() {
+    let dim = [25.0 / 255.0, 32.0 / 255.0, 91.0 / 255.0, 0.5];
+    let pass = build(&flagged_triangle([dim, [1.0; 4], [0.75, 0.78, 0.82, 1.0]], [0.0, 0.0, 1.0]))
+        .expect("a drawable pass");
+    let tint = colour(51);
+    let expected = |own: [f32; 4]| std::array::from_fn::<f32, 4, _>(|i| own[i] * tint[i]);
+    assert_eq!(pass.model.vertices[0].colour, expected(dim));
+    assert_eq!(pass.model.vertices[1].colour, expected([1.0; 4]));
+    assert_eq!(pass.model.vertices[2].colour, tint);
+}
+
+/// A circuit model with one flagged opaque triangle of mesh byte 51, vertex `i` coloured
+/// `colours[i]` and authoring one where `lit[i]` is zero.
+fn flagged_triangle(colours: [[f32; 4]; 3], lit: [f32; 3]) -> Model {
+    let vertices: Vec<GpuVertex> = (0..3)
+        .map(|i| {
+            let mut vertex: GpuVertex = bytemuck::Zeroable::zeroed();
+            vertex.colour = colours[i];
+            vertex.lit = lit[i];
+            vertex
+        })
+        .collect();
+    let draw = DrawCall {
+        range: 0..3,
+        texture: None,
+        bounds: Bounds {
+            centre: [0.0; 3],
+            radius: 1.0,
+        },
+        moving: false,
+        culled: false,
+        blend: None,
+        blend_state: None,
+        layer: oag_vex::vex::LAYER_DEFAULT,
+        depth_point: None,
+        alpha_test_ref: None,
+        look: Default::default(),
+        writes_depth: false,
+        node: None,
+        chunk: None,
+    };
+    let mut model = Model::from_draws(
+        "flagged",
+        vertices,
+        vec![0, 1, 2],
+        vec![draw.clone()],
+        [0.0; 3],
+        1.0,
+        1,
+    );
+    model.caustic.draws = vec![CausticDraw {
+        draw,
+        origin: [0.0; 3],
+        scale: 51,
+    }];
+    model.caustic.frames = (0..FRAMES)
+        .map(|_| Arc::new(ModelTexture::rgba8("f".into(), 1, 1, vec![255; 4], None)))
+        .collect();
+    model
 }

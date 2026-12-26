@@ -1,6 +1,6 @@
 //! Pulse's **caustic pass**: a batch whose header flags carry `0x04` is drawn a second time
 //! with one of sixteen ripple frames, its texture coordinate generated from the vertex position,
-//! tinted by a per-mesh byte (`docs/ghidra/functions/psp-pulse-usa/caustic-pass.md`,
+//! tinted by a per-mesh byte times the vertex colour (`docs/ghidra/functions/psp-pulse-usa/caustic-pass.md`,
 //! `docs/rendering/water.md`, "Pulse: textures, and a caustic pass on Vostok Reef").
 //!
 //! This is the CPU half: which draws, their coordinates and tint, and the frame the clock picks.
@@ -63,7 +63,7 @@ pub fn frame_name(index: usize) -> String {
     format!(r"Data\Tex\caustics\save.{:02}.mip", index * 2 + 1)
 }
 
-/// The pass's colour for a mesh whose byte is `scale`: `Gu_Ambient` takes
+/// The pass's tint for a mesh whose byte is `scale`: `Gu_Ambient` takes
 /// `(int)(tint * byte)` per channel in eight bits.
 #[must_use]
 pub fn colour(scale: u8) -> [f32; 4] {
@@ -91,7 +91,8 @@ pub fn uv(position: [f32; 3], origin: [f32; 3]) -> [f32; 2] {
 #[derive(Debug)]
 pub struct Pass {
     /// Every frame's draws one after the other, each frame's the same ranges over the same
-    /// vertices with its own picture; unlit, tinted, blended additively by the picture's alpha.
+    /// vertices with its own picture; unlit, tinted vertex colours, blended additively by the
+    /// picture's alpha times the vertex alpha.
     pub model: Model,
     /// For each of `model.draws`, the circuit draw it redraws (the key its section mask and
     /// frustum bound are looked up by).
@@ -130,7 +131,7 @@ pub fn build(track: &Model) -> Option<Pass> {
             continue;
         };
         let first = indices.len() as u32;
-        let colour = colour(flagged.scale);
+        let tint = colour(flagged.scale);
         for &index in
             &track.indices[flagged.draw.range.start as usize..flagged.draw.range.end as usize]
         {
@@ -138,10 +139,18 @@ pub fn build(track: &Model) -> Option<Pass> {
             let mapped = *slot.get_or_insert_with(|| {
                 let mut vertex = track.vertices[index as usize];
                 vertex.texcoord = uv(vertex.position, flagged.origin);
-                vertex.colour = colour;
+                // The GE lights the pass with no lights, ambient = the tint and material =
+                // the vertex colour where the batch authors one, white where not
+                // (`docs/ghidra/functions/psp-pure-usa/caustic-pass.md`, "The pass's colour").
+                let own = if vertex.lit == 0.0 {
+                    vertex.colour
+                } else {
+                    [1.0; 4]
+                };
+                vertex.colour = std::array::from_fn(|i| own[i] * tint[i]);
                 // The caustic frames are not selected by the base texture's level input.
                 vertex.texcoord2[1] = 0.0;
-                // `plain` whitens a lit vertex; the pass's colour is the tint alone.
+                // `plain` whitens a lit vertex; the pass's colour is already final.
                 vertex.lit = 0.0;
                 vertices.push(vertex);
                 vertices.len() as u32 - 1
