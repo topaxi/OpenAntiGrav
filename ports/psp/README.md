@@ -235,21 +235,38 @@ rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
 ### Tests over USB
 
 `PSPLINK` (a homebrew of the PSPSDK, in its own folder on the memory stick) starts the program
-from a PC and hands it the PC's folder as `host0:`. Put `psp-race.prx` and a `quick.txt` in one
-folder, then in `pspsh`:
+from a PC and hands it the PC's folder as `host0:`. `usb.py` drives it, and refuses what is known
+to hang the PSP:
 
 ```sh
-ldstart host0:/test/psp-race.prx    # the games are still read from ms0:/ISO
-scrshot host0:/shot.bmp             # a picture, while the program draws
-reset                               # back to PSPLINK, for the next start
+export PSPSH=.../pspsh PSPHOST=.../folder    # the folder `usbhostfs_pc` serves
+./usb.py status
+./usb.py start test target/mipsel-sony-psp/release/psp-race.EBOOT.PBP front race=07_Track
+./usb.py press test down cross wait:2 cross:3 l+r
+./usb.py snap shot.bmp
+./usb.py stop
 ```
 
-The program takes `host0:/test/` for its own folder, so reports, records and settings are written
-on the PC. A `pad.bin` there is read every 30 ms and added to the buttons (`race/src/remote.rs`):
-the firmware's 32 button bits, least significant byte first, then the stick's x and y, 128 at
-rest. Without the file, or started off the memory stick, no such thread runs.
+The games are still read from `ms0:/ISO`. The program takes `host0:/test/` for its own folder, so
+reports, records and settings are written on the PC. A `pad.bin` there is read every 30 ms and
+added to the buttons (`race/src/remote.rs`): the firmware's 32 button bits, least significant byte
+first, then the stick's x and y, 128 at rest. Without the file, or started off the memory stick,
+no such thread runs.
 
-There is no sound this way, and the program does not try: loading the firmware's mixer is either
-refused (0x80111104) or never comes back, waiting for the Media Engine on
-`SceMediaEngineRpcWait` (PSP-3000, LME 6.61, 2026-12-26). A run without sound is faster
-than a player's: compare speed only between runs started the same way.
+What hangs it (PSP-3000, LME 6.61, 2026-12-26), and what to do instead:
+
+| Not this | Because | Instead |
+| --- | --- | --- |
+| `ldstart` on a `.prx` while `build-race.sh` runs | cargo's file is whole but `fix-prx.py` has not been over it, and `ldstart` never comes back | `usb.py start`, which looks at the sections (`usb.py check`) |
+| `ldstart flash0:/kd/sc_sascore.prx` | its first mix waits for the Media Engine for ever | no sound over USB: the program does not try |
+| `reset` with `sceSAScore` loaded | the PSP hung in that second, once | `usb.py stop`, which refuses |
+| `modstun` or `kill` on the running program | it stopped at a breakpoint and the link was gone | leave the race by its own menu, then `usb.py stop` |
+
+- A PSP that hangs keeps its USB link, so `lsusb` proves nothing: `usb.py status` asks the shell.
+  Only the power switch, held for ten seconds, helps then.
+- A race of eight takes some 20 seconds to load, with the menu still on the screen.
+- A load that waits on `SceMediaEngineRpcWait` is not a hang yet: `usb.py free` sets the event, and
+  the race went on without sound.
+- There is no sound because loading the firmware's mixer is either refused (0x80111104) or waits
+  for the Media Engine. A run without sound is faster than a player's: compare speed only between
+  runs started the same way.
