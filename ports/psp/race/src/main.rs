@@ -97,7 +97,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 23: drives itself";
+const NAME: &str = "OpenAntiGrav test 26";
 /// The original's near plane (`docs/ghidra/functions/psp-pulse-usa/section-view-cull.md`): a farther
 /// one cuts the exhaust's ribbon and the walls beside the camera.
 const NEAR: f32 = oag_fx::psys::guard::NEAR_PLANE;
