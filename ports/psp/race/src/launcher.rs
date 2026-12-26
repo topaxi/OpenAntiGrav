@@ -74,7 +74,7 @@ pub(crate) fn choose(
         lowest_free(),
     ));
     report.save();
-    let picked = shown.run(idle, auto.then_some(SHOWN))?;
+    let picked = shown.run(report, idle, auto.then_some(SHOWN))?;
     drop(shown);
     route::release_fields();
     let released = free();
@@ -85,6 +85,10 @@ pub(crate) fn choose(
     report.save();
     Ok(picked.and_then(|path| games.iter().find(|g| g.path == path).cloned()))
 }
+
+/// The rows of a title letter's distance field worked out between two pictures, about 2 ms
+/// each on a PSP.
+const ROWS_A_PICTURE: usize = 4;
 
 /// The chooser and the pages it is drawn from.
 struct Shown {
@@ -170,13 +174,20 @@ impl Shown {
 
     /// The chooser until a game is picked, or nothing was pressed for `idle` frames. `after`
     /// frames picks the cursor's by itself.
-    fn run(&mut self, idle: &mut u32, after: Option<u32>) -> Result<Option<String>, String> {
+    fn run(
+        &mut self,
+        report: &mut Report,
+        idle: &mut u32,
+        after: Option<u32>,
+    ) -> Result<Option<String>, String> {
         let mut screen = gu::Gpu::new();
         screen.vsync = true;
         screen.flush();
         let mut input = Input::default();
         let mut held = pad().buttons;
         let mut frames = 0;
+        // The titles turn into one another once this is done, a few rows a picture.
+        let (began, mut ready) = (now(), false);
         let picked = loop {
             let data = pad();
             if data.buttons.bits() != held.bits() {
@@ -198,6 +209,14 @@ impl Shown {
             *idle = idle.saturating_sub(1);
             let list = self.chooser.draw(&self.loaded.sheet);
             self.present(&mut screen, &list);
+            if !ready && self.chooser.warm_title_fields(ROWS_A_PICTURE) {
+                ready = true;
+                report.say(format!(
+                    "title letters ready {} ms after the first picture",
+                    now().wrapping_sub(began) / 1000
+                ));
+                report.save_aside();
+            }
         };
         // The picked game's picture grows to the screen and stays there while it loads.
         if picked.is_some() && self.chooser.leave() {

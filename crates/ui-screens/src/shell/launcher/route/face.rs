@@ -1,8 +1,9 @@
 //! The title's lettering: Unbounded ExtraBold (`licences/Unbounded-OFL.txt`), its capitals
-//! kept as outlines in `unbounded.txt` and rasterised once per size on the art worker.
+//! kept as outlines in `unbounded.txt` and rasterised once per size on the art worker. A letter
+//! turning into another reads distance fields, worked out apart ([`prepare`], [`warm`]); until
+//! they are there the new title stands at once.
 
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock};
 
 use oag_hud::sprite::DecodedImage;
 use oag_ui::frontend::Draw;
@@ -18,7 +19,6 @@ fn face() -> &'static Face {
 /// The sheet entries: every letter at every size.
 #[must_use]
 pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
-    fields();
     lettering::letters(face(), pixels)
         .into_iter()
         .filter_map(|(key, width, height, svg)| kit::raster(key, &svg, width, height))
@@ -85,12 +85,17 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
 /// takes its place, and the rest of the word follows the last one matched.
 pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned: f32) {
     let after = place(to, room);
-    if turned >= 1.0 || from == to {
+    // Never waits: the art worker holds the fields while it works them out.
+    let kept = (turned < 1.0 && from != to)
+        .then(|| FIELDS.try_lock().ok())
+        .flatten();
+    let fields = kept.as_ref().and_then(|kept| kept.as_ref());
+    let Some(fields) = fields.filter(|f| f.ready(from) && f.ready(to)) else {
         for &slot in after.iter().flatten() {
             still(ink, slot, color);
         }
         return;
-    }
+    };
     let t = turned * turned * (3.0 - 2.0 * turned);
     let before = place(from, room);
     let [left, top, _, tall] = room;
@@ -119,19 +124,26 @@ pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned
                         still(ink, slot(b.letter, now), color);
                     } else {
                         let shapes = (Some(a.letter), Some(b.letter));
-                        morph(ink, slot(b.letter, now), shapes, color, t);
+                        morph(ink, fields, slot(b.letter, now), shapes, color, t);
                     }
                 }
                 (Some(a), None) => {
                     let gone = (t * 2.0).min(1.0);
                     let at = slot(a.letter, stands(a) + behind);
-                    morph(ink, at, (Some(a.letter), None), faint(1.0 - gone), gone);
+                    morph(
+                        ink,
+                        fields,
+                        at,
+                        (Some(a.letter), None),
+                        faint(1.0 - gone),
+                        gone,
+                    );
                 }
                 (None, Some(b)) => {
                     // After the old ones have made room.
                     let here = (t * 2.0 - 1.0).max(0.0);
                     let at = slot(b.letter, stands(b) + ahead);
-                    morph(ink, at, (None, Some(b.letter)), faint(here), here);
+                    morph(ink, fields, at, (None, Some(b.letter)), faint(here), here);
                 }
                 (None, None) => {}
             }
@@ -183,61 +195,93 @@ const DEEP: f32 = 0.24;
 /// shape between the two.
 type Field = [[f32; ACROSS]];
 
-/// Every letter's field in one block, so that [`release`] gives it all back: rows of each letter
-/// after the other's.
+/// The fields of the letters asked for in one block, so that [`release`] gives it all back:
+/// [`DOWN`] rows of each letter of `order` after the other's, filled front to back.
 struct Fields {
     rows: Vec<[f32; ACROSS]>,
-    letters: BTreeMap<char, usize>,
+    order: Vec<char>,
 }
 
 impl Fields {
     fn get(&self, letter: char) -> Option<&Field> {
-        let first = *self.letters.get(&letter)?;
+        let first = self.order.iter().position(|&c| c == letter)? * DOWN;
         self.rows.get(first..first + DOWN)
+    }
+
+    /// Whether every letter of `text` that has an outline has its field.
+    fn ready(&self, text: &str) -> bool {
+        letters_of(text).all(|c| self.get(c).is_some())
     }
 }
 
-static FIELDS: Mutex<Option<Arc<Fields>>> = Mutex::new(None);
+static FIELDS: Mutex<Option<Fields>> = Mutex::new(None);
 
-/// Every letter's field, worked out once until [`release`]. [`artwork`] asks first, on the art
-/// worker.
-fn fields() -> Arc<Fields> {
-    let mut kept = FIELDS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    kept.get_or_insert_with(|| {
-        let face = face();
-        let mut rows = Vec::with_capacity(face.glyphs.len() * DOWN);
-        let mut letters = BTreeMap::new();
-        for (&letter, glyph) in &face.glyphs {
-            letters.insert(letter, rows.len());
-            rows.extend(field(glyph.path, face.cap));
-        }
-        Arc::new(Fields { rows, letters })
-    })
-    .clone()
-}
-
-/// Lets the fields go, over a megabyte: a port that leaves the chooser for a race has no other
-/// use for them.
-pub fn release() {
+fn lock() -> std::sync::MutexGuard<'static, Option<Fields>> {
     FIELDS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take();
 }
 
-fn field(path: &str, cap: f32) -> Vec<[f32; ACROSS]> {
+/// The letters of `text` the face has an outline for.
+fn letters_of(text: &str) -> impl Iterator<Item = char> {
+    let face = face();
+    text.chars()
+        .map(|c| oag_ui::font::base_letter(c).to_ascii_uppercase())
+        .filter(move |c| face.glyphs.contains_key(c))
+}
+
+/// Every letter's field, worked out once until [`release`].
+pub fn prepare() {
+    let all: String = face().glyphs.keys().collect();
+    warm(&[&all], usize::MAX);
+}
+
+/// Works out up to `rows` more rows of the fields the letters of `titles` need, and says whether
+/// they are all there. A console asks between two pictures.
+pub fn warm(titles: &[&str], rows: usize) -> bool {
+    let face = face();
+    let mut kept = lock();
+    let fields = kept.get_or_insert_with(|| Fields {
+        rows: Vec::new(),
+        order: Vec::new(),
+    });
+    let mut new: Vec<char> = titles.iter().flat_map(|title| letters_of(title)).collect();
+    new.sort_unstable();
+    new.dedup();
+    new.retain(|c| !fields.order.contains(c));
+    fields.order.append(&mut new);
+    let wanted = fields.order.len() * DOWN;
+    fields.rows.reserve_exact(wanted - fields.rows.len());
+    let mut left = rows;
+    while left > 0 && fields.rows.len() < wanted {
+        let letter = fields.order[fields.rows.len() / DOWN];
+        let first = fields.rows.len() % DOWN;
+        let many = left.min(DOWN - first);
+        let glyph = &face.glyphs[&letter];
+        fields
+            .rows
+            .extend(field(glyph.path, face.cap, first..first + many));
+        left -= many;
+    }
+    fields.rows.len() == wanted
+}
+
+/// Lets the fields go (17 KiB a letter): a port that leaves the chooser for a race has no other
+/// use for them.
+pub fn release() {
+    lock().take();
+}
+
+fn field(path: &str, cap: f32, rows: std::ops::Range<usize>) -> Vec<[f32; ACROSS]> {
     let edges: Vec<_> = edges(path)
         .into_iter()
         .map(|edge| edge.map(|[x, y]| [x / cap, y / cap]))
         .collect();
-    (0..DOWN)
-        .map(|row| {
-            let y = 1.0 + ABOVE - row as f32 * STEP;
-            std::array::from_fn(|column| depth(&edges, [LEFT + column as f32 * STEP, y]))
-        })
-        .collect()
+    rows.map(|row| {
+        let y = 1.0 + ABOVE - row as f32 * STEP;
+        std::array::from_fn(|column| depth(&edges, [LEFT + column as f32 * STEP, y]))
+    })
+    .collect()
 }
 
 /// How far `at` is from the nearest edge, negative where the outline does not wind around it.
@@ -352,8 +396,14 @@ fn spans(row: &[f32; ACROSS]) -> Vec<[f32; 2]> {
 
 /// Draws a shape `t` of the way from one letter to another, `None` for no letter at all: a letter
 /// thins away to nothing and grows from it.
-fn morph(ink: &mut Ink, slot: Slot, shapes: (Option<char>, Option<char>), color: Rgba, t: f32) {
-    let fields = fields();
+fn morph(
+    ink: &mut Ink,
+    fields: &Fields,
+    slot: Slot,
+    shapes: (Option<char>, Option<char>),
+    color: Rgba,
+    t: f32,
+) {
     let field = |letter: Option<char>| letter.and_then(|c| fields.get(c));
     let (a, b) = (field(shapes.0), field(shapes.1));
     let sample = |row: usize, column: usize| match (a, b) {
@@ -396,23 +446,91 @@ mod tests {
 
     #[test]
     fn a_field_reads_back_as_its_letter() {
+        prepare();
+        let kept = lock();
+        let fields = kept.as_ref().expect("prepared");
         let middle =
-            |letter: char| spans(&fields().get(letter).expect("a letter")[DOWN / 2 - 4]).len();
+            |letter: char| spans(&fields.get(letter).expect("a letter")[DOWN / 2 - 4]).len();
         assert_eq!((middle('I'), middle('O'), middle('U')), (1, 2, 2));
         // The cap height's stem, between the outline's own edges.
         let glyph = &face().glyphs[&'I'];
-        let [left, right] = spans(&fields().get('I').expect("I")[DOWN / 2])[0];
+        let [left, right] = spans(&fields.get('I').expect("I")[DOWN / 2])[0];
         assert!((left - glyph.left / face().cap).abs() < 0.01);
         assert!((right - glyph.right / face().cap).abs() < 0.01);
     }
 
     #[test]
     fn a_letter_thinned_all_the_way_is_gone() {
-        let fields = fields();
-        for &letter in fields.letters.keys() {
+        prepare();
+        let kept = lock();
+        let fields = kept.as_ref().expect("prepared");
+        for &letter in &fields.order {
             let field = fields.get(letter).expect("its own letter");
             let deepest = field.iter().flatten().copied().fold(0.0, f32::max);
             assert!((0.01..=DEEP).contains(&deepest), "{letter}: {deepest}");
         }
+    }
+
+    #[test]
+    fn a_few_rows_at_a_time_make_the_same_fields_for_the_titles_letters_alone() {
+        release();
+        let titles = ["WIPEOUT PURE", "WIPEOUT PULSE"];
+        let mut steps = 0;
+        while !warm(&titles, 5) {
+            steps += 1;
+        }
+        assert!(steps > 1);
+        let kept = lock();
+        let fields = kept.as_ref().expect("warmed");
+        assert_eq!(fields.order.len(), "EILOPRSTUW".len());
+        assert!(fields.ready(titles[0]) && fields.ready(titles[1]));
+        assert!(fields.get('A').is_none());
+        let face = face();
+        let whole = field(face.glyphs[&'U'].path, face.cap, 0..DOWN);
+        assert_eq!(fields.get('U').expect("U"), &whole[..]);
+    }
+
+    #[test]
+    fn a_title_turns_only_once_its_letters_are_there() {
+        release();
+        let sheet = oag_hud::sprite::Sheet::default();
+        let drawn = |turned| {
+            let mut ink = Ink::new(&sheet, 1.0);
+            turn(
+                &mut ink,
+                "WIPEOUT PURE",
+                "WIPEOUT PULSE",
+                ROOM,
+                [1.0; 4],
+                turned,
+            );
+            ink.out
+        };
+        assert_eq!(drawn(0.5), drawn(1.0));
+        while !warm(&["WIPEOUT PURE", "WIPEOUT PULSE"], DOWN) {}
+        assert_ne!(drawn(0.5), drawn(1.0));
+    }
+
+    #[test]
+    fn a_title_is_drawn_while_the_fields_are_being_worked_out() {
+        let (done, drawn) = std::sync::mpsc::channel();
+        let held = lock();
+        let picture = std::thread::spawn(move || {
+            let sheet = oag_hud::sprite::Sheet::default();
+            let mut ink = Ink::new(&sheet, 1.0);
+            turn(
+                &mut ink,
+                "WIPEOUT PURE",
+                "WIPEOUT PULSE",
+                ROOM,
+                [1.0; 4],
+                0.5,
+            );
+            done.send(()).expect("the test waits");
+        });
+        let waited = drawn.recv_timeout(std::time::Duration::from_secs(20));
+        drop(held);
+        picture.join().expect("the picture");
+        waited.expect("turn waited for the fields");
     }
 }
