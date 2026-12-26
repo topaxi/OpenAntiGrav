@@ -35,4 +35,12 @@ refuses a room that asks for it. `--track` on the command line races it: that is
 ## Cross-check
 
 - **HD: checked, differs.** Its `Sol 2` is `07_Track`, which the compare does not match, and Omega's rule is asked under 2048's modes alone.
-- **2048 (Vita): not checkable here.** Its program was not at hand and its files author no such text, so its race box keeps every circuit open.
+- **2048 (Vita): checked, no such rule found (confidence 70).** v1.04 (`/2048/eboot-vita-2048-eu-v104.elf`, static, 2026-12-26) holds neither `SolHint` nor `FE_TRACK_HINT_1`.
+  Its three `sol` strings are entries of tables that pair a circuit's name with its picture (`0x81428d0c`, read once, at `0x81060c9c`, beside every other circuit's) or its number
+  (`0x814b11d0`, `0x814ddf90`); none is compared alone. A compare by circuit number was not looked for. The original has no race box
+  ([2048-campaign.md](../../../formats/2048-campaign.md)): an event names its circuit, class and craft, so there is no free pick to refuse. Ours keeps every circuit open there.
+
+## Why Sol (a guess, not read)
+
+Sol has gaps in its road that a craft has to jump. In this engine the weaker 2048 craft in D fall short at line samples 3556 to 3622 and at about 4325 and are put back, up to seven times in
+12,000 ticks. A free pick of class and craft would let a player onto the circuit with a craft that barely makes the jumps; the campaign's events pick both. Nothing in the program states a reason.
