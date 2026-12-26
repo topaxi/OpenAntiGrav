@@ -369,7 +369,11 @@ fn a_click_on_a_drawn_row_picks_it_unless_it_will_not_open() {
 #[test]
 fn hovering_a_row_moves_the_cursor_and_the_wheel_steps_it() {
     let mut launcher = Launcher::new(vec![playable("a.chd"), playable("b.chd")]);
+    // A window taller than the grid: the rows and their targets follow the title up.
+    let at_16_9 = drawn_row_pens(&launcher);
+    launcher.set_stage(44.0, 0.0, true);
     let pens = drawn_row_pens(&launcher);
+    assert!(pens[1].1 < at_16_9[1].1);
     let hover = oag_ui::pointer::Pointer {
         at: Some((pens[1].0 + 2.0, pens[1].1 + 2.0)),
         moved: true,

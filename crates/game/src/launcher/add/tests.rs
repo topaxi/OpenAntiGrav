@@ -293,6 +293,7 @@ fn the_copy_shows_progress_and_cancel_asks_it_to_stop() {
     click_on(&mut l, "CANCEL");
     assert!(l.copy_cancelled());
     l.finish_add(Added::Cancelled);
+    assert_eq!(l.add_title(), "WIPEOUT PULSE", "as while it was copied");
     let shown = said(&l).join("\n");
     assert!(
         shown.contains("Cancelled. Your original file was not changed."),
@@ -380,6 +381,7 @@ fn a_failed_add_says_the_original_is_unchanged() {
     click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.finish_add(Added::Failed("the disk is full".into()));
+    assert_eq!(l.add_title(), "WIPEOUT PULSE", "as while it was copied");
     let shown = said(&l).join("\n");
     assert!(
         shown.contains("That did not work: the disk is full. Your original file was not changed."),
