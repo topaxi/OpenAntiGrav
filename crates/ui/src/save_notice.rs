@@ -264,19 +264,19 @@ pub fn answers(strings: &StringTable) -> (String, String) {
     }
 }
 
-/// How high a glyph of the notice is, in grid units per unit of scale.
-const GLYPH_HEIGHT: f32 = 16.0;
-/// A character's width at scale 1, a little wide: the backing is sized from it.
-const CHAR_WIDTH: f32 = 9.0;
+/// The overlay font's glyph height and character width at scale 1, in grid units.
+const GLYPH_HEIGHT: f32 = 10.0;
+const CHAR_WIDTH: f32 = 6.0;
 const SCALE: f32 = 0.75;
-const PADDING: f32 = 5.0;
-/// The gap between the box and the grid's edges.
+const PADDING: f32 = 3.0;
+/// The least gap between the box and the grid's sides.
 const MARGIN: f32 = 4.0;
 const BACKING: [f32; 4] = [0.02, 0.03, 0.05, 0.85];
 const TEXT: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 const WARNING: [f32; 4] = [1.0, 0.72, 0.3, 1.0];
 
-/// The line's box, top centre of a `grid` wide `(width, height)`.
+/// The line's box, a tab flush with the top edge of a `grid` wide `(width, height)`: low
+/// enough to clear the pickup icon of a split screen's upper view.
 #[must_use]
 pub fn draw(line: Line, text: &str, grid: (f32, f32)) -> Vec<Draw> {
     let width = (text.chars().count() as f32 * CHAR_WIDTH * SCALE + 2.0 * PADDING)
@@ -285,12 +285,12 @@ pub fn draw(line: Line, text: &str, grid: (f32, f32)) -> Vec<Draw> {
     let left = (grid.0 - width) * 0.5;
     vec![
         Draw::Fill {
-            rect: [left, MARGIN, width, height],
+            rect: [left, 0.0, width, height],
             color: BACKING,
         },
         Draw::Text {
             x: grid.0 * 0.5,
-            y: MARGIN + PADDING,
+            y: PADDING,
             scale: SCALE,
             color: if matches!(line, Line::Failed(_)) {
                 WARNING
