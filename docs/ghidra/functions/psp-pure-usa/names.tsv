@@ -401,3 +401,15 @@
 0x08851b98	function	Mine_HitCraft	86	weapons.md
 0x08851cbc	function	Mine_SweepCraftTrigger	85	weapons.md
 0x0881f1dc	function	Hud_UpdateWrongWay	85	../psp-pulse-usa/hud-wrong-way.md
+0x08860044	function	BillboardManager_Construct	88	billboards.md
+0x0886011c	function	BillboardManager_BuildPool	92	billboards.md
+0x088606b4	function	BillboardManager_Reset	85	billboards.md
+0x08860274	function	Billboard_CreateFromColour	90	billboards.md
+0x08860508	function	Billboard_CreateFromLocation	65	billboards.md
+0x08860754	function	Billboard_ConstructResource	80	billboards.md
+0x088e0558	function	Rng_SetSeed	88	billboards.md
+0x088e0568	function	Rng_Next	92	billboards.md
+0x088b2d44	function	AppClock_Advance	60	billboards.md
+0x08a8e7c8	data	g_billboard_manager	92	billboards.md
+0x08a8e7d0	data	g_billboard_seed	92	billboards.md
+0x08b17c18	data	g_app_clock	65	billboards.md

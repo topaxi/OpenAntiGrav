@@ -5,8 +5,10 @@
 //! per-race pool: the first entry whose type matches and whose colour mask shares
 //! a bit with the slot's, which then goes to the back of the pool. **The pool is
 //! `Data\Plugins\PI004\Definition.xml`'s 35 entries in file order, shuffled once
-//! by `FUN_08900e90`'s fixed swap loop** - no random number is involved, so every
-//! race of a circuit hands the same slots the same adverts.
+//! by `FUN_08900e90`'s fixed swap loop** - on Pulse no random number is involved, so
+//! every race of a circuit hands the same slots the same adverts. Pure seeds the same
+//! loop from its application clock instead
+//! (`docs/ghidra/functions/psp-pure-usa/billboards.md`), which this module does not do.
 //!
 //! **Confidence 90 for the order, 80 for the draws over several slots.** A live
 //! PPSSPP read of the pool in a Talon's Junction race (2026-10-06) matched this

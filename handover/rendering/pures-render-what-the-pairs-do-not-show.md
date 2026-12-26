@@ -107,7 +107,7 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
 
 11. **The circuit pairs' residual, split** (2026-11-27, `docs/tools/compare-page.md`, "The Pure circuit pairs' residual, split by region and cause"). In order of what to wire:
     (a) ~~The presented lag, 1 to 2 frames~~ wired 2026-11-27 (`docs/tools/compare-page.md`, "The presented lag, wired"); the Zone pairs inherit it unread. (b) The lap counter's `/3` sits 17 px right of the original's on all twelve; read Pure's `Hud` lap widgets.
-    (c) ~~The billboard slots~~ drawn 2026-12-26; which card the original puts in a slot is unread (the pool order is inherited from Pulse). (d) The largest share: background detail above the
+    (c) ~~The billboard slots~~ drawn 2026-12-26; which card the original puts in a slot is seeded from its application clock (`docs/ghidra/functions/psp-pure-usa/billboards.md`), not wired. (d) The largest share: background detail above the
     horizon (24 to 35 % of each score) has no identified cause; a GE list reading the scenery's `TEXLEVEL` bias is the next measurement.
 
 13. **Open sea: drawn** (2026-11-30, `pure-water-cull`;

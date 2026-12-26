@@ -805,9 +805,11 @@ Nuova 33 % (one dump each; frames at two moments about 3 s apart).
   still refused (`adverts::tests`). `oag_pure::TITLE.adverts` draws the screens
   (`billboard_adverts_ground_truth::pure_draws_the_adverts_on_its_circuits_screens`).
   Confidence **90** for the camera and the pass, as above.
-- **Inherited from Pulse PSP, not measured on Pure**: which advert the pool hands a colour
-  slot (`oag_tables::billboard_pool`), and the 5-6-5 card store. The cards shown are not the
-  original's choice card for card. No Pure manifest names a slot 8, so no gantry card exists.
+- **Which advert a colour slot gets is not Pulse's law**: Pure shuffles its pool with a generator
+  seeded from the application clock, so it changes from load to load
+  ([`billboards.md`](../psp-pure-usa/billboards.md)). Ours still draws with Pulse's fixed counter,
+  chosen. The card target is 5-6-5 as inherited, but Pure dithers it (same page).
+  No Pure manifest names a slot 8, so no gantry card exists.
 - Pure's circuit files carry many camera nodes as well (8 to 52 names per `track.vex`). The
   reader now returns them; nothing uses them on Pure, because its destroy camera reads them
   only where `circuit_effects` applies, and that is unread on Pure. Whether the original cuts
