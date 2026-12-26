@@ -104,6 +104,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: None,
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(false, "Wipeout Pulse"),
     exact_record_scale: false,
+    grid_drop: None,
     free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout Pulse"),
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),

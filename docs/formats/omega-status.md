@@ -2462,7 +2462,8 @@ Ranked, by what each would remove:
    plain program's light inputs are still unread. Crowds only reach the pairs that show stands.
 5. **Pose, Capital Reach only**: the Auricom banner sits about 480 px further left in ours at 1920 and the road lines
    lean the other way: ours' grid slot or heading differs from the original's. Its scenery +21.6 is that, so this pair
-   cannot judge a render change until the pose is matched.
+   cannot judge a render change until the pose is matched. **Closed 2026-12-26**: the heading was 28.8 degrees off, and the grid is now
+   the original's on every circuit ([grid-layout.md](../ghidra/functions/ps4-omega-eu/grid-layout.md)).
 
 **Closed negatives.** Exposure is not still ramping at the grab: the static bias is the same at ticks 30, 100 and 300
 (Queens Mall -20.8, -20.9, -21.2). A scalar specular fed from `Sun specular intensity` (ours reads HD's `Sun specular
