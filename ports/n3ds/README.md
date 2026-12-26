@@ -44,9 +44,12 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. The picks of the last race started from
-the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]` and `[ai]`
-sections; a test build neither reads nor writes it.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds AUDIO (SFX VOLUME, MASTER
+VOLUME) and CONTROLS (SIDESHIFT, PILOT ASSIST), and EXTRAS holds LICENCES; the pause screen has
+no GAME OPTIONS. The picks of the last race started from the menu are kept in
+`sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]` and `[ai]` sections, and the OPTIONS
+rows in `[audio]` and `[controls]`, written as `records.toml` is, in two copies; a test build
+neither reads nor writes it.
 
 The steps of the walk (menu, loading, race, pause, results) and what each press does in them
 are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
