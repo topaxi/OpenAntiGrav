@@ -244,6 +244,7 @@ fn a_replay_of_a_timed_event_rebuilds_its_clock() {
         "default",
         seed,
     ));
+    let rules = race.core.sim.rules_hash();
     for _ in 0..600 {
         race.tick(&PlayerInputs::none());
         race.core.sim.drain_cues();
