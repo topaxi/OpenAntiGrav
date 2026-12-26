@@ -50,6 +50,17 @@ impl BombPart {
     }
 }
 
+/// Which of the two gantry hologram programs a [`Surface::Gantry`] head row runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GantryKind {
+    /// The blended halo and strip: `colour` at `(overlay + bias) * mask`.
+    Glow { bias: f32, masked: bool },
+    /// The strip's glass: black at a constant alpha.
+    Film { alpha: f32 },
+    /// The lettering: a facing ramp, its probe reflection and the overlay.
+    Ramp,
+}
+
 /// A shader program, or the plain additive layer a row without one carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Surface {
@@ -163,6 +174,15 @@ pub enum Surface {
         static_rate: f32,
         alpha: f32,
     },
+    /// Tech De Ra's gantry holograms (`mesh::rcs::gantry_hologram`): the head row, its `rates`
+    /// `[stretch, drift, tile]`; the [`Surface::GantryColour`] rows follow it.
+    Gantry {
+        rates: [f32; 3],
+        scroll: f32,
+        kind: GantryKind,
+    },
+    /// One colour of a [`Surface::Gantry`] entry.
+    GantryColour { tint: [f32; 3] },
     /// HD's emissive-in-alpha families; `specular_map` says the third binding is the specular
     /// map (`mesh::rcs::alpha_emissive`).
     PictureAlphaEmissive { tint: [f32; 3], specular_map: bool },

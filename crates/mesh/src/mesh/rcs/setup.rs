@@ -221,6 +221,16 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, holo_layers);
+    let gantry = super::gantry_hologram::gantry_hologram(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut looks),
+        (&mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, gantry);
     // A screen-grab refraction claims its slots last, for the same reason:
     // it writes an entry into the table.
     super::refraction::refraction(
@@ -578,6 +588,17 @@ pub(super) fn material_setup(
         super::mag_wave::merge(&mut mag_emissive, lit.third);
         super::mag_wave::merge(&mut wave_maps, lit.fourth);
     }
+    // `d_s_n_r`'s specular map, on the slots no program above holds.
+    let reflection_maps = super::alpha_emissive::specular_reflection(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, reflection_maps);
     // A Detonator medal takes its slot and two entries, its probe as its picture and its normal
     // map third. Last: the water family would otherwise claim its slot and drop its picture.
     let medal_maps = super::medal::medal(

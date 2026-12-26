@@ -204,6 +204,7 @@ mod twin_blend;
 mod uv_overlay;
 pub use pads::{build_pads, build_weapon_pads};
 mod bounds;
+mod gantry_hologram;
 mod glass_sheen;
 mod glow;
 mod hull_overlay;
@@ -997,6 +998,11 @@ fn build_with_options(
                             stride,
                         ),
                     ),
+                );
+                let (lightmap_texcoords, texcoords2) = gantry_hologram::route(
+                    surface.look,
+                    (mesh, model_blob, submesh, stride),
+                    (lightmap_texcoords, texcoords2),
                 );
                 let (lightmap_texcoords, texcoords2) = falls::route(
                     surface.roles,

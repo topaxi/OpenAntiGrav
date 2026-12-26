@@ -371,6 +371,12 @@ pub struct Report {
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
+    /// `super::gantry_hologram`.
+    /// `super::alpha_emissive::specular_reflection`.
+    pub specular_reflection_bound: usize,
+    pub specular_reflection_unread: usize,
+    pub gantry_hologram_bound: usize,
+    pub gantry_hologram_unread: usize,
     /// `dc_hologramwithstatic` materials on a program variant other than the unlit combine.
     pub static_hologram_other_shape: usize,
     /// `dc_hologramwithstatic` materials left as the generic reading drew them: a picture or a
@@ -805,6 +811,18 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} billboard layer(s) whose opacity curve could not be bound (drawn at full strength)"
+            ),
+        } + &match self.specular_reflection_bound + self.specular_reflection_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} material(s) with the specular map bound, {} left as the generic reading",
+                self.specular_reflection_bound, self.specular_reflection_unread
+            ),
+        } + &match self.gantry_hologram_bound + self.gantry_hologram_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} gantry hologram material(s) bound, {} with a picture or parameter missing",
+                self.gantry_hologram_bound, self.gantry_hologram_unread
             ),
         } + &match self.static_hologram_bound {
             0 => String::new(),
