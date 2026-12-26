@@ -231,3 +231,25 @@ it, or with another `libm`, go through every float, once `build-race.sh` has mad
 rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
   target/libm-psp/src/lib.rs -o target/libm-test && target/libm-test every_float --ignored
 ```
+
+### Tests over USB
+
+`PSPLINK` (a homebrew of the PSPSDK, in its own folder on the memory stick) starts the program
+from a PC and hands it the PC's folder as `host0:`. Put `psp-race.prx` and a `quick.txt` in one
+folder, then in `pspsh`:
+
+```sh
+ldstart host0:/test/psp-race.prx    # the games are still read from ms0:/ISO
+scrshot host0:/shot.bmp             # a picture, while the program draws
+reset                               # back to PSPLINK, for the next start
+```
+
+The program takes `host0:/test/` for its own folder, so reports, records and settings are written
+on the PC. A `pad.bin` there is read every 30 ms and added to the buttons (`race/src/remote.rs`):
+the firmware's 32 button bits, least significant byte first, then the stick's x and y, 128 at
+rest. Without the file, or started off the memory stick, no such thread runs.
+
+There is no sound this way: `sceUtilityLoadModule` is refused (0x80111104, PSP-3000, LME 6.61,
+2026-12-26). `sc_sascore.prx` loaded by hand links, but its first mix waits for the Media Engine
+(`SceMediaEngineRpcWait`), which nothing has started, and the program hangs. A run without sound
+is faster than a player's: compare speed only between runs started the same way.

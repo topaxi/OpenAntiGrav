@@ -62,6 +62,7 @@ mod painter;
 mod pages;
 mod launcher;
 mod parts;
+mod remote;
 mod report;
 mod platform;
 mod play;
@@ -150,6 +151,7 @@ fn pad() -> SceCtrlData {
     let mut data = SceCtrlData::default();
     // SAFETY: one record is asked for and one is given.
     unsafe { sys::sceCtrlPeekBufferPositive(&mut data, 1) };
+    remote::add_to(&mut data);
     data
 }
 
@@ -1820,6 +1822,7 @@ extern "C" fn main(length: isize, started_by: *const *const u8) -> isize {
         // through both `module_start` and `std`, in the second argument's place.
         report::set_folder(unsafe { core::slice::from_raw_parts(started_by.cast(), length) });
     }
+    remote::start();
     psp_main();
     run();
     0
