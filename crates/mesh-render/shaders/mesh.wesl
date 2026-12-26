@@ -240,12 +240,12 @@ fn blend_out(in: VertexOutput) -> vec4<f32> {
         // A fin adds its lit colour times `(y * b)^2`, faded by the fog rather than towards it
         // (`zone_fin`).
         let weight = in.lightmap_texcoord.z * in.lightmap_texcoord.z;
-        let clear = fogged(shade_out.colour, in.world, in.view_depth, in.slots)
-            - fogged(vec3<f32>(0.0), in.world, in.view_depth, in.slots);
+        let clear = fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x)
+            - fogged(vec3<f32>(0.0), in.world, in.view_depth, in.slots, in.lightmap_texcoord.x);
         return vec4<f32>(target_out(clear * weight), 1.0);
     }
     return vec4<f32>(
-        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
         shaded.a
     );
 }
@@ -261,7 +261,7 @@ fn fs_main_blend_velocity(in: VertexOutput) -> BlendMrtOutput {
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return BlendMrtOutput(
         vec4<f32>(
-            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
             shaded.a
         ),
         vec4<f32>(velocity_of(in), 0.0, shaded.a),
@@ -307,7 +307,7 @@ fn alpha_test_out(in: VertexOutput) -> vec4<f32> {
     }
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return vec4<f32>(
-        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
         stamped_alpha(in, shaded.a)
     );
 }
@@ -359,7 +359,7 @@ fn fs_main_alpha_test_velocity(in: VertexOutput) -> MrtOutput {
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return MrtOutput(
         vec4<f32>(
-            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
             stamped_alpha(in, shaded.a)
         ),
         velocity_of(in),
