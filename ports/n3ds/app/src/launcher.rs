@@ -3,7 +3,7 @@
 //! let go before a race loads.
 
 use ctru::prelude::*;
-use n3ds_drive::folders::Folder;
+use n3ds_drive::folders::{self, Folder};
 use n3ds_drive::{Button, Input, art};
 use oag_display::space::Space;
 use oag_hud::sprite::Sheet;
@@ -227,7 +227,8 @@ fn row(folder: &Folder) -> Candidate {
         .ok()
         .and_then(|text| text.split('|').next().map(str::to_string));
     let state = match (&folder.refusal, folder.title) {
-        (Some(why), _) => State::Unavailable(why.clone()),
+        // The footer is one line and cuts the rest of the message off.
+        (Some(_), _) => State::Unavailable(folders::CONVERT_AGAIN.to_string()),
         (None, Some(title)) => State::Playable(title),
         (None, None) => State::Unavailable("choices.txt offers no race".to_string()),
     };

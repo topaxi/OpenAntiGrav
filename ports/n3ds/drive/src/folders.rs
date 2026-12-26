@@ -7,6 +7,9 @@ use oag_console_pack::DATA_VERSION;
 use oag_title::Title;
 
 /// One converted folder.
+/// What to do about a folder of another version, the whole of it that fits a launcher's line.
+pub const CONVERT_AGAIN: &str = "Convert your disc again.";
+
 #[derive(Debug, Clone)]
 pub struct Folder {
     /// Ends in `/`; a race's files are read relative to it.
@@ -61,7 +64,7 @@ pub fn refusal(path: &str, version: &str) -> Option<String> {
     (version != DATA_VERSION).then(|| {
         format!(
             "The game data in {path} is\n\"{version}\", this program reads\n\"{DATA_VERSION}\".\n\
-             Convert your disc again."
+             {CONVERT_AGAIN}"
         )
     })
 }
