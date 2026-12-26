@@ -370,6 +370,7 @@ const TITLE: &Title = &Title {
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water::NONE,
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,

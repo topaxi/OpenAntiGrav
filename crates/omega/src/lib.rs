@@ -260,6 +260,7 @@ pub const TITLE: &Title = &Title {
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water {
         // The reflective seas of its 2048 circuits (`reflectplane_mid` and its siblings) draw
         // their two scrolled taps, highlight and reflection weight under `original`

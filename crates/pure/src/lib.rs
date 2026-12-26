@@ -130,6 +130,7 @@ pub const TITLE: &Title = &Title {
     // (`docs/rendering/pure-weather.md`). The WEATHER setting row and a track module's
     // `set-weather` stay off until the enhanced weather has been looked at on Pure.
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     // `original` draws Vineta K's caustic pass (`docs/rendering/water.md`, "Pure"); `off` does not.
     water: oag_title::water::Water {
         original_differs: true,

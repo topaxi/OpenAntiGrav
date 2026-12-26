@@ -1140,7 +1140,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         options.language.as_deref(),
         &mut report,
     );
-    let clouds = cloud_layer(&mut archives, &track_blob, vex_geometry, &mut report);
+    let look = title.clouds.filter(|_| !ribbon);
+    let clouds = cloud_layer(&mut archives, &track_blob, look, &mut report);
     let cannon_quad_textures =
         weapon_models::cannon_quads(craft_of(&mut craft, &mut archives), wm, &mut report);
     let ghost_static =

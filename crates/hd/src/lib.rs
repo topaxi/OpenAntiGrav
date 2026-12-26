@@ -74,6 +74,22 @@ pub mod shockwave;
 pub mod zone_battle;
 
 /// Wipeout HD / Fury, as the asset layer needs to know it.
+/// The cloud draw, read on HD/Fury: the 512x512 `Wipeout_Clouds_C` atlas of
+/// 4x4 cells, `cloudshader`'s `TEX; MUL COL0`, and a fade over depth 10 to 80
+/// (`docs/ghidra/functions/psp-pulse-usa/clouds.md`, "HD/Fury").
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_C.gtf",
+    atlas_rows: 4,
+    cells: [(0, 4), (4, 6), (10, 6), (0, 1)],
+    depth_fade: Some(oag_title::clouds::DepthFade {
+        near: 10.0,
+        span: 70.0,
+    }),
+    linear_vertex_colour: true,
+    // `PartRender`'s blend 3, alpha `(ZERO, ONE_MINUS_SRC_ALPHA)`.
+    erases_glow_mask: true,
+};
+
 pub const TITLE: &Title = &Title {
     name: "Wipeout HD",
     released: &[(Platform::Ps3, 2008, 9)],
@@ -262,6 +278,7 @@ pub const TITLE: &Title = &Title {
     },
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: Some(CLOUDS),
     // The sea's taps are drawn under `original` (`docs/rendering/water.md`).
     water: oag_title::water::Water {
         original_differs: true,

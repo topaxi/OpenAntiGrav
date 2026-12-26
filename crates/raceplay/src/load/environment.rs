@@ -1231,41 +1231,37 @@ pub(super) fn zone_grade(
     grade
 }
 
-/// The shared texture every `cloudCube` sprite draws with - `oag_vex::cloud`
-/// names it; present in `Data.wad` per `cloud_ground_truth.rs`.
-const CLOUD_TEXTURE: &str = "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip";
-
-/// `05_Track`'s cloud puffs, and their shared texture - `None` for every
-/// other circuit and for a ribbon build. See `crates/fx/src/cloud.rs`'s
-/// module doc for what this draws and what it deliberately does not.
+/// A circuit's cloud puffs and their atlas - `None` for a circuit with no
+/// cloud node, a title whose draw is unread and a ribbon build. See
+/// `crates/fx/src/cloud.rs`'s module doc for what this draws.
 pub(super) fn cloud_layer(
     archives: &mut oag_assets::Archives,
     track_blob: &[u8],
-    vex_geometry: bool,
+    look: Option<oag_title::clouds::CloudLook>,
     report: &mut Vec<String>,
 ) -> Option<(oag_fx::cloud::Layer, FlareTexture)> {
-    if !vex_geometry {
-        return None;
-    }
+    let look = look?;
+    let name = look.texture;
     let nodes = vex::nodes(track_blob).unwrap_or_default();
-    let layer = oag_fx::cloud::Layer::from_groups(track_blob, &nodes, &oag_fx::cloud::CHOSEN_SEEDS);
+    let layer =
+        oag_fx::cloud::Layer::from_groups(track_blob, &nodes, &oag_fx::cloud::CHOSEN_SEEDS, &look);
     if layer.is_empty() {
         return None;
     }
-    let blob = match archives.read_name(CLOUD_TEXTURE) {
+    let blob = match archives.read_name(name) {
         Ok(blob) => blob,
         Err(error) => {
             report.push(format!(
-                "{CLOUD_TEXTURE}: not in the archive set ({error}) - {} cloud sprite(s) \
+                "{name}: not in the archive set ({error}) - {} cloud sprite(s) \
                  decoded but not drawn",
                 layer.len()
             ));
             return None;
         }
     };
-    if let Some(image) = oag_texture::replacer::mip(CLOUD_TEXTURE, &blob) {
+    if let Some(image) = oag_texture::replacer::mip(name, &blob) {
         report.push(format!(
-            "{CLOUD_TEXTURE}: {}x{} from the texture pack - drawing {} cloud sprite(s)",
+            "{name}: {}x{} from the texture pack - drawing {} cloud sprite(s)",
             image.width,
             image.height,
             layer.len()
@@ -1281,10 +1277,49 @@ pub(super) fn cloud_layer(
             },
         ));
     }
+    if name.ends_with(".gtf") {
+        let atlas = oag_texture::gtf::Gtf::parse(&blob).and_then(|gtf| {
+            gtf.only()
+                .map(|texture| Ok((texture.level_size(0), texture.to_rgba(&blob)?)))
+                .transpose()
+        });
+        return match atlas {
+            Ok(Some(((width, height), rgba))) => {
+                report.push(format!(
+                    "{name}: {width}x{height} .gtf - drawing {} cloud sprite(s)",
+                    layer.len()
+                ));
+                Some((
+                    layer,
+                    FlareTexture {
+                        width,
+                        height,
+                        rgba: rgba.into_flattened(),
+                        mips: Vec::new(),
+                        lod_bias: 0.0,
+                    },
+                ))
+            }
+            Ok(None) => {
+                report.push(format!(
+                    "{name}: holds no texture - {} cloud sprite(s) decoded but not drawn",
+                    layer.len()
+                ));
+                None
+            }
+            Err(error) => {
+                report.push(format!(
+                    "{name}: {error:#} - {} cloud sprite(s) decoded but not drawn",
+                    layer.len()
+                ));
+                None
+            }
+        };
+    }
     match oag_texture::texture::Texture::parse(&blob) {
         Ok(texture) => {
             report.push(format!(
-                "{CLOUD_TEXTURE}: {}x{} .mip - drawing {} cloud sprite(s), each \
+                "{name}: {}x{} .mip - drawing {} cloud sprite(s), each \
                  group's field built from a chosen seed (oag_fx::cloud::CHOSEN_SEEDS; \
                  see docs/ghidra/functions/psp-pulse-usa/clouds.md)",
                 texture.width,
@@ -1304,7 +1339,7 @@ pub(super) fn cloud_layer(
         }
         Err(error) => {
             report.push(format!(
-                "{CLOUD_TEXTURE}: {error:#} - {} cloud sprite(s) decoded but not drawn",
+                "{name}: {error:#} - {} cloud sprite(s) decoded but not drawn",
                 layer.len()
             ));
             None

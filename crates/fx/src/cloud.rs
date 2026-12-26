@@ -1,4 +1,4 @@
-//! `05_Track`'s clouds: every `cloudGroup`'s field of sprites, built the way
+//! A circuit's clouds: every `cloudGroup`'s field of sprites, built the way
 //! the original builds it, and drawn.
 //!
 //! Recovered at instruction level from `CloudGroup_Init` (`0x08933048`), its
@@ -64,7 +64,8 @@
 pub mod field;
 
 use oag_core::math::Vec3;
-use oag_mesh::mesh::{Blend, BlendFactor};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
+use oag_title::clouds::CloudLook;
 
 use crate::psys::field::Frame;
 use oag_mesh::mesh::GpuVertex;
@@ -127,7 +128,7 @@ impl Sprite {
     /// extents are world-sized. `roll` is `g_camera_roll`, see the module
     /// doc's "roll term".
     #[must_use]
-    pub fn vertices(&self, right: Vec3, up: Vec3, roll: f32) -> [GpuVertex; 6] {
+    pub fn vertices(&self, right: Vec3, up: Vec3, roll: f32, rows: u8) -> [GpuVertex; 6] {
         let (sin, cos) = (roll - self.phase).sin_cos();
         let r = right * cos + up * sin;
         let u = up * cos - right * sin;
@@ -136,7 +137,7 @@ impl Sprite {
             r * self.half_size,
             u * self.half_size,
             self.colour,
-            field::cell_uv(self.cell),
+            field::cell_uv(self.cell, rows),
         )
     }
 }
@@ -204,6 +205,7 @@ impl Span {
 pub struct Layer {
     sprites: Vec<Sprite>,
     groups: Vec<Span>,
+    look: CloudLook,
 }
 
 impl Layer {
@@ -214,7 +216,12 @@ impl Layer {
     /// pass [`CHOSEN_SEEDS`] unless matching a particular boot of the
     /// original.
     #[must_use]
-    pub fn from_groups(data: &[u8], nodes: &[oag_vex::vex::Node], seeds: &[u32]) -> Self {
+    pub fn from_groups(
+        data: &[u8],
+        nodes: &[oag_vex::vex::Node],
+        seeds: &[u32],
+        look: &CloudLook,
+    ) -> Self {
         let governing = oag_vex::pvs::governing_sections(data, nodes).unwrap_or_default();
         let mut sprites = Vec::new();
         let mut groups = Vec::new();
@@ -223,14 +230,22 @@ impl Layer {
                 .or_else(|| seeds.get(k % seeds.len().max(1)).copied())
                 .unwrap_or(CHOSEN_SEEDS[k % CHOSEN_SEEDS.len()]);
             let start = sprites.len();
-            sprites.extend(field::build(group, seed).iter().map(Sprite::from_baked));
+            sprites.extend(
+                field::build(group, seed, &look.cells)
+                    .iter()
+                    .map(Sprite::from_baked),
+            );
             groups.push(Span {
                 section: governing.get(group.node).copied().flatten(),
                 start,
                 end: sprites.len(),
             });
         }
-        Self { sprites, groups }
+        Self {
+            sprites,
+            groups,
+            look: *look,
+        }
     }
 
     /// Whether this layer has anything to draw - a track that authors no
@@ -240,10 +255,16 @@ impl Layer {
         self.sprites.is_empty()
     }
 
-    /// How many sprites this layer draws, for the load report.
+    /// How many sprites this layer holds, for the load report.
     #[must_use]
     pub fn len(&self) -> usize {
         self.sprites.len()
+    }
+
+    /// The title's draw these sprites were built for.
+    #[must_use]
+    pub fn look(&self) -> &CloudLook {
+        &self.look
     }
 
     /// The sprites, in draw order.
@@ -275,9 +296,34 @@ impl Layer {
         out.reserve(self.sprites.len() * 6);
         for span in self.groups.iter().filter(|span| span.reached(visible)) {
             for sprite in &self.sprites[span.start..span.end] {
-                out.extend_from_slice(&sprite.vertices(camera.right, camera.up, roll));
+                let Some(sprite) = self.faded(sprite, camera) else {
+                    continue;
+                };
+                out.extend_from_slice(&sprite.vertices(
+                    camera.right,
+                    camera.up,
+                    roll,
+                    self.look.atlas_rows,
+                ));
             }
         }
+    }
+
+    /// `sprite` with its alpha scaled by the depth fade for this eye, `None`
+    /// where nothing of it would show. The scaled alpha is truncated to a byte,
+    /// as the original writes it into the vertex.
+    fn faded(&self, sprite: &Sprite, camera: &Frame) -> Option<Sprite> {
+        let Some(fade) = self.look.depth_fade else {
+            return Some(*sprite);
+        };
+        let depth = (camera.position - sprite.position).dot(camera.back);
+        let scale = ((depth - fade.near) / fade.span).clamp(0.0, 1.0);
+        let alpha = (sprite.colour[3] * 255.0 * scale).floor() / 255.0;
+        (alpha > 0.0).then(|| {
+            let mut faded = *sprite;
+            faded.colour[3] = alpha;
+            faded
+        })
     }
 }
 
@@ -304,6 +350,16 @@ pub const MAX_VERTICES: usize = MAX_SPRITES * 6;
 /// standard alpha lerp, **not** `exhaust::BLEND`'s additive one. See
 /// `docs/ghidra/functions/psp-pulse-usa/clouds.md`.
 pub const BLEND: Blend = Blend::same(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
+
+/// [`BLEND`] for colour, and the destination alpha scaled by one minus the
+/// source's: HD's `PartRender` blend 3, `(ZERO, ONE_MINUS_SRC_ALPHA)`.
+pub const GLOW_ERASING_BLEND: Blend = Blend {
+    colour: BLEND.colour,
+    alpha: BlendTerm {
+        src: BlendFactor::Zero,
+        dst: BlendFactor::OneMinusSrcAlpha,
+    },
+};
 
 #[cfg(test)]
 mod tests;
