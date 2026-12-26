@@ -15,6 +15,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use super::{Chd, ChdSource, UnitLayout};
+use crate::mount::ImageFile;
 
 /// Which file a handle was opened on.
 #[cfg(unix)]
@@ -25,13 +26,28 @@ pub(super) struct Identity {
     len: u64,
     modified: (i64, i64),
     changed: (i64, i64),
+    /// The registration of a source that is no file here, else 0.
+    registered: u64,
 }
 
 #[cfg(unix)]
 impl Identity {
     /// `None` when the open file cannot be stat-ed; such a file is never pooled.
-    pub(super) fn of(file: &std::fs::File, _path: &Path) -> Option<Self> {
+    pub(super) fn of(file: &ImageFile, _path: &Path) -> Option<Self> {
         use std::os::unix::fs::MetadataExt;
+        let file = match file {
+            ImageFile::File(file) => file,
+            ImageFile::Blob(cursor) => {
+                return Some(Self {
+                    device: 0,
+                    inode: 0,
+                    len: 0,
+                    modified: (0, 0),
+                    changed: (0, 0),
+                    registered: cursor.registration(),
+                });
+            }
+        };
         let metadata = file.metadata().ok()?;
         Some(Self {
             device: metadata.dev(),
@@ -39,6 +55,7 @@ impl Identity {
             len: metadata.len(),
             modified: (metadata.mtime(), metadata.mtime_nsec()),
             changed: (metadata.ctime(), metadata.ctime_nsec()),
+            registered: 0,
         })
     }
 }
@@ -51,17 +68,31 @@ pub(super) struct Identity {
     path: std::path::PathBuf,
     len: u64,
     modified: std::time::SystemTime,
+    /// The registration of a source that is no file here, else 0.
+    registered: u64,
 }
 
 #[cfg(not(unix))]
 impl Identity {
     /// `None` when the file cannot be resolved or stat-ed; such a file is never pooled.
-    pub(super) fn of(file: &std::fs::File, path: &Path) -> Option<Self> {
+    pub(super) fn of(file: &ImageFile, path: &Path) -> Option<Self> {
+        let file = match file {
+            ImageFile::File(file) => file,
+            ImageFile::Blob(cursor) => {
+                return Some(Self {
+                    path: path.to_path_buf(),
+                    len: 0,
+                    modified: std::time::UNIX_EPOCH,
+                    registered: cursor.registration(),
+                });
+            }
+        };
         let metadata = file.metadata().ok()?;
         Some(Self {
             path: std::fs::canonicalize(path).ok()?,
             len: metadata.len(),
             modified: metadata.modified().ok()?,
+            registered: 0,
         })
     }
 }
