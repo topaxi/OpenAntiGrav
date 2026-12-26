@@ -158,6 +158,15 @@ disc's results table and end menu (`race/src/results.rs`). There is no rewards s
 no profile is kept. The steps of the walk (menu, loading, race, pause, results) and what each
 press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
 as the race is over, START there advances them like CROSS, and START closes the pause page.
+A Wipeout Pure race ends on Pure's own chain of pages instead, the desktop's model and draw code
+(`n3ds_drive::pure_results`): Results, All Player Results where more than one craft raced, then
+Return to Main Menu, Race again and, after a Single Race, Next Race, which runs the circuit after
+this one on the TRACK row. The pages are read off the disc when the race is over and dropped with
+it. A console keeps no campaign, so there is no trophy, unlock or Tournament page. Pure's ringed
+countdown also draws its Ready and Go words over the rings.
+
+The other titles' built-in result table is left with CROSS, as the desktop's is, and says so.
+
 `weapon-mods.txt` beside the program carries the desktop's weapon values
 (`convert tuning <image> <file>`, `ports/n3ds/packer`).
 
