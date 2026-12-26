@@ -425,7 +425,11 @@ def rebuild(args, order):
             if not record.is_file() or not (grabdir / "state-grab.p2s").is_file():
                 continue
             capture_record = json.loads(record.read_text())
-            capture_record["pickup_shown"] = share is not None and pickup_shown(grabdir / "theirs-gs.png")
+            shown = share is not None and pickup_shown(grabdir / "theirs-gs.png")
+            pair = tour_places.pair_dir(args.tours, args.doc, circuit, place)
+            if shown == capture_record["pickup_shown"] and tour_places.done(pair):
+                continue
+            capture_record["pickup_shown"] = shown
             record.write_text(json.dumps(capture_record, indent=2) + "\n")
             try:
                 build(args, circuit, place, share, state, grabdir)
