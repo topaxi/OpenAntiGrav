@@ -1088,8 +1088,7 @@ impl Rule {
         origin: Origin::Chosen,
     };
 
-    /// Whether the rule applies whichever platform the disc is - for a behaviour
-    /// no measured title restricts to one.
+    /// Whether the rule applies on every platform.
     #[must_use]
     pub fn applies_everywhere(&self) -> bool {
         self.on == Platforms::Any
@@ -1114,10 +1113,9 @@ impl Platforms {
     }
 }
 
-/// The depth a selection screen's craft is drawn into, where the original's coarse range shows:
-/// its viewport's `ZSCALE` and `ZCENTER`, the screen depth being `scale * z_ndc + centre` for an
-/// OpenGL-style `z_ndc` in -1..1, compared as an integer. `2 * |scale|` steps span the whole
-/// near-to-far range, so a craft lands in few of them and batches tie.
+/// The coarse depth a selection screen's craft is drawn into: its viewport's `ZSCALE` and
+/// `ZCENTER`, screen depth `scale * z_ndc + centre` (`z_ndc` in -1..1) compared as an integer,
+/// so `2 * |scale|` steps span near to far and batches tie.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MenuHullDepth {
     /// Where the coarse depth and the original's draw order are reproduced.
@@ -1299,15 +1297,10 @@ pub struct Looks {
     pub track_caustic: Rule,
     /// The shield tint.
     pub shield_palette: ShieldPalettes,
-    /// Our own HD/Fury-style shield, offered as the player's `graphics.own_shield` on a title
-    /// whose original draws a different one: Pulse and Pure. Unread on the titles whose original
-    /// draws the HD-style shield itself (HD, 2048, Omega), which drop the row.
+    /// Our own HD/Fury-style shield (`graphics.own_shield`), for Pulse and Pure, whose original
+    /// draws another. HD, 2048 and Omega draw it themselves and drop the row.
     pub own_shield: Rule,
-    /// The original's FAR rig lifts its eye by the world height of the craft's up axis, so a
-    /// title is offered the player's `graphics.chase_camera` (`ORIGINAL`). HD, 2048 and Omega
-    /// lift by a ramped sign that only turns over inverted with no hover contact, so they keep
-    /// the one rig (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "What each title does with
-    /// the lift").
+    /// The FAR rig sinks its eye with the craft's up (`camera.md`, "What each title does").
     pub sinking_chase_camera: Rule,
     /// The front end never waits at its language picker on a fresh run: the
     /// original leaves `Language Selection` within milliseconds, so this build
