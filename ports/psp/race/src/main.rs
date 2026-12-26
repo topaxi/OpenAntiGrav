@@ -967,6 +967,12 @@ fn switches() -> (bool, bool) {
     (has_word("onelist"), has_word("slow"))
 }
 
+/// A test run's `unlockall` locks nothing, as the desktop's `--unlock-all` does.
+#[inline(never)]
+fn test_unlock() {
+    oag_raceplay::campaign::unlock::set_unlock_all(has_word("unlockall"));
+}
+
 fn has_word(word: &str) -> bool {
     let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
     text.split_whitespace().any(|w| w == word)
@@ -1749,6 +1755,7 @@ fn run() {
     let mut power = Settings::kept().power();
     report.say(format!("choice: {}", power.name()));
     report.say(format!("clock found at start: {found} MHz"));
+    test_unlock();
     if has_word("console") {
         hold_console_shortfall(&mut report);
     }

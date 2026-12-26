@@ -104,6 +104,12 @@ fn medal_label(medal: oag_records::Medal) -> &'static str {
     }
 }
 
+/// The speed classes `title`'s race page lists, as its row holds them.
+#[must_use]
+pub fn speed_class_choices(title: &'static oag_title::Title) -> Vec<oag_ui::menu::Choice> {
+    oag_ui_screens::records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title))
+}
+
 /// The track screen's Zone rows: the best zone and score, `--` before one is set
 /// (`TrackSelection_SetIntRow`, `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`).
 #[must_use]

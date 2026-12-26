@@ -26,14 +26,14 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
     let source = image.to_str().expect("a path");
     let title = oag_pulse::TITLE;
     let mut report = Vec::new();
-    let front = shell::load(source, SUPPORT, &title, None, &mut report).expect("the front end");
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
     let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
     let pick = Pick::kept(&offer, &Default::default(), &Default::default());
 
     let mut records = Records::default();
     let (mut campaign, _) = Campaign::open(
         source,
-        &title,
+        title,
         &front.layout,
         &front.strings,
         records.store().clone(),
@@ -56,7 +56,7 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
     field.race.core.sim.world.primary_race_mut().finished = true;
 
     records.file(&mut field).expect("a file");
-    let title_row = oag_records::campaign_title(&title, oag_assets::Platform::Psp);
+    let title_row = oag_records::campaign_title(title, oag_assets::Platform::Psp);
     let filed = records
         .store()
         .campaign_medal(&title_row, &cell.name)
@@ -65,7 +65,7 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
 
     let screens = front.end_race.as_ref().expect("the end-of-race screens");
     let mut board = Board::of(&field);
-    let mut cross = |board: &mut Board| {
+    let cross = |board: &mut Board| {
         let mut input = Input::new();
         input.inject_press(Button::Cross);
         board.press(&mut input, false)
@@ -128,7 +128,7 @@ fn every_cell_but_a_tournament_is_a_race_the_console_offers() {
     let title = oag_pulse::TITLE;
     let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
     let pick = Pick::kept(&offer, &Default::default(), &Default::default());
-    let mut archives = oag_assets::Archives::open(source, &title).expect("the disc");
+    let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
     let grids = oag_raceplay::campaign::read_grids(
         &mut archives,
         oag_pulse::campaign::DEFINITION_ENTRY,

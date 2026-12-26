@@ -10,7 +10,7 @@ use oag_display::display;
 use oag_raceplay::catalogue;
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
-use oag_ui_screens::records::speed_class_choices;
+use crate::scoreboard::speed_class_choices;
 
 use crate::app::hints;
 use crate::app::menu_stage::{Backdrop, MenuStage, menu_playhead};
@@ -413,9 +413,9 @@ impl Session {
             // value until the player picks one.
             let value = match (key, &value) {
                 // A class the profile has not opened reads as the one the race will run.
-                ("race.class", menu::Value::Text(text)) => {
-                    menu::Value::Text(crate::unlock::open_class(title, &self.records, text))
-                }
+                ("race.class", menu::Value::Text(text)) => menu::Value::Text(
+                    oag_raceplay::campaign::unlock::open_class(title, &self.records, text),
+                ),
                 ("graphics.render_scale", _) => {
                     menu::Value::Text(self.render_scale_for(rect).to_string())
                 }
@@ -487,8 +487,11 @@ impl Session {
             pending = crate::pending_race::PendingRace::on_page(mode, &self.settings.race);
             // The previews, lap counts and circuit gate read the class that will be raced.
             if mode.fixed_class().is_none() {
-                pending.class =
-                    crate::unlock::open_class(shell.title, &self.records, &pending.class);
+                pending.class = oag_raceplay::campaign::unlock::open_class(
+                    shell.title,
+                    &self.records,
+                    &pending.class,
+                );
             }
         }
         pending
@@ -870,7 +873,11 @@ impl Session {
         let picked = title.map_or_else(
             || self.settings.race.class.trim().to_string(),
             |title| {
-                crate::unlock::open_class(title, &self.records, self.settings.race.class.trim())
+                oag_raceplay::campaign::unlock::open_class(
+                    title,
+                    &self.records,
+                    self.settings.race.class.trim(),
+                )
             },
         );
         if let Some(class) = resolve_race_page_class(title, race_options.mode, &picked) {

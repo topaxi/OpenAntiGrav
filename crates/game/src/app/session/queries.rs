@@ -347,7 +347,7 @@ impl Session {
     ///
     /// **This is the union row.** `oag_title::SpeedClasses::is_offered_on_race_page` is a
     /// *different*, narrower filter the ordinary RACE page's own row applies
-    /// instead (`oag_ui_screens::records::speed_class_choices`): it drops a ladder's
+    /// instead (`crate::scoreboard::speed_class_choices`): it drops a ladder's
     /// `union_only` rungs (2048's `SUPERPHANTOM`). See `docs/architecture/menus.md`,
     /// "SPEED CLASS".
     pub(super) fn speed_classes_union(&self) -> Vec<menu::Choice> {

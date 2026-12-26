@@ -15,6 +15,7 @@ use crate::settings::Settings;
 use n3ds_drive::campaign::{self, Campaign};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
+use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::{cell_choice, choice};
 use n3ds_drive::naming::Naming;
@@ -76,6 +77,14 @@ fn front_menu(
     menu
 }
 
+/// What the card's records hold, the loader's lines added to `lines`.
+#[inline(never)]
+fn card_records(lines: &mut Vec<String>) -> oag_records::Store {
+    let (card, said) = Keeper::open();
+    lines.extend(said);
+    card.records().store().clone()
+}
+
 /// A finished race's screen: the disc's results table and end menu, or Pure's pages.
 pub enum Finished {
     Table(results::Board),
@@ -121,7 +130,13 @@ pub struct Front {
     pure_loaded: Option<Rc<pure_results::Loaded>>,
     /// The ISO the menu came from.
     source: String,
+    /// Everything the disc holds: what a campaign cell is raced from.
     offer: Offer,
+    /// What the profile has opened of it: what the RACE page offers.
+    shown: Offer,
+    locks: Locks,
+    /// The card's records the locks were last answered from.
+    records: oag_records::Store,
     pick: Pick,
     settings: Settings,
     /// Why the last race did not start, drawn over the page.
@@ -167,7 +182,7 @@ impl Front {
             frame,
             skin,
             pens,
-            definition,
+            mut definition,
             strings,
             languages,
             language,
@@ -215,13 +230,22 @@ impl Front {
         ));
         // Our driver learns a speed plan first, minutes of work here, so a settings file
         // that names it still races the original's and keeps its own word.
+        let (locks, unread) = Locks::read(source, title);
+        report.extend(unread);
+        let records = card_records(report);
+        let kept = Pick::kept(&offer, &settings.race, &settings.ai);
+        let shown = locks.offer(&offer, &records, &kept.class);
+        if n3ds_drive::locks::nothing_to_race(&shown) {
+            report.push(n3ds_drive::locks::NOTHING_TO_RACE.to_owned());
+        }
         let pick = Pick {
             driver: String::new(),
-            ..Pick::kept(&offer, &settings.race, &settings.ai)
+            ..fitted(&kept, &shown)
         };
+        n3ds_drive::menu::hide_racebox(&mut definition, title, support, &shown)?;
         let menu = front_menu(
             &definition,
-            &offer,
+            &shown,
             &pick,
             &settings,
             &strings,
@@ -256,6 +280,9 @@ impl Front {
             pure_loaded: None,
             source: source.into(),
             offer,
+            shown,
+            locks,
+            records,
             pick,
             settings,
             note: None,
@@ -289,9 +316,15 @@ impl Front {
     pub fn home(&mut self) {
         self.note = None;
         self.reading = None;
+        // The race just run may have opened something.
+        self.records = card_records(&mut self.lines);
+        self.shown = self
+            .locks
+            .offer(&self.offer, &self.records, &self.pick.class);
+        self.pick = fitted(&self.pick, &self.shown);
         self.menu = front_menu(
             &self.definition,
-            &self.offer,
+            &self.shown,
             &self.pick,
             &self.settings,
             &self.strings,
@@ -455,10 +488,13 @@ impl Front {
                         power::unsaved(true);
                         relanguage |= setting == "language";
                     } else {
+                        if setting == "race.class" {
+                            self.shown = self.locks.offer(&self.offer, &self.records, &value);
+                        }
                         self.pick.change(
                             &mut self.menu,
                             self.offer.title(),
-                            &self.offer.circuits,
+                            &self.shown.circuits,
                             &setting,
                             value,
                         );
@@ -745,7 +781,7 @@ impl Front {
     #[must_use]
     pub fn next_circuit(&self, current: &str, mode: oag_race::Mode) -> Option<String> {
         let circuits: Vec<String> = self
-            .offer
+            .shown
             .circuits
             .of(mode)
             .iter()

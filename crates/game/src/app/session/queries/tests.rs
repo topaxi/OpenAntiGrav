@@ -326,14 +326,14 @@ fn the_union_offers_vector_below_and_super_phantom_above_with_both_titles_mounte
     );
     for title in [oag_pulse::TITLE, oag_2048::TITLE] {
         assert_eq!(
-            oag_ui_screens::records::speed_class_choices(title).len(),
+            crate::scoreboard::speed_class_choices(title).len(),
             4,
             "{}: the ordinary page keeps its four",
             title.name
         );
     }
     assert_eq!(
-        oag_ui_screens::records::speed_class_choices(oag_pure::TITLE).len(),
+        crate::scoreboard::speed_class_choices(oag_pure::TITLE).len(),
         5,
         "Pure's ordinary page offers VECTOR"
     );

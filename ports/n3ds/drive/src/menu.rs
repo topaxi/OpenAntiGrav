@@ -9,6 +9,7 @@
 use oag_core::buttons::Input;
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Circuits, Offer, Pick};
+use oag_records::Store;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -16,7 +17,6 @@ use oag_ui::menu::{
     Action, Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource, draw_list,
 };
 
-use oag_records::Store;
 use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::player::Player;
 use oag_ui_screens::player::entry::Field;
@@ -25,6 +25,7 @@ use oag_ui_screens::records;
 
 use crate::field::Choice;
 use crate::licences;
+use crate::locks::Locks;
 use crate::naming::Naming;
 use crate::screens::Overlay;
 use crate::variants::Variants;
@@ -71,6 +72,28 @@ pub fn tree(
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
     Ok(definition)
+}
+
+/// Takes RACEBOX out of `definition`, a tree built from `support`, where the RACE page would
+/// have nothing to start off `offer`.
+///
+/// # Errors
+///
+/// The list does not read.
+pub fn hide_racebox(
+    definition: &mut Definition,
+    title: &'static oag_title::Title,
+    support: &str,
+    offer: &Offer,
+) -> Result<(), String> {
+    if crate::locks::nothing_to_race(offer) {
+        let without = support.replace(
+            "serves page:race\n",
+            "lacks page:race nothing this profile has opened\n",
+        );
+        definition.adapt_to_host(title, &parsed(&without)?);
+    }
+    Ok(())
 }
 
 /// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
@@ -145,7 +168,8 @@ pub fn records_table(
     strings: &StringTable,
     circuits: &Circuits,
 ) -> Vec<(String, String)> {
-    records::records_table(menu, title, store, strings, |mode, id| {
+    let classes = records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
+    records::records_table(menu, title, store, strings, &classes, |mode, id| {
         circuits
             .of(mode)
             .iter()
@@ -229,6 +253,8 @@ pub struct Front {
     pick: Pick,
     title: &'static oag_title::Title,
     circuits: Circuits,
+    /// What a row's change is gated by, where the class moves the circuit list.
+    gated: Option<Box<(Locks, Offer, Store)>>,
     /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
     campaign: bool,
     naming: Naming,
@@ -253,6 +279,7 @@ impl Front {
         line_height: f32,
     ) -> Result<Self, String> {
         let mut definition = tree(SUPPORT, strings, offer.title())?;
+        hide_racebox(&mut definition, offer.title(), SUPPORT, offer)?;
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
@@ -278,6 +305,7 @@ impl Front {
             pick: pick.clone(),
             title: offer.title(),
             circuits: offer.circuits.clone(),
+            gated: None,
             campaign: false,
             naming: Naming::default(),
             records: Store::default(),
@@ -292,6 +320,14 @@ impl Front {
         options.seed(&mut self.menu);
         self.menu.settle();
         self.options = options;
+        self
+    }
+
+    /// The menu moving its circuit list with the class, as `locks` opens them for `records`
+    /// out of everything the data holds (`full`).
+    #[must_use]
+    pub fn with_locks(mut self, locks: Locks, full: Offer, records: Store) -> Self {
+        self.gated = Some(Box::new((locks, full, records)));
         self
     }
 
@@ -433,6 +469,11 @@ impl Front {
                         self.unwritten.changed(&self.menu.page().id);
                         self.relanguage |= setting == "language";
                     } else {
+                        if setting == "race.class"
+                            && let Some(gated) = &self.gated
+                        {
+                            self.circuits = gated.0.offer(&gated.1, &gated.2, &value).circuits;
+                        }
                         self.pick.change(
                             &mut self.menu,
                             self.title,

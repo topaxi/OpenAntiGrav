@@ -34,7 +34,10 @@ pub(super) fn records_draws(
             .find(|track| track.id == track_id)
             .map(oag_raceplay::catalogue::Track::entry_name)
     };
-    let Some(rows) = oag_ui_screens::records::records_table(model, title, records, strings, entry)
+    let classes = crate::scoreboard::speed_class_choices(title);
+    let table =
+        oag_ui_screens::records::records_table(model, title, records, strings, &classes, entry);
+    let Some(rows) = table
         .or_else(|| crate::mods::table_for(model, mods, strings))
     else {
         return Vec::new();

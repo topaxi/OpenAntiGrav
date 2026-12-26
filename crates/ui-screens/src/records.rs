@@ -79,34 +79,11 @@ pub fn class_table(
         .collect()
 }
 
-/// The speed classes one title offers, in the shape [`menu::Menu::supply`]
-/// wants.
-///
-/// **The value is lowercase and the label is the disc's own spelling.** The
-/// value is what a settings file already holds (`race.class` defaults to
-/// `"venom"`) and what `oag_tables::handling::SpeedClass::from_name` parses
-/// case-insensitively, so lowercasing keeps every existing settings file
-/// working; the label is the `<Class name="...">` the title actually
-/// authors, so what a reviewer reads on screen is what the file says.
-///
-/// A title whose ladder is unread (`speed_classes: None`, Wipeout 2048 today)
-/// falls back to `oag_tables::handling::SpeedClass::ALL`, which is this build's own
-/// list rather than some other title's measurement.
-///
-/// **Confined to `oag_title::SpeedClasses::is_offered_on_race_page`, not
-/// `selectable()` alone.** A ladder's `union_only` rungs (2048's `SUPERPHANTOM`)
-/// are left to a two-title race page; Pure's `VECTOR` is on this row. See
-/// `docs/architecture/menus.md`, "SPEED CLASS".
+/// Speed classes by the disc's names, as a `choice` row holds them: the value lowercase, as a
+/// settings file holds it, and the label the disc's own spelling.
 #[must_use]
-pub fn speed_class_choices(title: &'static oag_title::Title) -> Vec<menu::Choice> {
-    let named: Vec<&'static str> = match title.race.speed_classes {
-        Some(ladder) => ladder.race_page().collect(),
-        None => oag_tables::handling::SpeedClass::ALL
-            .iter()
-            .map(|class| class.as_str())
-            .collect(),
-    };
-    named
+pub fn class_choices(names: Vec<&'static str>) -> Vec<menu::Choice> {
+    names
         .into_iter()
         .map(|name| menu::Choice::labelled(name.to_lowercase(), name))
         .collect()
@@ -160,7 +137,7 @@ fn zone_table(
     .collect()
 }
 
-/// The RECORDS page's own live per-class table, resolved off `model`'s
+/// The RECORDS page's own live per-class table over `classes`, resolved off `model`'s
 /// current MODE/TRACK rows - `None` off any page but RECORDS, or while
 /// `track_entry` cannot resolve the held track at all.
 ///
@@ -172,6 +149,7 @@ pub fn records_table(
     title: &'static oag_title::Title,
     store: &oag_records::Store,
     strings: &oag_ui::language::StringTable,
+    classes: &[menu::Choice],
     track_entry: impl Fn(oag_race::Mode, &str) -> Option<String>,
 ) -> Option<Vec<(String, String)>> {
     if model.page().id != RECORDS_PAGE_ID {
@@ -183,8 +161,7 @@ pub fn records_table(
     if oag_records::is_zone_row(mode.name()) {
         return Some(zone_table(title.name, &entry_name, store, strings));
     }
-    let classes = speed_class_choices(title);
-    Some(class_table(title.name, &entry_name, mode, &classes, store))
+    Some(class_table(title.name, &entry_name, mode, classes, store))
 }
 
 /// `rows` under the page's own rows, as draws: a label and a value each, banded where the page

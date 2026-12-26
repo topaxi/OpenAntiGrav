@@ -12,6 +12,7 @@ pub mod fx;
 pub mod gantry;
 pub mod glow;
 pub mod licences;
+pub mod locks;
 pub mod menu;
 #[cfg(feature = "sound")]
 pub mod music;

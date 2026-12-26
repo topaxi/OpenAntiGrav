@@ -175,6 +175,12 @@ mod records_table_tests {
         assert_eq!(held_text(&model, "race.class"), None);
     }
 
+    /// Pulse's race-page classes, as the hosts hand them to [`records_table`].
+    fn pulse_classes() -> Vec<menu::Choice> {
+        let ladder = oag_pulse::TITLE.race.speed_classes.expect("Pulse's classes");
+        class_choices(ladder.race_page().collect())
+    }
+
     #[test]
     fn none_off_any_page_but_records() {
         let model = fixture_menu("race");
@@ -185,6 +191,7 @@ mod records_table_tests {
                 oag_pulse::TITLE,
                 &store,
                 &Default::default(),
+                &pulse_classes(),
                 |_, _| Some(TRACK.to_string())
             )
             .is_none()
@@ -210,7 +217,8 @@ mod records_table_tests {
             oag_pulse::TITLE,
             &store,
             &Default::default(),
-            |_, _| Some(TRACK.to_string()),
+            &pulse_classes(),
+                |_, _| Some(TRACK.to_string()),
         )
         .expect("a Zone table");
         assert_eq!(
@@ -236,6 +244,7 @@ mod records_table_tests {
                 oag_pulse::TITLE,
                 &store,
                 &Default::default(),
+                &pulse_classes(),
                 |_, _| None
             )
             .is_none()
@@ -255,7 +264,8 @@ mod records_table_tests {
             oag_pulse::TITLE,
             &store,
             &Default::default(),
-            |_, _| Some(TRACK.to_string()),
+            &pulse_classes(),
+                |_, _| Some(TRACK.to_string()),
         )
         .expect("MODE and TRACK are both held on this fixture's records page");
         let (_, venom_time) = table

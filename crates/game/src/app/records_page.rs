@@ -37,7 +37,7 @@ use oag_ui::menu;
 use crate::app::session::Shell;
 
 /// One `(label, time)` pair per speed class this title's ladder offers -
-/// `label` off `oag_ui_screens::records::speed_class_choices`, the same list
+/// `label` off `crate::scoreboard::speed_class_choices`, the same list
 /// the RACE page's own SPEED CLASS row is built from, so the two can never
 /// name a different set of classes. `None` off any page but RECORDS, or
 /// while nothing has resolved a track to look records up against yet -
@@ -66,6 +66,7 @@ pub(crate) fn table_for(
         shell.title,
         store,
         &shell.strings,
+        &crate::scoreboard::speed_class_choices(shell.title),
         |mode, track_id| {
             shell
                 .tracks_for(mode)

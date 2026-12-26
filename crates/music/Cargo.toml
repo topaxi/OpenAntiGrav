@@ -51,6 +51,8 @@ oag-disc.workspace = true
 oag-omega.workspace = true
 # `tests/stored_tracks_ground_truth.rs` lists Pulse's songs.
 oag-pulse.workspace = true
+# The same test compares the two listings on Pure, which declares its songs.
+oag-pure.workspace = true
 
 [lints]
 workspace = true

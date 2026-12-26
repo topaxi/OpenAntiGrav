@@ -67,17 +67,52 @@ const EMPTY_PLANS: usize = 64;
 
 /// The disc's own offer ([`disc_offer`]), narrowed to the circuits, teams and classes the
 /// command line names, in its order. A title whose Zone circuits are its own, apart from the
-/// race ones, offers all of them where the command line names none.
-fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Offer> {
+/// race ones, offers all of them where the command line names none. With `with_open`, the
+/// circuits a fresh profile has open are packed too, whatever was named.
+fn lists(
+    image: &str,
+    circuits: &str,
+    teams: &str,
+    classes: &str,
+    with_open: bool,
+) -> Result<Offer> {
     let mut offer = Offer::parse(&disc_offer::choices(image, None).map_err(|e| anyhow!(e))?)
         .map_err(|e| anyhow!(e))?;
-    offer.circuits = circuits_of(&offer.circuits, circuits)?;
+    let picked = circuits_of(&offer.circuits, circuits)?;
+    offer.circuits = if with_open {
+        with_open_circuits(image, &offer, &picked)
+    } else {
+        picked
+    };
     if offer.circuits.zone.is_empty() {
         offer.modes.retain(|&mode| mode != oag_race::Mode::Zone);
     }
     offer.teams = named(&offer.teams, teams, "team")?;
     offer.classes = named(&offer.classes, classes, "class")?;
     Ok(offer)
+}
+
+/// `picked` and the circuits of `disc` a profile with no records may race, in the disc's
+/// order.
+fn with_open_circuits(image: &str, disc: &Offer, picked: &Circuits) -> Circuits {
+    let (locks, unread) = n3ds_drive::locks::Locks::read(image, disc.title());
+    if let Some(unread) = unread {
+        println!("{unread}");
+        return picked.clone();
+    }
+    let open = locks
+        .offer(disc, &oag_records::Store::default(), "")
+        .circuits;
+    let merged = |all: &[Item], named: &[Item], open: &[Item]| -> Vec<Item> {
+        all.iter()
+            .filter(|item| named.contains(item) || open.contains(item))
+            .cloned()
+            .collect()
+    };
+    Circuits {
+        race: merged(&disc.circuits.race, &picked.race, &open.race),
+        zone: merged(&disc.circuits.zone, &picked.zone, &open.zone),
+    }
 }
 
 /// The circuits the comma-separated `ids` name, on whichever of the two lists holds each.
@@ -221,7 +256,8 @@ fn main() -> Result<()> {
         anyhow::bail!("usage: convert <image> <outdir> <circuits> <teams> <classes>");
     };
     let out = Path::new(out);
-    let lists = lists(image, circuits, teams, classes)?;
+    let out_marker = out.join("unlockall");
+    let lists = lists(image, circuits, teams, classes, !out_marker.exists())?;
     let title = lists.title();
     let mods = official_tuning(title)?;
     let choice = |mode: oag_race::Mode, track: &str, team: &str, class: &str| Choice {
@@ -328,6 +364,10 @@ fn main() -> Result<()> {
                 .read(image, title, &worded.strings)
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
         }
+    }
+    // The RACE page's locks read on the console what they read here.
+    if let (_, Some(unread)) = n3ds_drive::locks::Locks::read(image, title) {
+        println!("{unread}");
     }
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
