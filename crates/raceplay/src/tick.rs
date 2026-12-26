@@ -600,6 +600,7 @@ impl Race {
         // counted a second time - see `Ship::standing`. Outside the borrow above
         // rather than inside it because this walks the whole ship array.
         self.core.sim.update_standings();
+        self.end_timed_eliminator();
         // After the lap counter too, so a perfect lap pays on its crossing.
         self.core.sim.advance_zone_battle();
         if !self.quiet {

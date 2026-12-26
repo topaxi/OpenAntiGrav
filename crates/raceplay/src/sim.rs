@@ -275,6 +275,8 @@ pub struct RaceSim {
     /// The kill count that ends an Eliminator event - see
     /// [`SimSetup::eliminator_kill_target`].
     pub(super) eliminator_kill_target: u32,
+    /// The Eliminator's clock in seconds: [`SimSetup::eliminator_time_limit`].
+    pub(super) eliminator_time_limit: Option<u32>,
     /// Whether a destroyed craft comes back as the Eliminator brings it back, whatever the
     /// mode: [`Self::set_respawn_destroyed`]. A constant of the load, not hashed.
     pub(super) respawn_destroyed: bool,

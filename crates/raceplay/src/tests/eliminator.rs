@@ -753,3 +753,74 @@ fn a_score_eliminator_opponent_spends_a_stale_mine_on_the_shield() {
         "no stale time: kept"
     );
 }
+
+/// Ticks of a 3 s clock from the standing start: the countdown, then 180 ticks from GO.
+const THREE_SECOND_END: u64 = oag_race::COUNTDOWN_TICKS + 180;
+
+fn timed() -> Race {
+    let mut race = scored(100);
+    race.core.sim.eliminator_time_limit = Some(3);
+    race
+}
+
+#[test]
+fn a_timed_eliminator_ends_on_the_tick_its_clock_runs_out_whatever_the_score() {
+    let mut race = timed();
+    race.core.sim.world.ships[0].standing.score = 150.0;
+    for tick in 1..=THREE_SECOND_END + 5 {
+        race.tick(&PlayerInputs::none());
+        assert_eq!(
+            race.core.sim.finished(),
+            tick >= THREE_SECOND_END,
+            "tick {tick}"
+        );
+    }
+    assert_eq!(race.core.sim.eliminator_time_left(), Some(0));
+}
+
+#[test]
+fn an_eliminator_without_a_clock_still_ends_on_its_score() {
+    let mut race = scored(100);
+    assert_eq!(race.core.sim.eliminator_time_left(), None);
+    race.core.sim.world.ships[0].standing.score = 150.0;
+    race.tick(&PlayerInputs::none());
+    assert!(race.core.sim.finished());
+}
+
+#[test]
+fn nothing_the_grade_reads_moves_after_the_clock_ran_out() {
+    let mut race = timed();
+    for _ in 0..THREE_SECOND_END - 1 {
+        race.tick(&PlayerInputs::none());
+    }
+    race.core.sim.credit_hit_points(1, 0, 100.0);
+    assert!(score_of(&race, 0) > 0.0, "scoring is open until the end");
+    race.tick(&PlayerInputs::none());
+    assert!(race.core.sim.finished());
+    let held = (
+        score_of(&race, 0),
+        race.core.sim.world.ships[0].standing.kills,
+    );
+    race.core.sim.credit_hit_points(1, 0, 100.0);
+    race.core.sim.credit_lap_points(0);
+    race.core.sim.last_damager[1] = Some(0);
+    race.core.sim.last_weapon_hit[1] = race.core.sim.world.tick + 1;
+    race.core.sim.credit_kill(1);
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(
+        (
+            score_of(&race, 0),
+            race.core.sim.world.ships[0].standing.kills
+        ),
+        held
+    );
+}
+
+#[test]
+fn a_clock_moves_the_rules_hash_and_no_clock_leaves_it_alone() {
+    let plain = scored(100).core.sim.rules_hash();
+    assert_eq!(scored(100).core.sim.rules_hash(), plain);
+    assert_ne!(timed().core.sim.rules_hash(), plain);
+}

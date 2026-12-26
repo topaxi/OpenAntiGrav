@@ -345,6 +345,9 @@ pub struct Options {
     /// A campaign cell's score target. A score Eliminator takes this and never the `KILLS`
     /// pick above, which another title's kill count may have stored.
     pub eliminator_score_target: Option<u32>,
+    /// A campaign Eliminator event's clock in seconds: the race ends when it runs out, never on
+    /// the score. `None` for a race with no authored limit.
+    pub eliminator_time_limit: Option<u32>,
     /// The zone a Zone Battle races to: a campaign cell's `NitroElim*` for its rung, or the
     /// title's Racebox default when `None` ([`oag_title::zone_battle::ZoneBattle::default_target`]).
     pub zone_battle_target: Option<u16>,
@@ -610,6 +613,8 @@ impl LaidPoses {
 pub struct SimSetup {
     /// Which mode's rules the race runs under.
     pub mode: Mode,
+    /// [`Options::eliminator_time_limit`].
+    pub eliminator_time_limit: Option<u32>,
     /// Unresolved, like [`Options::eliminator_kill_target`] - [`Race::start`]
     /// is what applies [`Mode::ELIMINATOR_KILL_TARGET_DEFAULT`].
     pub eliminator_kill_target: Option<u32>,
