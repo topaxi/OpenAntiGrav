@@ -648,17 +648,13 @@ impl RaceStage {
         best_lap_ticks: Option<u32>,
     ) -> Option<oag_tables::race_campaign::Medal> {
         let cell = self.run.campaign_cell.as_ref()?;
-        let value = oag_raceplay::campaign::value::cell_value(
-            &self.race.core,
-            &cell.mode,
-            &oag_raceplay::campaign::value::Facts {
-                counting: self.title.campaign.counting_modes,
-                mod_targets: self.run.campaign_custom.is_some(),
-                finished,
-                best_lap_ticks,
-                tournament_rank: self.tournament_final_rank,
-            },
-        )?;
+        let facts = oag_raceplay::campaign::value::Facts {
+            counting: self.title.campaign.counting_modes,
+            mod_targets: self.run.campaign_custom.is_some(),
+            finished,
+            best_lap_ticks,
+            tournament_rank: self.tournament_final_rank,
+        };
         // Evaluated against whichever rung the cell was actually launched
         // at (`Session::launch_campaign_cell`'s own doc), falling back to
         // `Medium` - the same rung `Cell::evaluate_medal` itself always
@@ -671,12 +667,14 @@ impl RaceStage {
             .campaign_difficulty
             .unwrap_or(oag_tables::race_campaign::Difficulty::Medium);
         match &self.run.campaign_custom {
-            Some(launch) => launch.tier_targets.evaluate(&cell.mode, value, difficulty),
-            None => cell.evaluate_medal_for_difficulty(
-                value,
-                difficulty,
-                self.title.campaign.counting_modes,
-            ),
+            Some(launch) => {
+                let value =
+                    oag_raceplay::campaign::value::cell_value(&self.race.core, &cell.mode, &facts)?;
+                launch.tier_targets.evaluate(&cell.mode, value, difficulty)
+            }
+            None => {
+                oag_raceplay::campaign::filing::cell_tier(&self.race.core, cell, difficulty, &facts)
+            }
         }
     }
 
