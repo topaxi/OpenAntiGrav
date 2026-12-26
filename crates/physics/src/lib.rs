@@ -70,6 +70,7 @@ pub mod damage;
 pub mod engine;
 pub mod flip;
 pub mod forces;
+pub mod grid_hold;
 pub mod hover;
 pub mod integrate;
 pub mod launch;
@@ -93,7 +94,7 @@ pub use collide::{
 };
 pub use damage::{CraftState, DamageRules, FixedContactDamage, Recovery, Shield};
 pub use forces::{Accumulators, Environment, Evaluated};
-pub use integrate::{clamp_dt, integrate, integrate_in, step};
+pub use integrate::{clamp_dt, integrate, integrate_under, step};
 pub use maglock::{Hold, MagContact, TrackSample};
 pub use params::{CameraClamp, CameraLean, Handling, SteerLean};
 pub use reset::ResetContact;

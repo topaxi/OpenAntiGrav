@@ -1077,6 +1077,7 @@ impl Session {
             }
             "race.class" => {
                 self.settings.race.class = text;
+                self.resupply_tracks_for_mode();
                 self.resupply_teams();
                 // TARGET follows whether the room is open to the title's family.
                 self.resupply_eliminator_rules();

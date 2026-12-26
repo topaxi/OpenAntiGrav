@@ -61,7 +61,7 @@ pub(crate) enum Loaded {
     },
     /// Pure's chain, with the archives its art is read from as the cursor moves.
     Pure {
-        campaign: Box<crate::campaign::pure_list::PureCampaign>,
+        campaign: Box<oag_raceplay::campaign::pure_list::PureCampaign>,
         flow: oag_tables::pure_flow::Flow,
         archives: Box<oag_assets::Archives>,
     },
@@ -95,11 +95,11 @@ impl Inputs {
             return Loaded::Nothing;
         };
         if !self.key.editing && self.title.campaign.list_entry.is_some() {
-            let loaded =
-                crate::campaign::pure_list::load(&mut archives, self.title).and_then(|campaign| {
+            let loaded = oag_raceplay::campaign::pure_list::load(&mut archives, self.title)
+                .and_then(|campaign| {
                     Ok((
                         campaign,
-                        crate::campaign::pure_list::load_flow(&mut archives, self.title)?,
+                        oag_raceplay::campaign::pure_list::load_flow(&mut archives, self.title)?,
                     ))
                 });
             return match loaded {

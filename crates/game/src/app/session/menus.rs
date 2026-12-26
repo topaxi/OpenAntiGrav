@@ -71,7 +71,7 @@ fn resolve_race_page_class(
     mode: oag_race::Mode,
     stored: &str,
 ) -> Option<String> {
-    let stored = crate::pending_race::raced_class(mode, stored);
+    let stored = oag_raceplay::campaign::raced_class(mode, stored);
     let stored = stored.as_str();
     if stored.is_empty() {
         return None;
@@ -504,6 +504,17 @@ impl Session {
         pending
     }
 
+    /// The TRACK row's circuits for the mode and class the page is set to.
+    pub(super) fn track_choices(&self, shell: &super::Shell) -> Vec<menu::Choice> {
+        let mode = self.race_mode();
+        let raced = oag_raceplay::campaign::unlock::Raced {
+            mode,
+            class: &self.settings.race.class,
+        };
+        let tracks = (shell.tracks_for(mode).iter()).map(|(track, name)| (track, name.clone()));
+        crate::track_rows::choices(shell.title, tracks, raced, &shell.strings)
+    }
+
     /// Re-supplies the CIRCUIT row from whichever list the current
     /// `race.mode` names, without touching any other row.
     ///
@@ -522,13 +533,8 @@ impl Session {
     /// loaded a shell yet - both real states elsewhere in this module, not
     /// oversights here.
     pub(crate) fn resupply_tracks_for_mode(&mut self) {
-        let mode = self.race_mode();
         let Some(shell) = &self.shell else { return };
-        let tracks: Vec<menu::Choice> = shell
-            .tracks_for(mode)
-            .iter()
-            .map(|(track, name)| menu::Choice::labelled(&track.id, name))
-            .collect();
+        let tracks = self.track_choices(shell);
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
         }
@@ -543,6 +549,10 @@ impl Session {
     /// takes the same path, except on a title whose own chain has no team step
     /// in it ([`picker::skips_team_step`]).
     pub(crate) fn start_race_box(&mut self) {
+        // The page already says why under its rows.
+        if (self.stack.menus()).is_some_and(|stage| stage.menu.is_unusable("race.track")) {
+            return;
+        }
         // The RACE page's own race: a run left over from an abandoned campaign launch must not
         // make the selection screens read its cell's mode ([`Self::pending_race`]).
         self.end_run();
@@ -1197,11 +1207,7 @@ impl Session {
         // just after the row is next touched. See `Self::race_mode` and
         // `Self::resupply_tracks_for_mode`, which keeps the two in step
         // whenever MODE changes while the menus stay open.
-        let tracks: Vec<menu::Choice> = shell
-            .tracks_for(self.race_mode())
-            .iter()
-            .map(|(track, name)| menu::Choice::labelled(&track.id, name))
-            .collect();
+        let tracks = self.track_choices(shell);
         model.supply(menu::ValueSource::Tracks, &tracks);
         self.settings.race.note_native(shell.title.race);
         model.supply(menu::ValueSource::Teams, &self.room_teams());
@@ -1277,7 +1283,7 @@ impl Session {
         model.supply(
             menu::ValueSource::HudStyles,
             &menu::hud_style_choices(shell.title, &shell.strings, |skin| {
-                crate::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
+                oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
             }),
         );
         model.supply(

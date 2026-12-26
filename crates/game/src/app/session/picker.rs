@@ -20,7 +20,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::unlock;
 use log::{debug, warn};
 use oag_gameplay::input::Button;
 use oag_raceplay::catalogue;
@@ -114,7 +113,10 @@ impl Session {
 
     /// Track Select as it would open now, touching nothing: `None` on a title with no such
     /// screen.
-    pub(super) fn track_screen(&self, gate: &crate::unlock::Gate) -> Option<TrackScreen> {
+    pub(super) fn track_screen(
+        &self,
+        gate: &oag_raceplay::campaign::unlock::Gate,
+    ) -> Option<TrackScreen> {
         let shell = self.shell.as_ref()?;
         let mut layout = shell.track_select.clone()?;
         let mode = self.race_mode();
@@ -127,7 +129,7 @@ impl Session {
         let offered: Vec<_> = shell.tracks_for(mode).to_vec();
         let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = self.pending_race().class;
-        let raced = crate::unlock::Raced {
+        let raced = oag_raceplay::campaign::unlock::Raced {
             mode,
             class: class.trim(),
         };
@@ -169,6 +171,10 @@ impl Session {
             Some(self.settings.race.track.as_str()),
             None,
         );
+        let refused = (listed.iter())
+            .map(|(track, _)| crate::unlock::refused_hint(title, track, raced))
+            .collect();
+        let model = model.with_refused(refused);
         // HD's circuits step left/right - see `Picker::with_entries_across`.
         let model = if hd { model.with_rows(columns) } else { model };
         Some(TrackScreen {
@@ -181,9 +187,9 @@ impl Session {
 
     /// The circuit gate, read off the source's own archives. Open (nothing
     /// locked) when no source is at hand to read grids from.
-    fn unlock_gate(&mut self) -> crate::unlock::Gate {
+    fn unlock_gate(&mut self) -> oag_raceplay::campaign::unlock::Gate {
         if let Some(disc) = self.shell.as_ref().and_then(|shell| shell.pure.as_ref()) {
-            return crate::unlock::Gate::on_list(Arc::clone(disc));
+            return oag_raceplay::campaign::unlock::Gate::on_list(Arc::clone(disc));
         }
         if let Some((_, gate)) = self.menu_source() {
             return gate;
@@ -200,9 +206,9 @@ impl Session {
         });
         match (title, opened) {
             (Some(title), Some(mut opened)) => {
-                crate::unlock::Gate::read(title, &mut opened.archives)
+                oag_raceplay::campaign::unlock::Gate::read(title, &mut opened.archives)
             }
-            _ => crate::unlock::Gate::open(),
+            _ => oag_raceplay::campaign::unlock::Gate::open(),
         }
     }
 
@@ -346,12 +352,11 @@ impl Session {
     /// or HD's own ship screen, which prints the running loyalty total no other title that
     /// gates nothing shows.
     fn shows_loyalty(&self, seat: usize) -> bool {
-        self.shell
-            .as_ref()
-            .is_some_and(|shell| unlock::gates_variants(shell.title) || shell.model_gate.gates())
-            || self
-                .ship_layout(seat)
-                .is_some_and(|layout| layout.hd.is_some())
+        self.shell.as_ref().is_some_and(|shell| {
+            oag_raceplay::campaign::unlock::gates_variants(shell.title) || shell.model_gate.gates()
+        }) || self
+            .ship_layout(seat)
+            .is_some_and(|layout| layout.hd.is_some())
     }
 
     /// `seat`'s Ship Select as it would open now, touching nothing: `None` on a title with no

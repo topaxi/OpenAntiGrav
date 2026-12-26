@@ -254,7 +254,7 @@ fn style(title: &oag_title::Title) -> Option<oag_title::EndRaceStyle> {
 }
 
 fn oag_game_ticks(ticks: u64) -> i64 {
-    crate::medal_watch::ticks_to_centiseconds(ticks)
+    oag_raceplay::campaign::value::ticks_to_centiseconds(ticks)
 }
 
 /// A raced event's result and what banking it paid.

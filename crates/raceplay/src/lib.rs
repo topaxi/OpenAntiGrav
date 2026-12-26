@@ -182,6 +182,7 @@ mod blast_models;
 mod bomb_blast;
 mod breadcrumbs;
 mod camera;
+pub mod campaign;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;

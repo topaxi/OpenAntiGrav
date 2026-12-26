@@ -15,7 +15,8 @@ impl RaceStage {
         let Some(cell) = self.run.campaign_cell.as_ref() else {
             return;
         };
-        let detonator = cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string());
+        let detonator =
+            cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string());
         if !detonator && !matches!(cell.mode, Mode::Zone | Mode::SpeedLap) {
             return;
         }
@@ -96,35 +97,23 @@ mod tests {
         );
     }
 
-    /// An Elimination cell's medal value is `medal_watch::elimination_value`'s, which reads
-    /// the place on HD and Omega: the race stage can not be built under a unit test (it owns a
-    /// GPU scene), so this fails when `campaign_tier` stops asking it.
+    /// The race stage can not be built under a unit test (it owns a GPU scene), so this fails
+    /// when `campaign_tier` stops taking its value from the shared law, which
+    /// `oag_raceplay::campaign::value`'s tests hold.
     #[test]
-    fn the_campaign_tier_asks_for_the_elimination_value() {
+    fn the_campaign_tier_takes_its_value_from_the_shared_law() {
         let stage = include_str!("../race_stage.rs");
         assert!(
-            stage.contains("crate::medal_watch::elimination_value("),
-            "campaign_tier must take an Elimination cell's value from medal_watch"
+            stage.contains("oag_raceplay::campaign::value::cell_value("),
+            "campaign_tier must take a cell's value from oag_raceplay"
         );
         assert!(
-            stage.contains("self.race.core.eliminator_place()"),
-            "the place is the end-of-race board's, SimRace::eliminator_place"
-        );
-    }
-
-    /// A Detonator cell's medal is the cannon's score: the race stage can not be built under a
-    /// unit test, so this fails when `campaign_tier` stops asking `medal_watch` for it or stops
-    /// reading the score off the race.
-    #[test]
-    fn the_campaign_tier_asks_for_the_detonator_score() {
-        let stage = include_str!("../race_stage.rs");
-        assert!(
-            stage.contains("crate::medal_watch::detonator_value("),
-            "campaign_tier must take a Detonator cell's value from medal_watch"
+            stage.contains("oag_raceplay::campaign::filing::cell_tier("),
+            "a disc cell is judged the way a port judges it"
         );
         assert!(
-            stage.contains("self.race.core.sim.detonator_score()"),
-            "the score is the cannon's, read through the race's accessor"
+            stage.contains("tournament_rank: self.tournament_final_rank"),
+            "a Tournament cell is judged on the standings"
         );
     }
 }

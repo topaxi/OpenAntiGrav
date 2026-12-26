@@ -2,16 +2,16 @@
 //! option is touched.
 //!
 //! The mapping is pure - a cell and a way to resolve a circuit id in, a plan
-//! out - so it lives here in the library rather than inside the session that
+//! out - so it lives here in the library rather than inside the host that
 //! applies it, which is what lets a disc-backed test hold it to every cell a
-//! title ships (`tests/omega_campaign_launch_ground_truth.rs`). Every title
+//! title ships (`oag-game`'s `omega_campaign_launch_ground_truth.rs`). Every title
 //! whose campaign launches goes through this one function; nothing in it names
 //! a title.
 
 use oag_tables::race_campaign::Cell;
 
-/// What a cell asks the race for. The session copies these into
-/// [`oag_raceplay::Options`]; a value here is the cell's own, resolved.
+/// What a cell asks the race for. A host copies these into
+/// [`crate::Options`]; a value here is the cell's own, resolved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CellPlan {
     /// The mode the cell's own [`oag_tables::race_campaign::Mode`] launches as.
@@ -28,7 +28,7 @@ pub struct CellPlan {
     pub class_is_fallback: bool,
     /// The lap count to force, only for the modes whose own
     /// `Mode::laps_target` already returns `Some` - see
-    /// [`oag_raceplay::Options::laps_override`].
+    /// [`crate::Options::laps_override`].
     pub laps_override: Option<u32>,
     /// `Elimination`'s kill target, which is the cell's gold target.
     pub eliminator_kill_target: Option<u32>,
@@ -38,7 +38,7 @@ pub struct CellPlan {
     pub ai_count: Option<u32>,
 }
 
-/// Why a cell cannot launch. `Display` is the line the session logs.
+/// Why a cell cannot launch. `Display` is the line a host logs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// The cell's mode is one this engine cannot run.
@@ -127,7 +127,7 @@ pub fn plan_cell_for(
         (cell.class.clone(), false)
     } else {
         (
-            crate::pending_race::raced_class(mode, fallback_class),
+            super::raced_class(mode, fallback_class),
             mode.fixed_class().is_none(),
         )
     };
@@ -141,7 +141,7 @@ pub fn plan_cell_for(
     .then_some(cell.laps)
     .flatten();
     // An HD cell's `gold` is the dummy `1` where its real target is the `NitroElim*` number per
-    // rung, which `Session::launch_campaign_cell` resolves; this is the flat kill target alone.
+    // rung, which the desktop's `launch_campaign_cell` resolves; this is the flat kill target alone.
     let eliminator_kill_target = (mode == oag_race::Mode::Eliminator
         && !cell.ends_on_nitro_score())
     .then(|| u32::try_from(cell.gold).ok())

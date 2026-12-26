@@ -514,6 +514,9 @@ impl App {
             .pending
             .as_ref()
             .is_some_and(|pending| pending.cli.is_interactive());
+        #[cfg(not(target_arch = "wasm32"))]
+        let pipelines_ahead =
+            crate::app::pipelines_ahead::PipelinesAhead::new(gpu.output.offscreen().is_none());
         let mut session = Box::new(Session {
             idle: Default::default(),
             gpu,
@@ -711,6 +714,8 @@ impl App {
             leave_asked: None,
             launch_began: None,
             read_ahead: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pipelines_ahead,
             load_probe: self
                 .measure_race_load
                 .and_then(crate::app::session::LoadProbe::new),

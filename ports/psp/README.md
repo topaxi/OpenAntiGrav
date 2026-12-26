@@ -197,11 +197,16 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 (`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
 write none.
 
-OPTIONS holds AUDIO (SFX VOLUME, MASTER VOLUME) and CONTROLS (SIDESHIFT, PILOT ASSIST), and
-EXTRAS holds LICENCES. The pause screen has no GAME OPTIONS.
+OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT,
+PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles the camera view
+(close, far, internal), as on the desktop; the view pressed is written when the race pauses or
+ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
+there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what
+the desktop offers for the disc and reloads the menu in it, with no restart.
+Open: the first-boot language picker (the disc's own screen, which no port runs).
 
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
-sections, the OPTIONS rows in `[audio]` and `[controls]`, and the POWER MODE as `power`. It is
+sections, the OPTIONS rows in `[audio]`, `[controls]` and `language`, the camera view in `[graphics]`, and the POWER MODE as `power`. It is
 written as `records.toml` is, in two copies. Without one the POWER MODE is Performance:
 
 | `power` | Processor | Pictures |
@@ -230,3 +235,25 @@ it, or with another `libm`, go through every float, once `build-race.sh` has mad
 rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
   target/libm-psp/src/lib.rs -o target/libm-test && target/libm-test every_float --ignored
 ```
+
+### Tests over USB
+
+`PSPLINK` (a homebrew of the PSPSDK, in its own folder on the memory stick) starts the program
+from a PC and hands it the PC's folder as `host0:`. Put `psp-race.prx` and a `quick.txt` in one
+folder, then in `pspsh`:
+
+```sh
+ldstart host0:/test/psp-race.prx    # the games are still read from ms0:/ISO
+scrshot host0:/shot.bmp             # a picture, while the program draws
+reset                               # back to PSPLINK, for the next start
+```
+
+The program takes `host0:/test/` for its own folder, so reports, records and settings are written
+on the PC. A `pad.bin` there is read every 30 ms and added to the buttons (`race/src/remote.rs`):
+the firmware's 32 button bits, least significant byte first, then the stick's x and y, 128 at
+rest. Without the file, or started off the memory stick, no such thread runs.
+
+There is no sound this way: `sceUtilityLoadModule` is refused (0x80111104, PSP-3000, LME 6.61,
+2026-12-26). `sc_sascore.prx` loaded by hand links, but its first mix waits for the Media Engine
+(`SceMediaEngineRpcWait`), which nothing has started, and the program hangs. A run without sound
+is faster than a player's: compare speed only between runs started the same way.

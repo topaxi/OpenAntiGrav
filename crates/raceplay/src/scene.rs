@@ -1284,6 +1284,11 @@ impl Scene {
             "race scene pipelines: {on_workers} compiled on workers, {waited} read before they were done; \
              {early_compiled} asked for by the load, {early_used} of them used"
         );
+        let planned = cache_scope.planned();
+        debug!(
+            "race scene pipelines planned in the menus: {} not begun, {} still compiling",
+            planned.untouched, planned.compiling
+        );
         let (shader_calls, shader_hits) = cache_scope.shader_counts();
         let (texture_calls, texture_hits) = cache_scope.texture_counts();
         let build_cache = cache_scope.pipeline_counts();

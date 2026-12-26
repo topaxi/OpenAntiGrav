@@ -364,8 +364,8 @@ fn every_campaign_race_finds_its_circuits_tweak() {
         return;
     };
     let mut archives = oag_pure::open(&image.display().to_string()).expect("opening Pure");
-    let campaign =
-        oag_game::campaign::pure_list::load(&mut archives, oag_pure::TITLE).expect("the campaign");
+    let campaign = oag_raceplay::campaign::pure_list::load(&mut archives, oag_pure::TITLE)
+        .expect("the campaign");
     let ladder = oag_pure::TITLE
         .race
         .speed_classes
@@ -376,7 +376,7 @@ fn every_campaign_race_finds_its_circuits_tweak() {
             if !matches!(event.kind, EventKind::Race | EventKind::Tournament) {
                 continue;
             }
-            let plan = oag_game::campaign::launch::plan_cell_for(
+            let plan = oag_raceplay::campaign::launch::plan_cell_for(
                 &event.cell,
                 class.title(),
                 ladder,

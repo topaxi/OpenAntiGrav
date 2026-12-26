@@ -114,6 +114,7 @@ unnamed rather than forced.
   table for 83 of 117 named functions and 15 data anchors, the data anchors checked live.
 - [colorscale.md](colorscale.md) - the 1.07 composite's `ColorScale`: handle, source global, rests at (1,1,1); gate unread.
 - [endrace-loyalty.md](endrace-loyalty.md) - 1 function: the loyalty award, HD's law repeated.
+- [track-selection.md](track-selection.md) - Sol opens in speed class A and A+ alone, written in the program (1.07); the hint, the confirm and the random picks.
 - [weapon-tables.md](weapon-tables.md) - which of the five weapon tables each mode reads (1.07): 2048's pair on the 2048
   circuits; no `names.tsv` rows.
 - [weapons.md](weapons.md) - 30 functions: nine weapon-manager constructors

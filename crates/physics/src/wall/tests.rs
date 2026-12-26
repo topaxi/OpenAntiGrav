@@ -1016,6 +1016,32 @@ fn a_one_sided_wall_contact_leaves_a_ship_moving_out_alone() {
     assert!(floor.body.linear_velocity.x > 0.0, "{:?}", floor.body);
 }
 
+/// Omega's resolver tests no surface, so a floor contact takes the wall's terms there: one moving
+/// out is left alone, and one coming in answers with the title's floor restitution.
+#[test]
+fn a_floor_that_resolves_as_a_wall_is_one_sided_and_bounces_by_its_own_figure() {
+    let with = |floor_restitution| Environment {
+        laws: crate::laws::Laws {
+            wall_one_sided: true,
+            floor_restitution,
+            ..crate::laws::Laws::PULSE
+        },
+        ..Environment::default()
+    };
+    let hit = |env: &Environment, speed| {
+        let mut state = ship_at(1.0, speed);
+        let floor = narrow_wall(1.6, Surface::Floor);
+        resolve(&mut state, &handling(), env, &floor);
+        state.body.linear_velocity.x
+    };
+    assert_eq!(hit(&with(Some(1.0)), -10.0), -10.0);
+    assert!(hit(&with(None), -10.0) > 0.0, "Pulse's floor pulls back");
+    // The change of velocity goes with `1 + e`: `2 / 1.4` of Pulse's at a restitution of `1`.
+    let (own, pulse) = (hit(&with(Some(1.0)), 10.0), hit(&with(None), 10.0));
+    let ratio = (own - 10.0) / (pulse - 10.0);
+    assert!((ratio - 2.0 / 1.4).abs() < 1e-3, "{ratio}");
+}
+
 /// Wipeout HD's steer-away torque off the headline hit: `j = 13.909` along the wall's normal
 /// `-x`, which is `+(up x forward)` for an unrotated craft, so `5 * 13.909 = 69.5` about `+up`;
 /// a hit three times as hard is clamped at `5 * 20 = 100`. Either turns the nose away from the

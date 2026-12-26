@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use oag_2048::campaign::tier;
 use oag_2048::frontend::states as w2048;
 use oag_game::boot;
-use oag_game::campaign::launch::{self, CellPlan, Refusal};
 use oag_gameplay::input::{Button, Input};
+use oag_raceplay::campaign::launch::{self, CellPlan, Refusal};
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
 use oag_title::canvas_shape::TierGlyph;
 use oag_ui::frontend::canvas_camera::{Camera, tile_face, tile_top};
@@ -395,7 +395,7 @@ fn every_cell_plans_onto_a_held_circuit_or_is_refused_for_its_mode() {
         match campaigns.plan(cell) {
             Ok(plan) => {
                 planned += 1;
-                if cell.mode.as_str() == oag_game::campaign::DETONATOR_CELL_MODE {
+                if cell.mode.as_str() == oag_raceplay::campaign::DETONATOR_CELL_MODE {
                     detonator += 1;
                     assert_eq!(plan.mode, oag_race::Mode::Detonator, "{}", cell.name);
                     rungs += check_detonator_medal(cell, counting);

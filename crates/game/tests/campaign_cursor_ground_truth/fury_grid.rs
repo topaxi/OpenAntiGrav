@@ -24,7 +24,7 @@ struct Title {
 fn hd() -> Option<Title> {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
     let mut archives = oag_hd::open(&image.display().to_string()).expect("open HD");
-    let grids = oag_game::campaign::read_grids(
+    let grids = oag_raceplay::campaign::read_grids(
         &mut archives,
         oag_hd::campaign::DEFINITION_ENTRY,
         oag_hd::TITLE.campaign.grid_archive,
@@ -42,7 +42,7 @@ fn hd() -> Option<Title> {
 fn omega() -> Option<Title> {
     let image = oag_testdata::exact("data/extracted/ps4")?;
     let mut archives = oag_omega::open(&image.display().to_string()).expect("open Omega");
-    let grids = oag_game::campaign::read_grids(
+    let grids = oag_raceplay::campaign::read_grids(
         &mut archives,
         oag_omega::campaign::DEFINITION_ENTRY,
         oag_omega::TITLE.campaign.grid_archive,

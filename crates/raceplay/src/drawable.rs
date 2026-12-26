@@ -1370,7 +1370,7 @@ mod tests {
 pub(super) mod draw;
 mod occlusion;
 mod overlay;
-pub(crate) use overlay::TrackCull;
+pub(crate) use overlay::{SourceList, TrackCull};
 mod ripple;
 mod stamp;
 

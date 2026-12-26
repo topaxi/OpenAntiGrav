@@ -496,6 +496,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
         ai_kill_floor,
     } = global::resolve(
         craft_global.as_ref(),
@@ -818,6 +819,9 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let setup = SimSetup {
         mode: options.mode,
         eliminator_kill_target: rule.target,
+        eliminator_time_limit: (options.mode == Mode::Eliminator)
+            .then_some(options.eliminator_time_limit)
+            .flatten(),
         laps_override: crate::catalogue::launch_laps(title, &track, options),
         weapons_override: options.weapons_override,
         difficulty: options.difficulty,
@@ -969,6 +973,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         start_boost,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
+        shares_hull_contacts: craft_title
+            .race
+            .circuit_lineage(&track)
+            .is_some_and(|lineage| lineage.shares_hull_contacts),
         ai_kill_floor,
         pose_override,
         field_poses: options.field.clone(),

@@ -107,11 +107,16 @@ impl Scene {
             // Pulse's hull lights reach the craft (see `ship_scene`) and, in this scene,
             // the track vertices a loader marked as lit by the circuit's rig alone.
             light: light.for_track(),
-            // The flame surface's scroll clock - `time`, engine parameter slot
-            // 0 on the original. The same `seconds` the texture and node
-            // animation ride, so `--anim-seconds` pins all three at once and a
-            // race runs all three off the tick.
-            time: [seconds; 4],
+            // `time`, engine parameter slot 0 on the original: the same `seconds` the
+            // texture and node animation ride, so `--anim-seconds` pins all three at once and a
+            // race runs all three off the tick. The second lane is the frame-context clock the
+            // magstrip wave reads, which a capture imposes (`scene_blocks::flame_seconds`).
+            time: [
+                seconds,
+                super::super::scene_blocks::flame_seconds(race.flame_seconds(), seconds),
+                seconds,
+                seconds,
+            ],
             // The Zone stage's own shader parameters, or all-zero (and so the
             // identity on every albedo) outside a Zone race. Per frame for the
             // same reason the fog and rig above are: the stage is a runtime

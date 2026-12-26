@@ -346,22 +346,19 @@ macro_rules! circuit {
     };
 }
 
-// **One opponent may be destroyed**: about a third of perturbed races here lose a craft to a weapon,
-// whatever the wall laws (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "The AI fields").
+// **Two opponents may be destroyed**, each by one Plasma: its `60` leaves a Hard rival's pool of
+// about a hundred under the AI kill floor, and the floor is lower for the second. The original does
+// it too, watched live (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`, "A race, side by
+// side"). Which seed loses whom is the draw of the pads: over seeds 1 to 6 two races lose anybody.
 circuit!(
     the_field_finishes_vineta_k,
     r"Data\Environments\01_Vineta_K\track.vex",
     "Venom",
     0,
-    1
+    2
 );
-// **One opponent may be destroyed.** The Turbo's running laws (`craft+0x1c0 & 0x200`: the stun escape and the pad fade,
-// `docs/ghidra/functions/psp-pulse-usa/craft-flags.md`) moved it, judged by the noise method on
-// 2026-10-20: failures among the 49 `*_original_ai_ground_truth` tests per airborne pitch-torque
-// perturbation (-1e-2, -1e-3, -1e-4, -1e-5, 0, 1e-2, 1e-3, 1e-4, 1e-5), laws off `0 0 1 1 0 0 0 2 0`
-// (median 0, max 2), laws on `1 2 0 1 4 2 0 0 0` (median 1, max 4): inside the bar.
-// In the unperturbed run slot 1 is destroyed (per-lap shield `[80.0, 40.0]`, end-of-run shield
-// `0.0`); before the laws every opponent finished.
+// **One opponent may be destroyed**, on the same terms: four races of eight over seeds 1 to 8, and one
+// of four on the original on this very circuit.
 circuit!(
     the_field_finishes_talons_junction,
     r"Data\Environments\talons_junction\track.vex",
@@ -442,4 +439,74 @@ fn the_field_finishes_amphiseum_reversed() {
         })
         .count();
     assert!(held >= 2, "Amphiseum reversed: {held} of 5 scales held");
+}
+
+/// A scratch sweep, printing only: every loss and gain of energy in the field over one race with
+/// the player parked, for comparison against the same race on the running original
+/// (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`, "A race, side by side").
+/// `OAG_SWEEP=1`, with `OAG_OMEGA_SKILL` `0` to `2`, `OAG_OMEGA_SEED` and `OAG_OMEGA_TRACK`.
+#[test]
+#[ignore = "scratch sweep: OAG_SWEEP=1, needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn the_field_hit_by_hit() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let Some(source) = source() else {
+        return;
+    };
+    let env_or = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
+        source,
+        class: "Venom".into(),
+        mode: oag_race::Mode::SingleRace,
+        track: Some(env_or(
+            "OAG_OMEGA_TRACK",
+            r"Data\Environments\01_Vineta_K\track.vex",
+        )),
+        skill_level: Some(env_or("OAG_OMEGA_SKILL", "2").parse().expect("a skill")),
+        seed: Some(env_or("OAG_OMEGA_SEED", "1").parse().expect("a seed")),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let headless = oag_raceplay::ViewSetup::headless();
+    let mut race = oag_raceplay::Race::start(loaded.setup, headless, loaded.modules);
+    assert!(race.core.sim.use_original_ai(None, 1));
+    let mut shield = [0.0f32; 8];
+    let mut walls = [0u32; 8];
+    let mut lost = [[0.0f32; 2]; 8];
+    for (slot, shield) in shield.iter_mut().enumerate() {
+        *shield = race.core.sim.world.ships[slot].physics.shield;
+    }
+    println!("pools {shield:?}");
+    while seconds(&race) <= 300.0
+        && !(1..8).all(|s| race.core.sim.world.ships[s].standing.finished())
+    {
+        race.tick_sim_only(&PlayerInputs::none());
+        for slot in 0..8 {
+            let now_walls = race.core.sim.wall_contact_ticks_of(slot);
+            let physics = &race.core.sim.world.ships[slot].physics;
+            let change = physics.shield - shield[slot];
+            let by_wall = now_walls != walls[slot];
+            if change < 0.0 {
+                lost[slot][usize::from(by_wall)] -= change;
+            }
+            if change.abs() > 0.9 {
+                println!(
+                    "{:.2} slot {slot} shield {:.1} -> {:.1} ({change:.1}) slow {:.2} stun {:.2}{}",
+                    seconds(&race),
+                    shield[slot],
+                    physics.shield,
+                    physics.slowdown_timer,
+                    physics.stun_timer,
+                    if by_wall { " wall" } else { "" }
+                );
+            }
+            shield[slot] = physics.shield;
+            walls[slot] = now_walls;
+        }
+    }
+    println!(
+        "{:.1} s, lost to hits and to walls {lost:.1?}",
+        seconds(&race)
+    );
 }

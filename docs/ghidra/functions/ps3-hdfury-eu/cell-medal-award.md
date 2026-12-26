@@ -200,7 +200,7 @@ has an RPCS3 session on a Fury Eliminator cell (`grid8_3_2`):
 - `oag_race::score::final_places` is the end-of-race sort above (higher score, fewer kills, the
   person above an opponent; craft still equal keep grid order); the results board ranks by it,
   and `SimRace::eliminator_place` is the player's index, the value `oag-game` hands the cell's
-  evaluator (`medal_watch::elimination_value`) once the race is finished. A quit Eliminator has
+  evaluator (`oag_raceplay::campaign::value::elimination_value`) once the race is finished. A quit Eliminator has
   no finished flag and records nothing.
 - `oag_title::Campaign::counting_modes` is the flip set: HD and Omega `Zone` and `Detonator`
   (this page), Pulse `Zone` and `Elimination`. `Cell::evaluate_medal_for_difficulty` takes it.

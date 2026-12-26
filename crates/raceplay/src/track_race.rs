@@ -23,6 +23,7 @@ pub fn ship() -> oag_physics::Handling {
     };
     oag_physics::Handling {
         eliminator_flip_time: None,
+        immovability: 0.0,
         engine: Engine {
             accelcap: 19.0,
             amount: 0.6,

@@ -35,6 +35,10 @@ pub struct Shell {
     pub pens: oag_ui::font::Pens,
     pub definition: Definition,
     pub strings: StringTable,
+    /// The LANGUAGE row's values: each language of the source the menu's face can spell.
+    pub languages: Vec<oag_ui::menu::Choice>,
+    /// The one `strings` and the faces are in, by the plugin's English name.
+    pub language: String,
     /// The results table and the end menu, where the disc's read.
     pub end_race: Option<Screens>,
     /// Where a title whose race ends in Pure's chain reads it from, after the race.
@@ -46,25 +50,32 @@ pub struct Shell {
 }
 
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
-/// lines added to `report`.
+/// lines added to `report`. `preferred` is the LANGUAGE row's pick; without one, or with a
+/// language the source does not hold, the source's default is taken.
 #[inline(never)]
 pub fn load(
     source: &str,
     support: &str,
     title: &'static oag_title::Title,
+    preferred: Option<&str>,
     report: &mut Vec<String>,
 ) -> Result<Shell, String> {
     let front_end = title.front_end.ok_or("the title has no front end")?;
     let menu_skin = front_end.menu.ok_or("the title has no menu skin")?;
     let mut archives =
         oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
-    let languages = oag_ui::language::load::load_languages(
-        &mut archives,
-        front_end.offered_languages(None),
-        front_end.disc_strings,
-        report,
+    let serial = crate::disc_offer::serial(&archives, source);
+    let languages = oag_ui::language::load::with_overlays(
+        oag_ui::language::load::load_languages(
+            &mut archives,
+            front_end.offered_languages(serial.as_deref()),
+            front_end.disc_strings,
+            report,
+        ),
+        front_end.language_overlays(serial.as_deref()),
     );
-    let font = fonts::load_font(&mut archives, &languages, None, title.prompts, report)
+    let chosen = oag_ui::language::load::chosen_language(&languages, preferred);
+    let font = fonts::load_font(&mut archives, &languages, chosen, title.prompts, report)
         .with_prompts(title.prompts);
     let shell = screens::load_screens(
         &mut archives,
@@ -76,11 +87,17 @@ pub fn load(
         report,
     )
     .map_err(|e| format!("the front end's screens: {e}"))?;
-    let strings = oag_ui::language::load::load_strings(&mut archives, &languages, None, report);
+    let language = chosen.map_or_else(String::new, |chosen| chosen.name.clone());
+    let strings =
+        oag_ui::language::load::load_strings(&mut archives, &languages, preferred, report);
+    let offered = oag_ui::language::load::pickable(&languages, &font, report)
+        .iter()
+        .map(|language| oag_ui::menu::Choice::labelled(&language.name, &language.native_name))
+        .collect();
     let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
         &mut archives,
         &languages,
-        None,
+        chosen,
         menu_skin,
         1.0,
         title.prompts,
@@ -170,6 +187,8 @@ pub fn load(
         pens: fonts::pens_of(menu_skin),
         definition,
         strings,
+        languages: offered,
+        language,
         end_race: board.map(|(results, menu)| Screens { results, menu }),
         pure_pages,
         prompts: title.prompts,

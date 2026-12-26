@@ -352,7 +352,18 @@ fn the_track_rows_are_labelled_with_the_circuits_name_not_its_id() {
         foreign: None,
         kind: None,
     };
-    let choices = super::track_choices(&[track], &names, &strings);
+    let choices = super::track_choices(
+        &[track],
+        &names,
+        &strings,
+        (
+            oag_pulse::TITLE,
+            oag_raceplay::campaign::unlock::Raced {
+                mode: oag_race::Mode::SingleRace,
+                class: "venom",
+            },
+        ),
+    );
     assert_eq!(choices.len(), 1);
     assert_eq!(choices[0].value, "01_Track");
     assert_eq!(choices[0].label, "VINETA K");

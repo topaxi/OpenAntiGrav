@@ -152,7 +152,7 @@ impl FlyerShot {
     }
 }
 
-use crate::unlock::{campaign_tier, to_campaign_difficulty};
+use oag_raceplay::campaign::unlock::{campaign_tier, to_campaign_difficulty};
 
 /// What the footer of a campaign still shows of the player: the tag in its box and, when the
 /// original's frame is being matched, the one message its ticker had on screen.
@@ -381,7 +381,11 @@ pub(super) fn campaign_page(
                     .with_fixed_locks(&|name| {
                         custom.fixed_lock(
                             name,
-                            &crate::unlock::campaign_medal_of(records, &campaign_title, &tiers),
+                            &oag_raceplay::campaign::unlock::campaign_medal_of(
+                                records,
+                                &campaign_title,
+                                &tiers,
+                            ),
                         )
                     })
                     .with_tier_targets(&|name| {

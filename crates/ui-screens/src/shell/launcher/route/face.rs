@@ -185,9 +185,8 @@ const ACROSS: usize = 76;
 const DOWN: usize = 57;
 /// Where a field starts left of the letter's origin.
 const LEFT: f32 = -0.1;
-/// The rows a letter is drawn in while it turns: about a pixel each on a 1080p screen.
+/// The most rows a letter is drawn in while it turns: about a pixel each on a 1080p screen.
 const ROWS: usize = 184;
-const ROW: f32 = (1.0 + ABOVE + BELOW) / ROWS as f32;
 /// How far inside the thickest stroke lies: what a letter is thinned by to be gone.
 const DEEP: f32 = 0.24;
 
@@ -394,6 +393,12 @@ fn spans(row: &[f32; ACROSS]) -> Vec<[f32; 2]> {
     spans
 }
 
+/// The rows a turning letter with capitals `high` screen pixels high is drawn in: one a pixel, up
+/// to [`ROWS`]. More of them than pixels cost a console its frame and show nothing.
+fn rows(high: f32) -> usize {
+    (((1.0 + ABOVE + BELOW) * high).ceil() as usize).clamp(1, ROWS)
+}
+
 /// Draws a shape `t` of the way from one letter to another, `None` for no letter at all: a letter
 /// thins away to nothing and grows from it.
 fn morph(
@@ -412,17 +417,19 @@ fn morph(
         (None, Some(b)) => b[row][column] - DEEP * (1.0 - t),
         (None, None) => -1.0,
     };
-    for r in 0..ROWS {
-        let down = (r as f32 + 0.5) * ROW / STEP;
+    let rows = rows(slot.high * ink.pixels);
+    let tall = (1.0 + ABOVE + BELOW) / rows as f32;
+    for r in 0..rows {
+        let down = (r as f32 + 0.5) * tall / STEP;
         let above = (down as usize).min(DOWN - 2);
         let part = down - above as f32;
         let row = std::array::from_fn(|c| mix(sample(above, c), sample(above + 1, c), part));
         for [left, right] in spans(&row) {
             let rect = [
                 slot.x + left * slot.high,
-                slot.base - (1.0 + ABOVE - r as f32 * ROW) * slot.high,
+                slot.base - (1.0 + ABOVE - r as f32 * tall) * slot.high,
                 (right - left) * slot.high,
-                ROW * slot.high,
+                tall * slot.high,
             ];
             ink.fill(rect, color);
         }
@@ -457,6 +464,18 @@ mod tests {
         let [left, right] = spans(&fields.get('I').expect("I")[DOWN / 2])[0];
         assert!((left - glyph.left / face().cap).abs() < 0.01);
         assert!((right - glyph.right / face().cap).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_turning_letter_has_a_row_a_pixel() {
+        assert_eq!(rows(0.0), 1);
+        assert_eq!(rows(1000.0), ROWS);
+        let high = 30.0;
+        let many = rows(high);
+        assert!(
+            many as f32 >= (1.0 + ABOVE + BELOW) * high && many < ROWS / 3,
+            "{many}"
+        );
     }
 
     #[test]

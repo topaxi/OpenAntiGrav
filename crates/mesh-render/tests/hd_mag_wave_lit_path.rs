@@ -295,11 +295,47 @@ fn surface_model(surface: Surface, wave: bool, alpha: u8) -> Model {
     model
 }
 
-/// **2048's magstrips square both pictures, and `mageffect_modded` adds the tinted wave.**
-/// Against HD's dodge on the same fixture at the white wave texel, the squared dodge is darker,
-/// and the added wave leaves the channel its tint zeroes at the emissive picture.
+/// **HD's two taps are decoded on fetch** (gamma nibble 7 on the live draw), so with the wave
+/// black (`m = 0`) a mid-grey emissive picture reaches the pixel as itself: the gamma path
+/// decodes and encodes it. Summing the stored bytes as linear light instead draws 188 for 128.
 #[test]
-fn the_2048_magstrip_combines_differ_from_hds_dodge() {
+fn hds_dodge_is_taken_on_decoded_pictures() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    scene.time = [0.125; 4];
+    let dark = draw(&device, &queue, &model(true), scene);
+    assert!(
+        dark[..3].iter().all(|&c| c.abs_diff(128) <= 2),
+        "d = decode(e), encoded back to e: {dark:?}"
+    );
+}
+
+/// **The wave reads `scene.time.y`**, the frame-context clock a capture imposes, not the
+/// world clock in `x`.
+#[test]
+fn the_wave_reads_the_frame_context_clock() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let at = |x: f32, y: f32| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [x, y, x, x];
+        draw(&device, &queue, &model(true), scene)
+    };
+    assert!(at(0.125, 0.875)[1] > at(0.125, 0.125)[1]);
+    assert_eq!(at(0.875, 0.125), at(0.125, 0.125));
+}
+
+/// **2048's `mageffect_modded` adds the tinted wave**, and its plain `mageffect08` (pictures
+/// squared in the program, stood for by the decode) draws as HD's decoded dodge does.
+#[test]
+fn the_2048_magstrip_combines_against_hds_dodge() {
     let Some((device, queue)) = gpu() else {
         return;
     };
@@ -319,12 +355,7 @@ fn the_2048_magstrip_combines_differ_from_hds_dodge() {
     };
     let hd = at(WaveCombine::Hd, [0.0, 0.5, 0.0], 0.875);
     let squared = at(WaveCombine::Squared, [0.0, 0.5, 0.0], 0.875);
-    assert!(
-        u16::from(squared[1]) + 20 < u16::from(hd[1]),
-        "squared pictures dodge less than HD's: {squared:?} against {hd:?}"
-    );
-    // Red takes no dodge in either; squaring and encoding back leaves the picture as stored.
-    assert!(squared[0] < hd[0], "{squared:?} against {hd:?}");
+    assert_eq!(squared, hd, "both sample their pictures decoded");
     let added = at(WaveCombine::SquaredAdd, [1.0, 1.0, 0.0], 0.875);
     let dark = at(WaveCombine::SquaredAdd, [1.0, 1.0, 0.0], 0.125);
     assert!(

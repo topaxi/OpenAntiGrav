@@ -51,6 +51,7 @@ mod run;
 mod screens;
 mod ship_pick_saved;
 mod ship_picker;
+mod sol_class_2048;
 mod split_ship;
 mod start_countdown;
 mod stereo;

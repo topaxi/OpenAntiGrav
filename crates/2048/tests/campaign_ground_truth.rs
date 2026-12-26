@@ -471,6 +471,34 @@ fn the_weapon_pad_masks_per_event_kind_are_pinned() {
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
 }
 
+/// `M_TIMELIMIT` of the 15 single-player events, seconds; the multiplayer templates leave it
+/// empty.
+fn check_time_limits(doc: &oag_tables::mjolnir::Document) {
+    let mut limits: Vec<(String, u32)> = oag_tables::mjolnir::campaign::events(doc)
+        .into_iter()
+        .filter_map(|event| {
+            let limit = oag_2048::campaign::race_terms(doc, &event)?.time_limit?;
+            Some((event.name, limit))
+        })
+        .collect();
+    limits.sort_by_key(|(_, limit)| *limit);
+    let by_limit = |seconds| {
+        let mut names: Vec<&str> = limits
+            .iter()
+            .filter(|(_, limit)| *limit == seconds)
+            .map(|(name, _)| name.as_str())
+            .collect();
+        names.sort_unstable();
+        names
+    };
+    println!("{limits:?}");
+    assert_eq!(limits.len(), 15, "{limits:?}");
+    assert_eq!(by_limit(120).len(), 3);
+    assert_eq!(by_limit(150).len(), 1);
+    assert_eq!(by_limit(180).len(), 10);
+    assert_eq!(by_limit(300).len(), 1);
+}
+
 /// Which events switch the speed pads off (`m_options` bit `0`): Elimination events alone.
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
@@ -487,6 +515,7 @@ fn fifteen_elimination_events_switch_the_speed_pads_off() {
         .collect();
     assert_eq!(off.len(), 15);
     assert!(off.iter().all(|event| event.kind == EventKind::Elimination));
+    check_time_limits(&doc);
 }
 
 /// Each class's cell list as its builder stores it: the column fold the

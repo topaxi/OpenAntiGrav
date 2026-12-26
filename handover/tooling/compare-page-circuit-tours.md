@@ -37,13 +37,13 @@ further round the lap, such as 2048's flat water, shows up in play first.
 2048 has its list, batch and pages (`docs/tools/compare-page.md`, "Circuit tours").
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
-- HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
-  Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
+- HD/Fury has all 144 pairs (`docs/tools/compare-page.md`, "HD/Fury tours"), whose rendering faults are tabled there
+  and are open. Its four Zone circuits have no pair: Track Select offers them in Zone mode only. The set's "ours" comes
+  from two builds until the pairs rendered first are rendered again with the later one (`scripts/tour_rerender.py`).
 - Pure has its list, tool and 72 pairs (`docs/tools/compare-page.md`, "Pure (PSP) tours"). Its four Zone circuits and the
   Zone craft have none.
 - Omega: no tool that moves the craft was found.
-- Pure, seen in the set, not fixed: advertisement screens and banners blank or missing on six circuits (one cause is likely,
-  animation phase not excluded); water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
+- Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
   67 %); no shadow band across Sol 2's road at 33 %; thin lines in Sol 2's sky at 17 and 67 %; a dark rectangle on Vineta K's
   road at 50 % missing in ours.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private

@@ -904,7 +904,7 @@ own authored numbers agreeing on a scale factor, not from PS2 code.
   Mode 6 is `Zone`), already modelled by the Zone list. Not modelled: the `+0x99`
   always-hidden byte.
   The `Team="any"` combine was traced 2026-10-02 (above) and craft variants
-  are now gated; see `oag_game::unlock::loyalty_unlocked`.
+  are now gated; see `oag_raceplay::campaign::unlock::loyalty_unlocked`.
 
 - ~~Of the nine unlock-predicate functions inside `Definition_IsUnlocked`, the
   Medal/MedalCount/Loyalty/Grid ones are named and read (`race-campaign.md`);

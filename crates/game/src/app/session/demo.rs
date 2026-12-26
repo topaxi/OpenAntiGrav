@@ -201,7 +201,7 @@ impl Session {
         let mode = oag_race::Mode::SingleRace;
         let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = crate::unlock::open_class(title, &self.records, &self.settings.race.class);
-        let raced = crate::unlock::Raced {
+        let raced = oag_raceplay::campaign::unlock::Raced {
             mode,
             class: &class,
         };
@@ -209,6 +209,7 @@ impl Session {
             .tracks_for(mode)
             .iter()
             .map(|(track, _)| track)
+            .filter(|track| crate::unlock::refused_hint(title, track, raced).is_none())
             .filter(|track| {
                 demo::unlocks_ignored(&title.demo)
                     || match &gate {

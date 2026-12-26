@@ -379,17 +379,17 @@ impl Picker {
                 What::Next => out.extend(self.step_entry(1)),
                 What::PreviousVariant => out.extend(self.step_vertical(-1)),
                 What::NextVariant => out.extend(self.step_vertical(1)),
-                What::Entry(index) if index == was => out.push(Event::Confirmed),
+                What::Entry(index) if index == was => self.confirm(&mut out),
                 What::Entry(index) => out.extend(self.select(index)),
                 What::Cell { entry, variant } => {
                     let chosen = entry == was && variant == self.variant;
                     if chosen {
-                        out.push(Event::Confirmed);
+                        self.confirm(&mut out);
                     } else {
                         out.extend(self.select_cell(entry, variant));
                     }
                 }
-                What::Confirm => out.push(Event::Confirmed),
+                What::Confirm => self.confirm(&mut out),
             }
         }
         if pointer.back {

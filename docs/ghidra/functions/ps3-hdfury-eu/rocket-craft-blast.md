@@ -272,7 +272,8 @@ loads by `the_2048_craft_blast_loads_under_the_near_law` and
   record's `+0x8c8`, which is `2.0` on these templates, so that word is the first place to look.
 - Which point of the craft the slot's `+0x50` is (the push's origin): Pulse's `T+0x50` is the
   nose, 4.875 ahead; HD's is taken to be the same point (below, "Open from the push").
-- Omega's and 2048's own drains (below, "The other titles").
+- 2048's own drain. Omega's is read and is HD's
+  ([weapon-hits.md](../ps4-omega-eu/weapon-hits.md#the-push), 2026-12-22).
 
 ## The push (2026-11-26, `projectile-leftovers`)
 
@@ -390,15 +391,15 @@ change on that row with the pending vector's full length
 except on an exactly zero dot.
 
 Wired as `oag_physics::laws::Laws::pending_impulse_on_side` (`CraftLaws` per title: HD and
-Pulse measured, Pure inherited from Pulse; 2048 and Omega `false`, chosen, below), and HD's
+Pulse measured, Omega too since 2026-12-22, Pure inherited from Pulse; 2048 `false`, chosen, below), and HD's
 `blast_push` `Posted` (measured). The posting point is ours' nose point
 (`oag_physics::wall::nose_point`, Pulse's 4.875): HD's slot `+0x50` is taken to be the same
 point, as its `+0x90` is the centre `Rocket_HitCraft` spawns the blast at and Pulse's `T`
 object has the nose at `+0x50` and the centre at `+0x90` (confidence 60 for the point, open).
 Tests: `oag_physics` `wall::impulse::tests::on_side_a_pending_impulse_pushes_along_the_side_axis`,
 `oag_raceplay` `launch_hover::tests::the_blast_drain_axis_follows_the_title` and
-`tests::blast_push::a_posted_blast_shoves_the_player_sideways_on_pulse_and_hd` (Pulse's and
-HD's title data against Omega's immediate push: reverting either title's axis, the laws
+`tests::blast_push::a_posted_blast_shoves_the_player_sideways_on_pulse_hd_and_omega` (the three
+titles' data against 2048's immediate push: reverting either title's axis, the laws
 mapping or the axis choice turns it red).
 
 What the HD field felt before and after (2026-11-26, `OAG_REQUIRE_GAME_DATA=1`): the novice Score
@@ -409,14 +410,9 @@ well, so it is no evidence for the side row.
 
 ### The other titles
 
-- **Omega: checked, applies (posting), not wired.** `Rocket_HitCraft` (`0x0139a6b0`) ends in
-  the same loop: for every racer but the firer (`*(rocket + 0x78)`), `d = slot+0x50 - rocket+0x130`,
-  `|d| < record+0x24`, `slot+0x120 += normalize(d) * (1 - |d| / record+0x24) * record+0x28`. The
-  pending slot moved to `+0x120`. Its drain was not found (no reader of `slot+0x120` with a `0.5`
-  add among `VUCOMISS`/`VMOVUPS` loads of `+0x120`). HD's posted law inherited turned
-  `omega_event_xp_ground_truth::a_finished_omega_event_raises_the_stored_xp_by_the_authored_award`
-  red ("no lap or place award paid"), green again with Omega's old immediate push, so Omega keeps
-  the immediate push (chosen) until its drain is read.
+- **Omega: ported (2026-12-22).** `Rocket_HitCraft` (`0x0139a6b0`) ends in the same loop, and the drain is HD's
+  (v1.07 `0x01322370`), read and watched live: [weapon-hits.md](../ps4-omega-eu/weapon-hits.md#the-push). The immediate
+  push it flew until then was chosen because HD's law reddened one event test under the craft laws of the day.
 - **2048: checked, applies (posting), not wired.** Its Rocket hit `FUN_81206a9e` (the only
   caller of `Rocket_SpawnCraftBlast` `0x81206928`) ends in `FUN_8120680e(this, P, firer)`: for
   every racer but the firer, `d = slot+0x48 - P`, `|d| < record+0x24`, a `(1 - |d| / record+0x24)
@@ -431,8 +427,7 @@ well, so it is no evidence for the side row.
 ### Open from the push
 
 - The point at slot `+0x50` (nose or centre) and a live run of the drain (above).
-- Omega's and 2048's own drains, and why HD's law stalls their fields (a stun per blast is
-  the likely cause: Omega's and 2048's tables or AI fire more blasts, not measured).
+- 2048's own drain, and why HD's law stalled its field.
 
 ## The Missile's craft hit damages the struck craft alone
 

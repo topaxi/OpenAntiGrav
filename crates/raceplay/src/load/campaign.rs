@@ -198,6 +198,7 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
     let mut resolved = options.clone();
     resolved.mode = mode;
     resolved.eliminator_score_target = terms.score_target;
+    resolved.eliminator_time_limit = terms.time_limit;
     // The campaign's own controller flies every class its event authors.
     resolved.no_driver_for_class = false;
 

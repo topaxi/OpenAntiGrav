@@ -64,7 +64,7 @@ fn unlock_gates_are_pulses_and_the_selection_overlay_is_hds() {
             "{}",
             title.name
         );
-        assert_eq!(oag_game::unlock::gates_variants(title), pulse);
+        assert_eq!(oag_raceplay::campaign::unlock::gates_variants(title), pulse);
     }
 }
 

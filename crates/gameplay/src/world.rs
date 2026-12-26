@@ -739,7 +739,8 @@ mod tests {
         // +16: `Wave::fronts`, the two cursors of a Quake split at a fork.
         // +64: `CraftArmament::shield_life_time`, 8 bytes per ship.
         // +64: `Ship::weapon_shield`, the Shield a weapon raised, 8 bytes per ship.
-        const LIMIT: usize = 27_992;
+        // +64: `ShipState::clip`, what Omega's opening clip carries between steps, 8 bytes per ship.
+        const LIMIT: usize = 28_056;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

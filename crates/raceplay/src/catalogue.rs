@@ -51,6 +51,7 @@ use oag_tables::fexml::{Node, parse};
 
 mod model_unlock;
 pub mod modes;
+pub mod zone;
 pub use model_unlock::{MedalCount, ModelUnlock};
 
 /// How many laps the race a player is setting up runs: the mode's own count
@@ -480,7 +481,7 @@ pub struct Team {
 
 /// One `<Unlock Team=".." loyalty=".." Exclusive="..">` row of a craft
 /// variant - the only shape a `PI_ModelSkin`/`PI_TeamModel` carries on Pulse.
-/// How rows combine is `crate::unlock::loyalty_unlocked`'s, read off
+/// How rows combine is `crate::campaign::unlock::loyalty_unlocked`'s, read off
 /// `Definition_IsUnlocked`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoyaltyRow {

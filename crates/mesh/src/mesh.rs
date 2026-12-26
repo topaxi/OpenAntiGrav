@@ -1155,6 +1155,7 @@ fn build_class(
         shine_draws,
         caustic: caustic_pass::Caustic {
             draws: caustic_draws,
+            level_code: 0.0,
             frames: Vec::new(),
             underwater_fog: None,
         },

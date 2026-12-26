@@ -663,7 +663,10 @@ colour += glow                                  ; after the light, before the fo
 ```
 
 This is HD's `mag_wave` with both pictures squared (`mesh::rcs::mag_wave`), so it rides the same
-shader branch; `mesh::rcs::psp2::magstrip` sets the glow entry's second lane to the combine. The
+shader branch; `mesh::rcs::psp2::magstrip` sets the glow entry's second lane to the combine. Since
+2026-12-26 HD's two taps are sRGB-decoded on fetch too ([rcsmaterial.md](rcsmaterial.md), "The magstrip
+taps are decoded on fetch"), so ours' decode stands for both and HD's dodge and `mageffect08`'s here draw
+the same. The
 denominator floor and the clamp to 1 are HD's (**chosen, not measured**; the Vita output is
 8 bits). With `Colour` near 1 and the wave mostly bright, parts of a strip sit saturated and only
 the darker parts visibly sweep.

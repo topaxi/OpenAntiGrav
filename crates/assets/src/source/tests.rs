@@ -39,6 +39,7 @@ const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: None,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
         title: "Wipeout Pure",
@@ -74,6 +75,7 @@ const TITLE: &Title = &Title {
         hull_by_track_type: &[],
         circuit_kinds: &["Race"],
         circuit_lineages: &[],
+        class_rules: &[],
         zone: oag_title::ZoneCircuit::Prefixed("zone_"),
         zone_craft: oag_title::ZoneCraft::ModelsInTeam {
             hull: "Zone",
@@ -370,6 +372,7 @@ const TITLE: &Title = &Title {
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water::NONE,
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,

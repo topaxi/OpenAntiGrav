@@ -345,10 +345,11 @@ law (`oag_title::craft_laws::CraftLaws::pitch_gate`, `ShipState::pitch_gate`): P
 (measured) and the PS2 with it; Wipeout HD's `Craft_UpdatePitch` (`0x000f0980`) has the same
 gate, seen closing live under a held stick (confidence 90,
 [below](#wipeout-hd-under-player-input-2026-10-20-hd-air-player-input);
-[physics.md](../ghidra/functions/ps3-hdfury-eu/physics.md)); Omega and 2048 inherit HD's;
+[physics.md](../ghidra/functions/ps3-hdfury-eu/physics.md)); Omega's own is read and flown live
+([omega-handling-ground-truth.md](omega-handling-ground-truth.md)); 2048 inherits HD's;
 **Pure has none**: its `Ship_UpdatePitch` (`0x0892caf8`) never calls
-`Ship_TestPitchAlignment` (measured, [pure-physics.md](pure-physics.md#pitch-is-three-code-literals)). 2048/Omega: **not checkable** here, no executable read of
-either's pitch update and no capture path for Omega. The lone craft's regression gate and
+`Ship_TestPitchAlignment` (measured, [pure-physics.md](pure-physics.md#pitch-is-three-code-literals)). 2048: **not checkable** here, no executable read of
+its pitch update. The lone craft's regression gate and
 every committed reference were unchanged by it: no scripted or lone-craft run pitches
 past the cone.
 
@@ -430,12 +431,11 @@ for a day while our AI's gates regressed; this engine's driver now holds it off 
 | --- | --- | --- |
 | Pulse (PSP, PS2) | on | measured |
 | Wipeout HD | on | measured under player input: each team's own `+0x9c` (`-4` Feisar and Harimau, `+4` Assegai), the airborne pitch residual closing to `-0.007`..`+0.009` with it, confidence 92 ([below](#wipeout-hd-under-player-input-2026-10-20-hd-air-player-input)) |
-| Omega | on | inherited from HD |
+| Omega | on, while `up.y > 0.9` | measured (2026-12-21): read in its craft update and stepped against the running original, [omega-handling-ground-truth.md](omega-handling-ground-truth.md) |
 | 2048 | on | inherited from HD via Omega (2026-10-20): held off until HD's was re-measured under player input, then switched to the original's (a decision); `vita_2048_original_ai_ground_truth` passes 18 of 18 with it at `eps = 0`. 2048's own pitch update is unread |
 | Pure | off | **measured**: Pure's `Ship_UpdatePitch` has no `weight_distribution` term, and Pure authors none ([pure-physics.md](pure-physics.md#pitch-is-three-code-literals)) |
 
-2048/Omega: **not checkable** here (no executable read of their pitch update, no Omega
-capture path).
+2048: **not checkable** here (no executable read of its pitch update).
 
 On Pulse, with it on, the autopilot survived far better: `opponent_autopilot_sweep`'s whole-race player autopilot (4 seeds, 48 races per
 difficulty) went from 62 to 24 rescues on Novice with the switch off and 68 to 16 with it
@@ -585,7 +585,7 @@ are the hold's own `Body_Translate`, not an escape. That is a property of that s
 hold: on Vertica's crest the escape fires (below).
 
 **Ported** as `oag_physics::hover::MagFloorEscape::Always` on Pulse's two-point rig (the escape
-off a magstrip, whatever the lock), which Pure, Omega and 2048 fly too. Confidence **92**: the
+off a magstrip, whatever the lock), which Pure and 2048 fly too. Confidence **92**: the
 static read, the tag `1` on 578 magstrip hits on Talon's Junction, and the escape seen firing
 on a magstrip at full lock on Vertica, in the position residual it predicts.
 
@@ -653,8 +653,9 @@ Two negatives:
   within a second. The cause was not read (the located sections `+0xaf0`/`+0xb60` after the
   write are the first thing to look at); a lap from the grid is what measured the crest.
 
-Cross-title, for the crest escape: **Pure, Omega and 2048: checked, applies, not measured
-live.** All three fly the two-point default rig (`hover_rig: None`, `MagFloorEscape::Always`),
+Cross-title, for the crest escape: **Pure and 2048: checked, applies, not measured
+live** (Omega flies its own four probes since 2026-12-21,
+[omega-handling-ground-truth.md](omega-handling-ground-truth.md)). Both fly the two-point default rig (`hover_rig: None`, `MagFloorEscape::Always`),
 so the same derived-hit dip escapes on any crest like this one; no capture of theirs was taken.
 **HD: checked, differs.** Its gate is `BelowFullLock` (`crates/hd/src/race.rs`, the mesh-tag
 read on [hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#hit0x28-is-the-marchs-mesh-shape-tag-2026-10-21-deviations-to-original)),
@@ -677,7 +678,8 @@ reads the same with the escape held out or on:
 | Pulse (PSP, PS2) | yes (`Floor`, `Wall`, `MagFloor`) | yes | measured; `MagFloor` read and seen tagged `1` live, held out until 2026-10-21 |
 | Pure | yes | yes | inherited from Pulse for the gate (not read); the escapes sum, read statically 2026-10-21 (`0x0892e00c`-`0x0892e358`, [below](#the-two-point-escapes-sum-and-a-census-of-the-one-step-height-misses-2026-10-21-pulse-wall-escape-census)) |
 | Wipeout HD | yes (`Floor`, `Wall`; `MagFloor` below full magnet lock) | yes | without contact: read statically (`Craft_HoverFourPoint` translates at `0x000ee6ac` before its contact test, [hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#the-escapes-sum-2026-10-20-hd-hover-residual)); the gate `hit+0x28 == 1` is the march's mesh-shape tag, read and seen constant live, `Floor` only before 2026-10-21 ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#hit0x28-is-the-marchs-mesh-shape-tag-2026-10-21-deviations-to-original)) |
-| Omega, 2048 | yes | yes | **changed by this port** (they had Pulse's floor-only gate too), inherited from Pulse: both fly Pulse's two-point rig (`hover_rig: None`) until their own loops are read ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#the-escapes-sum-2026-10-20-hd-hover-residual)); not checkable here, no executable read of either's hover loop and no Omega capture path |
+| Omega | yes (`MagFloor` below full magnet lock) | yes | **measured** (2026-12-21): its own four-probe loop, no mesh tag tested ([craft-update.md](../ghidra/functions/ps4-omega-eu/craft-update.md#craft_hoverfourpoint-is-hds)) |
+| 2048 | yes | yes | **changed by this port** (it had Pulse's floor-only gate too), inherited from Pulse: it flies Pulse's two-point rig (`hover_rig: None`) until its own loop is read ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#the-escapes-sum-2026-10-20-hd-hover-residual)); not checkable here, no executable read of its hover loop |
 
 Whether the escapes add or the deeper one wins is its own question, answered
 [below](#the-two-point-escapes-sum-and-a-census-of-the-one-step-height-misses-2026-10-21-pulse-wall-escape-census):
@@ -830,10 +832,10 @@ is `115` and PHANTOM's scale `1.2`, so moving the scale to flight gravity predic
 **92** since the player-input re-measure below (two classes whose scales sit either side of
 `1.0`).
 Ported as `oag_title::craft_laws::CraftLaws::class_gravity_on_flight` and
-`oag_physics::passive::ClassGravityTerm`: HD measured; Omega and 2048 inherit HD's;
+`oag_physics::passive::ClassGravityTerm`: HD measured; Omega measured
+([omega-handling-ground-truth.md](omega-handling-ground-truth.md)); 2048 inherits HD's;
 Pulse and the PS2 keep the grounded term (measured); Pure inherits Pulse's,
-unmeasured. 2048/Omega: **not checkable** here (no executable read of either's
-gravity site, no Omega capture path).
+unmeasured. 2048: **not checkable** here (no executable read of its gravity site).
 
 Sweep (`opponent_autopilot_sweep`, 4 seeds) against the baseline: HD rescues unchanged
 (novice 0/0, Ace 1/0) and its opponent stints' wall ticks `1016 -> 912` and `528 -> 484`;
@@ -990,10 +992,10 @@ walk discriminates HD's engine doubling and grounded drag, both now measured on 
 doubling (`OAG_HD_DOUBLE=0`) gives `-0.37` airborne and `-1.76` grounded, and a grounded drag of
 `-0.0025` or `-0.0075` (`OAG_HD_DRAG`) gives `+1.54` and `-1.46` grounded.
 
-**Cross-title.** Omega already flies HD's bias, gate and gravity term, inherited (**checked,
-applies, wired**: the same `CraftLaws` values; not re-measured, no Omega capture path). The
-escape sum does not reach Omega or 2048: both fly Pulse's two-point rig until their own hover
-loops are read ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#the-escapes-sum-2026-10-20-hd-hover-residual)).
+**Cross-title.** Omega flies the same bias, gate and gravity term, and the escape sum, all
+measured on its own executable since
+([omega-handling-ground-truth.md](omega-handling-ground-truth.md)). The escape sum does not reach
+2048: it flies Pulse's two-point rig until its own hover loop is read ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#the-escapes-sum-2026-10-20-hd-hover-residual)).
 2048's gate and gravity term were already HD's; its bias was held off until this re-measure
 and is now on, inherited from HD via Omega (**checked, applies, wired**; 2048's own pitch update
 is not read, so not re-measured on 2048).
