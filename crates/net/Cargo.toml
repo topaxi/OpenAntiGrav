@@ -58,7 +58,7 @@ ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal"] }
 url = "2"
-web-transport-quinn = "0.14"
+web-transport-quinn = "0.15"
 # Mozilla's root certificates, for a lobby with a certificate authority's certificate. Already in
 # the lock file through `rustls-platform-verifier`; why not the platform's own store is in ADR-0122.
 webpki-root-certs = "1"
