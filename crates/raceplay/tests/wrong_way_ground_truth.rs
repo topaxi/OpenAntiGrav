@@ -465,7 +465,7 @@ fn options_2048(circuit: &str) -> Option<race::Options> {
 fn a_field_on_bridge_is_never_told_it_is_turned() {
     // About half the seeds never bring a craft onto a stretch where the nearest road runs back.
     let Some(options) = options_2048("bridge").map(|options| race::Options {
-        seed: Some(7),
+        seed: Some(1),
         ..options
     }) else {
         return;
