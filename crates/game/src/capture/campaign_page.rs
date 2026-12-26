@@ -582,7 +582,7 @@ pub(super) fn campaign_page(
                 // `oag_ui_screens::campaign::CellSelection::difficulty`'s own doc for
                 // the RPCS3 measurement. Already inside `is_hd` here, so
                 // unconditional.
-                let mut model = crate::campaign::with_opening_difficulty(
+                let mut model = oag_raceplay::campaign::screens::with_opening_difficulty(
                     cell_model(cells, tier).with_difficulty(&difficulty_of),
                     records,
                     &campaign_title,
@@ -660,7 +660,7 @@ pub(super) fn campaign_page(
                     .get(tier)
                     .map(|grid| grid.cells.clone())
                     .unwrap_or_default();
-                let model = crate::campaign::with_opening_difficulty(
+                let model = oag_raceplay::campaign::screens::with_opening_difficulty(
                     cell_model(cells, tier),
                     records,
                     &campaign_title,

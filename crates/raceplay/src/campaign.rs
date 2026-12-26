@@ -8,6 +8,8 @@ pub mod launch;
 pub mod loyalty;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
 pub mod pure_list;
+#[cfg(feature = "endrace-pages")]
+pub mod screens;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
 pub mod unlock;
 pub mod value;

@@ -17,8 +17,8 @@ use oag_gameplay::input::Button;
 use oag_tables::race_campaign;
 use oag_ui_screens::campaign::selection::{Campaign, CampaignSelection};
 
-use crate::campaign::with_opening_difficulty;
-use oag_raceplay::campaign::unlock::{campaign_medal_of, campaign_tier, to_campaign_difficulty};
+use oag_raceplay::campaign::screens::{self, CellCursor, with_opening_difficulty};
+use oag_raceplay::campaign::unlock::campaign_medal_of;
 use oag_records::to_record_difficulty;
 
 /// One open campaign screen: `Campaign Selection` (HD and Omega), `Grid
@@ -36,103 +36,6 @@ pub(crate) enum Screen {
         model: oag_ui_screens::campaign::CellSelection,
         which: usize,
     },
-}
-
-/// `Cell Selection`'s cursor: **one `(x, y)` slot shared by every grid**, not a
-/// memory per grid.
-///
-/// **Measured** (PPSSPP, `pulse-psp-usa.chd`, two boots,
-/// `docs/ui/campaign-screens.md`'s "Where the cursor lives"): the original
-/// keeps the cursor as the `Selector` widget's own `(x, y)` and re-resolves it
-/// by the *current* grid's name on entry. Left on `grid0_3_2`, entering `grid1`
-/// lands on `grid1_3_2`, not on `grid1`'s first-unlocked default; left on
-/// `grid1_3_1`, entering `grid0` lands on `grid0_3_1`, not on the `grid0_3_2`
-/// it was last left on. The slot is kept only when the new grid has a cell
-/// there that **shows no lock glyph** - the rule the screen draws with
-/// (`Locked` set, no medal of its own, no medalled hex neighbour), which is
-/// the original's own tile-flag test on the lock layer: a play-unlocked cell
-/// (`Locked` still 1, glyph hidden by a medalled neighbour) keeps the cursor,
-/// a glyph-visible one falls to the first-unlocked default (`grid0_2_2` into
-/// `grid1`, and `grid0_2_1` back into `grid0` itself, both measured). It also survives
-/// leaving the campaign altogether, which is why [`Session`] holds it rather
-/// than this stage.
-///
-/// **Chosen, not measured**: that HD/Fury's own `Cell Selection` (which shares
-/// this stage) behaves the same way - only Pulse PSP was observed.
-///
-/// [`Session`]: crate::app::session::Session
-///
-/// **Kept across launches, ours, not the original's**: the slot and the grid
-/// `Grid Selection` was last on live in the records store per campaign
-/// ([`oag_records::CampaignCursor`]), so the same holds after a
-/// relaunch. The original's slot lives in the screen object, which a reboot
-/// resets; whether its `Grid Selection` index survives leaving the campaign
-/// is not measured, and ours keeps it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct CellCursor(oag_records::CampaignCursor);
-
-impl CellCursor {
-    /// The position a campaign's screens last closed on.
-    pub(crate) fn kept(kept: oag_records::CampaignCursor) -> Self {
-        Self(kept)
-    }
-
-    /// Notes `grid` as the one `Grid Selection` last stood on.
-    pub(crate) fn set_grid(&mut self, grid: &str) {
-        if self.0.grid.as_deref() != Some(grid) {
-            self.0.grid = Some(grid.to_string());
-        }
-    }
-
-    /// The kept grid's absolute index in `grids`, when it is there and in
-    /// `range`; a grid a mod campaign dropped answers `None` (the default).
-    pub(crate) fn grid_in<'a>(
-        &self,
-        mut names: impl Iterator<Item = &'a str>,
-        range: &std::ops::Range<usize>,
-    ) -> Option<usize> {
-        let kept = self.0.grid.as_deref()?;
-        names
-            .position(|name| name == kept)
-            .filter(|at| range.contains(at))
-    }
-
-    /// What to write back to the store.
-    pub(crate) fn into_kept(self) -> oag_records::CampaignCursor {
-        self.0
-    }
-
-    /// Records `model`'s selected cell's slot as the cursor. A cell whose
-    /// name carries no `(x, y)` leaves the slot as it was.
-    pub(crate) fn remember(&mut self, model: &oag_ui_screens::campaign::CellSelection) {
-        if let Some(slot) = model.selected().and_then(|cell| cell.grid_coords()) {
-            self.0.slot = Some(slot);
-        }
-    }
-
-    /// Moves `model`'s cursor to the cell at the remembered slot, when this
-    /// grid has one and it shows no lock glyph; otherwise a no-op, which
-    /// keeps `CellSelection::new`'s first-unlocked default.
-    pub(crate) fn restore(&self, model: &mut oag_ui_screens::campaign::CellSelection) {
-        let Some(slot) = self.0.slot else {
-            return;
-        };
-        let Some(target) = model
-            .cells()
-            .iter()
-            .find(|cell| cell.grid_coords() == Some(slot))
-            .map(|cell| cell.name.clone())
-        else {
-            return;
-        };
-        let before = model.selected().map(|cell| cell.name.clone());
-        model.select_by_name(&target);
-        if model.selected_is_locked()
-            && let Some(before) = before
-        {
-            model.select_by_name(&before);
-        }
-    }
 }
 
 /// The whole campaign, read once when it opens.
@@ -693,11 +596,7 @@ impl CampaignStage {
         tiers: &race_campaign::MedalTiers,
         custom: Option<&crate::campaign::custom::Custom>,
     ) -> oag_ui_screens::campaign::GridSummary {
-        let mut summary = oag_ui_screens::campaign::GridSummary::from_grid_with_medals(
-            grid,
-            tiers,
-            &|cell_name| campaign_tier(records.campaign_medal(title, cell_name)?, tiers),
-        );
+        let mut summary = screens::grid_summary(grid, title, records, tiers);
         if let Some(custom) = custom {
             summary.max_points = custom.max_points(grid);
         }
@@ -737,20 +636,14 @@ impl CampaignStage {
     /// no `<Unlock Grid="...">` row at all is always unlocked.
     #[must_use]
     pub(crate) fn grid_slot_is_unlocked(&self, slot: usize) -> bool {
-        let shown = self.grids.get(self.grid_range.clone()).unwrap_or(&[]);
-        let Some(grid) = shown.get(slot) else {
-            return false;
-        };
-        let medal_of = campaign_medal_of(&self.records, &self.campaign_title, &self.tiers);
-        if !grid.locked || grid.points_earned(&self.tiers, &medal_of) > 0 {
-            return true;
-        }
-        match grid.unlock_grid.as_deref() {
-            Some(target) => {
-                race_campaign::grid_points_met(&self.grids, &self.tiers, target, &medal_of)
-            }
-            None => true,
-        }
+        screens::grid_slot_is_unlocked(
+            &self.grids,
+            &self.grid_range,
+            slot,
+            &self.records,
+            &self.campaign_title,
+            &self.tiers,
+        )
     }
 
     /// Each campaign's own `(earned, total)` gold-medal pair, in
@@ -996,20 +889,8 @@ impl CampaignStage {
         let records = &self.records;
         let medal_of = campaign_medal_of(records, campaign_title, &self.tiers);
         let build = |cells: Vec<race_campaign::Cell>| {
-            let by_name = cells.clone();
-            let model = oag_ui_screens::campaign::CellSelection::with_medals_and_records(
-                cells,
-                &medal_of,
-                &|name| Self::saved_record_centiseconds(&by_name, records, title, name),
-            )
-            .with_difficulty(&|name| {
-                records
-                    .campaign_medal(campaign_title, name)?
-                    .best_difficulty
-                    .map(to_campaign_difficulty)
-            })
-            .with_medal_art(self.medal_art.clone())
-            .with_tiers(self.tiers.clone());
+            let model = screens::cell_selection(cells, records, title, campaign_title, &self.tiers)
+                .with_medal_art(self.medal_art.clone());
             match &self.custom {
                 Some(custom) => model
                     .with_fixed_locks(&|name| custom.fixed_lock(name, &medal_of))
@@ -1042,43 +923,6 @@ impl CampaignStage {
             self.cell_cursor.set_grid(&grid.name);
         }
         true
-    }
-
-    /// `Line5`'s own value - `Cell_SavedRecord`, in centiseconds, or zones for a Zone cell. Read off
-    /// the general per-track/mode/class [`oag_records::Store`] rather
-    /// than a per-cell store this build does not keep (see
-    /// [`oag_ui_screens::campaign::CellSelection::records`]'s own doc): a campaign
-    /// race already folds into that same table, keyed by the cell's own
-    /// track/mode/class, so it is the closest available reading of "this
-    /// cell's own saved best" without inventing a new store. **Time Trial**
-    /// reads `best_total_ticks` (a finished race's own total time, the
-    /// quantity `docs/ui/campaign-screens.md`'s own live playthrough found
-    /// under `Campaign record` after a first attempt); **Speed Lap** reads
-    /// `best_lap_ticks` (its only meaningful quantity - it never finishes).
-    /// **Zone** reads the best zone of the circuit across classes. Every other mode answers
-    /// `None`: `Race`'s own record is a position, not a time, and `Elimination` has no kill
-    /// count in [`oag_records::Record`] to read.
-    fn saved_record_centiseconds(
-        cells: &[race_campaign::Cell],
-        records: &oag_records::Store,
-        title: &str,
-        cell_name: &str,
-    ) -> Option<i64> {
-        let cell = cells.iter().find(|cell| cell.name == cell_name)?;
-        let mode = oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())?;
-        if mode == oag_race::Mode::Zone {
-            // A count, not a time: the cell screen words it `<n> ZONES`.
-            let zones = records.zone_best(title, cell.track.as_deref()).zones;
-            return (zones > 0).then_some(i64::from(zones));
-        }
-        let key = oag_records::Key::new(title, cell.track.as_deref(), mode.name(), &cell.class);
-        let record = records.get(&key)?;
-        let ticks = match mode {
-            oag_race::Mode::TimeTrial => record.best_total_ticks,
-            oag_race::Mode::SpeedLap => record.best_lap_ticks.map(u64::from),
-            _ => None,
-        }?;
-        Some(i64::try_from(ticks * 100 / 60).unwrap_or(i64::MAX))
     }
 
     /// [`Self::open_cell_selection`], for `slot` relative to
@@ -1215,9 +1059,8 @@ pub(crate) fn grid_selection_is_skipped(grids: usize, has_selection: bool, editi
 
 #[cfg(test)]
 mod tests {
-    use super::{CellCursor, grid_selection_is_skipped};
+    use super::grid_selection_is_skipped;
     use oag_tables::race_campaign::{Cell, Mode};
-    use oag_ui_screens::campaign::CellSelection;
 
     fn cell(name: &str) -> Cell {
         Cell {
@@ -1243,124 +1086,6 @@ mod tests {
             difficulty_targets: None,
             nitro_elimination_targets: None,
         }
-    }
-
-    fn selected(model: &CellSelection) -> &str {
-        model.selected().map_or("", |cell| cell.name.as_str())
-    }
-
-    fn locked_cell(name: &str) -> Cell {
-        Cell {
-            locked: None,
-            ..cell(name)
-        }
-    }
-
-    /// The measured cross-grid case: the slot a cursor was left on in one
-    /// grid is where it lands in another, not on the new grid's default and
-    /// not on the cell that other grid was last left on.
-    #[test]
-    fn the_cursor_is_one_slot_shared_by_every_grid() {
-        let grid0 = vec![cell("grid0_3_1"), cell("grid0_3_2")];
-        let grid1 = vec![cell("grid1_3_1"), cell("grid1_3_2")];
-        let mut cursor = CellCursor::default();
-
-        let mut first = CellSelection::new(grid0.clone());
-        first.select_by_name("grid0_3_2");
-        cursor.remember(&first);
-
-        let mut other = CellSelection::new(grid1.clone());
-        assert_eq!(selected(&other), "grid1_3_1");
-        cursor.restore(&mut other);
-        assert_eq!(selected(&other), "grid1_3_2");
-
-        other.select_by_name("grid1_3_1");
-        cursor.remember(&other);
-        let mut back = CellSelection::new(grid0);
-        cursor.restore(&mut back);
-        assert_eq!(selected(&back), "grid0_3_1");
-    }
-
-    /// The kept grid is found by name, so a campaign that dropped or moved it
-    /// (a mod changed) answers the default, never a stale index.
-    #[test]
-    fn the_kept_grid_is_found_by_name_and_a_missing_one_is_the_default() {
-        let grids = ["grid0", "grid1", "grid2"];
-        let names = |count: usize| grids.into_iter().take(count);
-        let mut cursor = CellCursor::default();
-        assert_eq!(cursor.grid_in(names(3), &(0..3)), None, "nothing kept");
-        cursor.set_grid("grid2");
-        assert_eq!(cursor.grid_in(names(3), &(0..3)), Some(2));
-        assert_eq!(
-            cursor.grid_in(names(3), &(0..2)),
-            None,
-            "outside the open range"
-        );
-        assert_eq!(cursor.grid_in(names(2), &(0..2)), None, "the grid is gone");
-        let kept = CellCursor::kept(cursor.into_kept());
-        assert_eq!(
-            kept.grid_in(names(3), &(0..3)),
-            Some(2),
-            "through the store's form"
-        );
-    }
-
-    /// A slot whose cell is locked, or that the grid does not have, falls to
-    /// the first-visit default (`grid0_2_2` into `grid1`, measured).
-    #[test]
-    fn a_locked_or_absent_slot_keeps_the_default() {
-        let mut cursor = CellCursor::default();
-        let mut first = CellSelection::new(vec![cell("grid0_3_1"), cell("grid0_2_2")]);
-        first.select_by_name("grid0_2_2");
-        cursor.remember(&first);
-
-        let mut locked = CellSelection::new(vec![cell("grid1_3_1"), locked_cell("grid1_2_2")]);
-        cursor.restore(&mut locked);
-        assert_eq!(selected(&locked), "grid1_3_1");
-
-        let mut absent = CellSelection::new(vec![cell("grid1_3_1"), cell("grid1_3_2")]);
-        cursor.restore(&mut absent);
-        assert_eq!(selected(&absent), "grid1_3_1");
-    }
-
-    /// A cell whose `Locked` byte is still set but whose glyph a medalled hex
-    /// neighbour hides keeps the cursor (`grid0_2_2` beside the gold
-    /// `grid0_3_2`, measured); one with no medal near it does not (`grid0_2_1`).
-    #[test]
-    fn a_cell_a_neighbouring_medal_unlocked_keeps_the_cursor() {
-        let cells = vec![
-            cell("grid0_3_1"),
-            cell("grid0_3_2"),
-            locked_cell("grid0_2_2"),
-            locked_cell("grid0_2_1"),
-        ];
-        let with_gold = |cells: Vec<Cell>| {
-            CellSelection::with_medals(cells, &|name| {
-                (name == "grid0_3_2").then_some(oag_tables::race_campaign::Medal::Gold)
-            })
-        };
-        let mut cursor = CellCursor::default();
-
-        let mut left = with_gold(cells.clone());
-        left.select_by_name("grid0_2_2");
-        cursor.remember(&left);
-        let mut again = with_gold(cells.clone());
-        cursor.restore(&mut again);
-        assert_eq!(selected(&again), "grid0_2_2");
-
-        left.select_by_name("grid0_2_1");
-        cursor.remember(&left);
-        let mut again = with_gold(cells);
-        cursor.restore(&mut again);
-        assert_eq!(selected(&again), "grid0_3_1");
-    }
-
-    /// Nothing remembered yet is the first-visit default, untouched.
-    #[test]
-    fn a_fresh_cursor_changes_nothing() {
-        let mut model = CellSelection::new(vec![locked_cell("grid0_2_1"), cell("grid0_3_1")]);
-        CellCursor::default().restore(&mut model);
-        assert_eq!(selected(&model), "grid0_3_1");
     }
 
     /// A stage over two bare grids (one cell each): enough screen to tick, no art.
@@ -1445,31 +1170,6 @@ mod tests {
         assert!(
             (model.entry().seconds() - 0.2).abs() < 1e-4,
             "Cell Selection"
-        );
-    }
-
-    /// A Zone cell's record line is the circuit's best zone, whatever class the cell names.
-    #[test]
-    fn a_zone_cells_record_is_the_best_zone_of_its_circuit() {
-        let (records, _) = oag_records::parse(
-            "[[records]]\ntitle = \"wipeout pulse\"\ntrack = \"a\"\nmode = \"zone\"\n\
-             class = \"venom\"\nbest_zone = 26\n",
-        )
-        .expect("parses");
-        let cell = Cell {
-            mode: Mode::Zone,
-            track: Some("a".into()),
-            class: "Zone".into(),
-            ..cell("z")
-        };
-        assert_eq!(
-            super::CampaignStage::saved_record_centiseconds(
-                &[cell],
-                &records,
-                "Wipeout Pulse",
-                "z"
-            ),
-            Some(26)
         );
     }
 
