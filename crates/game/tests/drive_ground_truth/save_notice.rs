@@ -47,7 +47,7 @@ fn a_failed_settings_save_is_asked_about_and_the_retry_writes_it() {
         with_a_failing_save(
             &image,
             "save-retry",
-            "press left; press cross; ticks 30; expect page=main; expect screen.id!=savefailed",
+            "press cross; ticks 30; expect page=main; expect screen.id!=savefailed",
         ),
         "the retry wrote the settings"
     );

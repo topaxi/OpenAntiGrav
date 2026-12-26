@@ -227,3 +227,20 @@ mod old_and_foreign_headers {
         );
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_save_notice_hears_of_a_ghost_that_could_not_be_written() {
+    use oag_ui::save_notice::{Source, Sources};
+
+    let dir = oag_testdata::scratch::dir("ghost-notice");
+    let blocked = dir.join("blocked.oag-replay");
+    std::fs::create_dir(&blocked).expect("a directory in the way");
+    let key = key();
+    save_in_background_to(blocked, key.clone(), replay(&key, 600));
+    crate::records::finish_background_saves();
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE.with(Source::Ghost))
+    );
+}

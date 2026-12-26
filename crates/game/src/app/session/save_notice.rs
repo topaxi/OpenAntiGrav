@@ -59,7 +59,7 @@ impl Session {
         if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::asking(
                 Purpose::SaveFailed(source),
-                Confirm::new(labels),
+                Confirm::opened_on_yes(labels),
             ));
             self.saves.asked = Some(source);
         }

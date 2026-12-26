@@ -222,3 +222,23 @@ fn recording_is_on_unless_the_player_turned_it_off() {
     let written = toml::to_string_pretty(&off).expect("serialise");
     assert!(!read(&written).replay.record, "{written}");
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_save_notice_hears_of_a_race_that_could_not_be_kept() {
+    use oag_ui::save_notice::{Source, Sources};
+
+    let dir = oag_testdata::scratch::dir("replay-notice");
+    let blocked = dir.join("blocked.oag-replay");
+    std::fs::create_dir(&blocked).expect("a directory in the way");
+    write_auto_in_background(
+        dir.to_path_buf(),
+        blocked,
+        std::sync::Arc::new(replay("altima", 10)),
+    );
+    finish_background_keeps();
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE.with(Source::Replay))
+    );
+}
