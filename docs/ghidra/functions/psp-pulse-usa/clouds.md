@@ -674,11 +674,33 @@ within 15 per channel; the sky was clear before.
 | Reverse 67 %, bank 300x160+340+180 | 213 222 224 | 213 221 224 |
 | Reverse 67 %, edge 160x120+640+80 | 203 211 212 | 192 201 204 |
 
-**Open difference.** At 50 % ours also hazes the sky beside the hovering saucer
-(box 80x60+700+200: original 98 137 175, ours 173 188 198). Two sprites cover
-it, both `kind` 1 (rate 0, so no drift phase moves them), 69.6 and 101.5 units
-deep with half sizes 85 and 74. Why the original leaves that sky clear is not
-found (confidence in any cause below 50).
+**Open differences.** Over all 144 HD tour places (2026-12-26) only Sol 2's
+move; the other 132 are pixel-identical.
+
+- At 50 % ours also hazes the sky beside the hovering saucer (box
+  80x60+700+200: original 98 137 175, ours 173 188 198). Two sprites cover it,
+  both `kind` 1 (rate 0, so no drift phase moves them), 69.6 and 101.5 units
+  deep with half sizes 85 and 74.
+- At 67 % (forward) ours draws two puffs the original does not, one over the
+  station at the top left (a section 53 sprite 114.5 units deep, half size 39)
+  and a white one below it. The place's mean grey error rises from 8.21 to
+  9.97, the one place that gets worse by more than 0.5.
+
+Section 53 is visible from the craft's section at both places (12 and 15) by
+the `.vex` rows, so Pulse's gate would not remove either. HD's own gate is
+unread, and why the original leaves those patches clear is not found
+(confidence in any cause below 50).
+
+The drift also advances once per simulation tick, so it steps at 60 Hz on a
+faster display, as Pulse's does here (at most 0.002 radians a step).
+
+### Frame cost
+
+The three claim frames at 1920x1080 on an RX 7800 XT, release build,
+`OAG_RENDER_GPU_BENCH=400`, three alternating rounds: the cloud draw's GPU span
+is 0.161, 0.086 and 0.068 ms (17 %, 50 %, Reverse 67 %), and the race pass
+grows by 0.160, 0.084 and 0.069 ms. `just bench-render hd` races another
+circuit and draws no cloud, so it cannot measure this.
 
 ### The other titles
 
