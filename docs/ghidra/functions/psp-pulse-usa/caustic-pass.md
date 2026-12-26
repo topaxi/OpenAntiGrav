@@ -139,7 +139,14 @@ top-down: confidence 70, the frames show the pattern lying on the floor), the me
 
 The pass, on the PS2 disc's Vostok Reef (`oag_mesh::mesh::caustic_pass`, `oag_raceplay`'s
 `scene::caustic`): 255 of 257 flagged batches of `track.vex` (the other two sit under an animated
-node and are left undrawn), unlit, tinted `tint * byte / 255`, additive by the frame's alpha, depth
-test only, frame `(int)(clock * 30) & 0xf`. `graphics.water = off` skips it. The coordinate is the
+node and are left undrawn; none is blended), unlit, coloured `tint * byte * vertex colour`,
+additive by the frame's alpha, depth test only, frame `(int)(clock * 30) & 0xf`. `graphics.water = off` skips it. The coordinate is the
 node-local position rotated by the node's rotation (the node translation is dropped, as the matrix
 does), so a vertex moved in height keeps its coordinate.
+
+**The vertex colour is inherited from PSP**: the PSP's pass is lit with no lights and
+`MATERIALUPDATE` 7, read off Pure's GE list
+([Pure's page](../psp-pure-usa/caustic-pass.md), "The pass's colour"); the PS2's VU1 path was not
+read. With it, seven of the twelve places of Vostok Reef's two tours come closer to the PCSX2
+frames and none gets worse (2026-12-26). **Differs, unread:** those frames show no web at all at the
+places looked at, where ours still draws one.

@@ -17,7 +17,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | --- | --- | --- | --- | ---: |
 | Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one: surveyed per `enhanced` surface in "Enhanced: the water flows" | none | 85 |
 | Pulse, Vostok Reef (PS2 disc, PSP download) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
-| Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 70 (picture, no GE list) |
+| Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 90 (picture, GE list) |
 | Pure open sea (Vineta K, Blue Ridge) | a `sea` class node, drawn in four passes from three `blob` textures, **drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none; the fourth pass is a glint about the eye | 90 (which node), 80 (passes, from GE lists on both circuits) |
 | HD/Fury sea (`reflectplane_dc_seawater`) | flat colour, two wave-normal taps, sun diffuse and specular, **planar reflection** | taps scroll `u + 0.05 t` and `-u + 0.05 t` | `screenSpaceReflectionTex` through `reflectProject`, fed by chunks with render flag bit 3: a 960 x 540 R5G6B5 target drawn under the main camera mirrored about y = -25 (Moa Therma, read live) | 85 (program), 88 (which chunks), 90 (target, camera, constants), 85 (the reflect job and its doubled lights, read in the executable) |
 | HD Vineta K (`water_test_2`, `water_noref`) | vertex colour times light, three wave taps | three scales and rates per material | `paraboloidReflectionTex` (the sky) | 90 |
@@ -165,7 +165,9 @@ confidence: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md)
 **Drawn** on the PS2 disc's Vostok Reef under `original` (`mesh::caustic_pass`; test
 `caustic_pass_ground_truth` in `oag-vex` and `oag-game`): the floor and walls of the halls show
 the moving ripple web, `off` draws the plain surface. The PS2 frames are `save.NN.pct`; the
-PSP disc has no flagged batch. Lineage: Pulse-only, not applicable to 2048/Omega; HD's
+PSP disc has no flagged batch. The PCSX2 frames of the circuit's tours show no web where ours does
+(2026-12-26, unread: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md), "What this
+engine draws"). Lineage: Pulse-only, not applicable to 2048/Omega; HD's
 `data/tex/caustics/` consumer is not looked for.
 
 ### Pure: Vineta K's caustic pass
@@ -187,14 +189,26 @@ about 1.2 s apart and GE lists with the pass's prims removed or edited.
 - The original **draws** the web on road, walls and glass at every moment. It binds the same
   flagged batches as ours, with the same tint, texture matrix (`32.11`, `0.014` times the world
   scale), black fog (linear 60 to 370) and depth tests (EQUAL on opaque, GREATER without depth
-  write on blended batches). Confidence 90. Ours skips the 20 to 24 blended batches.
-- It samples four texture levels in slope mode (bias `0x2a`, slope `1/256`); ours has one.
-- Ours is stronger and sharper on upper walls and glass. The web ours shows on the dome at 33 %
-  comes from one node's three batches of tint byte 51, where the original adds about nothing from
-  identical state. Raising our vertex tint to the power 2.2 takes the added green there from 13
-  to 1 (original 0): the PSP adds in display space and ours in linear light. Confidence 75.
-- The same experiment leaves the bright right wall at 33 % unchanged (48 against the original's
-  10). That remainder is unread.
+  write on blended batches). Confidence 90.
+
+**The law** (GE list at 33 %, 2026-12-26, [caustic-pass.md](../ghidra/functions/psp-pure-usa/caustic-pass.md)):
+the pass is lit with no lights and the vertex colour as material, so it adds
+`texel * tint * vertex colour * alpha` to the 8-bit target; it samples four levels in slope mode with
+bias `0x2a` (2.625) and slope `1/256`; and it redraws the blended batches after the glass.
+Ours drew the tint alone, with the flat bias 1.0, and skipped the 70 blended batches. The race
+target is not sRGB, so ours already added in display space.
+
+Grey difference from the original over whole frames, mean of 255 (same pose, camera and clocks):
+
+| Place | Before | Vertex colour | and blended batches | and level bias |
+| --- | ---: | ---: | ---: | ---: |
+| 33 % | 7.76 | 2.52 | 2.42 | 2.05 |
+| 67 % | 13.97 | 7.95 | 6.02 | 4.86 |
+
+By region, difference before and after: dome at 33 % 3.99 to 0.53, right wall at 33 % 11.41 to 1.56,
+upper left wall 4.88 to 1.15, right wall at 67 % 12.70 to 2.41. The other four places of the circuit's
+tour do not move. **Unread:** the left glass pane at 67 % stays dimmer than the original's (10.2), as it
+was before.
 
 ### Pure: the `sea` node
 
@@ -369,7 +383,8 @@ where the GE measures view depth, as all our fog does (`fog.wesl`).
 rows 60 to 160, before and after): looking along the tunnel at sections 9, 12 and 18, 44.7 to
 32.0, 40.4 to 26.4 and 38.5 to 29.9; section 22, which looks out of the mouth, 52.6 to 52.0; the
 four looking-up frames move by 1.7 or less (the fog starts past them). Not matched: ours has no
-seaweed (`seaweed` is not drawn), and the caustic web reads sharper than the original's.
+seaweed (`seaweed` is not drawn). The caustic web was also sharper then; see "Against the original's
+frames" for the pass since.
 
 **Not read:** the batch bit `0x01`, which the same function takes as fog off (93 batches on Vineta
 K); ours fogs those with the circuit's fog.
@@ -1185,7 +1200,7 @@ the place to start.
 | --- | --- | --- |
 | Pure open sea (`sea` nodes) | under every value but `off` and `enhanced`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
 | Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures, the waves carried along the original's own offset track ("Enhanced: the water flows"), with a planar reflection of the circuit ("Enhanced: the planar reflection") | nothing known |
-| Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), frame by the world clock; under `off`, nothing | a PCSX2 frame, the mesh fog |
+| Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), coloured by the vertex colours (inherited from PSP), frame by the world clock; under `off`, nothing | why the PCSX2 frames show no web; the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
 | HD `sebenco_ice` | the three-colour lerp (`mesh::rcs::ice`) | bump-perturbed facing, own specular |
 | HD `reflectplane_dc_seawater` | under `original`: `light * ColourConstant + sun * SpecularColour * sat(N.H)^SpecularPower * sat(8 N.L) + Reflectivity * R` over the two scrolled taps, through the chunk's frame (`mesh::rcs::water`), `R` the planar reflection target ("The planar reflection, drawn"); under `off`, the generic reading, where the non-lightmapped slots (Ubermall, Chenghou, Modesto's plain slot) add `DiffuseTexture1`, a normal map, as a glow | nothing known on Moa Therma; Ubermall's pool and the shore strip are not compared |
