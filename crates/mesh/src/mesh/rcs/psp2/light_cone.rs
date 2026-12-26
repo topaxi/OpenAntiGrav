@@ -1,10 +1,11 @@
 //! Omega's light shafts (`dc_lightcone`): HD's cone, [`Surface::LightCone`], with the material's
-//! own `Constant1` as its scale.
+//! own `Constant1` as its scale and `EmmColour`, where it authors one, as its colour intensity.
 //!
 //! The pixel program is HD's law on the real vertex normal: `rgb = noise` under fog and `alpha =
 //! Constant1 * noise * ramp(N.V)`, `noise` `Texture1` and `ramp` `Texture2` read at
 //! `dot(N, V)` (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`, "The light cone"). The
-//! blend is HD's additive pair, inherited: the file authors none.
+//! blend is HD's additive pair and the sRGB decode of both taps is HD's, inherited: the file
+//! authors neither.
 
 use std::collections::HashMap;
 
@@ -45,11 +46,11 @@ pub(super) fn plan(decoded: &psp2::Model, ps4: bool, emissive: &mut Vec<Describe
         return out;
     }
     for (index, material) in decoded.materials.iter().enumerate() {
-        let Some((noise, ramp, scale)) = read(material) else {
+        let Some((noise, ramp, scale, intensity)) = read(material) else {
             continue;
         };
         let surface = Surface::LightCone {
-            intensity: [1.0; 3],
+            intensity,
             scale,
             gated: false,
         };
@@ -69,7 +70,7 @@ pub(super) fn plan(decoded: &psp2::Model, ps4: bool, emissive: &mut Vec<Describe
     out
 }
 
-fn read(material: &Material) -> Option<(String, String, f32)> {
+fn read(material: &Material) -> Option<(String, String, f32, [f32; 3])> {
     let file = material.name.rsplit(['/', '\\']).next()?;
     if !file.to_ascii_lowercase().starts_with("dc_lightcone") {
         return None;
@@ -81,5 +82,10 @@ fn read(material: &Material) -> Option<(String, String, f32)> {
             .map(str::to_string)
     };
     let scale = *material.param(name_hash("Constant1"))?.first()?;
-    Some((picture("Texture1")?, picture("Texture2")?, scale))
+    // Talon's Junction's programs multiply the noise by it; Amphiseum's declare none.
+    let intensity = material
+        .param(name_hash("EmmColour"))
+        .and_then(|v| Some([*v.first()?, *v.get(1)?, *v.get(2)?]))
+        .unwrap_or([1.0; 3]);
+    Some((picture("Texture1")?, picture("Texture2")?, scale, intensity))
 }

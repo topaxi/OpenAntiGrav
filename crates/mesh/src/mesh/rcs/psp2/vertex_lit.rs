@@ -55,6 +55,7 @@ pub(super) fn reads_only_fog(file: &[u8]) -> bool {
             continue;
         };
         if program.stage != Stage::Pixel
+            || !reflection.constants.iter().any(|c| c.name == "fogColour")
             || reflection
                 .samplers
                 .iter()
