@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
 updated: 2026-12-25
-summary: "Compare page circuit tours: 2048 and Pulse PSP landed; HD/Fury, Pure, Pulse PS2 next"
+summary: "Compare page circuit tours: 2048, Pulse PSP and Pulse PS2 have sets; HD/Fury and Pure next"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -38,7 +38,7 @@ further round the lap, such as 2048's flat water, shows up in play first.
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
 - HD: `scripts/rpcs3_place.py` moves the craft, but `rpcs3-hd-pair.py` does not use it.
-- Pure, Pulse PS2 and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
+- Pure and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
   `hold_at` (its body layout is not checked), with its own addresses.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
@@ -51,7 +51,9 @@ further round the lap, such as 2048's flat water, shows up in play first.
   for a medal target time.
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
-  blacks are lifted against ours at most places (as in the published PS2 grid pairs); the cause is not read.
+  set shows a grey veil on Talon's Junction, caustics only ours draws on Vostok Reef Black and a weaker
+  engine-nozzle core in ours; none has its cause read. Outpost 7 White's `lap-33` is refused.
+- PNGs are in LFS in the private repository; the PS2 set adds about 0.8 GB (`side*.png` is ignored).
 
 What Pulse PS2 taught, for the next titles:
 
@@ -85,5 +87,5 @@ What 2048 taught, for the next titles:
 1. HD/Fury: a `tour-places-hd.json` (with `ships` once circuits outnumber teams), the craft's placement in
    `rpcs3-hd-pair.py`, a tour script, the title in `compare_circuits.TOUR_TITLES` and its `HUD_BOXES`.
    `psp-tour.py` is the model: a state per circuit, then each pair from that state.
-2. Pure, Pulse PS2, Omega: find the placement, then their sets.
+2. Pure, Omega: find the placement, then their sets.
 3. One command that re-renders ours for every tour and lists the places that got worse.
