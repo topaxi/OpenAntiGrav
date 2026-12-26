@@ -1240,6 +1240,8 @@ fn run(
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh {
+            // The finished race's screen is not over the new one's first picture.
+            board = None;
             flow.loaded();
             // In a build that carries its data, ZL held as a race begins runs it silent.
             let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
