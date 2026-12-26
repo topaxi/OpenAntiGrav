@@ -2,6 +2,7 @@
 
 use n3ds_drive::menu::{Front, choice};
 use n3ds_drive::{Button, Input};
+use oag_display::display::CameraView;
 use oag_raceplay::front::{Offer, Pick};
 use oag_ui::language::StringTable;
 
@@ -81,9 +82,10 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS: AUDIO is its first row, SFX VOLUME that page's.
+    // RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's first row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     assert_eq!(front.menu_mut().page().id, "audio");
     // Five steps down the row and back up one: nothing to write while the page is open.
@@ -114,7 +116,10 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let changed = front.flush_options().expect("unwritten");
     assert_eq!(changed.controls.scheme, "novice");
     assert_eq!(changed.controls.pilot_assist, "normal");
-    assert_eq!(changed.audio.sfx_volume, 25, "what was changed before stays");
+    assert_eq!(
+        changed.audio.sfx_volume, 25,
+        "what was changed before stays"
+    );
     assert!(front.flush_options().is_none(), "one save");
 }
 
@@ -133,14 +138,14 @@ fn the_folders_title_is_the_one_it_names_and_it_must_name_one() {
 #[test]
 fn a_language_step_is_handed_to_the_host_to_reload_in() {
     let offer = Offer::parse(CHOICES).expect("choices");
-    let languages =
-        ["English", "German"].map(|name| oag_ui::menu::Choice::plain(name));
+    let languages = ["English", "German"].map(|name| oag_ui::menu::Choice::plain(name));
     let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
         .expect("the menu")
         .with_languages(&languages, "English");
-    // RACEBOX, OPTIONS; AUDIO, CONTROLS, LANGUAGE.
+    // RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, LANGUAGE.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     assert!(front.take_language().is_none(), "nothing picked yet");
@@ -148,4 +153,20 @@ fn a_language_step_is_handed_to_the_host_to_reload_in() {
     let options = front.take_language().expect("the row was stepped");
     assert_eq!(options.language.as_deref(), Some("German"));
     assert!(front.take_language().is_none(), "one reload");
+}
+
+#[test]
+fn the_camera_view_row_steps_through_the_desktops_three_views() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, OPTIONS; GRAPHICS is its first row.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "graphics");
+    press(&mut front, Button::Right);
+    press(&mut front, Button::Circle);
+    let changed = front.take_options().expect("the page was left");
+    assert_eq!(changed.graphics.camera_view, CameraView::Far);
 }

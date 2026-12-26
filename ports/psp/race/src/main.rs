@@ -334,9 +334,7 @@ fn split(took: u32) -> [u32; 4] {
 
 struct Session {
     field: Field,
-    params: oag_race::chase_rig::ChaseParams,
-    rear: oag_tables::handling::Camera,
-    rig: oag_title::look_back::LookBackRig,
+    views: view::Views,
     camera: chase::Chase,
     buttons: Input,
     look_back: bool,
@@ -359,16 +357,13 @@ impl Session {
             Some(field) => field,
             None => Field::load(source, choice)?,
         };
-        let params = view::params_of(stats.external_camera_close);
         let slot = field.race.core.player_slot();
         let ship = &field.race.core.sim.world.ships[slot].physics;
-        let camera = chase::Chase::snapped(view::target_of(ship), &params);
-        let rig = field.title.race.look_back_rig;
+        let views = view::Views::new(&stats, field.title.race.look_back_rig);
+        let camera = chase::Chase::snapped(view::target_of(ship), views.chase());
         Ok(Self {
             field,
-            params,
-            rear: stats.backward_camera,
-            rig,
+            views,
             camera,
             buttons: Input::default(),
             look_back: false,
@@ -377,18 +372,28 @@ impl Session {
         })
     }
 
+    /// Takes a view and snaps the chase eye to it, as the desktop's `set_camera_view`.
+    #[inline(never)]
+    fn look_from(&mut self, view: oag_display::display::CameraView) {
+        if view == self.views.picked() {
+            return;
+        }
+        self.views.pick(view);
+        let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
+        self.camera = chase::Chase::snapped(view::target_of(ship), self.views.chase());
+    }
+
+    /// SELECT: the next of the three views.
+    #[inline(never)]
+    fn cycle_view(&mut self) {
+        self.look_from(self.views.picked().next());
+    }
+
     /// Where the race is heard from: the chase camera's view.
     #[inline(never)]
     fn listener(&self) -> oag_audio::Listener {
         let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) = view::of(
-            ship,
-            &self.camera,
-            &self.params,
-            self.rear,
-            self.rig,
-            self.look_back,
-        );
+        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back);
         oag_raceplay::sound::listener_of_view(view)
     }
 
@@ -406,9 +411,9 @@ impl Session {
         let target = view::target_of(ship);
         // Farther than a craft flies in a tick: it was put back on the track.
         if ship.body.position.distance_squared(before) > 100.0 {
-            self.camera = chase::Chase::snapped(target, &self.params);
+            self.camera = chase::Chase::snapped(target, self.views.chase());
         } else {
-            self.camera.advance(target, &self.params, TICK_SECONDS);
+            self.camera.advance(target, self.views.chase(), TICK_SECONDS);
         }
     }
 }
@@ -751,14 +756,7 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let (view, fov, eye) = view::of(
-            ship_state,
-            &session.camera,
-            &session.params,
-            session.rear,
-            session.rig,
-            session.look_back,
-        );
+        let (view, fov, eye) = session.views.of(ship_state, &session.camera, session.look_back);
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
@@ -870,7 +868,7 @@ impl Picture {
         spent[4] += lap_of(&mut from);
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
-            if (slot == session.slot && session.look_back)
+            if (slot == session.slot && !session.views.draws_own_ship(session.look_back))
                 || !camera::sees_in(
                     &view,
                     tan_y * ASPECT,
@@ -980,7 +978,7 @@ fn world_tick(session: &Session) -> u64 {
 }
 
 /// Races until the person's craft has finished or START, writes the figures and waits.
-/// Returns at SELECT, for the race to start again.
+/// Returns `true` for the race to start again.
 /// What lies over the HUD: the pause list, the result table or the countdown.
 fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overlay> {
     let strings = &field.hud.strings;
@@ -1030,6 +1028,11 @@ fn race(
     session.field.race.core.sim.set_autopilot(!manual);
     start_sound(report, picture, &mut session, course, &choice, silent);
     apply_options(&mut session, picture, &course.options);
+    session.look_from(
+        pausing
+            .camera_view()
+            .unwrap_or(course.options.graphics.camera_view),
+    );
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
@@ -1118,9 +1121,12 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        let mut restart = (down.contains(CtrlButtons::SELECT)
-            || script.restarts(session.field.race.core.sim.world.tick))
-            && pausing.restart();
+        if down.contains(CtrlButtons::SELECT)
+            && session.field.race.core.results().is_none()
+        {
+            session.cycle_view();
+        }
+        let mut restart = script.restarts(session.field.race.core.sim.world.tick) && pausing.restart();
         keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
@@ -1145,6 +1151,10 @@ fn race(
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;
+        // A write can take 200 ms: only where the race stands still.
+        if pausing.paused() || finished {
+            pausing.keep_camera_view(session.views.picked());
+        }
         let steps = pausing.flow.take_log();
         for step in &steps {
             report.say(format!("flow {step:?}"));
@@ -1232,14 +1242,7 @@ fn race(
             let (look_back, own) = (session.look_back, session.slot);
             let world = &session.field.race.core.sim.world;
             let ship = &world.ships[session.slot].physics;
-            let (view, fov, _) = view::of(
-                ship,
-                &session.camera,
-                &session.params,
-                session.rear,
-                session.rig,
-                session.look_back,
-            );
+            let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back);
             let tan_y = (fov * 0.5).tan();
             flame.draw(
                 &session.field.race,
@@ -1382,6 +1385,7 @@ fn race(
     // The GE is done with everything before anything it read is let go.
     screen.reset_buffers();
     keeper.end(report, &mut session.field);
+    pausing.keep_camera_view(session.views.picked());
     let world = &session.field.race.core.sim.world;
     let place = session.field.race.core.places()[session.slot];
     for line in lines {
@@ -1758,7 +1762,7 @@ fn run() {
     report.say(format!("teams {}", teams.join(" ")));
     report.say("X go  O brake  L/R airbrake  stick steer  TRIANGLE look back".into());
     report.say("CROSS drives by hand; otherwise the autopilot starts in 15 s.".into());
-    report.say("START pauses (QUIT there writes the figures); SELECT starts again.".into());
+    report.say("START pauses (QUIT there writes the figures); SELECT changes the view.".into());
     report.save();
     let manual = choose(&mut power);
     let mut kept = Settings::kept();

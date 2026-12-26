@@ -193,12 +193,16 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 (`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
 write none.
 
-OPTIONS holds AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST) and
-LANGUAGE, and EXTRAS holds LICENCES. The pause screen has no GAME OPTIONS. LANGUAGE lists what
+OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT,
+PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles the camera view
+(close, far, internal), as on the desktop; the view pressed is written when the race pauses or
+ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
+there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what
 the desktop offers for the disc and reloads the menu in it, with no restart.
+Open: the first-boot language picker (the disc's own screen, which no port runs).
 
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
-sections, the OPTIONS rows in `[audio]`, `[controls]` and `language`, and the POWER MODE as `power`. It is
+sections, the OPTIONS rows in `[audio]`, `[controls]` and `language`, the camera view in `[graphics]`, and the POWER MODE as `power`. It is
 written as `records.toml` is, in two copies. Without one the POWER MODE is Performance:
 
 | `power` | Processor | Pictures |

@@ -166,8 +166,11 @@ fn each_disc_offers_the_desktops_zone_circuits() {
             &[title.plugin_definition],
         );
         let archives = oag_assets::Archives::open(&image, title).expect("archives");
-        let (desktop, _) =
-            oag_raceplay::catalogue::zone::tracks(&archives, title.race.zone, &documents);
+        let (desktop, _) = oag_raceplay::catalogue::zone::tracks(
+            |entry| archives.locate(entry).is_some(),
+            title.race.zone,
+            &documents,
+        );
         let desktop: Vec<&str> = desktop.iter().map(|track| track.id.as_str()).collect();
         assert_eq!(listed, desktop, "{name}");
     }

@@ -32,12 +32,15 @@ fn the_psp_would_show_these_rows() {
             "race: POWER MODE",
             "race: START",
             "race: BACK",
+            "options: GRAPHICS",
             "options: AUDIO",
             "options: CONTROLS",
             "options: LANGUAGE",
             "options: BACK",
             "extras: LICENCES",
             "extras: BACK",
+            "graphics: CAMERA VIEW",
+            "graphics: BACK",
             "audio: SFX VOLUME",
             "audio: MASTER VOLUME",
             "audio: BACK",
@@ -63,7 +66,7 @@ fn the_psp_pause_screen_has_the_rows_it_can_serve() {
 
 #[test]
 fn the_psp_takes_every_row_it_shows() {
-    let tree = n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE)
-        .expect("the tree");
+    let tree =
+        n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE).expect("the tree");
     every_setting_row_does_something(&tree, &["licences.row", "power.mode"]);
 }
