@@ -450,7 +450,11 @@ pub(super) fn plan(
         let unlit = tapped
             .as_ref()
             .is_some_and(|r| !matches!(r.surface, Surface::BubbleFall { .. }));
-        let paired = tapped.or_else(|| (!ps4).then(|| pair_scroll::of(material)).flatten());
+        let paired = tapped.or_else(|| {
+            (!ps4 || pair_scroll::read_on_ps4(material))
+                .then(|| pair_scroll::of(material))
+                .flatten()
+        });
         if let Some(reading) = paired {
             let index = out.adds.len() - 1;
             out.adds[index] = admit_pair(

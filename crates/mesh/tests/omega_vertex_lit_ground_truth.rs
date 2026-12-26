@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_assets::psarc::Archive;
-use oag_mesh::mesh::material::{AddKind, Surface};
+use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface};
 use oag_mesh::mesh::rcs::psp2;
 
 const ARCHIVES: [&str; 4] = [
@@ -153,5 +153,48 @@ fn omegas_emissive_alpha_hoardings_add_their_own_picture() {
             }
         )),
         "no material adds its picture"
+    );
+}
+
+/// Signs, billboards and emissive textures: every picture program of the file takes the fog and
+/// no light, so the constant ambient must not tint them.
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_fog_only_pictures_draw_unlit() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let entry = "data/environments/modesto_heights/track.final.rcsmodel";
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(entry).expect("the circuit ships");
+    let (_, report) = psp2::build(entry, &blob, None, &mut read).expect("builds");
+    assert!(
+        report.unlit_picture_submeshes > 10,
+        "{} submeshes drew unlit",
+        report.unlit_picture_submeshes
+    );
+}
+
+/// Modesto's lettering (`sign_emissive_glow2uv`): the moving `Texture1` times `VertexColour1`,
+/// added to the lit `Texture2`.
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_two_pair_signs_add_their_moving_picture() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let entry = "data/environments/modesto_heights/track.final.rcsmodel";
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(entry).expect("the circuit ships");
+    let (model, _) = psp2::build(entry, &blob, None, &mut read).expect("builds");
+    assert!(
+        model.materials.iter().any(|m| matches!(
+            m.surface,
+            Surface::CapScroll {
+                weight: GlowWeight::VertexColour,
+                ..
+            }
+        )),
+        "no two-pair sign"
     );
 }

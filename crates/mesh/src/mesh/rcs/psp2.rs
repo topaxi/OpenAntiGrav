@@ -776,6 +776,7 @@ fn build_scanned(
             .is_some_and(|m| unlit_emissive.get(m) == Some(&true))
         {
             lighting = Lighting::UNLIT;
+            report.unlit_picture_submeshes += usize::from(ps4 && !place.hidden);
         }
         if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
             lighting = Lighting::UNLIT;
@@ -1015,11 +1016,7 @@ fn build_scanned(
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
-                .vertex_tint(
-                    submesh.material,
-                    submesh.vita_vertex_colour1.get(i),
-                    (colour, sun_mask),
-                )
+                .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))
                 .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
             // The one-pair sign's tint is its `VertexColour1`, interpolating as the varying does.
             let colour = match submesh.vita_vertex_colour1.get(i) {

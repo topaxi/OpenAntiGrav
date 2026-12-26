@@ -26,8 +26,10 @@ fn has_lit_pixel(file: &[u8]) -> bool {
     gcn::scan(file).iter().any(|(_, program)| {
         let Ok(program) = program else {
             return false;
+            return false;
         };
         let Ok(reflection) = &program.reflection else {
+            return false;
             return false;
         };
         program.stage == Stage::Pixel
@@ -39,4 +41,41 @@ fn has_lit_pixel(file: &[u8]) -> bool {
                 .iter()
                 .any(|s| s.name == "lightmapSampler")
     })
+}
+
+/// Whether every picture program of a material file takes the fog and nothing else: signs,
+/// billboards, emissive textures and video screens, `rgb = picture` under fog with no light
+/// (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`, "The fog-only pictures"). The Zone
+/// permutations and the passes that sample only the lightmap or shadow map are not pictures.
+pub(super) fn reads_only_fog(file: &[u8]) -> bool {
+    let mut pictures = 0;
+    for (_, program) in gcn::scan(file).iter() {
+        let Ok(program) = program else {
+            continue;
+        };
+        let Ok(reflection) = &program.reflection else {
+            continue;
+        };
+        if program.stage != Stage::Pixel
+            || reflection
+                .samplers
+                .iter()
+                .all(|s| s.name == "lightmapSampler" || s.name == "shadowMapSampler")
+            || reflection
+                .constants
+                .iter()
+                .any(|c| c.name.starts_with("zone"))
+        {
+            continue;
+        }
+        if reflection
+            .constants
+            .iter()
+            .any(|c| c.name != "fogColour" && c.name != "fadeResCoeffs")
+        {
+            return false;
+        }
+        pictures += 1;
+    }
+    pictures > 0
 }
