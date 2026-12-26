@@ -85,9 +85,12 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
 /// takes its place, and the rest of the word follows the last one matched.
 pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned: f32) {
     let after = place(to, room);
-    let kept = lock();
-    let fields = kept.as_ref().filter(|f| f.ready(from) && f.ready(to));
-    let Some(fields) = fields.filter(|_| turned < 1.0 && from != to) else {
+    // Never waits: the art worker holds the fields while it works them out.
+    let kept = (turned < 1.0 && from != to)
+        .then(|| FIELDS.try_lock().ok())
+        .flatten();
+    let fields = kept.as_ref().and_then(|kept| kept.as_ref());
+    let Some(fields) = fields.filter(|f| f.ready(from) && f.ready(to)) else {
         for &slot in after.iter().flatten() {
             still(ink, slot, color);
         }
@@ -506,5 +509,28 @@ mod tests {
         assert_eq!(drawn(0.5), drawn(1.0));
         while !warm(&["WIPEOUT PURE", "WIPEOUT PULSE"], DOWN) {}
         assert_ne!(drawn(0.5), drawn(1.0));
+    }
+
+    #[test]
+    fn a_title_is_drawn_while_the_fields_are_being_worked_out() {
+        let (done, drawn) = std::sync::mpsc::channel();
+        let held = lock();
+        let picture = std::thread::spawn(move || {
+            let sheet = oag_hud::sprite::Sheet::default();
+            let mut ink = Ink::new(&sheet, 1.0);
+            turn(
+                &mut ink,
+                "WIPEOUT PURE",
+                "WIPEOUT PULSE",
+                ROOM,
+                [1.0; 4],
+                0.5,
+            );
+            done.send(()).expect("the test waits");
+        });
+        let waited = drawn.recv_timeout(std::time::Duration::from_secs(20));
+        drop(held);
+        picture.join().expect("the picture");
+        waited.expect("turn waited for the fields");
     }
 }
