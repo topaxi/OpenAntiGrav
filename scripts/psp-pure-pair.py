@@ -47,6 +47,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
 import compare_provenance as cp  # noqa: E402
+import psp_weather  # noqa: E402
 
 SHIP_UPDATE_CRAFT = 0x0892D214
 CAMERA_COPY_TRIPOD = 0x08849970
@@ -353,6 +354,10 @@ def main():
     ap.add_argument("--toast-wait", type=float, default=6.0)
     ap.add_argument("--hull-differs", default="", metavar="CAVEAT",
                     help="the original draws another hull than ours here (the Classic league): skip the hull-offset gate and record this text as a caveat")
+    ap.add_argument("--weather", choices=("off", "read"),
+                    help="on a circuit with weather: `off` writes the original's mist and rain, snow and lens draws off and renders "
+                         "ours with --weather-off; `read` leaves them and hands ours the mist state and a dry lens "
+                         "(docs/tools/compare-page.md, \"Weather in a pair\")")
     ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
     ap.add_argument("--zone", default="", metavar="ZONE,SCORE",
                     help="a Zone frame: the zone number and score the original's HUD shows in the state (read by eye, no RAM address is "
@@ -446,6 +451,11 @@ def main():
         posed = dict(tripod["body"], vel=struct.unpack("<3f", dbg.read(body + BODY_VELOCITY, 12)))
         held = dbg.read_u32(dbg.read_u32(ship + PICKUP_RECORD) + HELD_ID)
         pair.rec["original"]["held_pickup"] = {"held_word": held, "type": HELD_TYPES.get(held)}
+    weather_flags = []
+    if args.weather:
+        ram_writes = []
+        weather_flags = psp_weather.apply(args.port, "pure", args.weather, pair, ram_writes, psp_weather.SETTLE_UPDATES)
+        args.ram_write += ram_writes
     clock = 0.0 if zone else dbg.read_f32(clock_at)
     dt = dbg.read_f32(pose1["craft"] + 0x1C8)
     world_state = dbg.read_u32(WORLD_STATE_POINTER)
@@ -591,7 +601,7 @@ def main():
         base += ["--world-clock-offset", "%.3f" % ours_offset]
         pair.rec["ours"]["world_clock_offset_s"] = ours_offset
     base += ["--advert-seed", pair.rec["original"]["advert_seed"]]
-    pair.rec["ours"]["flags"] = [str(c) for c in base[2:]]
+    pair.rec["ours"]["flags"] = [str(c) for c in base[2:]] + weather_flags
     pair.rec["ours"].update({"mode": mode, "class": args.klass, "team": args.team or "default",
                              "camera": "ours' own Close chase rig, not fed (Pure's tripod is sheared)"})
     if pair.failed():
@@ -612,7 +622,7 @@ def main():
                    start <= 25 and heading <= 90, "%.1f units, %.1f deg" % (start, heading))
     if pair.failed():
         pair.finish()
-    run(base + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
+    run(base + weather_flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
     ours_csv = out / "ours-trace.csv"
     run(base + ["--trace-out", ours_csv], stdout=subprocess.DEVNULL, env=env)
     got, bad = ce.read_back(plat, profile_dir)

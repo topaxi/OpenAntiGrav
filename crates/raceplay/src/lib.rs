@@ -530,6 +530,8 @@ pub use options::{
     CaptureSong, CaptureZone, LaidPoses, Loaded, Options, PoseRequest, SeatPick, Sighting,
     SimSetup, ViewSetup, WingtipContrails,
 };
+#[cfg(feature = "fx")]
+pub use options::{CaptureMist, CaptureWeather};
 pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 #[cfg(feature = "view")]
 pub use replay::{Ghost, GhostCapture};

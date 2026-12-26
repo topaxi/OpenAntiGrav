@@ -106,6 +106,9 @@ pub const SMOKE_UVS_HASH: u32 = 0x0641_512d;
 /// programs. `.xy` is the `ScreenCellTexture`'s coordinate, `.zw` the `VideoScreenTexture`'s,
 /// which the declaration also lists alone as `VideoScreenUVs`.
 pub const CELL_SCREEN_UVS_HASH: u32 = 0x0385_e70c;
+/// `~crc32("cellUV_diffuseUV")`: the curved banners' `float4`, `.xy` the `CellTexture`'s pair and
+/// `.zw` the `DiffuseTexture`'s (`docs/formats/rcsmaterial.md`, "The curved banners").
+pub const CELL_UV_DIFFUSE_UV_HASH: u32 = 0x8759_26de;
 /// `~crc32("Uv2_uv1")`: the same layout as [`CELL_SCREEN_UVS_HASH`] under the name the scrolling
 /// screens' programs take: `.xy` (`Uv2`) is the cell's pair, `.zw` (`uv1`) the picture's.
 pub const UV2_UV1_HASH: u32 = 0xfc0b_88ae;
@@ -236,6 +239,7 @@ impl VertexDecl {
             .or_else(|| self.attribute(UV1_UV3_HASH))
             .or_else(|| self.attribute(CELL_SCREEN_UVS_HASH))
             .or_else(|| self.attribute(UV2_UV1_HASH))
+            .or_else(|| self.attribute(CELL_UV_DIFFUSE_UV_HASH))
             .filter(|a| a.components == 4)
     }
 

@@ -763,3 +763,29 @@ fn a_plain_zip_is_listed_when_it_holds_a_vita_game_and_not_otherwise() {
     assert_eq!(found, ["folder.zip", "game.vpk.zip"], "{found:?}");
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// A game registered under the virtual root is a candidate and a stated source
+/// opens like a file; one that is unregistered is neither.
+#[test]
+fn a_registered_game_is_listed_like_a_file_until_it_is_gone() {
+    let at = std::path::Path::new(oag_disc::mount::VIRTUAL_ROOT)
+        .join("test-listing")
+        .join("game.iso");
+    oag_disc::mount::register(&at, std::sync::Arc::new(vec![0u8; 16]));
+    assert!(candidates().contains(&at));
+    assert!(oag_disc::mount::is_file(&at));
+    oag_disc::mount::unregister(&at);
+    assert!(!candidates().contains(&at));
+}
+
+/// With one game there is no chooser and the boot resolves it by itself.
+#[test]
+fn a_lone_game_read_in_place_is_what_a_boot_with_nothing_named_opens() {
+    let at = std::path::Path::new(oag_disc::mount::VIRTUAL_ROOT)
+        .join("test-boot")
+        .join("game.iso");
+    oag_disc::mount::register(&at, std::sync::Arc::new(vec![0u8; 16]));
+    assert_eq!(first_searched_image(&[]), Some(at.clone()));
+    oag_disc::mount::unregister(&at);
+    assert_eq!(first_searched_image(&[]), None);
+}

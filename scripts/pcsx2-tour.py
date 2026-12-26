@@ -28,7 +28,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
-import pcsx2_state  # noqa: E402
+import pcsx2_state
+import ps2_weather  # noqa: E402
 import tour_places  # noqa: E402
 
 TITLE = "pulse-ps2"
@@ -391,6 +392,50 @@ def capture(args, emu, circuit, place, share, state, at, use_hops, grabdir):
     (grabdir / "tour-capture.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
+def regrab_without_weather(args, emu, order):
+    """Grab every place of `order` again with the weather written off: the grab state is loaded, the mist and the rain,
+    snow and lens draws are written off, and the same state-then-screenshot grab is taken into `grabs-off`."""
+    for circuit in order:
+        for place, _ in tour_places.places(args.doc, circuit):
+            source = args.work / "grabs" / ("%s-%s" % (circuit["id"], place))
+            if not ((source / "state-grab.p2s").is_file() and (source / "tour-capture.json").is_file()):
+                continue
+            grabdir = args.work / "grabs-off" / source.name
+            record = json.loads((source / "tour-capture.json").read_text())
+            ram = pcsx2_state._ram(source / "state-grab.p2s")
+            node = ps2_weather.find_node(ram)
+            if node is None:
+                log("%s %s: no weather node" % (circuit["id"], place))
+                continue
+            body = int(json.loads(Path(record["state"] + ".json").read_text())["body"], 0)
+            placed = record["placed"]
+            emu.load_state(source / "state-grab.p2s")
+            for address, word, _ in ps2_weather.off_writes(ram, node):
+                emu.pine.write32(address, word)
+            if placed:
+                hold(emu, body, (placed["asked"], placed["forward"], placed["up"]), placed["held_frames"], pause=True)
+            else:
+                time.sleep(0.5)
+            if grabdir.exists():
+                shutil.rmtree(grabdir)
+            grabdir.mkdir(parents=True)
+            frame0, frame1 = grab(emu, grabdir, 4)
+            emu.run()
+            after = pcsx2_state._ram(grabdir / "state-grab.p2s")
+            clock = int(record["race_clock_address"], 0)
+            was = struct.unpack_from("<3f", ram, body + BODY_POSITION)
+            now = struct.unpack_from("<3f", after, body + BODY_POSITION)
+            if math.dist(was, now) > OFF_PLACE:
+                log("%s %s: the craft moved %.2f after the load" % (circuit["id"], place, math.dist(was, now)))
+                continue
+            record.update({"hud_clock_s": struct.unpack_from("<f", after, clock + HUD_PARTNER)[0],
+                           "race_clock_ram_s": struct.unpack_from("<f", after, clock)[0],
+                           "frame_counter_at_state": frame0, "frame_counter_at_grab": frame1,
+                           "pickup_shown": pickup_shown(grabdir / "theirs-gs.png"), "weather": "off"})
+            (grabdir / "tour-capture.json").write_text(json.dumps(record, indent=2) + "\n")
+            log("%s %s: grabbed with the weather off" % (circuit["id"], place))
+
+
 def build(args, circuit, place, share, state, grabdir):
     out = tour_places.pair_dir(args.tours, args.doc, circuit, place)
     if out.exists():
@@ -409,6 +454,10 @@ def build(args, circuit, place, share, state, grabdir):
         cmd.append("--reversed")
     if share is not None:
         cmd += ["--ram-write", "player rigid body (basis, position, transpose, velocity, angular)=the place:held at rest"]
+    if args.weather:
+        cmd += ["--weather", args.weather]
+    if args.weather == "off":
+        cmd += ["--ram-write", "weather node mist opacity and target=0, rain, snow and lens effects draw index=9:weather off on both sides"]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
     (args.work / "logs").mkdir(parents=True, exist_ok=True)
     (args.work / "logs" / ("%s-%s.log" % (circuit["id"], place))).write_text(result.stdout + result.stderr)
@@ -423,14 +472,16 @@ def rebuild(args, order):
     for circuit in order:
         state = args.work / "states" / ("%s-%s.p2s" % (circuit["id"], circuit["ship"]))
         for place, share in tour_places.places(args.doc, circuit):
-            grabdir = args.work / "grabs" / ("%s-%s" % (circuit["id"], place))
+            if args.places and place not in args.places:
+                continue
+            grabdir = args.work / ("grabs-off" if args.weather == "off" else "grabs") / ("%s-%s" % (circuit["id"], place))
             record = grabdir / "tour-capture.json"
             if not record.is_file() or not (grabdir / "state-grab.p2s").is_file():
                 continue
             capture_record = json.loads(record.read_text())
             shown = share is not None and pickup_shown(grabdir / "theirs-gs.png")
             pair = tour_places.pair_dir(args.tours, args.doc, circuit, place)
-            if shown == capture_record["pickup_shown"] and tour_places.done(pair):
+            if shown == capture_record["pickup_shown"] and tour_places.done(pair) and not args.weather:
                 continue
             capture_record["pickup_shown"] = shown
             record.write_text(json.dumps(capture_record, indent=2) + "\n")
@@ -465,6 +516,11 @@ def main():
     ap.add_argument("--serial", default="SCES-54748 (F8AE6FF2)")
     ap.add_argument("--track-select-state", type=Path, help="needed unless --rebuild")
     ap.add_argument("--work", type=Path, required=True, help="states, grabs and logs")
+    ap.add_argument("--weather", choices=("off", "read"),
+                    help="with --rebuild: build from the grabs with the original's mist state (`read`) or from the "
+                         "weather-off grabs (`off`)")
+    ap.add_argument("--regrab-without-weather", action="store_true",
+                    help="load each place's grab state, write the weather off and grab it again into <work>/grabs-off")
     ap.add_argument("--circuit", action="append", help="only these circuit ids, in this order (repeatable)")
     ap.add_argument("--places", action="append", help="only these place ids (repeatable); the pair is taken again")
     ap.add_argument("--tours", type=Path, default=HERE.parent / "data" / "reference" / "compare-page" / "tours")
@@ -482,6 +538,9 @@ def main():
     order = [by_id[i] for i in args.circuit] if args.circuit else args.doc["circuits"]
     if args.rebuild:
         rebuild(args, order)
+        return
+    if args.regrab_without_weather:
+        regrab_without_weather(args, Emulator(args), order)
         return
     if not args.track_select_state:
         ap.error("--track-select-state is needed to capture")
