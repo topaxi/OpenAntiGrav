@@ -49,7 +49,8 @@ on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (
 AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST) and LANGUAGE, and EXTRAS
 holds LICENCES; the pause screen has no GAME OPTIONS. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
-ends.
+ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
+there); this draws it flat.
 
 LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`
