@@ -44,7 +44,6 @@ impl Picture {
             width: self.width,
             height: self.height,
             format: self.format,
-            swizzled: true,
         }
     }
 }
@@ -57,23 +56,22 @@ pub(crate) struct Page {
     width: usize,
     height: i32,
     format: TexturePixelFormat,
-    swizzled: bool,
 }
 
 impl Page {
-    /// `rows` rows of RGBA8888 `width` across, in order, at `pixels`, read where they are.
+    /// RGBA8888 rows `width` across, in the GE's blocks, at `pixels`, read where they are. The
+    /// page is as high as the GE takes: only the rows that are drawn are read.
     ///
     /// # Safety
     ///
     /// The rows are 16-byte aligned, their cache is written back, and they stay as they are
     /// for as long as the page is drawn.
-    pub(crate) unsafe fn linear(pixels: *const u8, width: usize, rows: u32) -> Self {
+    pub(crate) unsafe fn in_place(pixels: *const u8, width: usize) -> Self {
         Self {
             texels: pixels,
             width,
-            height: rows.next_power_of_two().max(8) as i32,
+            height: MOST as i32,
             format: TexturePixelFormat::Psm8888,
-            swizzled: false,
         }
     }
 
@@ -451,7 +449,7 @@ pub(crate) unsafe fn submit(
     unsafe {
         let set = (page.texels, additive);
         if state.replace(set) != Some(set) {
-            sys::sceGuTexMode(page.format, 0, 0, i32::from(page.swizzled));
+            sys::sceGuTexMode(page.format, 0, 0, 1);
             sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
             sys::sceGuBlendFunc(
                 BlendOp::Add,
@@ -471,8 +469,8 @@ pub(crate) unsafe fn submit(
             page.height,
             page.width as i32,
             page.texels
-                // Its first column's block, which is eight rows in a swizzled page.
-                .add(from * size * if page.swizzled { 8 } else { 1 })
+                // Its first column's block, which is eight rows.
+                .add(from * size * 8)
                 .cast(),
         );
         sys::sceGuTexFlush();

@@ -19,7 +19,7 @@ use oag_ui::strings::project_table;
 use oag_ui_screens::shell::launcher::{Candidate, Chooser, State, art, cards::Words, route};
 
 use crate::iso::Game;
-use crate::pages::{self, Band, glyph_bands, sheet_views};
+use crate::pages::{self, Band, glyph_bands, sheet_in_place};
 use crate::{Report, free, gu, lowest_free, mark_free, now, pad, recorded, script};
 
 /// A grid unit of the launcher is a pixel of the console's screen.
@@ -140,6 +140,26 @@ impl Change {
     }
 }
 
+/// The screen's blanks since the last picture: the launcher moves by the time that went by,
+/// not by the pictures the console managed.
+struct Clock(u32);
+
+/// The most of them made up for at once, so that a stop does not become a jump.
+const MISSED: u32 = 5;
+
+impl Clock {
+    fn new() -> Self {
+        Self(gu::blanks())
+    }
+
+    /// The blanks that passed without a picture of their own.
+    fn missed(&mut self) -> u32 {
+        let at = gu::blanks();
+        let passed = at.wrapping_sub(core::mem::replace(&mut self.0, at));
+        passed.saturating_sub(1).min(MISSED)
+    }
+}
+
 impl Shown {
     #[inline(never)]
     fn load(report: &mut Report, games: &[Game], failed: &[String]) -> Result<Self, String> {
@@ -162,7 +182,7 @@ impl Shown {
             })
             .collect();
         let t1 = now();
-        let loaded = art::build(art, games.len(), true, PIXELS);
+        let mut loaded = art::build(art, games.len(), true, PIXELS);
         let t2 = now();
         report.say(format!(
             "art {} ms, sheet {} ms",
@@ -193,7 +213,7 @@ impl Shown {
         let atlas = builtin();
         let face = glyph_bands(atlas)?;
         // SAFETY: the sheet is this struct's, unchanged for as long as the pages are.
-        let pages = unsafe { sheet_views(&loaded.sheet) }?;
+        let pages = unsafe { sheet_in_place(&mut loaded.sheet) }?;
         Ok(Self {
             chooser,
             loaded,
@@ -222,7 +242,10 @@ impl Shown {
     ) -> Result<Option<String>, String> {
         let mut screen = gu::Gpu::new();
         screen.vsync = true;
+        // The chip draws one picture while the next is laid out.
+        screen.deferred = true;
         screen.flush();
+        let mut clock = Clock::new();
         let mut input = Input::default();
         let mut held = pad().buttons;
         let mut frames = 0;
@@ -236,6 +259,9 @@ impl Shown {
             }
             held = data.buttons;
             recorded(&data).snapshot(&mut input);
+            for _ in 0..clock.missed() {
+                self.chooser.tick_clock();
+            }
             let cursor = self.chooser.cursor();
             let mut picked = self.chooser.update(&mut input, Button::Circle);
             if self.chooser.cursor() != cursor {
@@ -272,7 +298,7 @@ impl Shown {
         };
         // The picked game's picture grows to the screen and stays there while it loads.
         if picked.is_some() && self.chooser.leave() {
-            while !self.chooser.step_leaving() {
+            while !(0..=clock.missed()).any(|_| self.chooser.step_leaving()) {
                 let from = now();
                 let list = self.chooser.cover(&self.loaded.sheet, 1.0);
                 self.present(&mut screen, &list, from);
@@ -306,8 +332,7 @@ impl Shown {
             [&self.pages, &self.face, &[], &[]],
         );
         let sent = now();
-        screen.end_frame();
-        screen.show(true);
+        screen.submit_paced(1);
         self.change.add([from, listed, set, sent, now()]);
     }
 }
