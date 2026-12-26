@@ -415,11 +415,7 @@ impl HudCount<'_> {
     pub fn text<'a>(&'a self, strings: &'a oag_ui::language::StringTable) -> Option<String> {
         match self {
             Self::Resume(text) => Some((*text).to_string()),
-            Self::Start(word) => strings.get(word.string).map(|full| {
-                full.chars()
-                    .take(word.typed.unwrap_or(usize::MAX))
-                    .collect()
-            }),
+            Self::Start(word) => word.text(strings),
         }
     }
 }

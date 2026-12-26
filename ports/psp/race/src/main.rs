@@ -1251,10 +1251,11 @@ fn race(
             )
         };
         let board = session.field.race.core.results().is_some();
-        weight.vertices += painter.draw(&session.field, !board, overlay);
+        // The countdown's models are under the display, its words in it.
         if !board && pausing.text_row().is_none() && let Some(counted) = &mut counted {
             counted.draw(&mut screen, &session.field.race);
         }
+        weight.vertices += painter.draw(&session.field, !board, overlay);
         pausing.draw();
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.

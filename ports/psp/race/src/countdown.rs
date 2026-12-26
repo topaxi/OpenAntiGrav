@@ -40,9 +40,6 @@ pub fn load(source: &str, hud: &oag_hud::Assets, mut say: impl FnMut(String)) ->
         }
     };
     let art = disc_source.title.hud_art.start_countdown?;
-    if matches!(art, StartCountdown::Rings(_)) {
-        say("start countdown: its words are not drawn".into());
-    }
     let mut stood = |name: &str| match stand(&mut disc_source.archives, hud, name) {
         Ok(stood) => Some(stood),
         Err(error) => {
@@ -71,8 +68,8 @@ fn stand(archives: &mut Archives, hud: &oag_hud::Assets, name: &str) -> Result<S
 }
 
 impl Countdown {
-    /// Draws what this tick shows, the ring first. Call inside a frame, after the race display;
-    /// the camera is not restored.
+    /// Draws what this tick shows, the ring first. Call inside a frame, before the race
+    /// display, which is over it on the desktop; the camera is not restored.
     pub fn draw(&mut self, screen: &mut gu::Gpu, race: &Race) {
         let tick = race.core.sim.world.tick;
         let Some(shown) = start_countdown::shown_at(Some(self.art), tick) else {

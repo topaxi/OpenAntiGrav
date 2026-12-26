@@ -14,14 +14,41 @@ fn offer_of(name: &str) -> (String, Offer) {
     (image, offer)
 }
 
+/// The countdown's words as the HUD frame says them, `READY` typed in and `GO` whole.
+fn says_the_start_words(field: &mut Field) {
+    let Some(oag_title::hud::StartCountdown::Rings(art)) = field.hud.art.start_countdown else {
+        panic!("the ringed countdown");
+    };
+    let said = |field: &Field, word: &str| {
+        let frame = field.hud_frame().expect("a HUD");
+        [
+            &frame.hud_text,
+            &frame.small_text,
+            &frame.default_text,
+            &frame.skin_text,
+        ]
+        .iter()
+        .flat_map(|list| list.iter())
+        .any(|draw| matches!(draw, oag_ui::frontend::Draw::Text { text, .. } if text == word))
+    };
+    for (tick, id) in [(art.ready_tick + 40, art.ready_string), (art.go_tick + 2, art.go_string)] {
+        while field.race.core.sim.world.tick < tick {
+            field.tick(InputSnapshot::default());
+        }
+        let word = field.hud.strings.get(id).expect("the word").to_string();
+        assert!(said(field, &word), "{word} at tick {tick}");
+    }
+}
+
 /// The first pick races and ticks.
-fn races(image: &str, offer: &Offer) {
+fn races(image: &str, offer: &Offer) -> Field {
     let mut pick = offer.first();
     pick.mode = oag_race::Mode::SingleRace.name().into();
     let mut field = Field::load(image, &choice(&pick, offer)).expect("the race");
     for _ in 0..60 {
         field.tick(InputSnapshot::default());
     }
+    field
 }
 
 #[test]
@@ -31,7 +58,8 @@ fn pure_offers_five_classes_no_lists_and_races() {
     let classes: Vec<_> = offer.classes.iter().map(|item| item.id.as_str()).collect();
     assert_eq!(classes, ["VECTOR", "VENOM", "FLASH", "RAPIER", "PHANTOM"]);
     assert!(offer.kills.is_empty() && offer.weapons.is_empty());
-    races(&image, &offer);
+    let mut pure = races(&image, &offer);
+    says_the_start_words(&mut pure);
 }
 
 #[test]

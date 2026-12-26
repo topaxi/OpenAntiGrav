@@ -242,7 +242,43 @@ impl Field {
             default_border: layout.default_border(),
             tag_label: hud.tag_label.as_ref(),
         };
-        Some(oag_hud::draw_list(&cx, &self.readout()))
+        let mut frame = oag_hud::draw_list(&cx, &self.readout());
+        self.append_start_word(&mut frame, &cx);
+        Some(frame)
+    }
+
+    /// The start's word widget (`ReadyText`, `GoText`), put in the HUD's frame as the
+    /// desktop's single view does.
+    #[inline(never)]
+    fn append_start_word(&self, frame: &mut oag_hud::Frame, cx: &oag_hud::Context<'_>) {
+        let hud = &self.hud;
+        let tick = self.race.core.sim.world.tick;
+        let Some(word) = oag_hud::start_countdown::shown_at(hud.art.start_countdown, tick)
+            .and_then(|shown| shown.word)
+        else {
+            return;
+        };
+        let Some(text) = word.text(&hud.strings) else {
+            return;
+        };
+        // A typed word starts where the finished one does, so its width is the whole word's.
+        let whole = word.typed.and_then(|_| hud.strings.get(word.string));
+        oag_hud::start_word::append(
+            frame,
+            cx,
+            &oag_hud::start_word::StartWord {
+                widget: word.widget,
+                text: &text,
+                typed_width: whole.map(|whole| oag_ui::font::measure(&hud.font, whole)),
+                alpha: word.alpha,
+                scale: word.scale,
+            },
+            |label| oag_hud::start_word::WordPlace {
+                x: label.x,
+                y: label.y,
+                fit: 1.0,
+            },
+        );
     }
 
     /// What the race's craft effects are drawn with, and what the race has to be given
