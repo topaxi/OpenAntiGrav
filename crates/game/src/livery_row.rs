@@ -210,7 +210,7 @@ pub fn gated_variant_choices(
         return choices;
     }
     choices.retain(|choice| {
-        oag_raceplay::front::variants::open_hull(title, declared, &choice.value, records)
+        oag_raceplay::campaign::unlock::open_hull(title, declared, &choice.value, records)
     });
     choices
 }

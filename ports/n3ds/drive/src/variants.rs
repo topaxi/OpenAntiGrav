@@ -3,7 +3,7 @@
 
 use oag_raceplay::catalogue::{self, Team};
 use oag_raceplay::front::Pick;
-use oag_raceplay::front::variants::open_hull;
+use oag_raceplay::campaign::unlock::open_hull;
 use oag_records::Store;
 use oag_title::Title;
 use oag_ui::menu::{Choice, Menu, Value, ValueSource};

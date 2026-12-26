@@ -7,7 +7,6 @@
 
 pub mod options;
 pub mod tuning;
-pub mod variants;
 
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
