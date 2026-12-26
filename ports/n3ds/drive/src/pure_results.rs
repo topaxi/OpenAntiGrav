@@ -6,6 +6,7 @@
 use crate::field::Field;
 use crate::results::Chosen;
 use oag_core::buttons::{Button, Input};
+use oag_raceplay::catalogue::{self, Team};
 use oag_raceplay::pure_pages::{Facts, model};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -26,6 +27,12 @@ pub struct Source {
     pub globals: Vec<(String, String)>,
 }
 
+/// The pages read off the disc, and the teams whose definition names them.
+pub struct Loaded {
+    screens: PureScreens,
+    teams: Vec<Team>,
+}
+
 impl Source {
     /// The pages off the disc at `image`.
     #[inline(never)]
@@ -34,7 +41,7 @@ impl Source {
         image: &str,
         title: &'static oag_title::Title,
         strings: &StringTable,
-    ) -> Result<PureScreens, String> {
+    ) -> Result<Loaded, String> {
         let mut archives =
             oag_assets::Archives::open(image, title).map_err(|e| format!("the disc: {e}"))?;
         let globals: Vec<(&str, &str)> = self
@@ -42,7 +49,7 @@ impl Source {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        load(
+        let screens = load(
             &mut archives,
             self.entry,
             strings,
@@ -50,13 +57,23 @@ impl Source {
             self.grid,
             &globals,
         )
-        .map_err(|e| format!("{e:#}"))
+        .map_err(|e| format!("{e:#}"))?;
+        let mut teams: Vec<Team> =
+            catalogue::documents(&mut archives, &[title.plugin_definition])
+                .iter()
+                .flat_map(|document| catalogue::teams(document))
+                .collect();
+        for team in &mut teams {
+            team.key_by_name = title.pack_string_table.is_some();
+        }
+        Ok(Loaded { screens, teams })
     }
 }
 
 /// The pages of one finished race, dropped with it.
 pub struct Pages {
     screens: PureScreens,
+    teams: Vec<Team>,
     model: Model,
     flow: Flow,
     /// The race tick the pages came up at, which holds a confirm back.
@@ -67,10 +84,12 @@ pub struct Pages {
 impl Pages {
     /// The pages of the race `field` has finished.
     #[must_use]
-    pub fn of(field: &Field, screens: PureScreens, strings: &StringTable) -> Self {
-        let model = words(field, strings);
+    pub fn of(field: &Field, loaded: Loaded, strings: &StringTable) -> Self {
+        let Loaded { screens, teams } = loaded;
+        let model = words(field, strings, &teams);
         Self {
             screens,
+            teams,
             flow: Flow::new(&model.plan),
             model,
             opened: field.race.core.sim.world.tick,
@@ -83,7 +102,7 @@ impl Pages {
         let revision = field.race.core.results_revision();
         if self.revision != revision {
             self.revision = revision;
-            self.model.take_field(words(field, strings));
+            self.model.take_field(words(field, strings, &self.teams));
         }
     }
 
@@ -126,7 +145,7 @@ impl Pages {
     }
 }
 
-fn words(field: &Field, strings: &StringTable) -> Model {
+fn words(field: &Field, strings: &StringTable, teams: &[Team]) -> Model {
     let core = &field.race.core;
     let laps: Vec<u32> = core
         .player_standing()
@@ -146,8 +165,7 @@ fn words(field: &Field, strings: &StringTable) -> Model {
     let facts = Facts {
         board: core.results(),
         roster: core.slot_teams(),
-        // A disc's own teams are named by their keys; the list is for a mod's.
-        teams: &[],
+        teams,
         laps: &laps,
         zone,
         tournament: None,
