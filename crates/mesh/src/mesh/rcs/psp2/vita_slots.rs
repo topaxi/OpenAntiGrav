@@ -170,11 +170,16 @@ pub(super) fn unlit_emissive(
         .materials
         .iter()
         .map(|material| {
-            !ps4 && (is_vita_unlit_emissive(material)
-                || is_emissive_alpha_board(
-                    material,
-                    super::emissive_add::program_of(material, textures),
-                ))
+            if ps4 {
+                textures(&material.name)
+                    .is_some_and(|file| super::vertex_lit::reads_only_fog(&file))
+            } else {
+                is_vita_unlit_emissive(material)
+                    || is_emissive_alpha_board(
+                        material,
+                        super::emissive_add::program_of(material, textures),
+                    )
+            }
         })
         .collect()
 }

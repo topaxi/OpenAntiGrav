@@ -4,7 +4,8 @@ How two craft's boxes meet in the Omega Collection: which point, how hard, what 
 patch executable (image base `0x01000000`; REA/Ghidra on a slice of the program, and the instruction listing for the shape
 test) and held to the four craft-against-craft hits the original's logs contain
 ([the measurement](../../../physics/omega-handling-ground-truth.md)). Implemented as
-`oag_physics::pair::respond_by` under `oag_physics::laws::PairLaws`; Pulse, Pure, HD and 2048 keep `PairLaws::PULSE`.
+`oag_physics::pair::respond_by` under `oag_physics::laws::PairLaws`; 2048 flies the same law, HD the same without the weights, and
+Pulse and Pure keep `PairLaws::PULSE`.
 
 ## Where it is
 
@@ -164,7 +165,7 @@ yaw momentum `-1.82` would be `0`), and a quarter of the depth each way whatever
 
 ## 2048 and Omega
 
-**Checked, differs where read: not checkable.** The 2048 Vita executable is not on this machine; HD's pair resolver is unread
-(see [the HD wall response](../ps3-hdfury-eu/wall-response.md) for what of HD's contact code is read). 2048's craft files carry the same
-`immovability` and collision multipliers byte for byte, so its resolver very likely reads them too; no other title's `PairLaws`
-changes. Pulse's measured `1.1`, no spin and quarter split stay on every other title.
+**Ported (2026-12-26).** 2048's resolver (`0x811d38f6`) is this law term for term and 83 contacts of the running game hold it
+([its page](../vita-2048-eu-v104/craft-pair-contact.md)); it also measures the push, `0.25 -/+ 0.2 delta` of the depth, which this
+page could only estimate. HD's (`0x000f7bc0`, [its page](../ps3-hdfury-eu/craft-pair-contact.md)) has no weights and resolves each
+pair once from either craft's side. 2048 lists a pair once; **whether Omega does was not read**, and ours does it once.

@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-12-25
+updated: 2026-12-26
 summary: "Does craft contact still feel magnetic under weapon fire? Judge in play; re-measure the pathology run first"
 ---
 
@@ -10,7 +10,8 @@ summary: "Does craft contact still feel magnetic under weapon fire? Judge in pla
 Reported from play 2026-09-07. Two causes are fixed: `oag_ai::Driver::social` now yields to an
 alongside rival, and the pair resolver applies no yaw, as the original does not
 ([contact-response.md](../../docs/ghidra/functions/psp-pulse-usa/contact-response.md), "Live,
-2026-09-10"). Guard: `crates/raceplay/tests/craft_sticking_ground_truth.rs`.
+2026-09-10"). That is Pulse's and Pure's:
+HD, 2048 and Omega turn a craft and throw it twice as hard, each by its own resolver (the three `craft-pair-contact.md` pages). Guard: `crates/raceplay/tests/craft_sticking_ground_truth.rs`.
 
 ## Open
 

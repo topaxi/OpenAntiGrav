@@ -173,6 +173,7 @@ pub(crate) fn physics_laws(laws: Option<&CraftLaws>) -> oag_physics::laws::Laws 
             restitution_plus_one: pulse.pair.restitution_plus_one,
             spins: laws.update.pair_spins.value,
             immovability: laws.update.pair_immovability.value,
+            from_both_sides: laws.update.pair_from_both_sides.value,
         },
         integrator_steps: laws.integrator_steps.value,
         pitch_damping_grid: laws.code_pitch.map(|pitch| pitch.value.grid_damping),
@@ -219,10 +220,9 @@ impl GridHold {
     }
 }
 
-// Both are kept out of their callers: inlined, the PSP build has a function too long for the
-// CPU's branches.
 impl RaceSim {
     /// Before the first step, takes the pose each craft was placed at as its slot.
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
     #[inline(never)]
     pub(super) fn note_grid_slots(&mut self) {
         if let GridHold::Unplaced(held) = self.grid_hold {
@@ -243,6 +243,7 @@ impl RaceSim {
     }
 
     /// After every craft was stepped, puts those still in the grid state back on their slots.
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
     #[inline(never)]
     pub(super) fn hold_grid(&mut self) {
         let GridHold::Slots(held, slots) = self.grid_hold else {

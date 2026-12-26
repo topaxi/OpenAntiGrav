@@ -1072,7 +1072,17 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x811d41c4`) calls the integrator (`0x811d2742`) once per body at
     // `0x811d4242`, and it has no loop: one Euler step, as HD's. Confidence 84.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
-    update: oag_title::craft_laws::UpdateLaws::PULSE,
+    // The pair resolver (`0x811d38f6`): the file's `shipShipCofR` as `e`, each impulse at the
+    // contact point and the `immovability` weights, term for term Omega's; its broadphase
+    // (`0x81191292`) lists a pair once
+    // (`docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`).
+    update: oag_title::craft_laws::UpdateLaws {
+        pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
+        pair_spins: oag_title::pre_race::Sourced::measured(true),
+        pair_immovability: oag_title::pre_race::Sourced::measured(true),
+        pair_from_both_sides: oag_title::pre_race::Sourced::measured(false),
+        ..oag_title::craft_laws::UpdateLaws::PULSE
+    },
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),

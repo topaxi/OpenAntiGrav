@@ -189,8 +189,8 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
             // tick 2480 once opponents flew their own teams' stats: 8 ticks with no
             // floor inside the 12-unit probe, then 7.37 above the road, and it was
             // back at 3.00 the next tick) carries the shot out past the probe's reach.
-            // The height is judged from the second tick on; the angle always is (bar a
-            // Plasma's release tick, below).
+            // The shot's own probe ran before it moved and still missed, so its surface is
+            // the one it left the road with: both are judged from the second tick on.
             let reattaching = std::mem::replace(&mut was_airborne, false);
             // A wall under the probe is the weapon's own ending or bounce, not a
             // floor to ride.
@@ -224,14 +224,16 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
             if hidden || was_hidden {
                 continue;
             }
-            out.worst_angle = out.worst_angle.max(
-                floor
-                    .normal
-                    .dot(shot.surface)
-                    .clamp(-1.0, 1.0)
-                    .acos()
-                    .to_degrees(),
-            );
+            if !reattaching {
+                out.worst_angle = out.worst_angle.max(
+                    floor
+                        .normal
+                        .dot(shot.surface)
+                        .clamp(-1.0, 1.0)
+                        .acos()
+                        .to_degrees(),
+                );
+            }
             // The first ride steers toward a ride point that can be metres above a
             // slow bolt (HD's fires at a crawl, `launch_kmh` of a craft barely moving):
             // `velocity = normalize(ride point - position) * speed` climbs at once and

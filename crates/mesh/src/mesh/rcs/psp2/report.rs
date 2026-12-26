@@ -73,6 +73,8 @@ pub struct Report {
     pub lightmap_misses: usize,
     /// Submeshes lit by their `NOVAColor` vertex stream (a Vita circuit's vertex-lit surfaces).
     pub nova_vertex_submeshes: usize,
+    /// Submeshes of Omega's materials whose picture programs take the fog and no light.
+    pub unlit_picture_submeshes: usize,
     /// Submeshes whose program lights the albedo's alpha (`lit_alpha`, Anulpha Pass).
     pub lit_alpha_submeshes: usize,
     /// Chevron materials drawing their emissive mask and wave (`chevron`).
@@ -441,6 +443,14 @@ impl Report {
             format!(
                 "{lightmaps}; {} submesh(es) lit by their NOVAColor vertex stream",
                 self.nova_vertex_submeshes
+            )
+        };
+        let lightmaps = if self.unlit_picture_submeshes == 0 {
+            lightmaps
+        } else {
+            format!(
+                "{lightmaps}; {} submesh(es) draw unlit, as their programs take no light",
+                self.unlit_picture_submeshes
             )
         };
         let lightmaps = if self.lit_alpha_submeshes == 0 {

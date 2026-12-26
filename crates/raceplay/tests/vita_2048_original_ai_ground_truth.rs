@@ -252,11 +252,11 @@ fn the_2048_table_set_equals_the_base_set() {
 /// campaign's opponents fire (zero on every event until 2026-10-19, see
 /// `oag_ai::Driver::attend`).
 fn fly(event: &str, respawns: u32) {
-    fly_at(event, respawns, 0.0);
+    fly_at(event, respawns, 0.0, 300.0);
 }
 
-fn fly_at(event: &str, respawns: u32, offset: f32) {
-    let limit = 300.0;
+/// [`fly`] on one nudged start, inside `limit` seconds.
+fn fly_at(event: &str, respawns: u32, offset: f32, limit: f32) {
     let Some(mut race) = race_at(event, None, offset) else {
         return;
     };
@@ -347,10 +347,12 @@ macro_rules! circuit {
 
 /// Judges a race on [`crate::perturb::GATE`] where its finish time sits close to the limit: at
 /// least two of the five scales must finish.
-fn fly_on_the_gate(event: &str, respawns: u32) {
+fn fly_on_the_gate(event: &str, respawns: u32, limit: f32) {
     let finished = crate::perturb::GATE
         .iter()
-        .filter(|offset| std::panic::catch_unwind(|| fly_at(event, respawns, **offset)).is_ok())
+        .filter(|offset| {
+            std::panic::catch_unwind(|| fly_at(event, respawns, **offset, limit)).is_ok()
+        })
         .count();
     assert!(finished >= 2, "{event}: {finished} of 5 scales finished");
 }
@@ -367,16 +369,16 @@ fn fly_on_the_gate(event: &str, respawns: u32) {
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn the_field_finishes_tower() {
-    fly_on_the_gate("2048 - Event 1", 0);
+    fly_on_the_gate("2048 - Event 1", 0, 300.0);
 }
 
-/// Bridge is judged the same way: a finished race ends 270 to 280 s into the 300 s limit, and
-/// 5 of 45 perturbed runs miss it (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The
-/// Rocket's launch scale").
+/// Bridge is judged the same way with a longer limit: a race that loses a craft ends up to
+/// 343 s in, one that does not by 292 s, and about half of all starts lose one
+/// (`docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`, "Bridge's finish time").
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn the_field_finishes_bridge() {
-    fly_on_the_gate("2048 - Event 2-1", 0);
+    fly_on_the_gate("2048 - Event 2-1", 0, 360.0);
 }
 circuit!(the_field_finishes_mall, "2048 - Event 2", 0);
 circuit!(the_field_finishes_square, "2048 - Event 4", 0);

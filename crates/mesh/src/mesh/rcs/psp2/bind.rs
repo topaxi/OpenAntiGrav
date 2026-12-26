@@ -19,6 +19,7 @@ pub(super) type Plans<'a> = (
     &'a nova_phong::Plan,
     &'a super::water::Plan,
     &'a holo_billboard::Plan,
+    &'a light_cone::Plan,
 );
 
 /// Binds each draw to its own submesh's material's texture.
@@ -45,6 +46,7 @@ pub(super) fn bind_textures(
         phong,
         sea,
         holo,
+        cones,
     ): Plans<'_>,
     mut diffuses: Pictures,
     model: &mut Model,
@@ -90,6 +92,9 @@ pub(super) fn bind_textures(
             let refused: Vec<u32> = rule.as_ref().map_or_else(Vec::new, |r| r.refused.clone());
             let path = match layer {
                 _ if twin_here.is_some() => twin_here.map(|t| t.first.as_str()),
+                _ if cones.of(Some(index)).is_some() => {
+                    cones.of(Some(index)).map(|c| c.ramp.as_str())
+                }
                 _ if refraction::is_pictureless(material) => None,
                 Some(layer) => Some(layer.diffuse.as_str()),
                 None => holo
@@ -275,6 +280,7 @@ pub(super) fn bind_textures(
                 || twin.any()
                 || clocked.any_second()
                 || holo.any()
+                || cones.any()
                 || decoded.materials.iter().any(|m| m.lightmap.is_some())
             {
                 debug_assert_eq!(model.lightmaps.len(), at);
@@ -283,6 +289,11 @@ pub(super) fn bind_textures(
                     .or_else(|| layer.map(|l| l.texture.clone()))
                     .or_else(|| clocked.second(Some(index)).cloned())
                     .or_else(|| holo.scanlines(Some(index)).cloned())
+                    .or_else(|| {
+                        cones
+                            .of(Some(index))
+                            .and_then(|c| picture_memo::picture(&c.noise, textures, report))
+                    })
                     .or_else(|| {
                         decoded.materials[index]
                             .lightmap

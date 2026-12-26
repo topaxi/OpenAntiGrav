@@ -18,8 +18,8 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, BombPart, ChevronCombine, GlowWeight, Material, PhongPicture, Reflection, Surface,
-    WaveCombine, ZoneRole,
+    AddKind, BombPart, ChevronCombine, GantryKind, GlowWeight, Material, PhongPicture, Reflection,
+    Surface, WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
@@ -28,8 +28,9 @@ use programs::{
     PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON,
     PROGRAM_CLOUD_PLATE, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY,
     PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK,
-    PROGRAM_GRASS_GROUND, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
-    PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
+    PROGRAM_GANTRY_GLOW, PROGRAM_GANTRY_RAMP, PROGRAM_GRASS_GROUND, PROGRAM_GREYSCALE_COLOUR,
+    PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS, PROGRAM_HULL_CHARGE_1,
+    PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY, PROGRAM_LCD_STRIPS,
     PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL,
     PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
     PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
@@ -58,6 +59,8 @@ pub enum Program {
     ShineMask,
     TwinBlend,
     StaticHologram,
+    GantryGlow,
+    GantryRamp,
     EmissiveAdd,
     EmissiveAlphaMask,
     /// The light bars of a weapon pad of this class.
@@ -68,6 +71,8 @@ pub enum Program {
     HexLights,
     CloudPlate,
     GrassGround,
+    GreyscaleColour,
+    LcdStrips,
     Traffic,
     TwoScroll,
     BubbleFall,
@@ -126,6 +131,8 @@ impl Program {
             Self::ShineMask => PROGRAM_SHINE_MASK,
             Self::TwinBlend => PROGRAM_TWIN_BLEND,
             Self::StaticHologram => PROGRAM_STATIC_HOLOGRAM,
+            Self::GantryGlow => PROGRAM_GANTRY_GLOW,
+            Self::GantryRamp => PROGRAM_GANTRY_RAMP,
             Self::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
             Self::EmissiveAlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
             Self::PadBars(class) => PROGRAM_PAD_BARS[class as usize],
@@ -135,6 +142,8 @@ impl Program {
             Self::HexLights => PROGRAM_HEX_LIGHTS,
             Self::CloudPlate => PROGRAM_CLOUD_PLATE,
             Self::GrassGround => PROGRAM_GRASS_GROUND,
+            Self::GreyscaleColour => PROGRAM_GREYSCALE_COLOUR,
+            Self::LcdStrips => PROGRAM_LCD_STRIPS,
             Self::Traffic => PROGRAM_TRAFFIC,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
             Self::BubbleFall => PROGRAM_BUBBLE_FALL,
@@ -505,6 +514,21 @@ fn surface_row(surface: &Surface) -> Emissive {
             0.0,
             [PROGRAM_STATIC_HOLOGRAM, 0.0],
         ),
+        Surface::Gantry {
+            rates,
+            scroll,
+            kind,
+        } => match kind {
+            GantryKind::Glow { bias, masked } => program(
+                rates,
+                scroll,
+                bias,
+                [PROGRAM_GANTRY_GLOW, f32::from(u8::from(masked))],
+            ),
+            GantryKind::Film { alpha } => program(rates, scroll, alpha, [PROGRAM_GANTRY_GLOW, 2.0]),
+            GantryKind::Ramp => program(rates, scroll, 0.0, [PROGRAM_GANTRY_RAMP, 0.0]),
+        },
+        Surface::GantryColour { tint } => plain(tint, 0.0, 1.0),
         Surface::PictureAlphaEmissive { tint, specular_map } => program(
             tint,
             0.0,
@@ -523,6 +547,8 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::CloudPlate { specular, rate } => {
             program(specular, rate, 0.0, [PROGRAM_CLOUD_PLATE, 0.0])
         }
+        Surface::GreyscaleColour => program([0.0; 3], 0.0, 0.0, [PROGRAM_GREYSCALE_COLOUR, 0.0]),
+        Surface::LcdStrips { alpha } => program([0.0; 3], 0.0, alpha, [PROGRAM_LCD_STRIPS, 0.0]),
         Surface::GrassGround { tint, scale } => {
             program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])
         }

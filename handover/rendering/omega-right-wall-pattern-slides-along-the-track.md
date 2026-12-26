@@ -1,5 +1,5 @@
 ---
-status: measure
+status: parked
 titles: [omega]
 updated: 2026-12-26
 summary: "Four HD-era Omega grids: the right wall's pattern is 6 to 26 px off; likely the walls' unported panel ray march"

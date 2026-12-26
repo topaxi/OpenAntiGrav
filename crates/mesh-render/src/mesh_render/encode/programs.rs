@@ -42,6 +42,11 @@ pub(super) const PROGRAM_TWIN_BLEND: f32 = 6.0;
 /// `oag_mesh::mesh::rcs::static_hologram`.
 pub(super) const PROGRAM_STATIC_HOLOGRAM: f32 = 7.0;
 
+/// `Emissive::program`'s modes for Tech De Ra's gantry holograms
+/// (`oag_mesh::mesh::rcs::gantry_hologram`): the blended halo and strip, and the lettering.
+pub(super) const PROGRAM_GANTRY_GLOW: f32 = 57.0;
+pub(super) const PROGRAM_GANTRY_RAMP: f32 = 58.0;
+
 /// `Emissive::program`'s mode for 2048's `diffuse_normal_specular_emmissive_alpha`: the
 /// third binding's rgb, squared, times the entry's tint (`Constant1`), added after the light
 /// and before the fog. With the second lane 1 the tint is the vertex's (`texcoord2`, `specular_exponent`)
@@ -330,3 +335,12 @@ pub(super) const PROGRAM_CLOUD_PLATE: f32 = 52.0;
 /// binding at the entry's offset as its exponent, and the third times the entry's tint added
 /// after the light. See `oag_mesh::mesh::rcs::layered_ground`.
 pub(super) const PROGRAM_TRAFFIC: f32 = 60.0;
+
+/// `Emissive::program`'s mode for HD's `nr_greyscale2colour`: the albedo (the art) greyed and
+/// multiplied by the second binding's pattern toward the eye. See `oag_mesh::mesh::rcs::banner_art`.
+pub(super) const PROGRAM_GREYSCALE_COLOUR: f32 = 55.0;
+
+/// `Emissive::program`'s mode for HD's `nr_lcd_strips_alpha`: the albedo (the art) glinted through
+/// the second binding's noise, the entry's scale the output alpha. See
+/// `oag_mesh::mesh::rcs::banner_art`.
+pub(super) const PROGRAM_LCD_STRIPS: f32 = 56.0;

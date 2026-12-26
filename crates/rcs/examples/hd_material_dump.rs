@@ -33,7 +33,7 @@ fn main() {
         .expect("entry in an archive");
     let model = Model::parse(&blob).expect("parses");
     let mut use_of: BTreeMap<u32, (usize, usize)> = BTreeMap::new();
-    for mesh in &model.meshes {
+    for mesh in model.meshes.iter().flat_map(|m| m.surfaces()) {
         let e = use_of.entry(mesh.material).or_default();
         e.0 += 1;
         e.1 += mesh

@@ -1092,6 +1092,8 @@ pub const UPDATE_LAWS: oag_title::craft_laws::UpdateLaws = oag_title::craft_laws
     pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
     pair_spins: oag_title::pre_race::Sourced::measured(true),
     pair_immovability: oag_title::pre_race::Sourced::measured(true),
+    // Not read: whether its broadphase lists a pair once, as 2048's does.
+    pair_from_both_sides: oag_title::pre_race::Sourced::inherited(false, "Wipeout 2048"),
     // The ship update's grid state calls `0x01328780` after the physics
     // (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`).
     grid_holds: oag_title::pre_race::Sourced::measured(true),

@@ -211,6 +211,32 @@ fn omegas_own_craft_laws_reach_its_physics_alone() {
     }
 }
 
+/// Craft against craft, each title by its own resolver: HD's, 2048's and Omega's take `e` from the
+/// file and spin the craft, 2048 and Omega weigh them by immovability, HD resolves a pair from
+/// both sides, and Pulse and Pure do none of it.
+#[test]
+fn each_title_flies_its_own_pair_law() {
+    let flies = |laws: Option<&oag_title::craft_laws::CraftLaws>| {
+        let pair = physics_laws(laws).pair;
+        (
+            laws.is_some_and(|laws| laws.update.pair_restitution_from_file.value),
+            pair.spins,
+            pair.immovability,
+            pair.from_both_sides,
+        )
+    };
+    assert_eq!(
+        flies(Some(&oag_hd::race::CRAFT_LAWS)),
+        (true, true, false, true)
+    );
+    for laws in [&oag_2048::race::CRAFT_LAWS, &oag_omega::race::CRAFT_LAWS] {
+        assert_eq!(flies(Some(laws)), (true, true, true, false));
+    }
+    for laws in [Some(&oag_pure::race::CRAFT_LAWS), None] {
+        assert_eq!(flies(laws), (false, false, false, false));
+    }
+}
+
 /// 2048 and Omega read the difficulty into the shield slot, as HD and Pulse do.
 #[test]
 fn omega_and_2048_index_the_shield_slot_by_skill() {
