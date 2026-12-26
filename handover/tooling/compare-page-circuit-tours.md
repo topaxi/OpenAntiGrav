@@ -52,7 +52,8 @@ further round the lap, such as 2048's flat water, shows up in play first.
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
   set shows a grey veil on Talon's Junction, caustics only ours draws on Vostok Reef Black and a weaker
-  engine-nozzle core in ours; none has its cause read. Outpost 7 White's `lap-33` is refused.
+  engine-nozzle core in ours; none has its cause read. our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
+  way" at Platinum Rush White 17 %.
 - PNGs are in LFS in the private repository; the PS2 set adds about 0.8 GB (`side*.png` is ignored).
 
 What Pulse PS2 taught, for the next titles:

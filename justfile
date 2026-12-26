@@ -1655,6 +1655,7 @@ check-pair-provenance:
     python3 scripts/hd_ship_step.py selftest
     python3 scripts/vita_2048_field.py selftest
     python3 scripts/psp-tour.py selftest
+    python3 scripts/pcsx2-tour.py selftest
     python3 scripts/compare-rerender-all.py selftest
     python3 scripts/compare_provenance.py scan
 

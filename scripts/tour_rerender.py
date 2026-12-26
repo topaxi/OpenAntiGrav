@@ -134,7 +134,7 @@ def redraw_exact(pair_dir, ours):
     """A Pulse PS2 tour pair: its clocks were read from the original's own frame, so ours is drawn again from the recorded flags."""
     record = pair_dir / "pair.json"
     rec = json.loads(record.read_text())
-    picture = ours.draw(rec["ours"]["flags"], "redraw.png")
+    picture = ours.draw([str(f) for f in rec["ours"]["flags"]], "redraw.png")
     os.replace(picture, pair_dir / "ours.png")
     subprocess.run(["magick", "montage", str(pair_dir / "theirs.png"), str(pair_dir / "ours.png"), "-tile", "2x1",
                     "-geometry", "+2+2", str(pair_dir / "side.png")], check=True)

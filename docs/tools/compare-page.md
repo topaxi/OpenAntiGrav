@@ -2977,10 +2977,11 @@ python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/
   icon that appears once the craft is put past the start line is read from the frame and drawn by ours too.
 - **The start board's GO** fades in and out for the whole race, so it is judged by eye only.
 
-**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places; Outpost 7
-White's `lap-33` is refused (writing the craft at 26, 30 or 33 % leaves the shield at 18 % and the world
-drawn white; cause not read), and `lap-38` stands in. That circuit's places from `lap-38` on carry the
-damage from the hops, 75 to 80 %, in both pictures.
+**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places. On Outpost 7
+White our placement fails at `lap-33` (a craft written at 26, 30 or 33 % leaves the shield at 18 % and the
+world drawn white; cause not read, the PSP set takes the place), and `lap-38` stands in. That circuit's places
+from `lap-38` on carry the damage from the hops, 75 to 80 %, in both pictures. About 8 pairs print a lap time
+or record 0.1 s apart, on a tenth's boundary (counted by eye on a montage of every pair).
 
 What differs, by eye, at the ten highest RMSE places (seen once each, causes not read):
 
@@ -2997,10 +2998,15 @@ What differs, by eye, at the ten highest RMSE places (seen once each, causes not
 | Talon's Black, grid | the veil and GO | real, and phase |
 | Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
 
-The veil is Talon's Junction's: Moa Therma, Arc Prime and Metropia sheets show matching blacks. Outside the
-ten: Vostok Reef Black draws moving caustic light on the road in ours and none in the original (17 and 83 %),
-and the white core at the engine nozzle is brighter in the original on the hulls looked at. The GO board's
-difference goes both ways over the 32 grid pictures, so no constant offset was found.
+The veil is on both layouts of Talon's Junction; on the contact sheets the other circuits' blacks match.
+Outside the ten:
+
+- Vostok Reef draws moving caustic light on the road in ours and none in the original.
+- Platinum Rush White, 17 %: ours shows "wrong way", the original does not.
+- The white core at the engine nozzle is brighter in the original on the hulls looked at.
+- A few advertising boards show a different face (Talon's Black, Basilico Black, Tech De Ra Black); they may
+  cycle.
+- The GO board's difference goes both ways over the 32 grid pictures, so no constant offset was found.
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 

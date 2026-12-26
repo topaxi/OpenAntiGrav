@@ -298,8 +298,11 @@ CHEVRON_GAPS = ((123, 68), (123, 90), (123, 110), (123, 140))
 def pickup_shown(png):
     """True when the held Turbo's chevrons are drawn at the top centre of a 1820x1024 grab. The hexagon behind them is
     translucent and pulses, so its colour is no test."""
-    raw = subprocess.run(["magick", str(png), "-crop", "240x200+790+40", "+repage", "-depth", "8", "rgb:-"],
-                         capture_output=True, check=True).stdout
+    return chevrons(subprocess.run(["magick", str(png), "-crop", "240x200+790+40", "+repage", "-depth", "8", "rgb:-"],
+                                   capture_output=True, check=True).stdout)
+
+
+def chevrons(raw):
     def white(point):
         at = 3 * (point[1] * 240 + point[0])
         return min(raw[at:at + 3]) > 215
@@ -438,7 +441,24 @@ def rebuild(args, order):
                 log("%s %s: rebuild failed: %s" % (circuit["id"], place, error))
 
 
+def selftest():
+    assert hop_shares(1 / 6) == [round(k / HOPS_PER_LAP, 5) for k in range(1, 4)]
+    assert hop_shares(0.0) == []
+    pixels = bytearray(3 * 240 * 200)
+    for x, y in CHEVRON:
+        pixels[3 * (y * 240 + x):3 * (y * 240 + x) + 3] = b"\xff\xff\xff"
+    assert chevrons(bytes(pixels))
+    assert not chevrons(bytes(3 * 240 * 200)), "nothing drawn"
+    assert not chevrons(b"\xff" * (3 * 240 * 200)), "a white board fills the gaps too"
+    writes = body_writes(0x100000, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (1.0, 2.0, 3.0))
+    assert len(writes) == 30 and writes[9] == struct.pack("<BII", 6, 0x100000 + BODY_POSITION, f32(1.0))
+    print("pcsx2-tour selftest: ok")
+
+
 def main():
+    if sys.argv[1:] == ["selftest"]:
+        selftest()
+        return
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--slot", type=int, required=True)
     ap.add_argument("--rebuild", action="store_true", help="build the pairs again from the grabs under --work")
