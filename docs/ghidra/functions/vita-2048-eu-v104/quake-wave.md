@@ -129,6 +129,15 @@ circuit whose graph forks; a circuit with one ring keeps the single course-progr
 neighbour test is taken as always true, as the detonator placement takes it. The road shader reads
 one register set per front (`quake.wesl`).
 
+**The road's registers (2048, static, confidence 75).** `Quake_Update` fills a slot per front
+(`0x816a4e00 + i * 0x58`, `0x81032b92`), but `Environment_UploadLightingParams` (`0x81018792`)
+uploads `quakeOffset`, `quakePointA`, `quakePointB` and `quakeTrackUpNormal` (parameter slots
+`0x20`..`0x23`, one element each, `Render_RegisterEngineParams` `0x8101d068`) once, from slot 0's
+base through `0x81032cf4`, `0x81032d00`, `0x81032d0a` and `0x81032d16`. No reader of slot 1 was
+found, so the original's road lifts under front 0 alone. HD's and Omega's uploads were not read.
+Ours lifts under both fronts, so a craft lifted on the side route has road under it (**chosen**);
+where both reach a vertex the higher lift is taken.
+
 **Which craft a front reaches is chosen, not measured.** The original compares the craft's own
 tracked path with the front's. Ours asks whether the craft stands on the front's road (across it
 within the authored half widths, within 20 units of its height), because the nearest sample of the
