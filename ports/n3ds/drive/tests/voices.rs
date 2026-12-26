@@ -13,6 +13,10 @@ use n3ds_drive::sound::Sound as Player;
 use n3ds_drive::voices::{Command, Tracker};
 use oag_audio::Listener;
 
+/// The tests that load banks take turns: `Player::footprint` reads a count of compressed
+/// bytes the whole process shares.
+static BANKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn waveform() -> Arc<Sound> {
     // 100 blocks: 2,800 samples.
     let adpcm = Arc::new(Adpcm::new(&[0x11; 1600]));
@@ -106,6 +110,7 @@ fn a_new_voice_in_a_slot_whose_loop_still_sounds_stops_it_first() {
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
 fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
+    let _banks = BANKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
     let image = image.to_str().expect("a path");
     let choice = Choice {
@@ -147,7 +152,8 @@ fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
 
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
-fn a_compressed_zone_race_keeps_the_milestone_announcer() {
+fn a_compressed_zone_race_keys_the_milestone_announcer() {
+    let _banks = BANKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
     let image = image.to_str().expect("a path");
     let choice = Choice {
@@ -155,14 +161,34 @@ fn a_compressed_zone_race_keeps_the_milestone_announcer() {
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).expect("the race");
-    let report = Player::compressed()
-        .load(image, &choice, &mut field)
-        .expect("banks")
-        .expect("a first load");
-    assert!(
-        report
-            .iter()
-            .any(|line| line == "announcer: zone_5 -> sequence of 6 delayed voice(s)"),
-        "{report:#?}"
-    );
+    let none = field.bake_plans().expect("plans");
+    field.take_plans(&none).expect("plans");
+    let mut sound = Player::compressed();
+    sound.load(image, &choice, &mut field).expect("banks");
+    field.race.core.sim.set_autopilot(true);
+    let mut input = Input::default();
+    let mut commands = Vec::new();
+    // Zone 5, the first milestone, is under a minute and a half into a run.
+    for _ in 0..5_400 {
+        field.tick(
+            Pad {
+                held: 0,
+                x: 0,
+                y: 0,
+            }
+            .snapshot(&mut input),
+        );
+        sound.tick(&mut field, Listener::at_origin());
+        commands.clear();
+        sound.commands(&mut commands);
+        sound.advance();
+        // "CLEAR" is keyed over a second after "ZONE"; no other cue waits so long.
+        let late = commands.iter().any(|command| {
+            matches!(command, Command::Start { delay, .. } if *delay > n3ds_drive::voices::RATE)
+        });
+        if late {
+            return;
+        }
+    }
+    panic!("no milestone line was keyed");
 }
