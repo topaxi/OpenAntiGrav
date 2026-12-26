@@ -31,6 +31,9 @@ matches first (order of the rows):
 | TOML | 988 | yes: settings, records, menu; `toml` itself is built at `opt-level = "z"` |
 | ZIP and its unpackers | 369 | not checked |
 
+The translation files are linked whole: `strings/*.toml` 280 KB and `strings/disc/**` 561 KB, 362 KB
+of it HD's and 2048's, which no PSP opens.
+
 **Optimization hints** (`#[optimize(...)]`, stable since Rust 1.101):
 
 - `optimize(speed)` does nothing here: the program is built at `opt-level = 3`
@@ -47,6 +50,7 @@ matches first (order of the rows):
 
 1. Find what keeps SVG, glTF, the track format and ZIP in the program, and put each behind a feature
    that the desktop has on by default and the PSP leaves out. Keep mods without code possible later.
+   Leave out the strings of titles the port cannot open.
 2. Mark the rarely run functions `optimize(size)`. Compare size, a step and a picture on 07 and 03
    before and after; state hashes must stay equal.
 3. Measure how much of `gu::LIST` a heavy picture fills.
