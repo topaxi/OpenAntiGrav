@@ -845,13 +845,13 @@ fn hull_contacts<R: Raycaster + ?Sized>(
 
     let probes = hull_probes(&state.body, handling);
     let region = raycaster.region(&probe_bounds(&probes, 0.0));
+    let mut hits = [None; MAX_HITS_PER_PROBE];
     for (origin, direction, reach) in probes {
         let probeable = reach > MIN_HULL_EXTENT;
         if !probeable {
             continue;
         }
 
-        let mut hits = [None; MAX_HITS_PER_PROBE];
         let hit_count = raycaster.raycast_all_in(
             &region,
             Ray::new(origin, direction, reach),
@@ -860,7 +860,8 @@ fn hull_contacts<R: Raycaster + ?Sized>(
             &mut hits,
         );
 
-        for hit in hits.iter().flatten().take(hit_count) {
+        // Past `hit_count` are an earlier probe's.
+        for hit in hits[..hit_count].iter().flatten() {
             // Every surface the raycaster returns makes a contact (it has dropped `Reset`;
             // the original reads no surface type; see the module docs).
             //
