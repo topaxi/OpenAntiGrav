@@ -440,7 +440,7 @@ enum Step {
     Team(Box<team::Questions>),
     /// An ending the player acknowledges.
     Report {
-        /// The title, where the first line is not one.
+        /// What was copied: the title, where the first line is not one.
         title: String,
         lines: Vec<String>,
         play: Option<String>,
@@ -539,19 +539,26 @@ pub fn drops_files(display: winit::raw_window_handle::RawDisplayHandle) -> bool 
 /// are under two millimetres tall on a 6-inch panel.
 const PHONE_SCALE: f32 = 1.5;
 
-/// `heading` cut to `columns` characters with `...`: a file name has no length of its own.
 /// `trouble` as `OAG_ADD_FAILED` carries it: that sentence ends with its own full stop.
 pub fn trouble_reason(trouble: Trouble, words: &super::package::Words) -> String {
     let sentence = words.say(trouble.string_id());
     sentence.trim_end_matches('.').to_string()
 }
 
+/// `heading` cut to `columns` characters with `...`, a file's extension kept: a file name has no
+/// length of its own.
 fn shorten(heading: &str, columns: usize) -> String {
     if heading.chars().count() <= columns {
         return heading.to_string();
     }
-    let kept: String = heading.chars().take(columns.saturating_sub(3)).collect();
-    format!("{kept}...")
+    let extension = heading
+        .rfind('.')
+        .map(|at| &heading[at..])
+        .filter(|end| (2..=7).contains(&end.len()) && end[1..].chars().all(char::is_alphanumeric))
+        .unwrap_or("");
+    let room = columns.saturating_sub(3 + extension.chars().count());
+    let kept: String = heading.chars().take(room).collect();
+    format!("{}...{extension}", kept.trim_end())
 }
 
 fn size(bytes: u64) -> String {
@@ -906,21 +913,18 @@ impl Launcher {
 
     /// The copy worker's answer. Returns the source to start when the game is added and plays.
     pub fn finish_add(&mut self, added: Added) -> Option<String> {
+        let copied = match &self.add.step {
+            Step::Working { game, .. } => game.to_uppercase(),
+            _ => String::new(),
+        };
         match added {
             Added::Cancelled => {
                 let lines = vec![self.words().say("OAG_ADD_CANCELLED")];
                 self.report(lines, None);
             }
             Added::Failed(why) => {
-                let title = match &self.add.step {
-                    Step::Working { game, .. } => game.to_uppercase(),
-                    _ => String::new(),
-                };
                 let lines = vec![self.words().say("OAG_ADD_FAILED").replace("{reason}", &why)];
                 self.report_wrong(lines);
-                if let Step::Report { title: shown, .. } = &mut self.add.step {
-                    *shown = title;
-                }
             }
             Added::Done {
                 kind,
@@ -970,6 +974,9 @@ impl Launcher {
                 }
                 self.report(lines, play);
             }
+        }
+        if let Step::Report { title, .. } = &mut self.add.step {
+            *title = copied;
         }
         None
     }
@@ -1205,15 +1212,24 @@ impl Launcher {
                 ..
             } => {
                 // A short first line is the title: a file's name, or that a game is ready.
-                let (title, rest) = match lines.split_first() {
-                    _ if !title.is_empty() => (title.clone(), lines.clone()),
-                    Some((first, rest)) if first.chars().count() <= TITLE_LETTERS => (
-                        first.trim_end_matches([':', ' ']).to_string(),
-                        rest.to_vec(),
-                    ),
-                    _ => (String::new(), lines.clone()),
+                let first = lines.first().map_or("", String::as_str);
+                let fits = first.chars().count() <= TITLE_LETTERS;
+                let name = first
+                    .strip_suffix(':')
+                    .filter(|_| *wrong)
+                    .map(str::trim_end);
+                let (title, rest, named) = match name {
+                    Some(name) if fits => (name.to_string(), lines[1..].to_vec(), 0),
+                    // The title is cut, so the name is told in full too.
+                    Some(name) => (name.to_string(), lines.clone(), 1),
+                    None if *wrong && !title.is_empty() => (title.clone(), lines.clone(), 0),
+                    None if fits && !lines.is_empty() => {
+                        (first.to_string(), lines[1..].to_vec(), 0)
+                    }
+                    None if title.is_empty() => (say("OAG_ADD_BUTTON_ADD"), lines.clone(), 0),
+                    None => (title.clone(), lines.clone(), 0),
                 };
-                let good = if *wrong { 0 } else { rest.len() };
+                let good = if *wrong { named } else { rest.len() };
                 (title, rest, good)
             }
         }
