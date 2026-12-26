@@ -43,8 +43,7 @@ further round the lap, such as 2048's flat water, shows up in play first.
 - Pure has its list, tool and 72 pairs (`docs/tools/compare-page.md`, "Pure (PSP) tours"). Its four Zone circuits and the
   Zone craft have none.
 - Omega: no tool that moves the craft was found.
-- Pure, seen in the set, not fixed: advertisement screens and banners blank or missing on six circuits (one cause is likely,
-  animation phase not excluded); water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
+- Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
   67 %); no shadow band across Sol 2's road at 33 %; thin lines in Sol 2's sky at 17 and 67 %; a dark rectangle on Vineta K's
   road at 50 % missing in ours.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private

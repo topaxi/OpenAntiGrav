@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pure, pulse]
-updated: 2026-12-01
-summary: "Pure render: Sinucit adverts and strip, HUD, scenery detail, and the open sea's grain, reflections and weed open"
+updated: 2026-12-26
+summary: "Pure render: Sinucit strip, HUD, scenery detail, and the open sea's grain, reflections and weed open"
 difficulty: medium (30)
 ---
 
@@ -101,15 +101,13 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
    original is not identified (ours flies Assegai, Pure's default; `Data\Ships\Zone_01` exists). Unpaired: `02_Zone`, `03_Zone`, `04_Zone`.
    The Zone counters' RAM addresses (zone, score, zone seconds) are not located. A second cold boot of the same Zone race has not been made.
 
-10. **Sinucit's and Sebenco's remaining regions** (`docs/rendering/pure-weather.md`, "What is left"): Sinucit's advert
-    screens (the original plays a cyan and yellow picture over three panels; ours three cyan strips, billboard slots drawn
-    nothing), the blue strip across the track at the craft's height (wider and bloomier than the original's thin line, 8 to
+10. **Sinucit's and Sebenco's remaining regions** (`docs/rendering/pure-weather.md`, "What is left"): the blue strip across the track at the craft's height (wider and bloomier than the original's thin line, 8 to
     11 % of each pair's `>40` pixels), the mist's random UV pattern (the original rolls it each re-roll; a pair's RAM holds
     the offsets, ours a fixed table) and Pure's `FxScreenMist` draw function, unread (relocation trap, confidence 70).
 
 11. **The circuit pairs' residual, split** (2026-11-27, `docs/tools/compare-page.md`, "The Pure circuit pairs' residual, split by region and cause"). In order of what to wire:
     (a) ~~The presented lag, 1 to 2 frames~~ wired 2026-11-27 (`docs/tools/compare-page.md`, "The presented lag, wired"); the Zone pairs inherit it unread. (b) The lap counter's `/3` sits 17 px right of the original's on all twelve; read Pure's `Hud` lap widgets.
-    (c) The billboard slots (`adverts: None`): signs missing on Citta Nuova, Vineta, Sol 2, Blue Ridge, Sinucit; needs Pure's advert pass measured. (d) The largest share: background detail above the
+    (c) ~~The billboard slots~~ drawn 2026-12-26; which card the original puts in a slot is unread (the pool order is inherited from Pulse). (d) The largest share: background detail above the
     horizon (24 to 35 % of each score) has no identified cause; a GE list reading the scenery's `TEXLEVEL` bias is the next measurement.
 
 13. **Open sea: drawn** (2026-11-30, `pure-water-cull`;
