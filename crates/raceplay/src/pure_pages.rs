@@ -194,7 +194,7 @@ mod tests {
                 tournament: None,
                 medal: None,
             },
-            &oag_pulse::TITLE,
+            oag_pulse::TITLE,
             &StringTable::default(),
         );
         let laps: Vec<&str> = words.laps.iter().map(|row| row.value.as_str()).collect();
