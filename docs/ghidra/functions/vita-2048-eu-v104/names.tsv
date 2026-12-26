@@ -909,3 +909,9 @@
 0x8128db48	function	Particle_PushBarBatch	85	particle-bars.md
 0x811f75fe	function	MissileExplosion_Start	85	particle-bars.md
 0x81211592	function	Camera_ArmShake	90	camera-shake.md
+0x811c6ca8	function	Ship_RaiseShield	85	shield.md
+0x811c6d5e	function	Ship_LowerShield	80	shield.md
+0x812086ea	function	ShipShield_Deactivate	80	shield.md
+0x811e955a	function	LeachBeam_InitLocked	85	shield.md
+0x811e97aa	function	LeachBeam_InitUnlocked	85	shield.md
+0x811edc8e	function	LeachBeamManager_Update	85	shield.md

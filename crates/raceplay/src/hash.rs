@@ -74,6 +74,7 @@ impl RaceSim {
                 self.missile_endings,
                 self.own_craft_box_hides_track,
                 self.surface_probe_lengths,
+                self.weapon_shields,
             ),
         );
         // What an Eliminator is won and flown by.

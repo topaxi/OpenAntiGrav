@@ -83,7 +83,8 @@ impl SimRace {
     /// half is the level [`Self::shield_is_up`], read by the audio layer.
     fn shield_up_cue(&self, slot: usize, was_up: &mut bool) -> Option<CueEvent> {
         let shielded = self.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
-        let cue = (shielded && !*was_up).then(|| CueEvent::new(Cue::ShieldActive, slot));
+        let heard = self.shield_is_up(slot);
+        let cue = (heard && !*was_up).then(|| CueEvent::new(Cue::ShieldActive, slot));
         *was_up = shielded;
         cue
     }

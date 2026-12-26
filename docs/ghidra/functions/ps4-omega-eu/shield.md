@@ -199,6 +199,29 @@ alpha does.
 - `0x0136ef30`'s model slot, the second draw routine, and the Omega 1.07 addresses.
 
 
+## Raised by an Autopilot or a Leech Beam
+
+2026-12-26, v1.07 `eboot.bin`, static, **confidence 85**: 2048's law
+([its page](../vita-2048-eu-v104/shield.md#raised-by-an-autopilot-or-a-leech-beam)),
+arm for arm. The mode word is `DAT_0201280c`; the slot is Vita's with its fields
+moved (`+0x214` flags, `+0x1d8` Shield seconds, `+0x1dc` length, `+0x158`
+Autopilot).
+
+- `FUN_013a2cd0` (the weapon update): the Autopilot's fire calls
+  `FUN_013a8650(time, ..., 0, 0, 0)` when `0x16 < mode`; the Leech Beam's does
+  with `active_time` when the mode is the same and the new beam's `+0x80 == 1`;
+  the Shield pickup calls it with `1, 1, 1`. The Autopilot's end stores `0` in the
+  Shield's timer (`0x013a79bd`) outside any mode test.
+- `FUN_013a8650` replaces a running Shield unless its fifth argument is `1`, the
+  pickup's.
+- `FUN_0136f140` (the beam update): a beam in state `7` stores `0` at its firer's
+  `+0x1d8` (`0x0136fb81`); the target's Shield breaks the link only when
+  `mode < 0x17`, the firer's stops the drain only then, and in an own event the
+  target's stops the drain with the link held.
+
+**Ported** on the 2048 circuits (`race::LINEAGES`); the HD circuits keep the two
+ends alone (`WeaponShields::ENDED`).
+
 ## The lattice scrolls
 
 2026-11-26, lane `shield-anim`. **The shader-side shield terms had never moved in a

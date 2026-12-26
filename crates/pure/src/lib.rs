@@ -180,6 +180,10 @@ pub const TITLE: &Title = &Title {
         ),
         // Pure ships no LeachBeam, so this is never read; the value matches the other titles.
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        weapon_shields: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::WeaponShields::NONE,
+            "Wipeout Pulse",
+        ),
         // The gate is Pulse's law, inherited: Pure's own is unread (`psp-pure-usa/quake.md`).
         // The eye stays level, **chosen, not measured**: the maintainer, 2026-10-26, "in Pure this
         // does not exist" - the original Pure's road does not lift under a Quake, so its cockpit

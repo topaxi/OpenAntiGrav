@@ -562,6 +562,7 @@ impl Race {
             if !fires || !self.core.sim.fire_opponent_leach_beam(slot) {
                 return;
             }
+            self.raise_leach_shield(slot);
         } else if weapon == oag_tables::weapons::Weapon::Shield {
             // `WeaponAi_ScoreShield` decides under the original's law
             // (`oag_ai::weapon_ai::Setup::Shield`): a hold keeps it, an absorb went above,
@@ -582,9 +583,9 @@ impl Race {
             let Some(simple) = simple else {
                 return;
             };
-            let physics = &mut self.core.sim.world.ships[slot].physics;
-            if physics.shield_pickup_timer <= 0.0 {
-                physics.shield_pickup_timer = simple.time;
+            let ship = &mut self.core.sim.world.ships[slot];
+            if ship.physics.shield_pickup_timer <= 0.0 {
+                ship.raise_shield(simple.time);
                 #[cfg(feature = "fx")]
                 self.shield_activate(slot);
             }
@@ -595,6 +596,8 @@ impl Race {
                 self.core.sim.absorb_opponent_pickup(slot, absorb);
                 return;
             }
+            let seconds = self.core.sim.world.ships[slot].autopilot_timer;
+            self.raise_weapon_shield(slot, seconds);
         } else if weapon == oag_tables::weapons::Weapon::Disruptor {
             if !self.fire_opponent_disruptor(slot, field) {
                 return;

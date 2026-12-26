@@ -137,6 +137,90 @@ beside `shipshield.rcsmodel` in every directory above.
 - HD: **checked, differs**: palette (seven of thirteen teams), colour rate in 2048-content modes,
   the cockpit path by mode. Law otherwise identical.
 
+## Raised by an Autopilot or a Leech Beam
+
+2026-12-26. Read statically in the per-craft weapon update, the undelimited body
+around `0x8120e646..0x8120ef5a` (HD's `WeaponManager_DispatchFire`), and in
+`LeachBeamManager_Update`; Omega's executable reads the same
+([its page](../ps4-omega-eu/shield.md#raised-by-an-autopilot-or-a-leech-beam)),
+so two builds agree. **Confidence 85**; no live run.
+
+`r5` is the weapon slot (`*(craft+0x557c)`): `+0x1f4` flags (`0x10` Shield runs,
+`0x800` Autopilot runs), `+0x1b8` Shield seconds left, `+0x1bc` its length.
+"Own events" are game modes `>= 0x17`, where `GameMode_IsHdLineage`
+(`0x81000930`) is `0`.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x811c6ca8` | `Ship_RaiseShield` | 85 |
+| `0x811c6d5e` | `Ship_LowerShield` | 80 |
+| `0x812086ea` | `ShipShield_Deactivate` | 80 |
+| `0x811e955a` | `LeachBeam_InitLocked` | 85 |
+| `0x811e97aa` | `LeachBeam_InitUnlocked` | 85 |
+| `0x811edc8e` | `LeachBeamManager_Update` | 85 |
+
+**Autopilot** (`0x8120e9c8..0x8120ec50`): after the fire stores the Autopilot's
+`time` (table `+0x10c`) at `+0x148`, an own event with `time > 0` stores the same
+seconds at `+0x1b8` and `+0x1bc`, sets `0x10` and calls
+`Ship_RaiseShield(craft, 0, 0)`.
+
+**Leech Beam** (`0x8120ee26..0x8120ef00`): after `LeachBeamManager_Fire`, an own
+event whose new beam is in state `1` stores `active_time` (table `+0x1d0`) the
+same way. Only `LeachBeam_InitLocked` sets state `1`; `LeachBeam_InitUnlocked`
+sets `4`, so a beam fired at nobody raises nothing.
+
+- **How long**: the authored seconds from the press. Race table: Autopilot `5`,
+  Leech Beam `3`. Elimination table: `5` and `5`.
+- **A running Shield is replaced**, without a test of `0x10`, even by a shorter
+  one. A Shield *pickup* fired into a running one is still refused (`0x8120eab4`).
+- **It protects**: the bit and timer are the pickup's, and every reader of the
+  bit is the pickup's reader (`Pilot_ApplyPendingHit` `0x811bd214`, the blast push
+  `0x811bcf32`). The shell rises and bulges alike, and `ManualShield` drains.
+- **It is silent**: `Ship_RaiseShield`'s two flags are the `shieldactive` speech
+  and the `~SHIELD` loop; the pickup passes `1, 1`, these two `0, 0`.
+
+**What ends it early.** Both stores are outside the mode test, so they end a
+picked-up Shield too, on the HD and Fury packs' events as well:
+
+- the Autopilot's end (`0x8120e8b4`), on its timer or on the absorb cancel
+  (`Craft_AbsorbHeldWeapon` `0x812d0000` stores `0` at `+0x148`), stores `0` at
+  `+0x1b8`, and the Shield's own countdown right below lowers it in the same
+  update;
+- a beam leaving the pool (`0x811edf7c`) stores `0` at its firer's `+0x1b8`, a
+  beam fired at nobody included.
+
+### The beam under its own Shield
+
+`LeachBeamManager_Update` keeps two of HD's Shield tests for HD-lineage modes
+only, without which a beam's own Shield would stop its drain:
+
+| A running Shield on | HD-lineage | Own events |
+| --- | --- | --- |
+| the firer (`0x811ede24`) | no drain, no repair | drains |
+| the target (`0x811ee01c`, `0x811eddda`) | the link breaks | the link holds; no drain, no repair |
+
+`FUN_811ee7ba`, the network receiver, has the same firer test (`0x811ee846`).
+
+### Wired
+
+`oag_title::weapons::WeaponShields` (`raised`, `ended`) through
+`Title::weapon_shields(circuit, add-on campaign)`: `RAISED` on 2048's own events
+and Omega's 2048 circuits, `ENDED` on the HD and Fury packs' events and Omega's
+HD circuits, `NONE` elsewhere. `Ship::weapon_shield` is what tells it from a
+pickup's (silent, its length for the HUD), and
+`oag_weapons::projectile::leach_beam::ShieldLaw` is the beam's half. Player,
+second pads and opponents take the same path. Tests:
+`crates/raceplay/src/tests/weapon_shields.rs`.
+
+`Ship::weapon_shield` is hashed only while such a Shield runs, so a race without
+one keeps its hashes. The race's rules hash and the server's state message both
+carry it, so two builds on either side of this change do not share a race. A room
+shared with HD/Fury (`oag_2048::cross_play::RULES`) takes HD's `NONE`. A replay's
+hand-back borrows the Autopilot's timer and neither raises nor ends a Shield.
+
+**Not wired**: `FUN_812ccb82` (`0x812ccc40`) raises a held Shield by itself on a
+hit, in the multiplayer pilot class; its reach was not read.
+
 ## The HUD: `ManualShield` drains while the Shield runs
 
 2026-11-27, lane `shield-countdown-titles`. Static reading of the disassembly,

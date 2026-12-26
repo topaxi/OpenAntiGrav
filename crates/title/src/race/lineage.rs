@@ -9,6 +9,7 @@
 use super::RaceDefaults;
 use crate::craft_laws::DamageOffRecovery;
 use crate::hud::{HudArt, HudLayouts};
+use crate::weapons::WeaponShields;
 
 /// What a circuit family draws and runs instead of the title's own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,6 +38,9 @@ pub struct CircuitLineage {
     /// [`crate::weapons::Weapons::race`] and [`crate::weapons::Weapons::elimination`]; `None` keeps
     /// the title's own.
     pub weapon_tables: Option<WeaponTables>,
+    /// [`crate::weapons::Weapons::weapon_shields`] on this family's circuits; `None` keeps the
+    /// title's own.
+    pub weapon_shields: Option<WeaponShields>,
 }
 
 /// The two weapon tables a circuit family reads, as entry names.
@@ -77,6 +81,22 @@ impl crate::Title {
             .add_ons
             .iter()
             .any(|add_on| Some(add_on.campaign) == add_on_campaign)
+    }
+
+    /// What an Autopilot and a LeachBeam do to their firer's Shield in a race on `circuit`: the
+    /// circuit family's answer, else the title's own. An add-on campaign's events run the
+    /// HD-lineage modes, which raise none.
+    #[must_use]
+    pub fn weapon_shields(&self, circuit: &str, add_on_campaign: Option<&str>) -> WeaponShields {
+        let own = self
+            .race
+            .circuit_lineage(circuit)
+            .and_then(|lineage| lineage.weapon_shields)
+            .unwrap_or(self.weapons.weapon_shields.value);
+        WeaponShields {
+            raised: own.raised && !self.hd_lineage_event(add_on_campaign),
+            ..own
+        }
     }
 
     /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:

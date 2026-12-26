@@ -17,6 +17,7 @@ mod gift_cannon;
 pub(crate) mod regeneration;
 mod repulser;
 mod reticle;
+mod shields;
 mod single_instance;
 #[cfg(feature = "view")]
 mod visuals;
@@ -295,7 +296,7 @@ impl Race {
                     // around it use for a missing table: that shape is for
                     // nothing having happened, and here something did.
                     if self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
-                        self.core.sim.world.ships[slot].physics.shield_pickup_timer = simple.time;
+                        self.core.sim.world.ships[slot].raise_shield(simple.time);
                         #[cfg(feature = "fx")]
                         self.shield_activate(slot);
                     }
@@ -315,6 +316,7 @@ impl Race {
                     // assigns the timer unconditionally - so the refusal is the
                     // caller's, as it is here.
                     self.core.sim.world.ships[slot].autopilot_timer = simple.time;
+                    self.raise_weapon_shield(slot, simple.time);
                     // The driver has to be told where the craft is before it
                     // flies it, for the windowed-search reason
                     // `RaceSim::set_autopilot` records. A pickup is collected
@@ -592,6 +594,7 @@ impl Race {
                         }
                     };
                     self.core.sim.arm_leach_beam(beam);
+                    self.raise_leach_shield(slot);
                 }
                 oag_tables::weapons::Weapon::Quake => {
                     if weapons.quake().is_none() {

@@ -20,6 +20,7 @@ mod words;
 use oag_core::math::{Quat, Vec3};
 use oag_core::rng::Rng;
 use oag_gameplay::ZoneBattleField;
+use oag_gameplay::weapon_shield::WeaponShield;
 use oag_gameplay::world::{Ship, World};
 use oag_gameplay::{MAX_PLAYERS, MAX_SHIPS};
 use oag_physics::barrel_roll::TapDirection;
@@ -315,6 +316,7 @@ carried!(ShipState {
 carried!(Held {
     weapon, last, dropping, drop_reload, cannon_rounds, cannon_reload, quake_armed,
 } keeps {});
+carried!(WeaponShield { seconds, heard } keeps {});
 carried!(Disruption { kind, timer } keeps {});
 carried!(Standing {
     lap, gate, reversed, progress, course_index, finish_tick, lap_start_tick, best_lap_ticks,
@@ -322,7 +324,7 @@ carried!(Standing {
 } keeps {});
 carried!(Ship {
     physics, pickup, gift_timer, standing, autopilot_timer, pending_slowdown,
-    pending_thrust_scale, quake_lift, disruption, active,
+    pending_thrust_scale, quake_lift, disruption, active, weapon_shield,
 } keeps {
     // This machine's own files.
     handling, armament, muzzle, segment, track_up,

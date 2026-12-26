@@ -63,6 +63,9 @@ pub struct Weapons {
     /// 2048 and Omega measure eight; Pulse and HD measure one and take eight as a
     /// chosen divergence, recorded in `docs/gameplay/weapon-lineage.md`.
     pub leach_beams: crate::pre_race::Sourced<u8>,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield on the title's own circuits.
+    /// See [`WeaponShields`]; [`crate::Title::weapon_shields`] is a race's answer.
+    pub weapon_shields: crate::pre_race::Sourced<WeaponShields>,
     /// How a Quake's wave reaches a craft: what gates its hit and whether the
     /// cockpit eye rides it.
     pub quake_hit: QuakeHit,
@@ -412,6 +415,40 @@ pub enum BombReach {
     Everyone,
     /// Every craft but the one that laid it.
     AllButLayer,
+}
+
+/// What an Autopilot and a LeachBeam do to their firer's Shield.
+///
+/// 2048's and Omega's executables hold both laws, and `GameMode_IsHdLineage` gates only the first
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech
+/// Beam").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WeaponShields {
+    /// An Autopilot raises the Shield for its own time and a locked LeachBeam for its
+    /// `active_time`, silently and in place of a running one. A Shield then does not end a
+    /// LeachBeam's link: the target's stops the drain and the firer's does nothing.
+    pub raised: bool,
+    /// The end of an Autopilot, and the retiring of a LeachBeam, end their firer's running
+    /// Shield, whoever raised it.
+    pub ended: bool,
+}
+
+impl WeaponShields {
+    /// Neither weapon touches the Shield: HD, Pulse and Pure.
+    pub const NONE: Self = Self {
+        raised: false,
+        ended: false,
+    };
+    /// 2048's and Omega's HD-lineage events: nothing is raised, and the ends still end one.
+    pub const ENDED: Self = Self {
+        raised: false,
+        ended: true,
+    };
+    /// 2048's own events, on either title.
+    pub const RAISED: Self = Self {
+        raised: true,
+        ended: true,
+    };
 }
 
 /// How a weapon blast's push reaches the craft it hits.

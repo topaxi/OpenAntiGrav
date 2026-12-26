@@ -896,3 +896,15 @@ that loads it was found.
 **Omega and 2048: checked, applies, wired.** Both build the path with the same
 `%s\%sshield.vex` (`0x01878cc6`, `0x814a4154`) and neither names a Zone shell. Which directory
 each hands it in this mode was not read there.
+
+## No weapon but the Shield raises it (2026-12-26)
+
+2048's own events raise the Shield with an Autopilot and a Leech Beam
+([2048's page](../vita-2048-eu-v104/shield.md#raised-by-an-autopilot-or-a-leech-beam)).
+**HD: checked, differs**, static, confidence 85. `Autopilot_Fire` (`0x00129b40`)
+and `Autopilot_Update` (`0x00129988`) touch the Autopilot's own timer and bit
+alone; `WeaponManager_DispatchFire` (`0x0012b2c0`) calls `Craft_ActivateShield`
+from the Shield request `0x20` only, and follows `LeachBeamManager_Fire` with
+nothing; `LeachBeamManager_Update` (`0x0013d7a8`) writes no Shield timer when a
+beam retires, breaks the link on a shielded target and drains nothing under the
+firer's Shield. `oag_hd` authors `WeaponShields::NONE`.
