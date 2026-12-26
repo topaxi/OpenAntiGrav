@@ -952,6 +952,18 @@ impl Session {
             // while flying, and a row that deferred it to the next race would be
             // the odd one out rather than the careful one. Nothing it touches is
             // simulation state - see `race::Race::set_camera_view`.
+            "graphics.camera_view" => match text.parse::<display::CameraView>() {
+                Ok(view) => {
+                    self.settings.graphics.camera_view = view;
+                    if let Stage::Race(stage) = self.stack.top_mut() {
+                        stage.race.set_camera_view(view);
+                    }
+                }
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             "graphics.chase_camera" => match text.parse::<display::ChaseCamera>() {
                 Ok(camera) => {
                     self.settings.graphics.chase_camera = camera;
@@ -960,18 +972,6 @@ impl Session {
                         .is_some_and(|t| t.looks.sinking_chase_camera.applies_everywhere());
                     if let Stage::Race(stage) = self.stack.top_mut() {
                         stage.race.set_chase_camera(camera.flown(offered));
-                    }
-                }
-                Err(e) => {
-                    warn!("ignoring {setting} = {text:?}: {e}");
-                    return;
-                }
-            },
-            "graphics.camera_view" => match text.parse::<display::CameraView>() {
-                Ok(view) => {
-                    self.settings.graphics.camera_view = view;
-                    if let Stage::Race(stage) = self.stack.top_mut() {
-                        stage.race.set_camera_view(view);
                     }
                 }
                 Err(e) => {
