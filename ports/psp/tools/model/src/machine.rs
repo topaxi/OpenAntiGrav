@@ -7,7 +7,7 @@ use crate::cache::Cache;
 use crate::costs::Costs;
 use crate::decode::{Instruction, Op, decode};
 use crate::memory::{self, BASE, Memory, TOP};
-use crate::profile::{Profile, Trace, owners};
+use crate::profile::{Holds, Profile, Trace, owners};
 use crate::program::Program;
 use crate::system::{System, Then};
 use crate::threads::{State, THREAD_END, Threads};
@@ -15,6 +15,8 @@ use crate::threads::{State, THREAD_END, Threads};
 /// Where an interrupt's function returns to.
 const INTERRUPT_END: u32 = 0xdead_1000;
 const STACK: u32 = TOP - 0x100;
+/// How far above its pointer an address still counts as the stack's.
+const STACK_REACH: u32 = 0x1_0000;
 /// Room for the stubs behind the code.
 const STUBS: u32 = 0x400;
 
@@ -69,6 +71,8 @@ pub struct Wanted {
     /// Another number moves the functions to other places in the cache: how far the time
     /// differs then is the noise of any comparison. 0 leaves them as they are linked.
     pub placement: u64,
+    /// Addresses that cost nothing, as if the scratchpad held them.
+    pub in_pad: std::ops::Range<u32>,
 }
 
 pub struct Machine<'a> {
@@ -88,6 +92,9 @@ pub struct Machine<'a> {
     pub trace: Trace,
     pub threads: Threads,
     ready: Ready,
+    /// The address of the instruction that runs.
+    here: u32,
+    in_pad: std::ops::Range<u32>,
     code: Vec<Instruction>,
     owners: Vec<u32>,
     pub cache: Cache,
@@ -155,6 +162,8 @@ impl<'a> Machine<'a> {
                 condition: 0.0,
                 divider: 0.0,
             },
+            here: 0,
+            in_pad: wanted.in_pad.clone(),
             owners: owners(functions, code.len()),
             code,
             cache: Cache::new(),
@@ -257,6 +266,7 @@ impl<'a> Machine<'a> {
         };
         let owner = self.owners[at] as usize;
         let began = self.cycles;
+        self.here = here;
         if here == self.copy {
             let general = &self.registers.general;
             self.profile.copy(general[31], general[6]);
@@ -286,6 +296,9 @@ impl<'a> Machine<'a> {
             counts.instruction_misses += u64::from(missed);
             counts.float_wait += waited;
             counts.cycles += self.cycles - began;
+            if missed {
+                self.profile.missed(here, None);
+            }
         }
         then
     }
@@ -337,6 +350,9 @@ impl<'a> Machine<'a> {
     /// Charges an access to memory.
     #[inline(always)]
     fn touch(&mut self, address: u32, write: bool, owner: usize) {
+        if self.in_pad.contains(&address) {
+            return;
+        }
         if !memory::cached(address) {
             if !memory::scratchpad(address) {
                 self.cycles += self.costs.uncached;
@@ -348,6 +364,15 @@ impl<'a> Machine<'a> {
             self.cycles += self.costs.data_miss;
             if self.profile.on {
                 self.profile.functions[owner].data_misses += 1;
+                let sp = self.registers.general[29];
+                let holds = if address < self.program.end {
+                    Holds::Program
+                } else if (sp..sp + STACK_REACH).contains(&address) {
+                    Holds::Stack
+                } else {
+                    Holds::Heap
+                };
+                self.profile.missed(self.here, Some(holds));
             }
             if access.wrote_back {
                 self.cycles += self.costs.write_back;

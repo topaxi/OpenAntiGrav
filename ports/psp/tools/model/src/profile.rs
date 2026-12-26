@@ -20,6 +20,14 @@ pub struct Counts {
     depth: u32,
 }
 
+/// Where the data of a miss lies.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Holds {
+    Program,
+    Stack,
+    Heap,
+}
+
 /// The calls a thread is in.
 #[derive(Default)]
 pub struct Stack(Vec<Call>);
@@ -40,6 +48,8 @@ pub struct Profile {
     system: HashMap<(usize, usize), u64>,
     /// How often a copy of so many bytes was made, by where it returns to.
     copies: HashMap<(u32, u32), u64>,
+    /// Misses by instruction: of itself, or of the data it wanted.
+    misses: HashMap<(u32, Option<Holds>), u64>,
 }
 
 impl Profile {
@@ -51,6 +61,7 @@ impl Profile {
             edges: HashMap::new(),
             system: HashMap::new(),
             copies: HashMap::new(),
+            misses: HashMap::new(),
         }
     }
 
@@ -100,6 +111,21 @@ impl Profile {
         if self.on {
             *self.copies.entry((returns_to, bytes)).or_default() += 1;
         }
+    }
+
+    pub fn missed(&mut self, instruction: u32, data: Option<Holds>) {
+        *self.misses.entry((instruction, data)).or_default() += 1;
+    }
+
+    pub fn write_misses(&self, mut out: impl Write) -> io::Result<()> {
+        let mut misses: Vec<_> = self.misses.iter().collect();
+        misses.sort();
+        writeln!(out, "address count what")?;
+        for ((at, data), count) in misses {
+            let what = data.map_or("Code".into(), |d| format!("{d:?}"));
+            writeln!(out, "{:07x} {count} {what}", at - BASE)?;
+        }
+        Ok(())
     }
 
     pub fn system_call(&mut self, call: usize) {
