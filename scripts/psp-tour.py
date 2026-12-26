@@ -28,6 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
+import psp_pure_tour  # noqa: E402
 import tour_places  # noqa: E402
 
 ROOT = HERE.parent
@@ -95,7 +96,7 @@ class Emulator:
         self.home = self.scratch / args.lane / "pp" / "home"
         self.extra = work / "ppsspp-extra.ini"
         work.mkdir(parents=True, exist_ok=True)
-        plat = ce.platform(TITLE)
+        plat = ce.platform(args.platform)
         self.extra.write_text(ce.ppsspp_ini(plat))
         self.image = ce.MAIN / plat["image"]
         self.env = {**os.environ, "DISPLAY": "127.0.0.1:%d" % args.display, "OAG_SHOT_DISPLAY": "127.0.0.1:%d" % args.display,
@@ -110,10 +111,19 @@ class Emulator:
 
     def start(self):
         self.stop()
-        prepare_home(self.home, self.args.save)
+        if self.args.title == TITLE:
+            prepare_home(self.home, self.args.save)
         subprocess.run([str(HERE / "ppsspp-start.sh"), self.args.lane, str(self.args.display), str(self.args.port), str(self.image)],
                        env=self.env, check=True, stdout=subprocess.DEVNULL)
         os.environ["DISPLAY"] = self.env["DISPLAY"]
+
+
+def settle(args):
+    """Wait for a fresh instance's debugger. Pure's pair script loads its own state, so it needs only the socket."""
+    if args.title == psp_pure_tour.TITLE:
+        psp_pure_tour.wait_for_debugger(args.port)
+    else:
+        connect(args.port).close()
 
 
 def connect(port):
@@ -243,14 +253,7 @@ def hop_shares(share, per_lap=HOPS_PER_LAP):
     return [round(k / per_lap, 5) for k in range(1, per_lap) if k / per_lap < share - 1e-3]
 
 
-def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
-    out = tour_places.pair_dir(args.tours, doc, circuit, place)
-    if out.exists():
-        shutil.rmtree(out)
-    where = "start grid" if place == tour_places.GRID else "%d %% of the lap" % int(place.split("-")[1])
-    meta = {"id": "%s-tour-%s-%s" % (TITLE, circuit["id"], place), "title": "%s, %s" % (circuit["name"], where),
-            "track": circuit["name"], "craft": circuit["ship"],
-            "state": "Time Trial, Venom, no opponents, craft at rest" + ("" if pose is None else ", put on the place and held")}
+def pulse_pair_command(args, emu, circuit, state, out, meta, pose, hops):
     cmd = ["uv", "run", "--with", "websocket-client", "python3", str(HERE / "psp-pulse-pair.py"), "--port", str(args.port),
            "--out", str(out), "--track", circuit["track_dir"], "--layout", circuit["layout"], "--team", circuit["ship"],
            "--state", str(state), "--oag-game", str(args.oag_game), "--meta", json.dumps(meta),
@@ -262,6 +265,21 @@ def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
         cmd += ["--mid-lap", "--hud-readout", "--place=" + ",".join(position), "--tangent=" + ",".join(forward),
                 "--up=" + ",".join(up), "--place-ticks", str(args.place_ticks)]
         cmd += ["--via=" + ",".join([*p, *f, *u]) for p, f, u in hops]
+    return cmd
+
+
+def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
+    out = tour_places.pair_dir(args.tours, doc, circuit, place)
+    if out.exists():
+        shutil.rmtree(out)
+    where = "start grid" if place == tour_places.GRID else "%d %% of the lap" % int(place.split("-")[1])
+    meta = {"id": "%s-tour-%s-%s" % (args.title, circuit["id"], place), "title": "%s, %s" % (circuit["name"], where),
+            "track": circuit["name"], "craft": circuit["ship"],
+            "state": "Time Trial, %s, no opponents, craft at rest" % ("Vector" if args.title == psp_pure_tour.TITLE else "Venom") + ("" if pose is None else ", put on the place and held")}
+    if args.title == psp_pure_tour.TITLE:
+        cmd = psp_pure_tour.pair_command(args, emu, circuit, state, out, meta, pose, hops)
+    else:
+        cmd = pulse_pair_command(args, emu, circuit, state, out, meta, pose, hops)
     out.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(cmd, env=emu.env, capture_output=True, text=True, timeout=900)
     (args.work / "logs").mkdir(parents=True, exist_ok=True)
@@ -269,7 +287,7 @@ def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
     # The screenshots the frame was cropped from and ours' full trace are the bulk of a pair and nothing reads them again.
     for waste in ("shots",):
         shutil.rmtree(out / waste, ignore_errors=True)
-    for waste in ("ours-trace.csv", "layout-forward.csv", "layout-reversed.csv"):
+    for waste in ("ours-trace.csv", "spawn-trace.csv", "layout-forward.csv", "layout-reversed.csv"):
         (out / waste).unlink(missing_ok=True)
     if result.returncode:
         raise RuntimeError("exit %d: %s" % (result.returncode, (result.stderr.strip().splitlines() or ["?"])[-1]))
@@ -297,6 +315,7 @@ def main():
         selftest()
         return
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--title", choices=(TITLE, psp_pure_tour.TITLE), default=TITLE)
     ap.add_argument("--lane", required=True, help="scratch directory name under data/scratch/")
     ap.add_argument("--display", type=int, required=True)
     ap.add_argument("--port", type=int, required=True)
@@ -308,7 +327,7 @@ def main():
     ap.add_argument("--work", type=Path, help="states and logs (default data/scratch/<lane>/tour)")
     ap.add_argument("--oag-game", type=Path, default=ROOT / "target" / "debug" / "oag-game")
     ap.add_argument("--places-bin", type=Path, default=ROOT / "target" / "debug" / "examples" / "circuit_places")
-    ap.add_argument("--place-ticks", type=int, default=180)
+    ap.add_argument("--place-ticks", type=int, help="craft updates a place is held for (default: Pulse 180, Pure 90)")
     ap.add_argument("--emulator-dir", type=Path, help="the directory of the PPSSPPSDL to run (with its assets) instead of the "
                                                       "one on PATH")
     ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded in each pair")
@@ -317,10 +336,14 @@ def main():
     if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
         sys.exit("XDG_CONFIG_HOME must be a directory under data/scratch/<lane>/: oag-game persists settings there")
     args.work = args.work or ce.MAIN / "data" / "scratch" / args.lane / "tour"
-    doc = tour_places.load(TITLE)
+    pure = args.title == psp_pure_tour.TITLE
+    args.platform = psp_pure_tour.PLATFORM if pure else TITLE
+    args.place_ticks = args.place_ticks or (psp_pure_tour.PLACE_TICKS if pure else 180)
+    title_mint = psp_pure_tour.mint if pure else mint
+    doc = tour_places.load(args.title)
     args.ships = doc["ships"]
     emu = Emulator(args, args.work)
-    pair_module = load("psp_pulse_pair", HERE / "psp-pulse-pair.py")
+    pair_module = load("psp_pair", HERE / ("psp-pure-pair.py" if pure else "psp-pulse-pair.py"))
     try:
         for circuit in doc["circuits"]:
             if args.circuit and circuit["id"] not in args.circuit:
@@ -330,13 +353,13 @@ def main():
                 todo = [p for p in tour_places.places(doc, circuit) if p[0] in args.places]
             if not todo:
                 continue
-            state = args.work / "states" / ("%s-%s.ppst" % (circuit["id"], circuit["ship"]))
+            state = args.work / "states" / ("%s-%s-%s.ppst" % (args.title, circuit["id"], circuit["ship"]))
             started = time.monotonic()
             for attempt in range(args.attempts):
                 if state.is_file():
                     break
                 try:
-                    mint(args, emu, circuit, state, args.work, pair_module)
+                    title_mint(args, emu, circuit, state, args.work, pair_module)
                 except (Exception, SystemExit) as error:  # noqa: BLE001 - one circuit must not end the batch
                     log("%s: mint attempt %d failed: %s" % (circuit["id"], attempt + 1, error))
             if not state.is_file():
@@ -346,7 +369,7 @@ def main():
             hopped = sorted({h for s in shares for n in range(args.attempts) for h in hop_shares(s, HOPS_PER_LAP * 4 ** n)})
             at = poses(args, emu, circuit, shares + [h for h in hopped if h not in shares]) if shares else {}
             emu.start()
-            connect(args.port).close()
+            settle(args)
             for place, share in todo:
                 for attempt in range(args.attempts):
                     started = time.monotonic()
@@ -361,7 +384,7 @@ def main():
                         log("%s %s: attempt %d failed after %.0f s: %s" % (
                             circuit["id"], place, attempt + 1, time.monotonic() - started, error))
                         emu.start()
-                        connect(args.port).close()
+                        settle(args)
     finally:
         emu.stop()
 
