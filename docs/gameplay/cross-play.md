@@ -94,6 +94,10 @@ off `oag_hd` (`oag_2048::cross_play::RULES`).
   (`RaceSim::rules_hash`), in a Single Race and in a Zone Battle. The Fury Zone
   circuits are left out: a mixed room runs no Zone, and a Zone Battle is flown
   on the racing circuits.
+- Craft against craft is HD's own resolver on every machine: `every_pair_of_seats_in_a_mixed_room_meets_by_hds_law`
+  drives each pair of the eight seats into each other in a room loaded from either disc, five sets of teams, and the two
+  leave the same contact bit for bit (velocity, turn, place, impulse). 2048's own races weigh the craft and
+  resolve a pair once; a mixed room does neither.
 - Pads pair one to one on every layout, nearest centre to nearest centre, at
   most 2.35 units apart. (The census above compared box origins.) The two copies
   list them in different orders, so a state names a pad by its place.

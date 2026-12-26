@@ -21,6 +21,7 @@ fn omega() -> Laws {
             restitution_plus_one: 2.0,
             spins: true,
             immovability: true,
+            from_both_sides: false,
         },
         ..Laws::PULSE
     }

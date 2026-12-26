@@ -111,12 +111,14 @@ pub struct Laws {
     pub pair: PairLaws,
 }
 
-/// Craft against craft: what a title's pair resolver does that Pulse's does not
-/// (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`).
+/// Craft against craft: what a title's pair resolver does that Pulse's does not. Wipeout HD's
+/// (`docs/ghidra/functions/ps3-hdfury-eu/craft-pair-contact.md`) is elastic and spins, 2048's
+/// (`docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`) and Omega's
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`) add the weights.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PairLaws {
     /// `1 + e` in `j = -(1 + e) vn / D`: Pulse's [`crate::pair::PAIR_RESTITUTION_PLUS_ONE`], a
-    /// literal. Omega's is `1 +` the global file's `<Collision shipShipCofR>`, data, so the race
+    /// literal. The others' is `1 +` the global file's `<Collision shipShipCofR>`, data, so the race
     /// passes it where the title's resolver reads the file.
     pub restitution_plus_one: f32,
     /// Each craft's impulse is applied at the contact point, so a hit that is off a craft's
@@ -127,6 +129,11 @@ pub struct PairLaws {
     /// ([`crate::pair::IMMOVABILITY_IMPULSE`], [`crate::pair::IMMOVABILITY_PUSH`]). Off: every
     /// craft counts as `0`.
     pub immovability: bool,
+    /// The pair is resolved a second time from the other craft's side: Wipeout HD's, whose
+    /// broadphase lists every overlap once for each craft. After a real hit the pair parts
+    /// faster than [`crate::pair::SEPARATING_LIMIT`] and the second pass does nothing; after a
+    /// touch it takes the bounce back and pushes the craft apart again.
+    pub from_both_sides: bool,
 }
 
 impl PairLaws {
@@ -135,6 +142,7 @@ impl PairLaws {
         restitution_plus_one: crate::pair::PAIR_RESTITUTION_PLUS_ONE,
         spins: false,
         immovability: false,
+        from_both_sides: false,
     };
 }
 

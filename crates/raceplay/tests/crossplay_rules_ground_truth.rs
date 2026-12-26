@@ -452,3 +452,93 @@ fn a_2048_in_a_mixed_room_has_hds_laws_of_damage_and_absorbing() {
     assert_ne!(own.damage_off_recovery.value, hds.damage_off_recovery.value);
     assert_ne!(own_by_magazine, by_magazine);
 }
+
+/// Two craft that meet in a mixed room answer by HD's pair law on either copy, host or not, for
+/// every pair of seats and whatever team sits there: the same two craft leave the same contact
+/// bit for bit. 2048's own races weigh the craft and resolve a pair once.
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn every_pair_of_seats_in_a_mixed_room_meets_by_hds_law() {
+    let Some([hd, vita]) = sources() else { return };
+    let shared = "vineta_k/track.vex";
+    let mode = oag_race::Mode::SingleRace;
+    let hds = oag_physics::laws::PairLaws {
+        restitution_plus_one: 2.0,
+        spins: true,
+        immovability: false,
+        from_both_sides: true,
+    };
+    let teams = [
+        "Feisar_c1",
+        "Triakis_c1",
+        "Icaras_c1",
+        "Goteki_c1",
+        "Assegai_c1",
+    ];
+    for (first, second) in teams.iter().zip(teams.iter().cycle().skip(1)) {
+        let [ours, theirs] = [&hd, &vita].map(|source| {
+            let mut options = options(source, shared, true, mode);
+            options.team = Some((*first).into());
+            options.seat_picks = vec![oag_raceplay::SeatPick {
+                team: (*second).into(),
+                hull_variant: None,
+                skin: None,
+                livery: None,
+            }];
+            start_with(options)
+        });
+        for race in [&ours, &theirs] {
+            assert_eq!(race.core.sim.physics_laws().pair, hds, "{first}");
+        }
+        for a in 0..8 {
+            for b in a + 1..8 {
+                let [host, joiner] = [&ours, &theirs].map(|race| meet(race, a, b));
+                assert_eq!(host, joiner, "{first} and {second}, seats {a} and {b}");
+            }
+        }
+    }
+    let own = start(&vita, shared, false).core.sim.physics_laws().pair;
+    assert!(own.immovability && !own.from_both_sides, "{own:?}");
+}
+
+/// Seats `a` and `b` of `race` driven into each other off centre at 30 units a second: both
+/// craft's velocity, rate and place after, and what each took, as bits.
+fn meet(race: &Race, a: usize, b: usize) -> Vec<u32> {
+    use oag_core::math::Vec3;
+    use oag_physics::pair::{Side, resolve_by};
+    let sim = &race.core.sim;
+    let [mut one, mut other] = [(a, 0.0), (b, 1.0)].map(|(slot, along)| {
+        let mut ship = sim.world.ships[slot];
+        let body = &mut ship.physics.body;
+        body.position = Vec3::new(1.5, 0.3, -9.0) * along;
+        body.orientation = oag_core::math::Quat::IDENTITY;
+        body.linear_velocity = Vec3::new(0.0, 0.0, -30.0) * (1.0 - along);
+        body.angular_velocity = Vec3::ZERO;
+        ship
+    });
+    let sizes = [one.handling.dimensions, other.handling.dimensions];
+    let contact = resolve_by(
+        &sim.physics_laws(),
+        Side {
+            ship: &mut one.physics,
+            size: &sizes[0],
+            immovability: one.handling.immovability,
+        },
+        Side {
+            ship: &mut other.physics,
+            size: &sizes[1],
+            immovability: other.handling.immovability,
+        },
+    )
+    .expect("the hulls overlap");
+    [&one, &other]
+        .iter()
+        .flat_map(|ship| {
+            let body = &ship.physics.body;
+            [body.linear_velocity, body.angular_velocity, body.position]
+        })
+        .flat_map(|v| v.to_array())
+        .chain([contact.impulse_a, contact.impulse_b])
+        .map(f32::to_bits)
+        .collect()
+}
