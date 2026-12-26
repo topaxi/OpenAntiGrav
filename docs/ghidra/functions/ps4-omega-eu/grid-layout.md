@@ -75,6 +75,10 @@ residual**: slot 2 stands right and faces 0.28 degrees off, slot 1 is 0.10 to th
 way. Slots 3 to 8 are exact, the player's among them. The cause was not looked for; the line forks under those two, so the
 locate's choice of path is the first place to look.
 
+**In the picture.** The 22 comparison pairs on the grid, same build but for this page, feature-matched at 1920: the scenery round the vanishing
+point was 62 px off on Metro Park, 31 on Empire Climb, 15 on Altima and Moa Therma and too far off to match on Capital Reach, and is now
+within 1 px on every one. All 22 score better: mean grey, summed, 709 to 497 (Capital Reach 47.3 to 15.8). What is left, a shift of the right wall's pattern alone on four circuits, is not the pose.
+
 Reversed circuits were not read. The original steps them backwards (`-19.8`, slot order flipped) on a mode bit
 (`0x020128f8 -> +0x254`); ours always steps forward.
 
