@@ -729,9 +729,12 @@ wide 55 inch TV that is 38 pixels, about 30 cm in front at 2 m; at 1280x800 it i
 | Classic cards | the focused card with frame, badges and caption | 1 | 0.2 s ease |
 | List | the focused row's bar and text | 0.5 | 0.2 s ease |
 
-- Heading, footer, buttons, notes and why a disc will not open stay on the screen, as does the
-  route line. The signal and the station dot overlap the foot of the building they belong to, so
-  they stand with it: a flat disc over a card in front would contradict it.
+- Heading, footer, buttons, notes and why a disc will not open stay on the screen.
+- The route line slopes: the piece between two stops stands half way between their depths, so it
+  comes forward to the focused stop and goes back to the screen at its neighbours. A level bar
+  shows its depth only at its steps and ends.
+- The signal and the station dot overlap the foot of the building they belong to, so they stand
+  with it: a flat disc over a card in front would contradict it.
 - Nothing stands in front while the add button has the cursor, a `.vpk` is being indexed, a file
   is dragged over the window, or the add screen or the not-found text is up. A picked card's
   picture loses its depth as it grows, or the screen's edges would cut it.
