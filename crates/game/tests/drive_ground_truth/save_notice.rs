@@ -106,6 +106,70 @@ fn a_slow_save_is_drawn_over_the_menu() {
     assert!(without != with, "the line is on the frame");
 }
 
+/// The frame of the racebox page in a 4:3 window, whose `Back` hint reaches the corner.
+fn racebox_at_4_3(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
+    let dir = oag_testdata::scratch::dir(tag);
+    std::fs::create_dir_all(dir.join("oag")).expect("the profile");
+    std::fs::write(
+        dir.join("oag/settings.toml"),
+        "[display]\nwindow_size = \"1024x768\"\n",
+    )
+    .expect("its settings");
+    let path = dir.join("page.png");
+    let mut env = env.to_vec();
+    env.push(("XDG_CONFIG_HOME", dir.to_str().expect("a UTF-8 path")));
+    let run = drive_args(
+        image,
+        tag,
+        &format!(
+            "boot; select racebox; press cross; until page=race; ticks 90; screenshot {}",
+            path.display()
+        ),
+        None,
+        &env,
+        &[],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    std::fs::read(&path).expect("the screenshot")
+}
+
+#[test]
+#[ignore = "needs a Pulse disc image under data/images/"]
+fn the_corner_line_stands_above_a_footer_hint_that_reaches_it() {
+    let Some(image) = pulse() else { return };
+    let without = racebox_at_4_3(&image, "save-lift-without", &[]);
+    let with = racebox_at_4_3(
+        &image,
+        "save-lift-with",
+        &[("OAG_TEST_SAVE_STUCK", "records")],
+    );
+    // Over the lower half of the `Back` hint, then where the lifted line stands.
+    let hint = [880, 750, 110, 8];
+    let lifted = [880, 660, 110, 20];
+    assert_eq!(crop(&without, hint), crop(&with, hint), "the hint is clear");
+    assert!(
+        crop(&without, lifted) != crop(&with, lifted),
+        "the line is above it"
+    );
+}
+
+/// The pixels of `[x, y, width, height]` of a 1024 wide PNG.
+fn crop(file: &[u8], [x, y, width, height]: [usize; 4]) -> Vec<u8> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(file))
+        .read_info()
+        .expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("its size")];
+    let info = reader.next_frame(&mut pixels).expect("its pixels");
+    assert_eq!((info.width, info.height), (1024, 768), "a 4:3 frame");
+    let channels = info.line_size / 1024;
+    (y..y + height)
+        .flat_map(|row| {
+            let start = row * info.line_size + x * channels;
+            pixels[start..start + width * channels].to_vec()
+        })
+        .collect()
+}
+
 /// A race capture, with `env` set.
 fn capture(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
     let dir = oag_testdata::scratch::dir(tag);
