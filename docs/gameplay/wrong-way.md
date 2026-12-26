@@ -154,6 +154,10 @@ mode puts the live race's warning back (2026-12-26;
 `a_rewind_to_the_start_shows_no_warning_from_the_live_race`,
 `a_seek_to_the_start_shows_no_warning_from_where_it_stood`).
 
+In a Zone-family race on 2048 and Omega the way in waits 2.0 s, 120 ticks, more than a jump
+plays: a jump there can show a turned craft without its warning until play goes on. Switching
+off still takes half a second, so no stale text stays. Read from the code, not run.
+
 ## Not ported
 
 **Zone hurts a craft that stays turned.** `PlayerStatus_Update` counts the raw flag in Zone and
