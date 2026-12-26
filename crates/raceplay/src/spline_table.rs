@@ -42,6 +42,13 @@ impl Positions {
         Self { at, blocks }
     }
 
+    /// The positions of `run` with their indices.
+    pub(crate) fn of(&self, run: std::ops::Range<usize>) -> impl Iterator<Item = (usize, Vec3)> {
+        let first = run.start;
+        let at = self.at.get(run).unwrap_or_default();
+        (at.iter().copied().enumerate()).map(move |(index, at)| (first + index, at))
+    }
+
     /// The nearest position's index and its length; a tie keeps the earlier one.
     ///
     /// `reach` is a length some sample cannot be beyond, so a block wholly past it holds no
