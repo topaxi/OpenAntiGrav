@@ -46,7 +46,7 @@ titles). A player who launches this port as a non-Steam game from Steam already 
   wins over either default.
 - **Where the prefill hooks in**: `session::player_name::Session::ask_player` opens the name prompt with
   an empty initial text; a prefill passes `clean_name(persona)` as `initial` in
-  `open_player_prompt`. The charset rule (`settings::player::clean_name`) already drops what a font
+  `open_player_prompt`. The charset rule (`oag_ui_screens::player::clean_name`) already drops what a font
   cannot draw, so a persona name with other characters comes out cut, and an empty result falls
   through to the empty prompt.
 - **Paths unchecked.** Linux `~/.local/share/Steam/config/loginusers.vdf`, `~/.steam/steam`, Flatpak
