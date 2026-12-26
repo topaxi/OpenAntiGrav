@@ -154,16 +154,23 @@ opens on the disc's own menu, drawn from the desktop's menu list (`race/src/fron
 race page picks the mode, class, weapons, difficulty, kills, team, track and POWER MODE; START
 loads that race from the ISO (`race/src/play.rs`). START in a race opens the disc's pause
 screen (CONTINUE, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
-disc's results table and end menu (`race/src/results.rs`). There is no rewards screen, because
-no profile is kept. The steps of the walk (menu, loading, race, pause, results) and what each
+disc's results table and end menu (`race/src/results.rs`). The steps of the walk (menu, loading, race, pause, results) and what each
 press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
 as the race is over, START there advances them like CROSS, and START closes the pause page.
 A Wipeout Pure race ends on Pure's own chain of pages instead, the desktop's model and draw code
 (`n3ds_drive::pure_results`): Results, All Player Results where more than one craft raced, then
 Return to Main Menu, Race again and, after a Single Race, Next Race, which runs the circuit after
 this one on the TRACK row. The pages are read off the disc as a Pure race loads and kept, so the
-finish reads nothing. A console keeps no campaign, so there is no trophy, unlock or Tournament page. Pure's ringed
+finish reads nothing. A Pure race has no trophy, unlock or Tournament page. Pure's ringed
 countdown also draws its Ready and Go words over the rings.
+
+Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
+(`n3ds_drive::campaign`, filled off `records.toml` as the desktop's are). A cell is raced with
+what the desktop's launch writes; its results are followed by `EndRace Rewards` (medal and
+loyalty) and RETURN TO GRID lands on the cell. Open, not decisions of the port: there is no
+Team Selection screen yet, so a cell flies the RACE page's TEAM; trophies are not drawn; the
+screens have no title ticker or hex glow; a Tournament cell shows its lock because the port
+cannot run its legs yet.
 
 The other titles' built-in result table is left with CROSS, as the desktop's is, and says so.
 
@@ -191,7 +198,8 @@ races instead: before them UP and DOWN choose the power and CROSS starts, and le
 class, in the desktop's own format, and the Time Trial and Speed Lap HUD chases it. It is written
 when a race finishes or is left, with a second copy `records.toml.new`; delete both to reset
 (`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
-write none.
+write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
+instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
 OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT,
 PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles the camera view
