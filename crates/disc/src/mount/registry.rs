@@ -37,16 +37,28 @@ impl Blob for Vec<u8> {
     }
 }
 
-/// A file read at an offset (`pread`), so one descriptor serves every reader:
-/// the descriptor's own position is never used.
-#[cfg(unix)]
+/// Reads `file` at `offset` without relying on the descriptor's own position,
+/// so one descriptor serves every reader.
+fn file_read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
+    #[cfg(unix)]
+    return std::os::unix::fs::FileExt::read_at(file, buf, offset);
+    // Moves the position, which no reader here uses: each passes its offset.
+    #[cfg(windows)]
+    return std::os::windows::fs::FileExt::seek_read(file, buf, offset);
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (file, buf, offset);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
 impl Blob for std::fs::File {
     fn size(&self) -> u64 {
         self.metadata().map_or(0, |m| m.len())
     }
 
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        std::os::unix::fs::FileExt::read_at(self, buf, offset)
+        file_read_at(self, buf, offset)
     }
 
     fn modified(&self) -> u128 {
@@ -58,10 +70,8 @@ impl Blob for std::fs::File {
     }
 }
 
-/// Each entry: where, what, and the number of this registration.
 /// A file that is opened on its first read: a folder of hundreds of games is
 /// listed without holding a descriptor for each.
-#[cfg(unix)]
 pub struct Deferred {
     size: u64,
     modified: u128,
@@ -69,7 +79,6 @@ pub struct Deferred {
     file: std::sync::OnceLock<std::fs::File>,
 }
 
-#[cfg(unix)]
 impl std::fmt::Debug for Deferred {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Deferred")
@@ -78,7 +87,6 @@ impl std::fmt::Debug for Deferred {
     }
 }
 
-#[cfg(unix)]
 impl Deferred {
     /// `size` and `modified` are what the lister said; `open` is asked once,
     /// and again after it failed.
@@ -105,14 +113,13 @@ impl Deferred {
     }
 }
 
-#[cfg(unix)]
 impl Blob for Deferred {
     fn size(&self) -> u64 {
         self.size
     }
 
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        std::os::unix::fs::FileExt::read_at(self.file()?, buf, offset)
+        file_read_at(self.file()?, buf, offset)
     }
 
     fn modified(&self) -> u128 {
@@ -120,6 +127,7 @@ impl Blob for Deferred {
     }
 }
 
+/// Each entry: where, what, and the number of this registration.
 type Mounts = Vec<(PathBuf, Arc<dyn Blob>, u64)>;
 static MOUNTS: Mutex<Mounts> = Mutex::new(Vec::new());
 static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
