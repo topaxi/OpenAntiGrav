@@ -785,7 +785,7 @@ pub(super) fn menu_page(
 fn prompt_draws(
     kind: &str,
     name: &str,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
 
     strings: &oag_ui::language::StringTable,
     skin: &oag_ui::menu::Skin,
@@ -809,7 +809,7 @@ fn prompt_draws(
                 oag_ui_screens::tag_entry::Labels {
                     title: say("OAG_PILOT_RENAME_TITLE", "RENAME PILOT"),
                     confirm: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::tag_entry_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::tag_entry_hint(Some(strings), back),
                 },
                 oag_ui_screens::prompt::accepts,
                 name,
@@ -840,14 +840,14 @@ fn prompt_draws(
                         "Name",
                         "OAG_PLAYER_NAME_TITLE",
                         "ENTER YOUR NAME",
-                        crate::settings::player::allowed,
+                        oag_ui_screens::player::allowed,
                     )
                 } else {
                     (
                         "Tag",
                         "OAG_PLAYER_TAG_TITLE",
                         "ENTER YOUR TAG",
-                        crate::settings::player::allowed_in_tag,
+                        oag_ui_screens::player::allowed_in_tag,
                     )
                 };
             let mut tag_entry = pulse_tag_entry(
@@ -856,7 +856,7 @@ fn prompt_draws(
                 oag_ui_screens::tag_entry::Labels {
                     title: say(id, english),
                     confirm: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::tag_entry_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::tag_entry_hint(Some(strings), back),
                 },
                 accepts,
                 if kind == "player-name" {
@@ -873,15 +873,15 @@ fn prompt_draws(
                 (
                     "OAG_PLAYER_NAME_TITLE",
                     "ENTER YOUR NAME",
-                    crate::settings::player::NAME_KEYS,
-                    crate::settings::player::MAX_NAME,
+                    oag_ui_screens::player::NAME_KEYS,
+                    oag_ui_screens::player::MAX_NAME,
                 )
             } else {
                 (
                     "OAG_PLAYER_TAG_TITLE",
                     "ENTER YOUR TAG",
-                    crate::settings::player::TAG_KEYS,
-                    crate::settings::player::MAX_TAG,
+                    oag_ui_screens::player::TAG_KEYS,
+                    oag_ui_screens::player::MAX_TAG,
                 )
             };
             let mut keyboard = oag_ui_screens::prompt::Keyboard::with_keys(
@@ -889,7 +889,7 @@ fn prompt_draws(
                     title: say(id, english),
                     delete: say("OAG_KEYBOARD_DELETE", "DEL"),
                     accept: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::keyboard_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::keyboard_hint(Some(strings), back),
                 },
                 if kind == "player-name-grid" {
                     &player.name
@@ -908,7 +908,7 @@ fn prompt_draws(
                     title: say("OAG_PILOT_RENAME_TITLE", "RENAME PILOT"),
                     delete: say("OAG_KEYBOARD_DELETE", "DEL"),
                     accept: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::keyboard_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::keyboard_hint(Some(strings), back),
                 },
                 name,
                 oag_raceplay::pilots::MAX_NAME,
@@ -978,24 +978,15 @@ fn pulse_tag_entry(
     text: &str,
 ) -> Result<oag_ui_screens::tag_entry::TagEntry> {
     let mut archives = oag_pulse::open(source).context("this source is not Pulse's own")?;
-    let skin_raw = archives
-        .read_name(oag_pulse::names::FRONTEND_ROOT)
-        .context("no front-end root on this disc")?;
-    let skin_xml = oag_tables::fexml::text(&skin_raw).context("front-end root text")?;
-    let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
-    let entry_raw = archives
-        .read_hash(oag_pulse::hashes::TAG_INPUT_SCREENS)
-        .context("no TagInput screens entry on this disc")?;
-    let xml = oag_tables::fexml::text(&entry_raw).context("TagInput entry text")?;
-    let geometry = oag_ui_screens::tag_entry::geometry(&xml, &globals, widget)
-        .with_context(|| format!("the {widget} TagInput was not found in it"))?;
-    let alphabet: String = oag_pulse::tag_input::ALPHABET
-        .chars()
-        .filter(|&c| accepts(c))
-        .collect();
-    Ok(oag_ui_screens::tag_entry::TagEntry::new(
-        labels, geometry, &alphabet, text,
-    ))
+    oag_ui_screens::tag_entry::read(
+        &mut archives,
+        oag_pulse::TITLE,
+        widget,
+        text,
+        labels,
+        accepts,
+    )
+    .map_err(anyhow::Error::msg)
 }
 
 /// Whether a `--menu-page` name asks for the shared two-person ship page

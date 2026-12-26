@@ -203,7 +203,7 @@ impl Prompt {
         atlas: &oag_ui::font::Atlas,
         back: crate::input::Button,
     ) -> Vec<oag_ui::hints::Hint> {
-        use crate::app::hints as words;
+        use oag_ui_screens::prompt::hints as words;
         let (line, at, presses) = match &self.model {
             Model::Keyboard(keyboard) => (
                 keyboard.hint(),
@@ -225,7 +225,7 @@ impl Prompt {
             ),
             Model::Confirm(_) | Model::Reader(_) => return Vec::new(),
         };
-        let entries = crate::app::hints::legend_entries(line, &presses);
+        let entries = words::legend_entries(line, &presses);
         oag_ui::hints::legend_wrapped(atlas, at, &entries, skin.pens())
     }
 
@@ -235,8 +235,8 @@ impl Prompt {
         match &self.model {
             Model::Keyboard(keyboard) => keyboard.accepts(c),
             Model::TagEntry(_) => match self.purpose {
-                Purpose::PlayerName => crate::settings::player::allowed(c),
-                Purpose::PlayerTag => crate::settings::player::allowed_in_tag(c),
+                Purpose::PlayerName => oag_ui_screens::player::allowed(c),
+                Purpose::PlayerTag => oag_ui_screens::player::allowed_in_tag(c),
                 _ => oag_ui_screens::prompt::accepts(c),
             },
             Model::Confirm(_) | Model::Reader(_) => oag_ui_screens::prompt::accepts(c),
@@ -386,7 +386,7 @@ mod tests {
             title: "NAME".into(),
             delete: "DEL".into(),
             accept: "OK".into(),
-            hint: crate::app::hints::keyboard_hint(None, Button::Triangle),
+            hint: oag_ui_screens::prompt::hints::keyboard_hint(None, Button::Triangle),
         };
         let prompt = Prompt::typing(
             Purpose::PlayerName,

@@ -3,7 +3,7 @@
 //!
 //! One name is stored for every title (`settings.player`); a title's [`Profile`] says whether it
 //! shows the name and whether it also uses a tag. Pulse plays its own `<TagInput>` cell row
-//! (`pilot_editor::Session::pulse_tag_entry`); every other title, and a Pulse source that
+//! ([`Entry`]); every other title, and a Pulse source that
 //! cannot spell the text, gets this project's grid.
 //!
 //! [`Profile`]: oag_title::profile::Profile
@@ -11,10 +11,10 @@
 use log::{debug, warn};
 
 use oag_ui_screens::campaign::footer::NavigationLegend;
-use oag_ui_screens::{prompt, tag_entry};
+use oag_ui_screens::player::entry::{Entry, Field};
 
 use crate::app::overlay::{Prompt, Purpose};
-use crate::settings::player::{self, Ask};
+use oag_ui_screens::player;
 
 use super::Session;
 
@@ -35,10 +35,10 @@ impl Session {
             self.interactive_launch,
             self.player_asked,
         );
-        let purpose = match ask {
-            Ask::Nothing => return,
-            Ask::Name => Purpose::PlayerName,
-            Ask::Tag => Purpose::PlayerTag,
+        let purpose = match Field::of(ask) {
+            None => return,
+            Some(Field::Name) => Purpose::PlayerName,
+            Some(Field::Tag) => Purpose::PlayerTag,
         };
         self.player_asked = true;
         self.open_player_prompt(purpose);
@@ -58,87 +58,50 @@ impl Session {
         let Some(shell) = &self.shell else {
             return;
         };
-        let profile = shell.title.profile;
-        let (length, id, english, initial, keys) = match purpose {
-            Purpose::PlayerName => (
-                profile.name_length,
-                "OAG_PLAYER_NAME_TITLE",
-                "ENTER YOUR NAME",
-                self.settings.player.name.clone(),
-                player::NAME_KEYS,
-            ),
-            Purpose::PlayerTag => (
-                profile.tag_length,
-                "OAG_PLAYER_TAG_TITLE",
-                "ENTER YOUR TAG",
-                self.settings.player.tag.clone(),
-                player::TAG_KEYS,
-            ),
+        let field = match purpose {
+            Purpose::PlayerName => Field::Name,
+            Purpose::PlayerTag => Field::Tag,
             _ => return,
         };
-        let Some(length) = length else {
+        let mut archives = self.tag_archives().ok();
+        let Some(opened) = Entry::open(
+            field,
+            shell.title,
+            archives.as_mut(),
+            field.stored(&self.settings.player),
+            Some(&shell.strings),
+            self.roles().back,
+        ) else {
             return;
         };
-        let limit = usize::from(length.value);
-        let widget = if purpose == Purpose::PlayerName {
-            "Name"
-        } else {
-            "Tag"
-        };
-        let title = self.say(id, english);
-        let accept = self.say("OAG_KEYBOARD_ACCEPT", "OK");
-        let entry_labels = tag_entry::Labels {
-            title: title.clone(),
-            confirm: accept.clone(),
-            hint: self.tag_entry_hint(),
-        };
-        let accepts: fn(char) -> bool = if purpose == Purpose::PlayerName {
-            player::allowed
-        } else {
-            player::allowed_in_tag
-        };
-        let prompt = match self.pulse_tag_entry(widget, &initial, entry_labels, accepts) {
-            Ok(entry) => {
-                debug!("player {widget}: using Pulse's own TagInput");
-                Prompt::tagging(purpose, entry)
-            }
-            Err(reason) => {
+        match opened.fallback {
+            None => debug!("player {field:?}: using Pulse's own TagInput"),
+            Some(reason) => {
                 debug!(
-                    "player {widget}: using the on-screen grid, not Pulse's TagInput - {reason}"
-                );
-                let labels = prompt::Labels {
-                    title,
-                    delete: self.say("OAG_KEYBOARD_DELETE", "DEL"),
-                    accept,
-                    hint: self.keyboard_hint(),
-                };
-                Prompt::typing(
-                    purpose,
-                    prompt::Keyboard::with_keys(labels, &initial, limit, keys),
+                    "player {field:?}: using the on-screen grid, not Pulse's TagInput - {reason}"
                 )
             }
+        }
+        let prompt = match opened.entry {
+            Entry::Row(row) => Prompt::tagging(purpose, *row),
+            Entry::Grid(grid) => Prompt::typing(purpose, *grid),
         };
         if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(prompt);
         }
     }
 
-    pub(super) fn say(&self, id: &str, english: &str) -> String {
-        self.shell
-            .as_ref()
-            .and_then(|shell| shell.strings.get(id))
-            .unwrap_or(english)
-            .to_string()
-    }
-
     /// A name or tag prompt was accepted: store it, and go on to the tag when this title uses
     /// one and none is stored. An empty answer changes nothing, so a stored name is never
     /// blanked by a prompt that was accepted without typing.
     pub(crate) fn player_entered(&mut self, purpose: &Purpose, text: &str) {
-        match purpose {
-            Purpose::PlayerName if self.settings.player.set_name(text) => {}
-            Purpose::PlayerTag if self.settings.player.set_tag(text) => {}
+        let field = match purpose {
+            Purpose::PlayerName => Field::Name,
+            Purpose::PlayerTag => Field::Tag,
             _ => return,
+        };
+        if !field.store(&mut self.settings.player, text) {
+            return;
         }
         if let Err(e) = self.save_settings() {
             warn!("cannot remember the player name: {e:#}");
@@ -151,12 +114,15 @@ impl Session {
         if let Some(campaign) = self.stack.campaign_mut() {
             campaign.set_tag(&self.settings.player.tag);
         }
-        if *purpose == Purpose::PlayerName
-            && self.shell.as_ref().is_some_and(|shell| {
-                shell.title.profile.asks_for_tag() && self.settings.player.tag().is_none()
-            })
+        if let Some(next) = self
+            .shell
+            .as_ref()
+            .and_then(|shell| field.then(&self.settings.player, &shell.title.profile))
         {
-            self.open_player_prompt(Purpose::PlayerTag);
+            self.open_player_prompt(match next {
+                Field::Name => Purpose::PlayerName,
+                Field::Tag => Purpose::PlayerTag,
+            });
         }
     }
 }
@@ -164,7 +130,7 @@ impl Session {
 /// `legend` with the stored tag set where `title` uses one, for a stage about to draw it.
 pub(crate) fn tagged(
     legend: Option<NavigationLegend>,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
     title: &oag_title::Title,
 ) -> Option<NavigationLegend> {
     legend.map(|legend| legend.with_tag(player.footer_tag(&title.profile)))

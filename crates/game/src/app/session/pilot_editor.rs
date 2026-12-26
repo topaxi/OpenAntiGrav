@@ -435,51 +435,32 @@ impl Session {
         self.pulse_tag_entry("Name", name, labels, prompt::accepts)
     }
 
-    /// Pulse's own `<TagInput name="{widget}">` row on `text`, over the authored alphabet
-    /// narrowed to what `accepts` allows. Shared by the pilot rename and the player name and
-    /// tag; the error is the first reason it cannot be used and the caller falls back to the grid.
-    pub(super) fn pulse_tag_entry(
+    /// The loaded disc, on a title whose own `<TagInput>` row it holds.
+    pub(super) fn tag_archives(&self) -> Result<oag_assets::Archives, &'static str> {
+        let source = &self
+            .race_options
+            .as_ref()
+            .ok_or("no disc source loaded yet")?
+            .source;
+        let title = self.shell.as_ref().ok_or("no front end loaded yet")?.title;
+        if title.profile.tag_input.is_none() {
+            return Err("this title has no TagInput of its own");
+        }
+        oag_assets::Archives::open(source, title).map_err(|_| "the disc did not open")
+    }
+
+    /// The title's own `<TagInput>` row ([`tag_entry::read`]) off the loaded disc. Shared by
+    /// the pilot rename and the player name and tag.
+    fn pulse_tag_entry(
         &self,
         widget: &str,
         text: &str,
         labels: tag_entry::Labels,
         accepts: impl Fn(char) -> bool,
     ) -> Result<TagEntry, &'static str> {
-        let name = text;
-        let source = self
-            .race_options
-            .as_ref()
-            .ok_or("no disc source loaded yet")?
-            .source
-            .clone();
-        let mut archives = oag_pulse::open(&source).map_err(|_| "not a Pulse source")?;
-
-        let skin_raw = archives
-            .read_name(oag_pulse::names::FRONTEND_ROOT)
-            .map_err(|_| "no front-end root on this disc")?;
-        let skin_xml =
-            oag_tables::fexml::text(&skin_raw).map_err(|_| "front-end root is not text")?;
-        let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
-
-        let entry_raw = archives
-            .read_hash(oag_pulse::hashes::TAG_INPUT_SCREENS)
-            .map_err(|_| "no TagInput screens entry on this disc")?;
-        let xml = oag_tables::fexml::text(&entry_raw).map_err(|_| "TagInput entry is not text")?;
-        let geometry = tag_entry::geometry(&xml, &globals, widget)
-            .ok_or("that TagInput was not found in it")?;
-
-        let alphabet: String = oag_pulse::tag_input::ALPHABET
-            .chars()
-            .filter(|&c| accepts(c))
-            .collect();
-        if name.chars().count() as u32 > geometry.tag_input.length {
-            return Err("the name is longer than the authored row");
-        }
-        if !name.chars().all(|c| alphabet.contains(c)) {
-            return Err("the name has a character the authored alphabet cannot show");
-        }
-
-        Ok(TagEntry::new(labels, geometry, &alphabet, name))
+        let title = self.shell.as_ref().ok_or("no front end loaded yet")?.title;
+        let mut archives = self.tag_archives()?;
+        tag_entry::read(&mut archives, title, widget, text, labels, accepts)
     }
 
     /// Asks whether to delete PILOT's file, and says what deleting it will

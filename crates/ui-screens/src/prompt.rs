@@ -63,6 +63,8 @@
 //! It is the same seam [`oag_ui::menu::Choice::labelled`] draws - what a row
 //! *stores* against what it *shows* - one layer up.
 
+pub mod hints;
+
 use oag_gameplay::input::{Button, Input};
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::menu::nav::{Dir, Nav};

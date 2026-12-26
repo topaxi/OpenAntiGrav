@@ -62,6 +62,45 @@ pub struct Geometry {
     pub bars: Vec<Fill>,
 }
 
+/// `title`'s own `<TagInput name="{widget}">` row on `text`, over its alphabet narrowed to what
+/// `accepts` allows, read off the disc behind `archives`. The error is the first reason it cannot
+/// be used, and the caller offers the grid instead.
+///
+/// **Every glyph `text` already holds must be one the authored alphabet can show**, checked
+/// before the row is built, so a character it cannot display is never silently dropped.
+pub fn read(
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    widget: &str,
+    text: &str,
+    labels: Labels,
+    accepts: impl Fn(char) -> bool,
+) -> Result<TagEntry, &'static str> {
+    let data = title
+        .profile
+        .tag_input
+        .ok_or("this title has no TagInput of its own")?;
+    let root = title.front_end.ok_or("this title has no front end")?.root;
+    let skin_raw = archives
+        .read_name(root)
+        .map_err(|_| "no front-end root on this disc")?;
+    let skin_xml = oag_tables::fexml::text(&skin_raw).map_err(|_| "front-end root is not text")?;
+    let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
+    let entry_raw = archives
+        .read_hash(data.screens)
+        .map_err(|_| "no TagInput screens entry on this disc")?;
+    let xml = oag_tables::fexml::text(&entry_raw).map_err(|_| "TagInput entry is not text")?;
+    let geometry = geometry(&xml, &globals, widget).ok_or("that TagInput was not found in it")?;
+    let alphabet: String = data.alphabet.chars().filter(|&c| accepts(c)).collect();
+    if text.chars().count() as u32 > geometry.tag_input.length {
+        return Err("the name is longer than the authored row");
+    }
+    if !text.chars().all(|c| alphabet.contains(c)) {
+        return Err("the name has a character the authored alphabet cannot show");
+    }
+    Ok(TagEntry::new(labels, geometry, &alphabet, text))
+}
+
 /// Reads one `<TagInput name="{widget_name}">` screen's own geometry out of
 /// `document` (already-expanded front-end XML), resolving `FEGlobals->`
 /// through `globals` - the caller's own read of `Skin.xml`, since neither
