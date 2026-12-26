@@ -34,6 +34,7 @@ impl SimSetup {
             foreign: None,
             mode,
             eliminator_kill_target: None,
+            eliminator_time_limit: None,
             laps_override: None,
             weapons_override: None,
             difficulty: oag_ai::Difficulty::default(),

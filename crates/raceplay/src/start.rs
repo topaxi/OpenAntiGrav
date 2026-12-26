@@ -35,6 +35,7 @@ impl Race {
         let SimSetup {
             mode,
             eliminator_kill_target,
+            eliminator_time_limit,
             laps_override,
             weapons_override,
             difficulty,
@@ -875,6 +876,7 @@ impl Race {
                     breadcrumbs,
                     repeat_falls: Default::default(),
                     weapons_on,
+                    eliminator_time_limit,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
                     respawn_destroyed: false,

@@ -818,6 +818,9 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let setup = SimSetup {
         mode: options.mode,
         eliminator_kill_target: rule.target,
+        eliminator_time_limit: (options.mode == Mode::Eliminator)
+            .then_some(options.eliminator_time_limit)
+            .flatten(),
         laps_override: crate::catalogue::launch_laps(title, &track, options),
         weapons_override: options.weapons_override,
         difficulty: options.difficulty,

@@ -72,6 +72,7 @@ impl Default for Options {
             eliminator_kill_target: None,
             zone_battle_target: None,
             eliminator_score_target: None,
+            eliminator_time_limit: None,
             eliminator_rules: oag_title::eliminator::RuleSet::Native,
             laps_override: None,
             weapons_override: None,
