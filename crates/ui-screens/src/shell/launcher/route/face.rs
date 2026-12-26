@@ -6,9 +6,11 @@
 use std::sync::{Mutex, OnceLock};
 
 use oag_hud::sprite::DecodedImage;
-use oag_ui::frontend::Draw;
+use oag_ui::frontend::{Align, Draw};
 
-use super::super::lettering::{self, ABOVE, BELOW, Face, PAD, SIZES, cell, key};
+use super::super::lettering::{
+    self, ABOVE, BELOW, Face, PAD, SIZES, cell, key, mark_cell, mark_key,
+};
 use super::kit::{self, Ink, Rect, Rgba, mix};
 
 fn face() -> &'static Face {
@@ -16,13 +18,55 @@ fn face() -> &'static Face {
     FACE.get_or_init(|| lettering::parse(lettering::TEXT))
 }
 
-/// The sheet entries: every letter at every size.
+/// The sheet entries: every letter and accent at every size.
 #[must_use]
 pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
     lettering::letters(face(), pixels)
         .into_iter()
         .filter_map(|(key, width, height, svg)| kit::raster(key, &svg, width, height))
         .collect()
+}
+
+/// The letter under an accent, and the accent.
+fn bare(letter: char) -> (char, Option<(&'static str, f32)>) {
+    match face().accents.get(&letter) {
+        Some(&(bare, mark, along)) => (bare, Some((mark, along))),
+        None => (letter, None),
+    }
+}
+
+/// Whether the face has every letter and digit of `text`.
+fn sets(text: &str) -> bool {
+    text.chars()
+        .flat_map(char::to_uppercase)
+        .all(|c| !c.is_alphanumeric() || face().glyphs.contains_key(&bare(c).0))
+}
+
+/// How far accents may reach out of the title's room, above it and below: clear of the header
+/// and of the line under the title.
+const SPARE_ABOVE: f32 = 5.0;
+const SPARE_BELOW: f32 = 1.5;
+
+/// The baseline and the capitals' height of a line in `room` that is `high` without accents: an
+/// accented one is as much smaller as its accents need.
+fn seat(text: &str, [_, top, _, tall]: Rect, high: f32) -> (f32, f32) {
+    let face = face();
+    let (mut over, mut under) = (0.0f32, 0.0f32);
+    for letter in text.chars().flat_map(char::to_uppercase) {
+        if let Some(mark) = bare(letter).1.and_then(|(mark, _)| face.marks.get(mark)) {
+            over = over.max(mark.ink[3] / face.cap - 1.0);
+            under = under.max(-mark.ink[1] / face.cap);
+        }
+    }
+    if over + under == 0.0 {
+        return (top + (tall + high) / 2.0, high);
+    }
+    let (first, last) = (top - SPARE_ABOVE, top + tall + SPARE_BELOW);
+    let high = high.min((last - first) / (1.0 + over + under));
+    let base = (top + (tall + high) / 2.0)
+        .min(last - under * high)
+        .max(first + (1.0 + over) * high);
+    (base, high)
 }
 
 /// A letter in its place, in grid units: where its origin is on the baseline, and how high its
@@ -41,10 +85,8 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
     let face = face();
     let (mut pen, mut last, mut end) = (0.0, None, 0.0);
     let mut words: Vec<Vec<(char, f32)>> = vec![Vec::new()];
-    for letter in text
-        .chars()
-        .map(|c| oag_ui::font::base_letter(c).to_ascii_uppercase())
-    {
+    for whole in text.chars().flat_map(char::to_uppercase) {
+        let letter = bare(whole).0;
         let Some(glyph) = face.glyphs.get(&letter) else {
             pen += face.space;
             last = None;
@@ -59,18 +101,19 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
             pen -= glyph.left;
         }
         if let Some(word) = words.last_mut() {
-            word.push((letter, pen));
+            word.push((whole, pen));
         }
         end = pen + glyph.right;
         pen += glyph.advance;
         last = Some(letter);
     }
     let high = tall.min(wide * face.cap / f32::max(end, 1.0));
+    let (base, high) = seat(text, [left, top, wide, tall], high);
     let unit = high / face.cap;
     let slot = |(letter, pen): (char, f32)| Slot {
         letter,
         x: left + pen * unit,
-        base: top + (tall + high) / 2.0,
+        base,
         high,
     };
     words
@@ -84,6 +127,12 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
 /// their place in it: one that stays the same keeps it, any other turns into the letter that
 /// takes its place, and the rest of the word follows the last one matched.
 pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned: f32) {
+    // A title the face cannot set in full is all in the built-in font, never short of a letter.
+    if !sets(to) {
+        plain(ink, to, room, color);
+        return;
+    }
+    let from = if sets(from) { from } else { "" };
     let after = place(to, room);
     // Never waits: the art worker holds the fields while it works them out.
     let kept = (turned < 1.0 && from != to)
@@ -101,12 +150,17 @@ pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned
     let [left, top, _, tall] = room;
     let height = |words: &[Vec<Slot>]| words.iter().flatten().next().map_or(tall, |s| s.high);
     let high = mix(height(&before), height(&after), t);
+    let level = |words: &[Vec<Slot>]| {
+        let first = words.iter().flatten().next();
+        first.map_or(top + tall, |s| s.base)
+    };
+    let base = mix(level(&before), level(&after), t);
     // Where a letter stands in its own line, whatever that line's size.
     let stands = |slot: Slot| (slot.x - left) / slot.high;
     let slot = |letter, stands: f32| Slot {
         letter,
         x: left + stands * high,
-        base: top + (tall + high) / 2.0,
+        base,
         high,
     };
     let faint = |share: f32| [color[0], color[1], color[2], color[3] * share];
@@ -151,16 +205,56 @@ pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned
     }
 }
 
+/// `text` in the built-in font, as large as `room` takes it.
+fn plain(ink: &mut Ink, text: &str, [left, top, wide, tall]: Rect, color: Rgba) {
+    let scale = (wide / kit::text_width(text, 1.0).max(1.0)).min(3.0);
+    let y = top + (tall - 7.0 * scale) / 2.0;
+    ink.text([left, y], scale, Align::Left, color, text);
+}
+
+/// The size on the sheet a letter `high` grid units high is drawn from.
+fn sheet_size(ink: &Ink, high: f32) -> u32 {
+    let sizes = SIZES.map(|s| super::sized(s, ink.pixels));
+    sizes
+        .into_iter()
+        .find(|&s| s as f32 >= high * ink.pixels)
+        .unwrap_or(sizes[sizes.len() - 1])
+}
+
+/// The accent of the letter in `slot`, off the sheet.
+fn accent(ink: &mut Ink, slot: Slot, color: Rgba) {
+    let face = face();
+    let Some((name, along)) = bare(slot.letter).1 else {
+        return;
+    };
+    let size = sheet_size(ink, slot.high);
+    let (Some(mark), Some(placed)) = (face.marks.get(name), ink.sheet.get(&mark_key(name, size)))
+    else {
+        return;
+    };
+    let texel = slot.high / size as f32;
+    let unit = slot.high / face.cap;
+    let (width, height) = mark_cell(face, mark, size);
+    ink.out.push(Draw::Sprite {
+        rect: [
+            slot.x + (along + mark.ink[0]) * unit - PAD * texel,
+            slot.base - mark.ink[3] * unit - PAD * texel,
+            width as f32 * texel,
+            height as f32 * texel,
+        ],
+        uv: kit::whole_uv(placed),
+        color,
+    });
+}
+
 /// A letter at rest: its picture off the sheet.
 fn still(ink: &mut Ink, slot: Slot, color: Rgba) {
+    accent(ink, slot, color);
     let face = face();
-    let glyph = &face.glyphs[&slot.letter];
-    let sizes = SIZES.map(|s| super::sized(s, ink.pixels));
-    let size = sizes
-        .into_iter()
-        .find(|&s| s as f32 >= slot.high * ink.pixels)
-        .unwrap_or(sizes[sizes.len() - 1]);
-    let Some(placed) = ink.sheet.get(&key(slot.letter, size)) else {
+    let letter = bare(slot.letter).0;
+    let glyph = &face.glyphs[&letter];
+    let size = sheet_size(ink, slot.high);
+    let Some(placed) = ink.sheet.get(&key(letter, size)) else {
         return;
     };
     let texel = slot.high / size as f32;
@@ -225,7 +319,8 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Fields>> {
 fn letters_of(text: &str) -> impl Iterator<Item = char> {
     let face = face();
     text.chars()
-        .map(|c| oag_ui::font::base_letter(c).to_ascii_uppercase())
+        .flat_map(char::to_uppercase)
+        .map(|c| bare(c).0)
         .filter(move |c| face.glyphs.contains_key(c))
 }
 
@@ -400,7 +495,7 @@ fn rows(high: f32) -> usize {
 }
 
 /// Draws a shape `t` of the way from one letter to another, `None` for no letter at all: a letter
-/// thins away to nothing and grows from it.
+/// thins away to nothing and grows from it. Accents fade.
 fn morph(
     ink: &mut Ink,
     fields: &Fields,
@@ -409,7 +504,13 @@ fn morph(
     color: Rgba,
     t: f32,
 ) {
-    let field = |letter: Option<char>| letter.and_then(|c| fields.get(c));
+    for (letter, share) in [(shapes.0, 1.0 - t), (shapes.1, t)] {
+        let faint = [color[0], color[1], color[2], color[3] * share];
+        if let Some(letter) = letter {
+            accent(ink, Slot { letter, ..slot }, faint);
+        }
+    }
+    let field = |letter: Option<char>| letter.and_then(|c| fields.get(bare(c).0));
     let (a, b) = (field(shapes.0), field(shapes.1));
     let sample = |row: usize, column: usize| match (a, b) {
         (Some(a), Some(b)) => mix(a[row][column], b[row][column], t),

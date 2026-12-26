@@ -440,6 +440,8 @@ enum Step {
     Team(Box<team::Questions>),
     /// An ending the player acknowledges.
     Report {
+        /// The title, where the first line is not one.
+        title: String,
         lines: Vec<String>,
         play: Option<String>,
         /// It says that something did not work.
@@ -910,8 +912,15 @@ impl Launcher {
                 self.report(lines, None);
             }
             Added::Failed(why) => {
+                let title = match &self.add.step {
+                    Step::Working { game, .. } => game.to_uppercase(),
+                    _ => String::new(),
+                };
                 let lines = vec![self.words().say("OAG_ADD_FAILED").replace("{reason}", &why)];
                 self.report_wrong(lines);
+                if let Step::Report { title: shown, .. } = &mut self.add.step {
+                    *shown = title;
+                }
             }
             Added::Done {
                 kind,
@@ -968,6 +977,7 @@ impl Launcher {
     fn report(&mut self, lines: Vec<String>, play: Option<String>) {
         self.add.focus = 0;
         self.add.step = Step::Report {
+            title: String::new(),
             lines,
             play,
             wrong: false,
@@ -978,6 +988,7 @@ impl Launcher {
     fn report_wrong(&mut self, lines: Vec<String>) {
         self.add.focus = 0;
         self.add.step = Step::Report {
+            title: String::new(),
             lines,
             play: None,
             wrong: true,
@@ -1187,12 +1198,19 @@ impl Launcher {
                 })],
                 1,
             ),
-            Step::Report { lines, wrong, .. } => {
+            Step::Report {
+                title,
+                lines,
+                wrong,
+                ..
+            } => {
                 // A short first line is the title: a file's name, or that a game is ready.
                 let (title, rest) = match lines.split_first() {
-                    Some((first, rest)) if first.chars().count() <= TITLE_LETTERS => {
-                        (first.clone(), rest.to_vec())
-                    }
+                    _ if !title.is_empty() => (title.clone(), lines.clone()),
+                    Some((first, rest)) if first.chars().count() <= TITLE_LETTERS => (
+                        first.trim_end_matches([':', ' ']).to_string(),
+                        rest.to_vec(),
+                    ),
                     _ => (String::new(), lines.clone()),
                 };
                 let good = if *wrong { 0 } else { rest.len() };
