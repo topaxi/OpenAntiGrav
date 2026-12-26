@@ -159,6 +159,11 @@ pub const INHERITED: &[(&str, u16, u16)] = &[
 /// `hexagonalshield_rich` shell (the vertex bounding boxes of the two shells agree to within a few
 /// percent for Feisar), is a blended state word, and neither authors anything else for it.
 ///
+/// `2048_magnetic_shield` is the same shell on 2048's own craft. The tint its ribbons leave on
+/// 2048's screen fits this pair and none of alpha-over, `ONE`/`ONE` and
+/// `ONE`/`ONE_MINUS_SRC_ALPHA` (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "The blend
+/// pair").
+///
 /// `wo2048_muzzleflash` is 2048's own name for the Cannon's flash material: it sits in the same
 /// `hd_muzzleflash.rcsmodel`, under `Data\Weapons2048`, where HD's and Omega's copies bind
 /// `hd_muzzleflash`, and is a blended state word over the same `pulse_muzzleflash_glow` picture.
@@ -168,6 +173,7 @@ pub const EQUIVALENT: &[(&str, &str)] = &[
         "cf_startbeam_glow",
     ),
     ("2048_shipshield_old", "hexagonalshield_rich"),
+    ("2048_magnetic_shield", "hexagonalshield_rich"),
     ("wo2048_muzzleflash", "hd_muzzleflash"),
 ];
 
@@ -232,6 +238,11 @@ mod tests {
             assert!(INHERITED.binary_search_by(|row| row.0.cmp(name)).is_err());
         }
 
+        assert_eq!(
+            inherited("ships/materials/2048_Magnetic_Shield.rcsmaterial"),
+            Some((Factor::SrcAlpha, Factor::One)),
+            "2048's own shell adds its light, as HD's does"
+        );
         assert_eq!(inherited("nothing_like_it.rcsmaterial"), None);
     }
 }

@@ -148,3 +148,25 @@ fn a_title_with_a_table_takes_no_hd_bomb_record() {
     race.view.hd_bomb_blasts[0] = Some(crate::bomb_blast::hd::HdBlast::new(Vec3::ZERO, Vec3::Y));
     assert!(added(&race).is_empty());
 }
+
+/// A raised Shield lights the road from two units over its craft, whoever holds it, while the
+/// shell is drawn. Zone Battle's gate keeps it off.
+#[test]
+fn a_raised_shield_lights_every_mode_but_zone_battle() {
+    for title in [oag_2048::TITLE, oag_omega::TITLE] {
+        let mut race = race_of(title);
+        assert!(added(&race).is_empty(), "{}: no Shield is up", title.name);
+        for slot in [0, 1] {
+            race.view.shield[slot].activate();
+        }
+        let lights = added(&race);
+        assert_eq!(lights.len(), 2, "{}", title.name);
+        let craft = race.view.ship_model_matrix_of(&race.core, 1);
+        let at = craft.w_axis.truncate() + craft.y_axis.truncate().normalize() * 2.0;
+        assert_eq!(lights[1].position, [at.x, at.y, at.z, 1.0]);
+        assert_eq!(lights[1].colour, [2.0, 9.0, 10.0, 5.0]);
+
+        race.core.sim.world.zone_battle = Some(Default::default());
+        assert!(added(&race).is_empty(), "{}: Zone Battle", title.name);
+    }
+}

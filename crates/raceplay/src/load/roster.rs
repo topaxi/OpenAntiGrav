@@ -388,15 +388,31 @@ pub(super) fn own_cockpit(
 /// takes. The craft's source, not the track's: the shell is loaded from the
 /// craft's archives (`livery::shield::shell`), so a two-title race with a PSP craft
 /// on a PS2 circuit must still tint.
-pub(super) fn shield_palette(
+///
+/// One test of the mode (`>= 0x17`) raises an Autopilot's Shield and slows the colour in 2048's
+/// own events, so [`oag_title::Title::weapon_shields`] answers for both
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+pub(crate) fn shield_palette(
     options: &crate::Options,
     craft_title: &oag_title::Title,
-    platform: oag_assets::Platform,
+    (platform, track): (oag_assets::Platform, &str),
 ) -> oag_fx::shield::Palette {
     if own_shield(options, craft_title) {
         return oag_fx::shield::OWN_PALETTE;
     }
-    crate::weapon_fx::shield::palette_of(craft_title.looks.shield_palette.on(platform))
+    let palette =
+        crate::weapon_fx::shield::palette_of(craft_title.looks.shield_palette.on(platform));
+    let own_event = craft_title
+        .weapon_shields(track, options.add_on_campaign.as_deref())
+        .raised;
+    if own_event {
+        oag_fx::shield::Palette {
+            colour_rate: oag_fx::shield::CONTENT_2048_COLOUR_RATE,
+            ..palette
+        }
+    } else {
+        palette
+    }
 }
 
 #[cfg(feature = "view")]
@@ -404,10 +420,10 @@ pub(super) fn shield_palette(
 pub(super) fn shield_targets(
     options: &crate::Options,
     craft_title: &oag_title::Title,
-    platform: oag_assets::Platform,
+    source: (oag_assets::Platform, &str),
     (liveries, cockpit_alpha): (&[oag_livery::Livery], f32),
 ) -> Vec<Option<[f32; 4]>> {
-    let palette = shield_palette(options, craft_title, platform);
+    let palette = shield_palette(options, craft_title, source);
     liveries
         .iter()
         .map(|l| shield_target(l.shield_colour, cockpit_alpha, &palette))

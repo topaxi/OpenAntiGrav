@@ -56,10 +56,13 @@ pub(super) fn shield_model(
         })?;
     let psp2 = mesh::rcs::psp2::is_psp2(&geometry);
     let (mut model, built, colour) = if psp2 {
-        let (model, built) = mesh::rcs::psp2::build(name, &geometry, None, &mut |path| {
+        let (mut model, built) = mesh::rcs::psp2::build(name, &geometry, None, &mut |path| {
             textures.read(archives, path)
         })
         .map_err(|error| format!("{name}: its .rcsmodel does not build ({error:#})"))?;
+        // Both titles draw every model by its material's state word; the shells' `0x39` culls, so
+        // the far side's ribbons do not show through the near side.
+        model.honour_cull();
         let half = archives.layout.platform == oag_assets::Platform::Vita;
         (model, built.describe(), shield_colour_psp2(&geometry, half))
     } else {
@@ -146,14 +149,10 @@ fn shield_colour(geometry: &[u8]) -> Option<[f32; 4]> {
 /// wherever such a colour occurs (Omega's Zone, an HD-content shell).
 fn shield_colour_psp2(geometry: &[u8], half: bool) -> Option<[f32; 4]> {
     let model = oag_rcs::rcsmodel::psp2::parse(geometry).ok()?;
-    let (value, alpha_unread) = model.materials.iter().find_map(|material| {
-        let value = material.param(oag_fx::absorb_shell::SHIELD_COLOUR)?;
-        let unread = material
-            .name
-            .to_ascii_lowercase()
-            .ends_with("2048_magnetic_shield.rcsmaterial");
-        Some((value, unread))
-    })?;
+    let value = model
+        .materials
+        .iter()
+        .find_map(|material| material.param(oag_fx::absorb_shell::SHIELD_COLOUR))?;
     let flush = |x: f32| {
         if half && (!x.is_finite() || (x != 0.0 && x.abs() < HALF_MIN_NORMAL)) {
             0.0
@@ -161,15 +160,11 @@ fn shield_colour_psp2(geometry: &[u8], half: bool) -> Option<[f32; 4]> {
             x
         }
     };
-    let [r, g, b, a] = match value[..] {
-        [r, g, b, a] => [flush(r), flush(g), flush(b), flush(a)],
-        [r, g, b] => [flush(r), flush(g), flush(b), 0.0],
-        _ => return None,
-    };
-    // `2048_Magnetic_Shield`'s program declares `ShieldColour` as three components, so
-    // the alpha it authors (`0`) never reaches a pixel. This pipeline does read the alpha,
-    // so it stands as `1` (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
-    Some([r, g, b, if alpha_unread { 1.0 } else { a }])
+    match value[..] {
+        [r, g, b, a] => Some([flush(r), flush(g), flush(b), flush(a)]),
+        [r, g, b] => Some([flush(r), flush(g), flush(b), 0.0]),
+        _ => None,
+    }
 }
 
 /// Whether a Vita/PS4 shell's material is `2048_shipshield_old` (or the cockpit sphere's

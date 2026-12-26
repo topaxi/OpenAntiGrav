@@ -729,6 +729,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }
+        Surface::MagneticShield { squared_coverage } => program(
+            [0.0; 3],
+            0.0,
+            1.0,
+            [
+                PROGRAM_SHIELD_LIGHTNING,
+                if squared_coverage { 2.0 } else { 1.0 },
+            ],
+        ),
         Surface::WeaponGlow {
             glow,
             constant,

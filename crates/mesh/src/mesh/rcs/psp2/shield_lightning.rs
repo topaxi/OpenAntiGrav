@@ -46,14 +46,51 @@ fn is_shell(material: &Material) -> bool {
         || ends_with(material, "hd_shipshield_old.rcsmaterial")
 }
 
+/// Any shell of the lineage: each program multiplies its output by `VertexColour1.w`, the fade
+/// painted along the shell.
+pub(super) fn is_shield(material: &Material) -> bool {
+    is_shell(material) || is_magnetic(material)
+}
+
+fn is_magnetic(material: &Material) -> bool {
+    ends_with(material, "2048_magnetic_shield.rcsmaterial")
+}
+
 /// `2048_magnetic_shield`'s `(u, v)` scroll in texture units per second: its authored
 /// `Speed_multiplier` along `u`; `None` for any other material.
 pub(super) fn magnetic_scroll(material: &Material) -> Option<[f32; 2]> {
-    if !ends_with(material, "2048_magnetic_shield.rcsmaterial") {
+    if !is_magnetic(material) {
         return None;
     }
     let rate = *material.param(name_hash(SPEED_MULTIPLIER))?.first()?;
     (rate.is_finite() && rate != 0.0).then_some([rate, 0.0])
+}
+
+/// The glow-table slot (entry index plus one) of `entry`, added when the table has no such row;
+/// `None` with the table full.
+fn admit(emissive: &mut Vec<Described>, entry: Described) -> Option<u32> {
+    let at = emissive.iter().position(|e| *e == entry).or_else(|| {
+        (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+            emissive.push(entry);
+            emissive.len() - 1
+        })
+    })?;
+    u32::try_from(at + 1).ok()
+}
+
+/// A material that reads its glow-table row and no third picture.
+fn entry_alone(slot: u32) -> Add {
+    Add {
+        slot,
+        texture: None,
+        colour: None,
+        alpha_gated: false,
+        swapped: false,
+        vertex_tint: false,
+        authored_tint: None,
+        phase: 0.0,
+        unlit: false,
+    }
 }
 
 /// Admits each shell material of the first two kinds whose picture, weight and program rates all read,
@@ -67,6 +104,15 @@ pub(super) fn plan(
     report: &mut Report,
 ) {
     for (index, material) in decoded.materials.iter().enumerate() {
+        if is_magnetic(material) {
+            let entry = Described::of(Surface::MagneticShield {
+                squared_coverage: !ps4,
+            });
+            if let Some(slot) = admit(emissive, entry) {
+                plan.adds[index] = Some(entry_alone(slot));
+            }
+            continue;
+        }
         if !is_shell(material) {
             continue;
         }
@@ -99,13 +145,7 @@ pub(super) fn plan(
             noise_rate: rates.noise_rate,
             noise_scale: rates.noise_scale,
         });
-        let at = emissive.iter().position(|e| *e == entry).or_else(|| {
-            (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
-                emissive.push(entry);
-                emissive.len() - 1
-            })
-        });
-        let Some(slot) = at.and_then(|at| u32::try_from(at + 1).ok()) else {
+        let Some(slot) = admit(emissive, entry) else {
             crate::mesh::rcs::census::claim(
                 index,
                 "shield_lightning",
@@ -115,15 +155,8 @@ pub(super) fn plan(
             continue;
         };
         plan.adds[index] = Some(Add {
-            slot,
             texture: Some(texture),
-            colour: None,
-            alpha_gated: false,
-            swapped: false,
-            vertex_tint: false,
-            authored_tint: None,
-            phase: 0.0,
-            unlit: false,
+            ..entry_alone(slot)
         });
         crate::mesh::rcs::census::claim(
             index,

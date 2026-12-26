@@ -121,7 +121,9 @@ pub(super) const PROGRAM_ICE_GLASS: f32 = 10.0;
 /// `Emissive::program`'s mode for Omega's `2048_shipshield_old` shield shell: the diffuse
 /// colour scrolled along `u` at the tint's `y`, plus the third binding scrolled by the clock and
 /// a noise (its alpha, `v` scaled by the offset and moved at the tint's `z`), times the tint's
-/// `x`, at the second coordinate set. See `psp2::shield_lightning`.
+/// `x`, at the second coordinate set. The second lane is above zero on 2048's magnetic shell, which
+/// has neither tap: `1` scales the colour by the vertex alpha, `2` also squares the coverage. See
+/// `psp2::shield_lightning`.
 pub(super) const PROGRAM_SHIELD_LIGHTNING: f32 = 11.0;
 
 /// `Emissive::program`'s mode for HD's emissive-in-alpha families (`diffuse_emissive_alpha*`,

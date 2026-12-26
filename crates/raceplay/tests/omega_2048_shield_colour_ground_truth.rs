@@ -94,7 +94,7 @@ fn shield_of(
 fn lightning_of(model: &oag_mesh::mesh::Model) -> Option<Lightning> {
     let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .into_iter()
-        .find(|e| e.program[0] == Program::ShieldLightning.lane())?;
+        .find(|e| e.program == [Program::ShieldLightning.lane(), 0.0])?;
     Some(Lightning {
         weight: entry.tint[0],
         diffuse_scroll: entry.tint[1],
@@ -186,6 +186,8 @@ fn every_2048_hd_content_shell_carries_the_programs_lightning() {
     for team in ["Feisar", "Assegai", "Qirex", "Piranha", "Goteki", "EGX"] {
         let (_, _, _, lightning) = shield_of(&mut archives, oag_2048::TITLE, team);
         assert_lightning(lightning, team);
+        let (livery, _) = livery_of(&mut archives, oag_2048::TITLE, team);
+        assert_painted_fade(livery.shield.as_ref().expect("a shell"), team);
     }
     assert_lightning(cockpit_lightning(&mut archives), "cockpit");
 }
@@ -214,6 +216,27 @@ fn assert_magnetic_scroll(archives: &mut oag_assets::Archives, title: &'static o
     assert!(
         shell.vertices.iter().any(|v| v.anim != 0),
         "no vertex names the track"
+    );
+    assert_painted_fade(shell, r"Feisar2048\1");
+}
+
+/// Every shell program multiplies its alpha by `VertexColour1.w`, painted from nothing at the
+/// ends of a ribbon to full along it.
+fn assert_painted_fade(shell: &oag_mesh::mesh::Model, what: &str) {
+    let alpha = |wanted: fn(f32) -> bool| shell.vertices.iter().any(|v| wanted(v.colour[3]));
+    assert!(alpha(|a| a == 0.0), "{what}: no vertex fades out");
+    let most = shell
+        .vertices
+        .iter()
+        .map(|v| v.colour[3])
+        .fold(0.0, f32::max);
+    assert!(
+        most > 0.5,
+        "{what}: no vertex is painted in, {most} at most"
+    );
+    assert!(
+        !shell.transparent_draws.is_empty() && shell.transparent_draws.iter().all(|d| d.culled),
+        "{what}: the shell's state word culls its back faces"
     );
 }
 
