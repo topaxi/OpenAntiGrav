@@ -874,7 +874,6 @@ fn front(
     disc: Option<&Shell>,
     options: &Options,
     (player, ask): (&Player, bool),
-    keeper: &records::Keeper,
 ) -> Result<Front, String> {
     let shown = locks.offer(offer, records, &session.pick.class);
     let pick = fitted(&session.pick, &shown);
@@ -886,7 +885,7 @@ fn front(
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
-                .with_records(keeper.store())
+                .with_records(records.clone())
                 .with_variants(variants(offer))
                 .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
         });
@@ -903,7 +902,7 @@ fn front(
         front
             .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
-            .with_records(keeper.store())
+            .with_records(records.clone())
             .with_variants(variants(offer))
             .with_naming(Naming::new(player.clone(), None), ask)
     })

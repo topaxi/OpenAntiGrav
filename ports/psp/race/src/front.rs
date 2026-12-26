@@ -135,14 +135,12 @@ pub struct Front {
     /// What the profile has opened of it: what the RACE page offers.
     shown: Offer,
     locks: Locks,
-    /// The card's records the locks were last answered from.
+    /// The card's records, as the locks, the VARIANT row and the RECORDS page read them.
     records: oag_records::Store,
     pick: Pick,
     settings: Settings,
     /// Why the last race did not start, drawn over the page.
     note: Option<String>,
-    /// What the records file holds, for the RECORDS page.
-    records: Store,
     /// The VARIANT row's source; the row is not shown without it.
     variants: Option<Variants>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
@@ -257,7 +255,7 @@ impl Front {
         if let Some(legend) = &mut legend {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
-        Ok(Self {
+        let mut front = Self {
             sheet,
             atlases,
             faces,
@@ -286,7 +284,6 @@ impl Front {
             pick,
             settings,
             note: None,
-            records: Store::default(),
             variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
             legend,
             naming,
@@ -297,7 +294,9 @@ impl Front {
             resume_campaign: None,
             lines: Vec::new(),
             layout,
-        })
+        };
+        front.offer_variants();
+        Ok(front)
     }
 
     /// What the records file holds now.
