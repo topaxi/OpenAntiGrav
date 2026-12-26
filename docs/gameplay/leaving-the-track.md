@@ -139,7 +139,8 @@ the time that circuit was built for.
 
 `oag_title::recovery::CircuitClocks` holds the numbers by a circuit's folder and
 `respawn::reset_triggers_for` makes the race's table of them; the speed plan throws its craft no
-further than that table allows. A mixed room compares the whole table (`RaceSim::rules_hash`). 2048 and
+further than that table allows. A plan a port stored carries that table in its stamp where it is not Pulse's, so one
+learned under other clocks is refused (`speed_plan/baked.rs`). A mixed room compares the whole table (`RaceSim::rules_hash`). 2048 and
 Omega share the rule: **ported** to both, each with its own disc test (`air_clock_ground_truth.rs`).
 
 **What it changed for a player** (`air_time_sweep`, every take-off of a lap flown in 120 ways, four classes,
