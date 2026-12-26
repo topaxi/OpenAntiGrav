@@ -40,13 +40,14 @@ additive and the rest). Sebenco Climb's two searchlights (`SrchlightShape1/2`, a
 header byte 3 `0x01`, a white-to-black vertex-colour ramp over a grey `spotlite_ADD.tga`) are the
 visible case: a GE list of the frame (2026-12-26, PPSSPP software renderer, USA disc) has their
 two PRIMs with `FOGEN` 0, blend `SRC_ALPHA` to `FIX` white, alpha test `GREATER 0`, depth test
-`GEQUAL` with writes off, and texture-and-vertex modulate. Fogged, the ramp turns the circuit's
+`GEQUAL` with writes off, and no texture-function command (modulate assumed, the initial state). Fogged, the ramp turns the circuit's
 near-white fog colour and the beam is a solid white bar. This engine draws these batches without
 fog (`oag_vex::vex::Batch::takes_no_fog`, `oag_mesh::mesh::NO_FOG_MARK`).
 
-On mist-free frames of the original and ours at the same pose and clock, a box on the beam reads
-181/222/255 against 186/227/255 and a box across each edge is within 3 grey (the original's mist
-was zeroed in RAM; see "Not measured"). The beam sweeps with the scenery clock and ours matches
+On mist-free frames of the original and ours at the same pose and clock (the original's mist
+zeroed in RAM), 8 x 8 boxes at row 66 read 181/222/255 against 186/227/255 on the beam and within
+3 grey across each edge. Higher up, near the upper left edge beside the antenna tower, single
+4 x 4 samples differ by up to 26 grey; the cause is not established. The beam sweeps with the scenery clock and ours matches
 its angle at four moments over 2.5 s. Confidence **95**.
 
 Batches with bit `0x01` and not `0x08`, per pass class (opaque / `0x100` / `0x200` / `0x800`):
