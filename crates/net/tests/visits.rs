@@ -192,6 +192,12 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
     lab.people[ada].host_over(room, "every person has finished", board());
     lab.until("the hosted end", |lab| lab.server.hosted_races() == 0);
     drop(host);
+    // A raced hosted room, once closed, is not one that closed without a race.
+    for who in [bob, ada] {
+        lab.people[who].leave();
+        lab.until("left", |lab| !in_room(lab, who));
+    }
+    lab.pump();
     let second = Day {
         connections: 1,
         peak_people: 3,
