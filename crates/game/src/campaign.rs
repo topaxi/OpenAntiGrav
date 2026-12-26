@@ -8,6 +8,7 @@
 //! selection screens.
 
 use anyhow::{Context, Result};
+use oag_raceplay::campaign::read_grids;
 use oag_tables::race_campaign::{self, Grid};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::{CellSelection, Layout};
@@ -22,7 +23,9 @@ pub mod hit;
 pub mod medal_art;
 pub mod pure_art;
 pub mod pure_chain;
-pub mod pure_list;
+#[cfg(test)]
+#[path = "campaign/pure_list_tests.rs"]
+mod pure_list_tests;
 pub mod pure_unlocks;
 
 /// `Data\Plugins\PI001\GUI\CellMode_Definition.xml` - the file Pulse's own
@@ -501,19 +504,16 @@ fn read_hd_texture(
         && let Some((_, blob)) = archives
             .read_every_name(path)
             .into_iter()
-            .find(|(label, _)| same_archive(label, oag_hd::campaign::PER_DIFFICULTY_MEDAL_ARCHIVE))
+            .find(|(label, _)| {
+                oag_raceplay::campaign::same_archive(
+                    label,
+                    oag_hd::campaign::PER_DIFFICULTY_MEDAL_ARCHIVE,
+                )
+            })
     {
         return Ok(blob);
     }
     archives.read_name(path)
-}
-
-/// Whether `label` names the archive `wanted` does, by file name and ignoring
-/// case: a disc labels its archives `PS3_GAME/USRDIR/DATA04.PSARC`, the PSN
-/// install `.../USRDIR/data04.psarc`.
-fn same_archive(label: &str, wanted: &str) -> bool {
-    let name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_ascii_uppercase();
-    name(label) == name(wanted)
 }
 
 /// [`load`]'s Wipeout HD/Fury branch - the same shape, off
@@ -1108,47 +1108,6 @@ fn load_omega(
     })
 }
 
-/// Every grid `definition_entry` lists - shared by [`load`]'s Pulse path and
-/// [`load_hd`], since both titles author the same `PI_Grid`/`PI_Cell` schema
-/// ([`oag_tables::race_campaign`]) behind a `Definition.xml` naming the same
-/// shape of `Src=` list, dictionary-shortened on both.
-///
-/// Each grid is read off `archives`' own precedence, except one `grid_archive`
-/// ([`oag_title::Campaign::grid_archive`]) carries a copy of: that copy wins.
-pub fn read_grids(
-    archives: &mut oag_assets::Archives,
-    definition_entry: &str,
-    grid_archive: Option<&str>,
-) -> Result<Vec<Grid>> {
-    let definition_blob = archives
-        .read_name(definition_entry)
-        .with_context(|| format!("reading {definition_entry}"))?;
-    let definition_xml =
-        oag_tables::fexml::text(&definition_blob).context("expanding grids/Definition.xml")?;
-    let mut grids = Vec::new();
-    for src in race_campaign::definition_entries(&definition_xml) {
-        let preferred = grid_archive.and_then(|wanted| {
-            archives
-                .read_every_name(&src)
-                .into_iter()
-                .find(|(label, _)| same_archive(label, wanted))
-                .map(|(_, blob)| blob)
-        });
-        let blob = match preferred {
-            Some(blob) => Ok(blob),
-            None => archives.read_name(&src).map_err(anyhow::Error::from),
-        };
-        match blob.and_then(|blob| race_campaign::from_blob(&blob).map_err(anyhow::Error::from)) {
-            Ok(grid) => grids.push(grid),
-            Err(error) => log::warn!("{src}: {error:#} - grid skipped"),
-        }
-    }
-    if grids.is_empty() {
-        anyhow::bail!("no grid in {definition_entry} parsed");
-    }
-    Ok(grids)
-}
-
 /// The rung a `Cell Selection` opens on: the rung the player last browsed to
 /// on this title's campaign if there is one, else the title's fresh-profile
 /// default. HD/Fury's default is `Easy`, not Pulse's `Medium` - see
@@ -1162,7 +1121,9 @@ pub fn with_opening_difficulty(
     is_hd: bool,
 ) -> CellSelection {
     if let Some(saved) = records.campaign_difficulty(campaign_title) {
-        model.with_default_difficulty(crate::unlock::to_campaign_difficulty(saved))
+        model.with_default_difficulty(oag_raceplay::campaign::unlock::to_campaign_difficulty(
+            saved,
+        ))
     } else if is_hd {
         model.with_default_difficulty(race_campaign::Difficulty::Easy)
     } else {
@@ -1172,7 +1133,7 @@ pub fn with_opening_difficulty(
 
 #[cfg(test)]
 mod tests {
-    use super::{gate_glow, same_archive, with_opening_difficulty};
+    use super::{gate_glow, with_opening_difficulty};
 
     /// Only Pulse's title record says its front end blooms, and a title that does not drops the
     /// stamps its (shared) screen code emits.
@@ -1256,13 +1217,5 @@ mod tests {
         assert_eq!(open(&records, "pulse", false), Difficulty::Hard);
         assert_eq!(open(&records, "hd", true), Difficulty::Medium);
         assert_eq!(open(&records, "pure", false), Difficulty::Medium);
-    }
-
-    #[test]
-    fn an_archive_is_named_by_file_name_whatever_the_case_or_folder() {
-        let wanted = "PS3_GAME/USRDIR/DATA04.PSARC";
-        assert!(same_archive("img.iso:PS3_GAME/USRDIR/DATA04.PSARC", wanted));
-        assert!(same_archive("/x/USRDIR/data04.psarc", wanted));
-        assert!(!same_archive("/x/USRDIR/data02.psarc", wanted));
     }
 }

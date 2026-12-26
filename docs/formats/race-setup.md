@@ -725,7 +725,7 @@ team (`race-box-screens.md`, "Traced 2026-10-02"); that is why craft
 availability cannot be modelled with the circuit unlock's shape.
 
 **Status 2026-10-08 (implemented, Pulse PSP and PS2).** Track Select drops a circuit whose
-`<Unlock Grid>` is unmet (`oag_game::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
+`<Unlock Grid>` is unmet (`oag_raceplay::campaign::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
 does); a fresh profile lists 3 circuits on PSP and on PS2 (same `Definition.xml` rows, same shared code, no
 title branch: `Campaign::circuit_unlocks`). Craft variants gate on the two loyalty rows
 (`loyalty_unlocked`). `--unlock-all` is ours. Per title census, `<Unlock` elements in `PI001/Definition.xml`

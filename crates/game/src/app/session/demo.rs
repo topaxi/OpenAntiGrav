@@ -201,7 +201,7 @@ impl Session {
         let mode = oag_race::Mode::SingleRace;
         let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = crate::unlock::open_class(title, &self.records, &self.settings.race.class);
-        let raced = crate::unlock::Raced {
+        let raced = oag_raceplay::campaign::unlock::Raced {
             mode,
             class: &class,
         };

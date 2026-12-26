@@ -1040,7 +1040,7 @@ pub(crate) struct Shell {
     pub(crate) strings: oag_ui::language::StringTable,
     /// The chosen language's table entry, for the same reload. See
     /// `boot::Shell::pure`.
-    pub(crate) pure: Option<std::sync::Arc<crate::campaign::pure_list::PureDisc>>,
+    pub(crate) pure: Option<std::sync::Arc<oag_raceplay::campaign::pure_list::PureDisc>>,
     /// `boot::Shell::map_reads`.
     pub(crate) map_reads: Option<std::sync::Arc<crate::boot::reveals2048::MapReads>>,
     /// `boot::Shell::entries`.

@@ -1121,7 +1121,7 @@ pub(super) fn picker_page(
             (entries, previews)
         }
         Kind::Ship => {
-            let gates = crate::unlock::gates_variants(title);
+            let gates = oag_raceplay::campaign::unlock::gates_variants(title);
             let shows_loyalty = gates || model_gate.gates() || layout.hd.is_some();
             let saved = if shows_loyalty {
                 crate::records::load()

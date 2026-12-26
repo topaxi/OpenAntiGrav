@@ -150,11 +150,11 @@ id loads.
 Select offers a circuit only when its `<Unlock Grid="...">` is met - 3 on a
 fresh profile, as the original's, up to all 24. A locked circuit is **absent**
 from the list rather than greyed (`TrackSelection_PopulateList` filters). The
-mechanism is `oag_game::unlock::Gate`; `--unlock-all` lifts it and is ours, a
+mechanism is `oag_raceplay::campaign::unlock::Gate`; `--unlock-all` lifts it and is ours, a
 developer and capture escape. The original's mode-gated per-track byte
 (`+0x16e`) is not modelled and stays open. Every other title's race box still
 offers everything: HD and Omega are not wired, and Pure's own gates (17 `<Unlock>` rows of other shapes) gate its SINGLE PLAYER chain and its team picker, not the race box ([Pure's SINGLE PLAYER](#pures-single-player-is-the-discs-chain)).
-A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `Zone` and `Medievil` (`oag_game::campaign::pure_list::locked_teams_on`, the live screen and the `--menu-page` still alike). A list longer than the original's on a fresh profile with `unlock_everything = false` is a mounted DLC pack (`data/dlc` is searched from the working directory unless `$OAG_DLC` or `--dlc` says otherwise), not a missing gate: Pulse showed 11 circuits and 12 craft that way, Pure 17 teams.
+A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `Zone` and `Medievil` (`oag_raceplay::campaign::pure_list::locked_teams_on`, the live screen and the `--menu-page` still alike). A list longer than the original's on a fresh profile with `unlock_everything = false` is a mounted DLC pack (`data/dlc` is searched from the working directory unless `$OAG_DLC` or `--dlc` says otherwise), not a missing gate: Pulse showed 11 circuits and 12 craft that way, Pure 17 teams.
 
 **Craft variants (Pulse): gated, since 2026-10-02.** Each `PI_ModelSkin` and
 `PI_TeamModel` carries an own-team and a `Team="any"` `Exclusive` loyalty row;
@@ -162,7 +162,7 @@ A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `
 total, not the sum (`race-box-screens.md`, "Traced 2026-10-02"). Team
 Selection's livery row therefore offers `Classic` plus only the skins the
 profile's loyalty has earned, a locked one **absent** as in the original
-(`oag_game::unlock::loyalty_unlocked`), and the RACE page's VARIANT row drops
+(`oag_raceplay::campaign::unlock::loyalty_unlocked`), and the RACE page's VARIANT row drops
 `Concept` the same way (`gated_variant_choices`). `--unlock-all` lifts both.
 **The livery row decides its axis on what the team declares (2026-10-26).** A Pulse team
 declares skins, so its row is `Classic` plus the earned ones whatever is locked; it used to read

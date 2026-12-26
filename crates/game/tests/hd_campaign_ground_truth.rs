@@ -12,8 +12,8 @@
 //! with this file's subject, so each fix covered here lands on it too; its own
 //! disc is `omega_campaign_launch_ground_truth.rs`.
 
-use oag_game::unlock::campaign_medal_of;
 use oag_raceplay::campaign::launch::{self, Refusal};
+use oag_raceplay::campaign::unlock::campaign_medal_of;
 use oag_records::Store;
 use oag_tables::race_campaign::{self, Cell, Difficulty, Grid, Medal, Mode};
 
@@ -43,10 +43,11 @@ fn open() -> Option<Hd> {
     };
     let (shell, mut archives, title) = oag_game::boot::load_shell(&options).expect("HD boots");
     let entry = oag_hd::campaign::DEFINITION_ENTRY;
-    let grids = oag_game::campaign::read_grids(&mut archives, entry, title.campaign.grid_archive)
-        .expect("the grids read");
+    let grids =
+        oag_raceplay::campaign::read_grids(&mut archives, entry, title.campaign.grid_archive)
+            .expect("the grids read");
     let precedence =
-        oag_game::campaign::read_grids(&mut archives, entry, None).expect("the grids read");
+        oag_raceplay::campaign::read_grids(&mut archives, entry, None).expect("the grids read");
     Some(Hd {
         grids,
         precedence,

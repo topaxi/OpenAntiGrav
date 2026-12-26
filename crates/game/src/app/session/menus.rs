@@ -1277,7 +1277,7 @@ impl Session {
         model.supply(
             menu::ValueSource::HudStyles,
             &menu::hud_style_choices(shell.title, &shell.strings, |skin| {
-                crate::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
+                oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
             }),
         );
         model.supply(

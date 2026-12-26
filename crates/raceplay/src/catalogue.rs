@@ -480,7 +480,7 @@ pub struct Team {
 
 /// One `<Unlock Team=".." loyalty=".." Exclusive="..">` row of a craft
 /// variant - the only shape a `PI_ModelSkin`/`PI_TeamModel` carries on Pulse.
-/// How rows combine is `crate::unlock::loyalty_unlocked`'s, read off
+/// How rows combine is `crate::campaign::unlock::loyalty_unlocked`'s, read off
 /// `Definition_IsUnlocked`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoyaltyRow {

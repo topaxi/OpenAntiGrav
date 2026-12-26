@@ -6,9 +6,14 @@
 pub mod filing;
 pub mod launch;
 pub mod loyalty;
+#[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
+pub mod pure_list;
+#[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
+pub mod unlock;
 pub mod value;
 
-use oag_tables::race_campaign;
+use anyhow::{Context, Result};
+use oag_tables::race_campaign::{self, Grid};
 
 /// The class a race of `mode` runs when the player picked `picked`: the mode's own where it
 /// fixes one ([`oag_race::Mode::fixed_class`]), else the pick. Every place that turns the
@@ -83,9 +88,58 @@ pub const DETONATOR_CELL_MODE: &str = "Detonator";
 /// (the originals' own name for the mode).
 pub const ZONE_BATTLE_CELL_MODE: &str = "NitroBattle";
 
+/// Every grid `definition_entry` lists: Pulse and HD author the same `PI_Grid`/`PI_Cell`
+/// schema ([`oag_tables::race_campaign`]) behind a `Definition.xml` naming the same shape of
+/// `Src=` list, dictionary-shortened on both.
+///
+/// Each grid is read off `archives`' own precedence, except one `grid_archive`
+/// ([`oag_title::Campaign::grid_archive`]) carries a copy of: that copy wins.
+pub fn read_grids(
+    archives: &mut oag_assets::Archives,
+    definition_entry: &str,
+    grid_archive: Option<&str>,
+) -> Result<Vec<Grid>> {
+    let definition_blob = archives
+        .read_name(definition_entry)
+        .with_context(|| format!("reading {definition_entry}"))?;
+    let definition_xml =
+        oag_tables::fexml::text(&definition_blob).context("expanding grids/Definition.xml")?;
+    let mut grids = Vec::new();
+    for src in race_campaign::definition_entries(&definition_xml) {
+        let preferred = grid_archive.and_then(|wanted| {
+            archives
+                .read_every_name(&src)
+                .into_iter()
+                .find(|(label, _)| same_archive(label, wanted))
+                .map(|(_, blob)| blob)
+        });
+        let blob = match preferred {
+            Some(blob) => Ok(blob),
+            None => archives.read_name(&src).map_err(anyhow::Error::from),
+        };
+        match blob.and_then(|blob| race_campaign::from_blob(&blob).map_err(anyhow::Error::from)) {
+            Ok(grid) => grids.push(grid),
+            Err(error) => log::warn!("{src}: {error:#} - grid skipped"),
+        }
+    }
+    if grids.is_empty() {
+        anyhow::bail!("no grid in {definition_entry} parsed");
+    }
+    Ok(grids)
+}
+
+/// Whether `label` names the archive `wanted` does, by file name and ignoring
+/// case: a disc labels its archives `PS3_GAME/USRDIR/DATA04.PSARC`, the PSN
+/// install `.../USRDIR/data04.psarc`.
+#[must_use]
+pub fn same_archive(label: &str, wanted: &str) -> bool {
+    let name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_ascii_uppercase();
+    name(label) == name(wanted)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DETONATOR_CELL_MODE, race_mode_for_cell};
+    use super::{DETONATOR_CELL_MODE, race_mode_for_cell, same_archive};
     use oag_tables::race_campaign::Mode as CampaignMode;
 
     #[test]
@@ -150,5 +204,13 @@ mod tests {
                 "{mode} should not launch"
             );
         }
+    }
+
+    #[test]
+    fn an_archive_is_named_by_file_name_whatever_the_case_or_folder() {
+        let wanted = "PS3_GAME/USRDIR/DATA04.PSARC";
+        assert!(same_archive("img.iso:PS3_GAME/USRDIR/DATA04.PSARC", wanted));
+        assert!(same_archive("/x/USRDIR/data04.psarc", wanted));
+        assert!(!same_archive("/x/USRDIR/data02.psarc", wanted));
     }
 }

@@ -94,7 +94,7 @@ pub fn refresh(
     {
         return;
     }
-    let unlock_all = crate::unlock::unlock_all();
+    let unlock_all = oag_raceplay::campaign::unlock::unlock_all();
     frontend.refresh_campaign_reveals(|event| {
         if records.campaign_found(campaign_title, &event.name) {
             Reveal::Found
@@ -174,7 +174,7 @@ fn refresh_ship_locks(
         frontend.set_team_unlocks(Vec::new(), Vec::new(), 0);
         return;
     };
-    let unlock_all = crate::unlock::unlock_all();
+    let unlock_all = oag_raceplay::campaign::unlock::unlock_all();
     let rank = reads
         .ranks
         .as_ref()

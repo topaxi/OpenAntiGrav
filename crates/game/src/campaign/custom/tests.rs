@@ -506,8 +506,11 @@ fn mod_progress_and_disc_progress_never_meet() {
     let mut records = Store::default();
     records.record_campaign("Wipeout Pulse", "grid0_2_1", Some(Stored::Gold), None);
     {
-        let medal_of =
-            crate::unlock::campaign_medal_of(&records, &custom.records_title, &custom.tiers);
+        let medal_of = oag_raceplay::campaign::unlock::campaign_medal_of(
+            &records,
+            &custom.records_title,
+            &custom.tiers,
+        );
         assert_eq!(medal_of("grid0_2_1"), None);
         assert_eq!(custom.fixed_lock("grid0_2_2", &medal_of), Some(true));
     }
@@ -522,7 +525,11 @@ fn mod_progress_and_disc_progress_never_meet() {
         .campaign_medal("Wipeout Pulse", "grid0_2_1")
         .unwrap();
     assert_eq!(vanilla.best_medal, Some(Stored::Gold));
-    let medal_of = crate::unlock::campaign_medal_of(&records, &custom.records_title, &custom.tiers);
+    let medal_of = oag_raceplay::campaign::unlock::campaign_medal_of(
+        &records,
+        &custom.records_title,
+        &custom.tiers,
+    );
     assert_eq!(custom.fixed_lock("grid0_2_2", &medal_of), Some(false));
 }
 
@@ -933,7 +940,11 @@ fn a_stored_tier_is_read_back_by_name_against_the_campaigns_list() {
         Some(Stored::Silver),
         None,
     );
-    let medal_of = crate::unlock::campaign_medal_of(&records, &custom.records_title, &custom.tiers);
+    let medal_of = oag_raceplay::campaign::unlock::campaign_medal_of(
+        &records,
+        &custom.records_title,
+        &custom.tiers,
+    );
     assert_eq!(medal_of("grid0_1_1"), custom.tiers.find("platinum"));
     assert_eq!(
         medal_of("grid0_2_1"),
@@ -941,7 +952,11 @@ fn a_stored_tier_is_read_back_by_name_against_the_campaigns_list() {
         "a row written as a plain silver is the campaign's silver"
     );
     let standard = oag_tables::race_campaign::MedalTiers::standard();
-    let plain = crate::unlock::campaign_medal_of(&records, &custom.records_title, standard);
+    let plain = oag_raceplay::campaign::unlock::campaign_medal_of(
+        &records,
+        &custom.records_title,
+        standard,
+    );
     assert_eq!(
         plain("grid0_1_1"),
         None,

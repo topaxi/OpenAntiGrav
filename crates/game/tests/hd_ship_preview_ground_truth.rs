@@ -1017,7 +1017,7 @@ fn the_model_row_follows_the_discs_unlock_rows(
         title.name
     );
 
-    let grids = oag_game::campaign::read_grids(
+    let grids = oag_raceplay::campaign::read_grids(
         archives,
         title.campaign.model_unlocks.expect("a grids definition"),
         title.campaign.grid_archive,

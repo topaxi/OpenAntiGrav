@@ -15,7 +15,8 @@ use oag_raceplay::catalogue::{self, Team};
 use oag_ui::menu;
 use oag_ui_screens::picker::Rating;
 
-use crate::unlock::{ModelGate, gates_variants, loyalty_unlocked};
+use crate::unlock::ModelGate;
+use oag_raceplay::campaign::unlock::{gates_variants, loyalty_unlocked};
 use oag_records::Store;
 
 /// A team's livery row.

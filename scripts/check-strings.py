@@ -119,7 +119,7 @@ STRING_CONSUMERS = [
     "crates/game/src/loading/wording.rs",
     "crates/game/src/app/rebind.rs",
     "crates/game/src/app/session/campaign.rs",
-    "crates/game/src/campaign/pure_list.rs",
+    "crates/raceplay/src/campaign/pure_list.rs",
     "crates/game/src/mods.rs",
     "crates/ui-screens/src/licences.rs",
     "crates/ui-screens/src/shell.rs",
