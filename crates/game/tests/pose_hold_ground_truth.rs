@@ -233,7 +233,10 @@ impl Place {
             return;
         };
         let held = oag_game::race_capture::pose_hold::StartPose::of(&race);
-        assert!(!race.core.sim.facing_back(0), "the pose faces the road's way");
+        assert!(
+            !race.core.sim.facing_back(0),
+            "the pose faces the road's way"
+        );
         let input = oag_gameplay::PlayerInputs::none();
         for _ in 0..self.ticks {
             race.tick(&input);
