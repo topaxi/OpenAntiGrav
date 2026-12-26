@@ -228,6 +228,12 @@ fn cycling_the_camera_changes_no_simulation_state() {
         // it started from and the assertions below have something to see.
         if tick > 0 && tick % 20 == 0 {
             cycled.set_camera_view(cycled.camera_view().next());
+            cycled.set_chase_camera(match cycled.chase_camera() {
+                oag_display::display::ChaseCamera::OpenAntiGrav => {
+                    oag_display::display::ChaseCamera::Original
+                }
+                oag_display::display::ChaseCamera::Original => Default::default(),
+            });
         }
         assert_eq!(hash(&control), hash(&cycled), "diverged at tick {tick}");
         // The seeded generator too, by value: a camera that drew a random

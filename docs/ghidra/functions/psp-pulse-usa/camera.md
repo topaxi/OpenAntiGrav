@@ -1030,6 +1030,24 @@ Confidence **70**: which view-matrix global it takes was not traced. Our lock la
 runs off its own unsprung camera in the simulation (`crates/raceplay/src/lock.rs`), which
 the drawn camera does not feed.
 
+### The CHASE CAMERA setting
+
+`[graphics] chase_camera`, the GRAPHICS page's CHASE CAMERA row under CAMERA VIEW:
+OPENANTIGRAV (default) keeps the lift on the craft's up, ORIGINAL scales it by
+`up.y` as above (`oag_render::camera::chase::Chase::eye_with`). Decided 2026-12-26:
+the far view differs, so it is the player's choice and ours stays the default.
+Offered where this law was read (PSP and PS2 Pulse, Pure:
+`oag_title::Looks::sinking_chase_camera`); HD, 2048 and Omega lift differently and
+have no row. It is draw-side only: every split-screen view follows it, replays and
+photo mode too, and no hash or replay moves.
+
+`crates/raceplay/tests/chase_camera_ground_truth.rs` flies the loop capture
+`data/traces/talons-junction-loop-chase-far.csv` (Talon's Junction White, FAR,
+Assegai): ORIGINAL is within 0.099 units and 0.15 degrees of the original's eye and
+view over 1,720 ticks (151 inverted), the default is 6.0 units off. Ticks 1640-1643
+are excluded: a wall strike there pulls the original's eye in, which is its camera
+collision and not this law.
+
 ## The internal rig, at instruction level: `pitch` is a rise over a run of 10
 
 `FUN_088455ec` is the internal rig's update - the only caller of
