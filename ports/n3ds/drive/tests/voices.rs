@@ -144,3 +144,25 @@ fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
     }
     assert!(starts >= 16, "the countdown and the engines: {starts}");
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_compressed_zone_race_keeps_the_milestone_announcer() {
+    let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
+    let image = image.to_str().expect("a path");
+    let choice = Choice {
+        mode: oag_race::Mode::Zone,
+        ..Choice::default()
+    };
+    let mut field = Field::load(image, &choice).expect("the race");
+    let report = Player::compressed()
+        .load(image, &choice, &mut field)
+        .expect("banks")
+        .expect("a first load");
+    assert!(
+        report
+            .iter()
+            .any(|line| line == "announcer: zone_5 -> sequence of 6 delayed voice(s)"),
+        "{report:#?}"
+    );
+}

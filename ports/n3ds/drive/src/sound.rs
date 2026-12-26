@@ -57,7 +57,7 @@ impl Sound {
 
     /// A player for a console whose sound chip plays the banks' own waveforms. Its mixer
     /// is never rendered and keeps the voices' time: [`Self::commands`] after each tick, then
-    /// [`Self::advance`]. The announcers are left out, as they are laid out from samples.
+    /// [`Self::advance`].
     #[must_use]
     pub fn compressed() -> Self {
         let mut sound = Self::new(voices::RATE);
@@ -165,10 +165,7 @@ impl Sound {
         let before = oag_audio::Adpcm::live_bytes();
         let mut read = || sound::load_race_sounds(&mut disc.archives, &request, &mut report);
         let sounds = if self.compressed {
-            let mut sounds = pcm_memo::scoped_as(pcm_memo::Form::Adpcm, read);
-            // Laid out from decoded samples, so a compressed load cannot play them whole.
-            sounds.announcer = Default::default();
-            sounds.class_announcer = Default::default();
+            let sounds = pcm_memo::scoped_as(pcm_memo::Form::Adpcm, read);
             self.footprint = oag_audio::Adpcm::live_bytes().saturating_sub(before);
             sounds
         } else {
