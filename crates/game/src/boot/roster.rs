@@ -95,36 +95,20 @@ pub(super) fn load_tracks(
 /// the archives the same way, for the same reason: a pack can declare a Zone
 /// circuit without shipping its geometry.
 ///
-/// Reads its own declared race list off `documents` rather than taking
-/// [`load_tracks`]'s already-archive-filtered one, so the two loaders stay
-/// independent of each other's ordering - each declares, then each filters.
-/// The dispatch itself - filtering that list by `availableInZone` against
-/// asking the definitions by name for the title's own Zone circuits instead -
-/// is [`oag_title::ZoneCircuit::menu_tracks`]'s; this is only the loading and
-/// reporting around it, on the same terms [`load_tracks`] already sets.
+/// The list is [`oag_raceplay::catalogue::zone::tracks`]'s, which reads its own declared
+/// race list off `documents`, so the two loaders stay independent of each other's ordering;
+/// this is only the reporting around it, on the same terms [`load_tracks`] sets.
 pub(super) fn load_zone_tracks(
     archives: &mut oag_assets::Archives,
     zone: oag_title::ZoneCircuit,
     documents: &[String],
     report: &mut Vec<String>,
 ) -> Vec<oag_raceplay::catalogue::Track> {
-    let race_tracks = oag_raceplay::catalogue::all_tracks(documents);
-    let declared = zone.menu_tracks(
-        &race_tracks,
-        |track| track.available_in_zone,
-        |names| oag_raceplay::catalogue::all_tracks_named(documents, names),
-    );
-    let declared_count = declared.len();
-    let tracks: Vec<_> = declared
-        .into_iter()
-        .filter(|track| archives.locate(&track.entry_name()).is_some())
-        .collect();
-
-    if tracks.len() != declared_count {
+    let (tracks, missing) = oag_raceplay::catalogue::zone::tracks(archives, zone, documents);
+    if missing > 0 {
         report.push(format!(
-            "dlc: {} declared zone circuit(s) have no geometry on this source; a pack \
-             they belong to is not mounted",
-            declared_count - tracks.len()
+            "dlc: {missing} declared zone circuit(s) have no geometry on this source; a pack \
+             they belong to is not mounted"
         ));
     }
     report.push(format!("{} zone circuit(s) offered", tracks.len()));
