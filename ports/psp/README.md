@@ -249,7 +249,7 @@ on the PC. A `pad.bin` there is read every 30 ms and added to the buttons (`race
 the firmware's 32 button bits, least significant byte first, then the stick's x and y, 128 at
 rest. Without the file, or started off the memory stick, no such thread runs.
 
-There is no sound this way: `sceUtilityLoadModule` is refused (0x80111104, PSP-3000, LME 6.61,
-2026-12-26). `sc_sascore.prx` loaded by hand links, but its first mix waits for the Media Engine
-(`SceMediaEngineRpcWait`), which nothing has started, and the program hangs. A run without sound
-is faster than a player's: compare speed only between runs started the same way.
+There is no sound this way, and the program does not try: loading the firmware's mixer is either
+refused (0x80111104) or never comes back, waiting for the Media Engine on
+`SceMediaEngineRpcWait` (PSP-3000, LME 6.61, 2026-12-26). A run without sound is faster
+than a player's: compare speed only between runs started the same way.
