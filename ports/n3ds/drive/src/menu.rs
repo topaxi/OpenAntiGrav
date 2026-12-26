@@ -7,7 +7,7 @@
 //! moves (ADR-0133).
 
 use oag_core::buttons::Input;
-use oag_raceplay::front::options::Options;
+use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -138,7 +138,7 @@ pub struct Front {
     labels: Labels,
     options: Options,
     /// Set by a row of the OPTIONS pages, until the host takes it to keep.
-    changed: bool,
+    unwritten: Unwritten,
     skin: Skin,
     pick: Pick,
     title: &'static oag_title::Title,
@@ -176,7 +176,7 @@ impl Front {
             reading: None,
             labels: licences::labels(strings),
             options: Options::default(),
-            changed: false,
+            unwritten: Unwritten::default(),
             skin,
             pick: pick.clone(),
             title: offer.title(),
@@ -192,9 +192,16 @@ impl Front {
         self
     }
 
-    /// The options, once after a row changed them.
+    /// The options to write, once after the page of a changed row is left.
     pub fn take_options(&mut self) -> Option<Options> {
-        std::mem::take(&mut self.changed).then(|| self.options.clone())
+        self.unwritten
+            .left(&self.menu.page().id)
+            .then(|| self.options.clone())
+    }
+
+    /// The options to write as a race starts or the program is left, wherever the menu stands.
+    pub fn flush_options(&mut self) -> Option<Options> {
+        self.unwritten.take().then(|| self.options.clone())
     }
 
     /// The page as it stands, for a port that draws it over the disc's own frame.
@@ -225,7 +232,7 @@ impl Front {
                     value: Value::Text(value),
                 } => {
                     if self.options.change(&setting, &value) {
-                        self.changed = true;
+                        self.unwritten.changed(&self.menu.page().id);
                     } else {
                         self.pick
                             .change(&mut self.menu, self.title, &setting, value);

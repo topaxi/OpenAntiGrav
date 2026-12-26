@@ -1207,6 +1207,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let fresh = started || restart;
         let mut restart = restart;
         if let Some(pick) = start {
+            if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options()) {
+                options = changed;
+            }
             menu = None;
             if !testing {
                 picks::keep(&pick, &options);
@@ -1556,6 +1559,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     // window closing is.
     if menu.is_none() && !in_pass {
         report.extend(keeper.file(&mut session.field));
+    }
+    // The same for a row changed on a page the program was closed from.
+    if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options())
+        && !testing
+    {
+        picks::keep(&session.pick, &changed);
     }
     for line in keeper.settle() {
         link.line(&line);

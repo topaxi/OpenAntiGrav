@@ -12,7 +12,7 @@ use oag_raceplay::flow::{Flow, Press};
 use psp::sys::CtrlButtons;
 
 use crate::pause::Pausing;
-use crate::power::Power;
+use crate::power::{self, Power};
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
     hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
@@ -139,6 +139,13 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
         }
         held = data.buttons;
         recorded(&data).snapshot(&mut input);
+        if power::leaving() {
+            front.flush();
+            loop {
+                // SAFETY: HOME's thread ends the program from here on.
+                unsafe { psp::sys::sceKernelSleepThread() };
+            }
+        }
         if let Some(picked) = front.update(&mut input) {
             break Some(picked);
         }
@@ -202,6 +209,7 @@ fn run(
         from_iso: true,
         label: "",
         power,
+        options: front.options(),
     };
     let pausing = &mut Pausing::disc(flow, front);
     while race(

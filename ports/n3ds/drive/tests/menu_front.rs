@@ -86,26 +86,36 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     press(&mut front, Button::Cross);
     press(&mut front, Button::Cross);
     assert_eq!(front.menu_mut().page().id, "audio");
-    assert!(front.take_options().is_none());
-    press(&mut front, Button::Left);
-    let changed = front.take_options().expect("the row changed");
-    assert_eq!(changed.audio.sfx_volume, 90);
-    assert_eq!(changed.audio.master_volume, 100);
-    assert!(front.take_options().is_none(), "taken once");
-    // Back, CONTROLS, SIDESHIFT.
+    // Five steps down the row and back up one: nothing to write while the page is open.
+    for button in [
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Right,
+    ] {
+        press(&mut front, button);
+        assert!(front.take_options().is_none(), "no save at a step");
+    }
     press(&mut front, Button::Circle);
+    let changed = front.take_options().expect("the page was left");
+    assert_eq!(changed.audio.sfx_volume, 25);
+    assert_eq!(changed.audio.master_volume, 100);
+    assert!(front.take_options().is_none(), "one save");
+    assert!(front.flush_options().is_none(), "nothing left over");
+    // CONTROLS, both rows, then the program is closed with the page open.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Right);
-    assert_eq!(
-        front.take_options().expect("changed").controls.scheme,
-        "novice"
-    );
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);
-    let changed = front.take_options().expect("changed");
+    assert!(front.take_options().is_none());
+    let changed = front.flush_options().expect("unwritten");
+    assert_eq!(changed.controls.scheme, "novice");
     assert_eq!(changed.controls.pilot_assist, "normal");
-    assert_eq!(changed.audio.sfx_volume, 90, "what was changed before stays");
+    assert_eq!(changed.audio.sfx_volume, 25, "what was changed before stays");
+    assert!(front.flush_options().is_none(), "one save");
 }
 
 #[test]

@@ -101,6 +101,29 @@ impl Options {
     }
 }
 
+/// Rows changed and not yet on the card. A save takes long enough to stall the menu, so it is
+/// made once, when the page of the changed row is left, and not at every step of a row
+/// (`docs/architecture/persistence.md`, "A port's records file").
+#[derive(Debug, Default)]
+pub struct Unwritten(Option<String>);
+
+impl Unwritten {
+    /// A row on `page` changed.
+    pub fn changed(&mut self, page: &str) {
+        self.0 = Some(page.into());
+    }
+
+    /// Whether to write now that `page` is in view: it is not the changed one. Once.
+    pub fn left(&mut self, page: &str) -> bool {
+        self.0.as_deref().is_some_and(|changed| changed != page) && self.take()
+    }
+
+    /// Whether anything is unwritten, as a race starts or the program is left. Once.
+    pub fn take(&mut self) -> bool {
+        self.0.take().is_some()
+    }
+}
+
 fn set_volume(kept: &mut u32, value: &str) {
     if let Ok(percent) = value.parse::<u32>() {
         *kept = percent.min(FULL);

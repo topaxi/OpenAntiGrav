@@ -8,7 +8,7 @@ use std::format;
 use std::string::String;
 
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
-use crate::power::Power;
+use crate::power::{self, Power};
 use crate::settings::Settings;
 use n3ds_drive::field::Choice;
 use n3ds_drive::licences;
@@ -17,6 +17,7 @@ use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
+use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
@@ -59,6 +60,7 @@ pub struct Front {
     pens: oag_ui::font::Pens,
     menu: Menu,
     /// The licence text over the list, where one is open.
+    unwritten: Unwritten,
     reading: Option<Reader>,
     definition: Definition,
     strings: StringTable,
@@ -145,6 +147,7 @@ impl Front {
             skin,
             pens,
             menu,
+            unwritten: Unwritten::default(),
             reading: None,
             definition,
             strings,
@@ -212,7 +215,9 @@ impl Front {
                             Power::Performance
                         });
                     } else if self.settings.options.change(&setting, &value) {
-                        self.keep();
+                        self.unwritten.changed(&self.menu.page().id);
+                        // HOME waits for what the card does not hold yet.
+                        power::unsaved(true);
                     } else {
                         self.pick
                             .change(&mut self.menu, self.offer.title(), &setting, value);
@@ -228,7 +233,22 @@ impl Front {
                 _ => {}
             }
         }
+        if self.unwritten.left(&self.menu.page().id) {
+            self.keep();
+        }
         None
+    }
+
+    /// What the OPTIONS rows hold, for the race about to start: not read back from the card.
+    pub fn options(&self) -> Options {
+        self.settings.options.clone()
+    }
+
+    /// Writes a row changed on the page in view, as the program is left.
+    pub fn flush(&mut self) {
+        if self.unwritten.take() {
+            self.keep();
+        }
     }
 
     #[inline(never)]
@@ -245,6 +265,8 @@ impl Front {
         let power = self.settings.power();
         self.settings.set_power(power);
         self.settings.keep();
+        self.unwritten.take();
+        power::unsaved(false);
     }
 
     /// The pages' bytes on the GE's side.
