@@ -840,7 +840,7 @@ impl Session {
                         let difficulty = crate::boot::tiers2048::difficulty_at(rung);
                         self.records.set_campaign_difficulty(
                             &title,
-                            crate::unlock::to_record_difficulty(difficulty),
+                            oag_records::to_record_difficulty(difficulty),
                         );
                         records::save_in_background(&self.records);
                     }
@@ -1319,34 +1319,32 @@ impl Session {
                 ));
                 stage.judge_score(&mut self.records, &key, &observation, !unofficial);
                 // A Free Play race has a cell to launch through and no medal to
-                // keep (`oag_tables::pure_campaign::free_play_event`).
-                if let Some(cell) = stage
+                // keep (`oag_tables::pure_campaign::free_play_event`). A mod campaign files
+                // its own tier here; a disc cell's row is written with the run below.
+                let cell_row = stage
                     .run
                     .campaign_cell
                     .as_ref()
                     .filter(|cell| !oag_tables::pure_campaign::is_free_play(&cell.name))
-                    .filter(|_| !unofficial && !forfeited)
-                {
+                    .filter(|_| !unofficial && !forfeited);
+                if let Some(cell) = cell_row {
                     log::debug!(
                         "campaign: {} raced, tier {:?}",
                         cell.name,
                         stage.campaign_tier_name()
                     );
-                    match stage.run.campaign_custom.as_ref() {
-                        Some(launch) => launch.record_result(
+                    if let Some(launch) = stage.run.campaign_custom.as_ref() {
+                        launch.record_result(
                             &mut self.records,
                             &cell.name,
                             stage.campaign_tier_name().as_deref(),
                             observation.campaign_difficulty,
-                        ),
-                        None => self.records.record_campaign(
-                            campaign_title.as_deref().unwrap_or(&key.title),
-                            &cell.name,
-                            observation.campaign_medal,
-                            observation.campaign_difficulty,
-                        ),
+                        );
                     }
                 }
+                let cell_name = cell_row
+                    .filter(|_| stage.run.campaign_custom.is_none())
+                    .map(|cell| cell.name.clone());
                 if let Some(progress) = stage.campaign_2048_event.as_ref().filter(|_| !unofficial) {
                     let title = campaign_title.as_deref().unwrap_or(&key.title);
                     // The profile the unlock cards are the difference from; a restarted
@@ -1406,8 +1404,19 @@ impl Session {
                     ..observation
                 };
                 if !unofficial {
-                    self.records
-                        .record_run(key, observation, &mut stage.run.filed.counted);
+                    let title = campaign_title.as_deref().unwrap_or(&key.title).to_owned();
+                    oag_raceplay::campaign::filing::file_run(
+                        &mut self.records,
+                        key,
+                        observation,
+                        &mut stage.run.filed.counted,
+                        cell_name
+                            .as_deref()
+                            .map(|cell| oag_raceplay::campaign::filing::Row {
+                                title: &title,
+                                cell,
+                            }),
+                    );
                     records::save_in_background(&self.records);
                 }
             }

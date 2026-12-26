@@ -133,7 +133,7 @@ impl Fills {
     /// profile's records) as they are now.
     #[must_use]
     pub fn of(
-        campaign: &super::pure_list::PureCampaign,
+        campaign: &oag_raceplay::campaign::pure_list::PureCampaign,
         title: &str,
         rows: &[oag_records::Record],
     ) -> Self {

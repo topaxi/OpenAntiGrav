@@ -8,6 +8,7 @@
 //! selection screens.
 
 use anyhow::{Context, Result};
+use oag_raceplay::campaign::read_grids;
 use oag_tables::race_campaign::{self, Grid};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::{CellSelection, Layout};
@@ -19,11 +20,12 @@ pub mod custom;
 pub mod editor;
 mod emblems;
 pub mod hit;
-pub mod launch;
 pub mod medal_art;
 pub mod pure_art;
 pub mod pure_chain;
-pub mod pure_list;
+#[cfg(test)]
+#[path = "campaign/pure_list_tests.rs"]
+mod pure_list_tests;
 pub mod pure_unlocks;
 
 /// `Data\Plugins\PI001\GUI\CellMode_Definition.xml` - the file Pulse's own
@@ -502,19 +504,16 @@ fn read_hd_texture(
         && let Some((_, blob)) = archives
             .read_every_name(path)
             .into_iter()
-            .find(|(label, _)| same_archive(label, oag_hd::campaign::PER_DIFFICULTY_MEDAL_ARCHIVE))
+            .find(|(label, _)| {
+                oag_raceplay::campaign::same_archive(
+                    label,
+                    oag_hd::campaign::PER_DIFFICULTY_MEDAL_ARCHIVE,
+                )
+            })
     {
         return Ok(blob);
     }
     archives.read_name(path)
-}
-
-/// Whether `label` names the archive `wanted` does, by file name and ignoring
-/// case: a disc labels its archives `PS3_GAME/USRDIR/DATA04.PSARC`, the PSN
-/// install `.../USRDIR/data04.psarc`.
-fn same_archive(label: &str, wanted: &str) -> bool {
-    let name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_ascii_uppercase();
-    name(label) == name(wanted)
 }
 
 /// [`load`]'s Wipeout HD/Fury branch - the same shape, off
@@ -1109,107 +1108,6 @@ fn load_omega(
     })
 }
 
-/// Every grid `definition_entry` lists - shared by [`load`]'s Pulse path and
-/// [`load_hd`], since both titles author the same `PI_Grid`/`PI_Cell` schema
-/// ([`oag_tables::race_campaign`]) behind a `Definition.xml` naming the same
-/// shape of `Src=` list, dictionary-shortened on both.
-///
-/// Each grid is read off `archives`' own precedence, except one `grid_archive`
-/// ([`oag_title::Campaign::grid_archive`]) carries a copy of: that copy wins.
-pub fn read_grids(
-    archives: &mut oag_assets::Archives,
-    definition_entry: &str,
-    grid_archive: Option<&str>,
-) -> Result<Vec<Grid>> {
-    let definition_blob = archives
-        .read_name(definition_entry)
-        .with_context(|| format!("reading {definition_entry}"))?;
-    let definition_xml =
-        oag_tables::fexml::text(&definition_blob).context("expanding grids/Definition.xml")?;
-    let mut grids = Vec::new();
-    for src in race_campaign::definition_entries(&definition_xml) {
-        let preferred = grid_archive.and_then(|wanted| {
-            archives
-                .read_every_name(&src)
-                .into_iter()
-                .find(|(label, _)| same_archive(label, wanted))
-                .map(|(_, blob)| blob)
-        });
-        let blob = match preferred {
-            Some(blob) => Ok(blob),
-            None => archives.read_name(&src).map_err(anyhow::Error::from),
-        };
-        match blob.and_then(|blob| race_campaign::from_blob(&blob).map_err(anyhow::Error::from)) {
-            Ok(grid) => grids.push(grid),
-            Err(error) => log::warn!("{src}: {error:#} - grid skipped"),
-        }
-    }
-    if grids.is_empty() {
-        anyhow::bail!("no grid in {definition_entry} parsed");
-    }
-    Ok(grids)
-}
-
-/// Which [`oag_race::Mode`] a campaign cell's own [`race_campaign::Mode`]
-/// launches as - `None` for the ones this engine cannot run at all.
-///
-/// **Not a spelling mismatch to resolve, a scope one.** `oag_race::Mode` has
-/// seven variants because that is what `crates/race` implements; a campaign
-/// cell's own mode is one of nine, read straight off the disc
-/// (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`). `Custom
-/// Grid`/`AI Race` are not authored by any shipped `grid_NN.xml` cell at
-/// all - nothing to map onto. A cell whose mode maps to `None` must not
-/// launch - the caller logs why and stays on `Cell Selection` rather than
-/// substituting an implemented mode for an unimplemented one.
-///
-/// **`Tournament` now maps too**, since `docs/ghidra/functions/psp-pulse-usa/tournament.md`
-/// read the per-leg scoring and standings law in full -
-/// `Session::launch_campaign_cell` is what actually carries the leg list and
-/// the running totals across a relaunch; this function only says which
-/// per-leg rules a Tournament leg races under (`oag_race::Mode::Tournament`
-/// mirrors [`oag_race::Mode::SingleRace`] exactly - see that variant's own
-/// doc comment).
-///
-/// **`Head2Head` maps too**, since `docs/ghidra/functions/psp-pulse-usa/head2head.md`
-/// read its own law in full: a field of two (measured off `AICount="1"` on
-/// all 23 authored cells, not this project's invention), weapons locked
-/// off, and a win-or-nothing medal - see [`oag_race::Mode::Head2Head`]'s own
-/// doc comment for the evidence.
-#[must_use]
-pub fn race_mode_for_cell(mode: race_campaign::Mode) -> Option<oag_race::Mode> {
-    match mode {
-        race_campaign::Mode::Race => Some(oag_race::Mode::SingleRace),
-        race_campaign::Mode::TimeTrial => Some(oag_race::Mode::TimeTrial),
-        race_campaign::Mode::Zone => Some(oag_race::Mode::Zone),
-        race_campaign::Mode::Elimination => Some(oag_race::Mode::Eliminator),
-        race_campaign::Mode::SpeedLap => Some(oag_race::Mode::SpeedLap),
-        race_campaign::Mode::Tournament => Some(oag_race::Mode::Tournament),
-        race_campaign::Mode::Head2Head => Some(oag_race::Mode::Head2Head),
-        // HD's own spelling of mode 14 (`PI_Cell_ModeNameTable`,
-        // `docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`): a name with no Pulse ordinal,
-        // so the campaign parser keeps it as `Other`.
-        race_campaign::Mode::Other(name) if name == DETONATOR_CELL_MODE => {
-            Some(oag_race::Mode::Detonator)
-        }
-        // HD's spelling of mode 13, Zone Battle (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`).
-        race_campaign::Mode::Other(name) if name == ZONE_BATTLE_CELL_MODE => {
-            Some(oag_race::Mode::ZoneBattle)
-        }
-        race_campaign::Mode::CustomGrid
-        | race_campaign::Mode::AiRace
-        | race_campaign::Mode::Other(_) => None,
-    }
-}
-
-/// The `mode=` spelling a Detonator campaign cell carries on HD/Fury, Omega and 2048's Fury pack
-/// (`docs/formats/race-campaign.md`, "Two new mode spellings, kept raw"); the same text a title's
-/// [`oag_title::Campaign::counting_modes`] names.
-pub const DETONATOR_CELL_MODE: &str = "Detonator";
-
-/// The `mode=` spelling a Zone Battle campaign cell carries on HD/Fury, Omega and 2048's Fury pack
-/// (the originals' own name for the mode).
-pub const ZONE_BATTLE_CELL_MODE: &str = "NitroBattle";
-
 /// The rung a `Cell Selection` opens on: the rung the player last browsed to
 /// on this title's campaign if there is one, else the title's fresh-profile
 /// default. HD/Fury's default is `Easy`, not Pulse's `Medium` - see
@@ -1223,7 +1121,9 @@ pub fn with_opening_difficulty(
     is_hd: bool,
 ) -> CellSelection {
     if let Some(saved) = records.campaign_difficulty(campaign_title) {
-        model.with_default_difficulty(crate::unlock::to_campaign_difficulty(saved))
+        model.with_default_difficulty(oag_raceplay::campaign::unlock::to_campaign_difficulty(
+            saved,
+        ))
     } else if is_hd {
         model.with_default_difficulty(race_campaign::Difficulty::Easy)
     } else {
@@ -1233,8 +1133,7 @@ pub fn with_opening_difficulty(
 
 #[cfg(test)]
 mod tests {
-    use super::{gate_glow, race_mode_for_cell, same_archive, with_opening_difficulty};
-    use oag_tables::race_campaign::Mode as CampaignMode;
+    use super::{gate_glow, with_opening_difficulty};
 
     /// Only Pulse's title record says its front end blooms, and a title that does not drops the
     /// stamps its (shared) screen code emits.
@@ -1318,80 +1217,5 @@ mod tests {
         assert_eq!(open(&records, "pulse", false), Difficulty::Hard);
         assert_eq!(open(&records, "hd", true), Difficulty::Medium);
         assert_eq!(open(&records, "pure", false), Difficulty::Medium);
-    }
-
-    #[test]
-    fn the_seven_implemented_modes_map_onto_their_oag_race_mode() {
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Race),
-            Some(oag_race::Mode::SingleRace)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::TimeTrial),
-            Some(oag_race::Mode::TimeTrial)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Zone),
-            Some(oag_race::Mode::Zone)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Elimination),
-            Some(oag_race::Mode::Eliminator)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::SpeedLap),
-            Some(oag_race::Mode::SpeedLap)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Tournament),
-            Some(oag_race::Mode::Tournament)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Head2Head),
-            Some(oag_race::Mode::Head2Head)
-        );
-    }
-
-    /// A Detonator cell launches Detonator, and its spelling is the one the title's flip set
-    /// names, so the medal compare is `>=`; a `NitroBattle` cell launches Zone Battle.
-    #[test]
-    fn a_detonator_cell_maps_to_detonator_and_a_nitro_battle_cell_to_zone_battle() {
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Other("Detonator".to_string())),
-            Some(oag_race::Mode::Detonator)
-        );
-        assert_eq!(
-            race_mode_for_cell(CampaignMode::Other("NitroBattle".to_string())),
-            Some(oag_race::Mode::ZoneBattle)
-        );
-        for title in [&oag_hd::TITLE, &oag_omega::TITLE, &oag_2048::TITLE] {
-            assert!(
-                title
-                    .campaign
-                    .counting_modes
-                    .contains(&super::DETONATOR_CELL_MODE),
-                "{}",
-                title.name
-            );
-        }
-    }
-
-    #[test]
-    fn the_two_unimplemented_modes_refuse_to_map_at_all() {
-        for mode in [CampaignMode::CustomGrid, CampaignMode::AiRace] {
-            assert_eq!(
-                race_mode_for_cell(mode.clone()),
-                None,
-                "{mode} should not launch"
-            );
-        }
-    }
-
-    #[test]
-    fn an_archive_is_named_by_file_name_whatever_the_case_or_folder() {
-        let wanted = "PS3_GAME/USRDIR/DATA04.PSARC";
-        assert!(same_archive("img.iso:PS3_GAME/USRDIR/DATA04.PSARC", wanted));
-        assert!(same_archive("/x/USRDIR/data04.psarc", wanted));
-        assert!(!same_archive("/x/USRDIR/data02.psarc", wanted));
     }
 }

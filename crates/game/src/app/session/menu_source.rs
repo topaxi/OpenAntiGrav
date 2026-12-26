@@ -31,7 +31,7 @@ pub(super) type Key = (String, Vec<PathBuf>);
 pub(crate) struct Opened {
     key: Key,
     archives: SharedArchives,
-    gate: crate::unlock::Gate,
+    gate: oag_raceplay::campaign::unlock::Gate,
 }
 
 /// The menus' source: not started, being opened, or open.
@@ -90,7 +90,7 @@ impl Job {
         let _watch = oag_assets::load_trace::watch();
         oag_assets::load_trace::phase("menu source: open archives");
         let mut archives = open_key(&self.key)?;
-        let gate = crate::unlock::Gate::read(self.title, &mut archives);
+        let gate = oag_raceplay::campaign::unlock::Gate::read(self.title, &mut archives);
         debug!(
             "menu source: opened in {:.0} ms",
             started.elapsed().as_secs_f64() * 1e3
@@ -205,7 +205,9 @@ impl Session {
     /// The menus' opened source for the current options, waiting for the worker if it is still
     /// running. `None` where there is none (the web, a failed open, a changed source): the
     /// caller opens its own as it always did.
-    pub(crate) fn menu_source(&mut self) -> Option<(SharedArchives, crate::unlock::Gate)> {
+    pub(crate) fn menu_source(
+        &mut self,
+    ) -> Option<(SharedArchives, oag_raceplay::campaign::unlock::Gate)> {
         let key = self.menu_source_key()?;
         #[cfg(not(target_arch = "wasm32"))]
         if let MenuSource::Opening(opening, _) = &self.menu_source
@@ -243,7 +245,9 @@ impl Session {
     }
 
     /// [`Self::menu_source`] that never waits: `None` while the worker is still running.
-    pub(super) fn landed_menu_source(&mut self) -> Option<(SharedArchives, crate::unlock::Gate)> {
+    pub(super) fn landed_menu_source(
+        &mut self,
+    ) -> Option<(SharedArchives, oag_raceplay::campaign::unlock::Gate)> {
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(&self.menu_source, MenuSource::Opening(_, task) if !task.is_finished()) {
             return None;

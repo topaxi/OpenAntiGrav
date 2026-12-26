@@ -11,7 +11,7 @@
 
 use crate::campaign::pure_art::{Fills, Player};
 use crate::campaign::pure_chain::{Chain, Chosen};
-use crate::campaign::pure_list;
+use oag_raceplay::campaign::pure_list;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_flow::Step;
 use oag_ui::menu::nav::Nav;

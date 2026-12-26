@@ -67,8 +67,8 @@ impl Session {
             .unwrap_or(PureClass::Vector);
         let records = self.records.clone();
         let tiers = oag_tables::race_campaign::MedalTiers::standard();
-        let was = crate::unlock::campaign_medal_of(&before, title.name, tiers);
-        let now = crate::unlock::campaign_medal_of(&records, title.name, tiers);
+        let was = oag_raceplay::campaign::unlock::campaign_medal_of(&before, title.name, tiers);
+        let now = oag_raceplay::campaign::unlock::campaign_medal_of(&records, title.name, tiers);
         let opened_by = title
             .campaign
             .classes_at_start

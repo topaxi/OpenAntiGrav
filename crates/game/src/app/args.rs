@@ -550,8 +550,11 @@ pub(crate) fn campaign_cell(
         ),
     };
     let mut opened = oag_source::title::open_source(&options.source, Vec::new(), Vec::new())?;
-    let grids =
-        crate::campaign::read_grids(&mut opened.archives, entry, title.campaign.grid_archive)?;
+    let grids = oag_raceplay::campaign::read_grids(
+        &mut opened.archives,
+        entry,
+        title.campaign.grid_archive,
+    )?;
     let cell = grids
         .into_iter()
         .filter(|grid| add_on.is_none_or(|a| grid.campaign.as_deref() == Some(a.campaign)))

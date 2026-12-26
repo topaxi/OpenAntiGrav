@@ -75,7 +75,7 @@ pub fn medal_cue(medal: Medal) -> Cue {
 #[must_use]
 pub fn lineage_result_cues(last_round: bool, medal: Option<oag_records::Medal>) -> Vec<Cue> {
     medal
-        .map(|m| medal_cue(crate::unlock::to_campaign_medal(m)))
+        .map(|m| medal_cue(oag_raceplay::campaign::unlock::to_campaign_medal(m)))
         .into_iter()
         .chain(last_round.then_some(Cue::RaceVoice(RaceVoice::TournamentComplete)))
         .collect()

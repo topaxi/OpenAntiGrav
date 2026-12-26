@@ -460,7 +460,9 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // Resolved beside the source below, but it cannot fail: no DLC is the
     // ordinary state of a copy of the game.
     let dlc = source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc);
-    crate::unlock::set_unlock_all(cli.unlock_all || settings.dev.unlocks_everything());
+    oag_raceplay::campaign::unlock::set_unlock_all(
+        cli.unlock_all || settings.dev.unlocks_everything(),
+    );
 
     // Opened before either way in, because both want sound and neither owns the
     // other. **Only the device, not the music itself** - `start_music` is
@@ -653,7 +655,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             u32::MAX
         };
         let seed = options.seed.unwrap_or_else(crate::race_seed::fresh);
-        let unlocked = crate::unlock::unlock_all();
+        let unlocked = oag_raceplay::campaign::unlock::unlock_all();
         let playable = |track: &race::catalogue::Track| unlocked || track.unlock_grid.is_none();
         if cli.diagnostics.dry_run {
             for (n, report) in crate::demo::chain::run(

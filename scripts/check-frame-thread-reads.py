@@ -107,7 +107,7 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
     # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
     # has no frames).
-    "crates/game/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
+    "crates/raceplay/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
     # `poll` and `read_into`: the `screen-scan` job (and `Catalogue::load` at start-up, before
     # the first frame).
     "crates/game/src/screen.rs": ("poll", "read_into"),
@@ -155,7 +155,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/boot/roster.rs": 4,
     "crates/game/src/boot/scene.rs": 2,
     "crates/game/src/boot/screens.rs": 3,
-    "crates/game/src/campaign.rs": 13,
+    "crates/game/src/campaign.rs": 10,
     "crates/game/src/campaign/custom.rs": 1,
     "crates/game/src/campaign/medal_art.rs": 1,
     "crates/game/src/campaign/pure_art.rs": 1,
@@ -194,6 +194,7 @@ BASELINE: dict[str, int] = {
     "crates/raceplay/src/adverts.rs": 1,
     "crates/raceplay/src/assets.rs": 9,
     "crates/raceplay/src/breadcrumbs.rs": 2,
+    "crates/raceplay/src/campaign.rs": 3,
     "crates/raceplay/src/catalogue.rs": 3,
     "crates/raceplay/src/catalogue/modes.rs": 1,
     "crates/raceplay/src/demo_overlay.rs": 2,

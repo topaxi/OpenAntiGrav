@@ -165,7 +165,7 @@ which its race box here does not offer, so Venom there is **inherited from Pulse
 The stored `race.class` is never written. `--class` on the command line is not
 changed by the rule.
 
-A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cell_for`,
+A campaign Zone cell races the same Venom (`oag_raceplay::campaign::launch::plan_cell_for`,
 2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
 it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
 author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from
@@ -725,7 +725,7 @@ team (`race-box-screens.md`, "Traced 2026-10-02"); that is why craft
 availability cannot be modelled with the circuit unlock's shape.
 
 **Status 2026-10-08 (implemented, Pulse PSP and PS2).** Track Select drops a circuit whose
-`<Unlock Grid>` is unmet (`oag_game::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
+`<Unlock Grid>` is unmet (`oag_raceplay::campaign::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
 does); a fresh profile lists 3 circuits on PSP and on PS2 (same `Definition.xml` rows, same shared code, no
 title branch: `Campaign::circuit_unlocks`). Craft variants gate on the two loyalty rows
 (`loyalty_unlocked`). `--unlock-all` is ours. Per title census, `<Unlock` elements in `PI001/Definition.xml`

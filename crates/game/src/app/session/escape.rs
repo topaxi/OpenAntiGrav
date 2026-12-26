@@ -566,22 +566,18 @@ impl Session {
             stage.result_saved = true;
             let forfeited = stage.race.core.result_forfeited();
             let observation = stage.observation();
-            if let Some(cell) = stage.run.campaign_cell.as_ref().filter(|_| !forfeited) {
-                match stage.run.campaign_custom.as_ref() {
-                    Some(launch) => launch.record_result(
-                        &mut self.records,
-                        &cell.name,
-                        stage.campaign_tier_name().as_deref(),
-                        observation.campaign_difficulty,
-                    ),
-                    None => self.records.record_campaign(
-                        campaign_title.as_deref().unwrap_or(&key.title),
-                        &cell.name,
-                        observation.campaign_medal,
-                        observation.campaign_difficulty,
-                    ),
-                }
+            let cell_row = stage.run.campaign_cell.as_ref().filter(|_| !forfeited);
+            if let (Some(cell), Some(launch)) = (cell_row, stage.run.campaign_custom.as_ref()) {
+                launch.record_result(
+                    &mut self.records,
+                    &cell.name,
+                    stage.campaign_tier_name().as_deref(),
+                    observation.campaign_difficulty,
+                );
             }
+            let cell_name = cell_row
+                .filter(|_| stage.run.campaign_custom.is_none())
+                .map(|cell| cell.name.clone());
             if let Some(progress) = stage.campaign_2048_event.as_ref() {
                 stage.run.filed.record_2048(
                     &mut self.records,
@@ -599,8 +595,19 @@ impl Session {
                     .filter(|_| stage.run.campaign_custom.is_none()),
                 ..observation
             };
-            self.records
-                .record_run(key, observation, &mut stage.run.filed.counted);
+            let title = campaign_title.as_deref().unwrap_or(&key.title).to_owned();
+            oag_raceplay::campaign::filing::file_run(
+                &mut self.records,
+                key,
+                observation,
+                &mut stage.run.filed.counted,
+                cell_name
+                    .as_deref()
+                    .map(|cell| oag_raceplay::campaign::filing::Row {
+                        title: &title,
+                        cell,
+                    }),
+            );
             records::save_in_background(&self.records);
         }
     }
