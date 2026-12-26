@@ -37,8 +37,9 @@ further round the lap, such as 2048's flat water, shows up in play first.
 2048 has its list, batch and pages (`docs/tools/compare-page.md`, "Circuit tours").
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
-- HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
-  Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
+- HD/Fury has all 144 pairs (`docs/tools/compare-page.md`, "HD/Fury tours"), whose rendering faults are tabled there
+  and are open. Its four Zone circuits have no pair: Track Select offers them in Zone mode only. The set's "ours" comes
+  from two builds until the pairs rendered first are rendered again with the later one (`scripts/tour_rerender.py`).
 - Pure has its list, tool and 72 pairs (`docs/tools/compare-page.md`, "Pure (PSP) tours"). Its four Zone circuits and the
   Zone craft have none.
 - Omega: no tool that moves the craft was found.

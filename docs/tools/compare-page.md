@@ -3086,7 +3086,26 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
   which a teleported craft has done and ours, posed, has not. The held state is read in the capture's pause and ours' HUD is
   told what to draw (`--hud-state`, `--hud-pickup`), so the pickup row is not a comparison.
 
-About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
+About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair) on an idle machine; 144 pairs took about
+9 hours at a load of 30 to 115, where boots die on the 90 s stall limit (`OAG_EMU_STALL=400` for a tour lifts it).
+
+**Places that were refused** (the craft does not come to rest there, so the pair is not taken): Modesto Heights 83 %
+(32 to 204 units/s) and Vineta K Reverse 67 % (11 to 12 units/s). Each has a neighbouring place in the list's `extras`
+(81 % and 69 %), so a later run still tries the refused one and records it again. The Amphiseum 17 % passed with
+`--place-settle 25` (camera creeping 0.2 to 0.26 units at the 6 s default).
+
+**What the set shows** (2026-12-26, one capture each, so each line is "seen once"). Several of these surfaces animate, so
+ours was rendered again with its scenery clock shifted; no shift tried rules out a longer cycle.
+
+| Where (ours against the original) | Difference |
+| --- | --- |
+| Moa Therma, both directions, the glass floor and side windows | ours bright cyan and pulsing once a second; the original is dark blue at each place. Sweeping Reverse 50 % in 0.1 s steps, ours' floor green stays at 69 to 137 of 255 against the original's 38 |
+| Metropia 50 % (both directions) and 83 % | floor and side panels pulse orange or teal in ours, dark blue in the original at 0.7, 1.9 and 3.3 s shifts too; the 83 % right wall black against reflective, floor paint dark against light grey |
+| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing |
+| Sol 2 83 %, Ubermall Reverse 83 % | advert banners show a white hex pattern, or plain magenta, instead of the advert |
+| Anulpha Pass 33 % and 50 %, Reverse 17 % | a phase offset: both sides pulse green, at different times. Forward, ours is green where the original is dark and matches 1.9 s later; Reverse, the original is green where ours is dark |
+| Tech de Ra Reverse 83 % | the orange lettering on the gantry banner is missing in ours at four scenery clocks |
+| Metropia 67 %, Modesto Heights 81 % | ours prints WRONG WAY, the original does not (cause unknown) |
 
 ### Pure (PSP) tours (2026-12-26, `tours-pure`)
 
