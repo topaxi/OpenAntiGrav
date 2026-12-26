@@ -216,7 +216,7 @@ fn run(
         crate::oag_trim_heap();
         let largest = free().0;
         if largest < RESTART_ROOM {
-            report.say(format!("the pictures load again: {largest} B in one block"));
+            report_race.say(format!("the pictures load again: {largest} B in one block"));
             drop(picture);
             crate::oag_trim_heap();
             picture = Picture::from_disc(&mut report_race, source, choice)?;
