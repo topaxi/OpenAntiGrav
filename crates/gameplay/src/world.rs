@@ -732,7 +732,8 @@ mod tests {
         // 8 bytes per ship.
         // +64: `CraftArmament::{auto_airbrakes, auto_thrust}`, a person's craft abilities, 8 bytes
         // per ship.
-        const LIMIT: usize = 27_848;
+        // +16: `Wave::fronts`, the two cursors of a Quake split at a fork.
+        const LIMIT: usize = 27_864;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,
