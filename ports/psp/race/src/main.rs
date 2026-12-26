@@ -400,6 +400,7 @@ impl Session {
         oag_raceplay::sound::listener_of_view(view)
     }
 
+    #[inline(never)]
     fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
         let slot = self.slot;
@@ -1007,6 +1008,69 @@ fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overla
     countdown(field.race.core.sim.world.tick)
 }
 
+/// The exhausts and trails of every craft in sight. Out of line, as are the two below: a branch
+/// of this processor reaches 128 kB, and [`race`] is close to that with its callees inlined.
+#[inline(never)]
+fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weight) {
+    let (look_back, own) = (session.look_back, session.slot);
+    let world = &session.field.race.core.sim.world;
+    let ship = &world.ships[session.slot].physics;
+    let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back);
+    let tan_y = (fov * 0.5).tan();
+    flame.draw(
+        &session.field.race,
+        &view,
+        |slot, nozzle| {
+            !(look_back && slot == own)
+                && camera::sees_in(
+                    &view,
+                    tan_y * ASPECT,
+                    tan_y,
+                    nozzle.to_array(),
+                    TRAIL_RADIUS,
+                )
+        },
+        weight,
+    );
+}
+
+/// What a picture and a tick of lap 1 cost.
+#[inline(never)]
+fn say_lap_one(report: &mut Report, spent: &Spent, pictures: u32, tick: [u64; 4]) {
+    let each: Vec<String> = PARTS
+        .iter()
+        .zip(spent)
+        .map(|(name, sum)| format!("{name} {}", sum / pictures.max(1)))
+        .collect();
+    report.say(format!("lap 1, us a picture: {}", each.join(" ")));
+    report.say(format!(
+        "lap 1, us a tick: physics {} AI {} collision {} rest {}",
+        tick[PHYSICS], tick[AI], tick[COLLISION], tick[REST]
+    ));
+}
+
+/// The race's frame times, over all its seconds.
+#[inline(never)]
+fn say_whole(report: &mut Report, seconds: &[Second]) {
+    let n = seconds.len().max(1) as u64;
+    let mean = |of: fn(&Second) -> u32| {
+        seconds.iter().map(|s| u64::from(of(s))).sum::<u64>() as f64 / n as f64 / 1000.0
+    };
+    let most =
+        |of: fn(&Second) -> u32| f64::from(seconds.iter().map(of).max().unwrap_or(0)) / 1000.0;
+    report.say(format!(
+        "whole race {} s: frame mean {:.2} worst {:.2}, work mean {:.2} worst {:.2}, build {:.2}, wait {:.2} ms, late {}",
+        seconds.len(),
+        mean(|s| s.frame[0]),
+        most(|s| s.frame[2]),
+        mean(|s| s.work[0]),
+        most(|s| s.work[1]),
+        mean(|s| s.build),
+        mean(|s| s.wait),
+        seconds.iter().map(|s| s.late).sum::<u32>(),
+    ));
+}
+
 #[inline(never)]
 fn race(
     report: &mut Report,
@@ -1256,26 +1320,7 @@ fn race(
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            let (look_back, own) = (session.look_back, session.slot);
-            let world = &session.field.race.core.sim.world;
-            let ship = &world.ships[session.slot].physics;
-            let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back);
-            let tan_y = (fov * 0.5).tan();
-            flame.draw(
-                &session.field.race,
-                &view,
-                |slot, nozzle| {
-                    !(look_back && slot == own)
-                        && camera::sees_in(
-                            &view,
-                            tan_y * ASPECT,
-                            tan_y,
-                            nozzle.to_array(),
-                            TRAIL_RADIUS,
-                        )
-                },
-                &mut weight,
-            );
+            exhaust(&mut flame, &session, &mut weight);
         }
         here[8] = lap_of(&mut from);
         let mut from = now();
@@ -1434,38 +1479,12 @@ fn race(
     for line in on_screen.lines(pace.lost) {
         report.say(line);
     }
-    let each: Vec<String> = PARTS
-        .iter()
-        .zip(spent)
-        .map(|(name, sum)| format!("{name} {}", sum / pictures.max(1)))
-        .collect();
-    report.say(format!("lap 1, us a picture: {}", each.join(" ")));
-    let tick = ticking.map(|sum| sum / u64::from(timed_in.max(1)));
-    report.say(format!(
-        "lap 1, us a tick: physics {} AI {} collision {} rest {}",
-        tick[PHYSICS], tick[AI], tick[COLLISION], tick[REST]
-    ));
+    say_lap_one(report, &spent, pictures, ticking.map(|sum| sum / u64::from(timed_in.max(1))));
     for line in by_lap.lines() {
         report.say(line);
     }
     report.table(&seconds, &mut written);
-    let n = seconds.len().max(1) as u64;
-    let mean = |of: fn(&Second) -> u32| {
-        seconds.iter().map(|s| u64::from(of(s))).sum::<u64>() as f64 / n as f64 / 1000.0
-    };
-    let most =
-        |of: fn(&Second) -> u32| f64::from(seconds.iter().map(of).max().unwrap_or(0)) / 1000.0;
-    report.say(format!(
-        "whole race {} s: frame mean {:.2} worst {:.2}, work mean {:.2} worst {:.2}, build {:.2}, wait {:.2} ms, late {}",
-        seconds.len(),
-        mean(|s| s.frame[0]),
-        most(|s| s.frame[2]),
-        mean(|s| s.work[0]),
-        most(|s| s.work[1]),
-        mean(|s| s.build),
-        mean(|s| s.wait),
-        seconds.iter().map(|s| s.late).sum::<u32>(),
-    ));
+    say_whole(report, &seconds);
     if again {
         // Or the new race starts under this one's results.
         pausing.close();
