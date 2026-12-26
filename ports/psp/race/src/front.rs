@@ -315,7 +315,7 @@ impl Front {
             Ok(loaded) => {
                 self.pure_loaded = Some(Rc::new(loaded));
                 note(format!(
-                    "results pages read in {} ms, holding {} B",
+                    "results pages read in {} ms, the heap grew by {} B",
                     crate::now().wrapping_sub(before.0) / 1000,
                     before.1.saturating_sub(crate::free().1)
                 ));
