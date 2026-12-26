@@ -8,62 +8,69 @@ use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
 use oag_records::copies::{self, Card, Slot};
 
-const MAIN: &str = "sdmc:/oag-n3ds/records.toml";
-const SECOND: &str = "sdmc:/oag-n3ds/records.toml.new";
-const INVALID: &str = "sdmc:/oag-n3ds/records.toml.invalid";
+/// One two-copy file of the port's folder on the card.
+pub struct Sd {
+    name: &'static str,
+    main: &'static str,
+    second: &'static str,
+    invalid: &'static str,
+    reads: fn(&str) -> Result<(), String>,
+}
 
-struct Sd;
+macro_rules! sd {
+    ($name:literal, $reads:expr) => {
+        Sd {
+            name: concat!($name, ".toml"),
+            main: concat!("sdmc:/oag-n3ds/", $name, ".toml"),
+            second: concat!("sdmc:/oag-n3ds/", $name, ".toml.new"),
+            invalid: concat!("sdmc:/oag-n3ds/", $name, ".toml.invalid"),
+            reads: $reads,
+        }
+    };
+}
 
-fn path(slot: Slot) -> &'static str {
-    match slot {
-        Slot::Main => MAIN,
-        Slot::Second => SECOND,
+const RECORDS: Sd = sd!("records", records_file);
+const SAVE_TEST: Sd = sd!("savetest", records_file);
+pub const SETTINGS: Sd = sd!("settings", crate::picks::reads);
+
+fn records_file(text: &str) -> Result<(), String> {
+    oag_records::parse(text)
+        .map(|_| ())
+        .map_err(|e| format!("{e:#}"))
+}
+
+impl Sd {
+    fn path(&self, slot: Slot) -> &'static str {
+        match slot {
+            Slot::Main => self.main,
+            Slot::Second => self.second,
+        }
     }
 }
 
 impl Card for Sd {
     fn read(&mut self, slot: Slot) -> Result<Option<Vec<u8>>, String> {
-        match std::fs::read(path(slot)) {
+        match std::fs::read(self.path(slot)) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(format!("{}: {e}", path(slot))),
+            Err(e) => Err(format!("{}: {e}", self.path(slot))),
         }
     }
 
     fn write(&mut self, slot: Slot, bytes: &[u8]) -> bool {
-        std::fs::write(path(slot), bytes).is_ok()
+        std::fs::write(self.path(slot), bytes).is_ok()
     }
 
     fn set_aside(&mut self) -> bool {
-        std::fs::rename(MAIN, INVALID).is_ok()
-    }
-}
-
-/// A save test's two files, removed again.
-struct SaveTest;
-
-fn test_path(slot: Slot) -> &'static str {
-    match slot {
-        Slot::Main => "sdmc:/oag-n3ds/savetest.toml",
-        Slot::Second => "sdmc:/oag-n3ds/savetest.toml.new",
-    }
-}
-
-impl Card for SaveTest {
-    fn read(&mut self, slot: Slot) -> Result<Option<Vec<u8>>, String> {
-        match std::fs::read(test_path(slot)) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(format!("{}: {e}", test_path(slot))),
-        }
+        std::fs::rename(self.main, self.invalid).is_ok()
     }
 
-    fn write(&mut self, slot: Slot, bytes: &[u8]) -> bool {
-        std::fs::write(test_path(slot), bytes).is_ok()
+    fn name(&self) -> &'static str {
+        self.name
     }
 
-    fn set_aside(&mut self) -> bool {
-        std::fs::remove_file(test_path(Slot::Main)).is_ok()
+    fn reads(&self, text: &str) -> Result<(), String> {
+        (self.reads)(text)
     }
 }
 
@@ -72,10 +79,11 @@ impl Card for SaveTest {
 pub fn save_test() -> String {
     let text = "# a save test\n".repeat(8192 / 14);
     let started = std::time::Instant::now();
-    let saved = copies::save(&mut SaveTest, &text);
+    let mut card = SAVE_TEST;
+    let saved = copies::save(&mut card, &text);
     let took = started.elapsed().as_millis();
     for slot in [Slot::Main, Slot::Second] {
-        std::fs::remove_file(test_path(slot)).ok();
+        std::fs::remove_file(SAVE_TEST.path(slot)).ok();
     }
     match saved {
         Ok(_) => format!("save test: {} bytes, two copies, {took} ms", text.len()),
@@ -96,7 +104,7 @@ impl Keeper {
         let (records, lines) = if testing {
             (None, Vec::new())
         } else {
-            let (records, lines) = Records::open(&mut Sd);
+            let (records, lines) = Records::open(&mut { RECORDS });
             (Some(records), lines)
         };
         (
@@ -124,7 +132,7 @@ impl Keeper {
         let lines = self.settle();
         self.writer = Some(std::thread::spawn(move || {
             let started = std::time::Instant::now();
-            match copies::save(&mut Sd, &text) {
+            match copies::save(&mut { RECORDS }, &text) {
                 Ok(mut lines) => {
                     let took = started.elapsed().as_millis();
                     lines.push(format!("records written in {took} ms"));

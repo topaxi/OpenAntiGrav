@@ -18,7 +18,7 @@ const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
 fn press(front: &mut Front, button: Button) -> Option<Pick> {
     let mut input = Input::new();
     input.begin_frame(1 << button.index());
-    front.update(&mut input)
+    front.update(&mut input, oag_ui::font::builtin())
 }
 
 #[test]
@@ -48,6 +48,74 @@ fn start_takes_the_picked_driver() {
     let choice = choice(&pick, &offer);
     assert!(choice.ai_ours);
     assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
+}
+
+#[test]
+fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, OPTIONS, EXTRAS; EXTRAS holds LICENCES alone.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "licences");
+    assert!(front.reading().is_none());
+    assert!(press(&mut front, Button::Cross).is_none());
+    let shown = front.reading().expect("a text is open");
+    assert!(
+        shown.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::FacedText { text, .. } if text.starts_with("OpenAntiGrav")
+        )),
+        "{shown:?}"
+    );
+    press(&mut front, Button::Circle);
+    assert!(front.reading().is_none());
+    assert_eq!(front.menu_mut().page().id, "licences");
+}
+
+#[test]
+fn the_options_rows_change_and_are_handed_to_the_host() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, OPTIONS: AUDIO is its first row, SFX VOLUME that page's.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "audio");
+    // Five steps down the row and back up one: nothing to write while the page is open.
+    for button in [
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Left,
+        Button::Right,
+    ] {
+        press(&mut front, button);
+        assert!(front.take_options().is_none(), "no save at a step");
+    }
+    press(&mut front, Button::Circle);
+    let changed = front.take_options().expect("the page was left");
+    assert_eq!(changed.audio.sfx_volume, 25);
+    assert_eq!(changed.audio.master_volume, 100);
+    assert!(front.take_options().is_none(), "one save");
+    assert!(front.flush_options().is_none(), "nothing left over");
+    // CONTROLS, both rows, then the program is closed with the page open.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Right);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Right);
+    assert!(front.take_options().is_none());
+    let changed = front.flush_options().expect("unwritten");
+    assert_eq!(changed.controls.scheme, "novice");
+    assert_eq!(changed.controls.pilot_assist, "normal");
+    assert_eq!(changed.audio.sfx_volume, 25, "what was changed before stays");
+    assert!(front.flush_options().is_none(), "one save");
 }
 
 #[test]

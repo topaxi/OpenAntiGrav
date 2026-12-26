@@ -1,0 +1,160 @@
+//! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
+//! `[audio]` and `[controls]` keys, and applied to every race it starts.
+
+use oag_gameplay::ControlScheme;
+use oag_physics::pilot_assist::Level;
+use oag_ui::menu::{Menu, Value};
+use serde::{Deserialize, Serialize};
+
+use crate::RaceSim;
+
+/// The loudest a volume row offers.
+const FULL: u32 = 100;
+
+/// The `[audio]` and `[controls]` sections.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Options {
+    #[serde(default)]
+    pub audio: Volumes,
+    #[serde(default)]
+    pub controls: Pilot,
+}
+
+/// The volume rows, in percent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Volumes {
+    #[serde(default = "full")]
+    pub master_volume: u32,
+    #[serde(default = "full")]
+    pub sfx_volume: u32,
+}
+
+impl Default for Volumes {
+    fn default() -> Self {
+        Self {
+            master_volume: FULL,
+            sfx_volume: FULL,
+        }
+    }
+}
+
+/// The SIDESHIFT and PILOT ASSIST rows, as the desktop spells them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pilot {
+    #[serde(default = "scheme")]
+    pub scheme: String,
+    #[serde(default = "pilot_assist")]
+    pub pilot_assist: String,
+}
+
+impl Default for Pilot {
+    fn default() -> Self {
+        Self {
+            scheme: scheme(),
+            pilot_assist: pilot_assist(),
+        }
+    }
+}
+
+fn full() -> u32 {
+    FULL
+}
+
+fn scheme() -> String {
+    ControlScheme::default().name().into()
+}
+
+fn pilot_assist() -> String {
+    Level::default().name().into()
+}
+
+impl Options {
+    /// Puts what is kept on the rows that show it.
+    pub fn seed(&self, menu: &mut Menu) {
+        for (setting, value) in [
+            ("audio.master_volume", self.audio.master_volume.to_string()),
+            ("audio.sfx_volume", self.audio.sfx_volume.to_string()),
+            ("controls.scheme", self.controls.scheme.clone()),
+            ("controls.pilot_assist", self.controls.pilot_assist.clone()),
+        ] {
+            menu.seed(setting, &Value::Text(value));
+        }
+    }
+
+    /// Takes a changed row; `false` for a setting that is not one of these.
+    pub fn change(&mut self, setting: &str, value: &str) -> bool {
+        match setting {
+            "audio.master_volume" => set_volume(&mut self.audio.master_volume, value),
+            "audio.sfx_volume" => set_volume(&mut self.audio.sfx_volume, value),
+            "controls.scheme" => self.controls.scheme = value.into(),
+            "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Gives the race that is about to start the pilot's choices. A word that names no
+    /// scheme or level leaves the default.
+    pub fn apply(&self, sim: &mut RaceSim) {
+        sim.set_control_scheme(ControlScheme::from_name(&self.controls.scheme).unwrap_or_default());
+        sim.set_pilot_assist(Level::from_name(&self.controls.pilot_assist).unwrap_or_default());
+    }
+}
+
+/// Rows changed and not yet on the card. A save takes long enough to stall the menu, so it is
+/// made once, when the page of the changed row is left, and not at every step of a row
+/// (`docs/architecture/persistence.md`, "A port's records file").
+#[derive(Debug, Default)]
+pub struct Unwritten(Option<String>);
+
+impl Unwritten {
+    /// A row on `page` changed.
+    pub fn changed(&mut self, page: &str) {
+        self.0 = Some(page.into());
+    }
+
+    /// Whether to write now that `page` is in view: it is not the changed one. Once.
+    pub fn left(&mut self, page: &str) -> bool {
+        self.0.as_deref().is_some_and(|changed| changed != page) && self.take()
+    }
+
+    /// Whether anything is unwritten, as a race starts or the program is left. Once.
+    pub fn take(&mut self) -> bool {
+        self.0.take().is_some()
+    }
+}
+
+fn set_volume(kept: &mut u32, value: &str) {
+    if let Ok(percent) = value.parse::<u32>() {
+        *kept = percent.min(FULL);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_file_opens_on_the_desktops_defaults() {
+        let options = Options::default();
+        assert_eq!(options.audio.master_volume, 100);
+        assert_eq!(options.audio.sfx_volume, 100);
+        assert_eq!(options.controls.scheme, "veteran");
+        assert_eq!(options.controls.pilot_assist, "off");
+    }
+
+    #[test]
+    fn a_changed_row_is_kept_and_reads_back() {
+        let mut options = Options::default();
+        assert!(options.change("audio.sfx_volume", "25"));
+        assert!(options.change("audio.master_volume", "999"));
+        assert!(options.change("controls.scheme", "novice"));
+        assert!(options.change("controls.pilot_assist", "extreme"));
+        assert!(!options.change("race.class", "FLASH"));
+        let text = toml::to_string(&options).expect("toml");
+        let read: Options = toml::from_str(&text).expect("read");
+        assert_eq!(read, options);
+        assert_eq!(read.audio.master_volume, 100);
+        assert_eq!(read.audio.sfx_volume, 25);
+    }
+}

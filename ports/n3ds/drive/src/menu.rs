@@ -7,12 +7,18 @@
 //! moves (ADR-0133).
 
 use oag_core::buttons::Input;
+use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Offer, Pick};
+use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, draw_list};
 
+use oag_ui_screens::licences::{Labels, Reader};
+use oag_ui_screens::prompt::Outcome;
+
 use crate::field::Choice;
+use crate::licences;
 use crate::screens::Overlay;
 
 /// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
@@ -64,9 +70,14 @@ pub fn pause_tree(
     mode: &str,
 ) -> Result<Definition, String> {
     let pause = title.pause_menu.ok_or("the title has no pause screen")?;
-    let mut definition = tree(support, strings, title)?;
+    // The ports' pause loops take no changed row, so the disc's GAME OPTIONS is left out.
+    let support = support.replace(
+        "serves page:options\n",
+        "lacks page:options a parked race takes no changed row\n",
+    );
+    let mut definition = tree(&support, strings, title)?;
     definition.open_on_pause_screen(pause, mode, strings);
-    definition.adapt_to_host(title, &parsed(support)?);
+    definition.adapt_to_host(title, &parsed(&support)?);
     let resumes = definition
         .page(oag_ui::menu::PAUSE_PAGE)
         .is_some_and(|page| page.row_with_id("pause_resume").is_some());
@@ -123,6 +134,11 @@ pub fn plans_file(pick: &Pick) -> String {
 
 pub struct Front {
     menu: Menu,
+    reading: Option<Box<Reader>>,
+    labels: Labels,
+    options: Options,
+    /// Set by a row of the OPTIONS pages, until the host takes it to keep.
+    unwritten: Unwritten,
     skin: Skin,
     pick: Pick,
     title: &'static oag_title::Title,
@@ -140,8 +156,12 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
-        let mut menu = Menu::new(tree(SUPPORT, strings, offer.title())?);
+        let mut definition = tree(SUPPORT, strings, offer.title())?;
+        licences::expand(&mut definition);
+        let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
+        Options::default().seed(&mut menu);
+        menu.settle();
         let skin = Skin::new(
             offer
                 .title()
@@ -153,10 +173,35 @@ impl Front {
         );
         Ok(Self {
             menu,
+            reading: None,
+            labels: licences::labels(strings),
+            options: Options::default(),
+            unwritten: Unwritten::default(),
             skin,
             pick: pick.clone(),
             title: offer.title(),
         })
+    }
+
+    /// The menu with the OPTIONS rows on what the host has kept.
+    #[must_use]
+    pub fn with_options(mut self, options: Options) -> Self {
+        options.seed(&mut self.menu);
+        self.menu.settle();
+        self.options = options;
+        self
+    }
+
+    /// The options to write, once after the page of a changed row is left.
+    pub fn take_options(&mut self) -> Option<Options> {
+        self.unwritten
+            .left(&self.menu.page().id)
+            .then(|| self.options.clone())
+    }
+
+    /// The options to write as a race starts or the program is left, wherever the menu stands.
+    pub fn flush_options(&mut self) -> Option<Options> {
+        self.unwritten.take().then(|| self.options.clone())
     }
 
     /// The page as it stands, for a port that draws it over the disc's own frame.
@@ -164,19 +209,40 @@ impl Front {
         &mut self.menu
     }
 
-    /// One frame's presses; `Some` when START is taken.
-    pub fn update(&mut self, input: &mut Input) -> Option<Pick> {
+    /// The licence text on the screen, where one is open.
+    #[must_use]
+    pub fn reading(&self) -> Option<Vec<Draw>> {
+        self.reading.as_ref().map(|reader| reader.draw())
+    }
+
+    /// One frame's presses; `Some` when START is taken. `face` is the face a licence text is
+    /// drawn in ([`licences::face`]).
+    pub fn update(&mut self, input: &mut Input, face: &Atlas) -> Option<Pick> {
         self.skin.tick_pulse(1.0 / 60.0);
+        if let Some(reader) = &mut self.reading {
+            if reader.update(input) == Outcome::Cancelled {
+                self.reading = None;
+            }
+            return None;
+        }
         for event in self.menu.update(input) {
             match event {
                 MenuEvent::Changed {
                     setting,
                     value: Value::Text(value),
                 } => {
-                    self.pick
-                        .change(&mut self.menu, self.title, &setting, value);
+                    if self.options.change(&setting, &value) {
+                        self.unwritten.changed(&self.menu.page().id);
+                    } else {
+                        self.pick
+                            .change(&mut self.menu, self.title, &setting, value);
+                    }
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
+                MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
+                    self.reading =
+                        licences::open(&id, &self.labels, &self.skin, face).map(Box::new);
+                }
                 _ => {}
             }
         }
@@ -186,6 +252,12 @@ impl Front {
     /// The page over the race behind it; `measure` is the rows' face's.
     #[must_use]
     pub fn overlay(&self, measure: &dyn Fn(&str) -> f32) -> Overlay {
+        if let Some(rows) = self.reading() {
+            return Overlay {
+                rows,
+                large: Vec::new(),
+            };
+        }
         let layers = draw_list(
             &self.menu,
             &self.skin,

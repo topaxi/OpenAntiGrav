@@ -27,6 +27,7 @@ use oag_raceplay::flow::{Flow, Step};
 use oag_ui::frontend::Draw;
 use power::Power;
 use report::Report;
+use oag_raceplay::front::options::Options;
 use settings::Settings;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
@@ -444,6 +445,15 @@ fn start_sound(
     match loaded {
         Ok(player) => picture.sound = Some(player),
         Err(why) => report.say(format!("sound: none ({why})")),
+    }
+}
+
+/// The OPTIONS rows on the race about to start, and on the sound that plays it.
+#[inline(never)]
+fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
+    options.apply(&mut session.field.race.core.sim);
+    if let Some(sound) = &mut picture.sound {
+        sound.set_mix(&options.audio);
     }
 }
 
@@ -1017,6 +1027,7 @@ fn race(
     };
     session.field.race.core.sim.set_autopilot(!manual);
     start_sound(report, picture, &mut session, course, &choice, silent);
+    apply_options(&mut session, picture, &course.options);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
@@ -1456,6 +1467,8 @@ struct Course {
     from_iso: bool,
     label: &'static str,
     power: Power,
+    /// The OPTIONS rows, as the menu holds them.
+    options: Options,
 }
 
 /// The player team's handling file, which the camera's numbers are in, as the disc has it.
@@ -1577,6 +1590,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         label: "race 2 of 2, from the ISO",
         choice: choice(true),
         power,
+        options: Settings::kept().options,
     };
     let flow = &mut Flow::at(Step::Race);
     let pausing = &mut pause::Pausing::text(flow);
@@ -1754,6 +1768,7 @@ fn run() {
         label: "race 1 of 2",
         choice: choice(true),
         power,
+        options: Settings::kept().options,
     };
     // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
     let flow = &mut Flow::at(Step::Race);

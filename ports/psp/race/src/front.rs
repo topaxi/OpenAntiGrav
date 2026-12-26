@@ -9,15 +9,17 @@ use std::format;
 use std::string::String;
 
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
-use crate::power::Power;
+use crate::power::{self, Power};
 use crate::settings::Settings;
 use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::licences;
 use n3ds_drive::menu::choice;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
+use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
 use oag_ui::font::Atlas;
@@ -27,6 +29,8 @@ use oag_ui::menu::{Definition, Frame, Menu, MenuEvent, Skin, Value};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
+use oag_ui_screens::licences::Reader;
+use oag_ui_screens::prompt::Outcome;
 
 /// The first page of the menu with the picks on their rows.
 fn front_menu(
@@ -40,6 +44,7 @@ fn front_menu(
     pick.supply(&mut menu, offer, strings);
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
+    settings.options.seed(&mut menu);
     menu.settle();
     menu
 }
@@ -62,6 +67,9 @@ pub struct Front {
     skin: Skin,
     pens: oag_ui::font::Pens,
     menu: Menu,
+    unwritten: Unwritten,
+    /// The licence text over the list, where one is open.
+    reading: Option<Reader>,
     definition: Definition,
     strings: StringTable,
     support: String,
@@ -154,6 +162,8 @@ impl Front {
             skin,
             pens,
             menu,
+            unwritten: Unwritten::default(),
+            reading: None,
             definition,
             strings,
             support: support.into(),
@@ -174,6 +184,7 @@ impl Front {
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
     pub fn home(&mut self) {
         self.note = None;
+        self.reading = None;
         self.menu = front_menu(
             &self.definition,
             &self.offer,
@@ -202,6 +213,12 @@ impl Front {
     /// One frame's presses; `Some` when START is taken, the picks kept on the card.
     pub fn update(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
         self.skin.tick_pulse(1.0 / 60.0);
+        if let Some(reader) = &mut self.reading {
+            if reader.update(input) == Outcome::Cancelled {
+                self.reading = None;
+            }
+            return None;
+        }
         for event in self.menu.update(input) {
             self.note = None;
             match event {
@@ -215,10 +232,17 @@ impl Front {
                         } else {
                             Power::Performance
                         });
+                    } else if self.settings.options.change(&setting, &value) {
+                        self.unwritten.changed(&self.menu.page().id);
+                        // HOME waits for what the card does not hold yet.
+                        power::unsaved(true);
                     } else {
                         self.pick
                             .change(&mut self.menu, self.offer.title(), &setting, value);
                     }
+                }
+                MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
+                    self.open_licence(&id);
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
                     self.keep();
@@ -227,7 +251,30 @@ impl Front {
                 _ => {}
             }
         }
+        if self.unwritten.left(&self.menu.page().id) {
+            self.keep();
+        }
         None
+    }
+
+    /// What the OPTIONS rows hold, for the race about to start: not read back from the card.
+    pub fn options(&self) -> Options {
+        self.settings.options.clone()
+    }
+
+    /// Writes a row changed on the page in view, as the program is left.
+    pub fn flush(&mut self) {
+        if self.unwritten.take() {
+            self.keep();
+        }
+    }
+
+    #[inline(never)]
+    fn open_licence(&mut self, id: &str) {
+        if let Some(face) = licences::face(&self.atlases, self.body_role) {
+            let labels = licences::labels(&self.strings);
+            self.reading = licences::open(id, &labels, &self.skin, face);
+        }
     }
 
     fn keep(&mut self) {
@@ -236,6 +283,8 @@ impl Front {
         let power = self.settings.power();
         self.settings.set_power(power);
         self.settings.keep();
+        self.unwritten.take();
+        power::unsaved(false);
     }
 
     /// The pages' bytes on the GE's side.
@@ -250,6 +299,11 @@ impl Front {
     /// Draws the page into the frame being built.
     #[inline(never)]
     pub fn draw(&mut self) {
+        if let Some(reader) = &self.reading {
+            let list = reader.draw();
+            self.paint(&list);
+            return;
+        }
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };

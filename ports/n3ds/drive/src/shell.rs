@@ -111,7 +111,8 @@ pub fn load(
         .ok()
         .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
     let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
-    let definition = crate::menu::tree(support, &strings, title)?;
+    let mut definition = crate::menu::tree(support, &strings, title)?;
+    crate::licences::expand(&mut definition);
     let globals: Vec<(&str, &str)> = shell
         .globals
         .iter()

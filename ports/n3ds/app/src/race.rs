@@ -17,6 +17,7 @@ use ctru::prelude::*;
 use finished::Finished;
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::folders;
+use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
@@ -821,11 +822,17 @@ fn offer(root: &str) -> Result<Offer, String> {
     Ok(offer)
 }
 
-fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front, String> {
+fn front(
+    offer: &Offer,
+    session: &Session,
+    disc: Option<&Shell>,
+    options: &Options,
+) -> Result<Front, String> {
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
-        return Front::new(offer, &session.pick, &shell.strings, rows.line_height);
+        return Front::new(offer, &session.pick, &shell.strings, rows.line_height)
+            .map(|front| front.with_options(options.clone()));
     }
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
@@ -835,6 +842,13 @@ fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front
         &strings,
         session.field.hud.default_font.line_height,
     )
+    .map(|front| front.with_options(options.clone()))
+}
+
+/// The OPTIONS rows on the race about to start, and on the sound that plays it.
+fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
+    options.apply(&mut session.field.race.core.sim);
+    audio.set_mix(&options.audio);
 }
 
 /// The lower screen's words under the menu.
@@ -852,6 +866,8 @@ fn menu_held(keys: KeyPad) -> u32 {
     [
         (KeyPad::A, Button::Cross),
         (KeyPad::B, Button::Circle),
+        (KeyPad::L, Button::L),
+        (KeyPad::R, Button::R),
         (KeyPad::DPAD_UP, Button::Up),
         (KeyPad::CPAD_UP, Button::Up),
         (KeyPad::DPAD_DOWN, Button::Down),
@@ -912,6 +928,12 @@ fn run(
     let mut audio = sound::Audio::open(mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.load(&offer, &mut session));
+    let mut options = if testing {
+        Options::default()
+    } else {
+        picks::options()
+    };
+    apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
         report.push(audio.mix_test(&mut session, ticks)?);
     }
@@ -981,7 +1003,7 @@ fn run(
     {
         None
     } else {
-        Some(front(&offer, &session, disc.as_ref())?)
+        Some(front(&offer, &session, disc.as_ref(), &options)?)
     };
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -1065,7 +1087,19 @@ fn run(
                 break;
             }
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            start = shown_menu.update(&mut menu_input);
+            let face = disc
+                .as_ref()
+                .and_then(|shell| n3ds_drive::licences::face(&shell.atlases, shell.body_role));
+            start = shown_menu.update(
+                &mut menu_input,
+                face.unwrap_or(&session.field.hud.default_font),
+            );
+            if let Some(changed) = shown_menu.take_options() {
+                options = changed;
+                if !testing {
+                    picks::keep(&session.pick, &options);
+                }
+            }
             if start.is_some() {
                 flow.press(Press::Start);
             }
@@ -1182,7 +1216,7 @@ fn run(
             }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session, disc.as_ref())?);
+            menu = Some(front(&offer, &session, disc.as_ref(), &options)?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
@@ -1191,9 +1225,12 @@ fn run(
         let fresh = started || restart;
         let mut restart = restart;
         if let Some(pick) = start {
+            if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options()) {
+                options = changed;
+            }
             menu = None;
             if !testing {
-                picks::keep(&pick);
+                picks::keep(&pick, &options);
             }
             let other = pick != session.pick;
             // A race that has run starts again; an untouched grid is the race itself.
@@ -1242,6 +1279,7 @@ fn run(
         if fresh {
             // The finished race's screen is not over the new one's first picture.
             board = None;
+            apply_options(&options, &mut session, &mut audio);
             flow.loaded();
             // In a build that carries its data, ZL held as a race begins runs it silent.
             let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
@@ -1541,6 +1579,12 @@ fn run(
     // window closing is.
     if menu.is_none() && !in_pass {
         report.extend(keeper.file(&mut session.field));
+    }
+    // The same for a row changed on a page the program was closed from.
+    if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options())
+        && !testing
+    {
+        picks::keep(&session.pick, &changed);
     }
     for line in keeper.settle() {
         link.line(&line);
