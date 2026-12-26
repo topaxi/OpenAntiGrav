@@ -3152,9 +3152,11 @@ and `OAG_PIPELINE_CACHE=0`. Every pair drew the same pixels.
 
 Other builds ran beside every row but Pulse's and HD's 1 s pairs, so read the rest for their
 direction only. An earlier 2048 series at load 6 to 8 read 4,125 to 1,620 with the menus' pass finished
-and 1,741 to 1,637 warm. HD's 1 s case was 0.7 to 1.2 s *slower* in three pairs while the load
-climbed from 10 to 30, and faster in all six pairs at load 6 to 9; a low-priority thread that holds
-a pipeline the race waits for is a possible cause on a full machine, not a shown one.
+and 1,741 to 1,637 warm. HD's 1 s case was 0.7 to 1.2 s slower in
+three pairs while the load climbed from 10 to 30, and faster in all six at load 6 to 9. With the game
+held to 8 hardware threads (`taskset`) it was faster in six of eight pairs, medians 8,605 to 7,920 ms at
+load 18 to 42, and the scene found 0 pipelines `still compiling` in every run: a race does not sit
+waiting for a low-priority thread, so the slow pairs are the machine's other work.
 
 **Menu frames**, 120 Hz in a headless compositor on the same GPU, 14 s from boot, cold, four
 alternating rounds per title at load 42 to 99, the first 0.5 s left out:
