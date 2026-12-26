@@ -45,3 +45,26 @@ refuses a room that asks for it. `--track` on the command line races it: that is
 
 Sol has gaps in its road that a craft has to jump. In this engine the weaker 2048 craft in D fall short at line samples 3556 to 3622 and at about 4325 and are put back, up to seven times in
 12,000 ticks. A free pick of class and craft would let a player onto the circuit with a craft that barely makes the jumps; the campaign's events pick both. Nothing in the program states a reason.
+
+## What a screen calls a class
+
+2048's circuits are raced in D, C, B, A and A+ classes; HD's in Venom to Phantom. A screen names the rung for the circuit it is shown for.
+
+| Rung | String id (`entries.xml`, English) |
+| --- | --- |
+| Venom | `Speed_Class_D_0` "D CLASS" |
+| Flash | `Speed_Class_C_0` "C CLASS" |
+| Rapier | `Speed_Class_B_0` "B CLASS" |
+| Phantom | `Speed_Class_A_0` "A CLASS" |
+| Superphantom | `Speed_Class_A_Plus_0` "A+ CLASS" |
+
+Evidence, static, 2026-12-26 (confidence 85 for the rung order):
+
+- Both 2048's English table (the base package and the patch) and Omega's (`data00`, `data09`) ship `Speed_Class_{D,C,B,A,A_Plus,E,F}_0`, `_1` and `_2` ("D CLASS", "D", "CLASS D").
+- Omega `0x013da0b0` switches on the race box's class word (`0x02012800`): 0 takes `D_0`, 1 `C_0`, 2 `B_0`, 3 `A_0`, 4 A+. `0x01471920`, the network room's class area, cycles `D_0` to `A_0` the same way.
+- Two places name the lowest rung otherwise, and neither is followed: the campaign card (Omega `0x015c6d40`, 2048 `0x812b26cc`) writes "C CLASS" for rungs 0 and 1, and Omega's class filter at `0x0144de60` has no 2048 name for Venom. Campaign cards keep their own words here, as they are the original's.
+- Omega's Race Box was seen to offer C and above at the slow end; whether it offers D was not read. The rungs our RACE page offers are unchanged.
+
+**Ours.** `oag_title::race::ClassNames` on 2048's and Omega's `RaceDefaults::class_names`, by circuit folder (`Data\art\published\environments\`, `Data\environments2048\`). `crate::class_names` in `oag-game` is the one place a label is chosen: the RACE page, a mod's two-title race page, the online room line, the records table, the replays list and the campaign editor's event panel. Only the words shown change; the stored value, record keys, replays, messages and `--class` keep VENOM to PHANTOM. HD's circuits, including those 2048 and Omega re-ship, keep HD's names. The Sol hint reads "SPEED CLASS A". The results screens, the loading screen and the HUD show no class.
+
+**Cross-check with 2048: ported.** 2048 ships the same string ids and the same rule is on its `RaceDefaults`. **HD: checked, differs:** HD has no D to A+ names for its circuits.
