@@ -3040,6 +3040,43 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
 
 About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
 
+**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places. On Outpost 7
+White our placement fails at `lap-33` (a craft written at 26, 30 or 33 % leaves the shield at 18 % and the
+world drawn white; cause not read, the PSP set takes the place), and `lap-38` stands in. That circuit's places
+from `lap-38` on carry the damage from the hops, 75 to 80 %, in both pictures. About 8 pairs print a lap time
+or record 0.1 s apart, on a tenth's boundary (counted by eye on a montage of every pair).
+
+What differs, by eye, at the ten highest RMSE places (seen once each, causes not read):
+
+| Place | What differs | Kind |
+| --- | --- | --- |
+| Talon's Black, 17 % | the original has a grey veil over the whole frame, blacks lifted | real |
+| Talon's Black, 67 % | the veil; ours also shows a red board top left that the original does not | real |
+| Talon's White, 83 % | the veil | real |
+| Talon's White, grid | the veil; GO faded in the original, lit in ours | real, and phase |
+| Talon's Black, 50 % | the veil | real |
+| Gemini Dam Black, grid | GO faded in the original, lit in ours | phase |
+| Fort Gale Black, grid | GO; rain drops on the lens in other places | phase |
+| Talon's White, 33 % | the veil | real |
+| Talon's Black, grid | the veil and GO | real, and phase |
+| Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
+
+The veil is the original's own fog: the PS2 draws a circuit's linear fog with the near distance negated, so
+the floor at the eye is `colour * near / (far + near)` (measured from a GS dump, confidence 90; the code that
+computes it is not read). Ours draws the fog the disc authors and no picture was adjusted. It shows clearly on
+Talon's Junction (both layouts), mildly on Basilico Black, De Konstruct and Fort Gale: the darkest 1 % of the
+original sits above ours by 40 to 55 levels on Talon's and 8 to 18 on the others (median over the six places,
+rows 130 to 510).
+
+Outside the ten:
+
+- Vostok Reef draws moving caustic light on the road in ours and none in the original.
+- Platinum Rush White, 17 %: ours shows "wrong way", the original does not.
+- The white core at the engine nozzle is brighter in the original on the hulls looked at.
+- A few advertising boards show a different face (Talon's Black, Basilico Black, Tech De Ra Black); they may
+  cycle.
+- The GO board's difference goes both ways over the 32 grid pictures, so no constant offset was found.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on
