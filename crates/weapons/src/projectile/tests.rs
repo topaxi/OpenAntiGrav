@@ -1042,3 +1042,25 @@ fn a_blade_whose_fuse_runs_out_spends_its_blast_where_it_ended() {
     );
     assert!(impact.point.z > 50.0, "the impact is where the blade was");
 }
+
+#[test]
+fn what_is_fired_after_the_look_is_counted_in() {
+    let fire = |pool: &mut Projectiles| {
+        assert!(pool.spawn(Weapon::Rocket, Vec3::ZERO, Vec3::Z, 1));
+    };
+    let mut pool = Projectiles::new();
+    // Past the end of one word of the set, with a gap.
+    (0..40).for_each(|_| fire(&mut pool));
+    pool.slots[3].kind = None;
+    let mut occupied = pool.occupied();
+    pool.slots[7].kind = None;
+    (0..4).for_each(|_| fire(&mut pool));
+    pool.count_in(&mut occupied);
+    assert_eq!(occupied, pool.occupied());
+
+    (0..MAX_PROJECTILES).for_each(|_| {
+        pool.spawn(Weapon::Rocket, Vec3::ZERO, Vec3::Z, 1);
+    });
+    pool.count_in(&mut occupied);
+    assert_eq!(occupied.slots().count(), MAX_PROJECTILES);
+}

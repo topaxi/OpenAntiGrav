@@ -195,13 +195,18 @@ impl ReleaseWindow {
         self.ticks_inside(self.from) + u64::from(self.extra_tick)
     }
 
-    /// How many ticks the clock stays inside from `start`, `start` included.
+    /// How many ticks the clock stays inside from `start`, which is inside, `start` included.
     fn ticks_inside(&self, start: f32) -> u64 {
-        let mut n = 0u64;
-        while self.holds(start + n as f32 / 60.0) {
+        let inside = |n: u32| self.holds(start + n as f32 / 60.0);
+        // The clock only grows, so any tick near the end finds the end.
+        let mut n = ((self.to - EDGE_SLACK - start) * 60.0) as u32;
+        while n > 0 && !inside(n - 1) {
+            n -= 1;
+        }
+        while inside(n) {
             n += 1;
         }
-        n
+        u64::from(n)
     }
 
     /// The clock `ticks` after [`ReleaseWindow::from_tick`], given the time

@@ -35,10 +35,14 @@ pub struct Evaluations {
 
 impl Evaluations {
     pub(super) fn new(steps: &[Option<PlayerStep>; MAX_PLAYERS], primary: usize) -> Self {
-        Self {
-            slots: std::array::from_fn(|slot| steps[slot].as_ref().map(|step| step.evaluated)),
-            primary,
+        // Filled in rather than mapped: a mapped slot is copied whole, flown or not.
+        let mut slots = [const { None }; MAX_PLAYERS];
+        for (slot, step) in slots.iter_mut().zip(steps) {
+            if let Some(step) = step {
+                *slot = Some(step.evaluated);
+            }
         }
+        Self { slots, primary }
     }
 
     /// What slot `slot`'s step produced, or `None` if no person flew it.

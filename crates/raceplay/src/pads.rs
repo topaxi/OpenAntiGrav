@@ -7,6 +7,20 @@
 
 use super::*;
 
+/// The points a craft's tick is tested at: one, or the steps of a sweep.
+pub(super) struct Sweep {
+    points: [Vec3; Race::PAD_SWEEP_STEPS as usize],
+    count: usize,
+}
+
+impl std::ops::Deref for Sweep {
+    type Target = [Vec3];
+
+    fn deref(&self) -> &[Vec3] {
+        &self.points[..self.count]
+    }
+}
+
 impl Race {
     /// Below this much movement in a tick, the pad test is swept instead of a
     /// point.
@@ -42,16 +56,22 @@ impl Race {
     /// origin was the previous test's destination. A stationary ship and a long
     /// jump both fall through to the single point: interpolating a zero-length
     /// step adds nothing, and interpolating a long one does not close the gap.
-    pub(super) fn pad_sweep(&mut self, slot: usize, position: Vec3) -> (f32, Vec<Vec3>) {
+    pub(super) fn pad_sweep(&mut self, slot: usize, position: Vec3) -> (f32, Sweep) {
         let previous = self.core.sim.pad_previous_position[slot].replace(position);
         let moved = previous.map_or(f32::INFINITY, |from| position.distance(from));
-        let sweep = match previous {
-            Some(from) if (0.0..Self::PAD_SWEEP_LIMIT).contains(&moved) && moved > 0.0 => (1
-                ..=Self::PAD_SWEEP_STEPS)
-                .map(|step| from.lerp(position, step as f32 / Self::PAD_SWEEP_STEPS as f32))
-                .collect(),
-            _ => vec![position],
+        let mut sweep = Sweep {
+            points: [position; Self::PAD_SWEEP_STEPS as usize],
+            count: 1,
         };
+        if let Some(from) = previous
+            && (0.0..Self::PAD_SWEEP_LIMIT).contains(&moved)
+            && moved > 0.0
+        {
+            sweep.count = sweep.points.len();
+            for (point, step) in sweep.points.iter_mut().zip(1u16..) {
+                *point = from.lerp(position, f32::from(step) / Self::PAD_SWEEP_STEPS as f32);
+            }
+        }
         (moved, sweep)
     }
 

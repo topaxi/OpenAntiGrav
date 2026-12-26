@@ -897,7 +897,7 @@ impl Race {
                 self.spend_opponent_pickup(slot, &controls, &field);
             }
             if armed || self.core.sim.extensions.any() {
-                occupied = self.core.sim.world.projectiles.occupied();
+                self.core.sim.world.projectiles.count_in(&mut occupied);
             }
 
             // The driver just located itself, and the line is index-parallel to

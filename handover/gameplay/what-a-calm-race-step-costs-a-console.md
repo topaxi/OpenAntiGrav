@@ -1,41 +1,34 @@
 ---
-status: ready-to-wire
+status: blocked-hardware
 titles: [pulse]
-updated: 2026-12-25
-summary: "A fork circuit's step costs what any other's does; of the calm step's parts the collision cage is the one left with an idea"
+updated: 2026-12-26
+summary: "A real PSP has to confirm the savings of a race step and its picture; by the model one second on 07_Track is still over 16.6 ms"
 size: S (40)
-difficulty: easy (40)
+difficulty: medium (40)
 ---
 
-# A calm race step could still cost a console a little less
+# A race step and its picture on a PSP
 
-The bursts of the step are fixed ([`docs/gameplay/ai.md`](../../docs/gameplay/ai.md), "The Turbo gate
-reads the plan"), and so is the level on the fork circuits
-([`docs/gameplay/lap-counting.md`](../../docs/gameplay/lap-counting.md), "Progress on the far side of
-a fork"). Reset volumes ([`docs/architecture/workspace-layout.md`](../../docs/architecture/workspace-layout.md),
-"Nearest-hit folds and batched walks") and the weapon flares nobody plays cost next to nothing now.
-
-Instructions a tick, `hash` of `ports/n3ds/check` with `autopilot` under
-`perf stat -e cpu_core/instructions/u`, ticks 600 to 3,600, eight craft with weapons, VENOM, before
-and after those changes: `02_Track` 433,100 to 367,400, `03_Track` 424,800 to 359,400, `05_Track`
-1,198,400 to 380,500, `07_Track` 1,125,200 to 363,900, `14_Track` 1,053,500 to 366,000. In PPSSPP the
-PSP program's `rest` fell from 4,812 to 1,003 us a tick on `07_Track` and from 1,100 to 863 on
-`03_Track`; PPSSPP does not count what a real PSP's cache costs.
+Figures, method and what was changed: [`docs/psp/original-frame.md`](../../docs/psp/original-frame.md),
+"After the savings". The tool: `ports/psp/tools`.
 
 ## Open
 
-| Part | Share of a step on `03_Track` | Idea, same bits |
-| --- | --- | --- |
-| Collision cage (`oag_gameplay::cage::pass`), eight craft | 5 % of the samples | `CageTrack::locate` measures every run's box twice, for its nearest face and its farthest corner; carry the last tick's run as the first bound, or skip along the path as `oag_race`'s `Road::nearest` does |
+No real PSP has run this build. By the model lap 1 runs at 59.6 pictures a second on `07_Track` and
+59.8 on `03_Track`, and the worst second's work is 16.8 ms on 07, 15.6 on 03.
 
-A real PSP has not measured any of this yet.
+What is left, in microseconds of one step and one picture on 07 by the model:
 
-`Line::flight_strays` still runs where every other test of the Turbo gate passes and the flight
-refuses. Of 24 races (twelve circuits, VENOM and PHANTOM, 7,200 ticks) none had a second of it that
-stood out. Were one found, `Line::nearest` could leave out samples the same way.
+| Part | Cost | Idea, same bits and pictures |
+| --- | ---: | --- |
+| HUD (`oag_hud::draw::list` and the painter) | 2,150 | the list is built again each picture and finds its widgets by name; look the names up once at load. The painter copies every corner into the list each picture though most stay |
+| Flat shadows (`hull_corners`, `floor_above_in`) | 900 | not read |
+| `CageTrack::locate`, eight craft | 320 | start from the last tick's run |
+| `f64` in `sincosf`, `exp2f` (`__muldf3`) | 250 | software on a PSP; the engine pitch's is sound and may be `f32`, the simulation's may not change |
 
 ## Next Steps
 
-1. Read the `rest` column of the PSP program on a real PSP, `07_Track` against `03_Track`, eight craft.
-2. Only if `rest` is still what holds a picture up: the cage, measured with the command above; the
-   state hash must not move.
+1. Run `07_Track` and `03_Track`, eight craft, on a real PSP and read the parts table and the worst
+   second of the result file against the model's.
+2. If a second still misses 60: the HUD's names, measured with `psp-model ... clock=3330`; the
+   `.lists` of both builds must stay equal.

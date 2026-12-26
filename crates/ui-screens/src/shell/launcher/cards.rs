@@ -640,7 +640,10 @@ impl Chooser {
         if list.get(cards.focus).is_some_and(|c| c.variants.len() > 1) {
             entries.push(Entry::button(Button::Square, &cards.words.picture).after("   "));
         }
-        entries.push(Entry::new(Some(Press::Escape), &cards.words.quit).after("   "));
+        // A console has no quit entry: its words name none.
+        if !cards.words.quit.is_empty() {
+            entries.push(Entry::new(Some(Press::Escape), &cards.words.quit).after("   "));
+        }
         entries
     }
 

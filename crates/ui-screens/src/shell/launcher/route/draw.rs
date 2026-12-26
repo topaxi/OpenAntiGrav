@@ -7,7 +7,7 @@ use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
 use super::super::depth::{self, Layer};
-use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
+use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, dot, ease, mix, rgb, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key};
 
 const PAPER: Rgba = rgb(0xe8e5e6);
@@ -169,6 +169,7 @@ fn stops(view: &View) -> Vec<Rect> {
 
 pub(super) fn layout(view: &View) -> Layout {
     let levels = levels(view);
+    let small = dot(SMALL, view.pixels);
     let cards = settled(view, view.focus)
         .into_iter()
         .map(|[x, _, w, _]| CardHit {
@@ -178,8 +179,8 @@ pub(super) fn layout(view: &View) -> Layout {
             cycle: None,
         })
         .collect();
-    let add = view.add.as_deref().map_or(0.0, |a| text_width(a, SMALL)) + 20.0;
-    let build = view.build_letters as f32 * CHAR * SMALL;
+    let add = view.add.as_deref().map_or(0.0, |a| text_width(a, small)) + 20.0;
+    let build = view.build_letters as f32 * CHAR * small;
     let right = view.size.0 - MARGIN;
     Layout {
         cards,
@@ -187,13 +188,13 @@ pub(super) fn layout(view: &View) -> Layout {
             x: MARGIN,
             y: levels.foot + 4.0,
             align: Align::Left,
-            scale: SMALL,
+            scale: small,
         },
         steam: HintLine {
             x: right - build - 14.0,
             y: 8.0 - view.extra,
             align: Align::Right,
-            scale: SMALL,
+            scale: small,
         },
         build: [right - build - 3.0, 5.0 - view.extra, build + 6.0, 14.0],
         add: [right - add, levels.foot, add, 14.0],
@@ -473,26 +474,36 @@ fn poster(
 /// The line under the stops, its stations, and the signal on its way to the focus.
 fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &mut Vec<Layer>) {
     let level = |i: usize| levels.ground - outline(i).foot * levels.step + TRACK / 2.0;
-    let [left, _, wide, _] = view.visible();
-    let mut points = vec![[
-        left - TRACK,
-        stops.first().map_or(levels.ground, |_| level(0)),
-    ]];
-    for (i, pair) in stops.windows(2).enumerate() {
-        let (a, b) = (level(i), level(i + 1));
-        if (a - b).abs() > 0.5 {
-            // 45 degrees, across the gap between the two.
-            let run = (a - b).abs();
-            let from = pair[1][0] - GAP / 2.0 - run / 2.0;
-            points.push([from, a]);
-            points.push([from + run, b]);
-        }
-    }
-    let last = stops.len().checked_sub(1).map_or(levels.ground, level);
-    points.push([left + wide + TRACK, last]);
-    ink.line(&points, TRACK, LINE);
-
     let centre = |i: usize| stops[i][0] + stops[i][2] / 2.0;
+    let [left, _, wide, _] = view.visible();
+    // From stop to stop, each piece half way between the depths of its two ends. The pieces
+    // overlap under the stops by more than they part.
+    let count = stops.len();
+    let mut points: Vec<[f32; 2]> = Vec::new();
+    for piece in 0..=count {
+        let (before, after) = (piece.checked_sub(1), (piece < count).then_some(piece));
+        let from = before.map_or(left - TRACK, centre);
+        let to = after.map_or(left + wide + TRACK, centre);
+        let a = before.or(after).map_or(levels.ground, level);
+        let b = after.or(before).map_or(levels.ground, level);
+        let mut line = vec![[from - TRACK / 2.0, a]];
+        let mut share = 0.0;
+        if let (Some(before), Some(after)) = (before, after) {
+            share = f32::midpoint(lift(view, before), lift(view, after));
+            let run = (a - b).abs();
+            if run > 0.5 {
+                // 45 degrees, across the gap between the two.
+                let from = stops[after][0] - GAP / 2.0 - run / 2.0;
+                line.extend([[from, a], [from + run, b]]);
+            }
+        }
+        line.push([to + TRACK / 2.0, b]);
+        let start = ink.out.len();
+        ink.line(&line, TRACK, LINE);
+        depth::push(layers, start..ink.out.len(), share);
+        points.extend(line);
+    }
+
     for (i, card) in view.cards.iter().enumerate() {
         let at = [centre(i), level(i)];
         if card.selectable {
@@ -545,6 +556,7 @@ fn short(title: &str) -> &str {
 }
 
 fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, focused: bool) {
+    let small = dot(SMALL, ink.pixels);
     let y = levels.labels;
     if focused {
         let mut line = card.image.clone();
@@ -554,8 +566,8 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
         if let Some(steam) = &card.in_steam {
             line = format!("{line}  {steam}");
         }
-        let line = kit::fit(&line, SMALL, w - 14.0);
-        let wide = text_width(&line, SMALL) + 13.0;
+        let line = kit::fit(&line, small, w - 14.0);
+        let wide = text_width(&line, small) + 13.0;
         ink.tag([x, y - 2.0, wide, 11.0], 4.0, INK);
         ink.small([x + 7.0, y + 0.8], Align::Left, PAPER, &line, w);
         if card.variants > 1 {
@@ -565,7 +577,7 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
                 [(card.variant + 1, INK, PAPER), (card.variants, FAINT, INK)]
             {
                 let count = count.to_string();
-                let wide = text_width(&count, SMALL) + 6.5;
+                let wide = text_width(&count, small) + 6.5;
                 ink.fill([at, y - 2.0, wide, 11.0], block);
                 ink.small([at + 3.6, y + 0.8], Align::Left, digits, &count, wide);
                 at += wide;
@@ -578,11 +590,11 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             &card.title
         };
         let room = w + GAP - 2.0;
-        if card.selectable && text_width(name, NAME) <= room {
+        if card.selectable && text_width(name, dot(NAME, ink.pixels)) <= room {
             ink.text([x, y - 1.5], NAME, Align::Left, INK, name);
-        } else if text_width(name, SMALL) > room && name.contains(' ') {
+        } else if text_width(name, small) > room && name.contains(' ') {
             // Broken where it still fits, the rest underneath.
-            let most = (room / text_width(" ", SMALL)) as usize;
+            let most = (room / text_width(" ", small)) as usize;
             let cut = name
                 .char_indices()
                 .take(most + 1)
@@ -591,7 +603,7 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
                 .map_or(0, |(at, _)| at);
             // Too narrow for both halves: the struck-out building says it alone.
             let rest = name[cut..].trim();
-            if cut > 0 && text_width(rest, SMALL) <= room {
+            if cut > 0 && text_width(rest, small) <= room {
                 ink.small([x, y], Align::Left, INK, &name[..cut], room);
                 ink.small([x, y + 9.0], Align::Left, INK, rest, room);
             }

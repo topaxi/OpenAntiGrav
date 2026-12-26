@@ -253,14 +253,14 @@ fn mix_posting(
                 *other = Some((Vec3::new(scene.side, 0.0, -scene.player), 0.0));
             }
         }
-        let mut projectiles = Projectiles::new().slots;
+        let mut projectiles = Projectiles::new();
         if let Some(at) = scene.rocket.and_then(|rocket| rocket(t)) {
-            projectiles[0] = Projectile {
+            projectiles.slots[0] = Projectile {
                 kind: Some(Weapon::Rocket),
                 owner: 1,
                 position: Vec3::new(0.0, 0.0, -at),
                 lifetime: 10.0 - t,
-                ..projectiles[0]
+                ..projectiles.slots[0]
             };
         }
         let cues = (tick == 0).then(|| match scene.cue {
@@ -302,7 +302,7 @@ fn mix_posting(
             landing_cue: true,
             speed_class: None,
             internal_view: scene.cockpit,
-            projectiles,
+            projectiles: &projectiles,
             running: true,
             shielded: Default::default(),
             exploding: false,

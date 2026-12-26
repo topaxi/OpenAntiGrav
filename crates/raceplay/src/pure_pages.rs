@@ -1,131 +1,26 @@
-//! Wipeout Pure's race-ending pages, read off an open source - the
-//! `oag_title::EndRaceDialect::Pure` half of [`super`]. The model and the drawing are
-//! [`oag_ui_screens::endrace::pure`]; this reads the disc.
+//! What a finished race says on Wipeout Pure's end-of-race pages
+//! (`oag_title::EndRaceDialect::Pure`), for the desktop and the ports. The model and the drawing
+//! are [`oag_ui_screens::endrace::pure`], the disc is read by
+//! [`oag_ui_screens::shell::endrace::pure`].
 
-use anyhow::{Context, Result};
 use oag_ui::language::StringTable;
-use oag_ui_screens::endrace::Layout;
-use oag_ui_screens::endrace::pure::reveal;
-use oag_ui_screens::endrace::pure::{BOX_AREA, Page};
-use oag_ui_screens::picker::FaceScales;
-
-use super::Trophy;
-
-/// What [`load`] reads: the box every page sits in, each page's layout, and the trophies.
-#[derive(Debug)]
-pub struct PureScreens {
-    pub box_area: Layout,
-    pub pages: Vec<(Page, Layout)>,
-    /// The three trophies' meshes, from `Race End Results`'s `TrophyPanel`; each page places
-    /// them by its own `Mode3D` ([`Self::layout`]).
-    pub trophies: Vec<Trophy>,
-}
-
-impl PureScreens {
-    /// The layout of `page`.
-    ///
-    /// # Panics
-    ///
-    /// Never for a value [`load`] returned: it reads every page or fails.
-    #[must_use]
-    pub fn layout(&self, page: Page) -> &Layout {
-        self.pages
-            .iter()
-            .find(|(candidate, _)| *candidate == page)
-            .map(|(_, layout)| layout)
-            .expect("load reads every page")
-    }
-}
-
-/// Reads `entry` (the title's [`oag_title::FrontEnd::endrace_entry`]) off `archives`.
-/// `fallback_globals` is the front end's own `Skin.xml` colour table.
-///
-/// # Errors
-///
-/// A missing or unreadable file, or one without `EndRace BoxArea` or any page.
-pub fn load(
-    archives: &mut oag_assets::Archives,
-    entry: &str,
-    strings: &StringTable,
-    faces: FaceScales,
-    grid: [f32; 2],
-    fallback_globals: &[(&str, &str)],
-) -> Result<PureScreens> {
-    let blob = archives
-        .read_name(entry)
-        .with_context(|| format!("reading {entry}"))?;
-    let xml = oag_tables::fexml::text(&blob).context("expanding the Pure EndRace screens")?;
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
-    let box_area = Layout::read(&screens, BOX_AREA, strings, faces, grid)
-        .with_context(|| format!("{BOX_AREA} is not on this screen"))?;
-    let mut pages = Vec::new();
-    for page in Page::ALL {
-        let layout = Layout::read(&screens, page.screen(), strings, faces, grid)
-            .with_context(|| format!("{} is not on this screen", page.screen()))?;
-        pages.push((page, layout));
-    }
-    let results = &pages[0].1;
-    let trophies = super::load_trophies(archives, results);
-    Ok(PureScreens {
-        box_area,
-        pages,
-        trophies,
-    })
-}
-
-/// `Show Unlocks Root`, the screen a race is left through, off the front end's own `Skin.xml`
-/// (`root`, the title's [`oag_title::FrontEnd::root`]).
-///
-/// # Errors
-///
-/// A missing or unreadable file, or one without the screen.
-pub fn load_reveal(
-    archives: &mut oag_assets::Archives,
-    root: &str,
-    strings: &StringTable,
-    faces: FaceScales,
-    grid: [f32; 2],
-    fallback_globals: &[(&str, &str)],
-) -> Result<Layout> {
-    let blob = archives
-        .read_name(root)
-        .with_context(|| format!("reading {root}"))?;
-    let xml = oag_tables::fexml::text(&blob).context("expanding the front end's screens")?;
-    reveal_layout(&xml, strings, faces, grid, fallback_globals)
-}
-
-/// [`load_reveal`] over the root file already read and expanded.
-///
-/// # Errors
-///
-/// A file without the screen.
-pub fn reveal_layout(
-    xml: &str,
-    strings: &StringTable,
-    faces: FaceScales,
-    grid: [f32; 2],
-    fallback_globals: &[(&str, &str)],
-) -> Result<Layout> {
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(xml, fallback_globals);
-    Layout::read(&screens, reveal::SCREEN, strings, faces, grid)
-        .with_context(|| format!("{} is not on this screen", reveal::SCREEN))
-}
+use oag_ui_screens::endrace::pure::{Leg, Model, Plan, Row};
 
 /// What a finished race hands [`model`].
 #[derive(Debug)]
 pub struct Facts<'a> {
     /// The race's board, `None` before it is captured.
-    pub board: Option<&'a oag_raceplay::scoreboard::Board>,
+    pub board: Option<&'a crate::scoreboard::Board>,
     /// The grid's team ids in slot order.
     pub roster: &'a [String],
     /// The source's teams, which name a roster id that its own key does not (a pack's).
-    pub teams: &'a [oag_raceplay::catalogue::Team],
+    pub teams: &'a [crate::catalogue::Team],
     /// The player's lap times, in ticks, first lap first.
     pub laps: &'a [u32],
     /// A Zone run's own numbers.
     pub zone: Option<oag_ui_screens::endrace::ZoneResults>,
     /// The run's Tournament, when this race is one of its legs.
-    pub tournament: Option<&'a oag_raceplay::tournament::Progress>,
+    pub tournament: Option<&'a crate::tournament::Progress>,
     /// The medal the race (or, on a Tournament's last leg, the series) earned.
     pub medal: Option<oag_tables::race_campaign::Medal>,
 }
@@ -133,19 +28,16 @@ pub struct Facts<'a> {
 /// The string of lap `n`'s label: the disc authors `Lap 1` to `Lap 5` and the table has five rows.
 const LAP_ROWS: usize = 5;
 
+/// A time as the pages print it. A lap is a duration, and the board's finish is on the racing
+/// clock ([`crate::scoreboard::Row::finish_tick`]): neither holds the countdown.
 fn time(ticks: u64) -> String {
-    oag_ui_screens::endrace::draw::format_ticks(oag_race::race_clock_ticks(ticks))
+    oag_ui_screens::endrace::draw::format_ticks(ticks)
 }
 
 /// The pages' words off a finished race, in the disc's own strings (`title`'s team keys).
 #[must_use]
-pub fn model(
-    facts: &Facts<'_>,
-    title: &oag_title::Title,
-    strings: &StringTable,
-) -> oag_ui_screens::endrace::pure::Model {
-    use oag_ui_screens::endrace::pure::{Leg, Model, Plan, Row};
-    let keys = super::super::results_tables::team_keys(title, facts.roster);
+pub fn model(facts: &Facts<'_>, title: &oag_title::Title, strings: &StringTable) -> Model {
+    let keys: Vec<String> = facts.roster.iter().map(|id| title.team_key(id)).collect();
     let team = |slot: u8| {
         keys.get(usize::from(slot))
             .map(|key| {
@@ -270,5 +162,48 @@ pub fn model(
         progress: facts
             .tournament
             .map(|progress| format!("{}/{}", progress.leg_number(), progress.leg_count())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scoreboard::{Craft, build};
+
+    /// Laps, the total and the field's columns print the times they are given: a lap never
+    /// held the countdown, and the board's finish is already on the racing clock.
+    #[test]
+    fn no_time_on_a_page_loses_the_countdown() {
+        let craft = Craft {
+            slot: 0,
+            person: true,
+            place: 1,
+            lap: 4,
+            finish_tick: Some(8_912),
+            best_lap_ticks: Some(2_884),
+            points: None,
+        };
+        let board = build(&[craft], Some(3), 8_912);
+        let words = model(
+            &Facts {
+                board: Some(&board),
+                roster: &[],
+                teams: &[],
+                laps: &[2_963, 2_889, 2_884],
+                zone: None,
+                tournament: None,
+                medal: None,
+            },
+            oag_pulse::TITLE,
+            &StringTable::default(),
+        );
+        let laps: Vec<&str> = words.laps.iter().map(|row| row.value.as_str()).collect();
+        assert_eq!(laps, ["0.49.38", "0.48.15", "0.48.06"]);
+        assert_eq!(
+            words.total.expect("a finisher has a total").value,
+            "2.28.53"
+        );
+        assert_eq!(words.field[0].value, "2.28.53");
+        assert_eq!(words.field[0].extra, "0.48.06");
     }
 }

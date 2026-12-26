@@ -371,6 +371,8 @@ pub mod player_step;
 mod player_tags;
 #[cfg(feature = "view")]
 mod portal_view;
+#[cfg(feature = "endrace-pages")]
+pub mod pure_pages;
 pub mod race_mods;
 #[cfg(feature = "hud")]
 mod readout;

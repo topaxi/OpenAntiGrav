@@ -10,6 +10,7 @@
 use oag_core::buttons::{Button, Input};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_physics::pilot_assist::{Law, Laws, Level};
+use oag_raceplay::front::options::Options;
 use oag_raceplay::{self as race, Race};
 use oag_tables::handling::{self, Assist};
 
@@ -323,4 +324,45 @@ fn no_opponent_ever_gets_either_level() {
             );
         }
     }
+}
+
+/// A console's OPTIONS rows reach the race the way the desktop's settings do: the defaults
+/// leave its state as a race nothing was set on, and each row's other value changes it.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_consoles_options_rows_reach_the_race() {
+    let Some(source) = oag_testdata::image(PULSE) else {
+        return;
+    };
+    // Thrust from the start, and past the countdown the right airbrake: one side for the
+    // veteran scheme, both with the stick centred for the novice one.
+    let fly = |set: &dyn Fn(&mut Race)| {
+        let (mut race, _) = load(&source, "VENOM", None, false);
+        set(&mut race);
+        for tick in 0..TICKS {
+            let mut buttons = Input::new();
+            let braking = if (600..660).contains(&tick) {
+                Button::R.bit()
+            } else {
+                0
+            };
+            buttons.begin_frame(Button::Cross.bit() | braking);
+            race.tick_sim_only(&PlayerInputs::single(InputSnapshot {
+                buttons,
+                ..InputSnapshot::EMPTY
+            }));
+        }
+        race.core.sim.state_hash()
+    };
+    let with = |scheme: &str, assist: &str| {
+        let mut options = Options::default();
+        options.change("controls.scheme", scheme);
+        options.change("controls.pilot_assist", assist);
+        fly(&|race| options.apply(&mut race.core.sim))
+    };
+    let untouched = fly(&|_| {});
+    assert_eq!(with("veteran", "off"), untouched);
+    assert_ne!(with("novice", "off"), untouched, "SIDESHIFT");
+    assert_ne!(with("veteran", "extreme"), untouched, "PILOT ASSIST");
+    assert_ne!(with("veteran", "normal"), with("veteran", "extreme"));
 }

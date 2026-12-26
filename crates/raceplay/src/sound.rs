@@ -66,8 +66,9 @@ pub struct SoundRequest<'a> {
     pub title: &'static oag_title::Title,
     pub mode: oag_race::Mode,
     pub track: &'a str,
-    /// The circuit's `.vex`, which authors its own emitters.
-    pub track_blob: &'a [u8],
+    /// What the circuit's `.vex` authors of its own ([`oag_sound::sfx::TrackEmitters::parse`]),
+    /// so the file itself need not be held while the banks are read.
+    pub emitters: oag_sound::sfx::TrackEmitters,
     pub slot_teams: &'a [String],
     /// The player's language: the folder streamed announcer lines are read from.
     pub language: Option<&'a str>,
@@ -92,13 +93,12 @@ pub fn load_race_sounds(
             report,
         )
     });
-    let emitters = crate::load::audio::track_emitters(
-        archives,
-        request.title.race.sounds,
-        request.track,
-        request.track_blob,
-        report,
-    );
+    let emitters =
+        request
+            .emitters
+            .clone()
+            .resolve(archives, request.title.race.sounds, request.track);
+    report.extend(emitters.report.iter().cloned());
     let models = request.title.weapon_models;
     RaceSounds {
         magstrip: models.magstrip_wake.is_some() || models.magstrip_pob,
@@ -178,10 +178,9 @@ pub fn frame_of<'a>(
         landing_cue: posts_landing(core),
         speed_class: core.sim.speed_class(),
         internal_view: ears.internal_view,
-        // An owned snapshot - `Projectile` is `Copy` and the array is small.
         // Read after `Race::tick` has already run, so a bolt that ended this
         // tick is already back to `Projectile::default()` here.
-        projectiles: core.sim.world.projectiles.slots,
+        projectiles: &core.sim.world.projectiles,
         running: !core.sim.finished(),
         shielded: std::array::from_fn(|slot| core.shield_is_up(slot)),
         exploding: core.craft_is_exploding(),

@@ -94,3 +94,34 @@ fn words_the_picks_have_no_field_for_survive_a_save() {
     }
     assert!(!written.contains("mode = \"zone\""));
 }
+
+#[test]
+fn a_title_with_no_race_setup_offers_no_kills_or_weapons_and_keeps_the_files_words() {
+    let pure = CHOICES
+        .replace(
+            "title\tWipeout Pulse\tWipeout Pulse",
+            "title\tWipeout Pure\tWipeout Pure",
+        )
+        .lines()
+        .filter(|line| !line.starts_with("kills") && !line.starts_with("weapons"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let offer = Offer::parse(&pure).expect("Pure reads no lists");
+    let mut kept = Kept::default();
+    kept.race.weapons = "Off".into();
+    kept.race.kill_target = "10".into();
+    let pick = Pick::kept(&offer, &kept.race, &kept.ai);
+    assert_eq!((&*pick.weapons, &*pick.kills), ("Off", "10"));
+    pick.store(&mut kept.race, &mut kept.ai);
+    assert_eq!(kept.race.weapons, "Off");
+
+    let pulse_without = CHOICES
+        .lines()
+        .filter(|line| !line.starts_with("kills"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        Offer::parse(&pulse_without).is_err(),
+        "Pulse's kills list is required"
+    );
+}

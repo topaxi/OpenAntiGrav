@@ -509,6 +509,13 @@ walked); Pure and 2048 have no cell screen with a rung.
 
 ## A port's records file
 
+The ports' `settings.toml` is written the same way (two sealed copies, `copies::text` to read,
+`copies::save` to write); only the check that a file is whole differs, being TOML alone. The
+OPTIONS rows' `[audio]` and `[controls]` sections are `oag_raceplay::front::options`. A save takes long
+enough to stall the menu, so a changed OPTIONS row stays in memory until its page is left, a
+race starts or the program is closed (`front::options::Unwritten`), and the race reads it from
+memory.
+
 Every build keeps the same file through `oag-records` (`crates/records`): it takes text and
 gives text, and reads no file, thread or clock. In order, a port:
 
@@ -527,25 +534,54 @@ gives text, and reads no file, thread or clock. In order, a port:
 8. calls `store.record_run(key, observation, &mut counted)`;
 9. writes `store.to_text()` back.
 
-A port must never leave a half file, and its filesystem may not have the desktop's atomic
-rename (`oag_io::write`, ADR-0095). Write the new text to a second file, read it back and check
-that `parse` accepts it with no notes and that it is the text written, and only then replace.
+The 3DS and the PSP do this: `records.toml` beside the program, `ports/psp/race/src/records.rs`
+and `ports/n3ds/app/src/records.rs`, with `SimRace::file_record` for steps 6 to 8. They write
+off the tick, on a second thread, and only for a race a person drove: a test race, a scripted
+drive, the autopilot's own lap and the figures pass file nothing. The finish files once, and so
+does a leave before it; RESTART RACE files nothing, as on the desktop.
 
-- **3DS:** whether a rename onto an existing file succeeds is unverified; check on the device
-  before relying on `oag_io::write`. If it fails, rename the old file away first, then the new
-  one into place, and on load fall back to the old name.
-- **PSP:** the port's `std` cannot rename, remove, sync or make a folder, and opens files for
-  reading only (`ports/psp/std-fs.rs`), so the write goes through `sceIo` calls.
+### Two copies, and which one stands
+
+A port cannot replace a file in one step: the PSP's `std` cannot rename or sync, and the 3DS's
+rename onto an existing file is unverified. So a port keeps two copies, and
+`oag_records::copies` owns the order and what the pair means; a port supplies only read, write
+and move-aside (`copies::Card`). Each copy opens with `# written by a console` and ends with
+`# complete`, both TOML comments `parse` ignores without a note, so a desktop takes a port's
+file as it is (`crates/records/src/copies/tests.rs::the_desktop_reads_a_ports_file_without_a_note`).
+
+A save writes `records.toml.new`, reads it back, then writes `records.toml` and reads it back.
+`.new` is only written while the main file is whole, so one of the two is whole at every moment,
+across two cuts in a row too.
+
+On load, and again before each save:
+
+| Main file | `.new` sealed | Taken |
+| --- | --- | --- |
+| sealed and parses | any | main |
+| missing | yes | `.new`, written back to main |
+| unsealed and a start of `.new` (empty included) | yes | `.new`, written back to main: our write was cut |
+| a start of the head line | no | nothing kept: the very first write was cut |
+| unsealed, parses, not a start of `.new` | any | main: a file copied in from a desktop, sealed at the next save |
+| does not parse and is none of the above (a hand edit of a sealed file included) | any | main moved to `records.toml.invalid`; `.new` if it is sealed and parses, else nothing |
+
+If the move to `.invalid` fails, nothing is written that run. To reset a port's records, delete
+**both** files: with only the main one deleted, `.new` brings them back.
 
 A cut file can still parse, with fewer rows, so `parse` alone cannot tell a whole copy from a
-half one. A port that cannot replace atomically keeps two copies and ends each with the line
-`# complete`, a TOML comment `parse` ignores:
+half one; the two marker lines do.
 
-1. write the text and that line to the second copy, read it back and compare;
-2. only then write the same to the main file.
+**Leaving the program.** The PSP's HOME runs an exit callback that only raises a flag: the race
+loop files as for a leave, waits for the writer, then the program exits, with the clock put back;
+after about 2 s it exits regardless. The 3DS files after its main loop ends (HOME, power) and
+joins the writer before exit.
 
-On load it takes the first of main and second that ends with that line; if neither does (a
-file copied from a desktop), the first that parses.
+**Checked on emulators only** (PPSSPP and Azahar): two saves in a row, and a main file cut at
+100 bytes restored on the next start. On PPSSPP the exit path was run by the program calling its
+own callback, so the real HOME button and the callback's registration are untried. The real
+consoles, the 3DS's HOME and power button, and a full card are unverified.
+
+Ghosts are not kept on a port. A port's ghost would need the file side of `oag-game`'s
+`ghosts.rs` over `oag-replay`.
 
 Campaign, loyalty, found, seen, XP and cursor rows that a port does not read survive its write,
 pinned by `crates/records/src/tests.rs::a_race_only_write_leaves_every_other_table_as_it_was`.

@@ -36,7 +36,7 @@ fn a_port_loads_the_sounds_the_desktop_race_loads() {
             title: opened.title,
             mode: oag_race::Mode::SingleRace,
             track: TRACK,
-            track_blob: &blob,
+            emitters: oag_sound::sfx::TrackEmitters::parse(TRACK, &blob),
             slot_teams: desktop.core.slot_teams(),
             language: None,
         },
