@@ -14,6 +14,6 @@ fn zone_flies_the_teams_zone_hull_and_has_its_own_file() {
         hull_entry(title, Mode::Zone, "Assegai", None),
         r"Data\Ships\Assegai\Zone.vex"
     );
-    assert_eq!(hull_file(Mode::SingleRace, "Assegai"), "ship-assegai");
-    assert_eq!(hull_file(Mode::Zone, "Assegai"), "ship-assegai-zone");
+    assert_eq!(hull_file(Mode::SingleRace, "Assegai", None), "ship-assegai");
+    assert_eq!(hull_file(Mode::Zone, "Assegai", None), "ship-assegai-zone");
 }

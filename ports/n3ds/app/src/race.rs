@@ -737,7 +737,7 @@ fn load_world(session: &Session) -> Result<World, String> {
         let at = match teams.iter().position(|t| t == team) {
             Some(at) => at,
             None => {
-                let file = field::hull_file(session.pick.mode(), team);
+                let file = field::hull_file(session.pick.mode(), team, session.field.circuit_hull);
                 let bytes = read(&format!("{file}.pack"))?;
                 let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
                 let mut hull = Scene::load(&ship)?;

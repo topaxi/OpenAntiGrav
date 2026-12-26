@@ -12,29 +12,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
+use n3ds_drive::disc_offer;
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
 use n3ds_drive::sound::{self, Sound};
 use oag_console_pack::DATA_VERSION;
 use oag_raceplay::front::tuning::{self, Tuning};
+use oag_raceplay::front::{Item, Offer};
 use oag_source::extract;
 
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
-
-struct Lists {
-    title: &'static oag_title::Title,
-    /// Circuit id, `.vex` entry and the disc's name for it.
-    circuits: Vec<(String, String, String)>,
-    /// Team id and the disc's name.
-    teams: Vec<(String, String)>,
-    classes: Vec<String>,
-    /// The front end's `Weapons` list: each value and the disc's word for it.
-    weapons: Vec<(String, String)>,
-    /// The race page's modes on this disc.
-    modes: Vec<oag_race::Mode>,
-    /// The front end's `Eliminations` list.
-    kills: Vec<String>,
-}
 
 /// What the project's official mods that are on unless switched off set on `title`'s weapon
 /// tables, as the desktop applies them.
@@ -75,108 +62,31 @@ fn official_tuning(title: &oag_title::Title) -> Result<Tuning> {
 /// A speed-plan file with no plan in it, at most.
 const EMPTY_PLANS: usize = 64;
 
-/// Each entry's string id (or plain text) and value in the front end's `list` (`oag-game`'s
-/// `list_entries`, which a port cannot link). The row's own `<Values>` label is no entry.
-fn list_entries(xml: &str, list: &str) -> Vec<(String, Option<String>)> {
-    let Some(at) = xml.find(&format!("name=\"{list}\"")) else {
-        return Vec::new();
-    };
-    let body = &xml[at..];
-    let body = &body[..body.find("</List>").unwrap_or(body.len())];
-    body.split('<')
-        .filter_map(|tag| {
-            let tag = &tag[..tag.find('>').unwrap_or(tag.len())];
-            if tag.split_whitespace().next() == Some("Values") {
-                return None;
-            }
-            let attribute = |key: &str| {
-                let rest = tag.split(&format!(" {key}=\"")).nth(1)?;
-                rest.split('"').next().map(str::to_string)
-            };
-            Some((
-                attribute("string").or_else(|| attribute("idstring"))?,
-                attribute("value"),
-            ))
-        })
-        .collect()
+/// The disc's own offer ([`disc_offer`]), narrowed to the circuits, teams and classes the
+/// command line names, in its order.
+fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Offer> {
+    let mut offer = Offer::parse(&disc_offer::choices(image).map_err(|e| anyhow!(e))?)
+        .map_err(|e| anyhow!(e))?;
+    offer.circuits = named(&offer.circuits, circuits, "circuit")?;
+    offer.teams = named(&offer.teams, teams, "team")?;
+    offer.classes = named(&offer.classes, classes, "class")?;
+    Ok(offer)
 }
 
-fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Lists> {
-    let opened = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    let title = opened.title;
-    let mut archives = opened.archives;
-    let mut report = Vec::new();
-    let definition = title.plugin_definition;
-    let front_end = title.front_end.context("the title has no front end")?;
-    let plugins = front_end.offered_languages(archives.layout.serial.as_deref());
-    let languages = oag_ui::language::load::load_languages(
-        &mut archives,
-        plugins,
-        front_end.disc_strings,
-        &mut report,
-    );
-    let strings =
-        oag_ui::language::load::load_strings(&mut archives, &languages, None, &mut report);
-    let documents = oag_raceplay::catalogue::documents(&mut archives, &[definition]);
-    let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
-    let names = Default::default();
-    let found = circuits
-        .split(',')
+/// The `items` whose ids the comma-separated `ids` name, in that order.
+fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
+    ids.split(',')
         .map(|id| {
-            let track = tracks
+            items
                 .iter()
-                .find(|t| t.id.eq_ignore_ascii_case(id))
+                .find(|item| item.id.eq_ignore_ascii_case(id))
+                .cloned()
                 .with_context(|| {
-                    let all: Vec<&str> = tracks.iter().map(|t| t.id.as_str()).collect();
-                    format!("no circuit {id}; the disc has {all:?}")
-                })?;
-            let label = oag_raceplay::catalogue::label(track, &names, &strings, &tracks);
-            Ok((track.id.clone(), track.entry_name(), label.to_string()))
+                    let all: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
+                    format!("no {what} {id}; the disc has {all:?}")
+                })
         })
-        .collect::<Result<_>>()?;
-    let declared: Vec<_> = documents
-        .iter()
-        .flat_map(|document| oag_raceplay::catalogue::teams(document))
-        .collect();
-    let teams = teams
-        .split(',')
-        .map(|id| {
-            let team = declared
-                .iter()
-                .find(|t| t.id.eq_ignore_ascii_case(id))
-                .with_context(|| format!("no team {id}"))?;
-            Ok((team.id.clone(), team.label(&strings).to_string()))
-        })
-        .collect::<Result<_>>()?;
-    let setup = front_end
-        .race_setup
-        .context("the title names no race setup")?;
-    let setup = oag_tables::fexml::text(&archives.read_name(setup)?)
-        .map_err(|e| anyhow!("the race setup: {e}"))?;
-    let weapons = list_entries(&setup, "Weapons")
-        .into_iter()
-        .filter_map(|(id, value)| Some((value?, strings.get_or_id(&id).to_string())))
-        .collect::<Vec<_>>();
-    ensure!(
-        !weapons.is_empty(),
-        "the race setup lists no Weapons values"
-    );
-    let kills: Vec<String> = list_entries(&setup, "Eliminations")
-        .into_iter()
-        .map(|(value, _)| value)
-        .collect();
-    ensure!(!kills.is_empty(), "the race setup lists no Eliminations");
-    let held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
-    let modes = oag_raceplay::catalogue::modes::offered_modes(title, &held);
-    Ok(Lists {
-        title,
-        modes,
-        kills,
-        weapons,
-        circuits: found,
-        teams,
-        classes: classes.split(',').map(str::to_uppercase).collect(),
-    })
+        .collect()
 }
 
 fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Result<()> {
@@ -229,7 +139,8 @@ fn main() -> Result<()> {
     };
     let out = Path::new(out);
     let lists = lists(image, circuits, teams, classes)?;
-    let mods = official_tuning(lists.title)?;
+    let title = lists.title();
+    let mods = official_tuning(title)?;
     let choice = |mode: oag_race::Mode, track: &str, team: &str, class: &str| Choice {
         mode,
         ai_ours: false,
@@ -245,16 +156,35 @@ fn main() -> Result<()> {
         std::fs::create_dir_all(out.join(folder))?;
     }
 
+    // A circuit whose Zone race flies an environment the disc does not hold has no Zone.
+    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+    let zoneless: BTreeSet<String> = lists
+        .circuits
+        .iter()
+        .map(|circuit| circuit.entry.clone())
+        .filter(|entry| {
+            disc.archives
+                .read_name(&title.race.zone.variant_of(entry))
+                .is_err()
+        })
+        .collect();
+
+    // The hulls a circuit flies instead of a team's own, where the title has any.
+    let mut circuit_hulls = BTreeSet::new();
     // Everything a race of any choice reads of the disc, recorded over one load of each.
     oag_assets::record::start(Path::new(image));
     let mut handling = Vec::new();
     let mut sound = Sound::new(sound::RATE);
     for &mode in &lists.modes {
-        for (_, entry, _) in &lists.circuits {
-            for (team, _) in &lists.teams {
+        for Item { entry, .. } in &lists.circuits {
+            if mode == oag_race::Mode::Zone && zoneless.contains(entry) {
+                continue;
+            }
+            for Item { id: team, .. } in &lists.teams {
                 for (index, class) in lists.classes.iter().enumerate() {
-                    let choice = choice(mode, entry, team, class);
+                    let choice = choice(mode, entry, team, &class.id);
                     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+                    circuit_hulls.extend(field.circuit_hull);
                     field
                         .load_effects(image, &choice)
                         .map_err(|e| anyhow!("{e}"))?;
@@ -269,19 +199,15 @@ fn main() -> Result<()> {
         }
     }
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    for (team, _) in &lists.teams {
+    for Item { id: team, .. } in &lists.teams {
+        let dir = title.race.handling_dir_for(team);
         let file = disc
             .archives
-            .read_name(&format!(r"Data\Ships\{team}\handlingstats.xml"))?;
+            .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))?;
         handling.push((team.clone(), file));
     }
     // And what the menu draws with.
-    n3ds_drive::shell::load(
-        image,
-        n3ds_drive::menu::SUPPORT,
-        oag_pulse::TITLE,
-        &mut Vec::new(),
-    )
+    n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, title, &mut Vec::new())
         .map_err(|e| anyhow!("the disc's front end: {e}"))?;
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
@@ -294,18 +220,25 @@ fn main() -> Result<()> {
     // none on a closed lap; a forked circuit's routes still need theirs.
     let disc = out.join("disc");
     let disc = disc.to_str().context("a path")?;
-    for (id, entry, _) in &lists.circuits {
-        for class in &lists.classes {
-            for (team, _) in &lists.teams {
+    let first = lists.first();
+    // The WEAPONS row's values, or the word a pick holds where the title has no such row.
+    let weapons: Vec<String> = if lists.weapons.is_empty() {
+        vec![first.weapons.clone()]
+    } else {
+        lists.weapons.iter().map(|item| item.id.clone()).collect()
+    };
+    for Item { id, entry, .. } in &lists.circuits {
+        for Item { id: class, .. } in &lists.classes {
+            for Item { id: team, .. } in &lists.teams {
                 // Plans are learned for one race: each mode with opponents, and with weapons
                 // and without where the mode lets the player pick.
                 for &mode in lists.modes.iter().filter(|mode| mode.has_opponents()) {
                     let picks = if mode.weapons_choosable() {
-                        lists.weapons.len()
+                        weapons.len()
                     } else {
                         1
                     };
-                    for (value, _) in &lists.weapons[..picks] {
+                    for value in &weapons[..picks] {
                         let mut race = choice(mode, entry, team, class);
                         race.weapons = value != "Off";
                         let parts = plans::parts(id, class, team, mode, value);
@@ -324,27 +257,37 @@ fn main() -> Result<()> {
         println!("  plans of {id}");
     }
 
-    for (id, entry, _) in &lists.circuits {
+    let cards = title.adverts.filter(|adverts| adverts.gantry_card);
+    for Item { id, entry, .. } in &lists.circuits {
         let at = PathBuf::from("circuits").join(id);
         std::fs::create_dir_all(out.join(&at))?;
         pack(out, image, entry, at.join("circuit.pack"), &[])?;
         pack(out, image, entry, at.join("sky.pack"), &["--sky"])?;
-        pack(
-            out,
-            image,
-            entry,
-            at.join("gantry.pack"),
-            &["--gantry", GANTRY],
-        )?;
-        pack_adverts(out, image, entry, &at)?;
+        if cards.is_some() {
+            pack(
+                out,
+                image,
+                entry,
+                at.join("gantry.pack"),
+                &["--gantry", GANTRY],
+            )?;
+        }
+        if title.adverts.is_some() {
+            pack_adverts(out, image, entry, &at)?;
+        }
         // Zone flies an environment of its own, which stands no gantry.
-        let zone = lists.title.race.zone.variant_of(entry);
-        if lists.modes.contains(&oag_race::Mode::Zone) && zone != *entry {
+        let zone = title.race.zone.variant_of(entry);
+        if lists.modes.contains(&oag_race::Mode::Zone)
+            && zone != *entry
+            && !zoneless.contains(entry)
+        {
             let at = at.join(oag_console_pack::ZONE_FOLDER);
             std::fs::create_dir_all(out.join(&at))?;
             pack(out, image, &zone, at.join("circuit.pack"), &[])?;
             pack(out, image, &zone, at.join("sky.pack"), &["--sky"])?;
-            pack_adverts(out, image, &zone, &at)?;
+            if title.adverts.is_some() {
+                pack_adverts(out, image, &zone, &at)?;
+            }
         }
     }
     // The whole grid's hulls, whichever team the person flies.
@@ -352,9 +295,9 @@ fn main() -> Result<()> {
         disc,
         &choice(
             oag_race::Mode::SingleRace,
-            &lists.circuits[0].1,
-            &lists.teams[0].0,
-            &lists.classes[0],
+            &lists.circuits[0].entry,
+            &lists.teams[0].id,
+            &lists.classes[0].id,
         ),
     )
     .map_err(|e| anyhow!("{e}"))?
@@ -363,9 +306,17 @@ fn main() -> Result<()> {
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in grid {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
-            let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
-            let entry = field::hull_entry(lists.title, mode, &team, None);
-            pack(out, image, &entry, to, &["--hull"])?;
+            // Zone's craft is the mode's, on whatever circuit.
+            let circuits = circuit_hulls
+                .iter()
+                .copied()
+                .filter(|_| mode != oag_race::Mode::Zone)
+                .map(Some);
+            for hull in std::iter::once(None).chain(circuits) {
+                let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team, hull)));
+                let entry = field::hull_entry(title, mode, &team, hull);
+                pack(out, image, &entry, to, &["--hull"])?;
+            }
         }
     }
 
@@ -374,18 +325,25 @@ fn main() -> Result<()> {
         disc,
         &choice(
             oag_race::Mode::TimeTrial,
-            &lists.circuits[0].1,
-            &lists.teams[0].0,
-            &lists.classes[0],
+            &lists.circuits[0].entry,
+            &lists.teams[0].id,
+            &lists.classes[0].id,
         ),
     )
     .map_err(|e| anyhow!("{e}"))?
     .hud;
+    let digits = matches!(
+        title.hud_art.start_countdown,
+        Some(oag_title::hud::StartCountdown::Digits(_))
+    );
     std::fs::create_dir_all(out.join("countdown"))?;
     for (file, name) in [
         ("digits", n3ds_drive::countdown::DIGITS),
         ("ring", n3ds_drive::countdown::RING),
-    ] {
+    ]
+    .into_iter()
+    .filter(|_| digits)
+    {
         match n3ds_drive::countdown::widget(&hud, name) {
             Ok(widget) => {
                 let to = PathBuf::from(format!("countdown/{file}.pack"));
@@ -396,7 +354,7 @@ fn main() -> Result<()> {
     }
 
     // The weapons that fly as models, where the title names one.
-    let models = oag_pulse::TITLE.weapon_models;
+    let models = title.weapon_models;
     for (name, entry) in [
         ("rocket", models.rocket),
         ("mine", models.mine),
@@ -407,27 +365,31 @@ fn main() -> Result<()> {
         pack(out, image, entry, to, &["--weapon"])?;
     }
 
-    let mut choices = format!("title\t{0}\t{0}\n", lists.title.name);
+    let mut choices = format!("title\t{0}\t{0}\n", title.name);
     for mode in &lists.modes {
         choices += &format!("mode\t{0}\t{0}\n", mode.name());
     }
-    for value in &lists.kills {
-        choices += &format!("kills\t{value}\t{value}\n");
+    for Item { id, .. } in &lists.kills {
+        choices += &format!("kills\t{id}\t{id}\n");
     }
-    for (id, entry, label) in &lists.circuits {
+    for Item { id, label, entry } in &lists.circuits {
         choices += &format!("circuit\t{id}\t{label}\t{entry}\n");
     }
-    for (id, label) in &lists.teams {
-        choices += &format!("team\t{id}\t{label}\n");
-    }
-    for class in &lists.classes {
-        choices += &format!("class\t{class}\t{class}\n");
-    }
-    for (value, label) in &lists.weapons {
-        choices += &format!("weapons\t{value}\t{label}\n");
+    for (kind, items) in [
+        ("team", &lists.teams),
+        ("class", &lists.classes),
+        ("weapons", &lists.weapons),
+    ] {
+        for Item { id, label, .. } in items {
+            choices += &format!("{kind}\t{id}\t{label}\n");
+        }
     }
     std::fs::write(out.join("choices.txt"), choices)?;
     std::fs::write(out.join(tuning::FILE), mods.to_text())?;
+    match oag_source::art::read(image, |_| None) {
+        Some(art) => std::fs::write(out.join(n3ds_drive::art::FILE), n3ds_drive::art::bytes(art))?,
+        None => println!("  no picture on the disc"),
+    }
     // Last: a folder a run did not finish has none.
     std::fs::write(out.join("version"), DATA_VERSION)?;
     Ok(())

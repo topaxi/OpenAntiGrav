@@ -8,6 +8,8 @@ publish = false
 # sounds. `check/` compares it with the desktop's race.
 [dependencies]
 oag-ai = { path = "../../../crates/ai" }
+oag-console-pack = { path = "../pack" }
+oag-texture = { path = "../../../crates/texture" }
 oag-core = { path = "../../../crates/core" }
 oag-display = { path = "../../../crates/display" }
 oag-hud = { path = "../../../crates/hud" }
@@ -36,3 +38,4 @@ sound = ["oag-raceplay/sound", "dep:oag-audio", "dep:oag-sound", "oag-audio/inte
 
 [dev-dependencies]
 oag-testdata = { path = "../../../crates/testdata" }
+oag-pure = { path = "../../../crates/pure" }

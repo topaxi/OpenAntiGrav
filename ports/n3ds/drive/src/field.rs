@@ -89,12 +89,25 @@ pub fn hull_entry(
 
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
-pub fn hull_file(mode: oag_race::Mode, team: &str) -> String {
+pub fn hull_file(mode: oag_race::Mode, team: &str, circuit_hull: Option<&str>) -> String {
     let team = team.to_lowercase();
-    if mode == oag_race::Mode::Zone {
-        format!("ship-{team}-zone")
-    } else {
-        format!("ship-{team}")
+    match circuit_hull {
+        _ if mode == oag_race::Mode::Zone => format!("ship-{team}-zone"),
+        // The title's name for it is a path under the team's directory (`VR\Ship`).
+        Some(hull) => {
+            let hull: String = hull
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() {
+                        c.to_ascii_lowercase()
+                    } else {
+                        '-'
+                    }
+                })
+                .collect();
+            format!("ship-{team}-{hull}")
+        }
+        None => format!("ship-{team}"),
     }
 }
 
