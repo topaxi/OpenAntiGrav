@@ -2002,10 +2002,12 @@ found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_gr
 The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident;
 the decoder thread runs below the race thread during a race.
 
-After a sleep the card read fails for good on the old descriptor: the file is opened again, a
-failed read or decode is retried every 100 ms for up to 5 s, and a thread that gives up is
-started again by the next picture. `closefd` in `quick.txt` closes the file under the thread
-once, which shows one error and no gap in the figures (PPSSPP).
+After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
+failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays
+given up until the next race or menu entry, so nothing restarts it in a loop, and the race thread
+writes nothing to the card for it. `closefd` in `quick.txt` closes the file under the thread once
+(one error, no gap); `badfile` makes the file unopenable: the race goes on, silent, after 50 tries,
+with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 1500.
 
 The song is held silent through every countdown, a restarted race's included, and ahead of every
 reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the
@@ -2014,9 +2016,9 @@ song audible during a restart's load PPSSPP showed 3 underruns and a 405 ms deco
 Eight-craft Single Races in PPSSPP at a console's memory: `16_Track` lowest free 6.15 MB,
 `07_Track` 6.62 MB; 0 underruns, 0 late effect grains, 0 race steps let go, state hashes equal to
 a real PSP's run without the music. Low point of the ring after the start: 11 of 16 blocks, at the
-forced file close. A disk-audio capture matches the song's own decode from 0.1 s at GO
-(correlation up to 0.77 under the race's effects), with silence through the countdowns and the
-restart, and the song continuing from its held place.
+forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
+97,280 and the next GO releases it at 99,328, one decode call on. A disk-audio capture then
+follows the song's own decode under the race's effects (correlation up to 0.77).
 
 The decoder on a PSP at 333 MHz (2026-12-26, `musicprobe`, the menu's song): 217 calls for
 10.0 s, 1,870 us a call of 2,048 samples on average (1,519 to 1,988), about 4 percent of the

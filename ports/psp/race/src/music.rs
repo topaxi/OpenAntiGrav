@@ -37,8 +37,9 @@ const DECODE_PRIORITY: i32 = 20;
 /// The same thread while a race runs: behind the main thread (32), which the ring outlives.
 const RACE_PRIORITY: i32 = 40;
 const MOST_TRACKS: usize = 32;
-/// The wait after a read or a decode that failed, and the tries of a decode before the thread
-/// gives up: five seconds, for a card that is still waking after a sleep.
+/// The wait after a read or a decode that failed, and the tries before the thread gives up: five
+/// seconds, for a card that is still waking after a sleep. A thread that gave up stays until the
+/// next race or menu entry stops it, so nothing starts another in a loop.
 const RETRY_US: u32 = 100_000;
 const RETRIES: u32 = 50;
 /// [`PLAYING`] while the menu's song plays.
@@ -70,9 +71,6 @@ static PLAYING: AtomicUsize = AtomicUsize::new(MENU_SONG);
 /// The sample of the song that the output has got to, about.
 static POSITION: AtomicU32 = AtomicU32::new(0);
 static PAUSED: AtomicBool = AtomicBool::new(false);
-/// Whether the decoder thread gave up, so that the next [`play_menu`] or [`follow`] starts
-/// another.
-static GAVE_UP: AtomicBool = AtomicBool::new(false);
 /// `closefd` in `quick.txt`: the file is closed under the thread once, as a sleep does.
 static CLOSE: AtomicBool = AtomicBool::new(false);
 
@@ -96,6 +94,9 @@ struct Figures {
     /// The fewest blocks the output found held, after the first fill.
     fewest: AtomicU32,
     fewest_at: AtomicU32,
+    /// Songs started, and writes of these figures to the card.
+    starts: AtomicU32,
+    writes: AtomicU32,
 }
 
 static FIGURES: Figures = Figures {
@@ -108,6 +109,8 @@ static FIGURES: Figures = Figures {
     card_waits: AtomicU32::new(0),
     fewest: AtomicU32::new(RING as u32),
     fewest_at: AtomicU32::new(0),
+    starts: AtomicU32::new(0),
+    writes: AtomicU32::new(0),
 };
 
 fn failed(code: i32) {
@@ -162,6 +165,11 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
         COUNT = count;
     }
     CLOSE.store(crate::has_word("closefd"), Ordering::Relaxed);
+    // `badfile`: the music's file cannot be opened, the game's still can.
+    if crate::has_word("badfile") {
+        // SAFETY: as above, no thread reads `PATH` yet.
+        unsafe { PATH[0] = b'?' };
+    }
     Ok(format!(
         "music: {name} and {count} songs, {} B at {} of the image",
         menu.1, menu.0
@@ -210,11 +218,12 @@ pub(crate) fn follow(race: Race) {
     let held = race.paused || !released;
     // SAFETY: no thread writes `COUNT` or `TRACKS`.
     let count = unsafe { COUNT };
-    if count == 0 || (PLAYING.load(Ordering::Relaxed) != MENU_SONG && running()) {
+    // A race's song is asked for once: a thread that gave up is not replaced from here.
+    if count == 0 || PLAYING.load(Ordering::Relaxed) != MENU_SONG {
         PAUSED.store(held, Ordering::Relaxed);
         return;
     }
-    stop();
+    halt();
     let (track, from) = place(count);
     // SAFETY: as above.
     let song = unsafe { TRACKS[track] };
@@ -242,24 +251,22 @@ fn place(count: usize) -> (usize, u32) {
 }
 
 fn running() -> bool {
-    DECODER.load(Ordering::Relaxed) >= 0 && !GAVE_UP.load(Ordering::Relaxed)
+    DECODER.load(Ordering::Relaxed) >= 0
 }
 
 fn start_song(song: usize, range: (u64, u32), from: u32, priority: i32) {
     if range.1 == 0 || running() {
         return;
     }
-    // Lets a thread that gave up go.
-    stop();
     // SAFETY: no decoder thread runs.
     unsafe { SONG = range };
     FROM.store(from, Ordering::Relaxed);
     POSITION.store(from, Ordering::Relaxed);
     PLAYING.store(song, Ordering::Relaxed);
     STOP.store(false, Ordering::Relaxed);
-    GAVE_UP.store(false, Ordering::Relaxed);
     FILLED.store(0, Ordering::Relaxed);
     TAKEN.store(0, Ordering::Relaxed);
+    FIGURES.starts.fetch_add(1, Ordering::Relaxed);
     spawn(&DECODER, c"oag_music", decode_thread, priority);
     spawn(&OUTPUT, c"oag_music_out", output_thread, OUTPUT_PRIORITY);
 }
@@ -295,6 +302,15 @@ pub(crate) fn stop() {
     if DECODER.load(Ordering::Relaxed) < 0 {
         return;
     }
+    halt();
+    note(figures());
+}
+
+/// [`stop`] without the write to the card, for the race's own thread.
+fn halt() {
+    if DECODER.load(Ordering::Relaxed) < 0 {
+        return;
+    }
     STOP.store(true, Ordering::Release);
     for holds in [&OUTPUT, &DECODER] {
         let thread = holds.swap(-1, Ordering::Relaxed);
@@ -312,11 +328,11 @@ pub(crate) fn stop() {
         LAST_AT.store(POSITION.load(Ordering::Relaxed), Ordering::Relaxed);
     }
     PAUSED.store(false, Ordering::Relaxed);
-    note(figures());
 }
 
 /// A line in the file of the music's figures, which a later start of the program adds to.
 pub(crate) fn note(line: String) {
+    FIGURES.writes.fetch_add(1, Ordering::Relaxed);
     let mut report = Report::appending(c"result-music.txt");
     report.say(line);
     report.save();
@@ -326,7 +342,7 @@ pub(crate) fn note(line: String) {
 pub(crate) fn figures() -> String {
     let get = |of: &AtomicU32| of.load(Ordering::Relaxed);
     format!(
-        "music: {} blocks, underruns {}, fewest held {} of {RING} at block {}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x})",
+        "music: {} blocks, underruns {}, fewest held {} of {RING} at block {}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x}), starts {}, writes {}",
         get(&FIGURES.blocks),
         get(&FIGURES.underruns),
         get(&FIGURES.fewest),
@@ -336,6 +352,8 @@ pub(crate) fn figures() -> String {
         get(&FIGURES.decode_worst_us),
         get(&FIGURES.errors),
         get(&FIGURES.last_error),
+        get(&FIGURES.starts),
+        get(&FIGURES.writes),
     )
 }
 
@@ -552,13 +570,18 @@ impl Stream {
 
 unsafe extern "C" fn decode_thread(_: usize, _: *mut c_void) -> i32 {
     mask_float_traps();
-    loop {
+    let mut tries = 0;
+    while !STOP.load(Ordering::Acquire) {
         let Some(mut stream) = start() else {
+            tries += 1;
+            if tries >= RETRIES {
+                break;
+            }
             // SAFETY: a wait of this thread's own, ahead of the next try.
             unsafe { sys::sceKernelDelayThread(RETRY_US) };
-            GAVE_UP.store(true, Ordering::Relaxed);
-            break;
+            continue;
         };
+        tries = 0;
         let from = FROM.load(Ordering::Relaxed);
         if from > 0 {
             stream.rewind(from);
@@ -679,9 +702,6 @@ fn fill(stream: &mut Stream) -> bool {
             if stream.ended {
                 advance();
                 return true;
-            }
-            if !STOP.load(Ordering::Acquire) {
-                GAVE_UP.store(true, Ordering::Relaxed);
             }
             return false;
         }
