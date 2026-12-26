@@ -237,4 +237,13 @@ fn the_records_page_lists_the_time_the_file_holds() {
         .expect("Pulse's ladder has Venom");
     assert_eq!(*venom, "1.40.70");
     assert!(rows.iter().any(|(_, time)| time == "-"), "{rows:?}");
+    let drawn = front.overlay(&|text| text.len() as f32 * 8.0).rows;
+    assert!(
+        drawn.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Text { text, .. }
+                | oag_ui::frontend::Draw::FacedText { text, .. } if text == "1.40.70"
+        )),
+        "the page draws the time"
+    );
 }
