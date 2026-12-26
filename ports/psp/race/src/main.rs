@@ -57,6 +57,8 @@ mod pack_file;
 mod pads;
 mod pause;
 mod painter;
+mod pages;
+mod launcher;
 mod parts;
 mod report;
 mod platform;
@@ -358,11 +360,12 @@ impl Session {
         let slot = field.race.core.player_slot();
         let ship = &field.race.core.sim.world.ships[slot].physics;
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
+        let rig = field.title.race.look_back_rig;
         Ok(Self {
             field,
             params,
             rear: stats.backward_camera,
-            rig: oag_pulse::TITLE.race.look_back_rig,
+            rig,
             camera,
             buttons: Input::default(),
             look_back: false,
@@ -1453,7 +1456,7 @@ struct Course {
 fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
-    let dir = oag_pulse::TITLE.race.handling_dir_for(team);
+    let dir = disc.title.race.handling_dir_for(team);
     disc.archives
         .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))
         .map_err(|e| e.to_string())
@@ -1462,7 +1465,7 @@ fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
 /// The hull of each of `teams`, in their order.
 fn hulls_of(
     source: &str,
-    mode: oag_race::Mode,
+    (mode, circuit_hull): (oag_race::Mode, Option<&str>),
     teams: &[String],
 ) -> Result<Vec<disc::Circuit>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
@@ -1472,7 +1475,7 @@ fn hulls_of(
         .map(|team| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(&oag_pulse::TITLE, mode, team))
+                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, circuit_hull))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })
@@ -1492,7 +1495,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         iso::FOLDER
     ));
     report.save();
-    let found = match iso::find(&mut report) {
+    let found = match iso::recorded(&mut report) {
         Some(found) => found,
         None => {
             report.say("no Wipeout Pulse ISO this program reads: race 2 is skipped.".into());
@@ -1522,9 +1525,9 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     };
     let done = now();
     loaded_step(&mut report, "circuit loaded");
-    picture.weapons = weapons::Models::disc(&found, |line| report.say(line));
+    picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
-    picture.disc_hulls = match hulls_of(&found, oag_race::Mode::SingleRace, &picture.teams) {
+    picture.disc_hulls = match hulls_of(&found, (oag_race::Mode::SingleRace, None), &picture.teams) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
     };

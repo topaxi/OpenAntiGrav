@@ -9,6 +9,13 @@ rust-version.workspace = true
 # One integration-test binary instead of one per `tests/*.rs`; see `tests/it.rs`.
 autotests = false
 
+[features]
+# The launcher's vector art drawn at build time, for a program that links no SVG parser.
+baked-icons = []
+
+[build-dependencies]
+resvg.workspace = true
+
 [dependencies]
 anyhow.workspace = true
 # `shell` reads the front end out of the disc's archives.

@@ -10,9 +10,12 @@ use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::{Entry, Hint, Line, Press};
 
 pub mod art;
+mod baked;
 pub mod button;
 pub mod cards;
 pub mod depth;
+mod icons;
+mod lettering;
 pub mod package;
 pub mod route;
 pub mod steam;

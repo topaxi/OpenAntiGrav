@@ -276,7 +276,12 @@ fn main() -> Result<()> {
         handling.push((team.clone(), file));
     }
     // And what the menu draws with.
-    n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, &mut Vec::new())
+    n3ds_drive::shell::load(
+        image,
+        n3ds_drive::menu::SUPPORT,
+        oag_pulse::TITLE,
+        &mut Vec::new(),
+    )
         .map_err(|e| anyhow!("the disc's front end: {e}"))?;
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
@@ -359,7 +364,7 @@ fn main() -> Result<()> {
     for team in grid {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
-            let entry = field::hull_entry(lists.title, mode, &team);
+            let entry = field::hull_entry(lists.title, mode, &team, None);
             pack(out, image, &entry, to, &["--hull"])?;
         }
     }

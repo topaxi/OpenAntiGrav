@@ -57,7 +57,7 @@ pub fn circuit(
         ),
         None => "no visibility sets: everything drawn".into(),
     });
-    let gantry = match load(&mut disc_source.archives, track, &data) {
+    let gantry = match load(&mut disc_source.archives, disc_source.title, track, &data) {
         Ok(Some((gantry, textures))) => {
             circuit.set_card(textures, gantry.target);
             say("start gantry: the circuit's card".into());
@@ -83,10 +83,11 @@ pub fn circuit(
 /// The gantry and the circuit's textures its quads bind.
 fn load(
     archives: &mut Archives,
+    title: &oag_title::Title,
     track: &str,
     data: &[u8],
 ) -> Result<Option<(Gantry, Vec<usize>)>, String> {
-    let Some(spec) = oag_pulse::TITLE.adverts.filter(|spec| spec.gantry_card) else {
+    let Some(spec) = title.adverts.filter(|spec| spec.gantry_card) else {
         return Ok(None);
     };
     let Some(blob) = card_model(archives, track)? else {

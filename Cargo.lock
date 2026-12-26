@@ -4230,6 +4230,7 @@ dependencies = [
  "oag-texture",
  "oag-title",
  "oag-ui",
+ "resvg",
  "serde",
  "toml",
 ]

@@ -1,0 +1,271 @@
+//! A list of 2D draws on the GE: the pages a screen samples, each cut into bands no higher than
+//! the GE reads.
+
+use alloc::vec::Vec;
+use std::format;
+use std::string::String;
+
+use n3ds_drive::ui::Screen;
+use oag_ui::font::Atlas;
+use oag_ui::quads::triangles::{Texture, Vertex};
+use psp::sys::{self, GuState, TexturePixelFormat};
+
+use crate::gu;
+use crate::painter::{self, Corner, Page, Picture};
+
+/// A band of a page's rows: the GE reads no page higher than [`painter::MOST`].
+pub(crate) struct Band {
+    pub(crate) top: f32,
+    page: Page,
+    /// The texels `page` reads, where the band owns them: they do not move with it.
+    owned: Option<Picture>,
+}
+
+impl Band {
+    fn owned(top: u32, picture: Picture) -> Self {
+        Self {
+            top: top as f32,
+            page: picture.page(),
+            owned: Some(picture),
+        }
+    }
+
+    /// The bytes this band holds of its own.
+    pub(crate) fn bytes(&self) -> usize {
+        self.owned.as_ref().map_or(0, Picture::bytes)
+    }
+}
+
+/// The rows one band of a glyph page shares with the next: a glyph is far lower.
+const OVERLAP: u32 = 96;
+
+/// A glyph page in bands of equal height, each sharing [`OVERLAP`] rows with the one before.
+pub(crate) fn glyph_bands(atlas: &Atlas) -> Result<Vec<Band>, String> {
+    let most = painter::MOST as u32;
+    let mut bands = Vec::new();
+    let mut top = 0;
+    loop {
+        let end = atlas.height.min(top + most);
+        let picture = painter::glyphs(atlas, top..end)
+            .ok_or_else(|| format!("a glyph page {} wide does not fit", atlas.width))?;
+        bands.push(Band::owned(top, picture));
+        if end == atlas.height {
+            return Ok(bands);
+        }
+        top += most - OVERLAP;
+    }
+}
+
+/// Where a sheet is cut: rows `from..to` a band, every cut between two pictures. A band ends
+/// with its own last picture, so the gutter below it is in no band.
+fn cuts(sheet: &oag_hud::sprite::Sheet) -> Vec<(u32, u32)> {
+    let mut rows: Vec<(u32, u32)> = sheet
+        .entries()
+        .iter()
+        .map(|(_, placed)| (placed.y, placed.y + placed.height))
+        .collect();
+    rows.sort_unstable();
+    let mut bands = Vec::new();
+    let (mut top, mut bottom) = (0, 0);
+    for (from, to) in rows {
+        if to - top > painter::MOST as u32 && from > top {
+            bands.push((top, bottom));
+            top = from;
+        }
+        bottom = bottom.max(to);
+    }
+    bands.push((top, bottom.max(top + 1)));
+    bands
+}
+
+/// The sheet copied into pages of the GE's own.
+pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
+    let mut bands = Vec::new();
+    for (top, end) in cuts(sheet) {
+        let first = (top * sheet.width) as usize;
+        let picture = painter::picture(
+            sheet.width,
+            end - top,
+            TexturePixelFormat::Psm8888,
+            4,
+            |at| {
+                let p = &sheet.rgba[(first + at) * 4..][..4];
+                [p[0], p[1], p[2], p[3]]
+            },
+        )
+        .ok_or_else(|| format!("a menu picture of {} rows does not fit", end - top))?;
+        bands.push(Band::owned(top, picture));
+    }
+    Ok(bands)
+}
+
+/// The sheet read by the GE where it lies, with no copy of it. Its width is a multiple of four,
+/// so that a row is one of the GE's.
+///
+/// # Safety
+///
+/// `sheet` outlives the bands and its pixels are not changed while they are drawn.
+pub(crate) unsafe fn sheet_views(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
+    if sheet.width % 4 != 0 || sheet.width as usize > 2 * painter::MOST {
+        return Err(format!(
+            "a sheet {} wide cannot be read in place",
+            sheet.width
+        ));
+    }
+    // SAFETY: the pixels are written and are the GE's from here.
+    unsafe {
+        sys::sceKernelDcacheWritebackRange(sheet.rgba.as_ptr().cast(), sheet.rgba.len() as u32)
+    };
+    cuts(sheet)
+        .into_iter()
+        .map(|(top, end)| {
+            if end - top > painter::MOST as u32 {
+                return Err(format!("a picture of {} rows does not fit", end - top));
+            }
+            let first = (top * sheet.width) as usize * 4;
+            // SAFETY: inside the sheet, 16-byte aligned as its rows are of 16-byte runs.
+            let page = unsafe {
+                Page::linear(
+                    sheet.rgba.as_ptr().add(first),
+                    sheet.width as usize,
+                    end - top,
+                )
+            };
+            Ok(Band {
+                top: top as f32,
+                page,
+                owned: None,
+            })
+        })
+        .collect()
+}
+
+/// Draws `screen`'s triangles, laid out in a grid of `(wide, high)`, in the frame being built.
+/// `pages` are the sheet's bands and then each glyph page's, as [`Texture`] names them.
+pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band]; 4]) {
+    let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
+    let offset = [
+        (gu::WIDTH as f32 - wide * scale) / 2.0,
+        (gu::HEIGHT as f32 - high * scale) / 2.0,
+    ];
+    let vertices = &screen.triangles.vertices;
+    let count = vertices.len();
+    // SAFETY: state calls inside an open list, whose memory the corners are written to,
+    // as many as are drawn; the pages were written back.
+    unsafe {
+        sys::sceGuDisable(GuState::DepthTest);
+        sys::sceGuDisable(GuState::CullFace);
+        sys::sceGuDisable(GuState::AlphaTest);
+        sys::sceGuEnable(GuState::Blend);
+        sys::sceGuEnable(GuState::Texture2D);
+        if count > 0 {
+            let block = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32);
+            let corners = block.cast::<Corner>();
+            let mut written = 0;
+            let mut state = None;
+            for run in &screen.triangles.runs {
+                // Neighbouring triangles of one band, window and colour are one draw.
+                let mut open: Option<(Key<'_>, usize)> = None;
+                for triangle in vertices[run.vertices.clone()].chunks_exact(3) {
+                    let Some(key) = key(pages, run.texture, run.additive, triangle) else {
+                        continue;
+                    };
+                    for v in triangle {
+                        let sheet = run.texture == Texture::Sheet;
+                        corners.add(written).write(Corner {
+                            uv: [v.uv[0] - key.from as f32, v.uv[1] - key.top],
+                            color: painter::packed(if sheet {
+                                v.color
+                            } else {
+                                [v.border[0], v.border[1], v.border[2], v.color[3]]
+                            }),
+                            at: [
+                                offset[0] + v.at[0] * scale,
+                                offset[1] + v.at[1] * scale,
+                                0.0,
+                            ],
+                        });
+                        written += 1;
+                    }
+                    match &mut open {
+                        Some((last, many)) if last.same(&key) => *many += 3,
+                        _ => {
+                            if let Some((last, many)) = open.replace((key, 3)) {
+                                last.draw(&mut state, corners.add(written - 3 - many), many);
+                            }
+                        }
+                    }
+                }
+                if let Some((last, many)) = open {
+                    last.draw(&mut state, corners.add(written - many), many);
+                }
+            }
+        }
+        sys::sceGuEnable(GuState::DepthTest);
+    }
+}
+
+/// How a triangle of a run is read: `None` for a face this disc did not give.
+fn key<'a>(
+    pages: [&'a [Band]; 4],
+    texture: Texture,
+    additive: bool,
+    triangle: &[Vertex],
+) -> Option<Key<'a>> {
+    let bands = match texture {
+        Texture::Sheet => pages[0],
+        Texture::Atlas => pages[1],
+        Texture::Face => pages[2],
+        Texture::Buttons => pages[3],
+    };
+    // The last band that starts above the triangle holds all of it.
+    let highest = triangle.iter().map(|v| v.uv[1]).fold(f32::MAX, f32::min);
+    let at = bands.iter().rposition(|band| band.top <= highest + 0.5);
+    let band = bands.get(at.unwrap_or(0))?;
+    let page = &band.page;
+    // A glyph's first corner is its left one, so past the line it is all past it.
+    let second = page.wide() > painter::MOST && triangle[0].uv[0] > painter::MOST as f32;
+    Some(Key {
+        page,
+        top: band.top,
+        from: if second { painter::MOST } else { 0 },
+        additive,
+        body: (texture != Texture::Sheet).then_some(triangle[0].color),
+    })
+}
+
+/// Triangles that one set of the GE's texture state draws.
+struct Key<'a> {
+    page: &'a Page,
+    top: f32,
+    from: usize,
+    additive: bool,
+    body: Option<[f32; 4]>,
+}
+
+impl Key<'_> {
+    fn same(&self, other: &Self) -> bool {
+        core::ptr::eq(self.page, other.page)
+            && self.from == other.from
+            && self.additive == other.additive
+            && self.body == other.body
+    }
+
+    /// # Safety
+    ///
+    /// Inside an open list, whose memory `vertices` are.
+    unsafe fn draw(&self, state: &mut painter::State, vertices: *const Corner, count: usize) {
+        // SAFETY: the caller's.
+        unsafe {
+            painter::submit(
+                self.page,
+                self.from,
+                self.additive,
+                self.body,
+                state,
+                vertices,
+                count,
+            );
+        }
+    }
+}

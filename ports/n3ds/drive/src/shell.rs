@@ -20,6 +20,8 @@ pub const BODY: usize = 1;
 pub const TITLE: usize = 2;
 
 pub struct Shell {
+    /// Whose disc the front end came from.
+    pub title: &'static oag_title::Title,
     pub sheet: Sheet,
     /// Where each picture sits on the sheet, for the widgets that name one.
     pub placed: Vec<(String, Placed)>,
@@ -43,8 +45,12 @@ pub struct Shell {
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
 /// lines added to `report`.
 #[inline(never)]
-pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<Shell, String> {
-    let title = oag_pulse::TITLE;
+pub fn load(
+    source: &str,
+    support: &str,
+    title: &'static oag_title::Title,
+    report: &mut Vec<String>,
+) -> Result<Shell, String> {
     let front_end = title.front_end.ok_or("the title has no front end")?;
     let menu_skin = front_end.menu.ok_or("the title has no menu skin")?;
     let mut archives =
@@ -137,6 +143,7 @@ pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<She
     let atlases = [Some(menu_font.unwrap_or(font)), body, third];
     let placed = sheet.entries().to_vec();
     Ok(Shell {
+        title,
         sheet,
         placed,
         atlases,
@@ -196,8 +203,13 @@ pub fn list(
 /// # Errors
 ///
 /// [`crate::menu::pause_tree`]'s.
-pub fn pause_menu(support: &str, strings: &StringTable, mode: &str) -> Result<Menu, String> {
-    let tree = crate::menu::pause_tree(support, strings, oag_pulse::TITLE, mode)?;
+pub fn pause_menu(
+    support: &str,
+    strings: &StringTable,
+    title: &'static oag_title::Title,
+    mode: &str,
+) -> Result<Menu, String> {
+    let tree = crate::menu::pause_tree(support, strings, title, mode)?;
     let mut menu = Menu::new(tree);
     menu.set_pause_screen(true);
     menu.settle();
@@ -206,6 +218,7 @@ pub fn pause_menu(support: &str, strings: &StringTable, mode: &str) -> Result<Me
 
 /// `menu`, a pause page, over the race behind it: the disc's scrim and no footer strips.
 pub fn pause_list(
+    title: &'static oag_title::Title,
     menu: &mut Menu,
     skin: &Skin,
     frame: &Frame,
@@ -215,7 +228,7 @@ pub fn pause_list(
 ) -> Vec<Draw> {
     let (wide, high) = skin.space().size;
     let frame = frame.without_footer(high);
-    let scrim = oag_pulse::TITLE
+    let scrim = title
         .pause_menu
         .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
     let mut over: Vec<Draw> = scrim

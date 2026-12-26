@@ -137,6 +137,7 @@ lacks setting:graphics.wingtip_contrails fixed hardware: no display or graphics 
 lacks setting:language fixed hardware: no display or graphics settings
 lacks setting:licences.row no licence list is drawn yet
 lacks setting:mods.enabled no mods are loaded
+lacks setting:mods.order no mods are loaded
 lacks setting:mods.row no mods are loaded
 lacks setting:mods.selected no mods are loaded
 lacks setting:pilot.axis no pilot editor

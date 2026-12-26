@@ -15,36 +15,62 @@ use crate::pause::Pausing;
 use crate::power::Power;
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
-    hulls_of, iso, now, pad, race, recorded, scene, script, sight,
-    weapons,
+    hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
 /// first menu has been left alone for [`WAIT_FRAMES`], or where there is no ISO to read.
 pub(crate) fn menu(report: &mut Report) {
-    let Some(source) = iso::find(report) else {
-        report.say("no Wipeout Pulse ISO: no menu.".into());
-        psp::dprintln!("NO WIPEOUT PULSE ISO: NO MENU");
+    let (games, compressed) = iso::games(report);
+    if games.is_empty() {
+        let why = if compressed > 0 {
+            format!("{compressed} CSO files cannot be read. Unpack them to ISO.")
+        } else {
+            "No game found. Put a Wipeout Pulse or Pure ISO in ms0:/ISO.".into()
+        };
+        psp::dprintln!("{}", why);
+        report.say(why);
         return;
-    };
+    }
     // Only a folder with the converted race has something to run when the menu is left.
     let mut idle = if std::fs::metadata("field.bin").is_ok() {
         WAIT_FRAMES
     } else {
         u32::MAX
     };
-    let mut lines = Vec::new();
-    let began = now();
-    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
-        Ok(front) => front,
-        Err(error) => {
-            report.say(format!("no menu: {error}"));
-            return;
+    let mut failed = Vec::new();
+    let (mut front, source, began) = loop {
+        // With one game there is nothing to choose.
+        let game = if games.len() == 1 {
+            games[0].clone()
+        } else {
+            match launcher::choose(report, &games, &failed, &mut idle) {
+                Ok(Some(game)) => game,
+                Ok(None) => return,
+                Err(error) => {
+                    report.say(format!("no launcher: {error}"));
+                    return;
+                }
+            }
+        };
+        let mut lines = Vec::new();
+        let began = now();
+        let loaded = front::Front::load(&game.path, MENU_SUPPORT, game.title, &mut lines);
+        for line in lines {
+            report.say(line);
+        }
+        match loaded {
+            Ok(front) => break (front, game.path, began),
+            Err(error) => {
+                report.say(format!("no menu for {}: {error}", game.name()));
+                report.save();
+                if games.len() == 1 || failed.contains(&game.path) {
+                    return;
+                }
+                failed.push(game.path);
+            }
         }
     };
-    for line in lines {
-        report.say(line);
-    }
     let after = free();
     report.say(format!(
         "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
@@ -62,7 +88,13 @@ pub(crate) fn menu(report: &mut Report) {
         let next = asked.next().map(|track| {
             idle = u32::MAX;
             let track = format!(r"Data\Environments\{track}\track.vex");
-            (Choice { track, ..Choice::default() }, Power::Performance)
+            (
+                Choice {
+                    track,
+                    ..Choice::default()
+                },
+                Power::Performance,
+            )
         });
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
             return;
@@ -180,8 +212,7 @@ fn run(
 
 /// The circuit's file a race of `choice` flies: a Zone race's is the title's Zone environment,
 /// as the race's own load picks it (`oag_raceplay`'s track inputs).
-fn circuit_of(choice: &Choice) -> String {
-    let title = &oag_pulse::TITLE;
+fn circuit_of(choice: &Choice, title: &oag_title::Title) -> String {
     let zone = choice.mode == oag_race::Mode::Zone
         || (choice.mode == oag_race::Mode::Detonator
             && title.race.detonator.is_some_and(|d| d.races_zone_circuit));
@@ -198,6 +229,7 @@ impl Picture {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
+        let (title, circuit_hull) = (loaded.title, loaded.circuit_hull);
         let teams = loaded.teams.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
@@ -215,10 +247,10 @@ impl Picture {
             })
             .collect();
         let (disc, gantry) =
-            crate::gantry::circuit(source, &circuit_of(choice), |line| report.say(line))?;
+            crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
-        let weapons = weapons::Models::disc(source, |line| report.say(line));
-        let disc_hulls = hulls_of(source, choice.mode, &names)?;
+        let weapons = weapons::Models::disc(source, title, |line| report.say(line));
+        let disc_hulls = hulls_of(source, (choice.mode, circuit_hull), &names)?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
             crate::now().wrapping_sub(started) / 1000 - loaded_ms - circuit_ms
