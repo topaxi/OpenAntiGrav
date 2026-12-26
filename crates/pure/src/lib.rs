@@ -389,13 +389,36 @@ pub const TITLE: &Title = &Title {
     },
     pressings: Some(frontend::PRESSINGS),
     pre_race: None,
-    // None, checked: Pure ships `trackstartup.xml` (five colour slots on
-    // `01_Vineta_K`) and its own `PI004` catalogue, but the catalogue's adverts are
-    // `3DVexWindow`, `2DVexWindow` and `MusicLicensed` models that carry no `Camera`
-    // node (four of four read), so Pulse's camera-into-a-target pass has nothing to
-    // draw them with. A different mechanism, not read.
     video_screens: None,
-    adverts: None,
+    // Each advert model is drawn through its own `Camera` into a small target the circuit's
+    // `billboardN` quads sample, as on Pulse
+    // (`docs/ghidra/functions/psp-pulse-usa/billboards.md`, "Pure (PSP): the same pass").
+    adverts: Some(&oag_title::adverts::Adverts {
+        // Measured on Pure: the target, both planes, wrap, V negated on the quads and the
+        // unlit card passes.
+        target: (128, 128),
+        near: 1.2,
+        far: 2017.7,
+        flip_v: true,
+        wrap: true,
+        adverts_unlit: true,
+        // Inherited from Pulse PSP, not measured on Pure: the law that fills a colour slot
+        // from the catalogue, and the target's 5-6-5 truncation.
+        colour_pool: true,
+        card_store: oag_title::adverts::CardStore::R5G6B5Gamma,
+        zone_shares_one_texture: false,
+        detonator_shares_one_texture: false,
+        zone_equaliser_bars: false,
+        // No Pure circuit names a slot 8 (`docs/rendering/start-gantry.md`, "Wipeout Pure: no
+        // track-side gantry at all"), so there is no gantry to draw as a card.
+        gantry_card: false,
+        card_unlit: true,
+        countdown_assembly_ticks: None,
+        gantry_boards: None,
+        mode_gantries: &[],
+        gantry_states: &[],
+        origin: oag_title::Origin::Measured,
+    }),
 };
 
 /// Where Pure keeps its music.

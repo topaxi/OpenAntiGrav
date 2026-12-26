@@ -142,6 +142,8 @@ pub struct Classes {
     /// The track's spot light, the same list's other class
     /// ([`crate::world_lights::CLASS_WOSPOT`] in version 6).
     pub wospot: Option<u32>,
+    /// An artist's `Camera` ([`crate::camera`]): the advert, flyer and wreck camera.
+    pub camera: Option<u32>,
     /// The sun's lens flare anchor ([`crate::lensflare`]). Pure authors it at
     /// `0x390`; Pulse's name table lists `0x3de` and no Pulse file authors one.
     pub lensflare: Option<u32>,
@@ -195,6 +197,7 @@ pub const V6: Classes = Classes {
     point_light: Some(super::CLASS_POINT_LIGHT),
     wopoint: Some(crate::world_lights::CLASS_WOPOINT),
     wospot: Some(crate::world_lights::CLASS_WOSPOT),
+    camera: Some(crate::camera::CLASS_CAMERA),
     // The name table's id, from `class_names.rs`; no Pulse file authors a node of it
     // (`docs/rendering/shadows.md`), so listing it changes nothing Pulse decodes.
     lensflare: Some(0x3de),
@@ -341,6 +344,12 @@ pub const V4: Classes = Classes {
     // **90**, as for the lights above.
     wopoint: Some(0x381),
     wospot: Some(0x380),
+    // **`Camera`**, a generic Maya class outside the run: every Pure advert model and circuit
+    // carries it under a `camera1` transform with version 6's 48-byte payload layout, and the
+    // original's advert passes use its projection
+    // (`docs/ghidra/functions/psp-pulse-usa/billboards.md`, "Pure (PSP): the same pass").
+    // Confidence **90**.
+    camera: Some(0xf1),
     // **`lensflare`**, index 35 of the run, `0x390` (the run's gap rule, `0x36b + 34 + 3`).
     // Seven of Pure's 16 circuits author two nodes of it (`lensflare_*` and
     // `lensflare_*shape_`), and the importer `Lensflare_ImportNode` (`0x0888c444`)
@@ -389,6 +398,7 @@ pub const V3: Classes = Classes {
     point_light: None,
     wopoint: None,
     wospot: None,
+    camera: None,
     lensflare: None,
     weather_pos: None,
     sea: None,

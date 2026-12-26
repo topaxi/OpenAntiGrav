@@ -195,3 +195,35 @@ fn the_simulated_pool_order_is_the_captured_one() {
     assert_eq!(after[34], "Portrait14");
     assert_eq!(after[12], "Landscape21");
 }
+
+/// Every billboard quad of the circuits where Pure's screens stood blank shows an advert.
+/// Citta Nuova draws `advert_010`, which authors its camera twice. Pure's circuits carry
+/// `Camera` nodes too, and its wreck camera still cuts to none of them.
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn pure_draws_the_adverts_on_its_circuits_screens() {
+    for dir in ["10_Sebenco_Climb", "09_Citta_Nuova_V"] {
+        let track = format!(r"Data\Environments\{dir}\track.vex");
+        let Some(report) = report("data/images/pure-psp-usa.chd", Some(&track)) else {
+            return;
+        };
+        assert!(
+            report.contains("drawn through its own camera"),
+            "{dir}: no advert is drawn: {report}"
+        );
+        assert!(
+            !report.contains("placeholder draw(s) suppressed"),
+            "{dir}: a screen is still blank: {report}"
+        );
+        assert!(
+            !report.contains("destroy camera:"),
+            "{dir}: Pure's wreck camera started reading the circuit's cameras: {report}"
+        );
+        if dir == "09_Citta_Nuova_V" {
+            assert!(
+                report.contains("advert_010.vex drawn through its own camera"),
+                "the model with two cameras is not drawn: {report}"
+            );
+        }
+    }
+}

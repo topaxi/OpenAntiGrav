@@ -179,7 +179,7 @@ fn load_card(
 }
 
 /// A card for `slot` from an already-loaded model and the file's own bytes,
-/// framed by the one camera that file authors.
+/// framed by the camera that file authors ([`one_camera`]).
 pub(super) fn card_from(
     slot: u32,
     model: Model,
@@ -187,10 +187,7 @@ pub(super) fn card_from(
     spec: &oag_title::adverts::Adverts,
 ) -> Result<Card> {
     let cameras = oag_vex::camera::cameras(blob);
-    let camera = match cameras.as_slice() {
-        [one] => one,
-        other => anyhow::bail!("{} cameras, expected one", other.len()),
-    };
+    let camera = one_camera(&cameras)?;
     let view_projection = view_projection(camera, spec.near, spec.far)
         .context("its camera is orthographic or has a multi-key curve")?;
     Ok(Card {
@@ -202,6 +199,20 @@ pub(super) fn card_from(
         card_store: spec.card_store,
         timeline: None,
     })
+}
+
+/// The one camera of `cameras`. Copies that differ in nothing but their name count once
+/// (Pure's `advert_010.vex` authors its camera twice); two that differ leave the framing
+/// ambiguous and are refused.
+fn one_camera(cameras: &[oag_vex::camera::Camera]) -> Result<&oag_vex::camera::Camera> {
+    let unnamed = |camera: &oag_vex::camera::Camera| oag_vex::camera::Camera {
+        name: None,
+        ..camera.clone()
+    };
+    match cameras.split_first() {
+        Some((first, rest)) if rest.iter().all(|c| unnamed(c) == unnamed(first)) => Ok(first),
+        _ => anyhow::bail!("{} cameras, expected one", cameras.len()),
+    }
 }
 
 struct CardGpu {
