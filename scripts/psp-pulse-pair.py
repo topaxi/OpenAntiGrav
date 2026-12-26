@@ -64,6 +64,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
 import compare_provenance as cp  # noqa: E402
+import pulse_weather  # noqa: E402
 
 #: Our race's tick at which the race clock leaves 0: `oag_race::COUNTDOWN_TICKS`, read from ours by `compare_env.go_tick` (one
 #: length for every title today; it was a hard-coded 276 here until 2026-10-21, 4 ticks late).
@@ -613,7 +614,9 @@ def field_pair(args, pair, plat, out, image, facts, flags, csv, theirs_row, thei
     ours_csv = out / "ours-trace.csv"
     # `--ticks 0` writes the one row the frame is drawn from (after the warm-up, the boost and the lean), so the display columns checked below are the picture's
     run(base + ["--ticks", 0, "--trace-out", ours_csv], stdout=subprocess.DEVNULL)
-    run(base + ["--ticks", 0] + view_flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
+    pair.rec["ours"]["flags"] += args.weather_flags
+    run(base + ["--ticks", 0] + view_flags + args.weather_flags + ["--screenshot", out / "ours.png"],
+        stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:
@@ -695,6 +698,10 @@ def main():
                     help="after the load, write this held id into the player's pickup record (4 Turbo, 0 Rocket, -1 nothing: the "
                          "control) and check at the frame's stop that the HUD's pickup widgets are settled; pass --run-ticks 90 "
                          "and --hud-readout so ours draws `--hud-pickup`")
+    ap.add_argument("--weather", choices=("off", "read"),
+                    help="on a circuit with weather: `off` writes the original's mist and rain, snow and lens draws off and renders "
+                         "ours with --weather-off; `read` leaves them and hands ours the mist state and a dry lens "
+                         "(docs/tools/compare-page.md, \"Weather in a pair\")")
     ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
     cp.add_arguments(ap)
     args = ap.parse_args()
@@ -766,6 +773,9 @@ def main():
         restore_autopilot_timer(args.port, pair)
     if args.hold is not None:
         pickup_widget_state(args.port, args.hold, pair)
+    args.weather_flags = []
+    if args.weather:
+        args.weather_flags = pulse_weather.apply(args.port, args.weather, pair, args.ram_write)
     clock = Debugger(args.port).read_f32(CLOCK_ADDRESS)
     ram_fov = Debugger(args.port).read_f32(CAMERA_FOV_ADDRESS)
     if not 0.0 <= clock <= 3600.0:
@@ -937,9 +947,10 @@ def main():
     ours_csv = out / "ours-trace.csv"
     cmd = base + ["--pose-hold"]
     pair.rec["ours"]["pose_hold"] = True
-    pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]] + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks]
-    run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] + view_flags + ["--screenshot", out / "ours.png"],
-        stdout=subprocess.DEVNULL)
+    pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]] + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] \
+        + args.weather_flags
+    run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] + view_flags + args.weather_flags
+        + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
     run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks, "--trace-out", ours_csv],
         stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, profile_dir)
