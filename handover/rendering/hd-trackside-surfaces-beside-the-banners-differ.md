@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-26
-summary: "A pale panda sign, a tan rock and pinker gantry lettering differ from the original on HD"
+summary: "A pale panda sign, a tan rock, pinker gantry and yellower EG.X lettering differ on HD"
 categories: [rendering]
 difficulty: medium (40)
 ---
@@ -16,6 +16,7 @@ None of these uses the two banner programs. Each frame is a place of the HD comp
 | Place | Ours against the original | Material |
 |---|---|---|
 | Tech De Ra Reverse lap 83 % | gantry lettering reads pinker than the original's orange | `docs/formats/rcsmaterial.md`, "The Tech De Ra gantry holograms" |
+| Tech De Ra lap 17 % (slot 455, `scanlinebillboard`) | the EG.X letters read more yellow: mean RGB of the letter pixels over the two signs is (97,68,22) and (98,64,13) in the original, (90,72,23) and (89,70,19) in ours | `docs/formats/rcsmaterial.md`, "The billboard cards keep the hologram's own pictures" |
 | Chenghou and Anulpha, lap 33 %, Reverse 50 % | the panda sign is pale | not located |
 
 Also on Tech De Ra Reverse lap 83 %: the rock on the left is red in the original and tan in ours;
