@@ -203,7 +203,8 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
 flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
-[give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+[give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
+row's word (`single_race` flies eight craft).
 
 ## Billboards
 

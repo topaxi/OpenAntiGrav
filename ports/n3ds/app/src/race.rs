@@ -960,7 +960,12 @@ fn run(
         Err(_) => Vec::new(),
     };
     let opening = if testing {
-        offer.first()
+        let mut pick = offer.first();
+        // A test file: the MODE row's word for the race a test build opens on.
+        if let Ok(mode) = std::fs::read_to_string("romfs:/mode") {
+            pick.mode = mode.trim().to_owned();
+        }
+        pick
     } else {
         picks::opening(&offer)
     };
