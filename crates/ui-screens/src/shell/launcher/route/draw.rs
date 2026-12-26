@@ -340,7 +340,7 @@ fn screen(ink: &mut Ink, view: &View, layout: &Layout, layers: &mut Vec<Layer>) 
             ink.button(rect, SMALL, label, on);
             if on {
                 // The signal has left the line for it.
-                ink.signal([rect[0], rect[1] + rect[3] / 2.0], 0.75);
+                ink.signal([rect[0] - 4.0, rect[1] + rect[3] / 2.0], 0.75);
             }
         }
     }

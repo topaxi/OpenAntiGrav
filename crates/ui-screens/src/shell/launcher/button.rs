@@ -59,7 +59,7 @@ impl Chooser {
         let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
         ink.button(rect, SMALL, &self.add_button_label(), focused);
         if focused {
-            ink.signal([rect[0], rect[1] + rect[3] / 2.0], 0.75);
+            ink.signal([rect[0] - 4.0, rect[1] + rect[3] / 2.0], 0.75);
         }
         out.append(&mut ink.out);
     }

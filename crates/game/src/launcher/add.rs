@@ -1211,7 +1211,8 @@ impl Launcher {
         for (i, line) in lines.iter().enumerate() {
             let colour = if i < wrong { theme.text } else { theme.error };
             let rows = super::package::wrap_at(line, self.columns());
-            if i >= wrong && !rows.is_empty() && !line.starts_with(' ') {
+            let first = i == wrong || i > wrong && lines[i - 1].is_empty();
+            if first && !rows.is_empty() {
                 page.fault(y + 3.5 * (s - 1.0));
             }
             for row in &rows {

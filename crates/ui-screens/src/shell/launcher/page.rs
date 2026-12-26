@@ -26,9 +26,6 @@ const UNDER_TITLE: f32 = 74.0;
 const NO_TITLE: f32 = 44.0;
 /// The most letters set as a title: more would be no larger than the text.
 pub const TITLE_LETTERS: usize = 36;
-/// How far the text follows the title up on a window taller than the grid. Past that it stays
-/// about the middle, where a hand holding a phone upright reaches it.
-const FOLLOW: f32 = 60.0;
 
 /// The letters a line of text holds at `scale`.
 #[must_use]
@@ -90,7 +87,7 @@ impl Chooser {
     #[must_use]
     pub fn page_top(&self, titled: bool) -> f32 {
         let top = if titled { UNDER_TITLE } else { NO_TITLE };
-        top - self.bands.0.min(FOLLOW)
+        top - self.bands.0
     }
 
     /// `out` with the note a file being dragged over the window gets.
@@ -101,7 +98,7 @@ impl Chooser {
         }
         let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
         ink.out = out;
-        let y = SCREEN.1 + self.bands.0 - 54.0;
+        let y = SCREEN.1 + self.bands.0 - 37.0;
         ink.band(
             [MARGIN, y, SCREEN.0 - 2.0 * MARGIN, 32.0],
             &self.indexes.words.say("OAG_ADD_DROP_NOTE"),
@@ -199,7 +196,7 @@ impl Page<'_> {
         self.ink.line(&points, TRACK, theme.line);
         for y in std::mem::take(&mut self.faults) {
             self.ink
-                .fill([ROUTE - 5.0, y - 1.5, 10.0, 10.0], theme.background);
+                .fill([ROUTE - 4.7, y - 1.2, 9.4, 9.4], theme.background);
             self.ink
                 .tag([ROUTE - 4.0, y - 0.5, 8.0, 8.0], 2.5, theme.error);
         }

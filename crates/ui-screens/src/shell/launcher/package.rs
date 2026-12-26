@@ -121,8 +121,8 @@ fn short_name(name: &str) -> String {
     format!("{kept}...")
 }
 
-/// The most characters of the engine's 5x7 face a line holds on the 480-unit screen.
-pub const LINE: usize = 76;
+/// The most characters of the engine's 5x7 face a line holds of a page holds.
+pub const LINE: usize = 72;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
