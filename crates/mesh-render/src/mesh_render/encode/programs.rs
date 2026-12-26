@@ -312,3 +312,13 @@ pub(super) const PROGRAM_TWO_SCROLL: f32 = 51.0;
 /// at `uv + time * (0, tint.z)` multiplied and lit, its third tap at `scale` times the first added
 /// after the light; alpha the two taps' times the offset. See `oag_mesh::mesh::rcs::falls`.
 pub(super) const PROGRAM_BUBBLE_FALL: f32 = 54.0;
+
+/// `Emissive::program`'s mode for HD's `wes_grassvariant`: the albedo times the sum of the third
+/// binding, read at the entry's offset times the coordinate, and the entry's tint. See
+/// `oag_mesh::mesh::rcs::layered_ground`.
+pub(super) const PROGRAM_GRASS_GROUND: f32 = 38.0;
+
+/// `Emissive::program`'s mode for HD's `clouds` plate: the albedo scrolled by the entry's offset
+/// along `u`, the second binding's decoded mask read at the second coordinate set, the specular
+/// coloured by the entry's tint times the albedo. See `oag_mesh::mesh::rcs::layered_ground`.
+pub(super) const PROGRAM_CLOUD_PLATE: f32 = 52.0;

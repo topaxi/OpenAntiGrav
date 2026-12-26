@@ -110,6 +110,7 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
             "screen-layout",
         ),
         ("crates/livery/tests/fixtures/skin.toml", "skin"),
+        ("crates/mod/tests/fixtures/oag-textures.toml", "textures"),
         ("assets/mods/official/rocket-fx/oag-mod.toml", "mod"),
         (
             "assets/mods/official/rocket-fx/fx/OAGRocketFlight.toml",

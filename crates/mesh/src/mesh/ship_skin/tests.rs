@@ -67,7 +67,7 @@ fn all_four_named_slots_are_replaced() {
     ];
     let skin = skin();
 
-    let applied = apply(&mut hull, &skin);
+    let applied = apply(&mut hull, &skin, "skin.dat");
     assert_eq!(applied, 4);
     for (index, slot) in hull.textures.iter().enumerate() {
         let texture = slot.as_ref().expect("still Some after replacement");
@@ -89,7 +89,7 @@ fn all_four_named_slots_are_replaced() {
 fn the_match_is_case_insensitive_on_the_slot_name() {
     let mut hull = Model::none("test hull");
     hull.textures = vec![texture("TEXTURE1.TGA")];
-    let applied = apply(&mut hull, &skin());
+    let applied = apply(&mut hull, &skin(), "skin.dat");
     assert_eq!(applied, 1);
 }
 
@@ -106,7 +106,7 @@ fn an_unmatched_slot_and_a_model_with_no_fourth_slot_are_both_left_alone() {
         None,
         texture("normalmap.tga"),
     ];
-    let applied = apply(&mut hull, &skin());
+    let applied = apply(&mut hull, &skin(), "skin.dat");
     assert_eq!(applied, 3);
     assert!(hull.textures[3].is_none());
     assert_eq!(hull.textures[4].as_ref().unwrap().label, "normalmap.tga");
@@ -122,7 +122,7 @@ fn an_unmatched_slot_and_a_model_with_no_fourth_slot_are_both_left_alone() {
 fn a_hull_with_no_matching_slots_is_left_untouched() {
     let mut hull = Model::none("unrelated hull");
     hull.textures = vec![texture("something_else.tga")];
-    let applied = apply(&mut hull, &skin());
+    let applied = apply(&mut hull, &skin(), "skin.dat");
     assert_eq!(applied, 0);
     assert_eq!(
         hull.textures[0].as_ref().unwrap().label,
@@ -287,7 +287,7 @@ fn a_pack_that_keys_a_skin_block_draws_in_its_place() {
     let skin = ship_skin::parse(&blob).expect("parses");
     oag_texture::replacer::install(vec![pack_for(&blob)]);
     let mut hull = pack_drawn_hull();
-    let applied = apply(&mut hull, &skin);
+    let applied = apply(&mut hull, &skin, "skin.dat");
     oag_texture::replacer::install(Vec::new());
     assert_eq!(applied, 1);
     let slot = hull.textures[0].as_ref().unwrap();
@@ -302,7 +302,7 @@ fn a_pack_that_keys_a_skin_block_draws_in_its_place() {
 fn a_skin_block_in_a_wider_slot_takes_the_codes_of_its_own_width() {
     let skin = ship_skin::parse(&blob()).expect("parses");
     let mut hull = pack_drawn_hull();
-    assert_eq!(apply(&mut hull, &skin), 1);
+    assert_eq!(apply(&mut hull, &skin, "skin.dat"), 1);
     assert_eq!(hull.textures[0].as_ref().unwrap().width, 128);
     assert_eq!(hull.vertices[0].texcoord2[1], 64.0);
 }

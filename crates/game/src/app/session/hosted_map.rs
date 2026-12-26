@@ -158,13 +158,16 @@ impl Session {
             warn!("no campaign map is kept - staying on the menus");
             return;
         };
-        let Some((title, platform)) = self
-            .shell
-            .as_ref()
-            .map(|shell| (shell.title, shell.platform))
-        else {
+        let Some((title, platform, sheet)) = self.shell.as_ref().map(|shell| {
+            (
+                shell.title,
+                shell.platform,
+                shell.sprites.entries().to_vec(),
+            )
+        }) else {
             return;
         };
+        frontend.use_sheet(sheet);
         if over_screen {
             self.open_campaign();
         }

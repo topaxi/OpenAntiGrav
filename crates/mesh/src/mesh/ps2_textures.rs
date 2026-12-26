@@ -80,9 +80,10 @@ impl Ps2TextureSet {
             // (`docs/rendering/texture-level-per-title.md`, "Pulse PS2 in a race").
             let label = format!("{:08x}", entry.name_hash);
             let (width, height) = (u32::from(texture.width), u32::from(texture.height));
-            // The active PCSX2 pack's picture, found by the name PCSX2 gives the blob's
-            // GS contents (`oag_texture::replacement_pcsx2`); the disc's own otherwise.
-            let model_texture = match oag_texture::replacer::ps2(&decompressed) {
+            // A mod's picture, by the entry's own name hash or by the name PCSX2 gives the
+            // blob's GS contents (`oag_texture::replacement_pcsx2`); the disc's own otherwise.
+            let picture = oag_texture::replacer::Picture::entry(entry.name_hash);
+            let model_texture = match oag_texture::replacer::ps2(&picture, &decompressed) {
                 Some(image) => ModelTexture::replaced(
                     label,
                     &image,

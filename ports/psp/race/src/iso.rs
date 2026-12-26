@@ -1,11 +1,14 @@
-//! A Wipeout Pulse ISO in the card's own ISO folder, told by what is in it, not by its name.
+//! The disc images in the card's own ISO folder, told by what is in them, not by their names.
 //! Read only.
 
 use alloc::format;
 use alloc::string::String;
-use alloc::vec;
 use alloc::vec::Vec;
 use std::io::{Read as _, Seek as _, SeekFrom};
+use std::path::Path;
+
+use oag_disc::Platform;
+use oag_title::Title;
 
 use crate::{Report, now};
 
@@ -17,46 +20,65 @@ const SPEED_AT: u64 = 64 << 20;
 const SPEED_BYTES: usize = 4 << 20;
 const CHUNK: usize = 64 << 10;
 
-/// The files of the folder and of the folders in it.
-fn files() -> Vec<String> {
-    let mut found = Vec::new();
-    let mut folders = vec![(String::from(FOLDER), 1)];
-    while let Some((folder, deeper)) = folders.pop() {
-        let Ok(entries) = std::fs::read_dir(&folder) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            let path = format!("{folder}/{name}");
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() => {
-                    if deeper > 0 {
-                        folders.push((path, deeper - 1));
-                    }
-                }
-                _ => found.push(path),
-            }
-        }
-    }
-    found
+/// An image the program can race.
+#[derive(Clone)]
+pub struct Game {
+    pub path: String,
+    pub serial: Option<String>,
+    pub title: &'static Title,
 }
 
-fn bytes_at<const N: usize>(path: &str, at: u64) -> Option<[u8; N]> {
-    let mut file = std::fs::File::open(path).ok()?;
-    file.seek(SeekFrom::Start(at)).ok()?;
-    let mut bytes = [0; N];
-    file.read_exact(&mut bytes).ok()?;
-    Some(bytes)
+impl Game {
+    /// The file's own name.
+    pub fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or(&self.path)
+    }
+}
+
+/// The folder's games, by path, and how many CSO images are there, which this engine does not
+/// read. A game is a PSP disc of a title with a race ladder; the other discs of the folder are
+/// the player's own.
+pub fn games(report: &mut Report) -> (Vec<Game>, usize) {
+    let began = now();
+    let survey = oag_source::survey::folder(Path::new(FOLDER));
+    let mut other = 0;
+    let games: Vec<Game> = survey
+        .found
+        .into_iter()
+        .filter_map(|found| {
+            let title = found.title.ok().filter(|title| {
+                found.platform == Platform::Psp && title.race.speed_classes.is_some()
+            });
+            let Some(title) = title else {
+                other += 1;
+                return None;
+            };
+            Some(Game {
+                path: found.path.to_string_lossy().into_owned(),
+                serial: found.serial,
+                title,
+            })
+        })
+        .collect();
+    report.say(format!(
+        "{FOLDER}: {} games, {other} other disc images, {} compressed ones, in {} ms",
+        games.len(),
+        survey.compressed,
+        now().wrapping_sub(began) / 1000
+    ));
+    if let Some(first) = games.first()
+        && let Some(speed) = speed(&first.path)
+    {
+        report.say(format!("card reads {speed} KiB/s (4 MiB in order)"));
+    }
+    (games, survey.compressed)
 }
 
 /// Sequential reading of the image, in kilobytes a second.
 fn speed(path: &str) -> Option<u64> {
     let mut file = std::fs::File::open(path).ok()?;
     file.seek(SeekFrom::Start(SPEED_AT)).ok()?;
-    let mut chunk = vec![0_u8; CHUNK];
+    let mut chunk = std::vec![0_u8; CHUNK];
     let began = now();
     for _ in 0..SPEED_BYTES / CHUNK {
         file.read_exact(&mut chunk).ok()?;
@@ -65,38 +87,11 @@ fn speed(path: &str) -> Option<u64> {
     Some(SPEED_BYTES as u64 * 1_000_000 / 1024 / micros)
 }
 
-/// The first ISO that opens as Wipeout Pulse, its open time and read speed reported.
-pub fn find(report: &mut Report) -> Option<String> {
-    let files = files();
-    report.say(format!("{} files there", files.len()));
-    let (mut other, mut compressed) = (0, 0);
-    for path in files {
-        if bytes_at::<4>(&path, 0) == Some(*b"CISO") {
-            compressed += 1;
-            continue;
-        }
-        // The first volume descriptor of an ISO 9660 image.
-        if bytes_at::<5>(&path, 0x8001) != Some(*b"CD001") {
-            continue;
-        }
-        let began = now();
-        let opened = oag_source::title::open_source(&path, Vec::new(), Vec::new());
-        match opened {
-            Ok(opened) if opened.title.name == oag_pulse::TITLE.name => {
-                report.say(format!(
-                    "Wipeout Pulse found, opened in {} ms",
-                    now().wrapping_sub(began) / 1000
-                ));
-                if let Some(speed) = speed(&path) {
-                    report.say(format!("card reads {speed} KiB/s (4 MiB in order)"));
-                }
-                return Some(path);
-            }
-            _ => other += 1,
-        }
-    }
-    report.say(format!(
-        "{other} other disc images, {compressed} compressed ones (CSO, not read)"
-    ));
-    None
+/// The first Wipeout Pulse image, which the recorded races were recorded on.
+pub fn recorded(report: &mut Report) -> Option<String> {
+    games(report)
+        .0
+        .into_iter()
+        .find(|game| game.title.name == oag_pulse::TITLE.name)
+        .map(|game| game.path)
 }

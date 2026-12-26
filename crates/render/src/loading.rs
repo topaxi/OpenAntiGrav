@@ -418,7 +418,17 @@ impl GlowStrip {
     /// when [`oag_texture::ps2_texture::parse`] will not take the blob either.
     /// The size arithmetic in both is exact, so a failure means the blob is not
     /// a texture rather than that it is a damaged one.
-    pub fn decode(blob: &[u8]) -> Result<Self> {
+    pub fn decode(name: &str, blob: &[u8]) -> Result<Self> {
+        // A mod's texture file only: no emulator key has been checked against this strip on PSP.
+        if let Some(image) = oag_texture::replacer::active()
+            .and_then(|packs| packs.find_named(&oag_texture::replacer::Picture::path(name)))
+        {
+            return Ok(Self {
+                width: image.width,
+                height: image.height,
+                rgba: image.rgba.clone(),
+            });
+        }
         let psp = match oag_texture::texture::Texture::parse(blob) {
             Ok(texture) => {
                 return Ok(Self {
@@ -430,7 +440,8 @@ impl GlowStrip {
             Err(e) => e,
         };
         if let Ok(texture) = oag_texture::ps2_texture::parse(blob) {
-            if let Some(image) = oag_texture::replacer::ps2(blob) {
+            let picture = oag_texture::replacer::Picture::path(name);
+            if let Some(image) = oag_texture::replacer::ps2(&picture, blob) {
                 return Ok(Self {
                     width: image.width,
                     height: image.height,

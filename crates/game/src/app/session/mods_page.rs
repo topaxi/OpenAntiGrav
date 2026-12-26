@@ -121,7 +121,7 @@ impl Session {
             return;
         }
         info!("mod {id}: moved to place {place} on the MODS page");
-        let texture_packs = shell.mods.iter().any(|mod_| mod_.texture_pack);
+        let texture_packs = shell.mods.iter().any(|mod_| mod_.pictures);
         if let Err(e) = self.save_settings() {
             error!("could not save settings: {e:#}");
         }
@@ -146,7 +146,7 @@ impl Session {
             .mods
             .iter()
             .find(|mod_| mod_.id == id && mod_.enabled.is_some())
-            .map(|mod_| (mod_.default_enabled, mod_.texture_pack))
+            .map(|mod_| (mod_.default_enabled, mod_.pictures))
         else {
             return;
         };

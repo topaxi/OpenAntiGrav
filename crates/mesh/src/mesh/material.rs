@@ -83,9 +83,14 @@ pub enum Surface {
         tile: [f32; 2],
         hexagon: bool,
     },
-    /// The glass family's facing-ramp combine, whose row carries its constant
-    /// (`mesh::rcs::glass_sheen`).
-    GlassSheen { constant: f32 },
+    /// The glass family's facing-ramp combine, whose row carries its constant and the
+    /// sky reflection's weight (`mesh::rcs::glass_sheen`). `gated` says the program also
+    /// multiplies the reflection by the grid's red.
+    GlassSheen {
+        constant: f32,
+        weight: f32,
+        gated: bool,
+    },
     /// HD's light cone (`mesh::rcs::light_cone`): `K` the intensity, `s` the scale; `gated`
     /// says the diffuse alpha gates it.
     LightCone {
@@ -168,6 +173,13 @@ pub enum Surface {
     HexLights { tint: [f32; 3], speed: f32 },
     /// The second: the glow's `tint`.
     HexGlow { tint: [f32; 3] },
+    /// HD's `clouds` plate (`rcs::layered_ground`): the picture scrolling `rate` a second along
+    /// `u`, its alpha the mask on the second coordinate set, its specular colour `specular`
+    /// times the picture.
+    CloudPlate { specular: [f32; 3], rate: f32 },
+    /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
+    /// coordinate, plus `tint`.
+    GrassGround { tint: [f32; 3], scale: f32 },
     /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
     /// moving `first` a second, the third binding `second`. `sum` adds the two
     /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha

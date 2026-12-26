@@ -7,11 +7,11 @@ use oag_race::Mode;
 fn zone_flies_the_teams_zone_hull_and_has_its_own_file() {
     let title = oag_pulse::TITLE;
     assert_eq!(
-        hull_entry(title, Mode::SingleRace, "Assegai"),
+        hull_entry(title, Mode::SingleRace, "Assegai", None),
         r"Data\Ships\Assegai\Ship.vex"
     );
     assert_eq!(
-        hull_entry(title, Mode::Zone, "Assegai"),
+        hull_entry(title, Mode::Zone, "Assegai", None),
         r"Data\Ships\Assegai\Zone.vex"
     );
     assert_eq!(hull_file(Mode::SingleRace, "Assegai"), "ship-assegai");

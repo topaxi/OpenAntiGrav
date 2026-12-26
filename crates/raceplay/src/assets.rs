@@ -615,7 +615,7 @@ pub(super) fn exhaust_texture(
     let (held, blob) = archives
         .read_texture(name)
         .map_err(|e| format!("{name}: not in the archive set ({e})"))?;
-    if let Some(image) = oag_texture::replacer::mip(&blob) {
+    if let Some(image) = oag_texture::replacer::mip(&held, &blob) {
         return Ok((
             FlareTexture {
                 width: image.width,

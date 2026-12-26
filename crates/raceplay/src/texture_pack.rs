@@ -50,13 +50,20 @@ pub fn engage(
     let layout = &archives.layout;
     for pack in finder.map_or_else(Vec::new, |finder| (finder.0)(title, layout.platform)) {
         match pack {
-            Ok(pack) => packs.push(pack),
+            Ok(pack) => {
+                report.extend(
+                    pack.notes()
+                        .iter()
+                        .map(|note| format!("texture file: {}: {note}", pack.name())),
+                );
+                packs.push(pack);
+            }
             Err(why) => report.push(format!("texture pack not used: {why}")),
         }
     }
     let serial = layout.serial.as_deref();
     let mut chosen = Vec::new();
-    for pack in packs {
+    for mut pack in packs {
         let why = match serial {
             None => Some("this source has no readable disc serial to match".to_string()),
             Some(serial) if !pack.serves(serial) => {
@@ -64,17 +71,21 @@ pub fn engage(
             }
             _ => None,
         };
-        match why {
-            Some(why) => report.push(format!("texture pack not used: {}: {why}", pack.name())),
-            None => {
-                report.push(format!(
-                    "texture pack {}: {} key(s), pictures read as textures are decoded",
-                    pack.name(),
-                    pack.keys()
-                ));
-                chosen.push(pack);
+        if let Some(why) = why {
+            report.push(format!("texture pack not used: {}: {why}", pack.name()));
+            // The serial is the emulator's; our own texture file says its title itself.
+            match Arc::get_mut(&mut pack) {
+                Some(unshared) if unshared.has_names() => unshared.drop_keys(),
+                _ => continue,
             }
         }
+        report.push(format!(
+            "texture pack {}: {} key(s), {} name(s), pictures read as textures are decoded",
+            pack.name(),
+            pack.keys(),
+            pack.names()
+        ));
+        chosen.push(pack);
     }
     switch_to(chosen)
 }

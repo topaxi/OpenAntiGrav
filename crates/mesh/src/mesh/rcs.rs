@@ -185,6 +185,7 @@ pub mod hud_glow;
 mod hull_charge;
 mod hull_normal;
 mod isolate;
+mod layered_ground;
 mod light_cone;
 mod lightmapped_emissive;
 mod mag_wave;

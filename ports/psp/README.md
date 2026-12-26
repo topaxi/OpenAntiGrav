@@ -119,6 +119,12 @@ PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu.
 
+The program opens on the desktop's launcher when the card's `ISO` folder holds two PSP games it
+can race (Wipeout Pulse and Pure), and on that game's own menu when it holds one. A run nobody
+attends names the game with `image=<part of the file name>`, and takes the first one without it;
+`launcher` with `image=` opens the launcher and picks that card by itself after a moment, to
+measure what it takes.
+
 A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the
 banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
 chip"). No announcer and no music. Holding L as a race starts, or `nosound` in `quick.txt`,

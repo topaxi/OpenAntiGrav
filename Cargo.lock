@@ -3884,6 +3884,7 @@ dependencies = [
  "oag-texture",
  "oag-thread",
  "oag-title",
+ "oag-tools",
  "oag-trace",
  "oag-trackfile",
  "oag-ui",
@@ -4086,6 +4087,7 @@ name = "oag-texture"
 version = "0.6.0"
 dependencies = [
  "flate2",
+ "log",
  "oag-assets",
  "oag-bytes",
  "oag-disc",
@@ -4125,13 +4127,17 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
+ "dirs",
  "oag-assets",
  "oag-disc",
+ "oag-display",
  "oag-formats",
+ "oag-mesh",
  "oag-mod",
  "oag-source",
  "oag-tables",
  "oag-texture",
+ "oag-vex",
  "semver",
 ]
 
@@ -4224,6 +4230,7 @@ dependencies = [
  "oag-texture",
  "oag-title",
  "oag-ui",
+ "resvg",
  "serde",
  "toml",
 ]

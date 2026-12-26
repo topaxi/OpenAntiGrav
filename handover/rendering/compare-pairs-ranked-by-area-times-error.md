@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, pure, 2048]
-updated: 2026-11-26
+updated: 2026-12-25
 summary: "Race pairs by area x error: HD GO boards, RECORD band lead; 2048 dark; PS2 frame-wide open; Talon's pack tick is capture skew, script fix ready"
 ---
 
@@ -121,6 +121,11 @@ camera), `hds-engine-light-washes-the-hull-on-boost.md` (HD hull),
 Measure a region by re-running the same blur-and-block measure on the pair
 before and after a change, and quote the region's impact and px. The number to
 move is the region's impact, not the frame mean.
+
+**Pulse PSP originals carry an emulator artifact** (2026-12-25): white glows and pink washes that the game does not
+draw ([ppsspp-debugger.md](../../docs/reverse-engineering/ppsspp-debugger.md), "The software renderer skips an alpha
+test it should run"). Fort Gale White and Black columns and Arc Prime's pink road are it. Re-record the originals with
+a fixed build before ranking any glow or bloom difference.
 
 ## Next Steps
 

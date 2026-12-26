@@ -615,6 +615,59 @@ fn the_glass_sheen_carries_the_programs_output_scale() {
     assert!(checked > 0, "every channel saturated: {full:?}");
 }
 
+/// The glass floor adds the circuit's sky through the reflection address, scaled by the material's
+/// weight and, on the `etched_glass_tech` programs (not `etched_glass_amph`'s), by the grid's red
+/// (`docs/formats/rcsmaterial.md`, "The glass floor's reflection"). The added linear light must be
+/// the output scale times the decoded sky at weight 1 ungated, half that at weight a half, and
+/// the gated floor's share of it the grid's decoded red. Dropping the term from the sheen's sum
+/// adds nothing and fails the first assertion.
+#[test]
+fn the_glass_sheen_adds_the_sky_by_its_weight_and_the_grid() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let (width, height) = oag_mesh::mesh::sky_paraboloid::SIZE;
+    let white = vec![255u8; (width * height * 4) as usize];
+    let sky = mesh_render::upload_sky_probe(&device, &queue, &white);
+    let decode = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+    let floor = |weight: f32, gated: bool| {
+        let mut model =
+            model(slots::DEFAULT | slots::FACING_RAMP_SHEEN | (1 << slots::MATERIAL_SHIFT));
+        model.lightmaps = vec![Some(texture("grid, red a half", [128, 0, 0, 255]))];
+        model.materials = vec![Material::of(Surface::GlassSheen {
+            constant: 0.0,
+            weight,
+            gated,
+        })];
+        let mut scene = rig(SUN);
+        // Low enough that no case saturates.
+        scene.light = scene.light.with_output_scale(0.1);
+        decode(draw_with_sky(&device, &queue, &model, scene, None, Some(&sky))[1])
+    };
+    let none = floor(0.0, false);
+    let whole = floor(1.0, false) - none;
+    assert!(
+        (whole - 0.1).abs() < 0.015,
+        "a white sky at weight 1 ungated adds the output scale, got {whole}"
+    );
+    let half = floor(0.5, false) - none;
+    assert!(
+        (half - whole * 0.5).abs() < 0.012,
+        "weight a half adds half of {whole}, got {half}"
+    );
+    let gated = floor(1.0, true) - none;
+    assert!(
+        (gated / whole - decode(128)).abs() < 0.07,
+        "the gated floor reflects {gated} of {whole}; the grid's decoded red is {}",
+        decode(128)
+    );
+}
+
 /// `ds_booth_glass` (`docs/rendering/hd-track-tone.md`, "`ds_booth_glass` reflects the sky through its
 /// normal map's alpha"): its window-glass entry carries `tint.z` 2, and the shader weights the sky
 /// reflection by the picture's alpha `a`, where `tint.z` 1 (the pane, `glass_2nduv_reflect_glow`)
@@ -850,4 +903,91 @@ fn omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe() {
     // The lobe, with the sun behind the eye, adds on top of a pane that reflects nothing.
     let glint = lit(0.0, [0.0; 3], [0.5, 4.0], 0.0) - nothing;
     assert!(glint > 0.05, "the third entry's lobe: {glint}");
+}
+
+fn texture_pair(label: &str, left: [u8; 4], right: [u8; 4]) -> Arc<ModelTexture> {
+    Arc::new(ModelTexture {
+        label: label.into(),
+        width: 4,
+        height: 1,
+        texels: Texels::Rgba8([left, left, right, right].concat()),
+        mip_count: None,
+        lod_code: 0.0,
+    })
+}
+
+/// HD's `clouds` plate (`docs/formats/rcsmaterial.md`, "What shows through the glass floors"):
+/// its alpha is the mask's decoded red on the chunk's second coordinate set. With the first set on
+/// a black half of the mask and the second on the other half, the plate covers by the second's
+/// red. Dropping the `cloud_plate` branch of `shade.wesl` reads the first set and draws nothing.
+#[test]
+fn the_cloud_plate_covers_by_its_decoded_mask_on_the_second_coordinates() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let plate = |red: u8| {
+        let mut model = model(slots::ALPHA_FROM_SECOND | (1 << slots::MATERIAL_SHIFT));
+        model.lightmaps = vec![Some(texture_pair("mask", [0, 0, 0, 255], [red, 0, 0, 255]))];
+        model.materials = vec![Material::of(Surface::CloudPlate {
+            specular: [0.0; 3],
+            rate: 0.0,
+        })];
+        model.transparent_draws = std::mem::take(&mut model.draws);
+        for vertex in &mut model.vertices {
+            vertex.texcoord = [0.25, 0.5];
+            vertex.texcoord2 = [0.75, 0.5];
+        }
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.5);
+        // Blending works on encoded values, so the raw byte is proportional to the coverage.
+        f32::from(draw(&device, &queue, &model, scene, None)[1])
+    };
+    let full = plate(255);
+    assert!(full > 20.0, "the plate draws nothing: {full}");
+    let half = plate(128) / full;
+    let expected = (128.0f32 / 255.0).powf(2.2);
+    assert!(
+        (half - expected).abs() < 0.05,
+        "a mask of red 128 covers {half} of a full one, decoded it is {expected}"
+    );
+}
+
+/// HD's `wes_grassvariant` (same section): the grass times the sum of the smoke map and the
+/// material's tint. Dropping the `grass` branch of `shade.wesl` draws the plain grass, ratio 1.
+#[test]
+fn the_grass_ground_is_its_picture_times_the_smoke_map_and_tint() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let ground = |surface: Surface| {
+        let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(texture("grass", [200, 200, 200, 255]))];
+        model.pad_masks = vec![Some(texture("smoke", [128, 128, 128, 255]))];
+        model.materials = vec![Material::of(surface)];
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.3);
+        let pixel = draw(&device, &queue, &model, scene, None);
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let plain = ground(Surface::Lit);
+    assert!(plain > 0.05, "the fixture's ground draws nothing: {plain}");
+    let ratio = ground(Surface::GrassGround {
+        tint: [0.25; 3],
+        scale: 1.0,
+    }) / plain;
+    let expected = (128.0f32 / 255.0).powf(2.2) + 0.25;
+    assert!(
+        (ratio - expected).abs() < 0.05,
+        "grass {ratio} of its picture, the program states {expected}"
+    );
 }

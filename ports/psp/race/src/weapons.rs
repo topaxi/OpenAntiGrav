@@ -62,9 +62,13 @@ impl Models {
         }))
     }
 
-    /// The three models out of `source`, named as Pulse's loader names them.
-    pub fn disc(source: &str, mut say: impl FnMut(std::string::String)) -> Self {
-        let table = oag_pulse::race::WEAPON_MODELS;
+    /// The three models of `title` out of `source`.
+    pub fn disc(
+        source: &str,
+        title: &oag_title::Title,
+        mut say: impl FnMut(std::string::String),
+    ) -> Self {
+        let table = title.weapon_models;
         let entries = [table.rocket, table.mine, table.bomb];
         let mut kinds: [Option<disc::Circuit>; NAMES.len()] = Default::default();
         for (at, entry) in entries.into_iter().enumerate() {

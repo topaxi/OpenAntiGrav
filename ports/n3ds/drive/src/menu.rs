@@ -143,7 +143,11 @@ impl Front {
         let mut menu = Menu::new(tree(SUPPORT, strings, offer.title())?);
         pick.supply(&mut menu, offer, strings);
         let skin = Skin::new(
-            oag_pulse::frontend::MENU_SKIN,
+            offer
+                .title()
+                .front_end
+                .and_then(|front_end| front_end.menu)
+                .ok_or("the title has no menu skin")?,
             oag_display::space::Space::PSP,
             line_height,
         );

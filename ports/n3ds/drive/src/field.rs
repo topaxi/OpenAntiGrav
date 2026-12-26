@@ -70,15 +70,21 @@ pub fn options(source: &str, choice: &Choice) -> Options {
 }
 
 /// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
-/// one (Zone), as the desktop picks it (`oag_raceplay::shadow`).
+/// one (Zone), else the circuit's own hull where the title flies one on it (`circuit_hull`), as
+/// the desktop picks it (`oag_raceplay::shadow`).
 #[must_use]
-pub fn hull_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -> String {
+pub fn hull_entry(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    team: &str,
+    circuit_hull: Option<&str>,
+) -> String {
     let ships = title.race.ships_for(team);
     let craft = ships.own_craft(
         mode == oag_race::Mode::Zone,
         mode == oag_race::Mode::Detonator,
     );
-    ships.hull_entry_name(team, craft, None)
+    ships.hull_entry_name(team, craft, circuit_hull)
 }
 
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
@@ -94,6 +100,10 @@ pub fn hull_file(mode: oag_race::Mode, team: &str) -> String {
 
 pub struct Field {
     pub race: Box<Race>,
+    /// Whose disc the race came from.
+    pub title: &'static oag_title::Title,
+    /// The hull every craft flies on this circuit, where the title swaps it.
+    pub circuit_hull: Option<&'static str>,
     /// Each grid slot's team, for its hull.
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
@@ -131,6 +141,7 @@ impl Field {
     pub fn load(source: &str, choice: &Choice) -> Result<Self, String> {
         let options = options(source, choice);
         let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
+        let circuit_hull = loaded.circuit_hull;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
         let mut record = oag_hud::RecordTarget::new(
@@ -160,7 +171,7 @@ impl Field {
             .map(|team| {
                 let model = disc
                     .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team))
+                    .read_name(&hull_entry(disc.title, choice.mode, team, circuit_hull))
                     .map_err(|e| e.to_string())?;
                 locators.push(Race::hull_locators(&model));
                 Ok(Occluder::of_model(&model).map(|found| found.0))
@@ -174,6 +185,8 @@ impl Field {
             record.total_counts_up = hud.art.total_counts_up;
         }
         Ok(Self {
+            title: disc.title,
+            circuit_hull,
             record,
             stats,
             filing,
@@ -248,7 +261,7 @@ impl Field {
         Ok(crate::fx::load(
             &mut disc.archives,
             disc.title,
-            choice.mode,
+            (choice.mode, self.circuit_hull),
             &choice.track,
             &self.teams,
             self.race.core.player_slot(),
@@ -420,7 +433,11 @@ impl Field {
         }
     }
 
+    /// None on a title that authors no shadow (`oag_title::Title::original_shadows`).
     fn shadow_placements(&self, drawn: &[usize]) -> Vec<Placement> {
+        if !self.title.original_shadows.draws() {
+            return Vec::new();
+        }
         let sim = &self.race.core.sim;
         sim.shadow_placements_of(
             |slot| sim.world.ships[slot].physics.body,

@@ -66,7 +66,7 @@ fn the_panels_other_side_does_not_hold_an_implicit_fetch() {
     // `first = material_sample(MATERIAL_ALBEDO, first_uv)` runs ahead of the `panel` test; the
     // `panel` branch overwrites it with the marched coordinate's fetch.
     let hoisted = SHADE
-        .find("first = material_sample(MATERIAL_ALBEDO, first_uv);")
+        .find("first = material_sample(MATERIAL_ALBEDO, base_uv);")
         .expect("the ordinary albedo fetch");
     let after = &SHADE[hoisted..];
     let panel_test = after

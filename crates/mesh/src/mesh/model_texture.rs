@@ -433,6 +433,20 @@ impl ModelTexture {
         })
     }
 
+    /// A mod's picture for the **colour** texture the disc holds at `path` (ADR-0135), or
+    /// `None` with none named. Never asked for a normal map, a lightmap or another data map.
+    #[must_use]
+    pub fn named(path: &str) -> Option<Self> {
+        let image = oag_texture::replacer::named(&oag_texture::replacer::Picture::path(path))?;
+        Some(Self::rgba8(
+            path.to_string(),
+            image.width,
+            image.height,
+            image.rgba.clone(),
+            None,
+        ))
+    }
+
     /// Decodes one `.gtf`, `.gxt` or `.gnf` blob by the extension of `label`, or `None` for any
     /// other extension or a blob that will not decode.
     #[must_use]

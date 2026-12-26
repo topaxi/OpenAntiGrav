@@ -232,8 +232,15 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    // The glass sheen's `c` rides in the table too.
-    super::glass_sheen::bias(model, (&mut material_slots, &looks), &mut emissive);
+    // The glass sheen's `c` and reflection weight ride in the table too.
+    super::glass_sheen::bias(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &looks),
+        &mut emissive,
+        report,
+    );
     // Its lightmapped variant binds the grid third, the atlas holding `lightmap`.
     let glass_grids =
         super::glass_sheen::lightmapped_grids(model, &material_variants, textures, report);
@@ -493,6 +500,17 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
+    // The cloud plate and the grass under the glass floors, the smoke map third.
+    let smoke_maps = super::layered_ground::layered_ground(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        (&mut material_slots, &mut skins),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, smoke_maps);
     // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
     let falls = super::falls::falls(
         model,
