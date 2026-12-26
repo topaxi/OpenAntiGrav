@@ -289,14 +289,18 @@ def hop_vector(text):
     return tuple(parts)
 
 
+def is_close(tripod):
+    """Whether the tripod (read with its craft) is the Close chase view: 11.643 units from the body."""
+    return abs(math.dist([-v for v in tripod["neg_eye"]], tripod["body"]["pos"]) - CLOSE_DISTANCE) < 0.1
+
+
 def ensure_close_view(dbg, craft, pair, tries=4):
     """Press SELECT (the view cycle) until the active tripod is the Close chase one, 11.643 units from the body. A minted
     state can come up in Far or the cockpit view; the picture and the camera check need Close. The presses are recorded."""
     presses = 0
     for _ in range(tries):
         tripod = read_tripod(dbg, craft)
-        eye = [-v for v in tripod["neg_eye"]]
-        if abs(math.dist(eye, tripod["body"]["pos"]) - CLOSE_DISTANCE) < 0.1:
+        if is_close(tripod):
             break
         dbg.call("input.buttons.send", buttons={"select": True})
         # Counted in the game's own updates, not wall time: a loaded machine once delivered the press after the read.
@@ -306,7 +310,7 @@ def ensure_close_view(dbg, craft, pair, tries=4):
         for _ in range(VIEW_SETTLE_UPDATES):
             stop_at(dbg, SHIP_UPDATE_CRAFT)
         presses += 1
-    pair.rec["original"]["view_select_presses"] = presses
+    pair.rec["original"]["view_select_presses"] = presses + pair.rec["original"].get("view_select_presses", 0)
     return tripod
 
 
@@ -414,6 +418,13 @@ def main():
         ship = stop_at(dbg, SHIP_UPDATE_WEAPONS)["a0"]
         place_craft(dbg, pose1["craft"], args, pair)
         tripod = read_tripod(dbg, pose1["craft"])
+        # A hop or the hold can leave another view (the cockpit, at some tunnels): switch back and settle again.
+        for _ in range(2):
+            if is_close(tripod):
+                break
+            ensure_close_view(dbg, pose1["craft"], pair)
+            load_drive().hold_at(dbg, pose1["craft"], args.place, args.tangent, args.up, args.place_ticks, load_drive().PURE)
+            tripod = read_tripod(dbg, pose1["craft"])
         body = dbg.read_u32(pose1["craft"] + BODY_POINTER)
         posed = dict(tripod["body"], vel=struct.unpack("<3f", dbg.read(body + BODY_VELOCITY, 12)))
         held = dbg.read_u32(dbg.read_u32(ship + PICKUP_RECORD) + HELD_ID)
