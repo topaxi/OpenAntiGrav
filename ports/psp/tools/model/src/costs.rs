@@ -32,9 +32,11 @@ costs!(
     float_op,
     float_compare,
     float_divide,
+    vector,
     uncached,
     sync,
     system_call,
+    sound_grain,
     clock,
     graphics,
 );

@@ -11,6 +11,7 @@ mod profile;
 mod program;
 mod search;
 mod system;
+mod threads;
 
 use costs::Costs;
 use machine::{Machine, Wanted};

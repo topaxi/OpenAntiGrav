@@ -4,6 +4,7 @@
 use crate::lists;
 use crate::machine::Machine;
 use crate::memory::{TOP, VIDEO, VIDEO_SIZE};
+use crate::threads::State;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -42,8 +43,9 @@ pub struct System {
     out: String,
     /// The race step at which the race is left by its menu.
     leave_at: u64,
-    pub thread: Option<u32>,
-    entries: Vec<u32>,
+    /// Samples of the audio output's grain, and when the last one given to it has played.
+    grain: u32,
+    played: f64,
     memory_from: u32,
     blocks: Vec<Block>,
     last_id: u32,
@@ -65,8 +67,8 @@ impl System {
             folder,
             out: out.into(),
             leave_at,
-            thread: None,
-            entries: Vec::new(),
+            grain: 0,
+            played: 0.0,
             memory_from: end.next_multiple_of(256),
             blocks: Vec::new(),
             last_id: 0,
@@ -118,11 +120,13 @@ impl System {
                 time as u32
             }
             "sceKernelCreateThread" => {
-                self.entries.push(a1);
-                self.entries.len() as u32
+                let stack = self.allocate(a3.max(0x1000));
+                let block = self.blocks.iter().find(|b| b.id == stack);
+                let top = block.expect("room for a stack");
+                machine.threads.create(a1, a2, top.start + top.size) as u32
             }
             "sceKernelStartThread" => {
-                self.thread.get_or_insert(self.entries[a0 as usize - 1]);
+                machine.start(a0 as usize, a1, a2);
                 0
             }
             "sceKernelAllocPartitionMemory" => self.allocate(a3),
@@ -227,6 +231,43 @@ impl System {
                 wait_until(machine, (machine.cycles / blank).floor() * blank + blank);
                 0
             }
+            "sceKernelDelayThread" | "sceKernelDelayThreadCB" => {
+                wait_until(machine, machine.cycles + f64::from(a0) * clock);
+                0
+            }
+            "sceKernelSleepThread" | "sceKernelSleepThreadCB" => {
+                machine.threads.set(State::Waits(f64::INFINITY));
+                0
+            }
+            "sceKernelWaitThreadEnd" => {
+                let thread = a0 as usize;
+                if !machine.threads.ended(thread) {
+                    machine.threads.set(State::WaitsForEnd(thread));
+                }
+                0
+            }
+            "sceKernelExitDeleteThread" => {
+                machine.threads.set(State::Ended);
+                0
+            }
+            "sceAudioChReserve" => {
+                self.grain = a1;
+                0
+            }
+            "sceAudioGetChannelRestLen" => u32::from(machine.cycles < self.played),
+            "sceAudioOutputPannedBlocking" => {
+                let starts = self.played.max(machine.cycles);
+                self.played = starts + f64::from(self.grain) / 44_100.0 * clock * 1e6;
+                wait_until(machine, starts);
+                self.grain
+            }
+            "__sceSasCore" => {
+                machine.cycles += machine.costs.sound_grain;
+                machine.sound += machine.costs.sound_grain;
+                machine.data = crate::cache::Cache::new();
+                machine.cache = crate::cache::Cache::new();
+                0
+            }
             "sceDisplayWaitVblank" => {
                 if machine.cycles % blank > BLANK_SECONDS * clock * 1e6 {
                     wait_until(machine, (machine.cycles / blank).floor() * blank + blank);
@@ -281,13 +322,15 @@ impl System {
 
     fn open(&mut self, name: &str, flags: u32) -> u32 {
         const WRITE: u32 = 2;
+        const APPEND: u32 = 0x100;
         const TRUNCATE: u32 = 0x400;
         let file = if flags & WRITE == 0 {
             File::open(self.path(name))
         } else {
             let path = format!("{}.{}", self.out, name.replace('/', "_"));
             File::options()
-                .write(true)
+                .write(flags & APPEND == 0)
+                .append(flags & APPEND != 0)
                 .create(true)
                 .truncate(flags & TRUNCATE != 0)
                 .open(path)
@@ -358,8 +401,9 @@ impl System {
 }
 
 fn wait_until(machine: &mut Machine<'_>, time: f64) {
-    machine.idle += time - machine.cycles;
-    machine.cycles = time;
+    if time > machine.cycles {
+        machine.threads.set(State::Waits(time));
+    }
 }
 
 fn read(file: &mut File, into: &mut [u8]) -> u32 {

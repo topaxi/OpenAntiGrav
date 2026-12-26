@@ -20,6 +20,10 @@ pub struct Counts {
     depth: u32,
 }
 
+/// The calls a thread is in.
+#[derive(Default)]
+pub struct Stack(Vec<Call>);
+
 struct Call {
     returns_to: u32,
     function: usize,
@@ -31,7 +35,7 @@ pub struct Profile {
     /// Whether what happens now is counted.
     pub on: bool,
     pub functions: Vec<Counts>,
-    stack: Vec<Call>,
+    pub stack: Stack,
     edges: HashMap<(usize, usize), (u64, f64)>,
     system: HashMap<(usize, usize), u64>,
 }
@@ -41,7 +45,7 @@ impl Profile {
         Self {
             on: false,
             functions: vec![Counts::default(); functions],
-            stack: Vec::new(),
+            stack: Stack::default(),
             edges: HashMap::new(),
             system: HashMap::new(),
         }
@@ -51,7 +55,7 @@ impl Profile {
         if self.on {
             self.functions[function].calls += 1;
             self.functions[function].depth += 1;
-            self.stack.push(Call {
+            self.stack.0.push(Call {
                 returns_to,
                 function,
                 caller,
@@ -67,12 +71,13 @@ impl Profile {
         // A function that ended by jumping into another leaves its own call open above.
         while let Some(near) = self
             .stack
+            .0
             .iter()
             .rev()
             .take(41)
             .position(|c| c.returns_to == to)
         {
-            let call = self.stack.pop().unwrap();
+            let call = self.stack.0.pop().unwrap();
             let time = now - call.since;
             let counts = &mut self.functions[call.function];
             counts.depth -= 1;
@@ -91,7 +96,7 @@ impl Profile {
     pub fn system_call(&mut self, call: usize) {
         if self.on {
             // The stub itself is on top, the function that wanted it below.
-            let caller = self.stack.iter().nth_back(1).map_or(0, |c| c.function);
+            let caller = self.stack.0.iter().nth_back(1).map_or(0, |c| c.function);
             *self.system.entry((call, caller)).or_default() += 1;
         }
     }
