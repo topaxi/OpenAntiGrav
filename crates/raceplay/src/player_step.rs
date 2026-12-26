@@ -170,6 +170,8 @@ impl RaceSim {
 impl Race {
     /// Steps slot `slot`'s craft: locate it on the track, run the pads, and
     /// run the force law with `controls`.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn step_player(
         &mut self,
         slot: usize,

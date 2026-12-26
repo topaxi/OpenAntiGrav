@@ -1250,6 +1250,8 @@ impl Race {
     /// **A touch costs both hulls energy**: [`oag_physics::damage::apply_pair`], the
     /// wall's law on the pair's impulse, for player and opponents alike, so a rival can
     /// be wrecked by a bump.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn resolve_craft_pairs(&mut self) {
         #[cfg(feature = "view")]
         self.view.clear_pair_contacts();
