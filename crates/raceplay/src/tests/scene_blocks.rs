@@ -323,11 +323,12 @@ fn the_flame_surfaces_close_on_the_circuits_output_scale() {
 }
 
 /// A capture's imposed flame clock (`Options::flame_seconds`, the original's frame context clock at
-/// the grab) reaches the flame surfaces' block and nothing else: the circuit keeps the world
-/// clock. Read the world clock in `flame_scene`'s caller again and the flame block's time is the
-/// circuit's; impose it on the circuit too and the circuit's is the imposed one.
+/// the grab) reaches the flame surfaces' block and the circuit's `y` lane, which the magstrip
+/// wave reads; the circuit's other animations keep the world clock. Read the world clock in
+/// `flame_scene`'s caller again and the flame block's time is the circuit's; drop the lane and the
+/// wave runs at the wrong phase.
 #[test]
-fn an_imposed_flame_clock_reaches_the_flame_surfaces_alone() {
+fn an_imposed_flame_clock_reaches_the_flame_and_the_wave_alone() {
     let Some((device, queue)) = test_gpu() else {
         return;
     };
@@ -365,10 +366,11 @@ fn an_imposed_flame_clock_reaches_the_flame_surfaces_alone() {
         flame.time, [imposed; 4],
         "the flame rides the imposed clock"
     );
+    let world = race.world_clock_seconds();
     assert_eq!(
         circuit.time,
-        [race.world_clock_seconds(); 4],
-        "the circuit keeps the world clock"
+        [world, imposed, world, world],
+        "the circuit keeps the world clock; the wave's lane takes the imposed one"
     );
     assert_ne!(flame.time, circuit.time);
 }

@@ -19,9 +19,9 @@ pub(crate) struct CaptureViewArgs {
     #[arg(long, value_name = "SECONDS")]
     pub(crate) gantry_seconds: Option<f32>,
 
-    /// Draw the engine flame surfaces at this clock instead of the world clock. **A capture aid**:
-    /// HD's flame scrolls its noise by `2 * time` with `time` the frame context's boot clock (engine
-    /// parameter slot 0), which a pair records as `original.flame_clock_s`
+    /// Draw the engine flame surfaces and the magstrip wave at this clock instead of the world
+    /// clock. **A capture aid**: HD's flame and wave read `time`, the frame context's boot clock
+    /// (engine parameter slot 0), which a pair records as `original.flame_clock_s`
     /// (`docs/ghidra/functions/ps3-hdfury-eu/engine-flare.md`, "The flame's clock at a pair's grab").
     /// Unlike `--anim-seconds` it leaves every other clock alone.
     #[arg(long, value_name = "SECONDS")]

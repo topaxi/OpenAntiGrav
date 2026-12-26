@@ -1004,9 +1004,11 @@ pub struct Scene {
     /// parameter table"). Four lanes here for the same reason: it is what the
     /// original binds, and a scalar field would need its own padding anyway.
     ///
-    /// Only the flame surface reads it so far. This project's clock is the
-    /// race tick over 60 rather than the wall clock, so it is deterministic;
-    /// the original's epoch is unread and does not matter to a scroll.
+    /// This project's clock is the race tick over 60 rather than the wall clock,
+    /// so it is deterministic; the original's epoch is unread and does not matter
+    /// to a scroll. `y` is the lane the magstrip wave reads: a capture imposes
+    /// the original's frame-context clock on it, so that a pair's wave is at the
+    /// same phase; in a race it equals `x`.
     pub time: [f32; 4],
     /// The Zone effect's per-stage parameters. [`Zone::default`] - all zero,
     /// `enabled` included - for every draw that is not a Zone race, which is
