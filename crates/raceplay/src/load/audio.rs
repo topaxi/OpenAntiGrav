@@ -506,6 +506,7 @@ impl SoundCfg {
 /// rather than by title: one disc's twelve tracks author twelve different sets
 /// and a Zone circuit authors none, where the bank table is one per release.
 /// See [`oag_sound::sfx::TrackEmitters`].
+#[cfg(feature = "view")]
 pub(crate) fn track_emitters(
     archives: &mut oag_assets::Archives,
     banks: &oag_title::SoundBanks,
