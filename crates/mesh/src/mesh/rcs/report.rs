@@ -371,11 +371,21 @@ pub struct Report {
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
+    /// `super::gantry_hologram`.
+    /// `super::alpha_emissive::specular_reflection`.
+    pub specular_reflection_bound: usize,
+    pub specular_reflection_unread: usize,
+    pub gantry_hologram_bound: usize,
+    pub gantry_hologram_unread: usize,
     /// `dc_hologramwithstatic` materials on a program variant other than the unlit combine.
     pub static_hologram_other_shape: usize,
     /// `dc_hologramwithstatic` materials left as the generic reading drew them: a picture or a
     /// rate did not read, the slot names another family's glow entry, or the table is full.
     pub static_hologram_unread: usize,
+    /// Material slots the curved banners' programs drew (`super::banner_art`).
+    pub banner_art_bound: usize,
+    /// Slots of those families left to the generic reading.
+    pub banner_art_unread: usize,
     /// `uvdistortion_*plusoverlay*` materials whose screens, clouds, Ossego logo and
     /// distortion values were bound - see `super::uv_overlay`.
     pub uv_overlay_bound: usize,
@@ -802,6 +812,18 @@ impl Report {
             n => format!(
                 ", {n} billboard layer(s) whose opacity curve could not be bound (drawn at full strength)"
             ),
+        } + &match self.specular_reflection_bound + self.specular_reflection_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} material(s) with the specular map bound, {} left as the generic reading",
+                self.specular_reflection_bound, self.specular_reflection_unread
+            ),
+        } + &match self.gantry_hologram_bound + self.gantry_hologram_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} gantry hologram material(s) bound, {} with a picture or parameter missing",
+                self.gantry_hologram_bound, self.gantry_hologram_unread
+            ),
         } + &match self.static_hologram_bound {
             0 => String::new(),
             n => format!(
@@ -811,6 +833,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} static-hologram material(s) on an unread variant or with a picture or rate missing (drawn as the generic reading)"
+            ),
+        } + &match self.banner_art_bound {
+            0 => String::new(),
+            n => format!(", {n} curved banner material(s) with their art and pattern bound"),
+        } + &match self.banner_art_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} curved banner material(s) with a picture or value missing (drawn as the generic reading)"
             ),
         } + &match self.uv_overlay_bound {
             0 => String::new(),

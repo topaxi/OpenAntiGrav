@@ -171,14 +171,17 @@ pub struct UpdateLaws {
     /// (`oag_physics::laws::Laws::wall_friction`).
     pub zone_wall_friction: Sourced<Option<f32>>,
     /// Two craft's contact reads `1 +` the global file's `<Collision shipShipCofR>` in place of a
-    /// literal `1.1` (`oag_physics::laws::PairLaws::restitution_plus_one`): Omega's.
+    /// literal `1.1` (`oag_physics::laws::PairLaws::restitution_plus_one`): HD's, 2048's, Omega's.
     pub pair_restitution_from_file: Sourced<bool>,
     /// Each craft of a pair is turned by the impulse it takes at the contact point
-    /// (`oag_physics::laws::PairLaws::spins`): Omega's.
+    /// (`oag_physics::laws::PairLaws::spins`): HD's, 2048's, Omega's.
     pub pair_spins: Sourced<bool>,
     /// A pair's impulses and push are weighted by the craft's `<BespokeStats><Misc immovability>`
-    /// (`oag_physics::laws::PairLaws::immovability`): Omega's.
+    /// (`oag_physics::laws::PairLaws::immovability`): 2048's and Omega's.
     pub pair_immovability: Sourced<bool>,
+    /// A touching pair is resolved once from each craft's side
+    /// (`oag_physics::laws::PairLaws::from_both_sides`): Wipeout HD's.
+    pub pair_from_both_sides: Sourced<bool>,
     /// A craft is put back on its grid slot after every step until the green light
     /// (`oag_physics::grid_hold`): Omega's. Off: the force law alone holds it there.
     pub grid_holds: Sourced<bool>,
@@ -203,6 +206,7 @@ impl UpdateLaws {
         pair_restitution_from_file: Sourced::inherited(false, "Pulse"),
         pair_spins: Sourced::inherited(false, "Pulse"),
         pair_immovability: Sourced::inherited(false, "Pulse"),
+        pair_from_both_sides: Sourced::inherited(false, "Pulse"),
         grid_holds: Sourced::inherited(false, "Pulse"),
     };
 }

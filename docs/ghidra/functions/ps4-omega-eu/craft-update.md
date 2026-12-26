@@ -137,8 +137,7 @@ it on, one step of a banked craft turns; with it off the yaw residual is `0.003`
    damping `-5` (the pair at `0x0186e8f0`). With both, one step on the grid misses by `0.0097` units/s at the median where the racing
    values miss by `0.048`; what is left is the random part of the grid clamp.
 
-None of these but the first is known to be absent on HD: its page was written off a listing the decompiler truncated, and
-nobody looked. The steering ramp stops at the stick's value on every arm (`0x013421ab`-`0x013422c5`), as HD's does.
+Which of these HD and 2048 have is under [The other titles](#the-other-titles). The steering ramp stops at the stick's value on every arm (`0x013421ab`-`0x013422c5`), as HD's does.
 
 What is HD's unchanged: the throttle (`0.2` in the air, `0.5 * speed + accelcap`, doubled), the airbrake ramps and
 grip, quadratic drag (`-0.005`, `-0.002`) on the forward speed, gravity with the class scale on the flight term
@@ -147,5 +146,20 @@ grip, quadratic drag (`-0.005`, `-0.002`) on the forward speed, gravity with the
 
 ## The other titles
 
-**2048 vs Omega: not checkable here.** Omega shares 2048's hover and craft code by lineage, but the Vita executable
-is not on this machine, so 2048 keeps the laws it had and none of these is lent to it.
+Looked for in HD's and 2048's own code on 2026-12-26, off `llvm-objdump` (HD `ps3-hdfury-eu/EBOOT.elf`, 2048 v1.04 `eboot.elf`).
+**checked, differs from what is wired**: 2048 has all of them and HD half, and `oag_hd` and `oag_2048` carry Pulse's or their
+older reads for each. Static, so capped at 84, except where a live leg is named.
+
+| Omega's law | Wipeout HD | 2048 |
+| --- | --- | --- |
+| one contact a hull point, at its depth along the probe (14) | **no, 90**. `Collision_TestMeshObb` (`0x00037438`) walks the triangles outside and the ten points inside (`0x000378f0`, `0x00037c74`) and records every crossing; `Collision_AddContact` takes the distance to the plane (`0x00033b84`) and drops a point that projects off the triangle (`0x00033c10`). Live: ours, which does the same, lists HD's contacts on all but 19 of 3,627 poses | **yes, 84**. The box against mesh arm (`0x81187fa6`) walks the points outside (`0x8118819c`), keeps the smallest `t` (`0x81188134`), and stores the length of point less hit (`0x81188238`, `0x8118832e`) |
+| a touch is shared under the 2048 rules, the nose turned | no such code after the loop | **yes, 80**. `0x811883ae` on, unless the mode is one of HD's (`0x81000930`); the turn at `0x8118825e`, with `0.2`, `0.25` and `0.3`. The factors were not read |
+| the opening clip that slows (11) | **no, 84**. `Craft_IntegrateHull` (`0x000ef450`, `vtable+0x3c`, the pass before the forces) casts six rays and returns; nothing in it, in `0x00108040` or in `0x001086d0` writes the body | **yes, 84**. `0x811d0638`, the tail of the craft's `vtable+0x30` (`0x811d0c4c`): the segment with its 20 units and cut to the box (`0x811d09fe`), `(2f)^2` (`0x811d09e4`), the count to `60` (`0x8151fe50`), the slowed velocity stored at `0x811d09d6` |
+| the stun waits for the slowdown (15) | **yes, 84**. `Craft_Update` calls the grip (`0x000eff78`) only with the slowdown `craft+0x334` at or under zero (`0x000f1fdc`), and the grip is where the stun `craft+0x2d8` counts down (`0x000eff9c`) | **yes, 84**. The slowdown `craft+0x5a0` (`0x811d019c`), the grip `0x811cd58a`, the stun `craft+0x544` (`0x811cd5ba`) |
+| the momentum rides the body (9) | **yes, 92**. The resolver adds to `body+0x1c0` in body axes and reads the rate back through the world tensor; live to the last digit on 27 contacts ([craft-pair-contact.md](../ps3-hdfury-eu/craft-pair-contact.md)). How the integrator carries it was not decoded | **yes, 92**. `body+0x200`, live on 83 contacts ([craft-pair-contact.md](../vita-2048-eu-v104/craft-pair-contact.md)); the integrator likewise |
+| the vertical damping waits for the air (10) | **yes, 84**. `0x000f21d0`-`0x000f2200`: skipped unless `craft+0x304 == 0`; `-0.25` at `0x000f226c` | **yes, 84**. `0x811cd1de`: returns unless `craft+0x570 == 0`; `-0.25` |
+| the airbrake never pushes (4) | **no, 84**. `Craft_UpdateAirbrakes` (`0x000ee730`) hands the slide and side force to `0x000f5860` as summed (`0x000ee958`-`0x000ee988`); the slide term is positive along forward | **yes, 84**. `Craft_UpdateAirbrakes` (`0x811cece0`): `F -= v^ * max(0, F.v^)` at `0x811cf090`-`0x811cf0d0` |
+| in-air roll levelling, gain `5` (2) | **yes, 84**. `0x000f1fec`-`0x000f204c`, with no contact and `up.y > 0` | **yes, 84**. `0x811cd53a`, the same gates |
+| the rolling resistance fades under 2 units/s (6) | **yes, 84**. `0x000f0fc0`: `-2 v^` above `2.0`, else `-v` | **yes, 84**. `0x811cd25a`, the same |
+
+The others of the list (1, 3, 5, 7, 8, 12, 13, 16) were not looked for in this pass.

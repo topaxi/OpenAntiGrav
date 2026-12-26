@@ -2272,7 +2272,7 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 
 | Material | Slots / triangles | Where | Ribbons' vertex shape |
 | --- | --- | --- | --- |
-| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
+| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | yes, "The Tech De Ra gantry holograms" |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
@@ -5694,3 +5694,166 @@ The plate's scroll rides the world (scenery) clock every other texture scroll us
 simulation ticks and the pre-race flyby: a paused race holds it.
 
 Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).
+
+## The curved banners (2026-12-26)
+
+The large curved trackside banners carry team art through two lit programs that take a second
+picture as well. The generic reading drew the first sampler as the surface's picture, which
+made them a white honeycomb (Sol 2) or flat purple (Ubermall).
+
+Both programs read the vertex's `float4` coordinate `v[8]` in two halves: the art at `v8.zw`,
+the other picture at `v8.xy`.
+
+| Material | Sampler hashes | Art | Other picture |
+|---|---|---|---|
+| `nr_greyscale2colour` | `0x11cb4f74` unit 0, `0x01b8d21d` unit 1 | unit 0, at `v8.zw` | a cell pattern (`reflectcells`), at `v8.xy` |
+| `nr_lcd_strips_alpha` | `0x9965651b` unit 0, `0xdcaf37ac` unit 1 | unit 1 (`*_lcd`, `qirex02_flat`), at `v8.zw` | noise (`animgradient_noisergb`), at `v8.xy` |
+
+`nr_greyscale2colour`, fragment block #3 `@0x1420` with vertex block #3 (confidence 90):
+
+```text
+a     = mix(art, cells * (art.r + art.g + art.b) * 0.333, dot(N, V))
+spec  = the authored specular power 0x7611a2d8, times (1 - cells)
+out   = ((ambient + sun * sat(N.sun)) * a + spec), fogged, / 2
+```
+
+`nr_lcd_strips_alpha`, fragment block #3 `@0x1450` with vertex block #3 (confidence 90):
+
+```text
+n1 = noise(v8.xx).x
+n2 = noise((n1 - dot(N, V)).xx).x
+d  = abs(n2 - art)
+g  = (art.a + dot(N, V)) * (art - d) + d
+out = g * (light * art + 1), alpha = 0x2f1fc695 (0.75)
+```
+
+`|-H1|` in the listing is `-|H1|`: the absolute value applies before the negate, so the second
+operand of the `MAD` is `art - d`. Read as `art + d` the banner washes out to white.
+
+Both textures are decoded from gamma on fetch, like the units read live elsewhere; for the noise
+and the cells this is **chosen, not measured**. The wiring is
+`oag_mesh::mesh::rcs::banner_art` (the pictures and the coordinates) and `shade.wesl`'s modes 55
+and 56; `hd_banner_art_ground_truth.rs` holds the real circuits to it.
+
+Circuits that carry them: greyscale on Sol 2, Metropia (`02_Track`) and Tech De Ra; LCD strips
+on Ubermall and Modesto Heights; each in both directions.
+
+Measured against the original's frames at the same poses, mean absolute grey over the banner
+box, before to after: Sol 2 lap 83 % 74.4 to 4.9 and 62.7 to 2.6; Ubermall Reverse lap 33 %
+29.6 to 9.1, lap 83 % 29.3 to 22.6. The lap 83 % figure is mostly the two captures' camera: our
+whole frame sits 5 to 8 px off the original's, static buildings included. Shifting ours by
+(7, -1) and leaving out the HUD panel takes the banner box from 26.0 to 10.6 with mean colour
+98/88/114 against 99/88/114.
+
+### Other titles
+
+- **2048: checked, applies, not wired.** The HD circuits in the DLC packs ship
+  `nr_greyscale2colour` (Metropia, Sol 2, Tech De Ra) with the same two sampler hashes. It
+  ships no `nr_lcd_strips` material. Its Vita programs were not read.
+- **Omega: checked, applies, not wired.** It ships `NR_greyscale2colour` (and `_1`, `_2`) and
+  `NR_LCD_strips_alpha` with the same sampler hashes. Its compiled programs were not read.
+- **The second coordinate: checked, differs in the declaration.** The banner chunks of 2048's
+  Sol 2 and Omega's Sol 2 and Ubermall declare the same `float4` as HD (`0x875926de`, and
+  `0x1aefe524` for the LCD strips). Where HD puts the two named pairs on its two halves
+  (offsets 10 and 14), both put **both** names on the second half (offset 24 on the Vita, 20
+  on the PS4, with the `float4` at 20 and 16). Which halves their vertex programs read is
+  therefore not known from the declaration, and HD's split is not assumed for them.
+
+## The billboard cards keep the hologram's own pictures (2026-12-26)
+
+Tech de Ra's hanging EG.X signs are `scanlinebillboard` quads (slot 455 forward) whose
+advert is billboard slot 2's card, drawn each frame into `billboard2.tga`'s target. The
+card rebind (`oag_raceplay::drawable::Drawable::set_albedo`) handed every placeholder quad the
+card plus 1x1 stand-ins for the other pictures, so the program's second layer
+(`hologramscanlines`) read a flat normal and the overlay came out black on an additive blend.
+The quads whose look is `Surface::HoloBillboard` now keep their own scanline and layer
+pictures, and only the albedo is the card (confidence 90: the program samples three units,
+and the frame matches the original).
+
+- Circuits: Tech De Ra's slots 432, 438, 445 and 455 and Tech De Ra Reverse's 422, 442, 447
+  and 449 carry this look on a card quad, and no other circuit of the HD tour does. Every
+  other card quad reads its look as `Lit` and keeps the stand-ins as before.
+- Against the original's frame at the same pose, mean absolute grey over the two sign boxes
+  (`320x200+540+0` and `170x200+1215+0` of 1920x1080): 28.8 to 25.6 and 23.6 to 21.5. The rest
+  of the difference in those boxes is the HUD panel and the two captures' camera.
+- `hd_card_hologram_ground_truth.rs` holds it.
+- The HD census ran every HD circuit in both directions and the four Zone circuits: only the two
+  Tech De Ra layouts have such a quad. 2048 and Omega: checked, differs. Their reader
+  (`mesh::rcs::psp2::holo_billboard`) sets the same look, but no card is bound into a slot with
+  it on any circuit that loads (2048's 35, Omega's 37; Omega's Zone_3 did not load for this
+  census), so nothing of theirs changes.
+- The lettering sits where the original's does: at the lap 17 % pose, with the original's HUD
+  safe area, the two signs' letters agree within about a pixel. The card's brightness follows
+  the scenery clock (`--world-clock-offset`) and its lettering does not move with it. Ours reads
+  more yellow than the original's orange on the scanlines (open).
+
+## The Tech De Ra gantry holograms (2026-12-26)
+
+Four materials on Tech De Ra and its reverse, and on no other circuit (the loader counts 10
+material slots on each, none unread): the gantry lettering
+`cf_constantcolourglow_ramp_02`, the halo behind it `_03`, the hanging strip
+`hologram_strip` and the glass film over them `hologram_strip_spec`
+(`adverts/`, `materials/` and `materials_reversed/`). Read off fragment block #3 and vertex
+block #3 of each (`scripts/ps3-microcode.py fp-file` / `vp-file`). Confidence 85.
+
+With `(x, y)` the coordinate under attribute `0xc3602a42`, `t` the engine clock and the
+record's `b = 0x8f3d0b43`, `m = 0x68d512e9`, `p = 0x5963a112`, `a = 0xe0dcab49`:
+
+```text
+n1    = smoke(x p, y p).y
+s     = scanlines(x, y b - t m)
+n2    = smoke(x p + t a, y p + t a + n1)
+o     = overlay(s, n2)                      2 s n2 where s < 0.5, else 1 - 2 (1 - s)(1 - n2)
+_02   : rgb = probe(R) g C3 + g C1 + o C2,  g = gradient(N.V),   opaque
+_03   : rgb = C1,  alpha = o.x + B
+strip : rgb = C1,  alpha = (o.x + B) mask(Uv1).x
+```
+
+`C1 = 0x6d0178af`, `C2 = 0xbbe42ccd` (its `.x` is `B` on the blended two), `C3 =
+0xd5814b74`. `probe` is `paraboloidReflectionTex` under the engine's `iblScalePower`, and `R`
+the view reflected about the normal. `_02`'s state word `0x7c` selects no blend, so its
+alpha (a literal 0) is not read. `_02` and `_03` share a vertex program; the strip reads the
+same pair as `zw` of its four-component attribute `0x4487cbd4`, `xy` of which (`Uv1`) is the
+mask's.
+
+`hologram_strip_spec` ends `MOV H0.w, 0xef18f362`, a constant alpha of `0.031`. Its colour (a
+facing ramp divided into one, plus a sun lobe) can only move 3 % of the pixel, so it is drawn
+black at that alpha (chosen, not measured). Drawn by the generic reading it was an opaque
+olive sheet that hid the rock behind the lettering.
+
+Every tap is decoded as the holographic billboards' are (chosen, not measured; the three
+units' gamma was not read live). On the Tech De Ra Reverse 83 % frame the lettering's mean
+absolute grey error against the original falls from 48.6 to 30.3 and the logo's from 49.1
+to 18.7. **Open:** the word still reads pinker than the original: `o C2` is mostly blue and
+its strength moves with the clock and the tap decoding.
+
+2048 ships `_03`, the strip and its film (`2048-material-params.md`, the alpha census), and
+Omega re-ships the circuit: **checked, applies, not wired**. Their programs are separate
+shader builds and were not read.
+
+Pinned by `hd_gantry_hologram_ground_truth`.
+
+## The specular map of `d_s_n_r` (2026-12-26)
+
+Ubermall's road and wall surfaces (`d_s_n_r`, `materials_dlc/` and `materials/`) bind
+`D_Specular_A_Reflection` (`0x68a741d2`, the `_sr` map). Fragment block #7
+(`HalfBrightIleLightmapSunSpot0SVC0`) multiplies the sun lobe `(N.H)^32 sat(8 N.L)` by the
+map's colour (`TEX H4 unit1`, `MUL H3.xyz, H4, H3` @0x58), and the reflection probe by its
+alpha (`MAD H2.xyz, H2, H4.wwww, H3` @0x5e). The albedo's alpha is solid, so the generic
+gloss-in-alpha mask drew a full-strength lobe: Ubermall Reverse's left road edge was a white
+band over its dark lanes. Confidence 90.
+
+The map now rides the third binding under the entry `dn_diffuse_specular_emiss` uses, with no
+glow colour (`mesh::rcs::alpha_emissive::specular_reflection`); only Ubermall and its reverse
+ship it (83 and 63 material slots, none unread). On the reverse 83 % frame, mean absolute grey
+falls from 17.3 to 12.8 and the near-white share of the road-edge box from 62 % to the
+original's 26 %; no other place of either circuit got worse.
+
+**Open:** the probe term weighted by the map's alpha (mean 2 to 5 of 255 on the two maps
+looked at) is not drawn.
+
+2048's Ubermall ships `d_s_n_r` with the same sampler (`shader-census.md`), and Omega
+re-ships the circuit: **checked, applies, not wired**. Their programs were not read.
+
+Pinned by `hd_road_specular_ground_truth`.
+

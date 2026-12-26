@@ -170,6 +170,7 @@ pub fn no_textures(_: &str) -> Option<Vec<u8>> {
 }
 
 mod alpha_emissive;
+mod banner_art;
 mod billboard_glass;
 mod bomb_tint;
 pub mod bullet_gauge;
@@ -203,6 +204,7 @@ mod twin_blend;
 mod uv_overlay;
 pub use pads::{build_pads, build_weapon_pads};
 mod bounds;
+mod gantry_hologram;
 mod glass_sheen;
 mod glow;
 mod hull_overlay;
@@ -997,6 +999,11 @@ fn build_with_options(
                         ),
                     ),
                 );
+                let (lightmap_texcoords, texcoords2) = gantry_hologram::route(
+                    surface.look,
+                    (mesh, model_blob, submesh, stride),
+                    (lightmap_texcoords, texcoords2),
+                );
                 let (lightmap_texcoords, texcoords2) = falls::route(
                     surface.roles,
                     &out.materials,
@@ -1046,6 +1053,11 @@ fn build_with_options(
                 let vertex_light =
                     bomb_tint::fade(surface.roles, &out.materials, (mesh, model_blob, submesh))
                         .or(vertex_light);
+                let (texcoords, lightmap_texcoords) = banner_art::route(
+                    (surface.roles, &out.materials),
+                    (mesh, model_blob, submesh, stride),
+                    (texcoords, lightmap_texcoords),
+                );
                 let tangents = if surface.tangent.carried() {
                     let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials)
                         || bomb_tint::part(surface.roles, &out.materials).is_some();

@@ -204,6 +204,8 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         // The grid is longer than the beam's range: the target is held ahead of the shooter.
         let body = race.core.sim.world.ships[0].physics.body;
         race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 40.0;
+        // The target's own driver may have raised a Shield, which takes the drain.
+        race.core.sim.world.ships[1].physics.shield_pickup_timer = 0.0;
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
         bursts.check(&race);
         drained = drained.max(race.damage_smokes_started_for_tests() - sparks);

@@ -36,7 +36,7 @@
 use oag_rcs::rcsmodel::Factor;
 use oag_rcs::rcsmodel::psp2::{self, lineage_blend, material::Mode};
 
-use super::{Report, vita_slots};
+use super::{Report, light_cone, vita_slots};
 use crate::mesh::Model;
 use crate::mesh::render_state::STATE_DEPTH_WRITE;
 
@@ -55,7 +55,13 @@ enum Place {
 /// Moves each textured draw of a model whose materials carry a state word into
 /// the alpha-tested or the blended list. Draws and submeshes must still be
 /// one-to-one, which is what [`super::build_planned`] guarantees at this point.
-pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Report, ps4: bool) {
+pub(super) fn route(
+    decoded: &psp2::Model,
+    cones: &light_cone::Plan,
+    model: &mut Model,
+    report: &mut Report,
+    ps4: bool,
+) {
     if decoded.materials.iter().all(|m| m.state.is_none()) {
         return;
     }
@@ -70,7 +76,9 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
                 let inherited = material
                     .filter(|_| !laser)
                     .and_then(|m| lineage_blend::inherited(&m.name));
+                let cone = cones.of(submesh.material).is_some();
                 draw.blend_state = Some(match inherited {
+                    _ if cone => super::super::blend_state(Factor::SrcAlpha, Factor::One),
                     Some((src, dst)) => super::super::blend_state(src, dst),
                     // The capture's pair covers alpha too, unlike `Blend::ALPHA_OVER`.
                     None if laser => {

@@ -88,9 +88,9 @@ Called through a function pointer (OPD `0x00871110`) by the narrowphase. It appe
 After `Collision_ProcessPairs`, for each record from `Collision_GetContact`: a contact
 whose first collider has no owning body (`collider+0x80`) resolves the second body
 alone, the reverse likewise (`Body_ResolveContact`, `0x000f8a50`); two owners where
-neither body has bit `0x2` of `+0x4c8` set go to `Body_ResolveContactPair_q`
+neither body has bit `0x2` of `+0x4c8` set go to `Body_ResolveContactPair`
 (`0x000f7bc0`, `0x000f8a7c`). Each side's `+0x210` is set to the other's material
-first. The pair resolver was not read.
+first. The pair resolver is [craft-pair-contact.md](craft-pair-contact.md).
 
 This runs **after** the third body loop, where each body is integrated
 (`Body_Integrate`, `0x000f6870`) and its accumulators cleared
@@ -240,7 +240,7 @@ and the unrotated stored rate in the point velocity. Static, confidence 82 to 84
 | Address | Name | Confidence |
 | --- | --- | --- |
 | `0x000f7770` | `Body_ResolveContact` | 90 |
-| `0x000f7bc0` | `Body_ResolveContactPair` | 60 |
+| `0x000f7bc0` | `Body_ResolveContactPair` | 95 |
 | `0x000f6348` | `Body_ApplyImpulseAtPoint` | 88 |
 | `0x000f6870` | `Body_Integrate` | 82 |
 | `0x000f5810` | `Body_ClearAccumulators` | 78 |
