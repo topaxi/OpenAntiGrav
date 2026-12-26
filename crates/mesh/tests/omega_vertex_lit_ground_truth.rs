@@ -1,0 +1,91 @@
+//! Omega's vertex-lit surfaces (`NOVAColor`, no lightmap) on the two circuits whose shadow side
+//! the constant ambient tinted purple.
+//!
+//! The vertex program lays `scale * rgb^power + bias` on `NOVAColor` and passes its alpha as the
+//! sun's mask; the pixel program declares no `constantAmbientColour`
+//! (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`, "The vertex-lit permutation").
+//!
+//! **The disc-backed test is `#[ignore]`d and never runs in CI.** It needs game content; run with
+//! `just test-data`. Dropping the PS4 arm of `psp2`'s `nova_vertex` turns it red.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use oag_assets::psarc::Archive;
+use oag_mesh::mesh::rcs::psp2;
+
+const ARCHIVES: [&str; 2] = [
+    "ps4/omega-eu/uroot/data00.psarc",
+    "ps4/omega-eu/uroot/data02.psarc",
+];
+
+fn open() -> Option<Vec<Archive>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted");
+    let archives: Vec<Archive> = ARCHIVES
+        .iter()
+        .filter_map(|a| Archive::open_file(&root.join(a)).ok())
+        .collect();
+    if archives.len() == ARCHIVES.len() {
+        return Some(archives);
+    }
+    assert!(
+        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+        "OAG_REQUIRE_GAME_DATA is set but Omega is not extracted"
+    );
+    println!("skipping: Omega not extracted");
+    None
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_vertex_lit_surfaces_take_their_nova_colour_and_no_ambient() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    for circuit in ["modesto_heights", "amphiseum"] {
+        let entry = format!("data/environments/{circuit}/track.final.rcsmodel");
+        let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+        let blob = read(&entry).expect("the circuit ships");
+        let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+        let (model, _) = psp2::build(&entry, &blob, None, &mut read).expect("builds");
+        let authored: BTreeSet<[u32; 4]> = decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.lightmap_texcoords.is_empty())
+            .flat_map(|s| &s.ps4_nova_colour)
+            .map(|c| c.map(u32::from))
+            .collect();
+        let vertex_lit: Vec<_> = model
+            .vertices
+            .iter()
+            .filter(|v| v.sun_mask >= 2.0)
+            .collect();
+        assert!(
+            vertex_lit.len() > 10_000,
+            "{circuit}: {} vertex-lit vertices",
+            vertex_lit.len()
+        );
+        for draw in &model.draws {
+            let range = draw.look.vertices.start as usize..draw.look.vertices.end as usize;
+            if model.vertices[range].iter().any(|v| v.sun_mask >= 2.0) {
+                assert!(
+                    !model.looks[usize::from(draw.look.index)].lighting.ambient,
+                    "{circuit}: no constant ambient"
+                );
+            }
+        }
+        for v in vertex_lit {
+            let byte = |x: f32| (x * 255.0).round() as u32;
+            let quad = [
+                byte(v.colour[0]),
+                byte(v.colour[1]),
+                byte(v.colour[2]),
+                byte(v.sun_mask - 2.0),
+            ];
+            assert!(
+                authored.contains(&quad),
+                "{circuit}: {quad:?} is not an authored NOVAColor"
+            );
+        }
+    }
+}

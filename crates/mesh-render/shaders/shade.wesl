@@ -686,11 +686,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // interpolated result arrives in `lit_light.yzw`. `EMISSIVE` chunks (`no_ambient &&
         // no_sun`) are excluded from the curve below - this is additive to that
         // branch, not a rewrite of it.
-        // A 2048 vertex-lit surface's curve is its vertex program's `scale * rgb + bias`
-        // (no power), the Nova triple the lightmapped programs read as well.
+        // A `NOVAColor` vertex-lit surface's curve is its vertex program's `scale * rgb^power +
+        // bias`, the Nova triple the lightmapped programs read as well: `lit_light` carries the
+        // scale and power, the bias joins here. 2048 reads no power (held at 1).
         let vertex_light_curved = select(
             select(vec3<f32>(0.0), in.lit_light.yzw, colour_is_light > 0.5),
-            scene.light.prelit_scale * vertex_light + vec3<f32>(scene.light.prelit_bias),
+            in.lit_light.yzw + vec3<f32>(scene.light.prelit_bias),
             nova_vertex,
         );
         let vertex_light_term = select(vertex_light, vertex_light_curved, no_ambient && !emissive);
@@ -795,16 +796,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             }
         }
         let spu = select(in.spu_light, vec3<f32>(0.0), simplified_lighting != 0.0);
-        // **The tarmac roads' shadow-light factor on the prelit term** (Omega's lightmapped
-        // programs, `docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`):
+        // **The shadow-light factor on the prelit term** (Omega's tarmac and vertex-lit programs,
+        // `docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`):
         //
         //     Fsl = 0.75 + 0.25 sat(N.SL) + SLSD.y sat(R.SL)^SLSD.x
         //
         // `N` the mapped normal, `R` the view reflected about it, `SL` the circuit's authored
-        // `Lighting.ShadowLight direction`. Applied to the road family read here; the other
-        // lightmapped families carry it too and are unread (`omega-status.md`).
+        // `Lighting.ShadowLight direction`. Applied to the families whose programs are read; the
+        // other lightmapped families carry it too and are unread (`omega-status.md`). Only
+        // Omega's rig sets `shadow_light`, so 2048's vertex-lit surfaces take 1.
         var shadow_light_factor = 1.0;
-        if tarmac && nova && scene.light.shadow_light.w > 0.5 {
+        if ((tarmac && nova) || nova_vertex) && scene.light.shadow_light.w > 0.5 {
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
             let sl = scene.light.shadow_light.xyz;
@@ -813,7 +815,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                     * pow(clamp(dot(r, sl), 0.0, 1.0), scene.light.shadow_light_specular.x);
         }
         let lit_sum = select(
-            hull_ambient + prelit * shadow_light_factor + vertex_light_term + sun_diffuse + spu,
+            hull_ambient + prelit * shadow_light_factor
+                + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
+                + sun_diffuse + spu,
             in.colour.rgb * (hull_ambient + sun_diffuse + spu),
             colour_factor,
         );

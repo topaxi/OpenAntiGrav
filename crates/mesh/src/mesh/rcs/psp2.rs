@@ -780,30 +780,46 @@ fn build_scanned(
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
         // **A vertex-lit surface**: a submesh whose declaration names `NOVAColor` and no
-        // lightmap. Its vertex program lays `scale * rgb + bias` on the baked colour and passes
-        // `a` on as the sun's mask, and its fragment program adds the two to the sun and
-        // multiplies the albedo - **no constant ambient** (docs/formats/2048-material-params.md,
-        // "Vertex-lit and lightmapped combines"). The marker rides `sun_mask`, which
-        // `shade.wesl` reads as `2 + mask`.
+        // lightmap. Its vertex program lays `scale * rgb^power + bias` (2048 has no power) on the
+        // baked colour and passes `a` on as the sun's mask, and its fragment program adds the two
+        // to the sun and multiplies the albedo - **no constant ambient**
+        // (docs/formats/2048-material-params.md, "Vertex-lit and lightmapped combines", and
+        // docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md, "The vertex-lit permutation").
+        // The marker rides `sun_mask`, which `shade.wesl` reads as `2 + mask`.
         let vertex_sign = submesh
             .material
             .is_some_and(|m| vertex_tinted.get(m) == Some(&true));
-        let nova_vertex = !ps4
-            && !vertex_sign
-            && lit > 0.5
-            && twin_here.is_none()
-            && !submesh.colours.is_empty()
-            && submesh.lightmap_texcoords.is_empty();
-        if nova_vertex {
-            lighting.ambient = false;
-        }
-        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {
             &submesh.colours
         } else {
             &submesh.vita_vertex_colour1
         };
+        let hull_factor = hull_colour.of(submesh.material)
+            && lit > 0.5
+            && twin_here.is_none()
+            && !vertex_colour1.is_empty()
+            && submesh.lightmap_texcoords.is_empty()
+            && tarmac.of(submesh.material).is_none()
+            && !glass.is_ice(submesh.material);
+        let nova_colours = if ps4 {
+            &submesh.ps4_nova_colour
+        } else {
+            &submesh.colours
+        };
+        // Omega's snow and tarmac roads write their own vertex channels.
+        let nova_vertex = !vertex_sign
+            && lit > 0.5
+            && twin_here.is_none()
+            && !hull_factor
+            && !nova_colours.is_empty()
+            && submesh.lightmap_texcoords.is_empty()
+            && snow.role(submesh.material) == 0
+            && tarmac.of(submesh.material).is_none();
+        if nova_vertex {
+            lighting.ambient = false;
+        }
+        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         let submesh_vertex_colour1 = vertex_colour1;
         let alpha_ramp = submesh
             .material
@@ -812,13 +828,6 @@ fn build_scanned(
                 m.name.to_ascii_lowercase().contains("engine_additive")
                     || shield_lightning::is_shield(m)
             });
-        let hull_factor = hull_colour.of(submesh.material)
-            && lit > 0.5
-            && twin_here.is_none()
-            && !vertex_colour1.is_empty()
-            && submesh.lightmap_texcoords.is_empty()
-            && tarmac.of(submesh.material).is_none()
-            && !glass.is_ice(submesh.material);
         if hull_factor && !place.hidden {
             let name = submesh
                 .material
@@ -943,7 +952,7 @@ fn build_scanned(
             let texcoord2 = blend
                 .texcoord2(submesh.material, submesh.vita_vertex_colour1.get(i))
                 .unwrap_or(texcoord2);
-            let (colour, sun_mask) = match submesh.colours.get(i) {
+            let (colour, sun_mask) = match nova_colours.get(i) {
                 _ if hull_factor && vertex_colour1.get(i).is_some() => {
                     hull_colour::vertex(vertex_colour1[i])
                 }
