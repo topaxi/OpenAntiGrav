@@ -666,6 +666,7 @@ from the original's body (`--pose`, the field file, `--read-pose`); only post-bo
   **On a 2048 pair this is large enough to invent a defect** (2026-12-23): on `mall` the original's view sits 5 to 11 px
   lower than ours, depending on depth (measured; the shake as its cause is inferred). Align a region before comparing a small box
   ([2048-material-params.md](../formats/2048-material-params.md), "The canopy's colour").
+- **A Pure pair carries the original's advert seed** (`original.advert_seed`, `--advert-seed`): `psp-pure-pair.py` reads it at the grab, `scripts/pure-advert-seeds.py <dir>` writes it into an older pair from its save state, and `compare-rerender-ours.py` passes it on ([`billboards.md`](../ghidra/functions/psp-pure-usa/billboards.md), "What ours does").
 - **The re-render keeps a recorded offset.** `compare-rerender-ours.py` now adds `--world-clock-offset` from `ours.world_clock_offset_s`
   when a stored pair's flags lack it (any title).
 
