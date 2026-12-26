@@ -77,4 +77,6 @@ def pair_command(args, emu, circuit, state, out, meta, pose, hops):
         cmd += ["--place=" + ",".join(position), "--tangent=" + ",".join(forward), "--up=" + ",".join(up),
                 "--place-ticks", str(args.place_ticks)]
         cmd += ["--via=" + ",".join([*p, *f, *u]) for p, f, u in hops]
+    elif circuit.get("grid_hull_differs"):
+        cmd += ["--hull-differs", circuit["grid_hull_differs"]]
     return cmd

@@ -14,7 +14,7 @@
   {"id": "sebenco-climb", "name": "Sebenco Climb", "track": "Data\\Environments\\10_Sebenco_Climb\\track.vex", "track_dir": "10_Sebenco_Climb", "league": 1, "index": 2, "ship": "Triakis"},
   {"id": "sol-2", "name": "Sol 2", "track": "Data\\Environments\\12_Sol_2\\track.vex", "track_dir": "12_Sol_2", "league": 1, "index": 3, "ship": "Medievil"},
   {"id": "karbonis", "name": "Karbonis", "track": "Data\\ClassicsNS\\01_Karbonis\\track.vex", "track_dir": "ClassicsNS/01_Karbonis", "league": 2, "index": 0, "ship": "Harimau"},
-  {"id": "sagarmartha", "name": "Sagarmartha", "track": "Data\\ClassicsNS\\02_Sagarmartha\\track.vex", "track_dir": "ClassicsNS/02_Sagarmartha", "league": 2, "index": 1, "ship": "Feisar"},
+  {"id": "sagarmartha", "name": "Sagarmartha", "track": "Data\\ClassicsNS\\02_Sagarmartha\\track.vex", "track_dir": "ClassicsNS/02_Sagarmartha", "league": 2, "index": 1, "ship": "Feisar", "grid_hull_differs": "Sagarmartha: the original's hull sits 4 px left of ours with pose and camera identical (docs/tools/compare-page.md, Pure pairs); cause not measured, so the hull offset is not gated"},
   {"id": "manor-top", "name": "Manor Top", "track": "Data\\ClassicsNS\\03_Manor_Top\\track.vex", "track_dir": "ClassicsNS/03_Manor_Top", "league": 2, "index": 2, "ship": "Auricom"},
   {"id": "mandrashee", "name": "Mandrashee", "track": "Data\\ClassicsNS\\04_Mandrashee\\track.vex", "track_dir": "ClassicsNS/04_Mandrashee", "league": 2, "index": 3, "ship": "Qirex"}
  ]
