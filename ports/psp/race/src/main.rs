@@ -1102,7 +1102,9 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        let mut restart = down.contains(CtrlButtons::SELECT) && pausing.restart();
+        let mut restart = (down.contains(CtrlButtons::SELECT)
+            || script.restarts(session.field.race.core.sim.world.tick))
+            && pausing.restart();
         keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;

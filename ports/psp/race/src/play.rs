@@ -165,6 +165,10 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     screen.show(true);
 }
 
+/// The largest free block a race started again needs to keep its pictures: a circuit's file,
+/// up to 6.5 MB, is read into one, and what is made of it stands beside it for a while.
+const RESTART_ROOM: usize = 8 * 1024 * 1024;
+
 /// One race of `choice` from the ISO, until the person leaves it.
 fn run(
     report: &mut Report,
@@ -207,7 +211,17 @@ fn run(
         !has_word("autopilot") && script::races().is_empty(),
         &course,
         pausing,
-    ) {}
+    ) {
+        // The new race loads beside the pictures the last one drew.
+        crate::oag_trim_heap();
+        let largest = free().0;
+        if largest < RESTART_ROOM {
+            report.say(format!("the pictures load again: {largest} B in one block"));
+            drop(picture);
+            crate::oag_trim_heap();
+            picture = Picture::from_disc(&mut report_race, source, choice)?;
+        }
+    }
     // A press that left the race is not one on the menu.
     while pad()
         .buttons

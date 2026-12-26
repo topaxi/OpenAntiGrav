@@ -1,10 +1,11 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
-//! (the pickup slot is filled whenever it is empty), as `oag-game --race` takes them.
+//! (the pickup slot is filled whenever it is empty) and `again=<times>` (SELECT), as `oag-game --race` takes them.
 
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use n3ds_drive::Button;
 use n3ds_drive::replay::Pad;
@@ -63,7 +64,14 @@ pub struct Script {
     fire: Option<u64>,
     absorb: Option<u64>,
     pub give: Option<Weapon>,
+    again: u32,
 }
+
+/// The restarts `again=` has asked for since the program's start.
+static RESTARTED: AtomicU32 = AtomicU32::new(0);
+
+/// The tick at which `again=` restarts a race: after the countdown.
+const RESTART_AT: u64 = 400;
 
 impl Script {
     pub fn read() -> Self {
@@ -78,6 +86,8 @@ impl Script {
                 script.fire = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("absorb@") {
                 script.absorb = tick.parse().ok();
+            } else if let Some(times) = word.strip_prefix("again=") {
+                script.again = times.parse().unwrap_or(0);
             } else if let Some(name) = word.strip_prefix("give=") {
                 script.give = Weapon::ALL
                     .into_iter()
@@ -94,6 +104,13 @@ impl Script {
             || self.fire.is_some()
             || self.absorb.is_some()
             || self.give.is_some()
+    }
+
+    /// Whether `again=<times>` restarts the race at `tick`, as SELECT does.
+    pub fn restarts(&self, tick: u64) -> bool {
+        tick == RESTART_AT
+            && RESTARTED.load(Ordering::Relaxed) < self.again
+            && RESTARTED.fetch_add(1, Ordering::Relaxed) < self.again
     }
 
     /// `pad` with what the script holds at `tick` added.

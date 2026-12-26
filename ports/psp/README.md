@@ -110,7 +110,7 @@ rounds, beams and the shield's shell. Both races draw the circuit's speed pads a
 the race's colours (`race/src/pads.rs`).
 
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
+`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which
 it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
 PPSSPP gives, so a whole sitting in PPSSPP is run with it.
