@@ -83,11 +83,17 @@ pub(crate) fn menu(report: &mut Report) {
     // Where the player is: the steps are shared with the other port.
     let mut flow = Flow::default();
     let mut asked = script::races().into_iter();
+    let mut unattended = asked.len() > 0;
     loop {
         // What the last race cut its small buffers from and no longer holds.
         crate::oag_trim_heap();
         // A test run's races fly themselves one after the other, then the menu stays.
-        let next = asked.next().map(|track| {
+        let track = asked.next();
+        if unattended && track.is_none() {
+            unattended = false;
+            script::done(report);
+        }
+        let next = track.map(|track| {
             idle = u32::MAX;
             let track = format!(r"Data\Environments\{track}\track.vex");
             (
@@ -158,6 +164,10 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     screen.end_frame();
     screen.show(true);
 }
+
+/// The largest free block a race started again needs to keep its pictures: a circuit's file,
+/// up to 6.5 MB, is read into one, and what is made of it stands beside it for a while.
+const RESTART_ROOM: usize = 8 * 1024 * 1024;
 
 /// The races of `choice` from the ISO: one, and the next circuit's for every NEXT RACE, until
 /// the person leaves.
@@ -231,7 +241,17 @@ fn one_race(
         !has_word("autopilot") && script::races().is_empty(),
         &course,
         pausing,
-    ) {}
+    ) {
+        // The new race loads beside the pictures the last one drew.
+        crate::oag_trim_heap();
+        let largest = free().0;
+        if largest < RESTART_ROOM {
+            report_race.say(format!("the pictures load again: {largest} B in one block"));
+            drop(picture);
+            crate::oag_trim_heap();
+            picture = Picture::from_disc(&mut report_race, source, choice)?;
+        }
+    }
     Ok(pausing
         .take_next()
         .then(|| pausing.next_circuit(&choice.track))

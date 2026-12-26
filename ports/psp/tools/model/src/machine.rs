@@ -7,14 +7,16 @@ use crate::cache::Cache;
 use crate::costs::Costs;
 use crate::decode::{Instruction, Op, decode};
 use crate::memory::{self, BASE, Memory, TOP};
-use crate::profile::{Profile, Trace, owners};
+use crate::profile::{Holds, Profile, Trace, owners};
 use crate::program::Program;
 use crate::system::{System, Then};
+use crate::threads::{State, THREAD_END, Threads};
 
-/// Where the first function of a thread returns to, and an interrupt's.
-const THREAD_END: u32 = 0xdead_0000;
+/// Where an interrupt's function returns to.
 const INTERRUPT_END: u32 = 0xdead_1000;
 const STACK: u32 = TOP - 0x100;
+/// How far above its pointer an address still counts as the stack's.
+const STACK_REACH: u32 = 0x1_0000;
 /// Room for the stubs behind the code.
 const STUBS: u32 = 0x400;
 
@@ -28,6 +30,27 @@ pub struct Registers {
     condition: bool,
     address: u32,
     next: u32,
+}
+
+impl Registers {
+    /// A thread's at its first instruction.
+    pub fn at(address: u32) -> Self {
+        Self {
+            general: [0; 32],
+            float: [0; 32],
+            high: 0,
+            low: 0,
+            float_control: 0xe00,
+            condition: false,
+            address,
+            next: address + 4,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn address(&self) -> u32 {
+        self.address
+    }
 }
 
 /// When each value can be used.
@@ -48,6 +71,8 @@ pub struct Wanted {
     /// Another number moves the functions to other places in the cache: how far the time
     /// differs then is the noise of any comparison. 0 leaves them as they are linked.
     pub placement: u64,
+    /// Addresses that cost nothing, as if the scratchpad held them.
+    pub in_pad: std::ops::Range<u32>,
 }
 
 pub struct Machine<'a> {
@@ -58,18 +83,28 @@ pub struct Machine<'a> {
     pub cycles: f64,
     /// Of these, waited for a blank or for the graphics.
     pub idle: f64,
+    /// Of these, the firmware's mixer's.
+    pub sound: f64,
     pub instructions: u64,
     pub ticks: u64,
     pub data: Cache,
     pub profile: Profile,
     pub trace: Trace,
+    pub threads: Threads,
     ready: Ready,
+    /// The address of the instruction that runs.
+    here: u32,
+    in_pad: std::ops::Range<u32>,
     code: Vec<Instruction>,
     owners: Vec<u32>,
-    cache: Cache,
+    pub cache: Cache,
     shifts: Vec<u32>,
     tick: usize,
+    /// Where `memcpy` begins.
+    copy: u32,
     from: u64,
+    /// The program's functions of the vector unit, which is not modelled.
+    vectors: Vec<(u32, fn(f32) -> f32)>,
 }
 
 /// A number of its own for each function, a multiple of four.
@@ -109,21 +144,17 @@ impl<'a> Machine<'a> {
             memory,
             registers: Registers {
                 general,
-                float: [0; 32],
-                high: 0,
-                low: 0,
-                float_control: 0xe00,
-                condition: false,
-                address: program.entry,
-                next: program.entry + 4,
+                ..Registers::at(program.entry)
             },
             cycles: 0.0,
             idle: 0.0,
+            sound: 0.0,
             instructions: 0,
             ticks: 0,
             data: Cache::new(),
             profile: Profile::new(functions.len()),
             trace,
+            threads: Threads::new(),
             ready: Ready {
                 general: [0.0; 32],
                 float: [0.0; 32],
@@ -131,6 +162,8 @@ impl<'a> Machine<'a> {
                 condition: 0.0,
                 divider: 0.0,
             },
+            here: 0,
+            in_pad: wanted.in_pad.clone(),
             owners: owners(functions, code.len()),
             code,
             cache: Cache::new(),
@@ -138,14 +171,26 @@ impl<'a> Machine<'a> {
                 .map(|f| shift(f, wanted.placement))
                 .collect(),
             tick,
+            copy: (functions.iter())
+                .find(|f| f.name == "memcpy")
+                .map_or(0, |f| BASE + f.start),
             from: wanted.from,
+            vectors: (functions.iter())
+                .filter_map(|f| {
+                    let answer: fn(f32) -> f32 = match f.name.as_str() {
+                        "sinf" => f32::sin,
+                        "cosf" => f32::cos,
+                        _ => return None,
+                    };
+                    Some((BASE + f.start, answer))
+                })
+                .collect(),
         })
     }
 
     /// Runs to the program's end.
     pub fn run(&mut self, system: &mut System) {
         let mut interrupted: Option<Registers> = None;
-        let mut in_thread = false;
         loop {
             if interrupted.is_none()
                 && let Some((handler, argument)) = system.interrupt(self.cycles)
@@ -162,22 +207,41 @@ impl<'a> Machine<'a> {
                 self.registers = interrupted.take().expect("an interrupt ended twice");
             }
             if self.registers.address == THREAD_END {
-                if in_thread {
+                self.threads.set(State::Ended);
+            }
+            if interrupted.is_none() && (self.threads.changed || self.cycles >= self.threads.next) {
+                let calls = &mut self.profile.stack;
+                let Some(from) = self.threads.choose(self.cycles, &mut self.registers, calls)
+                else {
                     return;
-                }
-                in_thread = true;
-                let general = &mut self.registers.general;
-                general[29] = STACK;
-                general[31] = THREAD_END;
-                general[4] = 0;
-                general[5] = 0;
-                self.jump(system.thread.expect("the program starts a thread"));
-                continue;
+                };
+                self.idle += from - self.cycles;
+                self.cycles = from;
             }
             if self.step(system) == Then::End {
                 return;
             }
         }
+    }
+
+    /// Starts a thread made earlier, with a copy of `size` bytes at `from` on its stack.
+    pub fn start(&mut self, thread: usize, size: u32, from: u32) {
+        let (entry, stack) = self.threads.entry(thread);
+        let at = stack - size.next_multiple_of(16) - 16;
+        let bytes = self
+            .memory
+            .at(from.max(memory::MAIN), size as usize)
+            .to_vec();
+        self.memory.at(at, size as usize).copy_from_slice(&bytes);
+        let mut registers = self.registers.clone();
+        registers.address = entry;
+        registers.next = entry + 4;
+        registers.float_control = 0xe00;
+        registers.general[4] = size;
+        registers.general[5] = at;
+        registers.general[29] = at - 64;
+        registers.general[31] = THREAD_END;
+        self.threads.start(thread, registers);
     }
 
     fn jump(&mut self, address: u32) {
@@ -202,6 +266,11 @@ impl<'a> Machine<'a> {
         };
         let owner = self.owners[at] as usize;
         let began = self.cycles;
+        self.here = here;
+        if here == self.copy {
+            let general = &self.registers.general;
+            self.profile.copy(general[31], general[6]);
+        }
         self.trace.step(here, owner);
         self.instructions += 1;
         let line = here.wrapping_add(self.shifts[owner]);
@@ -227,6 +296,9 @@ impl<'a> Machine<'a> {
             counts.instruction_misses += u64::from(missed);
             counts.float_wait += waited;
             counts.cycles += self.cycles - began;
+            if missed {
+                self.profile.missed(here, None);
+            }
         }
         then
     }
@@ -278,6 +350,9 @@ impl<'a> Machine<'a> {
     /// Charges an access to memory.
     #[inline(always)]
     fn touch(&mut self, address: u32, write: bool, owner: usize) {
+        if self.in_pad.contains(&address) {
+            return;
+        }
         if !memory::cached(address) {
             if !memory::scratchpad(address) {
                 self.cycles += self.costs.uncached;
@@ -289,6 +364,15 @@ impl<'a> Machine<'a> {
             self.cycles += self.costs.data_miss;
             if self.profile.on {
                 self.profile.functions[owner].data_misses += 1;
+                let sp = self.registers.general[29];
+                let holds = if address < self.program.end {
+                    Holds::Program
+                } else if (sp..sp + STACK_REACH).contains(&address) {
+                    Holds::Stack
+                } else {
+                    Holds::Heap
+                };
+                self.profile.missed(self.here, Some(holds));
             }
             if access.wrote_back {
                 self.cycles += self.costs.write_back;
@@ -375,6 +459,7 @@ impl<'a> Machine<'a> {
                 }
             }
             Op::Break => panic!("the program stopped itself at {}", self.place(here)),
+            Op::Unknown if self.vector(here, owner) => {}
             Op::Unknown => {
                 let word = self.memory.word(here);
                 panic!("unknown instruction {word:08x} at {}", self.place(here));
@@ -382,6 +467,21 @@ impl<'a> Machine<'a> {
             _ => self.arithmetic(i),
         }
         waited
+    }
+
+    /// Answers a function of the vector unit as a whole, from its first instruction of it.
+    fn vector(&mut self, here: u32, owner: usize) -> bool {
+        let start = BASE + self.program.functions[owner].start;
+        let Some((_, answer)) = self.vectors.iter().find(|v| v.0 == start) else {
+            return false;
+        };
+        debug_assert!(here < start + 64);
+        let value = answer(f32::from_bits(self.registers.float[12]));
+        self.set_float(0, value.to_bits(), self.costs.vector);
+        self.jump(self.registers.general[31]);
+        self.profile
+            .returned(self.registers.general[31], self.cycles);
+        true
     }
 
     fn arithmetic(&mut self, i: Instruction) {

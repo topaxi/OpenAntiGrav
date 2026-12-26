@@ -27,26 +27,40 @@ struct CagePath {
     /// entry junction, else another predecessor of its exit junction.
     sibling: Option<usize>,
     /// The box around each run of [`RUN`] points, so that the search can pass over a run.
-    boxes: Vec<(Vec3, Vec3)>,
+    boxes: Vec<Bounds>,
+    /// The box around each stretch of [`STRETCH`] of these.
+    stretches: Vec<Bounds>,
 }
+
+/// The lowest and the highest corner of a box.
+type Bounds = (Vec3, Vec3);
 
 /// How many consecutive points share one box.
 const RUN: usize = 16;
 
+/// How many consecutive boxes share one of their own.
+const STRETCH: usize = 8;
+
 impl CagePath {
     fn new(points: Vec<Vec3>, sections: Vec<Section>, sibling: Option<usize>) -> Self {
-        let boxes = points
+        let around = |lo: Vec3, hi: Vec3, (a, b): Bounds| (lo.min(a), hi.max(b));
+        let boxes: Vec<Bounds> = points
             .chunks(RUN)
             .map(|run| {
                 run.iter()
-                    .fold((run[0], run[0]), |(lo, hi), &p| (lo.min(p), hi.max(p)))
+                    .fold((run[0], run[0]), |(lo, hi), &p| around(lo, hi, (p, p)))
             })
+            .collect();
+        let stretches = boxes
+            .chunks(STRETCH)
+            .map(|run| run.iter().fold(run[0], |(lo, hi), &b| around(lo, hi, b)))
             .collect();
         Self {
             points,
             sections,
             sibling,
             boxes,
+            stretches,
         }
     }
 }
@@ -160,24 +174,39 @@ fn nearest<'a>(
 ) -> Option<(usize, usize)> {
     // No point of a box is nearer than its nearest face or farther than its farthest
     // corner, rounding included: every step of a squared distance keeps the order.
-    let near = |&(lo, hi): &(Vec3, Vec3)| (to.max(lo).min(hi) - to).length_squared();
-    let far = |&(lo, hi): &(Vec3, Vec3)| (lo - to).abs().max((hi - to).abs()).length_squared();
-    let within = paths
+    let near = |&(lo, hi): &Bounds| (to.max(lo).min(hi) - to).length_squared();
+    let far = |&(lo, hi): &Bounds| (lo - to).abs().max((hi - to).abs()).length_squared();
+    let mut within = paths
         .clone()
-        .flat_map(|(_, at)| at.boxes.iter().map(far))
+        .flat_map(|(_, at)| at.stretches.iter().map(far))
         .fold(f32::INFINITY, f32::min);
+    for (_, at) in paths.clone() {
+        for (stretch, boxes) in at.stretches.iter().zip(at.boxes.chunks(STRETCH)) {
+            if near(stretch) <= within {
+                within = boxes.iter().map(far).fold(within, f32::min);
+            }
+        }
+    }
     let mut best: Option<(usize, usize, f32)> = None;
     for (path, at) in paths {
-        for (run, bounds) in at.boxes.iter().enumerate() {
-            let bound = near(bounds);
-            if bound > within || best.is_some_and(|(_, _, b)| bound >= b) {
+        for (stretch, bounds) in at.stretches.iter().enumerate() {
+            let ruled_out = |bound: f32, best: &Option<(usize, usize, f32)>| {
+                bound > within || best.is_some_and(|(_, _, b)| bound >= b)
+            };
+            if ruled_out(near(bounds), &best) {
                 continue;
             }
-            let first = run * RUN;
-            for (index, point) in at.points[first..].iter().take(RUN).enumerate() {
-                let d = (*point - to).length_squared();
-                if best.is_none_or(|(_, _, b)| d < b) {
-                    best = Some((path, first + index, d));
+            let first = stretch * STRETCH;
+            for (run, bounds) in at.boxes[first..].iter().take(STRETCH).enumerate() {
+                if ruled_out(near(bounds), &best) {
+                    continue;
+                }
+                let first = (first + run) * RUN;
+                for (index, point) in at.points[first..].iter().take(RUN).enumerate() {
+                    let d = (*point - to).length_squared();
+                    if best.is_none_or(|(_, _, b)| d < b) {
+                        best = Some((path, first + index, d));
+                    }
                 }
             }
         }

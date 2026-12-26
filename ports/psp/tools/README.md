@@ -2,7 +2,8 @@
 
 `model/` runs the port's `EBOOT.PBP` on the desktop and says how long a PSP's processor may take
 for it. It follows every instruction through the two 16 KB caches and charges what
-`model/costs.txt` says. It knows the system calls the race makes, no others, and does not draw.
+`model/costs.txt` says. It knows the system calls the race makes, no others, and does not draw. It runs the program's
+threads by their priority; the firmware's mixer is a fixed time a grain and empties both caches.
 Code of this project, written from what the instructions and the graphics chip's commands do.
 
 It holds no game content and needs yours: a folder as the PSP gets it (`../README.md`), with
@@ -36,10 +37,21 @@ target/tools/release/psp-model <EBOOT.PBP> <folder> <out> from=61 leave=2400
 
 `<folder>/quick.txt` makes the race drive itself: `1 iso` is a race step a picture, race 2 only.
 
-- `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller.
+With `front race=07_Track` in `quick.txt` and a Pulse image in `<folder>/ISO` it runs that race
+from the image, with sound, as a PSP does unattended; `leave=2030` ends it after a lap, in about a
+minute, and the result file's hash at tick 1800 must be the console's.
+
+- `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller; the second
+  also counts system calls and, by size and place, the copies of `memcpy`.
+- `<out>.misses`: the cache misses by instruction, for `addr2line` on a build with
+  `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`, and what kind of data was missed.
 - `<out>.result-iso.txt`: what the race itself measured, by the model's clock.
 - `<out>.lists`: a line for each picture, with sums over the display list, the triangles and the
   graphics chip's state. Equal lines are equal pictures; addresses do not count.
+
+At the console's own clock the two builds draw different ticks, and the lists cannot be compared.
+`clock=3330` is a processor so fast that every tick gets its picture: then line for line the lists
+are the same pictures, and the functions' sums are what one step and one picture cost.
 
 A function added or removed moves all others in the cache, which alone changes a picture's time by
 tenths of a millisecond. Compare a small change with `placement=1`, `2` and `3` as well, which move
@@ -47,11 +59,14 @@ them at random.
 
 ## What is a guess
 
-- The cycles for a cache miss are a guess, 105, until a console has measured them.
+- The cycles for a cache miss, 125 for instructions and 50 for data, are fitted to one race on a
+  PSP-3000 (07, eight craft, 333 MHz, lap 1). With them the five parts of a race step come within
+  6 % of the console's times and the picture's parts within 15 %, but for the race display, which
+  the model has 32 % too high. One cost for both leaves physics and AI 20 % too low.
 - The other costs were set by hand so that the times come near those of one test on a console.
 - The graphics chip's own time is not modelled, nor how it and the processor slow each other's
-  memory down; the 105 stand in for that.
+  memory down; the costs of a miss stand in for that.
 
 So a time is an estimate and good for ranking two builds. Only a console says what a build runs at.
-Try another guess by its name in `costs.txt`: `instruction_miss=130 data_miss=130`, and `clock=222`
+Try another guess by its name in `costs.txt`: `instruction_miss=105 data_miss=105`, and `clock=222`
 for Battery.

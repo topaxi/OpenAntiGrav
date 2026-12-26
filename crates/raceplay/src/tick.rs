@@ -430,7 +430,7 @@ impl Race {
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_blasts(&self.core, &before.bounces);
+            self.fx.weapons.advance_blasts(&self.core, &before);
         }
         // After the loop above, so a Plasma detonated this tick is already
         // in the pool at `age == 0.0` when this ages every slot - the same
@@ -461,7 +461,8 @@ impl Race {
         // `weapons::bounced_this_tick` already gates on the weapon, so a
         // stray nonzero `bounces` on some other kind never fires either cue.
         #[cfg(feature = "fx")]
-        for (slot, projectile) in self.core.sim.world.projectiles.slots.iter().enumerate() {
+        for slot in before.flying.slots() {
+            let projectile = &self.core.sim.world.projectiles.slots[slot];
             if !crate::weapon_fx::bounced_this_tick(
                 projectile.kind,
                 before.bounces[slot],
@@ -746,7 +747,7 @@ impl Race {
         for (slot, evaluated) in steps
             .iter()
             .enumerate()
-            .filter_map(|(slot, step)| step.as_ref().map(|step| (slot, step.evaluated)))
+            .filter_map(|(slot, step)| step.as_ref().map(|step| (slot, &step.evaluated)))
         {
             let shielded = self.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
             self.core

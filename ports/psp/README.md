@@ -79,8 +79,8 @@ how many stand in place; one that is renamed or gone is left out, and the rest s
 
 `places.txt` was searched for against the instruction lines of six pictures of race 2, traced in a
 model of the processor. A function that grew much since then costs time, never correctness: search
-again after large changes (`tools/README.md`). By the model it takes 1.0 ms off a picture of
-13.0 ms; a console has not measured it.
+again after large changes (`tools/README.md`). By the model a fresh search takes 0.6 to
+0.7 ms off a race step and picture of 12 to 13 ms; a console has not measured it.
 
 Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
 copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
@@ -110,14 +110,15 @@ rounds, beams and the shield's shell. Both races draw the circuit's speed pads a
 the race's colours (`race/src/pads.rs`).
 
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
+`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which
 it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
 PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 
 `front race=07_Track race=03_Track` in `quick.txt` is a run nobody attends: each named circuit
 in turn, eight craft on the autopilot, everything drawn on every lap, figures in
-`result-menu.txt`, then the menu.
+`result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
+start is a player's, on the launcher.
 
 The program opens on the desktop's launcher when the card's `ISO` folder holds two PSP games it
 can race (Wipeout Pulse and Pure), and on that game's own menu when it holds one. A run nobody

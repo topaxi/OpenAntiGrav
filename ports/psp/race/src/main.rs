@@ -791,7 +791,7 @@ impl Picture {
         }
         pads::colours(session, &mut self.pad_colours);
         if from_disc {
-            self.disc.colour_pads(&self.pad_colours);
+            self.disc.colour_pads(&self.pad_colours, in_sight);
         } else if let Some(circuit) = &mut self.circuit {
             circuit.colour_pads(&self.pad_colours);
         }
@@ -1081,6 +1081,9 @@ fn race(
         circuit.record(&mut screen);
     }
     picture.disc.record(&mut screen);
+    for hull in &mut picture.disc_hulls {
+        hull.record_placed(&mut screen);
+    }
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
     let mut running = Running::default();
     running.frames.reserve(128);
@@ -1102,7 +1105,9 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        let mut restart = down.contains(CtrlButtons::SELECT) && pausing.restart();
+        let mut restart = (down.contains(CtrlButtons::SELECT)
+            || script.restarts(session.field.race.core.sim.world.tick))
+            && pausing.restart();
         keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;

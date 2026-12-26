@@ -125,7 +125,7 @@ impl Sound {
     ///
     /// # Errors
     ///
-    /// The source does not open or lacks the circuit.
+    /// The source does not open.
     pub fn load(
         &mut self,
         source: &str,
@@ -153,20 +153,12 @@ impl Sound {
         self.held = None;
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
-        // The circuit's file is megabytes: parsed and let go before the banks are read.
-        let emitters = oag_sound::sfx::TrackEmitters::parse(
-            &choice.track,
-            &disc
-                .archives
-                .read_name(&choice.track)
-                .map_err(|e| e.to_string())?,
-        );
         let mut report = Vec::new();
         let request = SoundRequest {
             title: disc.title,
             mode: choice.mode,
             track: &choice.track,
-            emitters,
+            emitters: field.emitters.clone(),
             slot_teams: &field.teams,
             language: None,
         };

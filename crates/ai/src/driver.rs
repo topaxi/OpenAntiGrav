@@ -382,15 +382,14 @@ impl Driver {
         }
         self.reflex.advance(ctx.field, ctx.tuning.reaction_ticks);
         let noticed = self.reflex.filter(ctx.field);
-        let personality = self.personality(ctx.pilot);
         self.phase = self.phase.wrapping_add(1);
-        self.stew(
-            &Context {
-                field: &noticed,
-                ..*ctx
-            },
-            &personality,
-        );
+        let pilot = ctx.pilot;
+        let ctx = &Context {
+            field: &noticed,
+            ..*ctx
+        };
+        // Drawing its character costs twenty draws, and only a craft just passed asks for it.
+        self.stew(ctx, |driver| driver.personality(pilot).provocation_ticks);
     }
 
     /// Chooses this tick's controls and advances the driver's place on the line.
@@ -434,7 +433,7 @@ impl Driver {
         );
         // Only ticks this driver actually drove. See [`Self::phase`].
         self.phase = self.phase.wrapping_add(1);
-        self.stew(ctx, &personality);
+        self.stew(ctx, |_| personality.provocation_ticks);
 
         // Forward speed: a craft sliding sideways is not approaching its corner
         // at that speed.
@@ -793,10 +792,12 @@ impl Driver {
     /// means unplaced. Provocation does **not** touch
     /// [`Personality::commitment`]: an angry AI driving into the scenery reads
     /// as a bug. It scales what a driver does to *other craft*.
-    fn stew(&mut self, ctx: &Context<'_>, personality: &Personality) {
+    ///
+    /// `sting` is [`Personality::provocation_ticks`], asked for only when it counts.
+    fn stew(&mut self, ctx: &Context<'_>, sting: impl Fn(&Self) -> f32) {
         let now = ctx.field.place;
         if now != 0 && self.place != 0 && now > self.place {
-            let sting = personality.provocation_ticks as u16;
+            let sting = sting(self) as u16;
             self.provocation = self.provocation.saturating_add(sting).min(PROVOCATION_MAX);
         }
         self.provocation = self.provocation.saturating_sub(1);
