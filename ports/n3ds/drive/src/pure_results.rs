@@ -16,9 +16,10 @@ use oag_ui_screens::endrace::pure::{
 };
 use oag_ui_screens::picker::FaceScales;
 use oag_ui_screens::shell::endrace::pure::{PureScreens, load};
+use std::rc::Rc;
 
 /// What the pages are read and drawn with, kept from the menu's load: the pages themselves are
-/// read when a race finishes ([`Self::read`]).
+/// read as a race loads ([`Self::read`]), so no disc read falls at the finish.
 pub struct Source {
     pub entry: &'static str,
     pub faces: FaceScales,
@@ -72,8 +73,7 @@ impl Source {
 
 /// The pages of one finished race, dropped with it.
 pub struct Pages {
-    screens: PureScreens,
-    teams: Vec<Team>,
+    loaded: Rc<Loaded>,
     model: Model,
     flow: Flow,
     /// The race tick the pages came up at, which holds a confirm back.
@@ -84,12 +84,10 @@ pub struct Pages {
 impl Pages {
     /// The pages of the race `field` has finished.
     #[must_use]
-    pub fn of(field: &Field, loaded: Loaded, strings: &StringTable) -> Self {
-        let Loaded { screens, teams } = loaded;
-        let model = words(field, strings, &teams);
+    pub fn of(field: &Field, loaded: Rc<Loaded>, strings: &StringTable) -> Self {
+        let model = words(field, strings, &loaded.teams);
         Self {
-            screens,
-            teams,
+            loaded,
             flow: Flow::new(&model.plan),
             model,
             opened: field.race.core.sim.world.tick,
@@ -102,7 +100,7 @@ impl Pages {
         let revision = field.race.core.results_revision();
         if self.revision != revision {
             self.revision = revision;
-            self.model.take_field(words(field, strings, &self.teams));
+            self.model.take_field(words(field, strings, &self.loaded.teams));
         }
     }
 
@@ -138,8 +136,8 @@ impl Pages {
         draw_list(
             &self.model,
             &self.flow,
-            &self.screens.box_area,
-            self.screens.layout(self.flow.page()),
+            &self.loaded.screens.box_area,
+            self.loaded.screens.layout(self.flow.page()),
             strings,
         )
     }

@@ -3,6 +3,7 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+use alloc::rc::Rc;
 use alloc::vec::Vec;
 use std::format;
 use std::string::String;
@@ -70,6 +71,8 @@ pub struct Front {
     board: Option<results::Screens>,
     /// Where Pure's pages are read from, after a race.
     pure_pages: Option<pure_results::Source>,
+    /// Those pages, once read.
+    pure_loaded: Option<Rc<pure_results::Loaded>>,
     /// The ISO the menu came from.
     source: String,
     offer: Offer,
@@ -157,6 +160,7 @@ impl Front {
             placed,
             board: end_race,
             pure_pages,
+            pure_loaded: None,
             source: source.into(),
             offer,
             pick,
@@ -293,30 +297,49 @@ impl Front {
     }
 
     pub fn has_results(&self) -> bool {
-        self.board.is_some() || self.pure_pages.is_some()
+        self.board.is_some() || self.pure_loaded.is_some()
     }
 
-    /// The screen of the race `field` has finished. Pure's pages are read off the disc here and
-    /// dropped with the screen; a disc they do not read off is not asked again.
+    /// Reads Pure's pages off the disc as a race loads, once: they are small and kept, so the
+    /// finish reads nothing. A disc they do not read off is not asked again.
     #[inline(never)]
-    pub fn finished(&mut self, field: &Field) -> Result<Option<Finished>, String> {
-        if let Some(source) = &self.pure_pages {
-            return match source.read(&self.source, self.offer.title(), &self.strings) {
-                Ok(screens) => Ok(Some(Finished::Pure(Box::new(pure_results::Pages::of(
-                    field,
-                    screens,
-                    &self.strings,
-                ))))),
-                Err(error) => {
-                    self.pure_pages = None;
-                    Err(error)
-                }
-            };
+    pub fn read_pages(&mut self, note: &mut dyn FnMut(String)) {
+        if self.pure_loaded.is_some() {
+            return;
         }
-        Ok(self
-            .board
+        let Some(source) = &self.pure_pages else {
+            return;
+        };
+        let before = (crate::now(), crate::free().1);
+        match source.read(&self.source, self.offer.title(), &self.strings) {
+            Ok(loaded) => {
+                self.pure_loaded = Some(Rc::new(loaded));
+                note(format!(
+                    "results pages read in {} ms, holding {} B",
+                    crate::now().wrapping_sub(before.0) / 1000,
+                    before.1.saturating_sub(crate::free().1)
+                ));
+            }
+            Err(error) => {
+                self.pure_pages = None;
+                note(format!("no results pages: {error}"));
+            }
+        }
+    }
+
+    /// The screen of the race `field` has finished.
+    #[inline(never)]
+    pub fn finished(&mut self, field: &Field) -> Option<Finished> {
+        if let Some(loaded) = &self.pure_loaded {
+            return Some(Finished::Pure(Box::new(pure_results::Pages::of(
+                field,
+                loaded.clone(),
+                &self.strings,
+            ))));
+        }
+        self.board
             .is_some()
-            .then(|| Finished::Table(results::Board::of(field))))
+            .then(|| Finished::Table(results::Board::of(field)))
     }
 
     /// Takes a newer board into the pages: a craft that crossed after the person.

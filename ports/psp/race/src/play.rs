@@ -219,6 +219,7 @@ fn one_race(
     ));
     report_race.save();
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
+    front.read_pages(&mut |line| report_race.say(line));
     let camera = camera_of(source, &choice.team)?;
     let after = free();
     report.say(format!(

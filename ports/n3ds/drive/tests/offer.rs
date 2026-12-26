@@ -114,7 +114,7 @@ fn pure_results_name_the_teams_as_the_definition_does() {
     let loaded = source
         .read(&image, title, &shell.strings)
         .expect("the pages read");
-    let mut pages = Pages::of(&field, loaded, &shell.strings);
+    let mut pages = Pages::of(&field, std::rc::Rc::new(loaded), &shell.strings);
     let later = field.race.core.sim.world.tick + 100;
     pages.press(&mut oag_core::buttons::Input::default(), true, later);
     let words: Vec<String> = pages

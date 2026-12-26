@@ -104,17 +104,9 @@ impl<'a> Pausing<'a> {
         if self.board.is_some() || !front.has_results() {
             return false;
         }
-        let before = crate::now();
-        match front.finished(field) {
-            Ok(board) => self.board = board,
-            Err(error) => note(&format!("no results pages: {error}")),
-        }
+        self.board = front.finished(field);
         if matches!(self.board, Some(Finished::Pure(_))) {
-            note(&format!(
-                "results pages read in {} ms, free {} B",
-                crate::now().wrapping_sub(before) / 1000,
-                crate::free().1
-            ));
+            note(&format!("results pages up, free {} B", crate::free().1));
         }
         self.disc = None;
         self.board.is_some()
