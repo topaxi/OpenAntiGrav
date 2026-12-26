@@ -1707,15 +1707,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // `e` is the emissive picture (the third binding), `k` the glow-table
     // entry's scale, `Colour` its tint, and the clock is added to both axes with
     // no multiplier - read off the microcode, `mag_wave`'s doc has the listing.
+    // **Both pictures are sRGB-decoded on fetch** (gamma nibble 7 on the live
+    // draw's two units, alpha raw: `docs/formats/rcsmaterial.md`, "The magstrip
+    // taps are decoded on fetch"), and the clock is the engine's frame-context
+    // one, `scene.time.y`.
     // The wave texture repeats, so the band sweeps once a second.
     //
     // **Chosen, not measured: the denominator is floored at 0.05.** `Colour.g`
     // is 1 on Talon's Junction and the wave's bright band reaches 1, so the
     // quotient diverges, and a black emissive texel makes it `0 / 0`. The RSX
     // writes 8 bits and saturates; this floors the divisor and clamps to 1 so
-    // no inf or NaN reaches the bloom's targets. The dodge is also taken on the
-    // sampled (sRGB-decoded) texels rather than raw bytes, the same domain
-    // choice the glow above makes.
+    // no inf or NaN reaches the bloom's targets.
     //
     // **Not in a Zone race.** Every `ZoneMode` variant of the wave family
     // (`mageffect08`, `mageffect08_floor`, `mageffectloop`,
@@ -1730,18 +1732,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // **Omega's** (`row_scale.w` 3): the normal map holds the third binding, so the two
         // pictures ride the fifth and sixth.
         let gcn = row_scale.w > 2.5;
-        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y);
+        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.y * glow_scale.y);
         var e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         var w = material_sample(MATERIAL_WAVE_MAP, wave_uv);
         if gcn {
             e = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
             w = material_sample(MATERIAL_SIXTH_MAP, wave_uv);
         }
-        // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
-        // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
-        let squared = row_scale.w > 0.5;
-        let e_in = select(e.rgb, decode(e.rgb), squared);
-        let w_in = select(w.rgb, decode(w.rgb), squared);
+        // 2048's programs square both pictures and Omega's sample them decoded, which this
+        // decode stands for too. 2048's `mageffect_modded` (`row_scale.w` 2,
+        // `mesh::rcs::psp2::magstrip`) adds the wave, tinted, to the picture instead of dodging.
+        let e_in = decode(e.rgb);
+        let w_in = decode(w.rgb);
         let m = mix(e_in, w_in, e.a);
         mag_glow = min(
             e_in / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
