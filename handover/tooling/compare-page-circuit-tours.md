@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
-updated: 2026-12-25
-summary: "Compare page circuit tours: 2048, Pulse PSP and Pulse PS2 have sets; HD/Fury has pairs; Pure and Omega next"
+updated: 2026-12-26
+summary: "Compare page circuit tours: 2048, both Pulses, HD/Fury and Pure have pairs; Omega next, Zone circuits open"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -39,8 +39,13 @@ further round the lap, such as 2048's flat water, shows up in play first.
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
 - HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
   Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
-- Pure and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
-  `hold_at` (its body layout is not checked), with its own addresses.
+- Pure has its list, tool and 72 pairs (`docs/tools/compare-page.md`, "Pure (PSP) tours"). Its four Zone circuits and the
+  Zone craft have none.
+- Omega: no tool that moves the craft was found.
+- Pure, seen in the set, not fixed: advertisement screens and banners blank or missing on six circuits (one cause is likely,
+  animation phase not excluded); water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
+  67 %); no shadow band across Sol 2's road at 33 %; thin lines in Sol 2's sky at 17 and 67 %; a dark rectangle on Vineta K's
+  road at 50 % missing in ours.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about
@@ -73,6 +78,13 @@ What Pulse PS2 taught, for the next titles:
 - A RAM clock is ahead of the picture by the presented lag; compare the HUD's printed digits, not the two RAM
   values.
 - A translucent HUD icon is matched by its white shape, not its colour.
+
+What Pure taught, for the next titles:
+
+- Read each team's camera from the disc before writing the eye check: one team differed.
+- Set the sink limit from the title's hover height, not ours, and refuse a craft that is not at rest.
+- Look at the view again after the hold: a long hop can switch the camera.
+- Set the emulator window size before loading a state: a remembered 480x272 window left the load never stopping.
 
 What Pulse PSP taught, for the next titles:
 
@@ -111,8 +123,7 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 
 ## Next Steps
 
-1. Pulse PS2 (next): find the placement (PCSX2 has no tool that moves the craft), then a `tour-places-pulse-ps2.json`,
-   the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`, and a tour script after `rpcs3-hd-tour.py` (cold boot,
-   race, places) or `psp-tour.py` (a saved state per circuit).
-2. Pure, Omega: find the placement, then their sets.
+1. Omega: find the placement, then a `tour-places-omega.json`, the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`,
+   and a tour script.
+2. The Zone circuits of Pure and HD/Fury.
 3. One command that re-renders ours for every tour and lists the places that got worse.

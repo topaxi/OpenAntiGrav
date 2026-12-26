@@ -31,9 +31,11 @@ and the fov gate drops its at-rest speed term: the field is the authored 70 plus
 """
 
 import argparse
+import importlib.util
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -61,6 +63,15 @@ BODY_VELOCITY = 0x180
 SERIAL = "UCUS98612_2.00"
 #: Close chase eye: 3.0 up, 11.25 back at the 0.75 craft scale, 11.643 from the body (camera.md, read live).
 CLOSE_DISTANCE = 11.643
+#: A held craft's place: how far across the surface it may stand from it at the grab, and the speed it may carry (a
+#: craft the hover holds reads under 0.5; one with no ground under it reads 3, one update of gravity).
+PLACE_TOLERANCE = 2.0
+REST_SPEED = 1.0
+#: Updates the craft is held on each `--via` hop.
+VIA_TICKS = 6
+#: Craft updates SELECT is held, and then run before the view is read again.
+VIEW_PRESS_UPDATES = 4
+VIEW_SETTLE_UPDATES = 20
 #: How many stops the presented frame lags the stop it is taken at (`compare_env.PURE_PRESENTED_LAG`). A resting craft's pose
 #: is the same at every one of them; the clocks differ.
 PRESENTED_LAG = ce.PURE_PRESENTED_LAG
@@ -236,6 +247,87 @@ def hold_pickup(dbg, held):
     return dbg.read_u32(record + HELD_ID)
 
 
+def load_drive():
+    spec = importlib.util.spec_from_file_location("psp_drive", HERE / "psp-drive.py")
+    drive = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(drive)
+    return drive
+
+
+def place_craft(dbg, craft, args, pair):
+    """Hop the player's craft along `--via` to `--place` and hold it there at rest for `--place-ticks` of its own updates
+    (`psp-drive.py hold_at` with Pure's body layout), so the chase camera and the hover settle on the place."""
+    drive = load_drive()
+    for hop in args.via or ():
+        drive.hold_at(dbg, craft, hop[:3], hop[3:6], hop[6:], VIA_TICKS, drive.PURE)
+    after = drive.hold_at(dbg, craft, args.place, args.tangent, args.up, args.place_ticks, drive.PURE)
+    pair.rec["original"]["placed"] = {"asked": list(args.place), "forward": list(args.tangent), "up": list(args.up),
+                                      "held_updates": args.place_ticks, "after_hold": list(after),
+                                      "hops": len(args.via or ()), "updates_per_hop": VIA_TICKS if args.via else 0,
+                                      "pair_script_ram_writes": "the player's rigid body, at Ship_UpdateCraft (0x0892d214)"}
+
+
+def off_place(position, place, up):
+    """The distance of `position` from `place` across the surface whose normal is `up`."""
+    n = math.hypot(*up)
+    up = [c / n for c in up]
+    d = [a - b for a, b in zip(position, place)]
+    along = sum(a * b for a, b in zip(d, up))
+    return math.sqrt(max(0.0, sum(c * c for c in d) - along * along))
+
+
+def vector(text):
+    parts = [float(c) for c in text.split(",")]
+    if len(parts) != 3:
+        raise argparse.ArgumentTypeError("x,y,z")
+    return tuple(parts)
+
+
+def hop_vector(text):
+    parts = [float(c) for c in text.split(",")]
+    if len(parts) != 9:
+        raise argparse.ArgumentTypeError("px,py,pz,fx,fy,fz,ux,uy,uz")
+    return tuple(parts)
+
+
+def close_eye(oag_game, image, team):
+    """The Close eye `(up, back)` in the body frame for `team`: its `handlingstats.xml`'s `ExternalCameraClose` offsets at the
+    craft scale 0.75 (camera.md). Read off the disc, because Medievil authors a shorter camera than the rest."""
+    wad = Path(oag_game).resolve().parent / "oag-wad"
+    xml = subprocess.run([str(wad), "cat", "%s:PSP_GAME/USRDIR/Data.wad" % image, "Data\\Ships\\%s\\handlingstats.xml" % team],
+                         capture_output=True, check=True).stdout.decode("latin-1")
+    tag = re.search(r"<ExternalCameraClose\b[^>]*>", xml)
+    if tag is None:
+        sys.exit("no ExternalCameraClose in %s's handlingstats.xml" % team)
+    value = lambda name: float(re.search(r'%s="([^"]+)"' % name, tag.group(0)).group(1))
+    return value("pos_height") * 0.75, -value("pos_length") * 0.75
+
+
+def is_close(tripod, eye):
+    """Whether the tripod (read with its craft) is the Close chase view: `eye`'s distance from the body."""
+    return abs(math.dist([-v for v in tripod["neg_eye"]], tripod["body"]["pos"]) - math.hypot(*eye)) < 0.1
+
+
+def ensure_close_view(dbg, craft, pair, eye, tries=4):
+    """Press SELECT (the view cycle) until the active tripod is the Close chase one. A minted
+    state can come up in Far or the cockpit view; the picture and the camera check need Close. The presses are recorded."""
+    presses = 0
+    for _ in range(tries):
+        tripod = read_tripod(dbg, craft)
+        if is_close(tripod, eye):
+            break
+        dbg.call("input.buttons.send", buttons={"select": True})
+        # Counted in the game's own updates, not wall time: a loaded machine once delivered the press after the read.
+        for _ in range(VIEW_PRESS_UPDATES):
+            stop_at(dbg, SHIP_UPDATE_CRAFT)
+        dbg.call("input.buttons.send", buttons={"select": False})
+        for _ in range(VIEW_SETTLE_UPDATES):
+            stop_at(dbg, SHIP_UPDATE_CRAFT)
+        presses += 1
+    pair.rec["original"]["view_select_presses"] = presses + pair.rec["original"].get("view_select_presses", 0)
+    return tripod
+
+
 def body_frame(vec, pose):
     """`vec` (world) in the craft's right, up, forward axes."""
     return [sum(a * b for a, b in zip(vec, axis)) for axis in (pose["right"], pose["up"], pose["fwd"])]
@@ -253,6 +345,8 @@ def main():
     ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
     ap.add_argument("--class", dest="klass", default="vector", help="our --class (the speed class the state was made in)")
     ap.add_argument("--team", help="our --team (the original's craft)")
+    ap.add_argument("--emulator-binary", help="the running PPSSPPSDL, recorded with its hash in original.emulator")
+    ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded beside it")
     ap.add_argument("--ours-ticks", type=int, default=None)
     ap.add_argument("--toast-wait", type=float, default=6.0)
     ap.add_argument("--hull-differs", default="", metavar="CAVEAT",
@@ -268,6 +362,11 @@ def main():
                     help="write this pickup id into the original's held slot, run %d updates and shoot; ours takes `--give`. 0 runs "
                          "the same updates and writes nothing, the control of a held pair (docs/gameplay/pickups.md). For a Time Trial state: "
                          "with rivals the first weapon update hit may not be the player's" % HOLD_UPDATES)
+    ap.add_argument("--place", type=vector, help="x,y,z: hold the player's craft there at rest and take the pair from it")
+    ap.add_argument("--tangent", type=vector, help="with --place: the way the craft faces")
+    ap.add_argument("--up", type=vector, default=(0.0, 1.0, 0.0), help="with --place: the surface normal there")
+    ap.add_argument("--via", type=hop_vector, action="append", help="with --place: hops along the line first (repeatable)")
+    ap.add_argument("--place-ticks", type=int, default=90, help="craft updates (30 Hz) the craft is held at --place")
     cp.add_arguments(ap)
     args = ap.parse_args()
     if "OAG_SHOT_DISPLAY" not in os.environ or "DISPLAY" not in os.environ:
@@ -276,6 +375,8 @@ def main():
         sys.exit("--home (or PP_HOME) must name the instance's own HOME")
     if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
         sys.exit("XDG_CONFIG_HOME must be a directory under data/scratch/<lane>/: oag-game persists settings there")
+    if args.place and (args.zone or args.hold is not None or not args.tangent):
+        ap.error("--place takes --tangent and neither --zone nor --hold")
     zone = None
     if args.zone:
         zone_number, zone_score = (int(v) for v in args.zone.split(","))
@@ -289,6 +390,10 @@ def main():
     facts = ce.state_facts(args.state)
     pair.rec["original"]["state"] = {"file": args.state, **facts}
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
+    if args.emulator_binary:
+        built = ce.binary_record(args.emulator_binary)
+        pair.rec["original"]["emulator"].update(binary=built["path"], binary_sha256_12=built["sha256_12"],
+                                                patch=args.emulator_patch)
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
     profile_dir = Path(os.environ["XDG_CONFIG_HOME"]).parent
     ce.write_ours_settings(plat, profile_dir)
@@ -317,6 +422,28 @@ def main():
     time.sleep(args.toast_wait)
     pose1 = read_pose(dbg)
     held_now = None if args.hold is None else hold_pickup(dbg, args.hold)
+    posed = pose0
+    rig = None if zone else close_eye(args.oag_game, image, args.team or "Feisar")
+    if not zone:
+        tripod = ensure_close_view(dbg, pose1["craft"], pair, rig)
+        body = dbg.read_u32(pose1["craft"] + BODY_POINTER)
+        posed = dict(tripod["body"], vel=struct.unpack("<3f", dbg.read(body + BODY_VELOCITY, 12)))
+    if args.place:
+        # Learned while the craft is still on the grid: the pickup record's address, read again at the grab.
+        ship = stop_at(dbg, SHIP_UPDATE_WEAPONS)["a0"]
+        place_craft(dbg, pose1["craft"], args, pair)
+        tripod = read_tripod(dbg, pose1["craft"])
+        # A hop or the hold can leave another view (the cockpit, at some tunnels): switch back and settle again.
+        for _ in range(2):
+            if is_close(tripod, rig):
+                break
+            ensure_close_view(dbg, pose1["craft"], pair, rig)
+            load_drive().hold_at(dbg, pose1["craft"], args.place, args.tangent, args.up, args.place_ticks, load_drive().PURE)
+            tripod = read_tripod(dbg, pose1["craft"])
+        body = dbg.read_u32(pose1["craft"] + BODY_POINTER)
+        posed = dict(tripod["body"], vel=struct.unpack("<3f", dbg.read(body + BODY_VELOCITY, 12)))
+        held = dbg.read_u32(dbg.read_u32(ship + PICKUP_RECORD) + HELD_ID)
+        pair.rec["original"]["held_pickup"] = {"held_word": held, "type": HELD_TYPES.get(held)}
     clock = 0.0 if zone else dbg.read_f32(clock_at)
     dt = dbg.read_f32(pose1["craft"] + 0x1C8)
     world_state = dbg.read_u32(WORLD_STATE_POINTER)
@@ -334,6 +461,11 @@ def main():
     shot = out / "window.png"
     run(["import", "-window", "root", "-crop", "%dx%d+%d+%d" % (ww, wh, wx, wy), "+repage", shot])
     shot.replace(out / "theirs.png")
+    if not args.place and not zone:
+        # Read after the picture: the stop runs a craft update. A place's record is read before its grab.
+        ship = stop_at(dbg, SHIP_UPDATE_WEAPONS)["a0"]
+        held = dbg.read_u32(dbg.read_u32(ship + PICKUP_RECORD) + HELD_ID)
+        pair.rec["original"]["held_pickup"] = {"held_word": held, "type": HELD_TYPES.get(held)}
     shown = clock - PRESENTED_LAG * dt
     clock = shown
     world_shown = None if world_ram is None else world_ram - PRESENTED_LAG * dt
@@ -362,11 +494,17 @@ def main():
                 {"target": "*(ship+%#x)+%#x" % (PICKUP_RECORD, HELD_ID), "value": args.hold,
                  "why": "the held pickup the pair compares", "when": "%d updates before the grab" % HOLD_UPDATES})
     drift = math.dist(pose0["pos"], pose1["pos"])
+    if args.place:
+        away = off_place(posed["pos"], args.place, args.up)
+        speed = math.hypot(*posed["vel"])
+        pair.check("the craft is held on the place", away < PLACE_TOLERANCE and speed < REST_SPEED,
+                   "%.2f units across the surface from the place, %.2f units/s" % (away, speed))
+        pair.rec["original"]["placed"].update({"off_place_units": away, "speed_units_s": speed})
     pair.check("the state loads to the same pose twice (a load is bit-identical)", drift < 0.001,
                "%.5f units between the two loads' first stops" % drift)
     eye = [-v for v in tripod["neg_eye"]]
-    eye_body = body_frame([e - p for e, p in zip(eye, pose0["pos"])], pose0)
-    dist = math.dist(eye, pose0["pos"])
+    eye_body = body_frame([e - p for e, p in zip(eye, posed["pos"])], posed)
+    dist = math.dist(eye, posed["pos"])
     eye_text = "eye in the body frame (right, up, fwd) = (%.3f, %.3f, %.3f), %.3f from the body" % (*eye_body, dist)
     if zone:
         tb = tripod["body"]
@@ -382,8 +520,10 @@ def main():
                     "between the stops); the racing Close rig is (0, 3.000, -11.250), %.3f. Zone_01's file authors Close at pos_height 3.0 and pos_length -9.5, "
                     "7.125 back and 2.25 up after the 0.75 scale, which ours' own rig reads" % (*tick_eye, tick_dist, eye_text.split("= ")[1], math.dist(pose0["pos"], tb["pos"]), CLOSE_DISTANCE))
     else:
-        pair.check("the original's camera is the Close chase view (11.643 units from the body, 3.0 up, 11.25 back)",
-                   abs(dist - CLOSE_DISTANCE) < 0.1 and abs(eye_body[1] - 3.0) < 0.05 and abs(eye_body[2] + 11.25) < 0.1, eye_text)
+        pair.check("the original's camera is the Close chase view (%.3f units from the body, %.2f up, %.2f back)"
+                   % (math.hypot(*rig), rig[0], rig[1]),
+                   abs(dist - math.hypot(*rig)) < 0.1 and abs(eye_body[1] - rig[0]) < 0.05 and abs(eye_body[2] + rig[1]) < 0.1,
+                   eye_text)
     fov = tripod["fov"]
     pair.rec["original"]["fov_deg"] = fov
     pair.rec["original"]["camera"] = {"pos": eye, "right": tripod["right"], "up": tripod["up"], "fwd": tripod["fwd"],
@@ -393,17 +533,18 @@ def main():
                    "fov %.4f, speed %.3f units/s" % (fov, math.hypot(*pose0["vel"])))
     else:
         pair.check("the original's fov is the authored 60 at rest (no speed term read for Pure)", abs(fov - 60.0) < 0.05 and
-                   math.hypot(*pose0["vel"]) < 1.0, "fov %.4f, speed %.3f units/s" % (fov, math.hypot(*pose0["vel"])))
+                   math.hypot(*posed["vel"]) < (REST_SPEED if args.place else 1.0),
+                   "fov %.4f, speed %.3f units/s" % (fov, math.hypot(*posed["vel"])))
     pair.check_size("original", out / "theirs.png")
     pair.check("no emulator notification over the original's frame", not ce.toast_over_frame(out / "theirs.png"),
                "PPSSPP's green banner covers the top-left")
 
     csv = out / "trace.csv"
-    values = {"tick": 0, "dt": 1 / 60, "pos_x": pose0["pos"][0], "pos_y": pose0["pos"][1], "pos_z": pose0["pos"][2],
-              "vel_x": pose0["vel"][0], "vel_y": pose0["vel"][1], "vel_z": pose0["vel"][2],
-              "speed": math.hypot(*pose0["vel"])}
+    vel = (0.0, 0.0, 0.0) if args.place else posed["vel"]
+    values = {"tick": 0, "dt": 1 / 60, "pos_x": posed["pos"][0], "pos_y": posed["pos"][1], "pos_z": posed["pos"][2],
+              "vel_x": vel[0], "vel_y": vel[1], "vel_z": vel[2], "speed": math.hypot(*vel)}
     for name, key in (("right", "right"), ("up", "up"), ("fwd", "fwd")):
-        for a, v in zip("xyz", pose0[key]):
+        for a, v in zip("xyz", posed[key]):
             values["%s_%s" % (name, a)] = v
     for name in ("right", "up", "fwd"):
         for a, v in zip("xyz", tripod[name]):
@@ -433,8 +574,14 @@ def main():
         pair.caveat("Zone state imposed on ours: zone %d and score %d read off the original's HUD by eye (Pure's Zone counters are not "
                     "located in RAM), %.1f km/h; the zone clock is written as 0, ours runs no ticks (no exhaust or trail history), and the "
                     "shield is drawn full" % (zone["zone"], zone["score"], kmh))
+    if args.place:
+        # `--pose-hold` alone lets ours' craft turn over the ticks mid-lap (bank to yaw) and puts only the last pose back.
+        base += ["--pose-hold-ticks"]
     if args.hold:
         base += ["--give", HELD_TYPES[args.hold]]
+    held_placed = None if args.hold is not None else pair.rec["original"].get("held_pickup", {}).get("type")
+    if held_placed:
+        base += ["--give", held_placed]
     if world_shown is not None and world_shown > 0.0:
         # ours' animation clock is ticks / 60 plus the offset, so the offset puts ours' clock on the original's at the tick ours renders
         ours_offset = world_shown - ticks / 60
