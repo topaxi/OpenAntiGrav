@@ -241,6 +241,7 @@ const TITLE: &Title = &Title {
     },
     pause_menu: None,
     save_words: &oag_title::save_words::SaveWords::NONE,
+    save_icon: &oag_title::save_icon::SaveIcon::Own,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: None,

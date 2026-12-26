@@ -1,15 +1,16 @@
-//! The save notice in a running game: the line over whatever is on screen, and the question
-//! asked about a failed save once nothing is being driven (`docs/ui/save-notice.md`).
+//! The save notice in a running game: the icon or failure line over whatever is on screen, and
+//! the question asked about a failed save once nothing is being driven (`docs/ui/save-notice.md`).
 
 use oag_display::space::Space;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
-use oag_ui::save_notice::{self, Place, SaveNotice, Source, Sources};
+use oag_ui::save_notice::{self, Notice, Place, SaveNotice, Source, Sources};
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 
 use super::Session;
 use crate::app::overlay::{Prompt, Purpose};
 use crate::app::stage::Stage;
+use crate::save_icon;
 use crate::save_report::{self, Retry};
 use oag_title::save_words::SaveWords;
 
@@ -87,31 +88,45 @@ impl Session {
         }
     }
 
-    /// The line over the screen, in the overlay's grid and window rectangle: at the top of a
-    /// race, else in the right-hand corner above any footer text that reaches it. Empty while the
-    /// prompt says it.
+    /// The notice over the screen, in the overlay's grid and window rectangle: the icon top
+    /// right while a save runs; a failure's line at the top of a race, else in the right-hand
+    /// corner above any footer text that reaches it. Empty while the prompt says it.
     pub(crate) fn save_screen(&mut self, overlay: Space, rect: (f32, f32, f32, f32)) -> Vec<Draw> {
-        let (Some(line), None) = (self.saves.model.line(), self.saves.asked) else {
+        let (Some(notice), None) = (self.saves.model.notice(), self.saves.asked) else {
             return Vec::new();
         };
-        let (disc, strings) = self.save_words();
-        let text = save_notice::text(line, &disc, &strings);
-        let place = if matches!(self.stack.top(), Stage::Race(_)) {
-            Place::Top
-        } else {
-            let footer = self.footer_boxes(overlay, rect);
-            Place::Corner {
-                bottom: save_notice::corner_above(&text, overlay.size, &footer),
+        match notice {
+            Notice::Saving { source, alpha } => {
+                self.refresh_cursor();
+                save_icon::draw(&self.cursor_sheet, source, overlay.size, alpha)
+                    .into_iter()
+                    .collect()
             }
-        };
-        save_notice::draw(line, &text, overlay.size, place)
+            Notice::Failed(_) => {
+                let (_, strings) = self.save_words();
+                let text = save_notice::failed_text(&strings);
+                let place = if matches!(self.stack.top(), Stage::Race(_)) {
+                    Place::Top
+                } else {
+                    let footer = self.footer_boxes(overlay, rect);
+                    Place::Corner {
+                        bottom: save_notice::corner_above(&text, overlay.size, &footer),
+                    }
+                };
+                save_notice::draw(&text, overlay.size, place)
+            }
+        }
     }
 
-    /// The words of the line on screen, for the drive's report.
+    /// The notice on screen in words, for the drive's report: the failure's line, or `icon`.
     pub(crate) fn save_line_text(&self) -> Option<String> {
-        let line = self.saves.model.line()?;
-        let (disc, strings) = self.save_words();
-        Some(save_notice::text(line, &disc, &strings))
+        match self.saves.model.notice()? {
+            Notice::Saving { .. } => Some("icon".to_string()),
+            Notice::Failed(_) => {
+                let (_, strings) = self.save_words();
+                Some(save_notice::failed_text(&strings))
+            }
+        }
     }
 
     /// The prompt about `source` was answered.

@@ -75,6 +75,7 @@ pub mod race;
 pub mod race_song;
 pub mod recovery;
 pub mod rumble;
+pub mod save_icon;
 pub mod save_words;
 pub mod shadow;
 pub mod shockwave;
@@ -366,6 +367,8 @@ pub struct Title {
     pub pause_menu: Option<&'static pause_menu::PauseMenu>,
     /// The disc ids the save notice reads. See [`save_words::SaveWords`].
     pub save_words: &'static save_words::SaveWords,
+    /// The picture shown while a slow save runs. See [`save_icon::SaveIcon`].
+    pub save_icon: &'static save_icon::SaveIcon,
     /// What this title's executable resolves per pressing (the title screen's
     /// wordmark, a localised boot movie), or `None` when it resolves nothing
     /// per pressing. See [`pressing::Pressings`].

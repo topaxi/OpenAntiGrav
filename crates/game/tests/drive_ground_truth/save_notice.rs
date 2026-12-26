@@ -30,7 +30,7 @@ fn with_a_failing_save(image: &Path, tag: &str, script: &str) -> bool {
     assert!(
         run.states
             .iter()
-            .any(|state| text(state, &["save"]) == Some("SAVE FAILED. TRY AGAIN?")),
+            .any(|state| text(state, &["save"]) == Some("SAVE FAILED")),
         "the line says the save failed"
     );
     std::fs::read_to_string(profile.join("oag/settings.toml"))

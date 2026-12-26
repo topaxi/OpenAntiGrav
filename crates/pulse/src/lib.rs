@@ -261,14 +261,11 @@ pub const TITLE: &Title = &Title {
     // `docs/ui/save-notice.md`: PS2's table writes several of these `Not Used` and words the
     // retry with its own memory card id.
     save_words: &oag_title::save_words::SaveWords {
-        saving: &["MSC_SAVING_PROFILE"],
-        saving_settings: &["MSC_SAVING_PROFILE"],
-        saving_ghost: &["ER_GHOST_AUTOSAVING"],
-        saved: &["MSC_PROFILE_AUTOSAVED"],
-        saved_ghost: &["ER_GHOST_AUTOSAVED"],
         retry_profile: &["TRC_SAVE_PROF_AGAIN", "MC_SAVE_FAIL_RETRY"],
         retry_ghost: &["TRC_SAVE_GHOST_AGAIN", "MC_SAVE_FAIL_RETRY"],
     },
+    // The disc's Memory Stick model, both releases.
+    save_icon: &oag_title::save_icon::SaveIcon::Model("Data\\HUD\\memory_stick_anim.vex"),
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: Some(campaign::DEFINITION_ENTRY),

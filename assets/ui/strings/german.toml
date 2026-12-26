@@ -19,10 +19,8 @@
 
 [strings]
 # The save notice (`docs/ui/save-notice.md`).
-OAG_SAVE_BUSY = { text = "SPEICHERN", human = false }
-OAG_SAVE_DONE = { text = "GESPEICHERT", human = false }
 OAG_SAVE_FAILED = { text = "SPEICHERN FEHLGESCHLAGEN. ERNEUT VERSUCHEN?", human = false }
-OAG_SAVE_FAILED_LINE = { text = "SPEICHERN FEHLGESCHLAGEN. ERNEUT VERSUCHEN?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "SPEICHERN FEHLGESCHLAGEN", human = false }
 OAG_SAVE_RETRY = { text = "ERNEUT VERSUCHEN", human = false }
 OAG_SAVE_DISMISS = { text = "WEITER", human = false }
 

@@ -17,6 +17,7 @@
 
 #[path = "support/front_end_seed.rs"]
 mod front_end_seed;
+mod save_icon_ground_truth;
 mod scenery_sort_ground_truth;
 mod selection_screens_ground_truth;
 mod settings_schema;

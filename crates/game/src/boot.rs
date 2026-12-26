@@ -744,6 +744,7 @@ pub fn load_shell(
             .collect::<Vec<_>>(),
         &block_textures,
         front_end,
+        title.save_icon,
         &mut report,
     );
     let sprites = campaign2048::with_tile_icons(sprites, &extra_tiles, title, &mut report);

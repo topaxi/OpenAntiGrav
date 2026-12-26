@@ -459,7 +459,7 @@ impl App {
         // draws. The chooser's own cursor to begin with; `Session::draw`
         // swaps in the title's the frame a shell exists. See
         // `crate::cursor`.
-        let cursor_sheet = crate::cursor::sheet(crate::cursor::LAUNCHER);
+        let cursor_sheet = crate::cursor::sheet(crate::cursor::LAUNCHER, None);
         let overlay = Renderer::new(
             &gpu.device,
             &gpu.queue,

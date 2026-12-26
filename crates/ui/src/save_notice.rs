@@ -1,31 +1,25 @@
-//! The save notice: a small line while a slow save runs, and one that says a save failed
-//! (`docs/ui/save-notice.md`).
+//! The save notice: an icon in the top right corner while a slow save runs, and a line that
+//! says a save failed (`docs/ui/save-notice.md`).
 //!
 //! Plain state over ticks: no thread, clock or file. The caller says which sources are writing
-//! and which failed, once a tick at 60 Hz, and draws [`draw`]'s list.
+//! and which failed, once a tick at 60 Hz, draws the title's picture at [`icon_rect`] with the
+//! notice's alpha, and words the failure with [`failed_text`].
 
 use oag_title::save_words::SaveWords;
 
 use crate::frontend::{Align, Draw};
 use crate::language::StringTable;
 
-/// A save still running after this many ticks raises the line.
+/// A save still running after this many ticks raises the icon.
 pub const RAISE_AFTER: u32 = 30;
-/// The shortest time the "saving" line stays up, in ticks.
+/// The shortest time the icon stays up, in ticks.
 pub const MIN_SHOWN: u32 = 60;
-/// How long "saved" stays up, in ticks.
-pub const SAVED_FOR: u32 = 60;
 
 /// The ids of the engine's own words, in `assets/ui/strings/english.toml`.
 pub mod words {
-    /// The line of a save that is running.
-    pub const BUSY: &str = "OAG_SAVE_BUSY";
-    /// The line of a save that has ended well.
-    pub const DONE: &str = "OAG_SAVE_DONE";
     /// The prompt's question where the disc words none.
     pub const FAILED: &str = "OAG_SAVE_FAILED";
-    /// The line of a save that failed, which is up where there is nothing to answer too. Its own
-    /// name so the line's wording is changed here without changing the prompt's.
+    /// The line of a save that failed, which is up where there is nothing to answer too.
     pub const FAILED_LINE: &str = "OAG_SAVE_FAILED_LINE";
     /// The prompt's answer that saves again.
     pub const RETRY: &str = "OAG_SAVE_RETRY";
@@ -53,7 +47,7 @@ pub enum Source {
 }
 
 impl Source {
-    /// Every source, in the order a line names one of several.
+    /// Every source, in the order one of several is named.
     pub const ALL: [Self; 7] = [
         Self::Records,
         Self::Ghost,
@@ -64,7 +58,7 @@ impl Source {
         Self::Keep,
     ];
 
-    /// Whether a slow write of this source raises the line. The others only report failures.
+    /// Whether a slow write of this source raises the icon. The others only report failures.
     #[must_use]
     pub const fn shows_progress(self) -> bool {
         matches!(
@@ -113,94 +107,104 @@ impl Sources {
     }
 }
 
-/// What the line says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Line {
-    /// This source is being saved.
-    Saving(Source),
-    /// This source has been saved.
-    Saved(Source),
-    /// This source was not saved.
+/// What is on screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Notice {
+    /// This source is being saved: the icon, at this opacity.
+    Saving {
+        /// What is being written.
+        source: Source,
+        /// The icon's opacity, `0.0..=1.0`.
+        alpha: f32,
+    },
+    /// This source was not saved: the line.
     Failed(Source),
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-enum Phase {
-    #[default]
-    Hidden,
-    Saving {
-        source: Source,
-        shown: u32,
-    },
-    Saved {
-        source: Source,
-        left: u32,
-    },
-}
-
-/// The line's state between ticks.
+/// The notice's state between ticks.
 #[derive(Debug, Clone, Default)]
 pub struct SaveNotice {
     pending_for: u32,
-    phase: Phase,
-    line: Option<Line>,
+    /// The source the icon stands for and how many ticks it has been up.
+    shown: Option<(Source, u32)>,
+    notice: Option<Notice>,
 }
 
 impl SaveNotice {
     /// One tick: `pending` are the sources being written now, `failed` those whose last write
     /// failed and has not been answered. A failure shows at once, whatever else runs.
-    pub fn tick(&mut self, pending: Sources, failed: Sources) -> Option<Line> {
+    pub fn tick(&mut self, pending: Sources, failed: Sources) -> Option<Notice> {
         let pending = pending.progress();
         self.pending_for = if pending.is_some() {
             self.pending_for.saturating_add(1)
         } else {
             0
         };
-        self.phase = match self.phase {
-            Phase::Saving { source, shown } => match pending {
-                Some(source) => Phase::Saving {
-                    source,
-                    shown: shown.saturating_add(1),
-                },
-                None if shown < MIN_SHOWN => Phase::Saving {
-                    source,
-                    shown: shown + 1,
-                },
-                None => Phase::Saved {
-                    source,
-                    left: SAVED_FOR,
-                },
-            },
-            rest => match pending {
-                Some(source) if self.pending_for >= RAISE_AFTER => {
-                    Phase::Saving { source, shown: 1 }
-                }
-                _ => match rest {
-                    Phase::Saved { source, left } if left > 1 => Phase::Saved {
-                        source,
-                        left: left - 1,
-                    },
-                    _ => Phase::Hidden,
-                },
-            },
+        self.shown = match (self.shown, pending) {
+            (Some((_, shown)), Some(source)) => Some((source, shown.saturating_add(1))),
+            (Some((source, shown)), None) if shown < MIN_SHOWN => Some((source, shown + 1)),
+            (None, Some(source)) if self.pending_for >= RAISE_AFTER => Some((source, 1)),
+            _ => None,
         };
-        self.line = match (failed.first(), self.phase) {
-            (Some(source), _) => {
-                // What failed must not also read as saved once it is answered.
-                self.phase = Phase::Hidden;
-                Some(Line::Failed(source))
+        self.notice = match failed.first() {
+            Some(source) => {
+                // The icon does not come back for what failed once it is answered.
+                self.shown = None;
+                Some(Notice::Failed(source))
             }
-            (None, Phase::Saving { source, .. }) => Some(Line::Saving(source)),
-            (None, Phase::Saved { source, .. }) => Some(Line::Saved(source)),
-            (None, Phase::Hidden) => None,
+            None => self.shown.map(|(source, shown)| Notice::Saving {
+                source,
+                alpha: icon_alpha(shown - 1),
+            }),
         };
-        self.line
+        self.notice
     }
 
-    /// The line as the last tick left it.
+    /// The notice as the last tick left it.
     #[must_use]
-    pub fn line(&self) -> Option<Line> {
-        self.line
+    pub fn notice(&self) -> Option<Notice> {
+        self.notice
+    }
+}
+
+/// 2048's pulse, `ticks` after the icon came up: opacity 255 down to 16 and back in steps of 5,
+/// one step each two ticks (`docs/ui/save-notice.md`, "The icon").
+#[must_use]
+pub fn icon_alpha(ticks: u32) -> f32 {
+    let step = (ticks / 2) % 96;
+    let down = step.min(96 - step);
+    (255 - 5 * down).max(16) as f32 / 255.0
+}
+
+/// 2048's picture height, the icon's share of it, and its place: 8 of 544 from the top, 96 of
+/// 960 from the right.
+const PANEL_HEIGHT: f32 = 544.0;
+const PANEL_WIDTH: f32 = 960.0;
+const ICON_HEIGHT: f32 = 64.0;
+const ICON_TOP: f32 = 8.0;
+const ICON_RIGHT: f32 = 96.0;
+
+/// The icon's box `[x, y, width, height]` in a `grid` of square units `(width, height)`, for a
+/// picture `aspect` times as wide as it is tall. Its height follows the grid's height alone.
+#[must_use]
+pub fn icon_rect(grid: (f32, f32), aspect: f32) -> [f32; 4] {
+    let height = grid.1 * ICON_HEIGHT / PANEL_HEIGHT;
+    let width = height * aspect;
+    [
+        grid.0 * (1.0 - ICON_RIGHT / PANEL_WIDTH) - width,
+        grid.1 * ICON_TOP / PANEL_HEIGHT,
+        width,
+        height,
+    ]
+}
+
+/// The icon's picture at `rect`, `uv` naming it in the caller's sheet.
+#[must_use]
+pub fn draw_icon(rect: [f32; 4], uv: [f32; 4], alpha: f32) -> Draw {
+    Draw::Sprite {
+        rect,
+        uv,
+        color: [1.0, 1.0, 1.0, alpha],
     }
 }
 
@@ -215,29 +219,10 @@ fn say(strings: &StringTable, ids: &[&str], own: &str, last: &str) -> String {
         .to_string()
 }
 
-/// The words of `line` for a title wording it with `disc`.
+/// The line of a save that failed.
 #[must_use]
-pub fn text(line: Line, disc: &SaveWords, strings: &StringTable) -> String {
-    match line {
-        Line::Saving(source) => {
-            let ids = match source {
-                Source::Records => disc.saving,
-                Source::Settings => disc.saving_settings,
-                Source::Ghost => disc.saving_ghost,
-                _ => &[],
-            };
-            say(strings, ids, words::BUSY, "SAVING")
-        }
-        Line::Saved(source) => {
-            let ids = match source {
-                Source::Records | Source::Settings => disc.saved,
-                Source::Ghost => disc.saved_ghost,
-                _ => &[],
-            };
-            say(strings, ids, words::DONE, "SAVED")
-        }
-        Line::Failed(_) => say(strings, &[], words::FAILED_LINE, "SAVE FAILED. TRY AGAIN?"),
-    }
+pub fn failed_text(strings: &StringTable) -> String {
+    say(strings, &[], words::FAILED_LINE, "SAVE FAILED")
 }
 
 /// What is asked about a `source` that was not saved: the disc's own question where it has one.
@@ -275,7 +260,6 @@ const PADDING: f32 = 3.0;
 /// The least gap between the box and the grid's sides.
 const MARGIN: f32 = 4.0;
 const BACKING: [f32; 4] = [0.02, 0.03, 0.05, 0.85];
-const TEXT: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 const WARNING: [f32; 4] = [1.0, 0.72, 0.3, 1.0];
 
 /// Where the line stands.
@@ -322,9 +306,9 @@ pub fn corner_above(text: &str, grid: (f32, f32), taken: &[[f32; 4]]) -> f32 {
     }
 }
 
-/// The line's box and its words.
+/// The failure line's box and its words.
 #[must_use]
-pub fn draw(line: Line, text: &str, grid: (f32, f32), place: Place) -> Vec<Draw> {
+pub fn draw(text: &str, grid: (f32, f32), place: Place) -> Vec<Draw> {
     let rect = bounds(text, grid, place);
     vec![
         Draw::Fill {
@@ -335,11 +319,7 @@ pub fn draw(line: Line, text: &str, grid: (f32, f32), place: Place) -> Vec<Draw>
             x: rect[0] + rect[2] * 0.5,
             y: rect[1] + PADDING,
             scale: SCALE,
-            color: if matches!(line, Line::Failed(_)) {
-                WARNING
-            } else {
-                TEXT
-            },
+            color: WARNING,
             border: None,
             align: Align::Centre,
             text: text.to_string(),

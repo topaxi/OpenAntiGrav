@@ -7,7 +7,7 @@ const SECOND: u32 = 60;
 
 /// Ticks `notice` for `ticks` with a writer that is still running, then returns what was on
 /// screen at each.
-fn run(notice: &mut SaveNotice, ticks: u32, pending: Sources) -> Vec<Option<Line>> {
+fn run(notice: &mut SaveNotice, ticks: u32, pending: Sources) -> Vec<Option<Notice>> {
     (0..ticks)
         .map(|_| notice.tick(pending, Sources::NONE))
         .collect()
@@ -26,35 +26,63 @@ fn a_write_of_under_half_a_second_shows_nothing() {
 }
 
 #[test]
-fn a_write_of_over_half_a_second_raises_the_line_and_holds_it() {
+fn a_write_of_over_half_a_second_raises_the_icon_for_at_least_a_second_and_no_saved_sign() {
     let mut notice = SaveNotice::default();
     let while_writing = run(&mut notice, 6 * SECOND / 10, records());
     assert_eq!(while_writing[RAISE_AFTER as usize - 2], None);
     assert_eq!(
         while_writing[RAISE_AFTER as usize - 1],
-        Some(Line::Saving(Source::Records))
+        Some(Notice::Saving {
+            source: Source::Records,
+            alpha: 1.0
+        })
     );
     let after = run(&mut notice, 4 * SECOND, Sources::NONE);
-    let saving = after
+    let held = after
         .iter()
-        .take_while(|line| **line == Some(Line::Saving(Source::Records)))
+        .take_while(|notice| matches!(notice, Some(Notice::Saving { .. })))
         .count() as u32;
     let shown = 6 * SECOND / 10 - RAISE_AFTER + 1;
-    assert_eq!(
-        shown + saving,
-        MIN_SHOWN,
-        "the saving line holds its minimum"
-    );
-    let saved = after[saving as usize..]
-        .iter()
-        .take_while(|line| **line == Some(Line::Saved(Source::Records)))
-        .count() as u32;
-    assert_eq!(saved, SAVED_FOR);
+    assert_eq!(shown + held, MIN_SHOWN, "the icon holds its minimum");
+    assert!(after[held as usize..].iter().all(Option::is_none));
+}
+
+#[test]
+fn a_write_that_outlasts_the_minimum_keeps_the_icon_up_until_it_ends() {
+    let mut notice = SaveNotice::default();
+    let while_writing = run(&mut notice, 4 * SECOND, records());
     assert!(
-        after[(saving + saved) as usize..]
+        while_writing[RAISE_AFTER as usize - 1..]
             .iter()
-            .all(Option::is_none)
+            .all(|notice| matches!(notice, Some(Notice::Saving { .. })))
     );
+    assert_eq!(notice.tick(Sources::NONE, Sources::NONE), None);
+}
+
+#[test]
+fn the_icon_pulses_as_2048s_does() {
+    assert_eq!(icon_alpha(0), 1.0);
+    assert_eq!(icon_alpha(2), 250.0 / 255.0);
+    assert_eq!(icon_alpha(96), 16.0 / 255.0, "the bottom of the swing");
+    assert_eq!(icon_alpha(192), 1.0, "3.2 s a cycle");
+    assert_eq!(
+        icon_alpha(48),
+        icon_alpha(144),
+        "it comes back the way it went"
+    );
+}
+
+#[test]
+fn the_icon_stands_where_2048_puts_it_at_any_shape() {
+    for (width, height) in [(960.0, 544.0), (640.0, 480.0), (2560.0, 1080.0)] {
+        let [x, y, wide, high] = icon_rect((width, height), 1.0);
+        assert_eq!(high, height * 64.0 / 544.0);
+        assert_eq!(wide, high);
+        assert_eq!(y, height * 8.0 / 544.0);
+        assert!((width - (x + wide) - width * 0.1).abs() < 1e-3);
+    }
+    let [_, _, wide, high] = icon_rect((960.0, 544.0), 2.0);
+    assert_eq!(wide, 2.0 * high, "a wide picture keeps its shape");
 }
 
 #[test]
@@ -64,7 +92,7 @@ fn a_failure_shows_at_once_and_a_retry_that_succeeds_ends_quietly() {
     notice.tick(settings, Sources::NONE);
     assert_eq!(
         notice.tick(Sources::NONE, settings),
-        Some(Line::Failed(Source::Settings))
+        Some(Notice::Failed(Source::Settings))
     );
     // Retried: the failure is answered, the writer runs briefly and succeeds.
     let retry = run(&mut notice, 3, settings);
@@ -73,36 +101,46 @@ fn a_failure_shows_at_once_and_a_retry_that_succeeds_ends_quietly() {
 }
 
 #[test]
-fn only_the_four_full_saves_raise_the_line_but_all_report_failures() {
+fn only_the_four_full_saves_raise_the_icon_but_all_report_failures() {
     for source in Source::ALL {
         let mut notice = SaveNotice::default();
-        let lines = run(&mut notice, 2 * SECOND, Sources::NONE.with(source));
+        let notices = run(&mut notice, 2 * SECOND, Sources::NONE.with(source));
         assert_eq!(
-            lines.iter().any(Option::is_some),
+            notices.iter().any(Option::is_some),
             source.shows_progress(),
             "{source:?}"
         );
         assert_eq!(
             notice.tick(Sources::NONE, Sources::NONE.with(source)),
-            Some(Line::Failed(source))
+            Some(Notice::Failed(source))
         );
     }
+}
+
+#[test]
+fn a_failed_save_reads_save_failed_and_nothing_more() {
+    assert_eq!(failed_text(&project_table(None)), "SAVE FAILED");
 }
 
 #[test]
 fn a_not_used_disc_string_falls_back_to_the_next_id_then_the_engines_word() {
     let mut table = project_table(None);
     let disc = SaveWords {
-        saving: &["FIRST", "SECOND"],
+        retry_profile: &["FIRST", "SECOND"],
         ..SaveWords::NONE
     };
-    let line = Line::Saving(Source::Records);
-    assert_eq!(text(line, &disc, &table), "SAVING");
+    assert_eq!(
+        question(Source::Records, &disc, &table),
+        "SAVE FAILED. TRY AGAIN?"
+    );
     table.merge(HashMap::from([
         ("FIRST".to_string(), "Not Used".to_string()),
-        ("SECOND".to_string(), "Saving Profile".to_string()),
+        ("SECOND".to_string(), "Save the profile again?".to_string()),
     ]));
-    assert_eq!(text(line, &disc, &table), "Saving Profile");
+    assert_eq!(
+        question(Source::Records, &disc, &table),
+        "Save the profile again?"
+    );
 }
 
 #[test]
@@ -135,7 +173,7 @@ fn a_failed_save_is_asked_about_in_the_discs_words_where_it_has_them() {
 #[test]
 fn the_corner_line_steps_above_a_hint_that_reaches_it() {
     let grid = (480.0, 272.0);
-    let text = "SAVING PROFILE";
+    let text = "SAVE FAILED";
     let [x, _, width, height] = bounds(text, grid, Place::Corner { bottom: grid.1 });
     assert_eq!(x + width, grid.0, "flush with the right edge");
     let beside = [0.0, 255.0, x - 1.0, 12.0];

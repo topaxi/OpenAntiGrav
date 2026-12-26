@@ -431,7 +431,7 @@ pub(crate) struct Session {
     /// once: the chooser's own until a disc is picked, the title's after.
     pub(crate) cursor_sheet: oag_hud::sprite::Sheet,
     /// Which title `cursor_sheet` was built for; `None` is the chooser's.
-    pub(crate) cursor_title: Option<&'static str>,
+    pub(crate) cursor_title: Option<(&'static str, usize)>,
     /// Set whenever the loop is about to stall on a load, so the frame that
     /// carries it is dropped from [`Session::meter`] rather than measured.
     ///

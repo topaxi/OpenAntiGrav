@@ -242,7 +242,7 @@ fn the_generated_textures_are_antialiased_and_reach_the_overlay_sheet() {
     let partial = (0..disc.width).any(|x| (1..255).contains(&alpha(disc, x, x)));
     assert!(partial, "an antialiased edge has partial coverage");
     assert_eq!(alpha(&images[1], 128, 128), 0, "the ring is hollow");
-    let sheet = crate::cursor::sheet(crate::cursor::LAUNCHER);
+    let sheet = crate::cursor::sheet(crate::cursor::LAUNCHER, None);
     assert!(Art::from_sheet(&sheet).is_some());
     assert!(Art::from_sheet(&oag_hud::sprite::Sheet::default()).is_none());
 }

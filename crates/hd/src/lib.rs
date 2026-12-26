@@ -388,6 +388,7 @@ pub const TITLE: &Title = &Title {
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
     save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
+    save_icon: &oag_title::save_icon::SaveIcon::HD_CELLS,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Hd,
         definition_entry: Some(campaign::DEFINITION_ENTRY),

@@ -499,7 +499,7 @@ pub(crate) fn overlay_pass(
 ) -> anyhow::Result<()> {
     let px = (size.0 as f32, size.1 as f32);
     let space = oag_present::perf::grid(size);
-    let sheet = crate::cursor::sheet(crate::cursor::LAUNCHER);
+    let sheet = crate::cursor::sheet(crate::cursor::LAUNCHER, None);
     let mut renderer = crate::render::Renderer::new(
         device,
         queue,

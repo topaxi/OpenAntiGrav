@@ -348,17 +348,11 @@ pub const TITLE: &Title = &Title {
     // (`docs/formats/pure-campaign.md`).
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
-    // Pure keys its strings by their English wording (`docs/ui/save-notice.md`). Its disc has
-    // no retry question.
-    save_words: &oag_title::save_words::SaveWords {
-        saving: &["Autosaving profile"],
-        saving_settings: &["Text->SaveSettingsProperly"],
-        saving_ghost: &["Autosaving ghost ship"],
-        saved: &["Profile autosaved"],
-        saved_ghost: &["Ghost ship saved"],
-        retry_profile: &[],
-        retry_ghost: &[],
-    },
+    // Pure keys its strings by their English wording, and its disc has no retry question
+    // (`docs/ui/save-notice.md`).
+    save_words: &oag_title::save_words::SaveWords::NONE,
+    // No save picture is among the disc's textures or models.
+    save_icon: &oag_title::save_icon::SaveIcon::Own,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,
         definition_entry: None,

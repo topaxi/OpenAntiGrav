@@ -997,6 +997,52 @@ fn load_atlases(
 
 /// A HUD `<Mode3D>` model as a [`oag_mesh::mesh::Model`], with its picture.
 ///
+/// A HUD model read off the disc and built.
+fn read_model(
+    archives: &mut oag_assets::Archives,
+    src: &str,
+) -> anyhow::Result<oag_mesh::mesh::Model> {
+    use anyhow::Context as _;
+    let blob = archives.read_name(src).context("unavailable")?;
+    build_model(archives, src, &blob).context("did not build")
+}
+
+/// A HUD model of the disc, drawn flat with its longer side `pixels` long.
+///
+/// # Errors
+///
+/// Fails when the model does not read or build, or draws nothing flat.
+#[cfg(feature = "view")]
+pub fn flat_hud_model(
+    archives: &mut oag_assets::Archives,
+    src: &str,
+    pixels: u32,
+) -> anyhow::Result<oag_hud::sprite::DecodedImage> {
+    let mut model = read_model(archives, src)?;
+    let extent = model
+        .vertices
+        .iter()
+        .flat_map(|v| [v.position[0].abs(), v.position[1].abs()])
+        .fold(f32::EPSILON, f32::max);
+    let scale = pixels as f32 * 0.5 / extent;
+    for vertex in &mut model.vertices {
+        for at in &mut vertex.position {
+            *at *= scale;
+        }
+    }
+    let flat = model_raster::raster(&model, 0.0)
+        .ok_or_else(|| anyhow::anyhow!("no triangles or no texture to draw flat"))?;
+    Ok(oag_hud::sprite::DecodedImage {
+        src: src.to_string(),
+        width: flat.width,
+        height: flat.height,
+        rgba: flat.rgba,
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    })
+}
+
 /// A PS2 model embeds an empty texture block by design; its picture is the
 /// texture set in the entry before it. Only tried when every slot is empty, so
 /// a PSP model never reaches the directory-position rule.
@@ -1111,17 +1157,10 @@ fn vex_model_art(
 
     let mut out = Vec::new();
     for src in wanted {
-        let blob = match archives.read_name(src) {
-            Ok(blob) => blob,
-            Err(why) => {
-                report.push(format!("HUD model {src} unavailable ({why})"));
-                continue;
-            }
-        };
-        let model = match build_model(archives, src, &blob) {
+        let model = match read_model(archives, src) {
             Ok(model) => model,
             Err(why) => {
-                report.push(format!("HUD model {src} did not build ({why})"));
+                report.push(format!("HUD model {src}: {why:#}"));
                 continue;
             }
         };
