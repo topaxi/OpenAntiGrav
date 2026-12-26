@@ -169,6 +169,38 @@ impl super::Session {
         out
     }
 
+    /// The boxes `[x, y, width, height]` of what the player reads along the foot of the screen,
+    /// the hints and a menu's ticker, in the grid `space` laid over the window rectangle `rect`.
+    pub(super) fn footer_boxes(
+        &mut self,
+        space: Space,
+        rect: (f32, f32, f32, f32),
+    ) -> Vec<[f32; 4]> {
+        let ticker = self.stack.menus().and_then(|stage| stage.ticker_box());
+        let Some(screen) = self.hints_on_screen() else {
+            return Vec::new();
+        };
+        let place = |x: f32, y: f32| {
+            let window = from_grid(
+                screen.space,
+                screen.rect,
+                inset_point((x, y), screen.inset, screen.space),
+            );
+            crate::render::to_grid(space, rect, window)
+        };
+        screen
+            .hints
+            .iter()
+            .map(|hint| hint.rect)
+            .chain(ticker)
+            .map(|[x, y, width, height]| {
+                let (left, top) = place(x, y);
+                let (right, bottom) = place(x + width, y + height);
+                [left, top, right - left, bottom - top]
+            })
+            .collect()
+    }
+
     /// The window pixel at the middle of the hint that presses `press`: where a click makes it.
     pub(crate) fn hint_pixel(&mut self, press: Press) -> Option<(f32, f32)> {
         let screen = self.hints_on_screen()?;

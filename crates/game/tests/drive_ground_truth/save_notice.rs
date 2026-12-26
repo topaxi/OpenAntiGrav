@@ -67,8 +67,8 @@ fn escape_leaves_a_failed_save_and_it_is_not_asked_again() {
     );
 }
 
-/// The top centre of the main menu's frame, with `env` set.
-fn top_of_the_menu(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
+/// The lower right corner of the main menu's frame, with `env` set.
+fn corner_of_the_menu(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
     let shot = oag_testdata::scratch::dir(tag);
     let path = shot.join("menu.png");
     let run = drive_args(
@@ -89,10 +89,10 @@ fn top_of_the_menu(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
     let (width, height) = (info.width as usize, info.height as usize);
     let row = info.line_size;
     let channels = row / width;
-    (0..height / 12)
+    (height - height / 12..height)
         .flat_map(|y| {
-            let start = y * row + width * 2 / 5 * channels;
-            pixels[start..start + width / 5 * channels].to_vec()
+            let start = y * row + width * 9 / 10 * channels;
+            pixels[start..start + width / 10 * channels].to_vec()
         })
         .collect()
 }
@@ -101,8 +101,8 @@ fn top_of_the_menu(image: &Path, tag: &str, env: &[(&str, &str)]) -> Vec<u8> {
 #[ignore = "needs a Pulse disc image under data/images/"]
 fn a_slow_save_is_drawn_over_the_menu() {
     let Some(image) = pulse() else { return };
-    let without = top_of_the_menu(&image, "save-without", &[]);
-    let with = top_of_the_menu(&image, "save-with", &[("OAG_TEST_SAVE_STUCK", "records")]);
+    let without = corner_of_the_menu(&image, "save-without", &[]);
+    let with = corner_of_the_menu(&image, "save-with", &[("OAG_TEST_SAVE_STUCK", "records")]);
     assert!(without != with, "the line is on the frame");
 }
 

@@ -108,6 +108,19 @@ impl MenuStage {
         Some((draw, (x, x + width)))
     }
 
+    /// Where the ticker scrolls, `[x, y, width, height]` in the grid the page draws in; `None`
+    /// where no ticker is drawn.
+    #[must_use]
+    pub(crate) fn ticker_box(&self) -> Option<[f32; 4]> {
+        if self.pause_scrim.is_some() {
+            return None;
+        }
+        let layout = self.ticker.as_ref()?;
+        let [x, y, width, height] = layout.viewport;
+        // One line of text at the top of the viewport, which is authored twice as tall.
+        Some(self.skin.reach().moved([x, y, width, height.min(16.0)]))
+    }
+
     /// `description` typed along the footer's `TextInfo` viewport (Wipeout
     /// Pure's selection-screen description line) `since` seconds after its
     /// screen appeared; nothing on a source with no such viewport.

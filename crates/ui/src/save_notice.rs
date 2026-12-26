@@ -22,8 +22,11 @@ pub mod words {
     pub const BUSY: &str = "OAG_SAVE_BUSY";
     /// The line of a save that has ended well.
     pub const DONE: &str = "OAG_SAVE_DONE";
-    /// The line of a save that failed, and the prompt's heading.
+    /// The prompt's question where the disc words none.
     pub const FAILED: &str = "OAG_SAVE_FAILED";
+    /// The line of a save that failed, which is up where there is nothing to answer too. Its own
+    /// name so the line's wording is changed here without changing the prompt's.
+    pub const FAILED_LINE: &str = FAILED;
     /// The prompt's answer that saves again.
     pub const RETRY: &str = "OAG_SAVE_RETRY";
     /// The prompt's answer that leaves it.
@@ -233,7 +236,7 @@ pub fn text(line: Line, disc: &SaveWords, strings: &StringTable) -> String {
             };
             say(strings, ids, words::DONE, "SAVED")
         }
-        Line::Failed(_) => say(strings, &[], words::FAILED, "SAVE FAILED. TRY AGAIN?"),
+        Line::Failed(_) => say(strings, &[], words::FAILED_LINE, "SAVE FAILED. TRY AGAIN?"),
     }
 }
 
@@ -275,22 +278,62 @@ const BACKING: [f32; 4] = [0.02, 0.03, 0.05, 0.85];
 const TEXT: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 const WARNING: [f32; 4] = [1.0, 0.72, 0.3, 1.0];
 
-/// The line's box, a tab flush with the top edge of a `grid` wide `(width, height)`: low
-/// enough to clear the pickup icon of a split screen's upper view.
+/// Where the line stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Place {
+    /// A tab flush with the top edge, centred: for a race, whose HUD has the lower corners. Low
+    /// enough to clear the pickup icon of a split screen's upper view.
+    Top,
+    /// The right-hand corner: for the menus. `bottom` is the box's lower edge, the grid's height
+    /// unless a footer hint reaches the corner.
+    Corner { bottom: f32 },
+}
+
+/// The line's box `[x, y, width, height]` in a `grid` wide `(width, height)`.
 #[must_use]
-pub fn draw(line: Line, text: &str, grid: (f32, f32)) -> Vec<Draw> {
+pub fn bounds(text: &str, grid: (f32, f32), place: Place) -> [f32; 4] {
     let width = (text.chars().count() as f32 * CHAR_WIDTH * SCALE + 2.0 * PADDING)
         .min(grid.0 - 2.0 * MARGIN);
     let height = GLYPH_HEIGHT * SCALE + 2.0 * PADDING;
-    let left = (grid.0 - width) * 0.5;
+    match place {
+        Place::Top => [(grid.0 - width) * 0.5, 0.0, width, height],
+        Place::Corner { bottom } => [grid.0 - width, bottom - height, width, height],
+    }
+}
+
+/// The corner box's lower edge that keeps it off every one of `taken`, `[x, y, width, height]`
+/// in the same grid: the grid's height, or just above whatever reaches the corner.
+#[must_use]
+pub fn corner_above(text: &str, grid: (f32, f32), taken: &[[f32; 4]]) -> f32 {
+    let mut bottom = grid.1;
+    loop {
+        let [x, y, width, height] = bounds(text, grid, Place::Corner { bottom });
+        let top_of_reached = taken
+            .iter()
+            .filter(|[left, top, wide, high]| {
+                *left < x + width && left + wide > x && *top < y + height && top + high > y
+            })
+            .map(|[_, top, _, _]| *top)
+            .reduce(f32::min);
+        match top_of_reached {
+            Some(top) if top < bottom => bottom = top,
+            _ => return bottom,
+        }
+    }
+}
+
+/// The line's box and its words.
+#[must_use]
+pub fn draw(line: Line, text: &str, grid: (f32, f32), place: Place) -> Vec<Draw> {
+    let rect = bounds(text, grid, place);
     vec![
         Draw::Fill {
-            rect: [left, 0.0, width, height],
+            rect,
             color: BACKING,
         },
         Draw::Text {
-            x: grid.0 * 0.5,
-            y: PADDING,
+            x: rect[0] + rect[2] * 0.5,
+            y: rect[1] + PADDING,
             scale: SCALE,
             color: if matches!(line, Line::Failed(_)) {
                 WARNING

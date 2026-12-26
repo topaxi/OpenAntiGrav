@@ -237,10 +237,20 @@ fn the_save_notice_hears_of_a_ghost_that_could_not_be_written() {
     let blocked = dir.join("blocked.oag-replay");
     std::fs::create_dir(&blocked).expect("a directory in the way");
     let key = key();
-    save_in_background_to(blocked, key.clone(), replay(&key, 600));
+    save_in_background_to(blocked.clone(), key.clone(), replay(&key, 600));
     crate::records::finish_background_saves();
     assert_eq!(
         crate::save_report::snapshot(),
         (Sources::NONE, Sources::NONE.with(Source::Ghost))
+    );
+
+    std::fs::remove_dir(&blocked).expect("out of the way");
+    let retry = crate::save_report::take(Source::Ghost).expect("what a retry needs");
+    assert!(retry.write_again().is_none(), "written without the game");
+    crate::records::finish_background_saves();
+    assert!(blocked.is_file(), "the retry wrote it");
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE)
     );
 }

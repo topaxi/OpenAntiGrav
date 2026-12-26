@@ -131,3 +131,20 @@ fn a_failed_save_is_asked_about_in_the_discs_words_where_it_has_them() {
     );
     assert_eq!(answers(&table), ("YES".to_string(), "NO".to_string()));
 }
+
+#[test]
+fn the_corner_line_steps_above_a_hint_that_reaches_it() {
+    let grid = (480.0, 272.0);
+    let text = "SAVING PROFILE";
+    let [x, _, width, height] = bounds(text, grid, Place::Corner { bottom: grid.1 });
+    assert_eq!(x + width, grid.0, "flush with the right edge");
+    let beside = [0.0, 255.0, x - 1.0, 12.0];
+    assert_eq!(corner_above(text, grid, &[beside]), grid.1);
+    let reaching = [x - 10.0, 255.0, 30.0, 12.0];
+    assert_eq!(corner_above(text, grid, &[beside, reaching]), 255.0);
+    let and_one_above = [x, 250.0 - height, 30.0, height];
+    assert_eq!(
+        corner_above(text, grid, &[reaching, and_one_above]),
+        and_one_above[1]
+    );
+}

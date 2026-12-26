@@ -47,6 +47,27 @@ pub enum Retry {
 }
 
 impl Retry {
+    /// Writes again what a writer on its own thread was given, or hands back what only the
+    /// running game can write.
+    #[must_use]
+    pub fn write_again(self) -> Option<Self> {
+        match self {
+            Self::Ghost { path, key, replay } => {
+                crate::ghosts::save_in_background_to(path, key, *replay);
+            }
+            Self::Replay {
+                root,
+                target,
+                replay,
+            } => crate::replays::write_auto_in_background(root, target, replay),
+            Self::Music { path, title, state } => {
+                crate::music_state::write_in_background(path, title, state);
+            }
+            other => return Some(other),
+        }
+        None
+    }
+
     fn source(&self) -> Source {
         match self {
             Self::Records => Source::Records,

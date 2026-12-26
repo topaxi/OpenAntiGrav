@@ -1,13 +1,15 @@
 //! The save notice in a running game: the line over whatever is on screen, and the question
 //! asked about a failed save once nothing is being driven (`docs/ui/save-notice.md`).
 
+use oag_display::space::Space;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
-use oag_ui::save_notice::{self, SaveNotice, Source};
+use oag_ui::save_notice::{self, Place, SaveNotice, Source, Sources};
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 
 use super::Session;
 use crate::app::overlay::{Prompt, Purpose};
+use crate::app::stage::Stage;
 use crate::save_report::{self, Retry};
 use oag_title::save_words::SaveWords;
 
@@ -19,35 +21,45 @@ pub(crate) struct State {
     asked: Option<Source>,
 }
 
+impl State {
+    /// The source to ask about now, if any. `showing` is the source of the save prompt on
+    /// screen and `free` whether the menus can take a prompt. A prompt that went away without an
+    /// answer leaves its failure, which is asked again once the menus are free.
+    fn ask(&mut self, failed: Sources, showing: Option<Source>, free: bool) -> Option<Source> {
+        if let Some(asked) = self.asked {
+            if showing != Some(asked) {
+                self.asked = None;
+            }
+            return None;
+        }
+        let source = failed.first().filter(|_| free)?;
+        self.asked = Some(source);
+        Some(source)
+    }
+}
+
 impl Session {
     /// One tick: reads what the writers say, and asks about a failure when the menus are up
     /// with nothing else on them.
     pub(crate) fn tick_saves(&mut self) {
         let (pending, failed) = save_report::snapshot();
         self.saves.model.tick(pending, failed);
-        if let Some(source) = self.saves.asked {
-            // Closed by another route than an answer: the failure stays and is asked again.
-            if !self.stack.menus().is_some_and(|stage| {
-                stage
-                    .prompt
-                    .as_ref()
-                    .is_some_and(|prompt| prompt.purpose == Purpose::SaveFailed(source))
-            }) {
-                self.saves.asked = None;
-            }
-            return;
-        }
-        let Some(source) = failed.first() else {
-            return;
-        };
-        if !self.stack.menu_tree_on_top()
-            || !self
+        let showing = self
+            .stack
+            .menus()
+            .and_then(|stage| stage.prompt.as_ref())
+            .and_then(|prompt| match prompt.purpose {
+                Purpose::SaveFailed(source) => Some(source),
+                _ => None,
+            });
+        let free = self.stack.menu_tree_on_top()
+            && self
                 .stack
                 .menus()
-                .is_some_and(|stage| stage.prompt.is_none())
-        {
+                .is_some_and(|stage| stage.prompt.is_none());
+        let Some(source) = self.saves.ask(failed, showing, free) else {
             return;
-        }
+        };
         let (disc, strings) = self.save_words();
         let (yes, no) = save_notice::answers(&strings);
         let labels = ConfirmLabels {
@@ -61,7 +73,6 @@ impl Session {
                 Purpose::SaveFailed(source),
                 Confirm::opened_on_yes(labels),
             ));
-            self.saves.asked = Some(source);
         }
     }
 
@@ -76,13 +87,24 @@ impl Session {
         }
     }
 
-    /// The line over the screen, in the overlay's `grid`. Empty while the prompt says it.
-    pub(crate) fn save_screen(&self, grid: (f32, f32)) -> Vec<Draw> {
+    /// The line over the screen, in the overlay's grid and window rectangle: at the top of a
+    /// race, else in the right-hand corner above any footer text that reaches it. Empty while the
+    /// prompt says it.
+    pub(crate) fn save_screen(&mut self, overlay: Space, rect: (f32, f32, f32, f32)) -> Vec<Draw> {
         let (Some(line), None) = (self.saves.model.line(), self.saves.asked) else {
             return Vec::new();
         };
         let (disc, strings) = self.save_words();
-        save_notice::draw(line, &save_notice::text(line, &disc, &strings), grid)
+        let text = save_notice::text(line, &disc, &strings);
+        let place = if matches!(self.stack.top(), Stage::Race(_)) {
+            Place::Top
+        } else {
+            let footer = self.footer_boxes(overlay, rect);
+            Place::Corner {
+                bottom: save_notice::corner_above(&text, overlay.size, &footer),
+            }
+        };
+        save_notice::draw(line, &text, overlay.size, place)
     }
 
     /// The words of the line on screen, for the drive's report.
@@ -101,21 +123,11 @@ impl Session {
         if !again {
             return;
         }
-        match retry {
-            Retry::Records => crate::records::save_in_background(&self.records),
-            Retry::Settings => self.benchmark.save_in_background(&self.settings),
-            Retry::Ghost { path, key, replay } => {
-                crate::ghosts::save_in_background_to(path, key, *replay);
-            }
-            Retry::Replay {
-                root,
-                target,
-                replay,
-            } => crate::replays::write_auto_in_background(root, target, replay),
-            Retry::Music { path, title, state } => {
-                crate::music_state::write_in_background(path, title, state);
-            }
-            Retry::Pilot { dir, name, text } => {
+        match retry.write_again() {
+            None => {}
+            Some(Retry::Records) => crate::records::save_in_background(&self.records),
+            Some(Retry::Settings) => self.benchmark.save_in_background(&self.settings),
+            Some(Retry::Pilot { dir, name, text }) => {
                 match super::pilot_editor::write_pilot(&dir, &name, &text) {
                     Ok(()) => self.reload_pilot_roster(None),
                     Err(e) => {
@@ -124,7 +136,27 @@ impl Session {
                     }
                 }
             }
-            Retry::Keep(entry) => self.keep_replay(*entry),
+            Some(Retry::Keep(entry)) => self.keep_replay(*entry),
+            Some(Retry::Ghost { .. } | Retry::Replay { .. } | Retry::Music { .. }) => {
+                unreachable!("written again above")
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_prompt_replaced_by_another_is_asked_again() {
+        let failed = Sources::NONE.with(Source::Records);
+        let mut state = State::default();
+        assert_eq!(state.ask(failed, None, true), Some(Source::Records));
+        assert_eq!(state.ask(failed, Some(Source::Records), false), None);
+        // Another prompt takes its place, and stays for a while.
+        assert_eq!(state.ask(failed, None, false), None);
+        assert_eq!(state.ask(failed, None, false), None);
+        assert_eq!(state.ask(failed, None, true), Some(Source::Records));
     }
 }

@@ -233,12 +233,22 @@ fn the_save_notice_hears_of_a_race_that_could_not_be_kept() {
     std::fs::create_dir(&blocked).expect("a directory in the way");
     write_auto_in_background(
         dir.to_path_buf(),
-        blocked,
+        blocked.clone(),
         std::sync::Arc::new(replay("altima", 10)),
     );
     finish_background_keeps();
     assert_eq!(
         crate::save_report::snapshot(),
         (Sources::NONE, Sources::NONE.with(Source::Replay))
+    );
+
+    std::fs::remove_dir(&blocked).expect("out of the way");
+    let retry = crate::save_report::take(Source::Replay).expect("what a retry needs");
+    assert!(retry.write_again().is_none(), "written without the game");
+    finish_background_keeps();
+    assert!(blocked.is_file(), "the retry wrote it");
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE)
     );
 }

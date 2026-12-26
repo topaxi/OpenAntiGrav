@@ -1224,7 +1224,6 @@ impl Session {
         list.extend(self.viewer_screen(overlay_space.size));
         // Why a dropped screenshot did not open, over whichever screen it was dropped on.
         list.extend(self.notice_screen(overlay_space.size));
-        list.extend(self.save_screen(overlay_space.size));
         // The TOUCH CONTROLS page's picture of the overlay, over its rows.
         if let Some(stage) = self.stack.menus()
             && let Some(art) = crate::touch_controls::art::Art::from_sheet(&self.cursor_sheet)
@@ -1237,6 +1236,7 @@ impl Session {
                 stage.drawn_ticker_elapsed(),
             ));
         }
+        list.extend(self.save_screen(overlay_space, overlay_rect));
         // The pointer, last of all, so it is over the overlay's own text
         // too. Only where a pointer means something - see
         // `Session::shows_cursor` - and only while there is a mouse over

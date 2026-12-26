@@ -40,6 +40,10 @@ with no thread, clock or file, so another build's writer can feed it.
 - The disc's words are used where the booted title has them (the table above); settings, replay, pilot
   and KEEP failures have no disc wording, and a title with none reads the project's own
   `OAG_SAVE_*` strings.
+- In the menus the line stands flush in the lower right corner. Where a footer hint or the menu
+  ticker reaches that corner, it stands directly above them. In a race, whose HUD has the lower
+  corners, it is a tab at the top edge, centred, low enough to clear the split screen pickup icon.
+  The place is chosen, not measured; it was looked at on Pulse, Pure, HD/Fury, 2048 and Omega.
 - The line is part of the live window's overlay, so a headless capture never carries it.
 - Writes on the frame thread (settings changed in a menu) cannot show a running line, only a failure.
   A web build writes inline, so it shows failures only.
@@ -54,3 +58,8 @@ A debug build reads three variables; a release build ignores them.
 | `OAG_TEST_SAVE_FAIL=settings,records` | The first write of each named source fails |
 | `OAG_TEST_SAVE_DELAY_MS=900` | Every writer waits before it writes |
 | `OAG_TEST_SAVE_STUCK=records` | The source reads as being written for good |
+
+## Open
+
+- The retry of a pilot file and of KEEP has no test.
+- A console build draws the line with `save_notice::bounds` and `draw`; none does yet.
