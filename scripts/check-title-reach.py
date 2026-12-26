@@ -77,6 +77,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/race_stage.rs": 3,
     "crates/game/src/app/race_stage/hd_loyalty.rs": 1,
     "crates/game/src/app/session/campaign.rs": 1,
+    "crates/game/src/app/session/pilot_editor.rs": 1,
     "crates/game/src/app/session/placeholder.rs": 5,
     "crates/game/src/prefetch.rs": 1,
     "crates/game/src/preview.rs": 1,

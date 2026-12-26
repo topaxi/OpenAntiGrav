@@ -72,27 +72,31 @@ pub struct Rows {
 }
 
 impl Rows {
-    /// Reads `title`'s rows off the disc behind `archives`. The error says why there are none,
-    /// and the caller offers the grid instead.
-    pub fn read(
-        archives: &mut oag_assets::Archives,
-        title: &oag_title::Title,
-    ) -> Result<Self, &'static str> {
+    /// The front end's root entry and the hash of the `TagInput` screens entry, which a caller
+    /// reads off its disc for [`Self::parse`]. The error says why the title has no rows.
+    pub fn sources(title: &oag_title::Title) -> Result<(&'static str, u32), &'static str> {
         let data = title
             .profile
             .tag_input
             .ok_or("this title has no TagInput of its own")?;
         let root = title.front_end.ok_or("this title has no front end")?.root;
-        let skin_raw = archives
-            .read_name(root)
-            .map_err(|_| "no front-end root on this disc")?;
-        let skin_xml =
-            oag_tables::fexml::text(&skin_raw).map_err(|_| "front-end root is not text")?;
+        Ok((root, data.screens))
+    }
+
+    /// `title`'s rows out of the two entries [`Self::sources`] names. The error says why there
+    /// are none, and the caller offers the grid instead.
+    pub fn parse(
+        title: &oag_title::Title,
+        root: &[u8],
+        screens: &[u8],
+    ) -> Result<Self, &'static str> {
+        let data = title
+            .profile
+            .tag_input
+            .ok_or("this title has no TagInput of its own")?;
+        let skin_xml = oag_tables::fexml::text(root).map_err(|_| "front-end root is not text")?;
         let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
-        let entry_raw = archives
-            .read_hash(data.screens)
-            .map_err(|_| "no TagInput screens entry on this disc")?;
-        let xml = oag_tables::fexml::text(&entry_raw).map_err(|_| "TagInput entry is not text")?;
+        let xml = oag_tables::fexml::text(screens).map_err(|_| "TagInput entry is not text")?;
         let widget =
             |name| geometry(&xml, &globals, name).ok_or("that TagInput was not found in it");
         Ok(Self {

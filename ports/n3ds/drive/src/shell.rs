@@ -130,7 +130,16 @@ pub fn load(
         .ok()
         .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
     let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
-    let names = match oag_ui_screens::tag_entry::Rows::read(&mut archives, title) {
+    let rows = oag_ui_screens::tag_entry::Rows::sources(title).and_then(|(root, screens)| {
+        let root = archives
+            .read_name(root)
+            .map_err(|_| "no front-end root on this disc")?;
+        let screens = archives
+            .read_hash(screens)
+            .map_err(|_| "no TagInput screens entry on this disc")?;
+        oag_ui_screens::tag_entry::Rows::parse(title, &root, &screens)
+    });
+    let names = match rows {
         Ok(rows) => Some(rows),
         Err(reason) => {
             report.push(format!("name and tag are typed on the grid: {reason}"));
