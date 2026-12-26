@@ -35,6 +35,7 @@ impl Race {
         let SimSetup {
             mode,
             eliminator_kill_target,
+            eliminator_time_limit,
             laps_override,
             weapons_override,
             difficulty,
@@ -115,6 +116,8 @@ impl Race {
             start_boost,
             pilot_assist,
             wall_restitution,
+            pair_restitution,
+            shares_hull_contacts,
             ai_kill_floor,
             pose_override,
             field_poses,
@@ -271,6 +274,19 @@ impl Race {
         // (Wipeout HD, 2048, Omega): data, so no title is named here.
         if let Some(restitution) = wall_restitution {
             physics_laws.wall_restitution = restitution;
+        }
+        if let Some(restitution) = pair_restitution
+            && craft_laws.is_some_and(|laws| laws.update.pair_restitution_from_file.value)
+        {
+            physics_laws.pair.restitution_plus_one = 1.0 + restitution;
+        }
+        if let oag_physics::wall::HullContacts::Nearest { shared } = &mut physics_laws.hull_contacts
+        {
+            *shared = shares_hull_contacts;
+        }
+        if mode.on_zone_mask() {
+            physics_laws.wall_friction =
+                craft_laws.and_then(|laws| laws.update.zone_wall_friction.value);
         }
         // A title whose engine reads the launch multiplier for the player's craft alone (Pure)
         // launches its field unboosted.
@@ -875,6 +891,7 @@ impl Race {
                     breadcrumbs,
                     repeat_falls: Default::default(),
                     weapons_on,
+                    eliminator_time_limit,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
                     respawn_destroyed: false,
@@ -924,6 +941,7 @@ impl Race {
                     eliminator_wrong_way_kill,
                     inertia_frame,
                     physics_laws,
+                    grid_hold: crate::launch_hover::GridHold::of(craft_laws),
                     autopilot_engine,
                     destroyed,
                     weapon_pad_glow,

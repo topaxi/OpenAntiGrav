@@ -56,12 +56,13 @@ impl Sound {
         }
     }
 
-    /// The volume rows, as the desktop's buses take them.
+    /// The volume rows, as the desktop's buses take them; the master stays at full.
     pub fn set_mix(&mut self, volumes: &Volumes) {
         let percent = |percent: u32| Volume::try_from(percent.min(100)).unwrap_or_default();
         self.audio.apply(&Settings {
-            master_volume: percent(volumes.master_volume),
+            music_volume: percent(volumes.music_volume),
             sfx_volume: percent(volumes.sfx_volume),
+            speech_volume: percent(volumes.speech_volume),
             ..Settings::default()
         });
     }

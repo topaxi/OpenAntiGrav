@@ -18,6 +18,8 @@
 
 use crate::RaceSim;
 use oag_core::math::Vec3;
+use oag_physics::ShipControls;
+use oag_physics::grid_hold::GridSlot;
 use oag_physics::hover::{MAX_PROBES, NormalMean, Rig, SpringLaw};
 use oag_race::RaceState;
 use oag_title::craft_laws::CraftLaws;
@@ -79,6 +81,7 @@ pub(crate) fn physics_rig(rig: Option<&HoverRig>) -> Rig {
         downforce_scaled: !rig.downforce_unscaled.value,
         snap: rig.snap.value.unwrap_or(0.0),
         brakes_off: rig.brakes_off.value,
+        grid_damped: rig.grid_damped.value,
     }
 }
 
@@ -141,6 +144,36 @@ pub(crate) fn physics_laws(laws: Option<&CraftLaws>) -> oag_physics::laws::Laws 
             linear: laws.body_linear_damping.value,
             angular: laws.body_angular_damping.value,
         },
+        air: oag_physics::laws::AirLaws {
+            roll_level: laws.update.air_roll_level.value,
+            bias_needs_upright: laws.update.air_bias_needs_upright.value,
+        },
+        airbrake_never_pushes: laws.update.airbrake_never_pushes.value,
+        brakes_level: laws.update.brakes_level.value,
+        local_forces_after_turn: laws.update.local_forces_after_turn.value,
+        rolling_resistance_fades: laws.update.rolling_resistance_fades.value,
+        momentum_rides_body: laws.update.momentum_rides_body.value,
+        vertical_damping_needs_air: laws.update.vertical_damping_needs_air.value,
+        opening_clip: if laws.update.opening_clip_slows.value {
+            oag_physics::wall::OpeningClip::Slowing
+        } else {
+            oag_physics::wall::OpeningClip::Back
+        },
+        floor_restitution: laws.update.floor_restitution.value,
+        stun_waits_for_slowdown: laws.update.stun_waits_for_slowdown.value,
+        hull_contacts: if laws.update.hull_touches_nearest.value {
+            oag_physics::wall::HullContacts::Nearest { shared: false }
+        } else {
+            oag_physics::wall::HullContacts::EveryTriangle
+        },
+        // The race's: its mode says whether the title's Zone friction applies.
+        wall_friction: None,
+        // The race's: `1 +` the disc's `<Collision shipShipCofR>` where the title reads it.
+        pair: oag_physics::laws::PairLaws {
+            restitution_plus_one: pulse.pair.restitution_plus_one,
+            spins: laws.update.pair_spins.value,
+            immovability: laws.update.pair_immovability.value,
+        },
         integrator_steps: laws.integrator_steps.value,
         pitch_damping_grid: laws.code_pitch.map(|pitch| pitch.value.grid_damping),
         // Data, not a craft law: the race overwrites it from the disc's `<Collision>`.
@@ -153,7 +186,60 @@ fn released_ticks(world_tick: u64) -> u64 {
     (world_tick + 1).saturating_sub(oag_race::COUNTDOWN_TICKS) + 1
 }
 
+/// The grid slots a title's craft are held on until the green light (`oag_physics::grid_hold`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GridHold {
+    /// The title holds nobody: the force law alone keeps a craft on its slot.
+    Off,
+    /// The title holds its craft, and no tick has run yet.
+    Unplaced,
+    /// Where each craft stood when the first tick began, by slot.
+    Slots([GridSlot; oag_gameplay::MAX_SHIPS]),
+}
+
+impl GridHold {
+    /// A race's hold before its first tick.
+    pub(super) fn of(laws: Option<&CraftLaws>) -> Self {
+        if laws.is_some_and(|laws| laws.update.grid_holds.value) {
+            Self::Unplaced
+        } else {
+            Self::Off
+        }
+    }
+}
+
 impl RaceSim {
+    /// Before the first step, takes the pose each craft was placed at as its slot.
+    pub(super) fn note_grid_slots(&mut self) {
+        if self.grid_hold == GridHold::Unplaced {
+            self.grid_hold = GridHold::Slots(std::array::from_fn(|slot| {
+                GridSlot::of(&self.world.ships[slot].physics.body)
+            }));
+        }
+    }
+
+    /// Takes the stick off a computer-flown craft that is held on its slot. A held craft turns
+    /// its stick into an angular rate it cannot spend, and leaves the grid with it; the
+    /// original's opponents wait with none (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`,
+    /// "Live").
+    pub(super) fn steady_on_the_grid(&self, slot: usize, controls: &mut ShipControls) {
+        if self.grid_hold != GridHold::Off && self.world.ships[slot].physics.on_grid {
+            controls.steer_x = 0.0;
+        }
+    }
+
+    /// After every craft was stepped, puts those still in the grid state back on their slots.
+    pub(super) fn hold_grid(&mut self) {
+        let GridHold::Slots(slots) = self.grid_hold else {
+            return;
+        };
+        for (ship, slot) in self.world.ships.iter_mut().zip(&slots) {
+            if ship.physics.on_grid {
+                slot.hold(&mut ship.physics.body);
+            }
+        }
+    }
+
     /// Writes this tick's grid hover clamp to every craft (`None` for a title with none), the
     /// title's hover probe set and its steering clamp.
     pub(super) fn set_hover_caps(&mut self) {

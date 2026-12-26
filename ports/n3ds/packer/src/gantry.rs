@@ -64,7 +64,10 @@ pub fn adverts(spec: &str, name: &str, blob: &[u8]) -> Result<Vec<Card>> {
     let manifest = oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&listed));
     let road = mesh::build_with_textures(name, blob, None)?;
     let mut report = Vec::new();
-    let cards = oag_raceplay::adverts::load(&mut archives, &manifest, &road, adverts, &mut report);
+    // A converted folder holds one draw from the pool, the desktop's default seed's.
+    let seed = oag_raceplay::adverts::pool_seed(&oag_raceplay::Options::default(), name);
+    let cards =
+        oag_raceplay::adverts::load(&mut archives, &manifest, &road, adverts, seed, &mut report);
     report.iter().for_each(|line| println!("{line}"));
     Ok(cards)
 }

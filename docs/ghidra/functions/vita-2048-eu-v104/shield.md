@@ -316,10 +316,33 @@ player, second pads, opponents and a mod's `give-shield`. An HD guest craft in o
 2048's own events authors no time: the original would raise nothing for it, ours keeps
 the table's (chosen). **HD**: checked, differs, always the table's.
 
-**Open**: an Eliminator absorb raises no Shield in 2048. `Craft_AbsorbHeldWeapon`
-(`0x812d0000`) sets no bit `0x20`, and an instruction search finds one setter on the
-weapon slot, the fire press (`0x8120f876`). Ours still runs Pulse's absorb there
-(`oag_raceplay`'s `eliminator_absorb`) for the weapon table's time.
+### The Eliminator's absorb
+
+2026-12-26, static, 85. Pulse and HD turn the weapon an Eliminator's absorb spends into a Shield. 2048
+never does. What it pays depends on the event:
+
+| Event | `m_bSoloScoring` | An absorb in the original |
+| --- | --- | --- |
+| all 15 single-player Eliminators of `SP.xml` | `true` | pays the table's energy, with the feedback |
+| the 11 multiplayer ones | empty | spends the weapon for nothing |
+
+- **No Shield.** `Craft_AbsorbHeldWeapon` (`0x812d0000`) tests no Eliminator mode and sets no bit
+  `0x20`; an instruction search finds one setter on the weapon slot, the fire press (`0x8120f876`).
+- **The byte.** The Eliminator's craft factory (`0x812bf360`) copies the mode object's `+0x440` into
+  the craft's "may absorb" (`0x812c564e`), which `Craft_CanAbsorb` tests. The constructor writes `0`
+  (`0x812be75e`), the class's schema registers the offset as `m_bSoloScoring` (`0x812bf046`), so the
+  event's XML fills it, and the mode's start clears it for a multiplayer event (`0x812bf50a`).
+- **Under a running Autopilot** (bit `0x800`) the function stores `0` at `+0x148` and returns before
+  it clears the slot: the Autopilot ends and the weapon stays held.
+- **What it does to our races** (parked player, 12-minute cap, 6 seeds on Cathedral and 3 on Tower,
+  the same seeds under the Shield law and under the original's): the original's driver's opponents
+  made 62 kills against 31 and 8 of 9 races reached the target against 4; ours 26 against 0 and 1
+  against 0. Its targets heal, and ours also spends the weapons it used to keep.
+- **Omega** has the same branches for the 2048 ships (`0x017bc510`, schema `+0x556` at `0x015de883`).
+  HD's ship there has a Shield arm (`0x01317acf`).
+
+**Ours keeps Pulse's Shield on purpose** (decided 2026-12-26): an Eliminator absorb raises it for the
+weapon table's time in every title, 2048's own events included.
 
 ## Open
 

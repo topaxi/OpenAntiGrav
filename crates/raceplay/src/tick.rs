@@ -140,6 +140,7 @@ impl Race {
         }
         self.core.sim.set_wrong_way_kill();
         self.core.sim.set_hover_caps();
+        self.core.sim.note_grid_slots();
         // A transit whose count ran out puts its craft further round before anything
         // reads where it is: its controls, its autopilot's lane snap, the modules' call
         // (whose `transit-end` this is) and its step all see it out.
@@ -522,6 +523,7 @@ impl Race {
 
         self.step_opponents();
         self.resolve_craft_pairs();
+        self.core.sim.hold_grid();
         // Every craft's disruption counts down *after* the tick's controls
         // were filtered with it - `Ship_UpdateWeapons`'s own order, so an
         // effect of one tick is one tick. Over the whole field at once, as
@@ -601,6 +603,7 @@ impl Race {
         // counted a second time - see `Ship::standing`. Outside the borrow above
         // rather than inside it because this walks the whole ship array.
         self.core.sim.update_standings();
+        self.end_timed_eliminator();
         // After the lap counter too, so a perfect lap pays on its crossing.
         self.core.sim.advance_zone_battle();
         if !self.quiet {

@@ -97,11 +97,16 @@ use crate::params::{Dimensions, Handling};
 use crate::ship::{Body, ShipState};
 
 mod clip;
-pub use clip::{CLIP_BACKOFF, CLIP_PROBE_REACH, Clip, pre_integration_clip};
+pub use clip::{
+    CLIP_BACKOFF, CLIP_PROBE_REACH, Clip, ClipState, OpeningClip, pre_integration_clip,
+    slowing_clip,
+};
 mod impulse;
 pub use impulse::{
     NOSE_OFFSET, STUN_PER_CONTACT, apply_pending_impulse, nose_point, post_blast_impulse,
 };
+mod nearest;
+pub use nearest::HullContacts;
 
 /// The ship collider's own friction, for [`combine_friction`].
 ///
@@ -366,7 +371,14 @@ pub fn resolve<R: Raycaster + ?Sized>(
     // world state is plain data (ADR-0003) and a bounded set keeps iteration order
     // trivially deterministic.
     let mut contacts = [None; HULL_CONTACTS];
-    let (found, dropped) = hull_contacts(state, handling, env, raycaster, &mut contacts);
+    let (found, dropped) = match env.laws.hull_contacts {
+        HullContacts::EveryTriangle => {
+            hull_contacts(state, handling, env, raycaster, &mut contacts)
+        }
+        HullContacts::Nearest { shared } => {
+            nearest::hull_contacts(state, handling, env, raycaster, shared, &mut contacts)
+        }
+    };
     response.dropped_contacts = dropped;
     response.contacts = found as u32;
 
@@ -385,13 +397,15 @@ pub fn resolve<R: Raycaster + ?Sized>(
     let mut deepest: Option<(WallContact, f32)> = None;
 
     for contact in contacts.iter().flatten().take(found) {
-        let friction = combine_friction(SHIP_FRICTION, contact.surface.friction());
+        let friction = env
+            .laws
+            .contact_friction(combine_friction(SHIP_FRICTION, contact.surface.friction()));
         let applied = resolve_contact(&mut state.body, contact, friction, &env.laws);
         if applied.skipped {
             // Never applied, never recorded: the original's ring holds no such contact.
             continue;
         }
-        if env.laws.wall_steer_away && contact.surface == Surface::Wall {
+        if env.laws.wall_steer_away && env.laws.resolves_as_wall(contact.surface) {
             state.wall_torque += steer_away_torque(&state.body, applied.impulse);
         }
 
@@ -474,7 +488,7 @@ pub fn steer_away_torque(body: &Body, impulse: Vec3) -> Vec3 {
 /// (`body+0x1d0`, `+0x1e0`, `+0x1f0`), so this is not `orientation.inverse() * omega`, whose axes
 /// are the opposite side and the tail
 /// (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "The rate lies along HD's rows").
-fn contact_point_velocity(body: &Body, lever: Vec3, body_local: bool) -> Vec3 {
+pub(crate) fn contact_point_velocity(body: &Body, lever: Vec3, body_local: bool) -> Vec3 {
     let rate = if body_local {
         let (up, forward) = (body.up(), body.forward());
         Vec3::new(
@@ -566,14 +580,15 @@ fn resolve_contact(
 
     // The lever arm and the *contact point's* velocity, not the body's.
     let lever = contact.point - body.position;
-    let body_local = laws.wall_point_rate_body_local && contact.surface == Surface::Wall;
+    let as_wall = laws.resolves_as_wall(contact.surface);
+    let body_local = laws.wall_point_rate_body_local && as_wall;
     let point_velocity = contact_point_velocity(body, lever, body_local);
     let normal_speed = point_velocity.dot(normal);
 
     // Wipeout HD's resolver stops here for a wall contact already moving out (`0x000f7880`,
     // `vcmpgefp.` against zero): no impulse, no push-out, no record
     // ([`crate::laws::Laws::wall_one_sided`]). Pulse PSP's has no such test.
-    if laws.wall_one_sided && contact.surface == Surface::Wall && normal_speed > 0.0 {
+    if laws.wall_one_sided && as_wall && normal_speed > 0.0 {
         return Applied {
             escape: Vec3::ZERO,
             velocity_delta: Vec3::ZERO,
@@ -631,8 +646,9 @@ fn resolve_contact(
     // `Body_ApplyImpulseAtPoint` (`0x0884d64c`). The normal term is divided by mass here
     // and by the denominator above, which no longer cancel as with `invMass` alone.
     let velocity_delta = impulse * inverse_mass;
-    let angular_velocity_delta =
-        body_frame_inverse_inertia(lever.cross(impulse), body) * ANGULAR_IMPULSE_SCALE;
+    // A momentum the body carries takes the impulse in body axes and gives the rate back through
+    // the world-axis tensor, so the two rotations cancel ([`crate::laws::Laws::momentum_rides_body`]).
+    let angular_velocity_delta = angular_kick(body, lever, impulse, laws.momentum_rides_body);
 
     body.linear_velocity += velocity_delta;
     body.angular_velocity += angular_velocity_delta;
@@ -668,11 +684,30 @@ pub(crate) fn resolve_cage_contact(
     )
 }
 
+/// The change of rate an impulse `impulse` applied at `lever` from the centre gives a body:
+/// `ANGULAR_IMPULSE_SCALE` of the turned lever torque through the tensor
+/// (`Body_ApplyImpulseAtPoint`). A momentum the body carries takes the impulse in body axes and
+/// gives the rate back through the world-axis tensor, so the two rotations cancel
+/// ([`crate::laws::Laws::momentum_rides_body`]).
+pub(crate) fn angular_kick(
+    body: &Body,
+    lever: Vec3,
+    impulse: Vec3,
+    momentum_rides_body: bool,
+) -> Vec3 {
+    let turned = if momentum_rides_body {
+        inverse_inertia(lever.cross(impulse), body)
+    } else {
+        body_frame_inverse_inertia(lever.cross(impulse), body)
+    };
+    turned * ANGULAR_IMPULSE_SCALE
+}
+
 /// `I^-1 * v` with the **body-space** tensor applied straight to a world vector: the
 /// original's denominator, literally ([`resolve_contact`]). A zero inertia component
 /// contributes zero, which makes a zeroed parameter set safe.
 /// makes a zeroed parameter set safe.
-fn inverse_inertia(v: Vec3, body: &Body) -> Vec3 {
+pub(crate) fn inverse_inertia(v: Vec3, body: &Body) -> Vec3 {
     Vec3::new(
         divide_or_zero(v.x, body.inertia.x),
         divide_or_zero(v.y, body.inertia.y),

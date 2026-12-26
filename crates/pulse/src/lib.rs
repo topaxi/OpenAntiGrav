@@ -37,6 +37,20 @@ pub mod textures;
 use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
+/// The cloud draw, read on the PSP: a 128x64 atlas of 4x2 cells, the vertex
+/// colour and the texel multiplied as gamma-authored values and no depth fade
+/// (`docs/ghidra/functions/psp-pulse-usa/clouds.md`).
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip",
+    atlas_rows: 2,
+    cells: [(0, 4), (4, 2), (6, 2), (0, 1)],
+    depth_fade: None,
+    linear_vertex_colour: false,
+    // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
+    erases_glow_mask: false,
+    draws_in_zone: true,
+};
+
 /// Wipeout Pulse, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout Pulse",
@@ -55,6 +69,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: Some(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
@@ -118,7 +133,13 @@ pub const TITLE: &Title = &Title {
     // Measured: the six stand-in codepoints and the glyph each draws, read off
     // `pulse_text.fnt`, `Pulse_14.fnt` and `Pulse_20.fnt` - see `prompts`.
     prompts: prompts::PROMPTS,
-    profile: oag_title::profile::Profile::NAME_AND_TAG,
+    profile: oag_title::profile::Profile {
+        tag_input: Some(oag_title::profile::TagInput {
+            screens: hashes::TAG_INPUT_SCREENS,
+            alphabet: tag_input::ALPHABET,
+        }),
+        ..oag_title::profile::Profile::NAME_AND_TAG
+    },
     photo: oag_title::photo::Strings::PULSE,
     photo_shot: None,
     // The reset state `FUN_088418e0` enters (`docs/gameplay/leaving-the-track.md`).
@@ -165,6 +186,7 @@ pub const TITLE: &Title = &Title {
         // lens); Outpost 7's is snow.
         rain_circuit: Some(r"Data\Environments\14_Track\track.vex"),
     },
+    clouds: Some(CLOUDS),
     water: oag_title::water::Water {
         // Vostok Reef's caustic pass on the PS2 disc (`looks.track_caustic`); the flag is per
         // title, and the PSP pressing's row is shown by `enhanced` anyway.
@@ -300,7 +322,7 @@ pub const TITLE: &Title = &Title {
         target: (128, 128),
         near: 1.2,
         far: 2017.7,
-        colour_pool: true,
+        colour_pool: oag_title::adverts::ColourPool::Counter,
         flip_v: true,
         // Measured (2026-10-18, PPSSPP software GE dumps, two boots, ten circuits): every
         // draw sampling the 128 x 128 target carries `TEXWRAP` 0 (repeat on U and V), where

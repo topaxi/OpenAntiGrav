@@ -188,7 +188,9 @@ impl Race {
                 self.core.sim.respawn_delay[slot] = delay;
                 if mode == Mode::Eliminator {
                     self.core.sim.credit_kill(slot);
-                    if let Some(law) = self.core.sim.score_law {
+                    if let Some(law) = self.core.sim.score_law
+                        && !self.core.sim.scoring_closed()
+                    {
                         law.charge_death(&mut self.core.sim.world.ships[slot].standing);
                     }
                 }
@@ -268,11 +270,29 @@ impl Race {
             })
             .max()
             .unwrap_or(0);
+        // A race with a clock ends on it alone: [`Self::end_timed_eliminator`].
+        if self.core.sim.eliminator_time_limit.is_some() {
+            return;
+        }
         // Every person's race ends on the same count; the field's leader is the
         // event's, not a slot's.
         for slot in 0..oag_gameplay::MAX_PLAYERS {
             if self.core.sim.world.person_flown(slot) {
                 self.core.sim.world.race[slot].eliminator_finished(target, kills);
+            }
+        }
+    }
+
+    /// Ends a timed Eliminator on the tick its clock runs out. Call once a tick, after the lap
+    /// counter so a lap's points on the last tick count.
+    pub(super) fn end_timed_eliminator(&mut self) {
+        let Some(limit_ticks) = self.core.sim.eliminator_limit_ticks() else {
+            return;
+        };
+        let tick = self.core.sim.world.tick;
+        for slot in 0..oag_gameplay::MAX_PLAYERS {
+            if self.core.sim.world.person_flown(slot) {
+                self.core.sim.world.race[slot].eliminator_time_up(tick, limit_ticks);
             }
         }
     }
@@ -436,6 +456,24 @@ impl RaceSim {
         1.0 - (1.0 - PACK_MIN_THRUST) * out_of_reach
     }
 
+    /// Ticks left on a timed Eliminator's clock, which starts at GO; `None` without one.
+    #[cfg(feature = "hud")]
+    pub(crate) fn eliminator_time_left(&self) -> Option<u64> {
+        self.eliminator_limit_ticks()
+            .map(|limit| limit.saturating_sub(oag_race::race_clock_ticks(self.world.tick)))
+    }
+
+    fn eliminator_limit_ticks(&self) -> Option<u64> {
+        self.eliminator_time_limit
+            .map(|seconds| u64::from(seconds) * u64::from(TickRate::DEFAULT.hz()))
+    }
+
+    /// Whether a timed Eliminator is over: nothing it was graded on may move afterwards
+    /// (the original sets every craft finished on that tick).
+    pub(super) fn scoring_closed(&self) -> bool {
+        self.eliminator_time_limit.is_some() && self.finished()
+    }
+
     /// Credits the craft that destroyed `victim`, the tick `victim` goes down.
     ///
     /// **Measured**, `Ship_Damage` (`0x088439ac`), confidence 85: on the blow
@@ -453,6 +491,9 @@ impl RaceSim {
     /// hit within [`FATAL_BLOW_WINDOW_TICKS`] of the craft being seen down, since the
     /// destroyed sequence sits between the two.
     pub(super) fn credit_kill(&mut self, victim: usize) {
+        if self.scoring_closed() {
+            return;
+        }
         let tick = self.world.tick;
         let hit = self.last_weapon_hit[victim];
         if hit == 0 || tick + 1 - hit > FATAL_BLOW_WINDOW_TICKS {
@@ -477,6 +518,9 @@ impl RaceSim {
     /// Shield return.
     pub(super) fn credit_hit_points(&mut self, victim: usize, attacker: u8, amount: f32) {
         let attacker = attacker as usize;
+        if self.scoring_closed() {
+            return;
+        }
         let Some(law) = self.score_law else {
             return;
         };
@@ -542,7 +586,7 @@ impl RaceSim {
 
     /// A completed lap's points, Eliminator only.
     pub(super) fn credit_lap_points(&mut self, slot: usize) {
-        if self.world.mode() != Mode::Eliminator {
+        if self.world.mode() != Mode::Eliminator || self.scoring_closed() {
             return;
         }
         if let Some(law) = self.score_law {

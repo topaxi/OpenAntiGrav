@@ -238,8 +238,8 @@ struct Scene {
     fog: Fog,
     light: Light,
     // Engine parameter slot 0, `time`: a global clock in seconds, splatted to
-    // four lanes exactly as Wipeout HD's draw-state builders bind it. Only the
-    // flame path below reads it. See `mesh_render::Scene::time`.
+    // four lanes as Wipeout HD's draw-state builders bind it, except that `y`
+    // carries the frame-context clock a capture imposes. See `mesh_render::Scene::time`.
     time: vec4<f32>,
     zone: Zone,
     shadow: ShadowMap,

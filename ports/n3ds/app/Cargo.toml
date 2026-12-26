@@ -16,6 +16,7 @@ oag-audio = { path = "../../../crates/audio", default-features = false }
 oag-core = { path = "../../../crates/core" }
 oag-disc = { path = "../../../crates/disc" }
 oag-display = { path = "../../../crates/display" }
+oag-sound = { path = "../../../crates/sound", default-features = false }
 oag-source = { path = "../../../crates/source" }
 oag-texture = { path = "../../../crates/texture" }
 oag-ui-screens = { path = "../../../crates/ui-screens", features = ["baked-icons"] }

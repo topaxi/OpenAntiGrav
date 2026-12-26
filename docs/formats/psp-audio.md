@@ -1980,3 +1980,54 @@ consumes and mixing, quiet and loud voices.
 
 At 222 MHz a full 24 voices of `sceSas` therefore take about 3.4 ms of a tick from the race;
 ours takes all of its own time from it.
+
+## Music on the PSP
+
+The port plays the disc's ATRAC3+ song with the firmware's decoder (`sceAtrac3plus`, modules
+`AvCodec` and `AvAtrac3Plus`), read from the player's own ISO while it plays
+(`ports/psp/race/src/music.rs`). The song's byte range in the image is found on the main thread
+(`Archives::stored_in_image`: the entry is stored uncompressed, checked against the decoded
+entry by `stored_extent_ground_truth`). One thread reads and decodes into a ring of sixteen
+1024-sample blocks (370 ms), another hands the ring to its own `sceAudio` channel; neither
+allocates. Reads are asynchronous, so a slow card costs nothing until the 64 KiB stream buffer
+runs out. The song loops from the decoder's first sample: the firmware plays the `fact` range,
+where the desktop's mix loops the whole decode, 3,536 samples of encoder delay and 368 of
+padding included (88 ms a loop). The `smpl` loop of the stream is not used on either.
+
+A race is silent until GO where the title's original waits for it (Pulse), then plays the
+soundtrack's songs in the order the MUSIC ORDER row picks (`oag_sound::playlist`, in order by
+default from the first; a change is heard from the next song) at the MUSIC VOLUME row's level; a pause holds the song, and the
+next race goes on where the last left it. The songs are the desktop's own list
+(`oag_music::listing`, a population search of `Data.wad` for Pulse, which declares none), each
+found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
+The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident;
+the decoder thread runs below the race thread during a race.
+
+After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
+failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays
+given up until the race next loads (a restart, Race Again, the race's end) or the menu is entered,
+so nothing restarts it in a loop, and the race thread
+writes nothing to the card for it. `closefd` in `quick.txt` closes the file under the thread once
+(one error, no gap); `badfile` makes the file unopenable: the race goes on, silent, after 50 tries,
+with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 1500, and a third
+start after a restart (`again=1`).
+
+The song is held silent through every countdown, a restarted race's included, and ahead of every
+reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the
+song audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
+
+Eight-craft Single Races in PPSSPP at a console's memory: `16_Track` lowest free 6.15 MB,
+`07_Track` 6.62 MB; 0 underruns, 0 late effect grains, 0 race steps let go, state hashes equal to
+a real PSP's run without the music. Low point of the ring after the start: 11 of 16 blocks, at the
+forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
+97,280 and the next GO releases it at 99,328, one decode call on. A disk-audio capture then
+follows the song's own decode under the race's effects (correlation up to 0.77).
+
+The decoder on a PSP at 333 MHz (2026-12-26, `musicprobe`, the menu's song): 217 calls for
+10.0 s, 1,870 us a call of 2,048 samples on average (1,519 to 1,988), about 4 percent of the
+processor. `AvAtrac3Plus` takes 32,768 B, and both modules load from the firmware.
+
+Measured in PPSSPP (its card and audio timing say nothing of a console's): 100 s of the menu's
+song with three loops, 0 underruns, 0 decoder errors, and the captured output correlates with a
+desktop decode of the same entry in windows of 4096 samples (median 0.93, gain 0.41 against the
+0.44 master trim).

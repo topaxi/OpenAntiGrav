@@ -6,9 +6,11 @@ use oag_raceplay::front::options::Volumes;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use n3ds_drive::music::Want;
 use n3ds_drive::sound::{RATE, Sound, Tape, pcm16};
 use oag_audio::MixerHandle;
 
+use crate::music::Music;
 use crate::{Offer, Pad, Session, machine};
 
 /// Frames a buffer, and how many are queued: 62 ms in all, as the desktop keeps 60 ms
@@ -56,7 +58,15 @@ pub struct Audio {
     /// The player, where there is a sound to make: a device, or a test's tape.
     sound: Option<Sound>,
     stream: Option<Stream>,
+    /// The soundtrack off the card, where the folder holds it and there is a device.
+    music: Option<Music>,
+    /// What [`Music::start`] said.
+    music_line: Option<String>,
+    /// Whether the mixer's stream is held.
+    music_held: bool,
     voices: Voices,
+    /// Whether the music wanted is a race's.
+    music_racing: bool,
     line: String,
     /// What [`Self::tick`] cost the race's own thread.
     ticks: u32,
@@ -71,11 +81,15 @@ pub struct Audio {
 impl Audio {
     /// Opens the DSP and starts the thread. With `tape` (a test's) no DSP is opened and
     /// nothing is heard: the ticks are rendered by [`Self::mix_test`].
-    pub fn open(tape: bool) -> Self {
+    pub fn open(root: &str, tape: bool) -> Self {
         let mut audio = Self {
             sound: None,
             stream: None,
+            music: None,
+            music_line: None,
+            music_held: false,
             voices: Voices::Stopped,
+            music_racing: false,
             line: String::new(),
             ticks: 0,
             tick_total_us: 0,
@@ -98,6 +112,16 @@ impl Audio {
         match Stream::start(sound.mixer()) {
             Some(stream) => {
                 audio.line = format!("sound: can be opened, mixing on core {}", stream.core);
+                match Music::start(root) {
+                    Ok(music) => {
+                        sound
+                            .mixer()
+                            .with_mixer(|mixer| mixer.set_music_stream(Some(music.stream())));
+                        audio.music_line = Some(music.line().to_owned());
+                        audio.music = Some(music);
+                    }
+                    Err(why) => audio.music_line = Some(why),
+                }
                 audio.sound = Some(sound);
                 audio.stream = Some(stream);
             }
@@ -113,6 +137,23 @@ impl Audio {
     /// What [`Self::open`] found, for the console's screen.
     pub fn line(&self) -> &str {
         &self.line
+    }
+
+    /// What the folder holds of the soundtrack, or why nothing of it plays.
+    pub fn music_line(&self) -> Option<String> {
+        self.music_line.clone()
+    }
+
+    fn hold_music(&mut self, held: bool) {
+        if held == self.music_held {
+            return;
+        }
+        if let Some(sound) = &self.sound {
+            sound
+                .mixer()
+                .with_mixer(|mixer| mixer.hold_music_stream(held));
+        }
+        self.music_held = held;
     }
 
     /// Loads the banks of the race `session` holds, saying what it took.
@@ -141,15 +182,22 @@ impl Audio {
         }
     }
 
-    /// The volume rows, onto the buses the races play through.
+    /// The AUDIO page's rows, onto the buses and the playlist.
     pub fn set_mix(&mut self, volumes: &Volumes) {
+        if let Some(music) = &self.music {
+            music.set_order(volumes.music_order.parse().unwrap_or_default());
+        }
         if let Some(sound) = &mut self.sound {
             sound.set_mix(volumes);
         }
     }
 
-    /// Stops the race's voices, before another race is set up.
+    /// Stops the race's voices, before another race is set up. A race's song stands still
+    /// through that load, the front end's plays on.
     pub fn stop(&mut self) {
+        if self.music_racing {
+            self.hold_music(true);
+        }
         if let Some(sound) = &mut self.sound {
             sound.stop();
         }
@@ -191,7 +239,8 @@ impl Audio {
     }
 
     /// Holds the voices of a paused race and stops them behind the menu.
-    pub fn follow(&mut self, paused: bool, menu: bool) {
+    pub fn follow(&mut self, paused: bool, menu: bool, session: &Session) {
+        self.follow_music(paused, menu, session);
         let Some(sound) = &mut self.sound else {
             return;
         };
@@ -207,6 +256,29 @@ impl Audio {
             _ => return,
         }
         self.voices = wanted;
+    }
+
+    /// The menu's song behind the menu; the soundtrack's in a race, held through a pause and
+    /// until GO where the title's original waits for it.
+    fn follow_music(&mut self, paused: bool, menu: bool, session: &Session) {
+        let Some(music) = &self.music else {
+            return;
+        };
+        let want = match (self.off, menu) {
+            (true, _) => Want::Off,
+            (false, true) => Want::Menu,
+            (false, false) => Want::Race,
+        };
+        music.want(want);
+        self.music_racing = want == Want::Race;
+        let tick = session.field.race.core.sim.world.tick;
+        let waits = session
+            .field
+            .title
+            .music
+            .is_some_and(oag_title::Music::song_waits_for_go);
+        let early = waits && tick < oag_raceplay::countdown::GO_TICK;
+        self.hold_music(want == Want::Race && (paused || early));
     }
 
     /// The sound of the race under way, in one line.
@@ -225,13 +297,17 @@ impl Audio {
         let per_tick = RATE as f64 / 60.0 / FRAMES as f64;
         Some(format!(
             "sound: core {}, {buffers} buffers of {FRAMES} frames at {RATE} Hz, {:.0} us a tick, \
-             worst buffer {} us, {} underruns; the race's thread {:.0} us a tick, worst {} us",
+             worst buffer {} us, {} underruns; the race's thread {:.0} us a tick, worst {} us{}",
             stream.core,
             f64::from(total_us) / f64::from(buffers) * per_tick,
             figures.worst_us.load(Ordering::Relaxed),
             underruns,
             self.tick_total_us as f64 / f64::from(self.ticks.max(1)),
             self.tick_worst_us,
+            self.music
+                .as_ref()
+                .map(|music| format!("; {}", music.figures()))
+                .unwrap_or_default(),
         ))
     }
 
@@ -270,6 +346,8 @@ fn listener(session: &Session) -> oag_audio::Listener {
 impl Drop for Audio {
     fn drop(&mut self) {
         self.sound.as_mut().map(Sound::stop);
+        // The reader goes before the mixer it feeds.
+        self.music = None;
         if let Some(stream) = self.stream.take() {
             stream.figures.stop.store(true, Ordering::Release);
             // SAFETY: the thread was created joinable and is joined once; after it returned

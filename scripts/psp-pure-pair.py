@@ -56,6 +56,8 @@ CLOCK_OFFSET = 0x130
 #: into each animated node (`node + 0x134`) by the node updater at `0x0888681c` (docs/ghidra/functions/psp-pure-usa/world-clock.md).
 WORLD_STATE_POINTER = 0x08A8C5F4
 WORLD_CLOCK_FIELD = 0x44
+#: `g_billboard_seed`: what the circuit's advert pool was shuffled from at its load (docs/ghidra/functions/psp-pure-usa/billboards.md).
+ADVERT_SEED = 0x08A8E7D0
 #: `+0x1cc` the body pointer, as on Pulse; the body's own offsets are Pure's.
 BODY_POINTER = 0x1CC
 BODY_VELOCITY = 0x180
@@ -447,6 +449,7 @@ def main():
     clock = 0.0 if zone else dbg.read_f32(clock_at)
     dt = dbg.read_f32(pose1["craft"] + 0x1C8)
     world_state = dbg.read_u32(WORLD_STATE_POINTER)
+    pair.rec["original"]["advert_seed"] = "0x%08x" % dbg.read_u32(ADVERT_SEED)
     world_ram = dbg.read_f32(world_state + WORLD_CLOCK_FIELD) if 0x08800000 <= world_state < 0x0A000000 else None
     if zone:
         sidecar = Path(args.state + ".json")
@@ -587,6 +590,7 @@ def main():
         ours_offset = world_shown - ticks / 60
         base += ["--world-clock-offset", "%.3f" % ours_offset]
         pair.rec["ours"]["world_clock_offset_s"] = ours_offset
+    base += ["--advert-seed", pair.rec["original"]["advert_seed"]]
     pair.rec["ours"]["flags"] = [str(c) for c in base[2:]]
     pair.rec["ours"].update({"mode": mode, "class": args.klass, "team": args.team or "default",
                              "camera": "ours' own Close chase rig, not fed (Pure's tripod is sheared)"})

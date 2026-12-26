@@ -17,10 +17,13 @@ use oag_ui::menu::{
 };
 
 use oag_ui_screens::licences::{Labels, Reader};
+use oag_ui_screens::player::Player;
+use oag_ui_screens::player::entry::Field;
 use oag_ui_screens::prompt::Outcome;
 
 use crate::field::Choice;
 use crate::licences;
+use crate::naming::Naming;
 use crate::screens::Overlay;
 
 /// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
@@ -204,6 +207,9 @@ pub struct Front {
     circuits: Circuits,
     /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
     campaign: bool,
+    naming: Naming,
+    /// The table the name and tag prompts are worded from.
+    strings: StringTable,
 }
 
 impl Front {
@@ -245,6 +251,8 @@ impl Front {
             title: offer.title(),
             circuits: offer.circuits.clone(),
             campaign: false,
+            naming: Naming::default(),
+            strings: strings.clone(),
         })
     }
 
@@ -275,6 +283,26 @@ impl Front {
     #[must_use]
     pub fn pick(&self) -> &Pick {
         &self.pick
+    }
+
+    /// The menu with the stored name and tag, asking for what a launch is missing where
+    /// someone is there to answer (`interactive`).
+    #[must_use]
+    pub fn with_naming(mut self, naming: Naming, interactive: bool) -> Self {
+        self.naming = naming;
+        self.naming.ask(self.title, &self.strings, interactive);
+        self
+    }
+
+    /// The name and tag prompts' state, for the host's presses and its next menu.
+    #[must_use]
+    pub fn naming(&self) -> &Naming {
+        &self.naming
+    }
+
+    /// The name and tag to write, once after an answer changed them.
+    pub fn take_player(&mut self) -> Option<Player> {
+        self.naming.take_changed()
     }
 
     /// The options holding a LANGUAGE pick the host has to load, once.
@@ -315,6 +343,10 @@ impl Front {
             }
             return None;
         }
+        if self.naming.is_open() {
+            self.naming.update(input, self.title, &self.strings);
+            return None;
+        }
         for event in self.menu.update(input) {
             match event {
                 MenuEvent::Changed {
@@ -335,6 +367,12 @@ impl Front {
                     }
                 }
                 MenuEvent::Fired(Action::OpenCampaign) => self.campaign = true,
+                MenuEvent::Fired(Action::EditPlayerName) => {
+                    self.naming.edit(Field::Name, self.title, &self.strings);
+                }
+                MenuEvent::Fired(Action::EditPlayerTag) => {
+                    self.naming.edit(Field::Tag, self.title, &self.strings);
+                }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
                     self.reading =
@@ -376,6 +414,13 @@ impl Front {
                 *color = [1.0, 1.0, 1.0, color[3]];
             }
         }
+        rows.extend(self.naming.draw(&self.skin));
         Overlay { rows, large }
+    }
+
+    /// The open name or tag prompt on the disc's own `skin`, over the page; empty with none.
+    #[must_use]
+    pub fn prompt(&self, skin: &Skin) -> Vec<Draw> {
+        self.naming.draw(skin)
     }
 }

@@ -16,11 +16,12 @@ use n3ds_drive::campaign::{self, Campaign};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::menu::{cell_choice, choice};
+use n3ds_drive::naming::Naming;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
-use oag_core::buttons::Input;
+use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
@@ -34,7 +35,9 @@ use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
+use oag_ui_screens::player::entry::Field as Named;
 use oag_ui_screens::prompt::Outcome;
+use psp::sys::CtrlButtons;
 
 /// A line over the page, until the next press.
 fn note_draw(note: &str) -> Draw {
@@ -122,6 +125,10 @@ pub struct Front {
     note: Option<String>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
+    /// The name and tag, and the prompt open for one of them.
+    naming: Naming,
+    /// Whether START was down on the last frame a prompt was open.
+    start_held: bool,
     screen: Screen,
     campaign: Option<Box<CampaignPages>>,
     /// The campaign opens on the next frame, its wait on the page already.
@@ -163,6 +170,7 @@ impl Front {
             layout,
             // The disc draws this console's own buttons.
             prompts: _,
+            names,
         } = shell::load(
             source,
             support,
@@ -212,6 +220,12 @@ impl Front {
             &strings,
             (&languages, &language),
         );
+        let mut naming = Naming::new(settings.player.cleaned(), names);
+        naming.ask(title, &strings, crate::script::attended());
+        let mut legend = legend;
+        if let Some(legend) = &mut legend {
+            legend.set_tag(naming.player().footer_tag(&title.profile));
+        }
         Ok(Self {
             sheet,
             atlases,
@@ -239,6 +253,8 @@ impl Front {
             settings,
             note: None,
             legend,
+            naming,
+            start_held: false,
             screen: Screen::default(),
             campaign: None,
             opening: false,
@@ -370,6 +386,19 @@ impl Front {
             }
             return None;
         }
+        if self.naming.is_open() {
+            // The menu's input carries no START, which the prompt accepts on.
+            let held = crate::pad().buttons.contains(CtrlButtons::START);
+            let pressed = held && !core::mem::replace(&mut self.start_held, held);
+            self.start_held = held;
+            let mut start = Input::default();
+            start.begin_frame(Button::Start.bit());
+            let presses = if pressed { &mut start } else { input };
+            self.naming
+                .update(presses, self.offer.title(), &self.strings);
+            self.keep_name();
+            return None;
+        }
         if core::mem::take(&mut self.opening) {
             let cell = self.resume_campaign.take();
             self.open_campaign();
@@ -421,6 +450,14 @@ impl Front {
                     self.say_loading();
                     self.opening = true;
                 }
+                MenuEvent::Fired(Action::EditPlayerName) => {
+                    self.naming
+                        .edit(Named::Name, self.offer.title(), &self.strings);
+                }
+                MenuEvent::Fired(Action::EditPlayerTag) => {
+                    self.naming
+                        .edit(Named::Tag, self.offer.title(), &self.strings);
+                }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
                     self.resume_campaign = None;
                     self.keep();
@@ -458,12 +495,25 @@ impl Front {
             Ok(mut next) => {
                 next.menu.restore_trail(&trail);
                 next.unwritten = core::mem::take(&mut self.unwritten);
+                next.naming = core::mem::take(&mut self.naming);
                 *self = next;
             }
             Err(error) => {
                 self.settings = kept;
                 self.say(error);
             }
+        }
+    }
+
+    /// Writes an answered name or tag to the card and puts the tag on the footer.
+    #[inline(never)]
+    fn keep_name(&mut self) {
+        if let Some(player) = self.naming.take_changed() {
+            if let Some(legend) = &mut self.legend {
+                legend.set_tag(player.footer_tag(&self.offer.title().profile));
+            }
+            self.settings.player = player;
+            self.keep();
         }
     }
 
@@ -564,6 +614,7 @@ impl Front {
         if let Some(note) = &self.note {
             list.push(note_draw(note));
         }
+        list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
     }
 

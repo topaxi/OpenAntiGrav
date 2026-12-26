@@ -63,4 +63,7 @@ pub struct HoverRig {
     pub snap: Sourced<Option<f32>>,
     /// The craft update skips the brakes in the mode this rig flies (Pulse's Zone).
     pub brakes_off: Sourced<bool>,
+    /// A craft standing on the grid is damped harder: a rebound of `1.0` and the yaw's damping on
+    /// the roll (`oag_physics::hover::Rig::grid_damped`). Omega's.
+    pub grid_damped: Sourced<bool>,
 }

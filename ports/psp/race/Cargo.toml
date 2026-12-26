@@ -12,6 +12,8 @@ libm = "0.2"
 n3ds-drive = { path = "../../n3ds/drive", features = ["sound"] }
 oag-records = { path = "../../../crates/records" }
 oag-audio = { path = "../../../crates/audio", default-features = false }
+oag-music = { path = "../../../crates/music", default-features = false }
+oag-sound = { path = "../../../crates/sound", default-features = false }
 oag-console-pack = { path = "../../n3ds/pack" }
 oag-core = { path = "../../../crates/core" }
 oag-hud = { path = "../../../crates/hud" }

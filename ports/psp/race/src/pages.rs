@@ -159,6 +159,7 @@ pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band];
                     let Some(key) = key(pages, run.texture, run.additive, triangle) else {
                         continue;
                     };
+                    let bound = bounded(triangle, scale, offset);
                     for v in triangle {
                         let sheet = run.texture == Texture::Sheet;
                         corners.add(written).write(Corner {
@@ -168,11 +169,7 @@ pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band];
                             } else {
                                 [v.border[0], v.border[1], v.border[2], v.color[3]]
                             }),
-                            at: [
-                                offset[0] + v.at[0] * scale,
-                                offset[1] + v.at[1] * scale,
-                                0.0,
-                            ],
+                            at: placed(v.at, scale, offset, bound),
                         });
                         written += 1;
                     }
@@ -191,6 +188,34 @@ pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band];
             }
         }
         sys::sceGuEnable(GuState::DepthTest);
+    }
+}
+
+/// Further from the screen than anything a page lays out, in pixels.
+const FAR: f32 = 1024.0;
+
+/// Whether `triangle` is a fill of one colour reaching far past the screen, as a prompt's dim
+/// over the whole frame is. The GE does not draw one of those whole.
+fn bounded(triangle: &[Vertex], scale: f32, offset: [f32; 2]) -> bool {
+    let first = &triangle[0];
+    triangle
+        .iter()
+        .all(|v| v.uv == first.uv && v.color == first.color)
+        && triangle.iter().any(|v| {
+            let [x, y, _] = placed(v.at, scale, offset, false);
+            x.abs() > FAR || y.abs() > FAR
+        })
+}
+
+/// Where the corner `at` of a list's grid lands on the screen, held to the screen if `bound`:
+/// one texel over fewer pixels is the same pixels.
+fn placed(at: [f32; 2], scale: f32, offset: [f32; 2], bound: bool) -> [f32; 3] {
+    let (x, y) = (offset[0] + at[0] * scale, offset[1] + at[1] * scale);
+    if bound {
+        let (wide, high) = (gu::WIDTH as f32, gu::HEIGHT as f32);
+        [x.clamp(0.0, wide), y.clamp(0.0, high), 0.0]
+    } else {
+        [x, y, 0.0]
     }
 }
 

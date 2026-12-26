@@ -111,6 +111,10 @@ optional = true
 type = "integer"
 optional = true
 
+[types.setup.eliminator_time_limit]
+type = "integer"
+optional = true
+
 [types.setup.zone_battle_target]
 type = "integer"
 optional = true

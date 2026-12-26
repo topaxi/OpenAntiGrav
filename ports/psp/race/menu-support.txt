@@ -14,7 +14,8 @@ serves page:licences
 serves page:options
 serves page:race
 serves setting:ai.difficulty
-serves setting:audio.master_volume
+serves setting:audio.music_order
+serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
@@ -33,8 +34,8 @@ lacks action:benchmark no benchmark runs on a console yet
 lacks action:benchmark_start no benchmark runs on a console yet
 lacks action:delete_pilot no pilot editor
 lacks action:delete_replay no replays are recorded
-lacks action:edit_player_name no player profile is kept
-lacks action:edit_player_tag no player profile is kept
+serves action:edit_player_name
+serves action:edit_player_tag
 lacks action:export_replay no replays are recorded
 lacks action:keep_replay no replays are recorded
 lacks action:lan_host no network and no split screen
@@ -52,7 +53,7 @@ lacks action:quit HOME leaves the program
 lacks action:rename_pilot no pilot editor
 lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
-lacks binding the buttons are fixed
+lacks binding buttons cannot be remapped yet
 lacks page:display fixed hardware: no display or graphics settings
 lacks page:graphics_advanced fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
@@ -60,64 +61,63 @@ lacks page:mods no mods are loaded
 lacks page:multiplayer no network and no split screen
 lacks page:music no music is played
 lacks page:pilots no pilot editor
-lacks page:records the race is a Single Race, and no times are kept
+lacks page:records no RECORDS page yet
 lacks page:replays no replays are recorded
-lacks page:touch_controls the buttons are fixed
+lacks page:touch_controls no touch screen
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
 lacks setting:ai.prototypes the console races without prototypes
-lacks setting:display.opponent_paint fixed hardware: no display or graphics settings
-lacks setting:audio.music_order no music is played
-lacks setting:audio.music_pool no music is played
-lacks setting:audio.music_source no music is played
-lacks setting:audio.music_volume no music is played
-lacks setting:audio.spatial_audio the console has one way to play
-lacks setting:audio.speech_volume no announcer is played
+lacks setting:display.opponent_paint the field wears the original paint; no choice is wired yet
+lacks setting:audio.master_volume the console has its own volume control
+lacks setting:audio.music_pool the console plays the disc's soundtrack alone
+lacks setting:audio.music_source one disc, so nothing to choose
+lacks setting:audio.spatial_audio only the original placement is wired
+serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
 lacks setting:benchmark.vsync no benchmark runs on a console yet
 lacks setting:controls.menu_back the pause and results screens take the console's own back
-lacks setting:controls.rumble the buttons are fixed
-lacks setting:controls.touch_go_zones the buttons are fixed
-lacks setting:controls.touch_opacity the buttons are fixed
-lacks setting:controls.touch_scheme the buttons are fixed
-lacks setting:controls.trigger_sensitivity the buttons are fixed
-lacks setting:controls.triggers the buttons are fixed
+lacks setting:controls.rumble no rumble motor
+lacks setting:controls.touch_go_zones no touch screen
+lacks setting:controls.touch_opacity no touch screen
+lacks setting:controls.touch_scheme no touch screen
+lacks setting:controls.trigger_sensitivity the shoulder buttons are digital
+lacks setting:controls.triggers no second pair of shoulder buttons
 lacks setting:display.aspect fixed hardware: no display or graphics settings
-lacks setting:display.auto_load_ghost fixed hardware: no display or graphics settings
-lacks setting:display.brightness fixed hardware: no display or graphics settings
+lacks setting:display.auto_load_ghost no ghosts are recorded yet
+lacks setting:display.brightness not ported yet
 lacks setting:display.canvas_size fixed hardware: no display or graphics settings
-lacks setting:display.dynamic_hud fixed hardware: no display or graphics settings
+lacks setting:display.dynamic_hud not ported yet
 lacks setting:display.frame_limit fixed hardware: no display or graphics settings
-lacks setting:display.front_end_style fixed hardware: no display or graphics settings
+lacks setting:display.front_end_style not ported yet
 lacks setting:display.fullscreen_resolution fixed hardware: no display or graphics settings
-lacks setting:display.gamma fixed hardware: no display or graphics settings
-lacks setting:display.ghost_ship_visible fixed hardware: no display or graphics settings
-lacks setting:display.hud_style fixed hardware: no display or graphics settings
+lacks setting:display.gamma not ported yet
+lacks setting:display.ghost_ship_visible no ghosts are recorded yet
+lacks setting:display.hud_style not ported yet
 lacks setting:display.monitor fixed hardware: no display or graphics settings
-lacks setting:display.multiplayer_tags fixed hardware: no display or graphics settings
+lacks setting:display.multiplayer_tags no network
 lacks setting:display.pause_on_focus_loss fixed hardware: no display or graphics settings
 lacks setting:display.vsync fixed hardware: no display or graphics settings
 lacks setting:display.window_mode fixed hardware: no display or graphics settings
 lacks setting:display.window_size fixed hardware: no display or graphics settings
-lacks setting:graphics.advert_cards fixed hardware: no display or graphics settings
+lacks setting:graphics.advert_cards the effect is not ported yet
 lacks setting:graphics.anisotropy fixed hardware: no display or graphics settings
 lacks setting:graphics.bloom fixed hardware: no display or graphics settings
-lacks setting:graphics.boost_fov_kick fixed hardware: no display or graphics settings
-lacks setting:graphics.boost_zoom fixed hardware: no display or graphics settings
-lacks setting:graphics.circuit_lighting fixed hardware: no display or graphics settings
+lacks setting:graphics.boost_fov_kick not ported yet
+lacks setting:graphics.boost_zoom not ported yet
+lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
-lacks setting:graphics.fov fixed hardware: no display or graphics settings
+lacks setting:graphics.fov not ported yet
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
-lacks setting:graphics.hud_safe_area fixed hardware: no display or graphics settings
+lacks setting:graphics.hud_safe_area not ported yet
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
-lacks setting:graphics.model_detail fixed hardware: no display or graphics settings
+lacks setting:graphics.model_detail not ported yet
 lacks setting:graphics.motion_blur fixed hardware: no display or graphics settings
 lacks setting:graphics.motion_blur_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.msaa fixed hardware: no display or graphics settings
-lacks setting:graphics.own_shield fixed hardware: no display or graphics settings
-lacks setting:graphics.perf_overlay fixed hardware: no display or graphics settings
-lacks setting:graphics.quake_fx fixed hardware: no display or graphics settings
+lacks setting:graphics.own_shield the effect is not ported yet
+lacks setting:graphics.perf_overlay not ported yet
+lacks setting:graphics.quake_fx the effect is not ported yet
 lacks setting:graphics.reconstruction fixed hardware: no display or graphics settings
 lacks setting:graphics.reflection_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.render_scale fixed hardware: no display or graphics settings
@@ -127,16 +127,16 @@ lacks setting:graphics.scenery_sort fixed hardware: no display or graphics setti
 lacks setting:graphics.screen_filter fixed hardware: no display or graphics settings
 lacks setting:graphics.screen_filter_strength fixed hardware: no display or graphics settings
 lacks setting:graphics.shadow_resolution fixed hardware: no display or graphics settings
-lacks setting:graphics.shadows fixed hardware: no display or graphics settings
+lacks setting:graphics.shadows the effect is not ported yet
 lacks setting:graphics.target_fps fixed hardware: no display or graphics settings
 lacks setting:graphics.texture_compression fixed hardware: no display or graphics settings
 lacks setting:graphics.texture_detail fixed hardware: no display or graphics settings
-lacks setting:graphics.trail_length fixed hardware: no display or graphics settings
-lacks setting:graphics.trail_order fixed hardware: no display or graphics settings
+lacks setting:graphics.trail_length the effect is not ported yet
+lacks setting:graphics.trail_order the effect is not ported yet
 lacks setting:graphics.upscale_sharpness fixed hardware: no display or graphics settings
-lacks setting:graphics.water fixed hardware: no display or graphics settings
-lacks setting:graphics.weather fixed hardware: no display or graphics settings
-lacks setting:graphics.wingtip_contrails fixed hardware: no display or graphics settings
+lacks setting:graphics.water the effect is not ported yet
+lacks setting:graphics.weather the effect is not ported yet
+lacks setting:graphics.wingtip_contrails the effect is not ported yet
 lacks setting:mods.enabled no mods are loaded
 lacks setting:mods.order no mods are loaded
 lacks setting:mods.row no mods are loaded
@@ -148,10 +148,10 @@ lacks setting:pilot.selected no pilot editor
 lacks setting:race.eliminator_rules Pulse has one rule set
 lacks setting:race.score_target Pulse's Eliminator ends on kills
 lacks setting:race.tournament_races no network and no split screen
-lacks setting:race.variant one hull is packed for a team
+lacks setting:race.variant no variant choice is wired yet
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
-lacks setting:stereo.mode no 3D settings yet
-lacks setting:stereo.output no 3D settings yet
-lacks setting:stereo.power no 3D settings yet
-lacks setting:stereo.swapped no 3D settings yet
+lacks setting:stereo.mode no 3D screen
+lacks setting:stereo.output no 3D screen
+lacks setting:stereo.power no 3D screen
+lacks setting:stereo.swapped no 3D screen

@@ -112,7 +112,7 @@ impl Session {
         self.poll_editor_save();
         let filled = self.word("OAG_EDITOR_FILLED", "GRID FILLED FROM THE SEED");
         let roles = self.roles();
-        let fill_key = crate::app::hints::button_word(
+        let fill_key = oag_ui_screens::prompt::hints::button_word(
             self.shell.as_ref().map(|shell| &shell.strings),
             roles.help,
         )

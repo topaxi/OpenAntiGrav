@@ -475,9 +475,6 @@ impl Session {
     /// (`oag_raceplay::Prefetch`).
     pub(crate) fn start_read_ahead(&mut self) {
         self.read_ahead = None;
-        if read_ahead_is_off() {
-            return;
-        }
         let (Some(shell), Some(mut options)) = (self.shell.as_ref(), self.race_options.clone())
         else {
             return;
@@ -488,7 +485,15 @@ impl Session {
         options.track = shell
             .track(options.mode, &self.settings.race.track)
             .map(oag_raceplay::catalogue::Track::entry_name);
-        self.read_ahead = oag_raceplay::Prefetch::start(&options);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let kind = self.recorded_kind(options.mode);
+            let entry = options.track.as_deref();
+            self.pipelines_ahead.choose(entry, kind);
+        }
+        if !read_ahead_is_off() {
+            self.read_ahead = oag_raceplay::Prefetch::start(&options);
+        }
     }
 
     /// Loads the race `planned` describes behind the loading screen.
@@ -747,6 +752,8 @@ impl Session {
         oag_assets::load_trace::live::set(
             self.settings.graphics.perf_overlay == oag_present::perf::Overlay::Dev,
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pipelines_ahead.stop();
         crate::app::race_cache::before_load(self.race_pipelines().as_ref());
         oag_assets::load_trace::begin("race load (menus)");
         let _trace = oag_assets::load_trace::join();

@@ -49,6 +49,10 @@ sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
 it makes 0 to 2.
 
+Open: Pure's largest circuits have the least room. `08_Sinucit` flown by one craft in PPSSPP at a
+console's memory had 5.3 MB free at its lowest; a Single Race of eight there is unmeasured. A
+restart there may reload its pictures.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
@@ -201,8 +205,11 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
 instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
-OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT,
-PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles the camera view
+OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
+ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a
+person drives, `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no
+MASTER VOLUME row: the console has its own volume control, so the master stays at full. SELECT in
+a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what
@@ -239,3 +246,42 @@ it, or with another `libm`, go through every float, once `build-race.sh` has mad
 rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
   target/libm-psp/src/lib.rs -o target/libm-test && target/libm-test every_float --ignored
 ```
+
+### Tests over USB
+
+`PSPLINK` (a homebrew of the PSPSDK, in its own folder on the memory stick) starts the program
+from a PC and hands it the PC's folder as `host0:`. `usb.py` drives it, and refuses what is known
+to hang the PSP:
+
+```sh
+export PSPSH=.../pspsh PSPHOST=.../folder    # the folder `usbhostfs_pc` serves
+./usb.py status
+./usb.py start test target/mipsel-sony-psp/release/psp-race.EBOOT.PBP front race=07_Track
+./usb.py press test down cross wait:2 cross:3 l+r
+./usb.py snap shot.bmp
+./usb.py stop
+```
+
+The games are still read from `ms0:/ISO`. The program takes `host0:/test/` for its own folder, so
+reports, records and settings are written on the PC. A `pad.bin` there is read every 30 ms and
+added to the buttons (`race/src/remote.rs`): the firmware's 32 button bits, least significant byte
+first, then the stick's x and y, 128 at rest. Without the file, or started off the memory stick,
+no such thread runs.
+
+What hangs it (PSP-3000, LME 6.61, 2026-12-26), and what to do instead:
+
+| Not this | Because | Instead |
+| --- | --- | --- |
+| `ldstart` on a `.prx` while `build-race.sh` runs | cargo's file is whole but `fix-prx.py` has not been over it, and `ldstart` never comes back | `usb.py start`, which looks at the sections (`usb.py check`) |
+| `ldstart flash0:/kd/sc_sascore.prx` | its first mix waits for the Media Engine for ever | no sound over USB: the program does not try |
+| `reset` with `sceSAScore` loaded | the PSP hung in that second, once | `usb.py stop`, which refuses |
+| `modstun` or `kill` on the running program | it stopped at a breakpoint and the link was gone | leave the race by its own menu, then `usb.py stop` |
+
+- A PSP that hangs keeps its USB link, so `lsusb` proves nothing: `usb.py status` asks the shell.
+  Only the power switch, held for ten seconds, helps then.
+- A race of eight takes some 20 seconds to load, with the menu still on the screen.
+- A load that waits on `SceMediaEngineRpcWait` is not a hang yet: `usb.py free` sets the event, and
+  the race went on without sound.
+- There is no sound because loading the firmware's mixer is either refused (0x80111104) or waits
+  for the Media Engine. A run without sound is faster than a player's: compare speed only between
+  runs started the same way.

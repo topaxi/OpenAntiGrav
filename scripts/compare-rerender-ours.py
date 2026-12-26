@@ -72,6 +72,15 @@ def ps2_world_clock_flags(rec, flags):
     return flags + ["--world-clock-offset", "%.3f" % offset]
 
 
+def pure_advert_seed_flags(rec, flags):
+    """`flags` with `--advert-seed` added for a Pure pair whose record holds the original's seed
+    (`original.advert_seed`, `scripts/pure-advert-seeds.py`), so ours draws the adverts the original's pool held."""
+    seed = (rec.get("original") or {}).get("advert_seed")
+    if rec["profile"] != "pure-psp" or "--advert-seed" in flags or seed is None:
+        return flags
+    return flags + ["--advert-seed", seed]
+
+
 def settled_2048_menu_flags(rec, flags):
     """2048's Home and Game Mode stills in older records were taken on the tick the screen is entered (`--ticks`
     counts from boot), before the widgets' entry fades: run past it, as `vita3k-2048-menu-pair.py` records them now."""
@@ -130,6 +139,7 @@ def rerender(pj, binary):
             and orig.get("race_clock_s") is not None and rec["profile"] == "pulse-psp":
         flags[flags.index("--world-clock-offset") + 1] = "%.3f" % (orig["world_clock_offset_s"] + orig["race_clock_s"])
     flags = ps2_world_clock_flags(rec, flags)
+    flags = pure_advert_seed_flags(rec, flags)
     # A Detonator pair holds ours' craft at rest (`--pose-hold-ticks`), where the cannon gauge's speed gate never opens and the
     # gauge stays the bind's red; pairs recorded before `--detonator-gauge-speed` carry the original's speed in `ship.vel`.
     vel = (orig.get("ship") or {}).get("vel")

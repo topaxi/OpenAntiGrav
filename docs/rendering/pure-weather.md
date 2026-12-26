@@ -99,9 +99,9 @@ Sebenco, so it plays, not only the still.
   `Psys_RandFloatRange` on every re-roll (`weather.md`, "The mist overlay"), and ours seeds one fixed table. The frame
   mean is right (signed +8.5 and +2.9 in the 3D region) while the haze sits in different places: on Sebenco's lower left
   ours is now 30 grey brighter than the original there. That is the draw, not the law.
-- Sinucit's advert screens above the road (the original shows an animated cyan and yellow picture, ours three cyan
-  strips): `trackstartup.xml` names five billboard slots by colour and the loader draws none of them
-  (`23 billboard-slot placeholder draw(s) suppressed`). Open; the ranked next region on this pair.
+- Sinucit's advert screens above the road (the original shows a cyan and yellow picture): since 2026-12-26 they show
+  adverts of the disc ([`billboards.md`](../ghidra/functions/psp-pulse-usa/billboards.md), "Pure (PSP): the same pass"),
+  not the original's card. Which advert a colour slot gets is inherited from Pulse, not read on Pure.
 - The blue strip of light across the track at the craft's height is wider and bloomier in ours than the original's thin
   line on both pairs (about 8 to 11 % of each pair's `>40` pixels). Not read.
 - The HUD (about a third of the remaining `>40` pixels on Sinucit) is out of this lane: the pilot message line and the

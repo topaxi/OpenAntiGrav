@@ -36,10 +36,12 @@ fn memory(report: &mut Report, step: &str) {
 
 /// The probe, if `quick.txt` asks. A failure is written and the game goes on.
 #[inline(never)]
-pub fn run_if_asked(report: &mut Report) {
+pub fn run_if_asked() {
     if !crate::has_word("musicprobe") {
         return;
     }
+    // A file of its own: the program's report starts afresh at every start.
+    let report = &mut Report::appending(c"result-music.txt");
     memory(report, "start");
     if let Err(why) = probe(report) {
         report.say(format!("musicprobe: no music, {why}"));

@@ -34,6 +34,7 @@ impl SimSetup {
             foreign: None,
             mode,
             eliminator_kill_target: None,
+            eliminator_time_limit: None,
             laps_override: None,
             weapons_override: None,
             difficulty: oag_ai::Difficulty::default(),
@@ -79,6 +80,8 @@ impl SimSetup {
             start_boost: None,
             pilot_assist: Default::default(),
             wall_restitution: None,
+            pair_restitution: None,
+            shares_hull_contacts: false,
             ai_kill_floor: None,
             // The cameras, all zeroed. Nothing here draws, and a camera whose
             // numbers were invented to look reasonable is the failure

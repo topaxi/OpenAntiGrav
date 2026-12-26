@@ -50,6 +50,7 @@ fn populated() -> Replay {
         weapons_override: Some(true),
         eliminator_kill_target: Some(10),
         eliminator_score_target: Some(500),
+        eliminator_time_limit: Some(180),
         zone_battle_target: Some(15),
         eliminator_rules: Some("fury".into()),
         add_on_campaign: Some("DLC1".into()),

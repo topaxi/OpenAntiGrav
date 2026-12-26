@@ -882,6 +882,10 @@ pub struct Stats {
     /// shake's size by. `None` where the file authors none, which is `1`
     /// (`docs/ghidra/functions/vita-2048-eu-v104/camera-shake.md`).
     pub camera_shake_multiplier: Option<f32>,
+    /// `<BespokeStats><Misc immovability>`: how little a craft is moved by a craft that hits it
+    /// (Omega's Qirex `0.4`), `None` where the file authors none (read as `0`)
+    /// (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`).
+    pub immovability: Option<f32>,
     /// `<BespokeStats><Misc regenerate_health>`: shield per second a craft regains while racing,
     /// `None` where the file authors none (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
     pub regenerate_health: Option<f32>,
@@ -1050,6 +1054,13 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
         {
             Some(node) => optional_number(node, Misc::ELEMENT, "camera_shake_multiplier")?,
+            None => None,
+        },
+        immovability: match stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
+        {
+            Some(node) => optional_number(node, Misc::ELEMENT, "immovability")?,
             None => None,
         },
         regenerate_health: match stats

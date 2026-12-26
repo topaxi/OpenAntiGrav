@@ -14,6 +14,7 @@ use oag_ui::frontend::Draw;
 use oag_ui::menu::Menu;
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
+use oag_ui_screens::player::Player;
 
 use crate::gpu;
 use crate::hud::picture;
@@ -244,7 +245,15 @@ pub fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<Draw>> {
         shell.pens,
         false,
     ));
+    list.extend(front.prompt(&shell.skin));
     Some(list)
+}
+
+/// The footer's tag on `shell`'s pages, where `title` uses one.
+pub fn tag(shell: &mut Shell, player: &Player, title: &oag_title::Title) {
+    if let Some(legend) = &mut shell.legend {
+        legend.set_tag(player.footer_tag(&title.profile));
+    }
 }
 
 /// A finished race's screen, as `board` stands.

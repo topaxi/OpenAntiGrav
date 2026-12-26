@@ -51,6 +51,12 @@ pitch from code literals (`0.1` air, `0.4` grounded, damping `1.5`, `0.6` on the
 sideshift force of `200` and its own launch boost. All but the bank-to-yaw gain are on, each judged
 against a noise distribution of our AI's gates; bank-to-yaw is held at Pulse's `30`.
 
+**Omega's craft laws are measured on the running original (2026-12-21).**
+[Omega's handling](omega-handling-ground-truth.md) steps ours from every frame of the 1.07
+executable under player input: HD's four probes and ramp clamp, sixteen laws of its own (no
+bank-to-yaw, live in-air roll levelling, airbrakes that never push, a momentum that rides the
+body), and an open loop that stays within `0.001` units/s over a three-second launch.
+
 **A second part is measured rather than read**, and it is the rotational half of
 the same story. [What `body+0x160` holds](angular-velocity-column.md) settles the
 sign and the frame of the recorded angular-velocity column against five captures'

@@ -37,6 +37,7 @@ fn four_point() -> Rig {
         downforce_scaled: true,
         snap: 0.0,
         brakes_off: false,
+        grid_damped: false,
     }
 }
 
@@ -251,6 +252,7 @@ fn four_corner() -> Rig {
         downforce_scaled: false,
         snap: crate::hover::SNAP_GAIN,
         brakes_off: true,
+        grid_damped: false,
     }
 }
 
@@ -445,4 +447,35 @@ fn hds_zone_ray_pulls_half_of_the_way_to_three() {
     };
     assert_eq!(escape(half, 5.0), Vec3::new(0.0, -1.0, 0.0));
     assert_eq!(escape(half, 2.9), Vec3::ZERO);
+}
+
+/// A craft sinking onto its springs on the grid meets a rebound of `1.0` where the rig is damped
+/// there, whatever its class authors, and its class's own once the race is on.
+#[test]
+fn a_rig_damped_on_the_grid_doubles_a_spring_pressed_at_ten_units_a_second() {
+    let force = |rig: Rig, on_grid: bool, sink: f32| {
+        let mut state = craft(rig, 3.0, 0.0, 0.0);
+        state.on_grid = on_grid;
+        state.time_since_landing = 10.0;
+        state.body.linear_velocity = Vec3::new(0.0, -sink, 0.0);
+        evaluate(
+            &state,
+            &handling(),
+            &Environment::default(),
+            &flat_floor(),
+            TARGET,
+        )
+        .probes[0]
+            .force
+            .y
+    };
+    let damped = Rig {
+        grid_damped: true,
+        ..four_point()
+    };
+    let still = force(damped, true, 0.0);
+    assert!((force(damped, true, 10.0) / still - 2.0).abs() < 1.0e-5);
+    let racing = force(damped, false, 10.0);
+    assert_eq!(racing, force(four_point(), true, 10.0));
+    assert!((racing / still - 2.0).abs() > 0.1);
 }

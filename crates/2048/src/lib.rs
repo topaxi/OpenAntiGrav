@@ -104,6 +104,7 @@ const NATIVE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: Some(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
     // evidence rather than a gap.
@@ -307,6 +308,7 @@ const NATIVE: &Title = &Title {
     },
     occlusion_box: oag_title::shadow::OcclusionBox::CraftCube,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under
         // `original` (`oag_mesh::mesh::rcs::psp2::water`); under `off` it is the flat colour.
@@ -572,7 +574,7 @@ const NATIVE: &Title = &Title {
         target: (512, 256),
         near: 0.5,
         far: 5500.0,
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,

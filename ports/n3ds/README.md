@@ -46,8 +46,11 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
-AUDIO (SFX VOLUME, MASTER VOLUME), CONTROLS (SIDESHIFT, PILOT ASSIST) and LANGUAGE, and EXTRAS
-holds LICENCES; the pause screen has no GAME OPTIONS. SELECT in a race cycles the camera view
+AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT
+ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
+`docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES; the pause screen has no GAME
+OPTIONS. There is no MASTER VOLUME row: the console has its own volume control, so the master
+stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
@@ -102,7 +105,37 @@ A race plays the desktop's effects and announcer, mixed by the engine's own fixe
 (`integer-playhead`) into one stereo `ndsp` channel at 32,728 Hz, four buffers of 512 frames,
 on a thread of its own (the New 3DS's second application core; else core 1, else core 0).
 The banks are read from `disc/` in the data folder, so a folder converted before sound was
-added runs silent and says so in the report lines. Music is not played.
+added runs silent and says so in the report lines.
+
+## Music
+
+The converter decodes the disc's menu song and soundtrack, brings them to 32,728 Hz and writes
+them as stereo PS-ADPCM to `music/` in the data folder (about 7 MB a song, 110 MB for Pulse).
+`OAG_MUSIC_SONGS=<n>` writes only the first `n` songs, for a folder that goes inside a program.
+A thread above the race's reads 16 KiB at a time into the mixer's stream
+(`drive/src/music.rs`, `oag_audio::MusicStream`), which keeps about 1.7 s. The menu's song loops
+behind the menu; a race plays the soundtrack from GO, holds it through pauses and loads, keeps
+its place for the next race, and goes on to the next song at the end of one, in the order the
+MUSIC ORDER row picks (`oag_sound::playlist`; a change is heard from the next song). A song that cannot
+be read is tried for five seconds and then left until another is wanted. A folder without
+`music/` races without it and says so. The music's figures follow the `sound:` line of the log.
+
+Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
+0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us
+of the 15,640 a buffer lasts, the race's thread 120 us a tick (worst 1,343); pictures 16.7 ms
+mean, none late at tick 789.
+
+Eight craft on a New 3DS, 2026-12-26 (16_Track, one lap a pass of 2,679 ticks, one run each, so
+the picture difference is near noise), music against none:
+
+| | music | none |
+|---|---|---|
+| 2D pictures (a second), late | 2,608 (58.4), 71 | 2,628 (58.9), 51 |
+| 3D pictures (a second), late | 1,993 (44.6), 695 | 2,018 (45.2), 673 |
+| mixer us a tick on core 2, worst buffer | 1,706, 5,366 | 1,613, 5,069 |
+| race thread us a tick | 237 | 227 |
+
+A buffer lasts 15,640 us. 0 underruns, 0 frames starved, 0 read errors over 16,534 buffers.
 
 `ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
 does not ship. Without it the race is silent and one line says why.
@@ -195,7 +228,8 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
 flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
-[give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+[give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
+row's word (`single_race` flies eight craft).
 
 ## Billboards
 

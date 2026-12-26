@@ -112,7 +112,7 @@ fn de_konstruct_s_cloud_fields_match_the_original_s_ram_for_its_seeds() {
             live.seed
         );
 
-        let baked: Vec<Baked> = field::build(group, live.seed);
+        let baked: Vec<Baked> = field::build(group, live.seed, &oag_pulse::CLOUDS.cells);
         assert_eq!(baked.len(), live.kept);
         for (sprite, (phase, rate, cell, colour)) in baked.iter().zip(live.baked) {
             assert!(close(sprite.phase, phase, 1e-5), "seed {}", live.seed);

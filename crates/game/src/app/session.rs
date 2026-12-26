@@ -799,6 +799,9 @@ pub(crate) struct Session {
     /// finished leg's end screens are up (`Session::start_next_leg_read_ahead`). Dropped on Back,
     /// on a new pick, on leaving the race, and when a launch takes it.
     pub(crate) read_ahead: Option<oag_raceplay::Prefetch>,
+    /// The race pipelines compiled while the menus are up.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) pipelines_ahead: crate::app::pipelines_ahead::PipelinesAhead,
     /// `--measure-race-load`, when this run was asked to time its race
     /// loads. See `session::load_probe`.
     pub(crate) load_probe: Option<load_probe::LoadProbe>,
@@ -1436,7 +1439,7 @@ impl Shell {
 
     /// Which circuit a stored `race.track` names, if this source has it on
     /// the list `mode` shows.
-    fn track(&self, mode: oag_race::Mode, id: &str) -> Option<&catalogue::Track> {
+    pub(crate) fn track(&self, mode: oag_race::Mode, id: &str) -> Option<&catalogue::Track> {
         self.tracks_for(mode)
             .iter()
             .map(|(track, _)| track)

@@ -34,6 +34,7 @@ pub mod crc32;
 pub mod entropy;
 pub mod lzss;
 pub mod ps2_music;
+pub mod psadpcm;
 pub mod psarc;
 pub mod sblk;
 pub mod sblk_coverage;

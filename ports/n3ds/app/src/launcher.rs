@@ -48,7 +48,7 @@ pub fn choose(
         shown.pages.textures(),
     ));
     report(link, "with the launcher");
-    let picked = shown.run(apt, hid, screen);
+    let picked = shown.run(apt, hid, screen, link);
     screen.settle();
     drop(shown);
     route::release_fields();
@@ -120,7 +120,13 @@ impl Shown {
     }
 
     /// The chooser until a folder is picked, `None` where START left it.
-    fn run(&mut self, apt: &Apt, hid: &mut Hid, screen: &mut gpu::Gpu) -> Option<String> {
+    fn run(
+        &mut self,
+        apt: &Apt,
+        hid: &mut Hid,
+        screen: &mut gpu::Gpu,
+        link: &mut link::Link,
+    ) -> Option<String> {
         let mut input = Input::default();
         hid.scan_input();
         input.begin_frame(held(hid.keys_held()));
@@ -141,6 +147,10 @@ impl Shown {
             // SAFETY: reads the slider's position, 0 to 1.
             let slider = unsafe { ctru_sys::osGet3DSliderState() };
             self.present(screen, &list, &layers, slider);
+            if hid.keys_down().contains(KeyPad::ZR) {
+                screen.settle();
+                link.shot();
+            }
             if !ready {
                 ready = self.chooser.warm_title_fields(ROWS_A_PICTURE);
             }

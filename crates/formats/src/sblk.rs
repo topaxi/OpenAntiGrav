@@ -87,6 +87,8 @@
 //! 37 of the 45 command opcodes, and the header's `+0x24`. See the format
 //! page's open questions.
 
+use crate::psadpcm::{self, FILTERS, History};
+
 pub const HEADER_LEN: usize = 8;
 
 pub const SECTION_LEN: usize = 8;
@@ -798,12 +800,6 @@ pub struct SoundName {
     pub cue: u16,
 }
 
-/// The four PS-ADPCM predictor filters, as `(previous, previous but one)`.
-///
-/// Sony's published coefficients, over 64. A filter above 4 is out of spec;
-/// the hardware falls back to the flat one and so does this.
-const FILTERS: [(i32, i32); 5] = [(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)];
-
 /// Whether a PS-ADPCM block's predictor and shift are in range.
 ///
 /// The predictor is the high nibble of byte 0 and selects one of five filters;
@@ -874,36 +870,12 @@ pub fn adpcm_played(data: &[u8]) -> &[u8] {
 /// middle of a bank starts with a short transient.
 #[must_use]
 pub fn decode_adpcm(data: &[u8]) -> Vec<i16> {
-    let mut out = Vec::with_capacity(data.len() / ADPCM_BLOCK_LEN * ADPCM_BLOCK_SAMPLES);
-    let mut history = (0i32, 0i32);
-
-    for block in data.as_chunks::<ADPCM_BLOCK_LEN>().0 {
-        let mut shift = u32::from(block[0] & 0x0f);
-        let filter = usize::from(block[0] >> 4);
-        // Out of spec on 224 of 530,916 blocks; the hardware does not fault,
-        // so neither does this.
-        if shift > 12 {
-            shift = 9;
-        }
-        let (f0, f1) = FILTERS[filter.min(FILTERS.len() - 1)];
-
-        for &byte in &block[2..] {
-            for nibble in [byte & 0x0f, byte >> 4] {
-                // Sign-extend the 4-bit residual from the top of a 16-bit word,
-                // where the shift applies.
-                let residual = i32::from(i16::from(nibble) << 12) >> shift;
-                let predicted = (history.0 * f0 + history.1 * f1) >> 6;
-                let sample = (residual + predicted).clamp(-32768, 32767);
-                history = (sample, history.0);
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "clamped to i16 on the line above"
-                )]
-                out.push(sample as i16);
-            }
-        }
-    }
-    out
+    let mut history = History::default();
+    data.as_chunks::<ADPCM_BLOCK_LEN>()
+        .0
+        .iter()
+        .flat_map(|block| psadpcm::decode_block(block, &mut history))
+        .collect()
 }
 
 pub const PCM16_HEADER_LEN: usize = 16;

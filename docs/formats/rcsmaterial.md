@@ -3152,9 +3152,7 @@ on these materials because their second texture is not an additive glow.
 
 **Chosen, not measured** (no confidence): the dodge's divisor is floored at 0.05 and
 the result clamped to 1, because `Colour.g = 1` and the band reaches 1 so the quotient
-diverges and a black texel gives `0/0`; the RSX saturates at 8 bits. The dodge is
-taken on sRGB-decoded samples, the domain the existing glow uses, and encoded for the
-gamma path. `uv` stands for `f[TC3]`/`f[TC5].zw` on the same unproven-equality terms
+diverges and a black texel gives `0/0`; the RSX saturates at 8 bits. `uv` stands for `f[TC3]`/`f[TC5].zw` on the same unproven-equality terms
 `skin::roles` already states.
 
 **Tests.** `crates/mesh-render/tests/hd_mag_wave_lit_path.rs` (no disc: the pixel swings
@@ -3163,6 +3161,56 @@ builds the bindings and classifies the loop). **Not done:** a reference capture 
 the moving strip from RPCS3 (the stills agree with `03.png` in layout only; the rate
 is from the code), 2048's Vita `mageffect08` program, and the `mageffect08` floor's
 own diffuse-plus-normal-plus-lightmap composition (only the wave term is added to it).
+
+## The magstrip taps are decoded on fetch, and the wave runs on the frame clock (2026-12-26, `hd-magfloor`)
+
+**The report:** at Moa Therma, Chenghou and Metropia the original's floor is dark blue with orange rings; ours
+had turquoise plates, a pale floor and yellow rings.
+
+**Read live, confidence 95.** RPCS3 0.0.43-20574, `hd-timetrial-moa-therma-harimau-std-start-2611`, one frame by
+`hd-draw-dump.py`, programs named by `rsx_fp_match.py` against the circuit's `.rcsmaterial` files, units printed by
+`rsx-draw-list.py --samplers`. Moa Therma's floor draws (indices 146, 147 of the frame and eight more) run
+`mageffect08` fragment block #7. Its `SET_TEXTURE_ADDRESS` words:
+
+| unit | sampler | word | gamma nibble (bits 20-23) |
+| --- | --- | --- | --- |
+| 0 | diffuse `28e981a4` | `0x60710101` | 7, decoded |
+| 1 | normal `d9d6922d` | `0x60010101` | 0, raw |
+| 2 | **emissive `1202d8df`** | `0x60710101` | **7, decoded** |
+| 3 | `37b5db58` | `0x60010101` | 0, raw |
+| 4 | **wave `85c9fd48`** | `0x60710101` | **7, decoded** |
+
+So `e` and the wave reach the dodge in linear light (alpha raw), and the program adds `d` to the lit diffuse before
+the fog and the closing `/2`, outside the light multiply. Ours fed the stored bytes into that linear sum, so a
+`(1, 0.5, 0)` ring texel drew yellow and the floor's blue rose to turquoise. 2048's programs square both pictures
+and Omega's sample decoded, so all three now reach one decode (`shade.wesl`).
+
+**The clock.** `time` is engine parameter 0, the frame context's global seconds clock, not the scenery clock a pair
+records as `world_clock_offset_s`. On Moa Therma Reverse the two differ by half a period, so a pair drew the band
+half a second out. `--flame-clock` (which every HD pair already passes) now also drives the wave, through the second
+lane of the scene block's `time`; in a race both lanes are the same clock.
+
+**Measured** over mean absolute grey of whole HD frames against the original, tour pairs rendered by one build each
+side.
+
+**Scores** (20 of the 144 HD tour pairs move, none worse; summed mean grey of those 20 from 347.9 to 144.8). Box means in
+levels per channel, chosen on the originals:
+
+| pair | original plate | before | after |
+| --- | --- | --- | --- |
+| Moa Therma Reverse 17 % | 44 50 71 | 70 190 194 | 46 52 75 |
+| Moa Therma Reverse 83 % | 33 38 56 | 69 186 190 | 32 38 54 |
+| Chenghou Reverse 17 % | 24 29 38 | 68 80 84 | 25 31 40 |
+| Metropia 50 % | 29 35 43 | 80 85 77 | 28 35 43 |
+| Metropia Reverse 50 % | 120 58 36 | 187 143 87 | 92 57 36 |
+
+**Open: Metropia's red.** `02_track` authors `Colour = (1, 0.75, 0)`, so red rides the wave. Ours reaches 75 to 95
+for the box's red across a +/-25 ms pin around the recorded clock and drops to 22 a quarter period away, against the
+original's 120. Lifting our clamp of `d` to 1 does not move it. A second capture at a pinned frame clock would separate
+phase from law.
+
+**2048 and Omega: checked, applies, same output.** Their branches decoded already, so their shader result is
+unchanged; no 2048 or Omega pair passes `--flame-clock`.
 
 ## A Zone race draws the magstrip family without its wave (2026-10-05, `hd-zone-magfloor`)
 
@@ -3281,6 +3329,9 @@ change in the centre box) and slot **422** `mageffectloop` (the blended pass; 40
 of texels), `glass_etched_tech.gtf` (the grid: panel outlines and hexagons) and `ds_mag_wave_c.gtf`. No other slot of 0-439
 moves either box by more than 0.1. The program is the one the page already wires (block `@0x6ae0` / `@0x6b20`:
 `light * grid * (ramp + c) + (grid + ramp) * d`, `d = e / (1 - m * Colour)`, `m` the wave when `e.a = 1`).
+
+**Since 2026-12-26 the emissive and wave taps are decoded** ("The magstrip taps are decoded on fetch", above), and
+the wave runs on the clock `--flame-clock` imposes; the measurements below predate both.
 
 **The teal is the dodge term.** Drawing `(grid + ramp) * d` alone shows all of it; the light term alone is a grey fill.
 At the pair's instant ours has `e.a = 1` and the wave's green channel at 1 over every panel (the wave texture is dark

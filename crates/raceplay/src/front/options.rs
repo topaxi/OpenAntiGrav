@@ -35,20 +35,29 @@ pub struct Graphics {
     pub camera_view: CameraView,
 }
 
-/// The volume rows, in percent.
+/// The AUDIO page's rows, the volumes in percent. No master volume: a console has its own
+/// control, so the master stays at full, whatever an older file holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Volumes {
     #[serde(default = "full")]
-    pub master_volume: u32,
+    pub music_volume: u32,
     #[serde(default = "full")]
     pub sfx_volume: u32,
+    /// The ANNOUNCER VOLUME row.
+    #[serde(default = "full")]
+    pub speech_volume: u32,
+    /// The MUSIC ORDER row, as `oag_sound::MusicOrder` spells it.
+    #[serde(default = "music_order")]
+    pub music_order: String,
 }
 
 impl Default for Volumes {
     fn default() -> Self {
         Self {
-            master_volume: FULL,
+            music_volume: FULL,
             sfx_volume: FULL,
+            speech_volume: FULL,
+            music_order: music_order(),
         }
     }
 }
@@ -75,6 +84,10 @@ fn full() -> u32 {
     FULL
 }
 
+fn music_order() -> String {
+    "sequential".into()
+}
+
 fn scheme() -> String {
     ControlScheme::default().name().into()
 }
@@ -87,8 +100,10 @@ impl Options {
     /// Puts what is kept on the rows that show it.
     pub fn seed(&self, menu: &mut Menu) {
         for (setting, value) in [
-            ("audio.master_volume", self.audio.master_volume.to_string()),
+            ("audio.music_volume", self.audio.music_volume.to_string()),
+            ("audio.music_order", self.audio.music_order.clone()),
             ("audio.sfx_volume", self.audio.sfx_volume.to_string()),
+            ("audio.speech_volume", self.audio.speech_volume.to_string()),
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
             (
@@ -106,8 +121,10 @@ impl Options {
     /// Takes a changed row; `false` for a setting that is not one of these.
     pub fn change(&mut self, setting: &str, value: &str) -> bool {
         match setting {
-            "audio.master_volume" => set_volume(&mut self.audio.master_volume, value),
+            "audio.music_volume" => set_volume(&mut self.audio.music_volume, value),
+            "audio.music_order" => self.audio.music_order = value.into(),
             "audio.sfx_volume" => set_volume(&mut self.audio.sfx_volume, value),
+            "audio.speech_volume" => set_volume(&mut self.audio.speech_volume, value),
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
             "language" => self.language = Some(value.into()),
@@ -165,8 +182,10 @@ mod tests {
     #[test]
     fn a_new_file_opens_on_the_desktops_defaults() {
         let options = Options::default();
-        assert_eq!(options.audio.master_volume, 100);
+        assert_eq!(options.audio.music_volume, 100);
         assert_eq!(options.audio.sfx_volume, 100);
+        assert_eq!(options.audio.speech_volume, 100);
+        assert_eq!(options.audio.music_order, "sequential");
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
         assert_eq!(options.graphics.camera_view, CameraView::Close);
@@ -176,7 +195,10 @@ mod tests {
     fn a_changed_row_is_kept_and_reads_back() {
         let mut options = Options::default();
         assert!(options.change("audio.sfx_volume", "25"));
-        assert!(options.change("audio.master_volume", "999"));
+        assert!(options.change("audio.music_volume", "999"));
+        assert!(options.change("audio.music_order", "random"));
+        assert!(!options.change("audio.master_volume", "25"));
+        assert!(options.change("audio.speech_volume", "50"));
         assert!(options.change("controls.scheme", "novice"));
         assert!(options.change("controls.pilot_assist", "extreme"));
         assert!(!options.change("race.class", "FLASH"));
@@ -186,7 +208,29 @@ mod tests {
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
         assert!(text.contains("[graphics]\ncamera_view = \"far\""), "{text}");
-        assert_eq!(read.audio.master_volume, 100);
+        assert_eq!(read.audio.music_volume, 100);
         assert_eq!(read.audio.sfx_volume, 25);
+        assert_eq!(read.audio.speech_volume, 50);
+        assert_eq!(read.audio.music_order, "random");
+    }
+
+    #[test]
+    fn a_file_from_a_build_with_no_announcer_row_loads() {
+        let read: Options =
+            toml::from_str("[audio]\nmaster_volume = 75\nsfx_volume = 50\n").expect("read");
+        assert_eq!(read.audio.speech_volume, 100);
+    }
+
+    #[test]
+    fn a_master_volume_in_an_older_file_is_dropped() {
+        let read: Options =
+            toml::from_str("[audio]\nmaster_volume = 0\nsfx_volume = 50\n").expect("read");
+        assert_eq!(read.audio.sfx_volume, 50);
+        assert_eq!(read.audio.music_volume, 100);
+        assert!(
+            !toml::to_string(&read)
+                .expect("toml")
+                .contains("master_volume")
+        );
     }
 }

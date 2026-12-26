@@ -16,6 +16,7 @@ fn offering() -> Rooms {
                 teams: vec!["Feisar".into(), "Qirex".into()],
                 absent: Vec::new(),
                 modes: vec!["single_race".into()],
+                class_rules: &[],
             },
             Offered {
                 title: HD.into(),
@@ -24,6 +25,7 @@ fn offering() -> Rooms {
                 teams: vec!["Triakis".into()],
                 absent: Vec::new(),
                 modes: vec!["single_race".into()],
+                class_rules: &[],
             },
         ],
         ..Config::default()
@@ -263,6 +265,48 @@ fn a_room_list_never_outgrows_one_message() {
     assert!(matches!(message, Message::Rooms(list) if !list.is_empty()));
 }
 
+/// A circuit its title's race box refuses in a slow class is refused of a room, as its first
+/// circuit and as a Tournament's later one, and taken in the classes the title opens it in.
+#[test]
+fn a_room_holds_to_the_classes_its_title_races_a_circuit_in() {
+    let omega = (oag_source::title::ALL.into_iter())
+        .find(|title| title.name == "Wipeout: Omega Collection")
+        .expect("Omega is a title");
+    const SOL: &str = "data/environments2048/sol/track.vex";
+    const MALL: &str = "data/environments2048/mall/track.vex";
+    let mut rooms = Rooms::new(Config {
+        titles: vec![edition(omega.name)],
+        offered: vec![Offered {
+            title: omega.name.into(),
+            tracks: vec![SOL.into(), MALL.into()],
+            classes: vec!["RAPIER".into(), "PHANTOM".into()],
+            teams: vec!["Feisar".into()],
+            absent: Vec::new(),
+            modes: vec!["single_race".into(), "tournament".into()],
+            class_rules: omega.race.class_rules,
+        }],
+        ..Config::default()
+    });
+    person(&mut rooms, 1, "ann", &[omega.name]);
+    let race = |track: &str, class: &str| RoomSettings {
+        track: track.into(),
+        class: class.into(),
+        ..offered_settings(omega.name)
+    };
+    let vet = |rooms: &Rooms, settings: &RoomSettings| rooms.vet_circuit(settings, false).is_ok();
+    assert!(!vet(&rooms, &race(SOL, "RAPIER")));
+    assert!(vet(&rooms, &race(SOL, "PHANTOM")));
+    assert!(vet(&rooms, &race(MALL, "RAPIER")));
+    let mut legs = RoomSettings {
+        mode: "tournament".into(),
+        legs: vec![SOL.into()],
+        ..race(MALL, "RAPIER")
+    };
+    assert!(rooms.vet_legs(1, &mut legs, false).is_err());
+    rooms.handle(1, Message::CreateRoom(race(SOL, "RAPIER")));
+    assert_eq!(refusal(last(&mut rooms, 1)), Refusal::BadSettings);
+}
+
 #[test]
 fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
     let offer = crate::extract::Offer {
@@ -281,6 +325,7 @@ fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
         pool: Vec::new(),
         classes: vec!["VENOM".into()],
         modes: vec![oag_race::Mode::SingleRace],
+        class_rules: &[],
     };
     let mut rooms = Rooms::new(Config {
         titles: vec![edition(HD)],

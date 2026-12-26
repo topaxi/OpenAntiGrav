@@ -49,6 +49,8 @@ pub struct Shell {
     pub legend: Option<NavigationLegend>,
     /// What a screen read off the disc after the menu lays itself out with.
     pub layout: Layout,
+    /// The title's own rows for typing a name and a tag, where the disc gives them.
+    pub names: Option<oag_ui_screens::tag_entry::Rows>,
 }
 
 /// The face scales, the design grid and the front-end root's globals of a loaded front end.
@@ -174,6 +176,22 @@ pub fn load(
         .ok()
         .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
     let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
+    let rows = oag_ui_screens::tag_entry::Rows::sources(title).and_then(|(root, screens)| {
+        let root = archives
+            .read_name(root)
+            .map_err(|_| "no front-end root on this disc")?;
+        let screens = archives
+            .read_hash(screens)
+            .map_err(|_| "no TagInput screens entry on this disc")?;
+        oag_ui_screens::tag_entry::Rows::parse(title, &root, &screens)
+    });
+    let names = match rows {
+        Ok(rows) => Some(rows),
+        Err(reason) => {
+            report.push(format!("name and tag are typed on the grid: {reason}"));
+            None
+        }
+    };
     let mut definition = crate::menu::tree(support, &strings, title)?;
     crate::licences::expand(&mut definition);
     let globals: Vec<(&str, &str)> = shell
@@ -252,6 +270,7 @@ pub fn load(
         prompts: title.prompts,
         legend,
         layout,
+        names,
     })
 }
 
