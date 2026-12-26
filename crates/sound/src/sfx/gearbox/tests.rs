@@ -562,7 +562,7 @@ pub(in crate::sfx) mod pause {
             landing_cue: true,
             speed_class: None,
             internal_view: false,
-            projectiles: oag_weapons::projectile::Projectiles::new().slots,
+            projectiles: &const { oag_weapons::projectile::Projectiles::new() },
             running: true,
             shielded: Default::default(),
             exploding: false,

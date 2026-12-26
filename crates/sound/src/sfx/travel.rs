@@ -13,7 +13,7 @@
 use oag_audio::{Emitter, Listener, Mixer, VoiceId};
 use oag_core::Rng;
 use oag_core::math::Vec3;
-use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
+use oag_weapons::projectile::{MAX_PROJECTILES, Occupied, Projectile, Projectiles};
 
 use super::CueTables;
 use super::layers::{self, CueVoice, RearPan, Where};
@@ -27,6 +27,8 @@ pub(super) struct TravelVoices {
     /// [`MAX_PROJECTILES`] long, on the heap: inline, it grows `Audio` past what the
     /// Android main thread's frames hold (`docs/tools/android.md`, "The stack").
     slots: Box<[Slot]>,
+    /// The slots something was followed in on the last tick: any other is empty.
+    held: Occupied,
 }
 
 const _: () = assert!(std::mem::size_of::<TravelVoices>() <= 4096);
@@ -72,10 +74,13 @@ impl TravelVoices {
     pub(super) fn new() -> Self {
         Self {
             slots: (0..MAX_PROJECTILES).map(|_| Slot::default()).collect(),
+            held: Occupied::default(),
         }
     }
 
-    /// One tick: starts, follows or stops every slot's voice.
+    /// One tick: starts, follows or stops every slot's voice. Of `projectiles`, the race's and
+    /// which of them are in use, the empty ones are not looked at: 128 slots a weapon a tick
+    /// are more than a console's cache holds.
     ///
     /// `flying` decides which slots sound (`kind == <weapon>`, plus
     /// `charge <= 0.0` for the Plasma). `position` says where a slot is heard
@@ -88,13 +93,14 @@ impl TravelVoices {
         banks: &Banks,
         rng: &mut Rng,
         listener: &Listener,
-        projectiles: &[Projectile; MAX_PROJECTILES],
+        (projectiles, occupied): (&Projectiles, Occupied),
         cue: Cue,
         reach: Reach,
         flying: impl Fn(&Projectile) -> bool,
         position: impl Fn(&Projectile) -> Option<Vec3>,
     ) {
-        for (slot, projectile) in projectiles.iter().enumerate() {
+        for slot in occupied.or(self.held).slots() {
+            let projectile = &projectiles.slots[slot];
             let at = flying(projectile).then(|| position(projectile)).flatten();
             self.follow(slot, at, mixer, banks, rng, listener, cue, reach);
         }
@@ -115,6 +121,11 @@ impl TravelVoices {
         cue: Cue,
         reach: Reach,
     ) {
+        if at.is_none() && !self.held.has(slot) {
+            return;
+        }
+        // Without a place this very tick empties the slot.
+        self.held.set(slot, at.is_some());
         let slot = &mut self.slots[slot];
         // A cue under an instance limit is stopped out of range, not held at no gain: a held copy
         // would count against the ones that are heard. It starts over on the way back in

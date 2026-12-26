@@ -5,8 +5,8 @@
 
 use oag_core::math::Vec3;
 use oag_tables::handling::SpeedClass;
+use oag_weapons::projectile::Projectiles;
 use oag_weapons::projectile::leach_beam::Beam;
-use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
 use super::{Announcer, Banks, ClassAnnouncer, CueEvent, TrackEmitters};
 
@@ -72,7 +72,7 @@ pub struct RaceFrame<'a> {
     /// Whether the player's view is the internal one.
     pub internal_view: bool,
     /// Every projectile slot, read after the tick has run.
-    pub projectiles: [Projectile; MAX_PROJECTILES],
+    pub projectiles: &'a Projectiles,
     /// Whether the race is still being run, which is false once it finishes.
     pub running: bool,
     /// Whether each grid slot's shield pickup is up.
