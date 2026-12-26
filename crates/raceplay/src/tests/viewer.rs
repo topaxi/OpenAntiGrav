@@ -641,3 +641,17 @@ fn a_recording_lists_the_mods_its_race_was_set_up_with() {
         assert_eq!(replay.header.active_mods, on);
     }
 }
+
+/// A jump to the race's start carries no warning over from where the playhead stood.
+#[test]
+fn a_seek_to_the_start_shows_no_warning_from_where_it_stood() {
+    let (replay, _) = recording(TICKS);
+    let (mut viewer, mut race) = open(replay);
+    assert_eq!(pass_ended(&mut viewer), Pass::Complete);
+    assert_eq!(viewer.seek(&mut race, TICKS), Moved::Seeked);
+    for target in [10, 0] {
+        crate::tests::wrong_way::light_the_warning(&mut race);
+        assert_eq!(viewer.seek(&mut race, target), Moved::Seeked);
+        assert!(!race.wrong_way_lit(0), "lit at tick {target}");
+    }
+}
