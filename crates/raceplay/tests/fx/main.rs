@@ -124,6 +124,52 @@ fn sparking(options: &Options) -> (Race, SparkArt) {
     (race, art)
 }
 
+/// The texels each emitter of `art`'s spark samples, in emitter order.
+fn spark_texels(art: &SparkArt) -> Vec<Vec<u8>> {
+    let pixels = art.library.sheet().pixels().expect("a sheet");
+    let side = oag_fx::psys::sprite::SHEET_SIZE as f32;
+    let row = oag_fx::psys::sprite::SHEET_SIZE as usize * 4;
+    art.spark
+        .as_ref()
+        .expect("a spark")
+        .emitters
+        .iter()
+        .filter_map(|emitter| emitter.sheet_rect)
+        .map(|rect| {
+            let [u0, v0, u1, v1] = rect.map(|edge| (edge * side) as usize);
+            (v0..v1)
+                .flat_map(|line| pixels[line * row + u0 * 4..line * row + u1 * 4].to_vec())
+                .collect()
+        })
+        .collect()
+}
+
+/// A console that loads the spark alone draws it from the same pictures.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_spark_alone_has_the_pictures_the_full_load_gives_it() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let full = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    let alone =
+        craft_fx::collision_spark_art(&mut disc.archives, disc.title, &track, &mut Vec::new());
+    let texels = spark_texels(&alone);
+    assert!(!texels.is_empty(), "the spark samples no sprite");
+    assert_eq!(texels, spark_texels(&full));
+}
+
 /// Thrust held and no steering: the craft runs into the first corner's wall and scrapes on.
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
