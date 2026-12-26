@@ -5,7 +5,7 @@
 use oag_gameplay::input::{Button, Input};
 use oag_ui::menu::*;
 
-const TOP: [&str; 11] = [
+const TOP: [&str; 12] = [
     "graphics.renderer",
     "graphics.render_scale",
     "graphics.target_fps",
@@ -15,6 +15,7 @@ const TOP: [&str; 11] = [
     "graphics.msaa",
     "graphics.anisotropy",
     "graphics.camera_view",
+    "graphics.chase_camera",
     "submenu:graphics_advanced",
     "back",
 ];
@@ -129,7 +130,16 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
         definition.drop_unavailable_scenery_sort(title);
         definition.drop_unavailable_trail_length(title);
         definition.drop_unavailable_weather(title);
-        assert_eq!(rows(&definition, "graphics"), TOP, "{}", title.name);
+        definition.drop_unavailable_chase_camera(title);
+        // CHASE CAMERA is on the titles whose original sinks its far eye: Pulse and Pure.
+        let top: Vec<&str> = TOP
+            .into_iter()
+            .filter(|row| {
+                *row != "graphics.chase_camera"
+                    || title.looks.sinking_chase_camera.applies_everywhere()
+            })
+            .collect();
+        assert_eq!(rows(&definition, "graphics"), top, "{}", title.name);
     }
 }
 

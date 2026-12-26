@@ -313,6 +313,44 @@ fn the_own_shield_row_is_offered_only_where_the_original_draws_another_look() {
     }
 }
 
+/// The CHASE CAMERA row is offered where the original's far rig sinks its eye (Pulse, Pure),
+/// directly under CAMERA VIEW, and dropped where it does not (HD, Omega, 2048).
+#[test]
+fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
+    let settings_on_graphics = |definition: &Definition| -> Vec<String> {
+        definition
+            .page("graphics")
+            .expect("graphics page")
+            .entries
+            .iter()
+            .filter_map(|entry| entry.setting().map(str::to_string))
+            .collect()
+    };
+    for (title, offered) in [
+        (oag_pulse::TITLE, true),
+        (oag_pure::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_omega::TITLE, false),
+        (oag_2048::TITLE, false),
+    ] {
+        let mut definition = built_in();
+        definition.drop_unavailable_chase_camera(title);
+        let settings = settings_on_graphics(&definition);
+        let view = settings
+            .iter()
+            .position(|s| s == "graphics.camera_view")
+            .expect("CAMERA VIEW");
+        assert_eq!(
+            settings
+                .get(view + 1)
+                .is_some_and(|s| s == "graphics.chase_camera"),
+            offered,
+            "{}",
+            title.name
+        );
+    }
+}
+
 /// The TRAIL ORDER row is offered where the ribbon is the PSP preset (Pulse, Pure)
 /// and dropped where it is not (HD, Omega, 2048), and it offers every order.
 #[test]
@@ -839,7 +877,7 @@ fn the_anisotropy_row_offers_only_levels_that_parse() {
 #[test]
 fn the_two_settings_pages_offer_only_values_that_parse() {
     use oag_display::display::{
-        Aspect, BoostFovKick, Brightness, CameraView, Fov, Gamma, WindowMode,
+        Aspect, BoostFovKick, Brightness, CameraView, ChaseCamera, Fov, Gamma, WindowMode,
     };
     let definition = built_in();
     let values = |setting: &str| -> Vec<String> {
@@ -1057,6 +1095,16 @@ fn the_two_settings_pages_offer_only_values_that_parse() {
         camera_view,
         CameraView::ALL,
         "the camera-view rows and `CameraView::ALL` must be one list, in the cycle's order"
+    );
+
+    let chase_camera: Vec<ChaseCamera> = values("graphics.chase_camera")
+        .iter()
+        .map(|name| name.parse().unwrap_or_else(|e| panic!("{e}")))
+        .collect();
+    assert_eq!(
+        chase_camera,
+        ChaseCamera::ALL,
+        "OPENANTIGRAV first, then ORIGINAL"
     );
 }
 
