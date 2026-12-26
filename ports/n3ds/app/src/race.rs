@@ -14,6 +14,9 @@
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
 use oag_ui_screens::player::Player;
+use oag_ui_screens::prompt::hints::ButtonNames;
+use oag_ui_screens::tag_entry::Rows;
+use n3ds_drive::variants::Variants;
 use n3ds_drive::naming::Naming;
 use ctru::prelude::*;
 use finished::Finished;
@@ -760,14 +763,14 @@ fn load_world(session: &Session) -> Result<World, String> {
     let bytes = read(&format!("{at}/circuit.pack"))
         .map_err(|e| format!("{e}\nConvert your disc again."))?;
     let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
-    let mut teams: Vec<&str> = Vec::new();
+    let mut files: Vec<String> = Vec::new();
     let mut hulls = Vec::new();
     let mut slots = Vec::new();
-    for team in &session.field.teams {
-        let at = match teams.iter().position(|t| t == team) {
+    for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
+        let file = field::hull_file(session.pick.mode(), team, own.as_deref());
+        let at = match files.iter().position(|f| *f == file) {
             Some(at) => at,
             None => {
-                let file = field::hull_file(session.pick.mode(), team, session.field.circuit_hull);
                 let bytes = read(&format!("{file}.pack"))?;
                 let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
                 let mut hull = Scene::load(&ship)?;
@@ -776,8 +779,8 @@ fn load_world(session: &Session) -> Result<World, String> {
                     hull.set_craft(&bytes)?;
                 }
                 hulls.push(hull);
-                teams.push(team);
-                teams.len() - 1
+                files.push(file);
+                files.len() - 1
             }
         };
         slots.push(at);
@@ -885,7 +888,9 @@ fn front(
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
-                .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
+                .with_records(records.clone())
+                .with_variants(variants(offer))
+                .with_naming(naming(player, shell.names.clone()), ask)
         });
     }
     let mut strings = session.field.hud.strings.clone();
@@ -900,8 +905,19 @@ fn front(
         front
             .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
-            .with_naming(Naming::new(player.clone(), None), ask)
+            .with_records(records.clone())
+            .with_variants(variants(offer))
+            .with_naming(naming(player, None), ask)
     })
+}
+
+/// The VARIANT row of the data folder, whose hulls are the packs the converter wrote.
+fn variants(offer: &Offer) -> Option<Variants> {
+    let held = Box::new(|team: &str, stem: &str| {
+        let file = field::hull_file(oag_race::Mode::SingleRace, team, Some(stem));
+        std::path::Path::new(&format!("{file}.pack")).exists()
+    });
+    Variants::read("disc", offer.title(), held).ok()
 }
 
 /// The languages of `shell` the data folder words its choices in; a folder converted before
@@ -934,6 +950,15 @@ fn menu_help(testing: bool) -> &'static str {
     } else {
         "D-pad picks, A takes, START leaves."
     }
+}
+
+/// The prompt for the name and tag, worded with this pad's buttons: A takes, Y deletes, B backs out.
+fn naming(player: &Player, rows: Option<Rows>) -> Naming {
+    Naming::new(player.clone(), rows).with_button_names(ButtonNames {
+        accept: "A",
+        delete: "Y",
+        back: "B",
+    })
 }
 
 /// The menu's presses: A takes and B goes back, where in a race B thrusts.
@@ -1255,6 +1280,10 @@ fn run(
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
             }
+            // And the delete the prompt names.
+            if naming && hid.keys_held().contains(KeyPad::Y) {
+                held |= Button::Square.bit();
+            }
             menu_input.begin_frame(held);
             let face = disc
                 .as_ref()
@@ -1320,7 +1349,7 @@ fn run(
                 touched = at;
             }
             let idle = ms((at - touched) as f64) >= IDLE_SECONDS * 1e3;
-            if testing && (down.contains(KeyPad::Y) || idle) {
+            if testing && ((down.contains(KeyPad::Y) && !naming) || idle) {
                 menu = None;
                 flow.press(Press::Start);
                 flow.loaded();

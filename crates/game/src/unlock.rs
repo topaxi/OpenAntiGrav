@@ -58,7 +58,7 @@ pub fn race_page_classes(
     title: &'static oag_title::Title,
     records: &Store,
 ) -> Vec<oag_ui::menu::Choice> {
-    crate::scoreboard::class_choices(oag_raceplay::campaign::unlock::race_page_classes(
+    oag_ui_screens::records::class_choices(oag_raceplay::campaign::unlock::race_page_classes(
         title, records,
     ))
 }

@@ -31,6 +31,7 @@ pub mod sound;
 #[cfg(feature = "sound")]
 pub mod soundtest;
 pub mod ui;
+pub mod variants;
 #[cfg(feature = "sound")]
 pub mod voices;
 

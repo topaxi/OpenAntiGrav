@@ -5,6 +5,7 @@ use log::{error, info, warn};
 
 use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
+use crate::scoreboard::speed_class_choices;
 use crate::{boot, movie, settings};
 use oag_display::display;
 use oag_raceplay::catalogue;
@@ -18,17 +19,6 @@ use crate::app::stage::{Stage, StageKind};
 use crate::app::window::monitor_names;
 
 use super::{Session, picker, queries};
-
-/// Moved to `crate::scoreboard::speed_class_choices`, re-exported here
-/// under its own name so every call site in this module (and
-/// `crate::app::records_page`, which names this exact path in its own doc)
-/// keeps working unchanged. It moved because `crate::capture::menu_page` -
-/// the `--menu-page records` still - needs the identical list for the
-/// RECORDS page's own per-class table, and this binary's `session` module is
-/// not reachable from the library crate that lives in. See that function's
-/// own doc for the full reasoning, including the `oag_title::SpeedClasses::
-/// is_offered_on_race_page` confinement.
-pub(crate) use crate::scoreboard::speed_class_choices;
 
 /// [`speed_class_choices`]' shared tail, so the per-title row and a two-title race page's
 /// union spell a class exactly the same way.

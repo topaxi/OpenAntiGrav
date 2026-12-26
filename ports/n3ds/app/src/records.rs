@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 
 use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
+use oag_records::Store;
 use oag_records::copies::{self, Card, Slot};
 
 /// One two-copy file of the port's folder on the card.

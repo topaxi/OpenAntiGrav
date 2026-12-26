@@ -582,8 +582,9 @@ impl Session {
             .map_or("-", |front_end| front_end.track_record_empty);
         [
             "-".to_string(),
-            crate::scoreboard::record_time(record, false).unwrap_or_else(|| empty.to_string()),
-            crate::scoreboard::record_time(record, true).unwrap_or_else(|| empty.to_string()),
+            oag_ui_screens::records::record_time(record, false)
+                .unwrap_or_else(|| empty.to_string()),
+            oag_ui_screens::records::record_time(record, true).unwrap_or_else(|| empty.to_string()),
         ]
     }
 

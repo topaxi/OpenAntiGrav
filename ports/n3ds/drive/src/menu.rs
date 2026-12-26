@@ -21,12 +21,14 @@ use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::player::Player;
 use oag_ui_screens::player::entry::Field;
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::records;
 
 use crate::field::Choice;
 use crate::licences;
 use crate::locks::Locks;
 use crate::naming::Naming;
 use crate::screens::Overlay;
+use crate::variants::Variants;
 
 /// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
 /// desktop's page gains fails `the_3ds_races_every_mode_the_page_offers`.
@@ -142,6 +144,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         mode,
         track: entry,
         team: pick.team.clone(),
+        hull: pick.hull.clone(),
         class: mode
             .fixed_class()
             .map_or_else(|| pick.class.clone(), |class| class.as_str().to_uppercase()),
@@ -155,6 +158,27 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         seed: crate::luck::TEST_SEED,
         roster_seed: None,
     }
+}
+
+/// The RECORDS page's rows under `menu`'s own, as the desktop lists them; empty on any other
+/// page.
+#[must_use]
+pub fn records_table(
+    menu: &Menu,
+    title: &'static oag_title::Title,
+    store: &Store,
+    strings: &StringTable,
+    circuits: &Circuits,
+) -> Vec<(String, String)> {
+    let classes = records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
+    records::records_table(menu, title, store, strings, &classes, |mode, id| {
+        circuits
+            .of(mode)
+            .iter()
+            .find(|circuit| circuit.id == id)
+            .map(|circuit| circuit.entry.clone())
+    })
+    .unwrap_or_default()
 }
 
 /// The race a confirmed campaign cell asks for: the cell's circuit, mode, class and laps, on
@@ -236,6 +260,10 @@ pub struct Front {
     /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
     campaign: bool,
     naming: Naming,
+    /// What the records file holds, for the RECORDS page.
+    records: Store,
+    /// The VARIANT row's source; the row is not shown without it.
+    variants: Option<Variants>,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
 }
@@ -282,6 +310,8 @@ impl Front {
             gated: None,
             campaign: false,
             naming: Naming::default(),
+            records: Store::default(),
+            variants: None,
             strings: strings.clone(),
         })
     }
@@ -330,6 +360,52 @@ impl Front {
         self.naming = naming;
         self.naming.ask(self.title, &self.strings, interactive);
         self
+    }
+
+    /// The menu with the VARIANT row's values.
+    #[must_use]
+    pub fn with_variants(mut self, variants: Option<Variants>) -> Self {
+        self.variants = variants;
+        self.offer_variants();
+        self
+    }
+
+    fn offer_variants(&mut self) {
+        if let Some(variants) = &self.variants {
+            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+        }
+    }
+
+    /// The menu with what the records file holds.
+    #[must_use]
+    pub fn with_records(mut self, records: Store) -> Self {
+        self.records = records;
+        self.offer_variants();
+        self
+    }
+
+    /// The same, for a menu that outlives a race.
+    pub fn set_records(&mut self, records: Store) {
+        self.records = records;
+        self.offer_variants();
+    }
+
+    /// [`records_table`] of this menu. Asked before the page is laid out, which it makes room
+    /// in.
+    pub fn record_rows(&mut self) -> Vec<(String, String)> {
+        let rows = self.table();
+        self.menu.set_lines_below(rows.len());
+        rows
+    }
+
+    fn table(&self) -> Vec<(String, String)> {
+        records_table(
+            &self.menu,
+            self.title,
+            &self.records,
+            &self.strings,
+            &self.circuits,
+        )
     }
 
     /// The name and tag prompts' state, for the host's presses and its next menu.
@@ -407,6 +483,9 @@ impl Front {
                             &setting,
                             value,
                         );
+                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                            self.offer_variants();
+                        }
                     }
                 }
                 MenuEvent::Fired(Action::OpenCampaign) => self.campaign = true,
@@ -457,6 +536,7 @@ impl Front {
                 *color = [1.0, 1.0, 1.0, color[3]];
             }
         }
+        rows.extend(records::lines(&self.menu, &self.skin, None, &self.table()));
         rows.extend(self.naming.draw(&self.skin));
         Overlay { rows, large }
     }

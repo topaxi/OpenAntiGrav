@@ -5,6 +5,7 @@ use n3ds_drive::{Button, Input};
 use oag_raceplay::front::Kept;
 use oag_ui::language::StringTable;
 use oag_ui_screens::player::{Player, Section};
+use oag_ui_screens::prompt::hints::ButtonNames;
 
 fn press(naming: &mut Naming, button: Button) {
     let mut input = Input::new();
@@ -27,6 +28,21 @@ fn a_launch_asks_for_a_name_then_a_tag_and_keeps_both() {
     let player = naming.take_changed().expect("an answer changed them");
     assert_eq!((player.name.as_str(), player.tag.as_str()), ("a", "A"));
     assert_eq!(naming.take_changed(), None, "written once");
+}
+
+#[test]
+fn a_console_names_its_buttons_under_the_prompt() {
+    let strings = StringTable::default();
+    let mut naming = Naming::new(Player::default(), None).with_button_names(ButtonNames {
+        accept: "A",
+        delete: "Y",
+        back: "B",
+    });
+    naming.ask(oag_pulse::TITLE, &strings, true);
+    assert_eq!(
+        naming.hint(),
+        Some("A TYPE   Y DELETE   START ACCEPT   B CANCEL")
+    );
 }
 
 #[test]

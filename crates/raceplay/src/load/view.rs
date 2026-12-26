@@ -41,6 +41,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         team,
         hull_variant,
         circuit_hull,
+        slot_hulls: _,
         zone_file_read,
         extension_sources,
         track_stats,

@@ -9,6 +9,7 @@ use oag_ui::menu::Skin;
 use oag_ui_screens::player::entry::{Entry, Field};
 use oag_ui_screens::player::{Player, what_to_ask};
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::prompt::hints::ButtonNames;
 use oag_ui_screens::tag_entry::Rows;
 
 /// The stored name and tag, and the prompt open over the menu for one of them.
@@ -20,6 +21,8 @@ pub struct Naming {
     open: Option<(Field, Entry)>,
     changed: bool,
     asked: bool,
+    /// The pad's button names for the prompt's hint; the disc's words without them.
+    buttons: Option<ButtonNames>,
 }
 
 impl Naming {
@@ -30,6 +33,19 @@ impl Naming {
             rows,
             ..Self::default()
         }
+    }
+
+    /// Words the prompts' hints with the console's own button names.
+    #[must_use]
+    pub fn with_button_names(mut self, names: ButtonNames) -> Self {
+        self.buttons = Some(names);
+        self
+    }
+
+    /// The line under the open prompt.
+    #[must_use]
+    pub fn hint(&self) -> Option<&str> {
+        self.open.as_ref().map(|(_, entry)| entry.hint())
     }
 
     #[must_use]
@@ -69,7 +85,12 @@ impl Naming {
             Some(strings),
             Button::Circle,
         )
-        .map(|opened| (field, opened.entry));
+        .map(|mut opened| {
+            if let Some(names) = self.buttons {
+                opened.entry.name_buttons(names);
+            }
+            (field, opened.entry)
+        });
     }
 
     /// One frame's presses on the open prompt.

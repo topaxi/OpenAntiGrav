@@ -179,7 +179,8 @@ cannot run its legs yet.
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit, speed class or team the records have not opened is absent, and a pick that has become
 locked falls back to the first open one. A disc whose campaign does not read locks nothing and
-says so in the result file.
+says so in the result file. VARIANT lists what the desktop lists for a Pulse team, Normal and
+Concept once that team's loyalty has earned it, both read off the disc.
 
 For a test run, the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
 `--unlock-all` does (`front unlockall` for the menu). A race named there (`race=`, `mode=`)
