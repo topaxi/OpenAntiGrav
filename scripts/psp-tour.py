@@ -273,6 +273,12 @@ def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
         (out / waste).unlink(missing_ok=True)
     if result.returncode:
         raise RuntimeError("exit %d: %s" % (result.returncode, (result.stderr.strip().splitlines() or ["?"])[-1]))
+    # The pair script takes the cockpit view too; a tour flies the close chase alone, and a state or a load can come up in
+    # another view. The record goes so the place reads as not taken.
+    view = json.loads((out / "pair.json").read_text())["original"]["camera_view"]["view"]
+    if view != "close":
+        (out / "pair.json").unlink()
+        raise RuntimeError("the original's camera is the %s view, not the close chase" % view)
 
 
 def selftest():

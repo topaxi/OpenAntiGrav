@@ -2933,6 +2933,12 @@ python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/
 The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
 software renderer on a private memstick with a copy of the save and the packs.
 
+**The PPSSPP build matters.** v1.20.4's software renderer skips the alpha test on some palette textures (fixed upstream
+since), which painted soft white columns on Fort Gale's rock walls and changed other circuits too. The set was taken
+again with v1.20.4 plus that one change (`data/tools/ppsspp-v1.20.4-clutalpha`, `--emulator-dir`, recorded per pair
+with its hash): of 192 places 75 pictures were replaced, the other 117 matched the release build's within what two
+takes of the release differ by (most pixel-identical, up to 0.045 RMSE where a load took another path).
+
 - **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
   all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
   unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
@@ -2944,27 +2950,32 @@ software renderer on a private memstick with a copy of the save and the packs.
   game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
   about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
   Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
-- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
-  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
-  gave the close chase. The cause was not found.
+- **The close chase only.** A state or a load can come up in the cockpit view (3.0 units from the craft) or at about
+  14.5 units; `psp-tour.py` drops the record of anything but the close chase and takes the place again, and a state that
+  keeps the other view is minted again (rename the file). All six of Vertica White's first state were cockpit views.
+  The cause was not found.
+- **The clocks.** On lap 1 ours is handed the HUD's lap clock as the race clock too: the race clock read from RAM
+  stands a frame behind, and the `record` countdown drawn from it read a tenth high.
 - **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
   pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
   (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
 
 About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
 
-**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
-`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
-the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+**The set**: 192 places, 32 entries times six, all in the close chase, none left refused. Ours is one debug
+`oag-game` build of `0304a2e067`. The page's score blacks out the HUD corners (`compare_circuits.HUD_BOXES`); over the
+192 the mean is 0.031, 24 are above 0.05 and none above 0.1.
 
-Seen in the set, neither fixed here:
+Seen in the set, not fixed here:
 
 - On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
   running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
   disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
   `11_Track`), so a pack's circuit has none.
-- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
-  much fainter or not at all.
+
+Told apart as animation phase on Talon's Junction White: the grid's `GO` letters flash (ours matches six ticks later),
+and the speed pad's orange against white (ours matches with the scenery clock 0.25 to 0.5 s later; why ours needs that
+is not explained).
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 

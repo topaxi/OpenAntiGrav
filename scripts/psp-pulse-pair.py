@@ -274,8 +274,11 @@ def hud_readout_flags(pair, clock):
     craft is at rest and ours' readout would read speed 0, a full shield and no pickup. The values are the original's
     own, read at the frame's stop (`hud_at_freeze`, `original.hud`), the same as a race shot's."""
     h = pair.rec["original"]["hud"]
+    # On the first lap the race clock is the lap clock, and the one read from RAM stands a frame behind the HUD's: the
+    # record countdown drawn from it reads a tenth high.
+    race = h["lap_time_s"] if h["lap_number"] == 1 else clock
     return ["--hud-state", "%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f" % (
-        h["place"], h["lap_number"], h["lap_time_s"], clock, h["speed_kmh"],
+        h["place"], h["lap_number"], h["lap_time_s"], race, h["speed_kmh"],
         100.0 * h["shield"] / h["shield_max"], h["best_lap_s"])] + held_pickup_hud_flags(pair) + autopilot_hud_flags(pair) \
         + ce.shield_flash_flags(h)
 

@@ -52,6 +52,9 @@ further round the lap, such as 2048's flat water, shows up in play first.
 
 What Pulse PSP taught, for the next titles:
 
+- Check the emulator's renderer against upstream before a batch: a skipped alpha test cost a second full take.
+- Refuse any camera view but the tour's own.
+- Hand ours the HUD's clocks, not the RAM race clock.
 - Hold the craft through the settle, keep the game's own value along the surface normal, and put it back when
   it sinks past 2 units: a jump has no ground, and a held craft fell at 46 units/s with the shield hit.
 - One long jump can be thrown back by the game (about 480 units); hop along the line first.
@@ -75,14 +78,12 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 - DLC circuits: no `stats.xml` is read from the pack (`crates/raceplay/src/load/track_stats.rs` opens the base
   `FEData.wad`), so the HUD reads `total` for `record`, and whatever else reads `track_stats` (the AI skill scale) has
   none either. The latter was not measured.
-- Fort Gale: the soft glows on the rock walls (`fort-gale-black/lap-33`, `fort-gale-white/grid`) are faint or missing.
 - Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
 - Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
-- Arc Prime White 33 %: the road ahead is darker in ours.
-- Vostok Reef White 67 % (water light on the walls), Basilico Black grid (craft brighter in ours): animation phase or a
-  real difference, not told apart.
-- A mint can land in the far camera view; `psp-tour.py` does not check the view at mint time, so a whole circuit is
-  refused and needs a second mint.
+- The speed pad on Talon's Junction White 17 % needs ours' scenery clock 0.25 to 0.5 s later to match.
+- Vostok Reef White 67 % (water light), Basilico Black grid (craft brighter in ours): phase or a real difference, not
+  told apart.
+- Not explained in the tool: a state or a load coming up in the cockpit view or at 14.5 units.
 
 ## Next Steps
 
