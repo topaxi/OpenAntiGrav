@@ -280,6 +280,17 @@ pub(super) fn material_setup(
     );
     super::mag_wave::merge(&mut mag_emissive, snow.mask);
     super::mag_wave::merge(&mut wave_maps, snow.snow_normal);
+    // Tech de Ra's rock binds its normal map third and its rock fifth, with its own entries.
+    let rocks = super::rock_blend::rock_blend(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut looks),
+        &mut skins,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, rocks.normal);
     // `nr_twinblend` binds its wipe third and its bars fourth, and writes one entry.
     let twin = super::twin_blend::twin_blend(
         model,
@@ -328,8 +339,11 @@ pub(super) fn material_setup(
     // none of the families above.
     let (hull_maps, mut material_tangent) =
         super::hull_normal::hull_normal(model, &material_variants, textures, &mag_emissive, report);
-    for (tangent, snow) in material_tangent.iter_mut().zip(&snow.tangent) {
-        if *snow && !tangent.carried() {
+    for (tangent, (snow, rock)) in material_tangent
+        .iter_mut()
+        .zip(snow.tangent.iter().zip(&rocks.tangent))
+    {
+        if (*snow || *rock) && !tangent.carried() {
             *tangent = crate::mesh::TangentFrame::Raw;
         }
     }
@@ -611,6 +625,7 @@ pub(super) fn material_setup(
     );
     super::mag_wave::merge(&mut mag_emissive, medal_maps);
     let (mut fifth_maps, mut sixth_maps) = (snow.rock, snow.rock_normal);
+    super::mag_wave::merge(&mut fifth_maps, rocks.rock);
     super::mag_wave::merge(&mut fifth_maps, chevron_emasks);
     super::mag_wave::merge(&mut sixth_maps, chevron_waves);
     MaterialSetup {

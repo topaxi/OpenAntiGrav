@@ -171,6 +171,14 @@ pub enum Surface {
         scale: f32,
         rock_exponent: f32,
     },
+    /// Tech de Ra's rock (`mesh::rcs::rock_blend`): the sand's tint and the specular exponent of a
+    /// blend, or the floor's tint. A blend's rock tint and specular colour follow as
+    /// [`Self::Constants`].
+    RockBlend {
+        tint: [f32; 3],
+        spec_power: f32,
+        floor: bool,
+    },
     /// `nr_twinblend`: the wipe scrolls at `rate` (`mesh::rcs::twin_blend`).
     TwinBlend { rate: f32 },
     /// `nr_greyscale2colour`: the art, greyed and patterned by the cells (`mesh::rcs::banner_art`).
