@@ -415,7 +415,7 @@ hull through the same texture-slot swap a race makes
 stored as `race.skin`, which the launched race reads the way `--skin`
 does. A team that declares no skin - every HD and 2048 team - gets the
 title's *variant* axis on the same row instead, the RACE page's VARIANT.
-A skin is offered only when its `<Unlock>` rows pass (`oag_game::unlock::loyalty_unlocked`, own-team OR any-team; absent when locked, as the original's list builder does), so a fresh profile's row holds `Classic` alone and its arrows are dimmed.
+A skin is offered only when its `<Unlock>` rows pass (`oag_raceplay::campaign::unlock::loyalty_unlocked`, own-team OR any-team; absent when locked, as the original's list builder does), so a fresh profile's row holds `Classic` alone and its arrows are dimmed.
 Track Select, by contrast, hides circuits whose `<Unlock Grid>` is not met
 (`oag_game::unlock`).
 

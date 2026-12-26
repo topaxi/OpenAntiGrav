@@ -42,8 +42,8 @@ pub fn read(archives: &mut oag_assets::Archives, report: &mut Vec<String>) -> Ve
     let mounted = archives.add_ons.clone();
     mounted
         .into_iter()
-        .filter_map(
-            |add_on| match crate::campaign::read_grids(archives, add_on.grids, None) {
+        .filter_map(|add_on| {
+            match oag_raceplay::campaign::read_grids(archives, add_on.grids, None) {
                 Ok(grids) => {
                     let grids: Vec<Grid> = grids
                         .into_iter()
@@ -66,8 +66,8 @@ pub fn read(archives: &mut oag_assets::Archives, report: &mut Vec<String>) -> Ve
                     ));
                     None
                 }
-            },
-        )
+            }
+        })
         .collect()
 }
 
@@ -372,7 +372,7 @@ pub fn difficulty(
 ) -> Difficulty {
     records.campaign_difficulty(campaign_title).map_or(
         add_on.default_difficulty,
-        crate::unlock::to_campaign_difficulty,
+        oag_raceplay::campaign::unlock::to_campaign_difficulty,
     )
 }
 
@@ -506,11 +506,12 @@ pub fn closed(
     if unlock_all {
         return false;
     }
-    let medal_of: &dyn Fn(&str) -> Option<Medal> = &crate::unlock::campaign_medal_of(
-        records,
-        title,
-        oag_tables::race_campaign::MedalTiers::standard(),
-    );
+    let medal_of: &dyn Fn(&str) -> Option<Medal> =
+        &oag_raceplay::campaign::unlock::campaign_medal_of(
+            records,
+            title,
+            oag_tables::race_campaign::MedalTiers::standard(),
+        );
     let open = !grid.locked
         || grid.points_earned(oag_tables::race_campaign::MedalTiers::standard(), medal_of) > 0
         || grid.unlock_grid.as_deref().is_none_or(|target| {
@@ -539,7 +540,7 @@ pub fn refresh_locks(
     if title.archives.add_ons.is_empty() {
         return;
     }
-    let unlock_all = crate::unlock::unlock_all();
+    let unlock_all = oag_raceplay::campaign::unlock::unlock_all();
     frontend
         .refresh_campaign_locks(|name| closed(grids, records, campaign_title, unlock_all, name));
     if let Some(tier) = grids.first() {

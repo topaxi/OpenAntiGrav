@@ -17,7 +17,7 @@ use oag_assets::Archives;
 use oag_tables::handling::SpeedClass;
 
 fn classes(archives: &mut Archives, entry: &str, grid_archive: Option<&str>) -> BTreeSet<String> {
-    oag_game::campaign::read_grids(archives, entry, grid_archive)
+    oag_raceplay::campaign::read_grids(archives, entry, grid_archive)
         .expect("the grids read")
         .into_iter()
         .flat_map(|grid| grid.cells)

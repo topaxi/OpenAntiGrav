@@ -605,7 +605,7 @@ impl Session {
         // A saved skin still locked draws the default. The menu launch only: `--race` and
         // `--hud-style` name a skin outright and pass, as `--unlock-all` does.
         if let Some(shell) = self.shell.as_ref() {
-            options.hud_style = crate::unlock::available_hud_style(
+            options.hud_style = oag_raceplay::campaign::unlock::available_hud_style(
                 options.hud_style.take(),
                 &self.records,
                 shell.title,

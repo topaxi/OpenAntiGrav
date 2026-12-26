@@ -358,7 +358,7 @@ fn the_track_rows_are_labelled_with_the_circuits_name_not_its_id() {
         &strings,
         (
             oag_pulse::TITLE,
-            crate::unlock::Raced {
+            oag_raceplay::campaign::unlock::Raced {
                 mode: oag_race::Mode::SingleRace,
                 class: "venom",
             },

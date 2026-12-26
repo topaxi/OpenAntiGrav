@@ -855,7 +855,7 @@ pub(crate) fn tournament_results(
     ))
 }
 
-pub(crate) use crate::unlock::to_campaign_medal;
+pub(crate) use oag_raceplay::campaign::unlock::to_campaign_medal;
 
 /// Whether a Cross/Start press on a finished race belongs to the built-in
 /// results table (`crate::scoreboard`), whose only answer is to leave the

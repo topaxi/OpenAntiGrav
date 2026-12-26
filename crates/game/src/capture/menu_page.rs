@@ -148,7 +148,7 @@ fn track_choices(
     tracks: &[oag_raceplay::catalogue::Track],
     names: &oag_ui::language::CircuitNames,
     strings: &oag_ui::language::StringTable,
-    (title, raced): (&oag_title::Title, crate::unlock::Raced<'_>),
+    (title, raced): (&oag_title::Title, oag_raceplay::campaign::unlock::Raced<'_>),
 ) -> Vec<oag_ui::menu::Choice> {
     let label = |track| oag_raceplay::catalogue::label(track, names, strings, tracks);
     let named = tracks.iter().map(|track| (track, label(track)));
@@ -341,7 +341,7 @@ pub(super) fn menu_page(
         .cloned()
         .collect();
     let class = &settings.race.class;
-    let raced = crate::unlock::Raced { mode, class };
+    let raced = oag_raceplay::campaign::unlock::Raced { mode, class };
     let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
     race_sources::supply(
         &mut model,
@@ -1118,7 +1118,7 @@ pub(super) fn picker_page(
             (entries, previews)
         }
         Kind::Ship => {
-            let gates = crate::unlock::gates_variants(title);
+            let gates = oag_raceplay::campaign::unlock::gates_variants(title);
             let shows_loyalty = gates || model_gate.gates() || layout.hd.is_some();
             let saved = if shows_loyalty {
                 crate::records::load()
@@ -1198,7 +1198,7 @@ pub(super) fn picker_page(
             kind == Kind::Ship && crate::livery_row::fixed_row(title, team, mode)
         });
     if kind == Kind::Track {
-        let raced = crate::unlock::Raced {
+        let raced = oag_raceplay::campaign::unlock::Raced {
             mode,
             class: settings.race.class.trim(),
         };

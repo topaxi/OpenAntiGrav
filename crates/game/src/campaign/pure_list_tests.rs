@@ -1,4 +1,8 @@
-use super::*;
+use oag_raceplay::campaign::pure_list::*;
+use oag_tables::pure_ai_stats::PureClass;
+use oag_tables::pure_campaign::{self};
+use oag_tables::race_campaign::Medal;
+use std::collections::BTreeMap;
 
 const DEFINITION: &str = r#"<Screen name="Top">
 <PI_Track name="Vineta K"><Values type="Race" location="Data\Environments\01_Vineta_K"></Values></PI_Track>
@@ -113,7 +117,8 @@ fn a_gated_team_is_locked_until_the_disc_says_otherwise() {
 /// Beta circuit behind a tournament medal at the class being raced, and the classes past Venom.
 #[test]
 fn the_race_box_hides_what_the_profile_has_not_opened() {
-    use crate::unlock::{self, Gate, Raced};
+    use crate::unlock;
+    use oag_raceplay::campaign::unlock::{Gate, Raced};
     use std::sync::Arc;
 
     let xml = DEFINITION.replace(

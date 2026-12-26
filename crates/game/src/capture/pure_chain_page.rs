@@ -76,8 +76,8 @@ pub(super) fn capture(
     use crate::campaign::pure_chain::{Chain, present, present_main};
     let race = race.context("--menu-page pure-chain needs a source open")?;
     let mut archives = open_for_previews(race)?;
-    let campaign = crate::campaign::pure_list::load(&mut archives, title)?;
-    let flow = crate::campaign::pure_list::load_flow(&mut archives, title)?;
+    let campaign = oag_raceplay::campaign::pure_list::load(&mut archives, title)?;
+    let flow = oag_raceplay::campaign::pure_list::load_flow(&mut archives, title)?;
     let records = crate::records::load();
     let mut chain = Chain::new(campaign, flow, oag_tables::pure_ai_stats::PureClass::Vector);
     let (view, focus) = match request {

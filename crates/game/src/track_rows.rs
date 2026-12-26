@@ -5,7 +5,7 @@ use oag_raceplay::catalogue::Track;
 use oag_ui::language::StringTable;
 use oag_ui::menu::Choice;
 
-use crate::unlock::Raced;
+use oag_raceplay::campaign::unlock::Raced;
 
 /// `tracks` under their names, a circuit `title` refuses for `raced`
 /// ([`oag_title::race::ClassRule`]) kept in the list as unusable, with its reason.
