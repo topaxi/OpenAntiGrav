@@ -147,9 +147,22 @@ impl Piece {
     }
 }
 
-/// What decides whether the camera sees a piece, apart from the pieces: their table is many
-/// times the processor's cache, and most of a circuit is out of sight.
+/// What decides whether the camera sees a piece, apart from what draws it: the pieces' table is
+/// many times the processor's cache, and most of a circuit is out of sight.
 struct Bounds {
+    centre: [f32; 3],
+    radius: f32,
+    /// The animated node it hangs on, [`Bounds::STILL`] for none.
+    node: u16,
+    weapon_pad: bool,
+}
+
+impl Bounds {
+    const STILL: u16 = u16::MAX;
+}
+
+/// What draws a piece the camera sees.
+struct Near {
     /// Its place in [`Circuit::pieces`].
     piece: usize,
     /// Where its list is in [`Circuit::lists`], once written.
@@ -158,10 +171,6 @@ struct Bounds {
     scroll: bool,
     count: u32,
     triangles: u32,
-    node: Option<usize>,
-    centre: [f32; 3],
-    radius: f32,
-    weapon_pad: bool,
 }
 
 pub struct Circuit {
@@ -177,7 +186,11 @@ pub struct Circuit {
     /// Each piece's [`Piece::sections`].
     sections: Vec<u64>,
     /// The pieces in a section of `near_to`, in their order.
-    near: Vec<Bounds>,
+    near: Vec<Near>,
+    /// Where each of `near` is.
+    bounds: Vec<Bounds>,
+    /// Those of `near` that show the gantry's card.
+    near_cards: Vec<usize>,
     near_to: Option<u64>,
     /// What draws each piece, written once by [`Circuit::record`]: all but its texture, the
     /// place of one that moves and the coordinates of one that scrolls. `list_at` has each
@@ -233,6 +246,8 @@ impl Circuit {
             pieces: Vec::new(),
             sections: Vec::new(),
             near: Vec::new(),
+            bounds: Vec::new(),
+            near_cards: Vec::new(),
             near_to: None,
             lists: Vec::new(),
             list_at: Vec::new(),
@@ -250,8 +265,6 @@ impl Circuit {
         }
     }
 
-    /// Each weapon pad's colour now, by its place in the race's list; with none, the
-    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
     /// Writes `rgba` over every vertex colour, for a model drawn in one tint.
     pub fn tint(&mut self, rgba: [u8; 4]) {
         let file = &mut self.file;
@@ -276,6 +289,8 @@ impl Circuit {
         }
     }
 
+    /// Each weapon pad's colour now, by its place in the race's list; with none, the
+    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
     ///
     /// Only those in a section of `in_sight` are gone over.
     pub fn colour_pads(&mut self, colours: &[[u8; 3]], in_sight: u64) {
@@ -349,21 +364,29 @@ impl Circuit {
         }
         self.near_to = Some(in_sight);
         self.near.clear();
+        self.bounds.clear();
+        self.near_cards.clear();
         self.moves.clear();
         self.moves.resize(self.nodes.len(), in_sight == EVERYWHERE);
         for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
             let piece = &self.pieces[at];
-            self.near.push(Bounds {
+            if piece.card {
+                self.near_cards.push(self.near.len());
+            }
+            self.bounds.push(Bounds {
+                centre: piece.centre,
+                radius: piece.radius,
+                // No file has as many nodes as `STILL`.
+                node: piece.node.map_or(Bounds::STILL, |node| node as u16),
+                weapon_pad: piece.pad.is_some(),
+            });
+            self.near.push(Near {
                 piece: at,
                 list: self.list_at.get(at).copied(),
                 texture: piece.texture,
                 scroll: piece.scroll.is_some(),
                 count: piece.count as u32,
                 triangles: piece.triangles(),
-                node: piece.node,
-                centre: piece.centre,
-                radius: piece.radius,
-                weapon_pad: piece.pad.is_some(),
             });
             let mut node = piece.node;
             while let Some(at) = node.filter(|&at| at < self.moves.len()) {
@@ -600,6 +623,8 @@ impl Circuit {
             sections: pieces.iter().map(|p| p.sections).collect(),
             pieces,
             near: Vec::new(),
+            bounds: Vec::new(),
+            near_cards: Vec::new(),
             near_to: None,
             lists: Vec::new(),
             list_at: Vec::new(),
@@ -626,6 +651,7 @@ impl Circuit {
             piece.card = piece.texture.is_some_and(|t| textures.contains(&t));
         }
         self.card = Some((textures, at));
+        self.near_to = None;
     }
 
     /// The texture a piece binds, by its place in the file.
@@ -750,9 +776,9 @@ impl Circuit {
     }
 
     /// The sphere of a piece near by, where its node stands now.
-    fn stands(&self, near: &Bounds) -> ([f32; 3], f32) {
-        let (mut centre, mut radius) = (near.centre, near.radius);
-        if let Some(world) = near.node.and_then(|node| self.worlds.get(node)) {
+    fn stands(&self, bounds: &Bounds) -> ([f32; 3], f32) {
+        let (mut centre, mut radius) = (bounds.centre, bounds.radius);
+        if let Some(world) = self.worlds.get(usize::from(bounds.node)) {
             centre = world.transform_point3(centre.into()).to_array();
             radius *= [world.x_axis, world.y_axis, world.z_axis]
                 .map(|axis| axis.truncate().length())
@@ -765,15 +791,9 @@ impl Circuit {
     /// Whether [`Circuit::draw`] would draw a quad that shows the card.
     pub fn card_in_sight(&mut self, view: &Mat4, tan: (f32, f32), in_sight: u64) -> bool {
         self.look(in_sight);
-        let Some((card, _)) = &self.card else {
-            return false;
-        };
-        self.near.iter().any(|near| {
-            // Hardly a piece shows the card, and where one stands is dear to find.
-            near.texture.is_some_and(|t| card.contains(&t)) && {
-                let (centre, radius) = self.stands(near);
-                camera::sees_in(view, tan.0, tan.1, centre, radius)
-            }
+        self.near_cards.iter().any(|&at| {
+            let (centre, radius) = self.stands(&self.bounds[at]);
+            camera::sees_in(view, tan.0, tan.1, centre, radius)
         })
     }
 
@@ -788,15 +808,16 @@ impl Circuit {
     ) {
         self.look(in_sight);
         let mut bound = None;
-        for near in &self.near {
-            if near.weapon_pad && !self.pads_shown {
+        for (at, bounds) in self.bounds.iter().enumerate() {
+            if bounds.weapon_pad && !self.pads_shown {
                 continue;
             }
-            let (centre, radius) = self.stands(near);
-            let world = near.node.and_then(|node| self.worlds.get(node));
+            let (centre, radius) = self.stands(bounds);
             if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
                 continue;
             }
+            let world = self.worlds.get(usize::from(bounds.node));
+            let near = &self.near[at];
             let Some(list) = near.list else {
                 let piece = &self.pieces[near.piece];
                 let model = world.map_or(piece.model, |world| *world * piece.model);
@@ -883,6 +904,9 @@ impl Circuit {
         self.lists = lists;
         // So no picture allocates, whichever sections come into sight.
         self.near.reserve(self.pieces.len());
+        self.bounds.reserve(self.pieces.len());
+        self.near_cards
+            .reserve(self.pieces.iter().filter(|p| p.card).count());
         // The pieces near by were noted without their lists.
         self.near_to = None;
     }
