@@ -167,7 +167,10 @@ fn a_held_frame_takes_the_hull_light_of_its_own_place() {
     race.tick(&input);
     let held = oag_game::race_capture::pose_hold::StartPose::of(&race);
     let posed_light = race.ship_hull_scale(0);
-    assert_ne!(posed_light, grid_light, "the two places are lit differently");
+    assert_ne!(
+        posed_light, grid_light,
+        "the two places are lit differently"
+    );
 
     race.place_player(grid, turn);
     race.tick(&input);
