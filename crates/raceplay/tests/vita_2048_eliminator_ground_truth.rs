@@ -36,11 +36,11 @@ fn check_score(setup: &oag_raceplay::SimSetup, target: u32) {
     assert_eq!(setup.eliminator_kill_target, Some(target));
 }
 
-/// `SP.xml`'s "2048 - Event 4-2" authors score bars of 50 and 100; the race ends on the elite
-/// one.
+/// `SP.xml`'s "2048 - Event 4-2" authors score bars of 50 and 100 and a 180 s limit: the race
+/// ends on the clock, and the elite bar is what the HUD counts towards.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
-fn a_2048_elimination_event_races_to_its_elite_score() {
+fn a_2048_elimination_event_carries_its_clock_and_its_bars() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
@@ -54,6 +54,7 @@ fn a_2048_elimination_event_races_to_its_elite_score() {
     let (sim, progress) = oag_raceplay::load_event_sim(&options, "2048 - Event 4-2")
         .expect("loading a 2048 Elimination event");
     check_score(&sim.setup, 100);
+    assert_eq!(sim.setup.eliminator_time_limit, Some(180));
     let objectives = progress.objectives.expect("the event authors both bars");
     assert_eq!(
         (objectives.pass.target, objectives.elite.target),
