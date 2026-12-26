@@ -228,6 +228,12 @@ fn cycling_the_camera_changes_no_simulation_state() {
         // it started from and the assertions below have something to see.
         if tick > 0 && tick % 20 == 0 {
             cycled.set_camera_view(cycled.camera_view().next());
+            cycled.set_chase_camera(match cycled.chase_camera() {
+                oag_display::display::ChaseCamera::OpenAntiGrav => {
+                    oag_display::display::ChaseCamera::Original
+                }
+                oag_display::display::ChaseCamera::Original => Default::default(),
+            });
         }
         assert_eq!(hash(&control), hash(&cycled), "diverged at tick {tick}");
         // The seeded generator too, by value: a camera that drew a random
@@ -725,4 +731,38 @@ fn the_blur_is_given_the_boost_kicks_own_screen_motion() {
             "velocity {velocity} against the map's {predicted} at {point}"
         );
     }
+}
+
+/// `ORIGINAL` moves the FAR view of a craft whose up is off world up, for the player and for a
+/// second split-screen seat, and leaves CLOSE alone.
+#[test]
+fn the_original_chase_camera_moves_only_the_far_view_of_a_banked_craft() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let banked = |view: CameraView, camera: ChaseCamera| {
+        let mut race = crate::tests::race_with_a_grid();
+        race.set_camera_view(view);
+        race.set_chase_camera(camera);
+        for ship in &mut race.core.sim.world.ships {
+            ship.physics.body.orientation = Quat::from_rotation_z(2.0);
+        }
+        race.set_viewport_count(2);
+        let first = race.view.view(&race.core);
+        race.view.set_viewpoint(&race.core, 1);
+        assert!(
+            race.view.extra_viewpoint().is_some(),
+            "the second seat has a view"
+        );
+        let second = race.view.view(&race.core);
+        (first, second)
+    };
+    let ours = banked(CameraView::Far, ChaseCamera::OpenAntiGrav);
+    let original = banked(CameraView::Far, ChaseCamera::Original);
+    assert_ne!(ours.0, original.0, "the player's far view");
+    assert_ne!(ours.1, original.1, "the second seat's view");
+    assert_eq!(
+        banked(CameraView::Close, ChaseCamera::OpenAntiGrav).0,
+        banked(CameraView::Close, ChaseCamera::Original).0,
+        "the close view"
+    );
 }

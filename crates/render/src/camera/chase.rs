@@ -107,6 +107,7 @@
 //! reaches the branch.
 
 use oag_core::math::{Mat4, Vec3, Vec4, camera};
+use oag_display::display::ChaseCamera;
 use oag_race::chase_rig::{
     ChaseParams, Target, aim_point, look_at_point, scaled_about, spring_anchor,
 };
@@ -152,7 +153,20 @@ impl Chase {
     /// [`ChaseParams::craft_scale`] - the original's last two lines, in order.
     #[must_use]
     pub fn eye(&self, target: Target, params: &ChaseParams) -> Vec3 {
-        scaled_about(target, params, self.sprung + target.up * params.pos_height)
+        self.eye_with(target, params, ChaseCamera::OpenAntiGrav)
+    }
+
+    /// [`Self::eye`] under either camera. **[`ChaseCamera::Original`] is the far block's law
+    /// only**: the lift is scaled by the world height of the craft's up axis, so pass it for
+    /// `<ExternalCameraFar>` and nothing else (`camera.md`, "The far block's lift follows the
+    /// world height of the craft's up axis").
+    #[must_use]
+    pub fn eye_with(&self, target: Target, params: &ChaseParams, camera: ChaseCamera) -> Vec3 {
+        let lift = match camera {
+            ChaseCamera::OpenAntiGrav => params.pos_height,
+            ChaseCamera::Original => target.up.y * params.pos_height,
+        };
+        scaled_about(target, params, self.sprung + target.up * lift)
     }
 
     /// The raw state, without the vertical offset and without the craft scale.
@@ -220,7 +234,14 @@ impl Chase {
     /// what the original's external view does through a barrel roll.
     #[must_use]
     pub fn view(&self, target: Target, params: &ChaseParams) -> Mat4 {
-        let eye = self.eye(target, params);
+        self.view_with(target, params, ChaseCamera::OpenAntiGrav)
+    }
+
+    /// [`Self::view`] with the eye [`Self::eye_with`] puts where `camera` asks. The aim and
+    /// the up vector are the same for both, as the original's are.
+    #[must_use]
+    pub fn view_with(&self, target: Target, params: &ChaseParams, camera: ChaseCamera) -> Mat4 {
+        let eye = self.eye_with(target, params, camera);
         let aim = look_at_point(target, params);
         if params.view_sheared {
             sheared_look_at(eye, aim, target.up)

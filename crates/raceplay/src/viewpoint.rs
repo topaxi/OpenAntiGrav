@@ -60,6 +60,9 @@ pub(super) struct Viewpoints {
     /// Which way two views are cut. Read through [`Race::cut`], which ignores it for
     /// any other count.
     cut: oag_render::viewport::Cut,
+    /// Whose far rig every view's chase camera flies, the player's included, already
+    /// resolved against the title. Render-only.
+    pub(super) chase_camera: oag_display::display::ChaseCamera,
     /// The views are dealt across OS windows (`--windows N`, `--window-seats`): window
     /// `i` shows the seats of `windows[i]`, cut up inside it like a split screen. Empty
     /// is one window (the split of [`Self::cut`], or no split). A presentation choice
@@ -380,7 +383,7 @@ impl Race {
             let target = target_of(&self.core.sim.world.ships[slot]);
             let params = self.view.chase_far;
             let chase = Chase::snapped(target, &params);
-            let view = chase.view(target, &params);
+            let view = chase.view_with(target, &params, self.view.viewpoints.chase_camera);
             self.view.viewpoints.contact[slot] = Some(Box::new(ContactFx::new()));
             if let Some(fx) = self.view.viewpoints.contact[slot].as_mut() {
                 fx.shake
@@ -608,6 +611,7 @@ impl RaceView {
     /// with no split. Called from the tick right after the player's own camera.
     pub(super) fn advance_viewpoints(&mut self, core: &SimRace) {
         let params = self.chase_far;
+        let camera = self.viewpoints.chase_camera;
         let dt = core.sim.dt;
         let kicks = self.boost_fov_kick != oag_display::display::BoostFovKick::OFF;
         for slot in 0..MAX_SHIPS {
@@ -629,7 +633,8 @@ impl RaceView {
                 cam.boost_kick = crate::step_boost_kick(cam.boost_kick, boosting, dt);
             }
             cam.previous = cam.current;
-            cam.current = crate::weapons::ridden_view(cam.chase.view(target, &params), ride);
+            cam.current =
+                crate::weapons::ridden_view(cam.chase.view_with(target, &params, camera), ride);
         }
     }
 
