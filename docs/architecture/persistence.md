@@ -497,7 +497,7 @@ difficulty` / `DifficultyButton` row, Square on the pad, a click on HD) is a
 (`title` is `oag_records::campaign_title`, lower-cased, so `wipeout
 pulse` and `wipeout hd` never share a rung; HD and Fury share one). It is written
 the moment the rung changes (`Session::handle_campaign`), not on Confirm, and
-read when a cell screen opens (`oag_game::campaign::with_opening_difficulty`),
+read when a cell screen opens (`oag_raceplay::campaign::screens::with_opening_difficulty`),
 beating the title's fresh-profile default (Pulse Medium, HD/Fury Easy). A file
 with no such table opens on the default. Checked on Pulse (PSP EU) and HD in
 a real session: change the rung, quit, relaunch, the screen opens on it.

@@ -3,8 +3,8 @@
 //! (`Session::race_again`).
 
 use super::Session;
-use super::load::{campaign_level, campaign_skill_level};
 use crate::app::race_stage::RaceStage;
+use oag_raceplay::campaign::cell::{campaign_level, campaign_skill_level};
 
 impl Session {
     /// Hands the launch's run to `race_stage` and applies who is seated and who flies what:
