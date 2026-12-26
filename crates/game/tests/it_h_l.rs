@@ -38,6 +38,7 @@ mod hd_music_ground_truth;
 mod hd_plasma_ball_ground_truth;
 mod hd_psn_campaign_ground_truth;
 mod hd_rest_flame_ground_truth;
+mod hd_road_specular_ground_truth;
 mod hd_ship_preview_ground_truth;
 mod hd_sign_ground_truth;
 mod hd_sun_occlusion_ground_truth;

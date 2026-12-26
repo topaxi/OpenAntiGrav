@@ -64,6 +64,81 @@ pub(super) const COLOUR: u32 = 0x8f3d_0540;
 /// `~crc32("SpecularTexture")`: the map `dn_diffuse_specular_emiss` multiplies its specular by.
 pub(super) const SPECULAR: u32 = 0x20c3_e476;
 
+/// `~crc32("D_Specular_A_Reflection")`: the map `d_s_n_r` multiplies its sun lobe by.
+const SPECULAR_REFLECTION: u32 = 0x68a7_41d2;
+
+/// Binds `d_s_n_r`'s map third and weights its specular by the map's colour, on a slot no
+/// other program holds: the same entry as `dn_diffuse_specular_emiss`'s with no glow colour
+/// (`docs/formats/rcsmaterial.md`, "The specular map of `d_s_n_r`"). The albedo's alpha is
+/// solid there, so the generic gloss mask drew a full lobe across the road.
+pub(super) fn specular_reflection(
+    model: &rcsmodel::Model,
+    variants: &[Option<rcsmaterial::Variant>],
+    textures: Textures<'_>,
+    thirds: &TextureSlots,
+    packed: &mut [u32],
+    table: &mut Vec<Material>,
+    report: &mut Report,
+) -> TextureSlots {
+    let mut maps: TextureSlots = vec![None; model.materials.len()];
+    if super::isolate::specular_picture_off() {
+        return maps;
+    }
+    let mut decoded: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
+        Default::default();
+    for (slot, material) in model.materials.iter().enumerate() {
+        if variants.get(slot).copied().flatten().is_none()
+            || thirds.get(slot).is_some_and(Option::is_some)
+        {
+            continue;
+        }
+        let Some(path) = material
+            .samplers
+            .iter()
+            .find(|(hash, _)| *hash == SPECULAR_REFLECTION)
+            .and_then(|(_, path)| path.as_deref())
+        else {
+            continue;
+        };
+        let Some(word) = packed.get_mut(slot) else {
+            continue;
+        };
+        let map = decoded
+            .entry(path.to_string())
+            .or_insert_with(|| {
+                textures(&format!("/{path}"))
+                    .and_then(|bytes| decode_texture(path, &bytes))
+                    .map(Arc::new)
+            })
+            .clone();
+        let layer = Material::of(Surface::PictureAlphaEmissive {
+            tint: [0.0; 3],
+            specular_map: true,
+        });
+        let index = table.iter().position(|seen| *seen == layer).or_else(|| {
+            (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
+                table.push(layer);
+                table.len() - 1
+            })
+        });
+        let index = index.and_then(|i| u32::try_from(i + 1).ok());
+        let (Some(map), Some(index), 0) = (map, index, slots::material_index(*word)) else {
+            super::census::claim(
+                slot,
+                "specular_reflection",
+                super::census::Outcome::NotDrawn,
+            );
+            report.specular_reflection_unread += 1;
+            continue;
+        };
+        *word |= index << slots::MATERIAL_SHIFT;
+        maps[slot] = Some(map);
+        super::census::claim(slot, "specular_reflection", super::census::Outcome::Drawn);
+        report.specular_reflection_bound += 1;
+    }
+    maps
+}
+
 /// Writes each admitted material's colour into the glow table as an entry of
 /// `Program::PictureAlphaEmissive` and its index into `packed`, and returns the specular maps
 /// to bind third (`None` where a slot has none).

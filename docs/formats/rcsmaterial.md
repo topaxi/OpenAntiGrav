@@ -5826,3 +5826,27 @@ shader builds and were not read.
 
 Pinned by `hd_gantry_hologram_ground_truth`.
 
+## The specular map of `d_s_n_r` (2026-12-26)
+
+Ubermall's road and wall surfaces (`d_s_n_r`, `materials_dlc/` and `materials/`) bind
+`D_Specular_A_Reflection` (`0x68a741d2`, the `_sr` map). Fragment block #7
+(`HalfBrightIleLightmapSunSpot0SVC0`) multiplies the sun lobe `(N.H)^32 sat(8 N.L)` by the
+map's colour (`TEX H4 unit1`, `MUL H3.xyz, H4, H3` @0x58), and the reflection probe by its
+alpha (`MAD H2.xyz, H2, H4.wwww, H3` @0x5e). The albedo's alpha is solid, so the generic
+gloss-in-alpha mask drew a full-strength lobe: Ubermall Reverse's left road edge was a white
+band over its dark lanes. Confidence 90.
+
+The map now rides the third binding under the entry `dn_diffuse_specular_emiss` uses, with no
+glow colour (`mesh::rcs::alpha_emissive::specular_reflection`); only Ubermall and its reverse
+ship it (83 and 63 material slots, none unread). On the reverse 83 % frame, mean absolute grey
+falls from 17.3 to 12.8 and the near-white share of the road-edge box from 62 % to the
+original's 26 %; no other place of either circuit got worse.
+
+**Open:** the probe term weighted by the map's alpha (mean 2 to 5 of 255 on the two maps
+looked at) is not drawn.
+
+2048's Ubermall ships `d_s_n_r` with the same sampler (`shader-census.md`), and Omega
+re-ships the circuit: **checked, applies, not wired**. Their programs were not read.
+
+Pinned by `hd_road_specular_ground_truth`.
+

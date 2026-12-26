@@ -169,6 +169,8 @@ fn the_report_names_both_kinds_of_absence() {
         layer_opacity_bound: 0,
         layer_opacity_unread: 0,
         static_hologram_bound: 0,
+        specular_reflection_bound: 0,
+        specular_reflection_unread: 0,
         gantry_hologram_bound: 0,
         gantry_hologram_unread: 0,
         banner_art_bound: 0,
