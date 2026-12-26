@@ -197,7 +197,12 @@ fn pures_four_zone_circuits_race() {
 #[test]
 #[ignore = "needs Wipeout Pulse and Pure disc images in data/images/"]
 fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
-    for name in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pure-psp-eu.chd"] {
+    for name in [
+        "pulse-psp-eu.chd",
+        "pulse-psp-usa.chd",
+        "pure-psp-eu.chd",
+        "pure-psp-usa.chd",
+    ] {
         let image = oag_testdata::image(name).expect("the image");
         let image = image.to_str().expect("a path");
         let title = oag_source::title::open_server_source(image, Vec::new(), Vec::new())
@@ -216,11 +221,13 @@ fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
         let shell = load(None);
         assert!(shell.languages.len() > 1 || name.contains("usa"), "{name}");
         for language in &shell.languages {
-            let spoken = load(Some(language.value.as_str()));
+            let mut spoken = load(Some(language.value.as_str()));
             assert_eq!(spoken.language, language.value, "{name}");
-            let offer =
-                Offer::parse(&disc_offer::choices(image, Some(&language.value)).expect("choices"))
-                    .expect("offer");
+            let opened_again = disc_offer::choices(image, Some(&language.value)).expect("choices");
+            let reused = disc_offer::choices_from(&mut spoken.archives, title, &spoken.strings)
+                .expect("choices of the menu's own source");
+            assert_eq!(reused, opened_again, "{name} {}", language.value);
+            let offer = Offer::parse(&reused).expect("offer");
             assert!(!offer.circuits.race.is_empty(), "{name} {}", language.value);
         }
         if let Some(french) = shell.languages.iter().find(|one| one.value == "French") {
