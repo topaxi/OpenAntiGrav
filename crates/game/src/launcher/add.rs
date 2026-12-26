@@ -21,6 +21,9 @@ use oag_hud::sprite::Sheet;
 use oag_ui_screens::shell::launcher::ROW;
 use oag_ui_screens::shell::launcher::page::{self, LEFT, TITLE_LETTERS};
 
+/// Between a button and the note under it.
+const NOTE_GAP: f32 = 4.0;
+
 mod packs;
 pub(crate) mod recognise;
 mod shared;
@@ -825,11 +828,12 @@ impl Launcher {
                     notes,
                     teams,
                 };
-                // COPY is the safe first choice; CANCEL when a copy does not fit.
+                // COPY is the safe first choice; when a copy does not fit, using
+                // the file in place, else CANCEL.
                 let buttons = self.ask_buttons();
-                self.add.focus = buttons
+                self.add.focus = [Action::Copy, Action::InPlace]
                     .iter()
-                    .position(|a| *a == Action::Copy)
+                    .find_map(|wanted| buttons.iter().position(|a| a == wanted))
                     .unwrap_or(buttons.len() - 1);
             }
         }
@@ -1150,7 +1154,10 @@ impl Launcher {
                 let label = self.button_label(action);
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 let y = top + i as f32 * (HEIGHT + 4.0) * s + notes;
-                notes += ROW * s * self.note_under(action, s).len() as f32;
+                let lines = self.note_under(action, s).len();
+                if lines > 0 {
+                    notes += (NOTE_GAP + ROW * lines as f32) * s;
+                }
                 (action, [LEFT, y, width, HEIGHT * s])
             })
             .collect()
@@ -1332,7 +1339,7 @@ impl Launcher {
                 page.button(rect, s, &label, focused);
             }
             for (row, line) in self.note_under(action, s).iter().enumerate() {
-                let y = rect[1] + HEIGHT * s + 3.0 + ROW * s * row as f32;
+                let y = rect[1] + (HEIGHT + NOTE_GAP + ROW * row as f32) * s;
                 page.text([LEFT, y], s, theme.quiet_text, line);
             }
         }

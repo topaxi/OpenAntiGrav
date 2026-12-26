@@ -52,6 +52,12 @@ fn a_game_document_can_be_used_where_it_is_even_without_room_to_copy() {
         let mut launcher = asked("pulse.chd", free);
         let labels: Vec<String> = launcher.all_buttons().into_iter().map(|b| b.0).collect();
         assert_eq!(labels[0], "USE WITHOUT COPYING", "{labels:?}");
+        let focused = if free == 1 {
+            "USE WITHOUT COPYING"
+        } else {
+            "COPY, KEEP THE ORIGINAL"
+        };
+        assert_eq!(launcher.focused_button().0, focused, "{labels:?}");
         let said = launcher
             .draw_add(&oag_hud::sprite::Sheet::default())
             .iter()
@@ -146,4 +152,35 @@ fn a_lone_gone_game_still_opens_the_chooser() {
         false
     ));
     assert!(Launcher::new(vec![gone]).has_selectable());
+}
+
+const FOLDER_PULSE: &str = "/oag-mounted/doc/g/pulse.chd";
+
+#[test]
+fn a_folder_added_twice_lists_its_game_once() {
+    let mut launcher = Launcher::first_screen(PathBuf::from("games"));
+    for _ in 0..2 {
+        launcher.finish_games_folder(vec![row(
+            FOLDER_PULSE,
+            "pulse.chd",
+            State::Playable(oag_pulse::TITLE),
+        )]);
+    }
+    assert_eq!(launcher.rows().len(), 1);
+}
+
+#[test]
+fn a_game_already_copied_gets_no_second_row_from_a_folder_or_a_file() {
+    let own = row(
+        "/games/pulse.chd",
+        "pulse.chd",
+        State::Playable(oag_pulse::TITLE),
+    );
+    let shared = row(FOLDER_PULSE, "pulse.chd", State::Playable(oag_pulse::TITLE));
+    let mut launcher = Launcher::new(vec![own]);
+    launcher.finish_games_folder(vec![shared.clone()]);
+    assert_eq!(launcher.rows().len(), 1);
+    launcher.finish_in_place(vec![shared], Vec::new());
+    assert_eq!(launcher.rows().len(), 1);
+    assert_eq!(launcher.add_title(), "Wipeout Pulse is ready to play.");
 }

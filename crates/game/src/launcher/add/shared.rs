@@ -58,11 +58,14 @@ impl Launcher {
             return;
         }
         let game = rows[0].title().to_string();
-        let play = rows
+        // With a copy of the player's own already listed, that one is the game.
+        let (fresh, own) = self.without_own_copies(rows);
+        let play = fresh
             .iter()
             .find(|r| r.is_playable())
-            .map(|r| r.source.clone());
-        self.take_rows(rows);
+            .map(|r| r.source.clone())
+            .or(own);
+        self.take_rows(fresh);
         let line = self.words().say("OAG_ADD_DONE").replace("{game}", &game);
         self.report(vec![line], play);
     }
@@ -71,7 +74,31 @@ impl Launcher {
     /// game we know is not mentioned.
     pub fn finish_games_folder(&mut self, rows: Vec<Candidate>) {
         self.add.step = Step::Idle;
-        self.take_rows(rows);
+        let (fresh, _) = self.without_own_copies(rows);
+        self.take_rows(fresh);
+    }
+
+    /// The rows read in place that add a game, and the source of the listed own
+    /// copy that stands for one left out.
+    fn without_own_copies(&self, rows: Vec<Candidate>) -> (Vec<Candidate>, Option<String>) {
+        let mut own = None;
+        let fresh = rows
+            .into_iter()
+            .filter(|row| {
+                let copy = self.rows().iter().find(|listed| {
+                    crate::shared_games::origin_of(listed.source.as_ref()).is_none()
+                        && listed.playable().is_some()
+                        && listed.playable().map(|t| t.name) == row.playable().map(|t| t.name)
+                        && listed.platform == row.platform
+                        && listed.serial == row.serial
+                });
+                if let Some(copy) = copy {
+                    own = Some(copy.source.clone());
+                }
+                copy.is_none()
+            })
+            .collect();
+        (fresh, own)
     }
 
     /// Takes the row of a gone game off the list.

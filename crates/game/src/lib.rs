@@ -56,6 +56,7 @@ pub mod pause;
 pub mod pending_race;
 pub mod photo;
 pub mod shared_games;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod skin_template;
 pub mod touch_controls;
 pub mod web_fault;
