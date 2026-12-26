@@ -384,8 +384,11 @@ network Eliminators, which author none) the race ends on its score target as bef
 `SP.xml` with the same 15 limits (`omega_title_ground_truth`), and `--event` runs a timed event with
 the same HUD clock. Ours offers no `SP.xml` event from Omega's menus, which are HD's.
 
-**Not seen on a running 2048**: the original was not run for this; 2048 4-2 is locked on the save at
-hand.
+**On a running 2048** (2026-12-26, v1.04 on Vita3K, guest memory, 95 for the fields): all 15
+single-player event objects (vtable `0x81516340`) hold the table's limit at `+0x414` and `1` at
+`+0x440`; the multiplayer ones hold `0` and `0`. **The end itself is not seen** (still 85, static):
+the save is rank 1, marking 4-2 open (`+0x2d8 = 2`) did not bring its node into view, and giving an
+open race event the Eliminator's class in memory made a hybrid whose timing proves nothing.
 
 ## `Data\xml\MP.xml` is not `SP.xml`'s schema
 
