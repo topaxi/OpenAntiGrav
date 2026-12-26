@@ -200,6 +200,7 @@ PILOT ASSIST) and LANGUAGE, and EXTRAS holds LICENCES. SELECT in a race cycles t
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what
 the desktop offers for the disc and reloads the menu in it, with no restart.
+Open: the first-boot language picker (the disc's own screen, which no port runs).
 
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
 sections, the OPTIONS rows in `[audio]`, `[controls]` and `language`, the camera view in `[graphics]`, and the POWER MODE as `power`. It is

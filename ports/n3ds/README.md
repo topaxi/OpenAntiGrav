@@ -56,6 +56,7 @@ LANGUAGE lists the languages the desktop offers for the disc and changes the men
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`
 for each (about 3 KB in all); a folder converted before has none and offers only the language it
 was made in until the disc is converted again.
+Open: the first-boot language picker (the disc's own screen, which no port runs).
 
 A data folder is either `sdmc:/oag-n3ds/` itself or a folder directly inside it. With one, the
 program starts its game. With several (Pulse and Pure), it opens the desktop's launcher:
