@@ -812,6 +812,7 @@ Nuova 33 % (one dump each; frames at two moments about 3 s apart).
   reader now returns them; nothing uses them on Pure, because its destroy camera reads them
   only where `circuit_effects` applies, and that is unread on Pure. Whether the original cuts
   to them after a wreck is not read.
-- **Other titles**: HD, 2048, Omega and Pulse read the same class they did (version 6), so no
-  change there. Pulse's one version-4 file, `Skycube.vex`, is read under version 4's class and
-  no caller asks it for a camera.
+- **Other titles**: no file outside version 6 carries a `0xf7` node, over every `.vex` of HD (disc, PSN and update
+  chain), 2048, Omega, and Pulse PSP and PS2 (2026-12-26; Pulse's DLC packs not swept), so reading the class of the file's
+  version loses no camera there. Pulse (33 files per pressing), 2048 and Omega ship some version-3 or version-4 files
+  as well.
