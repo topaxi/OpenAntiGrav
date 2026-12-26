@@ -993,7 +993,8 @@ differs by up to 11.7 degrees without it. The close block agrees without it, to
 0.037 units. The one `0.57` in the top band is four ticks at an impact, where the
 speed falls from 107 to 88: the original's craft-to-eye distance drops from
 `14.50` to `14.10` and eases back, the collision pull-in of
-`Camera_UpdatePlayerView`, which is not part of the rig. Confidence **92**: an
+`Camera_UpdatePlayerView`, which is not part of the rig: a lead for the wall
+pull-in, not wired with this law. Confidence **92**: an
 instruction-level read and agreement to hundredths of a unit through an inversion.
 
 ### What each title does with the lift

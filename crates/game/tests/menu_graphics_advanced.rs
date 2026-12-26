@@ -181,6 +181,44 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
     }
 }
 
+/// The CHASE CAMERA row is offered where the original's far rig sinks its eye (Pulse, Pure),
+/// directly under CAMERA VIEW, and dropped where it does not (HD, Omega, 2048).
+#[test]
+fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
+    let settings_on_graphics = |definition: &Definition| -> Vec<String> {
+        definition
+            .page("graphics")
+            .expect("graphics page")
+            .entries
+            .iter()
+            .filter_map(|entry| entry.setting().map(str::to_string))
+            .collect()
+    };
+    for (title, offered) in [
+        (oag_pulse::TITLE, true),
+        (oag_pure::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_omega::TITLE, false),
+        (oag_2048::TITLE, false),
+    ] {
+        let mut definition = built_in();
+        definition.drop_unavailable_chase_camera(title);
+        let settings = settings_on_graphics(&definition);
+        let view = settings
+            .iter()
+            .position(|s| s == "graphics.camera_view")
+            .expect("CAMERA VIEW");
+        assert_eq!(
+            settings
+                .get(view + 1)
+                .is_some_and(|s| s == "graphics.chase_camera"),
+            offered,
+            "{}",
+            title.name
+        );
+    }
+}
+
 #[test]
 fn confirming_the_advanced_row_opens_the_page() {
     let mut menu = Menu::new(built_in());
