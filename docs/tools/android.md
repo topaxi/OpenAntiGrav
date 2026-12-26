@@ -465,7 +465,7 @@ a race read in place with no copy made, a renamed folder and a moved file.
 ## Sharing games between the release and the nightly
 
 A nightly lists the games in the installed release's games folder and reads them
-there; the card says FROM THE RELEASE. The release needs no switch and shows
+there; the card says IN RELEASE. The release needs no switch and shows
 nothing. Settings and saves stay separate.
 
 - **Offered by** `GamesProvider`, read-only, in its own `:games` process, so the
