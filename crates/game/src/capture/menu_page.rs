@@ -981,15 +981,9 @@ fn pulse_tag_entry(
     text: &str,
 ) -> Result<oag_ui_screens::tag_entry::TagEntry> {
     let mut archives = oag_pulse::open(source).context("this source is not Pulse's own")?;
-    oag_ui_screens::tag_entry::read(
-        &mut archives,
-        oag_pulse::TITLE,
-        widget,
-        text,
-        labels,
-        accepts,
-    )
-    .map_err(anyhow::Error::msg)
+    oag_ui_screens::tag_entry::Rows::read(&mut archives, oag_pulse::TITLE)
+        .and_then(|rows| rows.row(widget, text, labels, accepts))
+        .map_err(anyhow::Error::msg)
 }
 
 /// Whether a `--menu-page` name asks for the shared two-person ship page

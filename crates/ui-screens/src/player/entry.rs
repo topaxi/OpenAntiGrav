@@ -1,7 +1,6 @@
 //! The prompt that asks for a name or a tag: the title's own cell row where its disc gives one,
 //! else this project's grid.
 
-use oag_assets::Archives;
 use oag_gameplay::input::{Button, Input};
 use oag_title::Title;
 use oag_title::profile::Profile;
@@ -13,7 +12,7 @@ use oag_ui::roles::Roles;
 
 use super::{Ask, NAME_KEYS, Player, TAG_KEYS, allowed, allowed_in_tag};
 use crate::prompt::{self, Keyboard, Outcome, hints};
-use crate::tag_entry::{self, TagEntry};
+use crate::tag_entry::{self, Rows, TagEntry};
 
 /// Which of the two is being asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,12 +87,12 @@ pub struct Opened {
 
 impl Entry {
     /// The prompt for `field` on `title`, opened on `initial`; `None` where the title keeps no
-    /// such field. `archives` is the title's own disc, and `back` the button its front end backs
+    /// such field. `rows` are the title's own where its disc gave them, and `back` the button its front end backs
     /// out on.
     pub fn open(
         field: Field,
         title: &Title,
-        archives: Option<&mut Archives>,
+        rows: Option<&Rows>,
         initial: &str,
         strings: Option<&StringTable>,
         back: Button,
@@ -120,10 +119,8 @@ impl Entry {
             ),
         };
         let accept = say("OAG_KEYBOARD_ACCEPT", "OK");
-        let row = archives.ok_or("no disc to read").and_then(|archives| {
-            tag_entry::read(
-                archives,
-                title,
+        let row = rows.ok_or("its rows are not read").and_then(|rows| {
+            rows.row(
                 widget,
                 initial,
                 tag_entry::Labels {

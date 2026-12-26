@@ -63,11 +63,11 @@ impl Session {
             Purpose::PlayerTag => Field::Tag,
             _ => return,
         };
-        let mut archives = self.tag_archives().ok();
+        let rows = self.tag_rows().ok();
         let Some(opened) = Entry::open(
             field,
             shell.title,
-            archives.as_mut(),
+            rows.as_ref(),
             field.stored(&self.settings.player),
             Some(&shell.strings),
             self.roles().back,
