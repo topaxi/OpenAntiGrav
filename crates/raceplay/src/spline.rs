@@ -497,6 +497,12 @@ impl Spline {
         self.samples.get(index)
     }
 
+    /// Where the sample at `index` is: [`Self::sample`]'s position, without reading the rest of it.
+    #[must_use]
+    pub fn position(&self, index: usize) -> Option<Vec3> {
+        self.positions.at(index)
+    }
+
     /// The AI bytes of the control point sample `index` was evaluated from.
     #[must_use]
     pub fn point_ai(&self, index: usize) -> PointAi {
