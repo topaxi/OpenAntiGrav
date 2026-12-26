@@ -3139,35 +3139,36 @@ and names what the recording lacks (with one line cut from HD's it reports `1 of
 its `a_race_after_the_menus_compiles_nothing` drives Pulse from the menus to a race that builds none.
 
 **Confirm to first race frame, ms**, workstation (RX 7800 XT, RADV, Mesa 26.3.2), scripted menus
-without a window, old and new alternating, medians of 3 (Omega and Pure 2). Cold is an empty Mesa cache
-and `OAG_PIPELINE_CACHE=0`. Every pair drew the same pixels.
+without a window, old and new alternating, medians. Cold is an empty Mesa cache and
+`OAG_PIPELINE_CACHE=0`. Every pair drew the same pixels.
 
-| Title | Cold, 20 s in the menus | Cold, 1 s in the menus | Warm | Load average |
-| --- | --- | --- | --- | --- |
-| Pulse PSP | 3,351 to 709 | 3,543 to 3,005 | 486 to 426 | 5 to 9 |
-| HD Fury | 4,871 to 1,601 | 4,446 to 3,774 (6 pairs) | 2,132 to 2,056 | 10 to 38; the 1 s pairs 6 to 9 |
-| 2048 | 7,632 to 3,188 | 12,401 to 5,701 | 1,695 to 4,478 | 18 to 86 |
-| Omega | 13,009 to 10,366 | 16,429 to 15,588 | 11,622 to 8,848 | 20 to 43 |
-| Pure | 5,297 to 1,283 | 5,002 to 3,101 | 545 to 539 | 15 to 34 |
-
-Other builds ran beside every row but Pulse's and HD's 1 s pairs, so read the rest for their
-direction only. An earlier 2048 series at load 6 to 8 read 4,125 to 1,620 with the menus' pass finished
-and 1,741 to 1,637 warm. HD's 1 s case was 0.7 to 1.2 s slower in
-three pairs while the load climbed from 10 to 30, and faster in all six at load 6 to 9. With the game
-held to 8 hardware threads (`taskset`) it was faster in six of eight pairs, medians 8,605 to 7,920 ms at
-load 18 to 42, and the scene found 0 pipelines `still compiling` in every run: a race does not sit
-waiting for a low-priority thread, so the slow pairs are the machine's other work.
-
-**Menu frames**, 120 Hz in a headless compositor on the same GPU, 14 s from boot, cold, four
-alternating rounds per title at load 42 to 99, the first 0.5 s left out:
-
-| Title | p99 off, ms | p99 on, ms | Worst off, ms | Worst on, ms | Frames over 12.5 ms, off / on |
+| Title | Cold, 20 s in the menus | Cold, 1 s in the menus | Warm | Rounds | Load average |
 | --- | --- | --- | --- | --- | --- |
-| Pulse PSP | 10.4 to 12.9 | 9.8 to 10.1 | 14 to 165 | 13 to 88 | 48 / 9 |
-| HD Fury | 11.1 to 16.4 | 9.3 to 14.2 | 162 to 2,673 | 96 to 1,467 | 103 / 34 |
-| 2048 | 10.3 to 17.1 | 9.5 to 10.4 | 13 to 404 | 13 to 301 | 71 / 6 |
+| Pulse PSP | 3,351 to 709 | 3,543 to 3,004 | 486 to 426 | 3 | 5 to 9 |
+| HD Fury | 4,327 to 1,191 | 4,424 to 3,860 | 1,136 to 1,123 | 2 | 5 to 6 |
+| 2048 | 4,983 to 2,366 | 5,011 to 3,889 | 2,481 to 1,595 | 2 | 13 to 34 |
+| Omega | 7,300 to 5,389 | 10,037 to 9,650 | 6,834 to 6,881 | 3 | 4 to 5 |
+| Pure | 3,693 to 1,094 | 3,713 to 2,758 | 396 to 334 | 2 | 5 to 9 |
 
-The compiles add no long frame that shows; the differences are the machine's other work.
+A race after 20 s in the menus builds no mesh pipeline on any title. What Omega's load still costs
+is its reads and decodes; its warm rows are higher because a warm run leaves the menus after 2 s, before
+the circuit is read ahead. After one second the race compiles what is left itself. HD's 1 s case
+on a machine whose load climbed from 10 to 30 was 0.7 to 1.2 s slower in three pairs; six pairs at load 6
+to 9 were all faster, and with the game held to 8 hardware threads (`taskset`) six of eight were (medians
+8,605 to 7,920 ms at load 18 to 42). The scene found 0 pipelines `still compiling` in each of those, so no
+race sat waiting for a low-priority thread.
+
+**Menu frames**, 120 Hz in a headless compositor on the same GPU, 14 s from boot, cold, three
+alternating rounds per title at load 6 to 26, the first 0.5 s left out:
+
+| Title | p99 off, ms | p99 on, ms | Worst off, ms | Worst on, ms | Worst while compiling, ms |
+| --- | --- | --- | --- | --- | --- |
+| Pulse PSP | 8.4 | 8.4 to 8.8 | 9.4 | 9.9 | 9.9 |
+| HD Fury | 8.4 | 8.4 to 10.0 | 75.7 | 83.8 | 8.6 |
+| 2048 | 8.4 to 11.2 | 8.4 to 9.8 | 31.1 | 20.2 | 9.8 |
+
+HD's one long frame a run falls after the compiles and is there without them. Four more rounds at
+load 42 to 99 had long frames in both arms, no more of them with the compiles running.
 
 **Memory**: [memory.md](memory.md), "Shaders compiled in the menus". The recordings add 0.42 MB to a
 binary (32 KB compressed).
