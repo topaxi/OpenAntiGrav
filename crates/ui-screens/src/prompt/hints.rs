@@ -51,6 +51,48 @@ pub fn tag_entry_keys_hint(strings: Option<&StringTable>) -> String {
         .to_string()
 }
 
+/// What a pad calls the buttons the two prompt hints name, where the disc's words are not its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ButtonNames {
+    pub accept: &'static str,
+    pub delete: &'static str,
+    pub back: &'static str,
+}
+
+impl ButtonNames {
+    /// [`tag_entry_hint`]'s `line` with this pad's names in it.
+    #[must_use]
+    pub fn tag_entry_hint(&self, line: &str) -> String {
+        let accept = format!("{}/START", self.accept);
+        with_keys(line, &[None, None, Some(&accept), Some(self.back)])
+    }
+
+    /// [`keyboard_hint`]'s `line` with this pad's names in it.
+    #[must_use]
+    pub fn keyboard_hint(&self, line: &str) -> String {
+        with_keys(
+            line,
+            &[Some(self.accept), Some(self.delete), None, Some(self.back)],
+        )
+    }
+}
+
+/// `line` with the key, the first word, of entry `i` replaced by `keys[i]`. An entry is `KEY WORD`
+/// in every language, so the words stay the language's own.
+fn with_keys(line: &str, keys: &[Option<&str>]) -> String {
+    line.split("   ")
+        .map(str::trim)
+        .enumerate()
+        .map(
+            |(index, entry)| match (keys.get(index).copied().flatten(), entry.split_once(' ')) {
+                (Some(key), Some((_, word))) => format!("{key} {word}"),
+                _ => entry.to_string(),
+            },
+        )
+        .collect::<Vec<_>>()
+        .join("   ")
+}
+
 /// The entries of a hint line the strings word as `KEY WORD   KEY WORD   ...` (three spaces between
 /// entries, in every language), each paired with the press the entry names, by position. A line
 /// with more entries than presses leaves the rest words only.
@@ -117,6 +159,67 @@ mod tests {
             let word = back.to_string().to_uppercase();
             assert!(keyboard_hint(none, back).ends_with(&format!("{word} CANCEL")));
             assert!(tag_entry_hint(none, back).ends_with(&format!("{word} CANCEL")));
+        }
+    }
+
+    /// A pad with its own button names keeps each language's words.
+    #[test]
+    fn a_pad_names_its_own_buttons_in_every_language() {
+        let names = ButtonNames {
+            accept: "A",
+            delete: "Y",
+            back: "B",
+        };
+        for (language, file) in [
+            (
+                "english",
+                include_str!("../../../../assets/ui/strings/english.toml"),
+            ),
+            (
+                "french",
+                include_str!("../../../../assets/ui/strings/french.toml"),
+            ),
+            (
+                "german",
+                include_str!("../../../../assets/ui/strings/german.toml"),
+            ),
+            (
+                "portuguesebr",
+                include_str!("../../../../assets/ui/strings/portuguesebr.toml"),
+            ),
+        ] {
+            let line = |id: &str| {
+                file.lines()
+                    .find_map(|line| line.strip_prefix(&format!("{id} = {{ text = \"")))
+                    .and_then(|rest| rest.split('"').next())
+                    .unwrap_or_else(|| panic!("{language} has no {id}"))
+                    .replace("%s", "CIRCLE")
+            };
+            let words = |line: &str| -> Vec<String> {
+                line.split("   ")
+                    .filter_map(|entry| entry.split_once(' '))
+                    .map(|(_, word)| word.to_string())
+                    .collect()
+            };
+            let keys = |line: &str| -> Vec<String> {
+                line.split("   ")
+                    .filter_map(|entry| entry.split_once(' '))
+                    .map(|(key, _)| key.to_string())
+                    .collect()
+            };
+            let grid = line("OAG_KEYBOARD_HINT");
+            let named = names.keyboard_hint(&grid);
+            assert_eq!(
+                keys(&named),
+                ["A", "Y", "START", "B"],
+                "{language}: {named}"
+            );
+            assert_eq!(words(&named), words(&grid), "{language}: {named}");
+            let row = line("OAG_TAG_ENTRY_HINT");
+            let named = names.tag_entry_hint(&row);
+            assert_eq!(keys(&named)[2..], ["A/START", "B"], "{language}: {named}");
+            assert_eq!(keys(&named)[..2], keys(&row)[..2], "{language}: {named}");
+            assert_eq!(words(&named), words(&row), "{language}: {named}");
         }
     }
 

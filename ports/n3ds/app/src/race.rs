@@ -14,6 +14,8 @@
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
 use oag_ui_screens::player::Player;
+use oag_ui_screens::prompt::hints::ButtonNames;
+use oag_ui_screens::tag_entry::Rows;
 use n3ds_drive::variants::Variants;
 use n3ds_drive::naming::Naming;
 use ctru::prelude::*;
@@ -887,7 +889,7 @@ fn front(
                 .with_options(options.clone())
                 .with_records(records.clone())
                 .with_variants(variants(offer))
-                .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
+                .with_naming(naming(player, shell.names.clone()), ask)
         });
     }
     let mut strings = session.field.hud.strings.clone();
@@ -904,7 +906,7 @@ fn front(
             .with_options(options.clone())
             .with_records(records.clone())
             .with_variants(variants(offer))
-            .with_naming(Naming::new(player.clone(), None), ask)
+            .with_naming(naming(player, None), ask)
     })
 }
 
@@ -947,6 +949,15 @@ fn menu_help(testing: bool) -> &'static str {
     } else {
         "D-pad picks, A takes, START leaves."
     }
+}
+
+/// The prompt for the name and tag, worded with this pad's buttons: A takes, Y deletes, B backs out.
+fn naming(player: &Player, rows: Option<Rows>) -> Naming {
+    Naming::new(player.clone(), rows).with_button_names(ButtonNames {
+        accept: "A",
+        delete: "Y",
+        back: "B",
+    })
 }
 
 /// The menu's presses: A takes and B goes back, where in a race B thrusts.
@@ -1258,6 +1269,10 @@ fn run(
             // A prompt takes START as the desktop's does; on the menu it leaves the program.
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
+            }
+            // And the delete the prompt names.
+            if naming && hid.keys_held().contains(KeyPad::Y) {
+                held |= Button::Square.bit();
             }
             menu_input.begin_frame(held);
             let face = disc
