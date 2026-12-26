@@ -20,7 +20,9 @@ struct Inner {
     /// The pair last decoded, and the frames of it already played.
     frames: [[i16; CHANNELS]; BLOCK_SAMPLES],
     played: usize,
-    /// Frames asked for and not there.
+    /// Whether a frame of what was pushed since the last clear has been taken.
+    running: bool,
+    /// Frames asked for and not there, once running.
     starved: u64,
 }
 
@@ -40,6 +42,7 @@ impl Inner {
                 }
             }
         }
+        self.running = true;
         let frame = self.frames[self.played];
         self.played = (self.played + 1) % BLOCK_SAMPLES;
         Some(frame)
@@ -77,9 +80,10 @@ impl MusicStream {
         let mut inner = self.inner();
         inner.queue.clear();
         inner.played = 0;
+        inner.running = false;
     }
 
-    /// Frames the mixer asked for and did not get.
+    /// Frames the mixer asked for and did not get in the middle of a song.
     #[must_use]
     pub fn starved(&self) -> u64 {
         self.inner().starved
@@ -108,7 +112,9 @@ impl Mixer {
         let mut inner = stream.inner();
         for (at, frame) in out.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
             let Some(next) = inner.next() else {
-                inner.starved += (tap.len() - at) as u64;
+                if inner.running {
+                    inner.starved += (tap.len() - at) as u64;
+                }
                 break;
             };
             let heard = next.map(|sample| f32::from(sample) / 32_768.0);
@@ -179,6 +185,10 @@ mod tests {
         mixer.render(&mut out);
         assert_eq!((stream.queued(), peaks(&out)), (queued, [0.0; 2]));
         mixer.hold_music_stream(false);
+        stream.clear();
+        mixer.render(&mut out);
+        assert_eq!(stream.starved(), 0, "no song yet is not starving");
+        stream.push(&vec![0; queued]);
         for _ in 0..6 {
             mixer.render(&mut out);
         }
