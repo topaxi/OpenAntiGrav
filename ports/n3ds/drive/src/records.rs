@@ -13,6 +13,8 @@ pub(crate) struct Filing {
     key: Key,
     mode: oag_race::Mode,
     class: String,
+    title: &'static oag_title::Title,
+    team: String,
     counted: Counted,
     filed: bool,
     /// A run nobody drives: a test's autopilot, script or handed-over weapon.
@@ -20,7 +22,7 @@ pub(crate) struct Filing {
 }
 
 impl Filing {
-    pub(crate) fn new(title: &oag_title::Title, choice: &Choice, circuit: &str) -> Self {
+    pub(crate) fn new(title: &'static oag_title::Title, choice: &Choice, circuit: &str) -> Self {
         Self {
             key: Key::raced(
                 title.name,
@@ -31,6 +33,8 @@ impl Filing {
             ),
             mode: choice.mode,
             class: choice.class.clone(),
+            title,
+            team: choice.team.clone(),
             counted: Counted::default(),
             filed: false,
             unattended: false,
@@ -102,7 +106,15 @@ impl Records {
         field
             .race
             .core
-            .file_record(&mut self.store, key, &mut field.filing.counted);
+            .file_record(&mut self.store, key, &mut field.filing.counted, None);
+        if field.race.core.sim.finished() {
+            oag_raceplay::campaign::loyalty::bank_endrace(
+                &mut self.store,
+                field.filing.title,
+                &field.filing.team,
+                &field.race.core,
+            );
+        }
         if self.locked {
             return None;
         }
