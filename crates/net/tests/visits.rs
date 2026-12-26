@@ -162,16 +162,18 @@ fn a_lobby_counts_each_days_visits_rooms_and_races_across_midnight_and_a_restart
         }
     );
 
-    // The same token on a new link is the same person, still connected.
+    // The same token on a new link is the same person. The old link stays up until the new
+    // one is welcomed: dropped first, the lobby may let the session go before the token arrives.
     let token = lab.people[bob].token.clone().expect("welcomed");
     let link = oag_net::wt::connect(&lab.addr(), lab.server.cert_hash()).expect("connects");
-    lab.people[bob] = LobbyClient::connect(
+    lab.people.push(LobbyClient::connect(
         Box::new(link) as Box<dyn Link>,
         "Quillon",
         std::slice::from_ref(&lab.edition),
         &token,
-    );
-    lab.until("back in", |lab| lab.people[bob].welcomed());
+    ));
+    lab.until("back in", |lab| lab.people.last().expect("bob").welcomed());
+    drop(lab.people.swap_remove(bob));
     assert_eq!(today(&lab).connections, 2);
     drop(silent);
 
