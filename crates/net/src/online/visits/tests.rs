@@ -263,6 +263,8 @@ fn a_race_a_killed_lobby_left_under_way_is_cut_at_the_next_start() {
     let clock = Hand::at(0);
     let mut killed = clock.open(&path);
     killed.poll(0);
+    let ended = killed.race_started(played(), 2, false);
+    killed.race_ended(ended, End::Finished);
     let _race = killed.race_started(played(), 2, false);
     clock.set(10);
     killed.poll(2);
@@ -277,7 +279,12 @@ fn a_race_a_killed_lobby_left_under_way_is_cut_at_the_next_start() {
         let mut next = clock.open(&path);
         next.poll(0);
         next.stop();
-        assert_eq!(file(&path)[0].races_cut_by_stop, 1);
+        let day = &file(&path)[0];
+        assert_eq!((day.races_cut_by_stop, day.races_crashed), (1, 0));
+        assert_eq!(
+            day.races_started,
+            day.races_finished + day.races_aborted + day.races_crashed + day.races_cut_by_stop
+        );
     }
 }
 
