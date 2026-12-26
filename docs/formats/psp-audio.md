@@ -1994,7 +1994,29 @@ runs out. The song loops from the decoder's first sample: the firmware plays the
 where the desktop's mix loops the whole decode, 3,536 samples of encoder delay and 368 of
 padding included (88 ms a loop). The `smpl` loop of the stream is not used on either.
 
-Only the menu's song plays so far; it stops as a race starts.
+A race is silent until GO where the title's original waits for it (Pulse), then plays the
+soundtrack's songs in order, the first race the first of them; a pause holds the song, and the
+next race goes on where the last left it. The songs are the desktop's own list
+(`oag_music::listing`, a population search of `Data.wad` for Pulse, which declares none), each
+found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
+The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident;
+the decoder thread runs below the race thread during a race.
+
+After a sleep the card read fails for good on the old descriptor: the file is opened again, a
+failed read or decode is retried every 100 ms for up to 5 s, and a thread that gives up is
+started again by the next picture. `closefd` in `quick.txt` closes the file under the thread
+once, which shows one error and no gap in the figures (PPSSPP).
+
+The song is held silent through every countdown, a restarted race's included, and ahead of every
+reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the
+song audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
+
+Eight-craft Single Races in PPSSPP at a console's memory: `16_Track` lowest free 6.15 MB,
+`07_Track` 6.62 MB; 0 underruns, 0 late effect grains, 0 race steps let go, state hashes equal to
+a real PSP's run without the music. Low point of the ring after the start: 11 of 16 blocks, at the
+forced file close. A disk-audio capture matches the song's own decode from 0.1 s at GO
+(correlation up to 0.77 under the race's effects), with silence through the countdowns and the
+restart, and the song continuing from its held place.
 
 The decoder on a PSP at 333 MHz (2026-12-26, `musicprobe`, the menu's song): 217 calls for
 10.0 s, 1,870 us a call of 2,048 samples on average (1,519 to 1,988), about 4 percent of the

@@ -116,7 +116,7 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
-        music::play(front.options().audio.master_volume);
+        music::play_menu(front.options().audio.master_volume);
         let Some((choice, power)) = next.or_else(|| show(&mut front, &mut idle)) else {
             music::stop();
             return;
@@ -171,6 +171,10 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
         *idle = idle.saturating_sub(1);
         frame = frame.wrapping_add(1);
         music::log(frame);
+        // A VOLUME row changed on a page is heard while the page is up.
+        if frame.is_multiple_of(30) {
+            music::play_menu(front.options().audio.master_volume);
+        }
         present(&mut screen, front);
     };
     if picked.is_some() {
@@ -280,6 +284,7 @@ fn one_race(
             picture = Picture::from_disc(&mut report_race, source, choice)?;
         }
     }
+    music::hold();
     Ok(pausing
         .take_next()
         .then(|| pausing.next_circuit(&choice.track))

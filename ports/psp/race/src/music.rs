@@ -34,6 +34,15 @@ const OUTPUT_PRIORITY: i32 = 18;
 /// The thread that reads and decodes: ahead of the main thread, which loads a race while the
 /// menu's song plays.
 const DECODE_PRIORITY: i32 = 20;
+/// The same thread while a race runs: behind the main thread (32), which the ring outlives.
+const RACE_PRIORITY: i32 = 40;
+const MOST_TRACKS: usize = 32;
+/// The wait after a read or a decode that failed, and the tries of a decode before the thread
+/// gives up: five seconds, for a card that is still waking after a sleep.
+const RETRY_US: u32 = 100_000;
+const RETRIES: u32 = 50;
+/// [`PLAYING`] while the menu's song plays.
+const MENU_SONG: usize = usize::MAX;
 
 #[repr(C, align(64))]
 struct Aligned<T>(T);
@@ -46,11 +55,31 @@ static mut BLOCKS: [Aligned<[i16; BLOCK * 2]>; RING] = [const { Aligned([0; BLOC
 /// Blocks ever written to and taken from [`BLOCKS`].
 static FILLED: AtomicUsize = AtomicUsize::new(0);
 static TAKEN: AtomicUsize = AtomicUsize::new(0);
-/// The image's path, ending in a nul, and the song's range in it.
+/// The image's path, ending in a nul.
 static mut PATH: [u8; 256] = [0; 256];
+/// The ranges in the image of the menu's song and of the soundtrack's, in its order.
+static mut MENU: (u64, u32) = (0, 0);
+static mut TRACKS: [(u64, u32); MOST_TRACKS] = [(0, 0); MOST_TRACKS];
+static mut COUNT: usize = 0;
+/// The range the decoder thread plays, its own once it runs.
 static mut SONG: (u64, u32) = (0, 0);
+/// The sample the song starts at.
+static FROM: AtomicU32 = AtomicU32::new(0);
+/// The soundtrack's track playing, or [`MENU_SONG`].
+static PLAYING: AtomicUsize = AtomicUsize::new(MENU_SONG);
+/// The sample of the song that the output has got to, about.
+static POSITION: AtomicU32 = AtomicU32::new(0);
+static PAUSED: AtomicBool = AtomicBool::new(false);
+/// Whether the decoder thread gave up, so that the next [`play_menu`] or [`follow`] starts
+/// another.
+static GAVE_UP: AtomicBool = AtomicBool::new(false);
+/// `closefd` in `quick.txt`: the file is closed under the thread once, as a sleep does.
+static CLOSE: AtomicBool = AtomicBool::new(false);
 
 static DECODER: AtomicI32 = AtomicI32::new(-1);
+/// The race song last stopped, and where.
+static LAST: AtomicUsize = AtomicUsize::new(MENU_SONG);
+static LAST_AT: AtomicU32 = AtomicU32::new(0);
 static OUTPUT: AtomicI32 = AtomicI32::new(-1);
 static STOP: AtomicBool = AtomicBool::new(false);
 static VOLUME: AtomicI32 = AtomicI32::new(0);
@@ -66,6 +95,7 @@ struct Figures {
     card_waits: AtomicU32,
     /// The fewest blocks the output found held, after the first fill.
     fewest: AtomicU32,
+    fewest_at: AtomicU32,
 }
 
 static FIGURES: Figures = Figures {
@@ -77,6 +107,7 @@ static FIGURES: Figures = Figures {
     decode_worst_us: AtomicU32::new(0),
     card_waits: AtomicU32::new(0),
     fewest: AtomicU32::new(RING as u32),
+    fewest_at: AtomicU32::new(0),
 };
 
 fn failed(code: i32) {
@@ -84,22 +115,31 @@ fn failed(code: i32) {
     FIGURES.last_error.store(code as u32, Ordering::Relaxed);
 }
 
-/// Looks the menu's song up in the game at `source` and loads the decoder, once a program. The
+/// Looks the songs up in the game at `source` and loads the decoder, once a program. The
 /// reason there is no music where there is none.
 #[inline(never)]
 pub(crate) fn open(source: &str) -> Result<String, String> {
-    let disc =
+    let mut disc =
         oag_source::title::open_source(source, alloc::vec::Vec::new(), alloc::vec::Vec::new())
             .map_err(|e| format!("{e:#}"))?;
-    let name = disc
+    let music = disc
         .title
         .music
-        .and_then(|music| music.front_end)
+        .ok_or_else(|| format!("{} has no music", disc.title.name))?;
+    let name = music
+        .front_end
         .ok_or_else(|| format!("{} names no menu music", disc.title.name))?;
-    let (offset, len) = disc
-        .archives
-        .stored_in_image(name)
-        .ok_or_else(|| format!("{name} is not stored as it is"))?;
+    let menu = range(&disc.archives, name)?;
+    let mut tracks = [(0, 0); MOST_TRACKS];
+    let mut count = 0;
+    let soundtrack =
+        oag_music::listing(disc.title, &mut disc.archives).map_err(|e| format!("{e:#}"))?;
+    for track in soundtrack.into_iter().take(MOST_TRACKS) {
+        let (offset, len) = oag_music::stored_in_image(disc.title, &mut disc.archives, track.at)
+            .ok_or_else(|| format!("track {:08x} is not stored as it is", track.at))?;
+        tracks[count] = (offset, u32::try_from(len).map_err(|e| format!("{e}"))?);
+        count += 1;
+    }
     drop(disc);
     for module in [sys::Module::AvCodec, sys::Module::AvAtrac3Plus] {
         // SAFETY: loads a module of the firmware; one already loaded refuses, which is fine.
@@ -112,29 +152,115 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
     if source.len() >= 256 || DECODER.load(Ordering::Relaxed) >= 0 {
         return Err("no room for the path".into());
     }
-    // SAFETY: no thread reads these until `play` starts one.
+    // SAFETY: no thread reads these until `start_song` starts one.
     unsafe {
         let path = &mut *(&raw mut PATH);
         path.fill(0);
         path[..source.len()].copy_from_slice(source.as_bytes());
-        SONG = (offset, u32::try_from(len).map_err(|e| format!("{e}"))?);
+        MENU = menu;
+        TRACKS = tracks;
+        COUNT = count;
     }
-    Ok(format!("music: {name}, {len} B at {offset} of the image"))
+    CLOSE.store(crate::has_word("closefd"), Ordering::Relaxed);
+    Ok(format!(
+        "music: {name} and {count} songs, {} B at {} of the image",
+        menu.1, menu.0
+    ))
 }
 
-/// Starts the song from its beginning at `percent` of the master volume, unless it plays.
-pub(crate) fn play(percent: u32) {
-    // SAFETY: no thread writes `SONG`.
-    let song = unsafe { SONG };
+fn range(archives: &oag_assets::Archives, name: &str) -> Result<(u64, u32), String> {
+    let (offset, len) = archives
+        .stored_in_image(name)
+        .ok_or_else(|| format!("{name} is not stored as it is"))?;
+    Ok((offset, u32::try_from(len).map_err(|e| format!("{e}"))?))
+}
+
+fn set_volume(percent: u32) {
     let gain = percent.min(100) as f32 / 100.0 * MUSIC_MASTER_TRIM;
     VOLUME.store((gain * 0x8000 as f32) as i32, Ordering::Relaxed);
-    if song.1 == 0 || DECODER.load(Ordering::Relaxed) >= 0 {
+}
+
+/// Starts the menu's song from its beginning at `percent` of the master volume, unless it
+/// plays; a race's song is stopped and its place kept.
+pub(crate) fn play_menu(percent: u32) {
+    set_volume(percent);
+    if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
+        stop();
+    }
+    // SAFETY: no thread writes `MENU`.
+    let menu = unsafe { MENU };
+    start_song(MENU_SONG, menu, 0, DECODE_PRIORITY);
+}
+
+/// What a race's tick asks of the music: the soundtrack's song from the release (GO), where the
+/// title's original waits for it, held with its place while the race is paused.
+pub(crate) struct Race {
+    pub tick: u64,
+    pub paused: bool,
+    pub waits_for_go: bool,
+    pub percent: u32,
+}
+
+/// Keeps the race's music as `race` says. Called once a picture. The song is started ahead of
+/// its release, so that the ring is full when it is first heard; a restarted race's countdown
+/// holds it again.
+pub(crate) fn follow(race: Race) {
+    set_volume(race.percent);
+    let released = !race.waits_for_go || race.tick >= oag_raceplay::countdown::GO_TICK;
+    let held = race.paused || !released;
+    // SAFETY: no thread writes `COUNT` or `TRACKS`.
+    let count = unsafe { COUNT };
+    if count == 0 || (PLAYING.load(Ordering::Relaxed) != MENU_SONG && running()) {
+        PAUSED.store(held, Ordering::Relaxed);
         return;
     }
+    stop();
+    let (track, from) = place(count);
+    // SAFETY: as above.
+    let song = unsafe { TRACKS[track] };
+    PAUSED.store(held, Ordering::Relaxed);
+    start_song(track, song, from, RACE_PRIORITY);
+}
+
+/// Silences a race's song with its place kept, ahead of a load: the decoder runs below the
+/// race thread and would fall behind the output.
+pub(crate) fn hold() {
+    if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
+        PAUSED.store(true, Ordering::Relaxed);
+    }
+}
+
+/// The soundtrack's song a race continues with: the one a race was on, else the first.
+fn place(count: usize) -> (usize, u32) {
+    match LAST.load(Ordering::Relaxed) {
+        MENU_SONG => (
+            oag_sound::playlist::Pick::FirstRace.resolve(count, false),
+            0,
+        ),
+        track => (track, LAST_AT.load(Ordering::Relaxed)),
+    }
+}
+
+fn running() -> bool {
+    DECODER.load(Ordering::Relaxed) >= 0 && !GAVE_UP.load(Ordering::Relaxed)
+}
+
+fn start_song(song: usize, range: (u64, u32), from: u32, priority: i32) {
+    if range.1 == 0 || running() {
+        return;
+    }
+    // Lets a thread that gave up go.
+    stop();
+    // SAFETY: no decoder thread runs.
+    unsafe { SONG = range };
+    FROM.store(from, Ordering::Relaxed);
+    POSITION.store(from, Ordering::Relaxed);
+    PLAYING.store(song, Ordering::Relaxed);
     STOP.store(false, Ordering::Relaxed);
+    GAVE_UP.store(false, Ordering::Relaxed);
     FILLED.store(0, Ordering::Relaxed);
     TAKEN.store(0, Ordering::Relaxed);
-    spawn(&DECODER, c"oag_music", decode_thread, DECODE_PRIORITY);
+    spawn(&DECODER, c"oag_music", decode_thread, priority);
     spawn(&OUTPUT, c"oag_music_out", output_thread, OUTPUT_PRIORITY);
 }
 
@@ -180,6 +306,12 @@ pub(crate) fn stop() {
             }
         }
     }
+    let song = PLAYING.swap(MENU_SONG, Ordering::Relaxed);
+    if song != MENU_SONG {
+        LAST.store(song, Ordering::Relaxed);
+        LAST_AT.store(POSITION.load(Ordering::Relaxed), Ordering::Relaxed);
+    }
+    PAUSED.store(false, Ordering::Relaxed);
     note(figures());
 }
 
@@ -194,10 +326,11 @@ pub(crate) fn note(line: String) {
 pub(crate) fn figures() -> String {
     let get = |of: &AtomicU32| of.load(Ordering::Relaxed);
     format!(
-        "music: {} blocks, underruns {}, fewest held {} of {RING}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x})",
+        "music: {} blocks, underruns {}, fewest held {} of {RING} at block {}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x})",
         get(&FIGURES.blocks),
         get(&FIGURES.underruns),
         get(&FIGURES.fewest),
+        get(&FIGURES.fewest_at),
         get(&FIGURES.loops),
         get(&FIGURES.card_waits),
         get(&FIGURES.decode_worst_us),
@@ -220,6 +353,8 @@ struct Stream {
     id: i32,
     /// The bytes asked of the card and not yet answered, 0 where none.
     asked: u32,
+    /// Whether a race's song has run out.
+    ended: bool,
 }
 
 impl Stream {
@@ -296,18 +431,21 @@ impl Stream {
         let code = unsafe { sys::sceIoReadAsync(self.fd, at.cast::<c_void>(), ask) };
         if code < 0 {
             failed(code);
+            self.reopen();
+            // SAFETY: a wait of this thread's own.
+            unsafe { sys::sceKernelDelayThread(RETRY_US) };
         } else {
             self.asked = ask;
         }
     }
 
-    /// The song from its first sample again.
-    fn rewind(&mut self) {
+    /// The song from `sample`.
+    fn rewind(&mut self, sample: u32) {
         self.finish(true);
         let mut info = core::mem::MaybeUninit::<sys::Atrac3BufferInfo>::zeroed();
         // SAFETY: the id is open and `info` is written by the call.
         let info = unsafe {
-            let code = sys::sceAtracGetBufferInfoForReseting(self.id, 0, info.as_mut_ptr());
+            let code = sys::sceAtracGetBufferInfoForReseting(self.id, sample, info.as_mut_ptr());
             if code < 0 {
                 failed(code);
                 return;
@@ -330,7 +468,7 @@ impl Stream {
             return;
         }
         // SAFETY: the bytes were read where the call above asked.
-        let code = unsafe { sys::sceAtracResetPlayPosition(self.id, 0, got as u32, 0) };
+        let code = unsafe { sys::sceAtracResetPlayPosition(self.id, sample, got as u32, 0) };
         if code < 0 {
             failed(code);
         }
@@ -385,24 +523,70 @@ impl Stream {
         *have += got;
         if end != 0 {
             FIGURES.loops.fetch_add(1, Ordering::Relaxed);
-            self.rewind();
+            // The menu's song goes round; a race's gives way to the next.
+            if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
+                self.ended = true;
+            } else {
+                self.rewind(0);
+            }
         }
         true
+    }
+
+    /// Keeps [`POSITION`] at what the output has got to: the decoder's place less what is
+    /// decoded and not yet handed out.
+    fn mark(&self, held: usize) {
+        let mut at = 0_u32;
+        // SAFETY: the id is open.
+        if unsafe { sys::sceAtracGetNextDecodePosition(self.id, &mut at) } >= 0 {
+            let ahead = FILLED
+                .load(Ordering::Relaxed)
+                .wrapping_sub(TAKEN.load(Ordering::Relaxed));
+            POSITION.store(
+                at.saturating_sub((ahead * BLOCK + held) as u32),
+                Ordering::Relaxed,
+            );
+        }
     }
 }
 
 unsafe extern "C" fn decode_thread(_: usize, _: *mut c_void) -> i32 {
     mask_float_traps();
-    if let Some(mut stream) = start() {
-        fill(&mut stream);
+    loop {
+        let Some(mut stream) = start() else {
+            // SAFETY: a wait of this thread's own, ahead of the next try.
+            unsafe { sys::sceKernelDelayThread(RETRY_US) };
+            GAVE_UP.store(true, Ordering::Relaxed);
+            break;
+        };
+        let from = FROM.load(Ordering::Relaxed);
+        if from > 0 {
+            stream.rewind(from);
+        }
+        let next = fill(&mut stream);
         stream.finish(true);
         // SAFETY: nothing decodes after this, and the file is closed once.
         unsafe {
             sys::sceAtracReleaseAtracID(stream.id);
             sys::sceIoClose(stream.fd);
         }
+        if !next {
+            break;
+        }
     }
     0
+}
+
+/// Makes the soundtrack's next song the decoder's, after the one that ended.
+fn advance() {
+    // SAFETY: no thread writes `COUNT` or `TRACKS` while one decodes.
+    let (count, track) = unsafe { (COUNT, PLAYING.load(Ordering::Relaxed)) };
+    let next = oag_sound::playlist::next_index(track, count);
+    PLAYING.store(next, Ordering::Relaxed);
+    FROM.store(0, Ordering::Relaxed);
+    POSITION.store(0, Ordering::Relaxed);
+    // SAFETY: `SONG` is this thread's while it runs.
+    unsafe { SONG = TRACKS[next] };
 }
 
 /// The file opened and the decoder set on the song's first bytes.
@@ -423,6 +607,7 @@ fn start() -> Option<Stream> {
         fd,
         id: -1,
         asked: 0,
+        ended: false,
     };
     stream.seek(0);
     // SAFETY: the buffer is the thread's until the id is released.
@@ -452,11 +637,24 @@ fn start() -> Option<Stream> {
     Some(stream)
 }
 
-/// Decodes into the ring until told to stop, or until the decoder gives nothing more.
-fn fill(stream: &mut Stream) {
+/// Decodes into the ring until told to stop, or until the decoder gives nothing more; `true`
+/// where a race's song ran out and the next is due.
+fn fill(stream: &mut Stream) -> bool {
     let (mut have, mut dry) = (0, 0);
     while !STOP.load(Ordering::Acquire) {
+        if stream.ended {
+            advance();
+            return true;
+        }
         stream.feed();
+        if CLOSE.load(Ordering::Relaxed)
+            && FILLED.load(Ordering::Relaxed) > 400
+            && stream.asked == 0
+        {
+            CLOSE.store(false, Ordering::Relaxed);
+            // SAFETY: no read is in flight; what follows finds a descriptor that is gone.
+            unsafe { sys::sceIoClose(stream.fd) };
+        }
         let filled = FILLED.load(Ordering::Relaxed);
         // The block the output last took is still being played.
         if filled.wrapping_sub(TAKEN.load(Ordering::Acquire)) >= RING - 1 {
@@ -464,16 +662,28 @@ fn fill(stream: &mut Stream) {
             unsafe { sys::sceKernelDelayThread(5_000) };
             continue;
         }
-        while have < BLOCK && dry < 8 {
+        while have < BLOCK && dry < RETRIES && !stream.ended && !STOP.load(Ordering::Acquire) {
             let before = have;
-            if !stream.decode(&mut have) || have == before {
+            if !stream.decode(&mut have) {
+                dry += 1;
+                // SAFETY: a wait of this thread's own.
+                unsafe { sys::sceKernelDelayThread(RETRY_US) };
+                stream.feed();
+            } else if have == before {
                 dry += 1;
             } else {
                 dry = 0;
             }
         }
         if have < BLOCK {
-            return;
+            if stream.ended {
+                advance();
+                return true;
+            }
+            if !STOP.load(Ordering::Acquire) {
+                GAVE_UP.store(true, Ordering::Relaxed);
+            }
+            return false;
         }
         // SAFETY: the block is the writer's until `FILLED` moves past it, and `HELD` is this
         // thread's own.
@@ -487,7 +697,9 @@ fn fill(stream: &mut Stream) {
         }
         have -= BLOCK;
         FILLED.store(filled.wrapping_add(1), Ordering::Release);
+        stream.mark(have);
     }
+    false
 }
 
 /// Hands the ring's blocks to `sceAudio` until told to stop.
@@ -506,6 +718,13 @@ unsafe extern "C" fn output_thread(_: usize, _: *mut c_void) -> i32 {
     }
     let mut first = true;
     while !STOP.load(Ordering::Acquire) {
+        if PAUSED.load(Ordering::Relaxed) {
+            // Silent, with its place kept; the gap after it is no underrun.
+            first = true;
+            // SAFETY: a wait of this thread's own.
+            unsafe { sys::sceKernelDelayThread(10_000) };
+            continue;
+        }
         let taken = TAKEN.load(Ordering::Relaxed);
         let held = FILLED.load(Ordering::Acquire).wrapping_sub(taken);
         if held == 0 {
@@ -519,7 +738,12 @@ unsafe extern "C" fn output_thread(_: usize, _: *mut c_void) -> i32 {
         }
         // Until the ring has filled once it holds what has been decoded so far.
         if FIGURES.blocks.fetch_add(1, Ordering::Relaxed) as usize >= RING {
-            FIGURES.fewest.fetch_min(held as u32, Ordering::Relaxed);
+            let low = FIGURES.fewest.fetch_min(held as u32, Ordering::Relaxed);
+            if (held as u32) < low {
+                FIGURES
+                    .fewest_at
+                    .store(FIGURES.blocks.load(Ordering::Relaxed), Ordering::Relaxed);
+            }
         }
         first = false;
         let volume = VOLUME.load(Ordering::Relaxed);
