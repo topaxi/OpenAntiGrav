@@ -1114,9 +1114,9 @@ dependencies = [
 
 [[package]]
 name = "ctt-astcenc"
-version = "0.6.1"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc6dc5595dd5b65dd4cf644bf0d9159f0bd3de2e37c539a1a8df12fb1ecfdd77"
+checksum = "8411a77c93f85191f606f9fad3af3f36ba4702f690d8d222571f274fc8af59c6"
 dependencies = [
  "bitflags 2.13.2",
  "cc",

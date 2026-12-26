@@ -824,7 +824,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "ctt-astcenc"
-version = "0.6.1"
+version = "0.7.1"
 license = "(MIT OR Apache-2.0 OR Zlib) AND Apache-2.0"
 copyright = ["Authors: The ctt developers"]
 source = "https://github.com/cwfitzgerald/ctt"
