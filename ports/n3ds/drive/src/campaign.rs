@@ -160,9 +160,7 @@ impl Campaign {
         let cells = grid.cells.clone();
         let unknown: Vec<String> = cells
             .iter()
-            .filter(|cell| {
-                oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone()).is_none()
-            })
+            .filter(|cell| oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone()).is_none())
             .map(|cell| cell.name.clone())
             .collect();
         let unraceable = &self.unraceable;

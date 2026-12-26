@@ -3,8 +3,8 @@
 //! race does.
 
 use crate::field::Field;
-use oag_raceplay::tournament::tournament_results;
 use oag_core::buttons::Input;
+use oag_raceplay::tournament::tournament_results;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Skin};
@@ -103,10 +103,7 @@ impl Board {
         };
         Self {
             table: tournament.map_or(table, Table::Tournament),
-            menu: EndRaceMenu::new(
-                menu_options(field.filing.campaign(), next_leg, false),
-                None,
-            ),
+            menu: EndRaceMenu::new(menu_options(field.filing.campaign(), next_leg, false), None),
             rewards: field.filing.rewards.clone(),
             page: Page::Table,
         }

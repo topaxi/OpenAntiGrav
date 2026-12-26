@@ -529,7 +529,11 @@ impl Field {
         if self.scored.is_some() {
             return;
         }
-        let run = self.choice.cell.as_ref().and_then(|c| c.tournament.as_ref());
+        let run = self
+            .choice
+            .cell
+            .as_ref()
+            .and_then(|c| c.tournament.as_ref());
         if let (Some(run), Some(board)) = (run, self.race.core.results()) {
             let mut progress = run.progress.clone();
             progress.record_leg(board);
