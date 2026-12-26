@@ -99,6 +99,7 @@ pub(crate) fn menu(report: &mut Report) {
             (
                 Choice {
                     track,
+                    mode: script::mode(),
                     ..Choice::default()
                 },
                 Power::Performance,
