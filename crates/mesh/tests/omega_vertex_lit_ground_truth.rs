@@ -13,10 +13,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_assets::psarc::Archive;
+use oag_mesh::mesh::material::{AddKind, Surface};
 use oag_mesh::mesh::rcs::psp2;
 
-const ARCHIVES: [&str; 3] = [
+const ARCHIVES: [&str; 4] = [
     "ps4/omega-eu/uroot/data00.psarc",
+    "ps4/omega-eu/uroot/data01.psarc",
     "ps4/omega-eu/uroot/data02.psarc",
     "ps4/omega-eu/uroot/data04.psarc",
 ];
@@ -127,5 +129,29 @@ fn omegas_emissive_materials_are_not_lit_by_their_nova_colour() {
         report.nova_vertex_submeshes <= lit,
         "{} vertex-lit submeshes, at most {lit} are of lit materials",
         report.nova_vertex_submeshes
+    );
+}
+
+/// Moa Therma's Feisar hoardings (`dc_diffusetexturealphaemissive`): the vertex-lit pixel program
+/// ends `rgb = D * light + D` and writes the texel's alpha.
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_emissive_alpha_hoardings_add_their_own_picture() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let entry = "data/environments/03_moa_therma/track.final.rcsmodel";
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(entry).expect("the circuit ships");
+    let (model, _) = psp2::build(entry, &blob, None, &mut read).expect("builds");
+    assert!(
+        model.materials.iter().any(|m| matches!(
+            m.surface,
+            Surface::EmissiveAdd {
+                kind: AddKind::PictureAdd,
+                ..
+            }
+        )),
+        "no material adds its picture"
     );
 }

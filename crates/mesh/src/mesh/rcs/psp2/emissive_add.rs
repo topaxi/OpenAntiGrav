@@ -20,7 +20,9 @@
 //! **`dc_diffusetexturealphaemissive` adds its own picture's square** (Moa Therma's Feisar
 //! awnings, `docs/formats/2048-material-params.md`, "The reflective window and the awning"): its lit programs end
 //! `mad light, D^2, D^2` before the fog and write the texel's alpha out, so `rgb = D^2 * (light + 1)`
-//! and the awning's alpha is the picture's (`AddKind::PictureAdd`).
+//! and the awning's alpha is the picture's (`AddKind::PictureAdd`). Omega's vertex-lit program does
+//! the same on the sampled texel (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`,
+//! "The vertex-lit permutation").
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
 //! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
@@ -409,13 +411,13 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("dc_diffusetexturealphaemissive") {
-        // Moa Therma's Feisar awnings.
+        // Moa Therma's Feisar awnings. Omega's vertex-lit program ends the same way.
         Some(Kind {
             mask: None,
             kind: AddKind::PictureAdd,
             colour: None,
             tint: None,
-            ps4: false,
+            ps4: true,
             scroll: None,
         })
     } else {
