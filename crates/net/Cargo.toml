@@ -89,7 +89,7 @@ oag-io = { workspace = true, features = ["crash-hook"] }
 oag-tables.workspace = true
 oag-testdata.workspace = true
 # The guests of `module_race_ground_truth`, in the text format.
-wat = "1.263.0"
+wat = "1.264.0"
 # A hostile host's packages, built by hand in `tests/mod_share.rs`.
 zip = { version = "9.5.0", default-features = false, features = ["deflate", "zstd"] }
 

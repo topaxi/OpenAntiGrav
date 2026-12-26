@@ -166,7 +166,7 @@ oag-schema = { workspace = true, features = ["validate"] }
 oag-testdata.workspace = true
 pollster.workspace = true
 # The extension tests' guests, in the text format.
-wat = "1.263.0"
+wat = "1.264.0"
 
 # Built by both `view` and a port's `fx` alone, unlike the binaries below.
 [[test]]
