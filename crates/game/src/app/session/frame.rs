@@ -840,7 +840,7 @@ impl Session {
                         let difficulty = crate::boot::tiers2048::difficulty_at(rung);
                         self.records.set_campaign_difficulty(
                             &title,
-                            crate::unlock::to_record_difficulty(difficulty),
+                            oag_records::to_record_difficulty(difficulty),
                         );
                         records::save_in_background(&self.records);
                     }

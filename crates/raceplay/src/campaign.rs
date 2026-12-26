@@ -4,6 +4,7 @@
 //! the host's.
 
 pub mod launch;
+pub mod loyalty;
 pub mod value;
 
 use oag_tables::race_campaign;

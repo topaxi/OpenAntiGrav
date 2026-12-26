@@ -532,7 +532,7 @@ impl RaceStage {
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
-                .map(crate::unlock::to_record_difficulty),
+                .map(oag_records::to_record_difficulty),
             ..observed
         }
     }
@@ -618,7 +618,7 @@ impl RaceStage {
         best_lap_ticks: Option<u32>,
     ) -> Option<oag_records::Medal> {
         let tier = self.campaign_tier(finished, best_lap_ticks)?;
-        Some(crate::unlock::to_records_medal(
+        Some(oag_records::to_records_medal(
             self.campaign_tiers().class(tier),
         ))
     }

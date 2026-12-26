@@ -57,17 +57,6 @@ pub fn to_campaign_medal(medal: oag_records::Medal) -> Medal {
     }
 }
 
-/// The gold, silver or bronze a stored row keeps for a medal: `medal` is a class
-/// (`MedalTiers::class`), so any position past silver is bronze.
-#[must_use]
-pub fn to_records_medal(medal: Medal) -> oag_records::Medal {
-    match medal {
-        Medal::Gold => oag_records::Medal::Gold,
-        Medal::Silver => oag_records::Medal::Silver,
-        _ => oag_records::Medal::Bronze,
-    }
-}
-
 /// The campaign tables' name for a stored difficulty rung.
 #[must_use]
 pub fn to_campaign_difficulty(difficulty: oag_records::Difficulty) -> race_campaign::Difficulty {
@@ -75,16 +64,6 @@ pub fn to_campaign_difficulty(difficulty: oag_records::Difficulty) -> race_campa
         oag_records::Difficulty::Easy => race_campaign::Difficulty::Easy,
         oag_records::Difficulty::Medium => race_campaign::Difficulty::Medium,
         oag_records::Difficulty::Hard => race_campaign::Difficulty::Hard,
-    }
-}
-
-/// The inverse of [`to_campaign_difficulty`], for what a profile stores.
-#[must_use]
-pub fn to_record_difficulty(difficulty: race_campaign::Difficulty) -> oag_records::Difficulty {
-    match difficulty {
-        race_campaign::Difficulty::Easy => oag_records::Difficulty::Easy,
-        race_campaign::Difficulty::Medium => oag_records::Difficulty::Medium,
-        race_campaign::Difficulty::Hard => oag_records::Difficulty::Hard,
     }
 }
 

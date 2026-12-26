@@ -18,9 +18,8 @@ use oag_tables::race_campaign;
 use oag_ui_screens::campaign::selection::{Campaign, CampaignSelection};
 
 use crate::campaign::with_opening_difficulty;
-use crate::unlock::{
-    campaign_medal_of, campaign_tier, to_campaign_difficulty, to_record_difficulty,
-};
+use crate::unlock::{campaign_medal_of, campaign_tier, to_campaign_difficulty};
+use oag_records::to_record_difficulty;
 
 /// One open campaign screen: `Campaign Selection` (HD and Omega), `Grid
 /// Selection`, or `Cell Selection` over one of its tiers.
