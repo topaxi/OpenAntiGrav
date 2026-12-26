@@ -209,10 +209,8 @@ pub fn resolve(given: Option<&str>, from_settings: Option<&str>) -> Result<Strin
     }
 
     let searched = search_path();
-    for directory in &searched {
-        if let Some(found) = first_image(directory) {
-            return Ok(display(&found));
-        }
+    if let Some(found) = first_searched_image(&searched) {
+        return Ok(display(&found));
     }
 
     // The unpacked 2048 and Omega folders: the same scan `candidates` ends
@@ -226,6 +224,17 @@ pub fn resolve(given: Option<&str>, from_settings: Option<&str>) -> Result<Strin
     }
 
     Err(nothing_found(&searched))
+}
+
+/// The first image in `searched`, else the first game registered under the
+/// virtual root: the order [`candidates`] lists them in, so a lone game read in
+/// place boots without a chooser like any other.
+fn first_searched_image(searched: &[PathBuf]) -> Option<PathBuf> {
+    searched
+        .iter()
+        .cloned()
+        .chain(oag_disc::mount::virtual_folders())
+        .find_map(|directory| first_image(&directory))
 }
 
 /// The first unpacked 2048 folder under `vita_roots`, else the first Omega
