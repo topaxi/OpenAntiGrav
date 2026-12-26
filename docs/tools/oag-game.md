@@ -391,6 +391,14 @@ cross`, EU Pulse PSP and EU HD/Fury, window equal to headless at both ticks:
 The hashes move with the simulation; the table records that the two paths agreed, not a
 reference to hold.
 
+## Adverts in a capture
+
+A Pure circuit's colour billboard slots draw from a pool shuffled once per load. A race takes the shuffle's seed from
+its own seed and the circuit, so `--race` and headless runs are the same every run. `--advert-seed` sets the
+original's instead, to compare a picture card for card: `0x44765ab3` is the raw bits of `0x08a8e7d0`, a number
+without `0x` is the original's application clock in seconds. No effect on another title
+([`billboards.md`](../ghidra/functions/psp-pure-usa/billboards.md)).
+
 ## Either disc
 
 The first positional argument is any Pulse source, and that now includes the PS2

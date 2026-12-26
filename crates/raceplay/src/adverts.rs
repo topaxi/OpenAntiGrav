@@ -33,6 +33,8 @@ use crate::drawable::Rest;
 use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
 use oag_mesh::card::view_projection;
+use oag_tables::billboard_pool::Order;
+use oag_title::adverts::ColourPool;
 
 /// What a circuit's billboard slots become: the start gantry on slot 8's quad,
 /// and an advert drawn into each of the other slots' quads that has a model.
@@ -86,6 +88,31 @@ impl std::fmt::Debug for Card {
 /// The catalogue a colour fill draws from, on a title that ships one.
 const CATALOGUE: &str = r"Data\Plugins\PI004\Definition.xml";
 
+/// What a race's seeded advert pool is shuffled from (Pure's).
+///
+/// The original takes its application clock at each circuit load. Ours takes the
+/// seed the race drew its field from, which is new at each launch, kept by a
+/// restart, the same for every player of a network race and written in a replay,
+/// mixed with the circuit's entry name so a Tournament's legs differ. Looks only:
+/// nothing of the simulation reads it. [`crate::Options::advert_seed`] overrides
+/// it (`docs/ghidra/functions/psp-pure-usa/billboards.md`, "What ours does").
+#[must_use]
+pub fn pool_seed(options: &crate::Options, circuit: &str) -> u32 {
+    if let Some(seed) = options.advert_seed {
+        return seed;
+    }
+    // FNV-1a over the name, then SplitMix64's finaliser over both.
+    let name = circuit
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte.to_ascii_lowercase())).wrapping_mul(0x0100_0000_01b3)
+        });
+    let mut x = options.roster_seed() ^ name;
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    (x ^ (x >> 31)) as u32
+}
+
 /// Loads the advert every slot of `manifest` names, for the slots whose
 /// placeholder this circuit's track authors, drawn as `spec` says.
 ///
@@ -100,6 +127,7 @@ pub fn load(
     manifest: &oag_tables::trackstartup::TrackStartup,
     track_model: &Model,
     spec: &oag_title::adverts::Adverts,
+    seed: u32,
     report: &mut Vec<String>,
 ) -> Vec<Card> {
     let placeholders = oag_mesh::gantry::placeholder_texture_slots(track_model);
@@ -107,11 +135,17 @@ pub fn load(
         .read_name(CATALOGUE)
         .map(|blob| oag_tables::billboard_pool::parse(&blob))
         .unwrap_or_default();
-    let fills = if spec.colour_pool {
-        oag_tables::billboard_pool::colour_fills(manifest, catalogue)
-    } else {
-        Vec::new()
+    let order = match spec.colour_pool {
+        ColourPool::None => None,
+        ColourPool::Counter => Some(Order::Counter),
+        ColourPool::Seeded => {
+            report.push(format!("advert pool shuffled from seed {seed:#010x}"));
+            Some(Order::Seeded(seed))
+        }
     };
+    let fills = order.map_or_else(Vec::new, |order| {
+        oag_tables::billboard_pool::colour_fills(manifest, catalogue, order)
+    });
     let mut cards = Vec::new();
     for billboard in &manifest.billboards {
         if billboard.num == 8 || !placeholders.iter().any(|&(_, n)| n == billboard.num) {
@@ -127,7 +161,7 @@ pub fn load(
                     ));
                     entry.location.clone()
                 }
-                _ if !spec.colour_pool => {
+                _ if order.is_none() => {
                     report.push(format!(
                         "billboard slot {} names a colour ({:?}) and this title's advert pool \
                          order is not measured, so its placeholder draws nothing",

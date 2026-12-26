@@ -27,6 +27,13 @@ pub(crate) struct CaptureViewArgs {
     #[arg(long, value_name = "SECONDS")]
     pub(crate) flame_clock: Option<f32>,
 
+    /// The seed Pure's advert pool is shuffled from, instead of the race's own. `0x...` is the raw
+    /// bits of the original's `0x08a8e7d0`, anything else its application clock in seconds. **A
+    /// capture aid**: a pair records it as `original.advert_seed`
+    /// (`docs/ghidra/functions/psp-pure-usa/billboards.md`). No effect on another title.
+    #[arg(long, value_name = "BITS|SECONDS", value_parser = advert_seed)]
+    pub(crate) advert_seed: Option<u32>,
+
     /// Which tick of `--pose-from` to take the pose off.
     #[arg(long, default_value_t = 0, requires = "pose_from")]
     pub(crate) pose_tick: u64,
@@ -106,4 +113,15 @@ pub(crate) struct CaptureViewArgs {
     /// upscaler of the profile it runs in.
     #[arg(skip)]
     pub(crate) photo_profile: bool,
+}
+
+/// `--advert-seed`: the float's raw bits as `0x...`, or the float itself.
+fn advert_seed(text: &str) -> Result<u32, String> {
+    match text.strip_prefix("0x") {
+        Some(hex) => u32::from_str_radix(hex, 16).map_err(|e| e.to_string()),
+        None => text
+            .parse::<f32>()
+            .map(f32::to_bits)
+            .map_err(|e| e.to_string()),
+    }
 }

@@ -402,11 +402,9 @@ pub const TITLE: &Title = &Title {
         flip_v: true,
         wrap: true,
         adverts_unlit: true,
-        // Chosen: Pure shuffles the catalogue with a generator seeded from its application
-        // clock, so no fixed order is its own; Pulse's counter stands in
-        // (`docs/ghidra/functions/psp-pure-usa/billboards.md`). The target is 5-6-5 on Pure;
-        // its dithering is not reproduced (same page, "The card target").
-        colour_pool: true,
+        // The target is 5-6-5 on Pure; its dithering is not reproduced
+        // (`docs/ghidra/functions/psp-pure-usa/billboards.md`, "The card target").
+        colour_pool: oag_title::adverts::ColourPool::Seeded,
         card_store: oag_title::adverts::CardStore::R5G6B5Gamma,
         zone_shares_one_texture: false,
         detonator_shares_one_texture: false,

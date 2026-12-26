@@ -491,6 +491,10 @@ pub struct Options {
     /// race (`oag_game::race_seed`), so only `--race`, headless runs and tests ride the fixed
     /// one.
     pub seed: Option<u64>,
+    /// The seed a seeded advert pool is shuffled from, or `None` for the race's own
+    /// ([`crate::adverts::pool_seed`]). **A capture aid**: the original's is in RAM
+    /// at `0x08a8e7d0` (Pure, `docs/ghidra/functions/psp-pure-usa/billboards.md`).
+    pub advert_seed: Option<u32>,
     /// What the grid's roster is drawn from instead of [`Self::seed`], or `None` for the seed
     /// itself. A race started again over a finished race's hulls draws a fresh world seed and
     /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load"), and so does

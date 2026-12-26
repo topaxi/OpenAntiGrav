@@ -74,11 +74,29 @@ boot, confidence 80. Ours truncates without dithering (**not reproduced**).
 
 ## What ours does
 
-`oag_pure::TITLE.adverts` keeps `colour_pool: true`, which draws with Pulse's fixed counter: an order the original
-does not produce, **chosen** so the screens show adverts. Over the eight circuits with colour slots it names the tour
-states' advert in 10 of 42 slots. To compare a picture card for card, ours would need the seed
-(`g_billboard_seed`, readable in any save state) as an input.
+`oag_pure::TITLE.adverts` is `ColourPool::Seeded`: `oag_tables::billboard_pool` runs the law above over the disc's
+catalogue (2026-12-26). The seed is presentation only, no part of `World` or a state hash
+(`oag_raceplay::adverts::pool_seed`):
 
-**2048 and Omega** draw adverts through HD's pass with `colour_pool: false`; their pool order is unread, and Pure's
+- It is the seed the race drew its field from (`Options::roster_seed`), mixed with the circuit's entry name. That is
+  new at each launch from the menus, kept by RESTART RACE and RACE AGAIN (which draw a new world seed over the same
+  field), the same for every player of a network race, and written in a replay. A network race outside a Tournament
+  has no field seed of its own and takes the server's race seed: drawn per race by the online lobby and per hosting
+  by a LAN host, and fixed at `--seed` (default 1) on an `oag-server` run by hand, which repeats its adverts. The original's clock is not
+  reproduced: the draw is a fresh one, not the one the original would make at the same uptime.
+- A Tournament's legs share the field seed and differ by the circuit name. A circuit raced twice on one field seed
+  would repeat its adverts.
+- `--race` and headless runs ride the fixed `SEED`, so a capture without a flag is the same every run.
+- `--advert-seed` imposes the original's (`docs/tools/oag-game.md`). `psp-pure-pair.py` records it as
+  `original.advert_seed`; `scripts/pure-advert-seeds.py` reads it from an older pair's save state.
+
+**Against the original** (2026-12-26): at each circuit's seed read from RAM, 41 of the 41 colour slots ours draws on
+the eight circuits with any name the original's advert (the original fills a 42nd, Vineta K slot 4, which no quad of
+ours shows). Citta Nuova at both loads and Sebenco Climb are held by `billboard_adverts_ground_truth`,
+`pures_seeded_pool_draws_what_the_original_showed`. Over 97 Pure pairs re-rendered with their states' seeds (87 race
+pairs carry one), against the same binary on Pulse's counter, 22 improve in mean grey difference and none worsens
+(summed 590.2 to 580.9).
+
+**2048 and Omega** draw adverts through HD's pass with `ColourPool::None`; their pool order is unread, and Pure's
 law is not assumed for them. **HD**: its pool order is unread. **Pulse PS2**: its shuffle is unread; Pure's result
 says nothing about it.

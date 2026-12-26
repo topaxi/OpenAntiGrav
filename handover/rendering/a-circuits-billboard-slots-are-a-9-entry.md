@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure]
 updated: 2026-12-26
-summary: "Billboard orientation needs a PPSSPP software frame of a hoarding from the front; Pure seeds its advert pool per load, not wired"
+summary: "Billboard orientation needs a PPSSPP software frame of a hoarding from the front; a Pure card's animation clock is unread"
 categories: [rendering, tooling]
 ---
 
@@ -82,8 +82,8 @@ manifest. HD's four-model shape does not generalise backwards. Confidence 85.
   inconclusive (the star nodes' poses did not match the sampled matrices); the letters-only fit needs the
   transit windows (about 2.0-3.0 s of each loop) caught.
 - **Colour slots**: Pulse's pool is drawn (`oag_tables::billboard_pool`). Not seen: the rotation over
-  several draws on one circuit. Pure shuffles the same catalogue with a seed from its application clock
-  (`docs/ghidra/functions/psp-pure-usa/billboards.md`), so ours' fixed draw there is chosen. HD's
+  several draws on one circuit. Pure shuffles the same catalogue with a seed from its application clock,
+  and ours does from a seed of its own (`docs/ghidra/functions/psp-pure-usa/billboards.md`). HD's
   `Billboard_CreateFromColour_q` (`0x0029af88`) is checked, applies, not wired.
 - **PS2**: slots 1, 2 and 6 were not captured separately. The original gates the card pass on something
   unmodelled (no 128-wide target in a dump far from every quad).

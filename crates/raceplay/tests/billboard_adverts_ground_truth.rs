@@ -84,13 +84,23 @@ fn every_advert_a_manifest_names_has_one_camera_with_a_one_key_curve() {
 }
 
 fn report(source: &str, track: Option<&str>) -> Option<String> {
+    report_of(
+        source,
+        race::Options {
+            track: track.map(str::to_string),
+            ..race::Options::default()
+        },
+    )
+}
+
+/// The load report of a race on `source` with `options`, `None` without the disc.
+fn report_of(source: &str, options: race::Options) -> Option<String> {
     let image = image(source)?;
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
-        track: track.map(str::to_string),
         no_effects: true,
-        ..race::Options::default()
+        ..options
     })
     .expect("loading the race");
     let report = loaded.report.join("\n");
@@ -185,7 +195,10 @@ fn the_simulated_pool_order_is_the_captured_one() {
             .expect("the catalogue"),
     );
     assert_eq!(catalogue.len(), 35);
-    let mut pool = oag_tables::billboard_pool::Pool::new(catalogue);
+    let mut pool = oag_tables::billboard_pool::Pool::new(
+        catalogue,
+        oag_tables::billboard_pool::Order::Counter,
+    );
     let before: Vec<String> = pool.entries().iter().map(|e| e.name.clone()).collect();
     assert_eq!(&before[..3], ["Landscape22", "Landscape23", "Portrait2"]);
     assert_eq!(before[33], "Landscape20");
@@ -197,14 +210,22 @@ fn the_simulated_pool_order_is_the_captured_one() {
 }
 
 /// Every billboard quad of the circuits where Pure's screens stood blank shows an advert.
-/// Citta Nuova draws `advert_010`, which authors its camera twice. Pure's circuits carry
-/// `Camera` nodes too, and its wreck camera still cuts to none of them.
+/// Citta Nuova at this seed (a second load of the original's) draws `advert_010`, which
+/// authors its camera twice. Pure's circuits carry `Camera` nodes too, and its wreck
+/// camera still cuts to none of them.
 #[test]
 #[ignore = "needs data/images/pure-psp-usa.chd"]
 fn pure_draws_the_adverts_on_its_circuits_screens() {
     for dir in ["10_Sebenco_Climb", "09_Citta_Nuova_V"] {
         let track = format!(r"Data\Environments\{dir}\track.vex");
-        let Some(report) = report("data/images/pure-psp-usa.chd", Some(&track)) else {
+        let Some(report) = report_of(
+            "data/images/pure-psp-usa.chd",
+            race::Options {
+                track: Some(track),
+                advert_seed: Some(0x4486_a3c3),
+                ..race::Options::default()
+            },
+        ) else {
             return;
         };
         assert!(
@@ -226,4 +247,110 @@ fn pure_draws_the_adverts_on_its_circuits_screens() {
             );
         }
     }
+}
+
+/// The advert model each billboard slot of a Pure circuit draws, lower case, for a race
+/// with these seeds. `None` without the disc.
+fn pure_adverts(dir: &str, options: race::Options) -> Option<Vec<(u32, String)>> {
+    let report = report_of(
+        "data/images/pure-psp-usa.chd",
+        race::Options {
+            track: Some(format!(r"Data\Environments\{dir}\track.vex")),
+            ..options
+        },
+    )?;
+    let adverts = report.lines().filter_map(|line| {
+        let (slot, rest) = line.strip_prefix("billboard slot ")?.split_once(": ")?;
+        let (name, _) = rest.split_once(" drawn through its own camera")?;
+        let name = name.replace('\\', "/").to_ascii_lowercase();
+        Some((slot.parse().ok()?, name))
+    });
+    Some(adverts.filter(|(slot, _)| *slot != 8).collect())
+}
+
+fn assert_slots(drawn: &[(u32, String)], expected: &[(u32, &str)]) {
+    assert_eq!(drawn.len(), expected.len(), "{drawn:?}");
+    for ((slot, name), (want_slot, want)) in drawn.iter().zip(expected) {
+        assert!(
+            slot == want_slot && name.ends_with(&format!("{}.vex", want.to_ascii_lowercase())),
+            "slot {want_slot} should draw {want}: {drawn:?}"
+        );
+    }
+}
+
+/// The seed read out of a running PSP (`0x08a8e7d0`) hands every slot the advert the
+/// original showed there (`docs/ghidra/functions/psp-pure-usa/billboards.md`, "Evidence").
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn pures_seeded_pool_draws_what_the_original_showed() {
+    let seeded = |seed| race::Options {
+        advert_seed: Some(seed),
+        ..race::Options::default()
+    };
+    let Some(citta) = pure_adverts("09_Citta_Nuova_V", seeded(0x4476_5ab3)) else {
+        return;
+    };
+    assert_slots(
+        &citta,
+        &[
+            (1, "Adverts/advert_006"),
+            (2, "MusicLicensed/landscape02"),
+            (3, "Adverts/advert_001"),
+            (4, "Adverts/advert_013"),
+            (5, "Piranha/3DPiranaha"),
+            (6, "Harimau/logo2"),
+        ],
+    );
+    // A later load of the same circuit in the same session of the original.
+    let Some(later) = pure_adverts("09_Citta_Nuova_V", seeded(0x4486_a3c3)) else {
+        return;
+    };
+    assert_slots(
+        &later,
+        &[
+            (1, "Auricom/flag"),
+            (2, "Qirex/logo"),
+            (3, "Adverts/advert_001"),
+            (4, "Adverts/advert_010"),
+            (5, "Adverts/eddie_coffeeshop"),
+            (6, "Harimau/logo2"),
+        ],
+    );
+    let Some(sebenco) = pure_adverts("10_Sebenco_Climb", seeded(0x4477_1487)) else {
+        return;
+    };
+    assert_slots(
+        &sebenco,
+        &[
+            (1, "Assegai/logo01"),
+            (2, "Harimau/logo2"),
+            (3, "MusicLicensed/landscape01"),
+            (4, "Piranha/blinds"),
+            (5, "Assegai/logo02"),
+        ],
+    );
+}
+
+/// A restart keeps the adverts: it draws a fresh world seed over the field's own
+/// (`roster_seed`). A second load draws them anew.
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn pures_adverts_survive_a_restart_and_change_at_the_next_load() {
+    let seeds = |seed, roster_seed| race::Options {
+        seed: Some(seed),
+        roster_seed,
+        ..race::Options::default()
+    };
+    let Some(first) = pure_adverts("09_Citta_Nuova_V", seeds(1, None)) else {
+        return;
+    };
+    let Some(restarted) = pure_adverts("09_Citta_Nuova_V", seeds(2, Some(1))) else {
+        return;
+    };
+    let Some(second) = pure_adverts("09_Citta_Nuova_V", seeds(2, None)) else {
+        return;
+    };
+    assert_eq!(first.len(), 6, "{first:?}");
+    assert_eq!(first, restarted);
+    assert_ne!(first, second);
 }
