@@ -28,8 +28,10 @@ pub struct Facts<'a> {
 /// The string of lap `n`'s label: the disc authors `Lap 1` to `Lap 5` and the table has five rows.
 const LAP_ROWS: usize = 5;
 
+/// A time as the pages print it. A lap is a duration, and the board's finish is on the racing
+/// clock ([`crate::scoreboard::Row::finish_tick`]): neither holds the countdown.
 fn time(ticks: u64) -> String {
-    oag_ui_screens::endrace::draw::format_ticks(oag_race::race_clock_ticks(ticks))
+    oag_ui_screens::endrace::draw::format_ticks(ticks)
 }
 
 /// The pages' words off a finished race, in the disc's own strings (`title`'s team keys).
@@ -160,5 +162,48 @@ pub fn model(facts: &Facts<'_>, title: &oag_title::Title, strings: &StringTable)
         progress: facts
             .tournament
             .map(|progress| format!("{}/{}", progress.leg_number(), progress.leg_count())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scoreboard::{Craft, build};
+
+    /// Laps, the total and the field's columns print the times they are given: a lap never
+    /// held the countdown, and the board's finish is already on the racing clock.
+    #[test]
+    fn no_time_on_a_page_loses_the_countdown() {
+        let craft = Craft {
+            slot: 0,
+            person: true,
+            place: 1,
+            lap: 4,
+            finish_tick: Some(8_912),
+            best_lap_ticks: Some(2_884),
+            points: None,
+        };
+        let board = build(&[craft], Some(3), 8_912);
+        let words = model(
+            &Facts {
+                board: Some(&board),
+                roster: &[],
+                teams: &[],
+                laps: &[2_963, 2_889, 2_884],
+                zone: None,
+                tournament: None,
+                medal: None,
+            },
+            &oag_pulse::TITLE,
+            &StringTable::default(),
+        );
+        let laps: Vec<&str> = words.laps.iter().map(|row| row.value.as_str()).collect();
+        assert_eq!(laps, ["0.49.38", "0.48.15", "0.48.06"]);
+        assert_eq!(
+            words.total.expect("a finisher has a total").value,
+            "2.28.53"
+        );
+        assert_eq!(words.field[0].value, "2.28.53");
+        assert_eq!(words.field[0].extra, "0.48.06");
     }
 }
