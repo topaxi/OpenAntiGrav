@@ -178,8 +178,12 @@ cannot run its legs yet.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit, speed class or team the records have not opened is absent, and a pick that has become
-locked falls back to the first open one. A race named in `quick.txt` (`race=`, `mode=`) does not
-pass through the page, so a test run flies any circuit; the `front` menu is gated.
+locked falls back to the first open one. A disc whose campaign does not read locks nothing and
+says so in the result file.
+
+For a test run, the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
+`--unlock-all` does (`front unlockall` for the menu). A race named there (`race=`, `mode=`)
+never passes through the page, so it flies any circuit without it.
 
 The other titles' built-in result table is left with CROSS, as the desktop's is, and says so.
 

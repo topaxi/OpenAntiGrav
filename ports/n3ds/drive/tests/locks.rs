@@ -1,7 +1,8 @@
 //! The RACE page's locks over the disc: what a profile may pick, by the desktop's own gate.
 
 use n3ds_drive::disc_offer;
-use n3ds_drive::locks::{Locks, fitted};
+use n3ds_drive::locks::{Locks, fitted, nothing_to_race};
+use n3ds_drive::menu::{SUPPORT, hide_racebox, tree};
 use n3ds_drive::records::Records;
 use oag_raceplay::campaign::unlock::{Gate, Raced};
 use oag_raceplay::front::{Item, Offer, Pick};
@@ -17,7 +18,8 @@ fn disc(name: &str, title: &'static Title) -> Option<(Offer, Locks, String)> {
     let image = oag_testdata::image(name)?;
     let source = image.to_str().expect("a path").to_string();
     let offer = Offer::parse(&disc_offer::choices(&source, None).expect("choices")).expect("offer");
-    let locks = Locks::read(&source, title).expect("the locks");
+    let (locks, unread) = Locks::read(&source, title);
+    assert_eq!(unread, None, "the campaign must read, or nothing is locked");
     Some((offer, locks, source))
 }
 
@@ -67,7 +69,8 @@ fn a_pulse_profile_is_offered_the_desktops_circuits() {
         return;
     };
     let mut records = Store::default();
-    let shown = locks.offer(&full, &records, "VENOM").expect("fresh");
+    let shown = locks.offer(&full, &records, "VENOM");
+    assert_eq!(full.circuits.race.len(), 24);
     assert_eq!(
         ids(&shown.circuits.race),
         ["16_Track", "03_Track", "18_Track"]
@@ -98,19 +101,17 @@ fn a_pulse_profile_is_offered_the_desktops_circuits() {
             Some(Difficulty::Medium),
         );
     }
-    let shown = locks.offer(&full, &records, "VENOM").expect("medals");
+    let shown = locks.offer(&full, &records, "VENOM");
     assert_eq!(ids(&shown.circuits.race), desktop(&source, title, &records));
     for opened in ["32_Track", "10_Track"] {
         assert!(ids(&shown.circuits.race).contains(&opened), "{opened}");
     }
     assert!(!ids(&shown.circuits.race).contains(&"19_Track"));
 
-    let fresh = locks
-        .offer(&full, &Store::default(), "VENOM")
-        .expect("fresh");
+    let fresh = locks.offer(&full, &Store::default(), "VENOM");
     for held in [None, Some(b"not a records file".to_vec())] {
         let (read, _) = Records::open(&mut OneFile(held));
-        let shown = locks.offer(&full, read.store(), "VENOM").expect("offer");
+        let shown = locks.offer(&full, read.store(), "VENOM");
         assert_eq!(shown.circuits.race, fresh.circuits.race);
     }
     let kept = Pick {
@@ -129,9 +130,10 @@ fn a_pure_profile_is_offered_vector_and_venom() {
         return;
     };
     let records = Store::default();
-    let shown = locks.offer(&full, &records, "PHANTOM").expect("fresh");
+    let shown = locks.offer(&full, &records, "PHANTOM");
     assert_eq!(ids(&shown.classes), ["VECTOR", "VENOM"]);
     assert_eq!(ids(&shown.circuits.race), desktop(&source, title, &records));
+    assert_eq!(full.circuits.race.len(), 12);
     assert_eq!(shown.circuits.race.len(), 4);
     let teams = ids(&shown.teams);
     assert_eq!(teams.len(), full.teams.len() - 2, "{teams:?}");
@@ -139,4 +141,69 @@ fn a_pure_profile_is_offered_vector_and_venom() {
         !teams.contains(&"Zone") && !teams.contains(&"Medievil"),
         "{teams:?}"
     );
+    // A pick kept from before falls back on all three rows.
+    let kept = Pick {
+        team: "Medievil".into(),
+        class: "PHANTOM".into(),
+        circuit: ids(&full.circuits.race)
+            .into_iter()
+            .find(|id| !ids(&shown.circuits.race).contains(id))
+            .expect("a locked circuit")
+            .into(),
+        ..full.first()
+    };
+    let fell = fitted(&kept, &shown);
+    assert_eq!(fell.class, "VECTOR");
+    assert_eq!(fell.team, shown.teams[0].id);
+    assert_eq!(fell.circuit, shown.circuits.of(fell.mode())[0].id);
+}
+
+/// Red if data whose campaign will not read starts locking, or refusing, where the desktop
+/// only warns.
+#[test]
+fn a_source_that_will_not_read_locks_nothing_and_says_so() {
+    let (locks, unread) = Locks::read("no/such/folder", oag_pulse::TITLE);
+    assert!(unread.is_some_and(|line| line.ends_with("so no circuit is locked")));
+    let named = |id: &str| Item {
+        id: id.into(),
+        label: id.into(),
+        entry: String::new(),
+    };
+    let mut full = Offer::default();
+    full.circuits.race = vec![named("07_Track")];
+    full.teams = vec![named("Assegai")];
+    full.classes = vec![named("VENOM")];
+    let shown = locks.offer(&full, &Store::default(), "VENOM");
+    assert_eq!(shown.circuits.race, full.circuits.race);
+    assert!(!nothing_to_race(&shown));
+}
+
+/// Red if a page with nothing open keeps RACEBOX, or loses it while something is.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn racebox_is_left_out_where_nothing_is_open() {
+    let title = oag_pulse::TITLE;
+    let Some((full, locks, _)) = disc("pulse-psp-eu.chd", title) else {
+        return;
+    };
+    let mut only_locked = full.clone();
+    only_locked
+        .circuits
+        .race
+        .retain(|item| item.id == "07_Track");
+    only_locked.circuits.zone.clear();
+    let strings = oag_ui::language::StringTable::default();
+    let has_racebox = |offer: &Offer| {
+        let mut definition = tree(SUPPORT, &strings, title).expect("tree");
+        hide_racebox(&mut definition, title, SUPPORT, offer).expect("support");
+        definition
+            .pages
+            .iter()
+            .any(|page| page.row_with_id("racebox").is_some())
+    };
+    let records = Store::default();
+    assert!(has_racebox(&locks.offer(&full, &records, "VENOM")));
+    let shown = locks.offer(&only_locked, &records, "VENOM");
+    assert!(nothing_to_race(&shown));
+    assert!(!has_racebox(&shown));
 }

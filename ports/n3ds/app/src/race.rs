@@ -22,7 +22,7 @@ use n3ds_drive::folders;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::campaign::Outcome as Campaigned;
-use n3ds_drive::locks::{Locks, fitted};
+use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
@@ -874,7 +874,7 @@ fn front(
     options: &Options,
     (player, ask): (&Player, bool),
 ) -> Result<Front, String> {
-    let shown = locks.offer(offer, records, &session.pick.class)?;
+    let shown = locks.offer(offer, records, &session.pick.class);
     let pick = fitted(&session.pick, &shown);
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
@@ -997,17 +997,20 @@ fn run(
     let test_records = std::fs::metadata("romfs:/testrecords").is_ok();
     let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
-    // A test build flies any circuit; a folder whose campaign will not read offers none.
-    let locks = if testing {
-        Locks::open(offer.title())
+    // A test build made with an `unlockall` file locks nothing, as `--unlock-all` does.
+    oag_raceplay::campaign::unlock::set_unlock_all(std::fs::metadata("romfs:/unlockall").is_ok());
+    let (locks, unread) = Locks::read("disc", offer.title());
+    report.extend(unread);
+    let shown = locks.offer(&offer, &keeper.store(), &opening.class);
+    if nothing_to_race(&shown) {
+        report.push(NOTHING_TO_RACE.to_owned());
+    }
+    // A test build's race is named by its files and flies any circuit.
+    let opening = if testing {
+        opening
     } else {
-        Locks::read("disc", offer.title())
-            .map_err(|error| format!("{error}\n{}", folders::CONVERT_AGAIN))?
+        fitted(&opening, &shown)
     };
-    let opening = fitted(
-        &opening,
-        &locks.offer(&offer, &keeper.store(), &opening.class)?,
-    );
     let mut session = Session::new(&offer, &opening)?;
     keeper.chase(&mut session.field);
     let mut disc =
@@ -1406,7 +1409,7 @@ fn run(
                     } else if chosen.next {
                         // The race starts as one picked in the menu does.
                         flow.again();
-                        let shown = locks.offer(&offer, &keeper.store(), &session.pick.class)?;
+                        let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
                         start = Some(finished::next(&shown, &session.pick));
                     }
                 }

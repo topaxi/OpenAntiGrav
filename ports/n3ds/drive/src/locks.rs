@@ -1,12 +1,11 @@
 //! What a profile may pick on the RACE page: the desktop's own rules
 //! (`oag_raceplay::campaign::unlock`), applied to what the data holds. A locked circuit,
-//! class or team is absent, as on the desktop.
-//!
-//! A test build flies anything: it takes [`Locks::open`], and a race named in a test file
-//! never passes through the page.
+//! class or team is absent, as on the desktop. A test build turns every gate off with the
+//! desktop's own switch (`set_unlock_all`, the ports' `unlockall`); a race named in a test
+//! file never passes through the page.
 
 use oag_raceplay::campaign::pure_list;
-use oag_raceplay::campaign::unlock::{Gate, Raced, class_open};
+use oag_raceplay::campaign::unlock::{Gate, Raced, race_page_classes, retain_open_teams};
 use oag_raceplay::catalogue::{self, Track};
 use oag_raceplay::front::{Item, Offer, Pick};
 use oag_records::Store;
@@ -23,56 +22,41 @@ pub struct Locks {
 }
 
 impl Locks {
-    /// Nothing is locked: a test build.
-    #[must_use]
-    pub fn open(title: &'static Title) -> Self {
-        Self {
-            gate: Gate::open(),
-            title,
-            records_title: String::new(),
-            tracks: Vec::new(),
-        }
-    }
-
     /// `title`'s locks, read off the source at `source` (a disc, or a converted `disc/`).
     ///
-    /// # Errors
-    ///
-    /// The source does not read, or its campaign does not: the page then offers nothing
-    /// rather than everything.
-    pub fn read(source: &str, title: &'static Title) -> Result<Self, String> {
-        let mut archives =
-            oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
-        let documents = catalogue::documents(&mut archives, &[title.plugin_definition]);
-        let mut tracks = catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
-        let (zone, _) = catalogue::zone::tracks(
-            |entry| archives.locate(entry).is_some(),
-            title.race.zone,
-            &documents,
-        );
-        tracks.extend(zone);
-        if tracks.is_empty() {
-            return Err("the disc's circuits will not read".into());
-        }
-        Ok(Self {
-            gate: Gate::try_read(title, &mut archives)?,
+    /// As on the desktop, a campaign that will not read locks no circuit; the second value
+    /// says so, for the port's log.
+    #[must_use]
+    pub fn read(source: &str, title: &'static Title) -> (Self, Option<String>) {
+        let (gate, tracks, warning) = match circuits_and_gate(source, title) {
+            Ok((tracks, gate)) => (gate, tracks, None),
+            Err(error) => (
+                Gate::open(),
+                Vec::new(),
+                Some(format!("{error} - so no circuit is locked")),
+            ),
+        };
+        let locks = Self {
+            gate,
             title,
             records_title: oag_records::campaign_title(title, oag_assets::Platform::Psp),
             tracks,
-        })
+        };
+        (locks, warning)
     }
 
     /// `full` cut to what `records` has opened at `class`, or at the first open class where
-    /// `class` is locked.
-    ///
-    /// # Errors
-    ///
-    /// The data holds no circuit, team or class the profile has opened.
-    pub fn offer(&self, full: &Offer, records: &Store, class: &str) -> Result<Offer, String> {
+    /// `class` is locked. A list may come out empty, on data that holds only locked
+    /// circuits: see [`nothing_to_race`].
+    #[must_use]
+    pub fn offer(&self, full: &Offer, records: &Store, class: &str) -> Offer {
         let mut offer = full.clone();
-        offer
-            .classes
-            .retain(|item| class_open(self.title, records, &item.id));
+        let open_classes = race_page_classes(self.title, records);
+        offer.classes.retain(|item| {
+            open_classes
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(&item.id))
+        });
         let class = offer
             .classes
             .iter()
@@ -93,13 +77,39 @@ impl Locks {
         offer.circuits.zone.retain(|item| open(item));
         if let Some(disc) = self.gate.list() {
             let locked = pure_list::locked_teams_of(&disc.campaign, self.title, records);
-            offer.teams.retain(|team| !locked.contains(&team.id));
+            retain_open_teams(&mut offer.teams, &locked, |team| team.id.as_str());
         }
-        if offer.circuits.race.is_empty() || offer.teams.is_empty() || offer.classes.is_empty() {
-            return Err("the game data holds no circuit this profile has opened".into());
-        }
-        Ok(offer)
+        offer
     }
+}
+
+/// Whether the RACE page has nothing it could start: the port then leaves RACEBOX out, as
+/// for data with no circuit at all.
+#[must_use]
+pub fn nothing_to_race(offer: &Offer) -> bool {
+    offer.circuits.race.is_empty() || offer.teams.is_empty() || offer.classes.is_empty()
+}
+
+/// The log's line for [`nothing_to_race`].
+pub const NOTHING_TO_RACE: &str =
+    "RACEBOX is left out: the game data holds no circuit this profile has opened";
+
+/// The circuits of both of the CIRCUIT row's lists, and the gate over them.
+fn circuits_and_gate(source: &str, title: &'static Title) -> Result<(Vec<Track>, Gate), String> {
+    let mut archives =
+        oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
+    let documents = catalogue::documents(&mut archives, &[title.plugin_definition]);
+    let mut tracks = catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
+    let (zone, _) = catalogue::zone::tracks(
+        |entry| archives.locate(entry).is_some(),
+        title.race.zone,
+        &documents,
+    );
+    tracks.extend(zone);
+    if tracks.is_empty() {
+        return Err("the disc's circuits will not read".into());
+    }
+    Ok((tracks, Gate::try_read(title, &mut archives)?))
 }
 
 /// `pick` with each of circuit, team and class that `offer` does not hold moved to the first

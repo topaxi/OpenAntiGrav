@@ -72,6 +72,28 @@ pub fn tree(
     Ok(definition)
 }
 
+/// Takes RACEBOX out of `definition`, a tree built from `support`, where the RACE page would
+/// have nothing to start off `offer`.
+///
+/// # Errors
+///
+/// The list does not read.
+pub fn hide_racebox(
+    definition: &mut Definition,
+    title: &'static oag_title::Title,
+    support: &str,
+    offer: &Offer,
+) -> Result<(), String> {
+    if crate::locks::nothing_to_race(offer) {
+        let without = support.replace(
+            "serves page:race\n",
+            "lacks page:race nothing this profile has opened\n",
+        );
+        definition.adapt_to_host(title, &parsed(&without)?);
+    }
+    Ok(())
+}
+
 /// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
 /// the port serves, as the desktop opens it over a parked race.
 ///
@@ -229,6 +251,7 @@ impl Front {
         line_height: f32,
     ) -> Result<Self, String> {
         let mut definition = tree(SUPPORT, strings, offer.title())?;
+        hide_racebox(&mut definition, offer.title(), SUPPORT, offer)?;
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
@@ -372,9 +395,8 @@ impl Front {
                     } else {
                         if setting == "race.class"
                             && let Some(gated) = &self.gated
-                            && let Ok(shown) = gated.0.offer(&gated.1, &gated.2, &value)
                         {
-                            self.circuits = shown.circuits;
+                            self.circuits = gated.0.offer(&gated.1, &gated.2, &value).circuits;
                         }
                         self.pick.change(
                             &mut self.menu,

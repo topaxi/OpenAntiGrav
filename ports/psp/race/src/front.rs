@@ -175,7 +175,7 @@ impl Front {
             frame,
             skin,
             pens,
-            definition,
+            mut definition,
             strings,
             languages,
             language,
@@ -223,14 +223,19 @@ impl Front {
         ));
         // Our driver learns a speed plan first, minutes of work here, so a settings file
         // that names it still races the original's and keeps its own word.
-        let locks = Locks::read(source, title)?;
+        let (locks, unread) = Locks::read(source, title);
+        report.extend(unread);
         let records = card_records(report);
         let kept = Pick::kept(&offer, &settings.race, &settings.ai);
-        let shown = locks.offer(&offer, &records, &kept.class)?;
+        let shown = locks.offer(&offer, &records, &kept.class);
+        if n3ds_drive::locks::nothing_to_race(&shown) {
+            report.push(n3ds_drive::locks::NOTHING_TO_RACE.to_owned());
+        }
         let pick = Pick {
             driver: String::new(),
             ..fitted(&kept, &shown)
         };
+        n3ds_drive::menu::hide_racebox(&mut definition, title, support, &shown)?;
         let menu = front_menu(
             &definition,
             &shown,
@@ -292,16 +297,10 @@ impl Front {
         self.reading = None;
         // The race just run may have opened something.
         self.records = card_records(&mut self.lines);
-        match self
+        self.shown = self
             .locks
-            .offer(&self.offer, &self.records, &self.pick.class)
-        {
-            Ok(shown) => {
-                self.shown = shown;
-                self.pick = fitted(&self.pick, &self.shown);
-            }
-            Err(error) => self.lines.push(error),
-        }
+            .offer(&self.offer, &self.records, &self.pick.class);
+        self.pick = fitted(&self.pick, &self.shown);
         self.menu = front_menu(
             &self.definition,
             &self.shown,
@@ -467,10 +466,8 @@ impl Front {
                         power::unsaved(true);
                         relanguage |= setting == "language";
                     } else {
-                        if setting == "race.class"
-                            && let Ok(shown) = self.locks.offer(&self.offer, &self.records, &value)
-                        {
-                            self.shown = shown;
+                        if setting == "race.class" {
+                            self.shown = self.locks.offer(&self.offer, &self.records, &value);
                         }
                         self.pick.change(
                             &mut self.menu,
