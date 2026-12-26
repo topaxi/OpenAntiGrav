@@ -2,7 +2,7 @@
 status: measure
 titles: [pure]
 updated: 2026-12-26
-summary: "Open on the Pure grid pairs: other advert cards than the original's, a darker now-playing fade, a bright last row"
+summary: "Open on the Pure grid pairs: adverts seeded per load (not wired), a darker now-playing fade, a bright last row"
 size: S (30)
 ---
 
@@ -12,9 +12,10 @@ Seen on the twelve `data/reference/compare-page/pure-psp/` Time Trial pairs, by 
 
 ## Open
 
-- Citta Nuova and Sol 2: the banner and the billboard draw since 2026-12-26, with another card (or another moment of
-  it) than the original's: which advert a colour slot gets is inherited from Pulse, not read on Pure. Sol 2's grid and
-  Citta Nuova's 33 % pair score worse than the blank screen did.
+- Citta Nuova and Sol 2: the banner and the billboard show another card than the original's. Pure picks adverts with
+  a generator seeded from its application clock
+  ([`billboards.md`](../../docs/ghidra/functions/psp-pure-usa/billboards.md)), so no fixed order matches. Sol 2's grid
+  and Citta Nuova's 33 % pair score worse than the blank screen did.
 - Sinucit: the screens above the chevrons show another picture than the original's (possibly only the animation
   phase).
 - Sebenco Climb: the fading now-playing lines read light grey on the original and dark with a halo on ours.
@@ -23,6 +24,7 @@ Seen on the twelve `data/reference/compare-page/pure-psp/` Time Trial pairs, by 
 
 ## Next Steps
 
-1. For the card choice, read Pure's advert pool off a running PSP (its order after the shuffle and which entry each
-   colour slot draws).
+1. For card-for-card pairs: have `scripts/psp-pure-pair.py` read the seed (`0x08a8e7d0`) as it reads the world clock,
+   and give ours a render flag that shuffles the pool from it. Whether a player's race should also vary from load to
+   load is a separate choice.
 2. For the now-playing fade, record the original's two text passes' alphas during the fade.
