@@ -78,7 +78,7 @@
 24b1fdd59d79a8e6	generic
 254a8faeb355d2be	generic
 25bb54b927ef07f5	matcher:hull_normal
-25f4a373ef2055cf	generic
+25f4a373ef2055cf	matcher:gantry_hologram
 25fcbd487a7bbaf4	generic
 2607fa9e6877cd10	generic
 2652597a50ea8b21	generic
@@ -108,7 +108,7 @@
 2f8e696ff2472fb1	generic
 2fe87bcd488f15e2	generic
 30e5a3b8a2e129cc	matcher:hull_normal
-3122fda71960abcd	generic
+3122fda71960abcd	matcher:gantry_hologram
 32a0a8b1caabd456	generic
 335486f45bf88892	matcher:window_glass
 33cbb8c111179f1a	matcher:billboard_glass
@@ -164,7 +164,7 @@
 47a6c4ed6fe8cdbe	matcher:cap_scroll
 47bed95aed13239c	matcher:hull_normal
 48929cc84561b734	generic
-48ba28926d7625be	generic
+48ba28926d7625be	matcher:specular_reflection
 495176c0172ac603	generic
 49644510ac93f932	matcher:hull_normal
 49682b36bb385949	generic
@@ -290,7 +290,7 @@
 781c6a2d2fdd617a	generic
 792ced1808126c9a	matcher:snow_rock
 794f6ebb5cb2a84a	generic
-795338ade1f6145a	generic
+795338ade1f6145a	matcher:gantry_hologram
 7987e1c5d8bf0ef0	matcher:hull_normal+probe_lit
 79d03e5848a6b402	matcher:window_glass
 79de57f880cc61c0	generic
@@ -503,7 +503,7 @@ d35d5ae9fdb8ba20	matcher:mag_wave
 d415a42ddf1e1aef	generic
 d443c3f1b669f0aa	matcher:mag_wave
 d494444174835e2f	generic
-d4b791e6f720e0b5	generic
+d4b791e6f720e0b5	matcher:gantry_hologram
 d58040de556d9085	generic
 d5826bd91feeaae3	generic
 d5d36c68387157b6	matcher:plasma_ribbon
