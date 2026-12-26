@@ -144,11 +144,37 @@ fn check_at(
         expected.push((expected[0].0, "PortugueseBR"));
     }
     assert_eq!(got, expected, "{image}: {report:?}");
+    one_name_reads_as_the_whole_table_does(image, &mut archives, &languages);
     assert_eq!(
         oag_ui::language::load::chosen_language(&languages, None).map(|l| l.name.as_str()),
         Some(expected[0].1),
         "{image}: the first language (English, or American where the release has no English) is what a boot with nothing saved reads"
     );
+}
+
+/// The names a language is shown by are read out of its table one element at a time
+/// (`load::entry_string`); every such read gives what parsing the whole table gives.
+fn one_name_reads_as_the_whole_table_does(
+    image: &str,
+    archives: &mut oag_assets::Archives,
+    languages: &[oag_ui::language::Language],
+) {
+    for table in languages {
+        let Some(path) = table.entries.as_deref() else {
+            continue;
+        };
+        let blob = archives.read_name(path).expect("the table is on the disc");
+        let xml = oag_ui::xml::expand(&blob).expect("the table reads");
+        let whole = oag_ui::language::StringTable::from_xml(&xml);
+        for language in languages {
+            let key = format!("OPT_{}", language.name.to_uppercase());
+            assert_eq!(
+                oag_ui::language::load::entry_string(&blob, &key).as_deref(),
+                whole.get(&key),
+                "{image} {path}: {key}"
+            );
+        }
+    }
 }
 
 #[test]

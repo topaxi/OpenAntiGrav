@@ -21,6 +21,8 @@ pub const BODY: usize = 1;
 pub const TITLE: usize = 2;
 
 pub struct Shell {
+    /// The open source, for what a port reads once the menu has loaded.
+    pub archives: oag_assets::Archives,
     /// Whose disc the front end came from.
     pub title: &'static oag_title::Title,
     pub sheet: Sheet,
@@ -248,6 +250,7 @@ pub fn load(
             .collect(),
     };
     Ok(Shell {
+        archives,
         title,
         sheet,
         placed,
