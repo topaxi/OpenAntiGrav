@@ -15,6 +15,7 @@ mod atrac9_ground_truth;
 mod bink_audio_ground_truth;
 mod omega_music_ground_truth;
 mod omega_wem_ground_truth;
+mod stored_tracks_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.

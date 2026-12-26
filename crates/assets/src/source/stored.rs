@@ -20,7 +20,16 @@ impl Archives {
             Held::Pack(index) => &self.packs[index],
         };
         match container {
-            Container::Wad(wad) => wad.stored_in_image(name),
+            Container::Wad(wad) => wad.stored_in_image(oag_formats::wad::hash_name(name)),
+            Container::Psarc(_) => None,
+        }
+    }
+
+    /// [`Self::stored_in_image`] for an entry of the data archive known by its hash alone.
+    #[must_use]
+    pub fn stored_in_image_hashed(&self, hash: u32) -> Option<(u64, u64)> {
+        match &self.data {
+            Container::Wad(wad) => wad.stored_in_image(hash),
             Container::Psarc(_) => None,
         }
     }

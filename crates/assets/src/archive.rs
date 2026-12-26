@@ -276,8 +276,8 @@ impl Archive {
     }
 
     /// [`Archives::stored_in_image`](crate::Archives::stored_in_image) for this archive.
-    pub(crate) fn stored_in_image(&self, name: &str) -> Option<(u64, u64)> {
-        let entry = self.entry(self.index_of_name(name)?).ok()?;
+    pub(crate) fn stored_in_image(&self, hash: u32) -> Option<(u64, u64)> {
+        let entry = self.entry(self.index_of_hash(hash)?).ok()?;
         if !matches!(entry.compression, Compression::None) {
             return None;
         }
