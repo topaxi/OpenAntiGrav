@@ -909,3 +909,6 @@
 0x8128db48	function	Particle_PushBarBatch	85	particle-bars.md
 0x811f75fe	function	MissileExplosion_Start	85	particle-bars.md
 0x81211592	function	Camera_ArmShake	90	camera-shake.md
+# 2026-12-26 quake-forks: the sibling route a launch forks onto
+0x81214808	function	Track_FindSiblingSection	70	quake-wave.md
+0x81214898	function	Track_SpansAreNeighbours	60	quake-wave.md

@@ -13,6 +13,8 @@ run. The Omega addresses are `eboot-ps4-omega-eu.bin`.
 | `0x812934f2` | `Quake_SpanIntensityAt` | 80 | the wave's height at a craft, Mine or Bomb |
 | `0x81010868` | `WeaponStats_ParseQuake` | 90 | the Quake's XML attributes |
 | `0x8120f9f8` | `Weapon_BuildAnchors` | 85 | the three anchor matrices of a pickup record |
+| `0x81214808` | `Track_FindSiblingSection` | 70 | the other successor of a path's entry junction, as a cursor |
+| `0x81214898` | `Track_SpansAreNeighbours_q` | 60 | whether two paths' spans are neighbours |
 
 ## The centre's lead
 
@@ -91,6 +93,41 @@ Against the earlier travel (`270 t + 28.1`), the centre now stands at `270 k t +
 
 The firer's own wave now lifts it by `1.12` from a standing start (`quake_orientation_ground_truth`,
 ours, not measured on the original; HD's law gives `0.73`).
+
+## Forks
+
+Read statically off `Quake_Init` (`0x81201d84`), `Quake_Update` (`0x812929f4`) and
+`Quake_SpanIntensityAt` (`0x812934f2`). Confidence 85. No live run at a fork.
+
+The wave has **up to two fronts**: a count (`0x81948cb4`), and per front a path
+(`0x81948cb8[2]`), a node index (`0x81948cc0[2]`) and a distance past the node
+(`0x81948cc8[2]`). Both share the age, the lifetime and the speed.
+
+- **Launch.** Front 0 starts on the craft's own path and node (`craft + 0x6e60`..`0x6e6c`). A
+  second front starts at once on the sibling route when `0x81214808` finds one, its node lies under
+  30 units (`900.0` squared) from the craft's track position and `0x81214898` accepts the pair of
+  path indices.
+- **Walk.** Each front spends the same distance. Past a path's last node (forward) it goes to the
+  exit junction's first successor at node 0; if this is front 0 and the junction has a second
+  successor, front 1 starts there with the distance front 0 had left. Backward (an Eliminator,
+  speed below zero) mirrors it through the entry junction. Only front 0 splits.
+- **Join.** When front 1's path equals front 0's, front 1 ends. A later fork can split again.
+- **Lift and hits.** A front counts only for a craft whose own path is that front's path.
+- **Look and sound.** `Quake_Update` loops over both slots: each front has its own `WO_QUAKE`,
+  its own `~QUAKETRAVEL` emitter and its own road registers (`0x81032b7e`, `0x81032b92`), and
+  drops them when it ends.
+
+**HD: ported, identical** (`ps3-hdfury-eu`: `Quake_Init` `0x001560b0`, `Quake_Update`
+`0x002d2a78`, `Track_FindSiblingSection` `0x000a96d8`, the `900.0` vector at `0x007858c0`).
+**Omega v1.07: ported** (`0x01393850` launches, `0x01765480` walks: same two slots, same split on
+front 0 only and same join on front 1; `0x013b1f30` finds the sibling, `< 900.0`). Confidence 85.
+Pulse and Pure run a different law, span records with forward neighbours
+([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md)).
+
+Ours: `Wave::fronts` (`oag_weapons::projectile::quake::fronts`) carries the two cursors on a
+circuit whose graph forks; a circuit with one ring keeps the single course-progress wave. The
+neighbour test is taken as always true, as the detonator placement takes it. The road shader reads
+one register set per front (`quake.wesl`).
 
 ## Where the Mine and Bomb are laid
 

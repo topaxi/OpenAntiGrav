@@ -42,8 +42,13 @@
 //! the visual (it needs [`oag_race::Course`], which this crate cannot hold). The
 //! original matches the craft against the wave per road span; this uses distance
 //! along the course, which is the same to first order because the spans are
-//! distance-exact. **Chosen, not measured:** a craft on a split's other branch is
-//! treated by course distance too, where the original compares span segments.
+//! distance-exact.
+//!
+//! **A forked circuit** under the rising-wave law carries [`fronts::Fronts`] beside that
+//! distance: a cursor a route, split and joined as the original's, each lifting only the
+//! craft on its own path (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`,
+//! "Forks"). **Chosen, not measured:** under the smoothed law a craft on a split's other
+//! branch is treated by course distance, where the original compares span segments.
 
 pub mod fronts;
 
