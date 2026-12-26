@@ -481,7 +481,7 @@ impl RaceState {
         // flag and the score before racing starts (`zone-mode.md`, state 1),
         // so nothing accrued on the grid survives to the release. Held here
         // rather than reset there - the same value, with no state to move.
-        if self.mode == Mode::Zone && !Self::thrust_gated(tick) {
+        if self.mode.counts_zones() && !Self::thrust_gated(tick) {
             self.advance_zone(dt, &mut outcome);
         }
 

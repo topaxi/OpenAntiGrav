@@ -1,6 +1,7 @@
 //! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
 //! `[audio]` and `[controls]` keys, and applied to every race it starts.
 
+use oag_display::display::CameraView;
 use oag_gameplay::ControlScheme;
 use oag_physics::pilot_assist::Level;
 use oag_ui::menu::{Menu, Value};
@@ -11,13 +12,27 @@ use crate::RaceSim;
 /// The loudest a volume row offers.
 const FULL: u32 = 100;
 
-/// The `[audio]` and `[controls]` sections.
+/// The `[audio]`, `[controls]` and `[graphics]` sections, and the desktop's top-level
+/// `language` key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Options {
     #[serde(default)]
     pub audio: Volumes,
     #[serde(default)]
     pub controls: Pilot,
+    /// The LANGUAGE row's pick, by the plugin's English name; `None` until the row is
+    /// changed, and the source's own default language is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub graphics: Graphics,
+}
+
+/// The CAMERA VIEW row, the one graphics row a console has a choice on.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Graphics {
+    #[serde(default)]
+    pub camera_view: CameraView,
 }
 
 /// The volume rows, in percent.
@@ -27,6 +42,9 @@ pub struct Volumes {
     pub master_volume: u32,
     #[serde(default = "full")]
     pub sfx_volume: u32,
+    /// The ANNOUNCER VOLUME row.
+    #[serde(default = "full")]
+    pub speech_volume: u32,
 }
 
 impl Default for Volumes {
@@ -34,6 +52,7 @@ impl Default for Volumes {
         Self {
             master_volume: FULL,
             sfx_volume: FULL,
+            speech_volume: FULL,
         }
     }
 }
@@ -74,10 +93,18 @@ impl Options {
         for (setting, value) in [
             ("audio.master_volume", self.audio.master_volume.to_string()),
             ("audio.sfx_volume", self.audio.sfx_volume.to_string()),
+            ("audio.speech_volume", self.audio.speech_volume.to_string()),
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
+            (
+                "graphics.camera_view",
+                self.graphics.camera_view.to_string(),
+            ),
         ] {
             menu.seed(setting, &Value::Text(value));
+        }
+        if let Some(language) = &self.language {
+            menu.seed("language", &Value::Text(language.clone()));
         }
     }
 
@@ -86,8 +113,15 @@ impl Options {
         match setting {
             "audio.master_volume" => set_volume(&mut self.audio.master_volume, value),
             "audio.sfx_volume" => set_volume(&mut self.audio.sfx_volume, value),
+            "audio.speech_volume" => set_volume(&mut self.audio.speech_volume, value),
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
+            "language" => self.language = Some(value.into()),
+            "graphics.camera_view" => {
+                if let Ok(view) = value.parse() {
+                    self.graphics.camera_view = view;
+                }
+            }
             _ => return false,
         }
         true
@@ -139,8 +173,10 @@ mod tests {
         let options = Options::default();
         assert_eq!(options.audio.master_volume, 100);
         assert_eq!(options.audio.sfx_volume, 100);
+        assert_eq!(options.audio.speech_volume, 100);
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
+        assert_eq!(options.graphics.camera_view, CameraView::Close);
     }
 
     #[test]
@@ -148,13 +184,26 @@ mod tests {
         let mut options = Options::default();
         assert!(options.change("audio.sfx_volume", "25"));
         assert!(options.change("audio.master_volume", "999"));
+        assert!(options.change("audio.speech_volume", "50"));
         assert!(options.change("controls.scheme", "novice"));
         assert!(options.change("controls.pilot_assist", "extreme"));
         assert!(!options.change("race.class", "FLASH"));
+        assert!(options.change("language", "German"));
+        assert!(options.change("graphics.camera_view", "far"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
+        assert!(text.contains("[graphics]\ncamera_view = \"far\""), "{text}");
         assert_eq!(read.audio.master_volume, 100);
         assert_eq!(read.audio.sfx_volume, 25);
+        assert_eq!(read.audio.speech_volume, 50);
+    }
+
+    #[test]
+    fn a_file_from_a_build_with_no_announcer_row_loads() {
+        let read: Options =
+            toml::from_str("[audio]\nmaster_volume = 75\nsfx_volume = 50\n").expect("read");
+        assert_eq!(read.audio.master_volume, 75);
+        assert_eq!(read.audio.speech_volume, 100);
     }
 }

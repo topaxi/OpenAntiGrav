@@ -237,3 +237,30 @@ fn a_hand_edit_that_breaks_a_sealed_file_moves_it_aside() {
     assert!(notes[0].contains("records.toml.invalid"), "{notes:?}");
     assert_eq!((card.invalid, card.main), (Some(edited), Some(whole)));
 }
+
+/// A save of a better medal cut after any number of bytes leaves the older medal or the new
+/// one, never none.
+#[test]
+fn a_cut_save_never_loses_an_earned_medal() {
+    use crate::Medal;
+    let filed = |medal| {
+        let mut store = Store::default();
+        store.record_campaign("pulse", "grid0_0_0", Some(medal), None);
+        store.to_text().expect("writes")
+    };
+    let mut card = Fake::default();
+    save(&mut card, &filed(Medal::Bronze)).expect("saves");
+    let whole = 2 * seal(&filed(Medal::Gold)).len();
+    for cut in 0..=whole {
+        let mut one = card.rebooted(Some(cut));
+        let _ = save(&mut one, &filed(Medal::Gold));
+        let (store, _) = open(&mut one.rebooted(None)).expect("opens");
+        let kept = store
+            .campaign_medal("pulse", "grid0_0_0")
+            .and_then(|row| row.best_medal);
+        assert!(
+            matches!(kept, Some(Medal::Bronze | Medal::Gold)),
+            "cut at {cut}: {kept:?}"
+        );
+    }
+}

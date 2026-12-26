@@ -15,9 +15,10 @@
 //! regression reads as a changed grain list rather than as a voice that sounds
 //! slightly wrong.
 
+use oag_core::Rng;
 use oag_formats::sblk::timeline::Timeline;
 use oag_formats::sblk::{Bank, Sound};
-use oag_sound::sfx::Announcer;
+use oag_sound::sfx::{Announcer, pcm_memo};
 use oag_title::SequenceTick;
 
 /// The milestone numbers Pulse's own ladder names.
@@ -306,5 +307,87 @@ fn hd_s_milestones_are_the_whole_line_as_a_stereo_pair_and_a_silent_child() {
             .all(|l| l.contains("sequence of 2 grain(s)")),
         "{:?}",
         announcer.report
+    );
+}
+
+/// A console's load keeps waveforms compressed, so a milestone cannot be mixed
+/// into one sound: it is played as one delayed voice a grain, the same grains the
+/// desktop lays out (`docs/formats/psp-audio.md`, "The PSP's sound chip").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_compressed_load_keys_each_grain_of_a_milestone_on_its_own_delay() {
+    for image in ["pulse-psp-usa.chd", "pulse-psp-eu.chd"] {
+        let Some(mut opened) = open(image) else {
+            continue;
+        };
+        let table = opened.title.race.zone_announcer.expect("a ladder");
+        let levels = opened.title.race.sounds.cue_level_law.value;
+        let blob = bank_of(&mut opened);
+        let bank = Bank::parse(&blob).expect("bank parses");
+        let announcer = pcm_memo::scoped_as(pcm_memo::Form::Adpcm, || {
+            Announcer::load(&mut opened.archives, Some(table), levels, None)
+        });
+        let ticks = SequenceTick::Psp.ticks_per_second().expect("a tick");
+        for milestone in PULSE_MILESTONES {
+            let cue = bank
+                .cue_named(&format!("zone_{milestone}"))
+                .expect("the milestone's cue");
+            let want: Vec<(f64, i32)> = bank
+                .cue_timeline(&cue)
+                .grains
+                .iter()
+                .map(|g| (f64::from(g.tick) / ticks, g.angle))
+                .collect();
+            let voices = announcer
+                .line_voices(milestone, &mut Rng::new(1))
+                .unwrap_or_else(|| panic!("{image} zone_{milestone}: no voices"));
+            let got: Vec<(f64, i32)> = voices.iter().map(|v| (v.delay, v.angle)).collect();
+            assert_eq!(got, want, "{image} zone_{milestone}");
+            assert!(voices.iter().all(|v| v.sound.compressed().is_some()));
+        }
+    }
+}
+
+/// What [`oag_raceplay::sound::load_race_sounds`] reads of the announcers for `mode`.
+fn announcers_of(mode: oag_race::Mode, form: pcm_memo::Form) -> Option<(bool, bool)> {
+    let mut opened = open("pulse-psp-eu.chd")?;
+    let track = r"Data\Environments\16_Track\track.vex";
+    let blob = opened.archives.read_name(track).expect("the circuit reads");
+    let teams = vec![String::from("Feisar")];
+    let request = oag_raceplay::sound::SoundRequest {
+        title: opened.title,
+        mode,
+        track,
+        emitters: oag_sound::sfx::TrackEmitters::parse(track, &blob),
+        slot_teams: &teams,
+        language: None,
+    };
+    let sounds = pcm_memo::scoped_as(form, || {
+        oag_raceplay::sound::load_race_sounds(&mut opened.archives, &request, &mut Vec::new())
+    });
+    Some((
+        sounds.announcer.is_empty(),
+        sounds.class_announcer.is_empty(),
+    ))
+}
+
+/// A load that keeps waveforms compressed reads an announcer only for a race that can raise
+/// it; a decoded load reads it in every race.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_compressed_load_reads_the_announcer_only_where_a_race_can_raise_it() {
+    use oag_race::Mode::{SingleRace, Zone};
+    use pcm_memo::Form::{Adpcm, Decoded};
+    let Some((silent, _)) = announcers_of(SingleRace, Adpcm) else {
+        return;
+    };
+    assert!(silent, "a single race never raises a milestone");
+    assert_eq!(
+        announcers_of(Zone, Adpcm).map(|(empty, _)| empty),
+        Some(false)
+    );
+    assert_eq!(
+        announcers_of(SingleRace, Decoded).map(|(empty, _)| empty),
+        Some(false)
     );
 }

@@ -15,6 +15,18 @@ pub struct Profile {
     pub name_length: Option<Sourced<u8>>,
     /// How many characters the title's tag entry holds, or `None` when the title has no tag.
     pub tag_length: Option<Sourced<u8>>,
+    /// The title's own cell row for typing them, where one is located on its disc; `None`
+    /// offers this project's grid.
+    pub tag_input: Option<TagInput>,
+}
+
+/// Where a title authors its `<TagInput>` widgets, and what their cells step through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TagInput {
+    /// The hash of the front-end screen holding the `Name` and `Tag` widgets.
+    pub screens: u32,
+    /// The characters a cell cycles through, in order.
+    pub alphabet: &'static str,
 }
 
 impl Profile {
@@ -24,18 +36,21 @@ impl Profile {
     pub const NAME_AND_TAG: Self = Self {
         name_length: Some(Sourced::measured(10)),
         tag_length: Some(Sourced::measured(3)),
+        tag_input: None,
     };
 
     /// A name and no tag, as HD/Fury's executable names only `Create Profile Setup->Name`.
     pub const NAME_ONLY: Self = Self {
         name_length: Some(Sourced::measured(10)),
         tag_length: None,
+        tag_input: None,
     };
 
     /// Neither: no `Create Profile` string in the executable.
     pub const NEITHER: Self = Self {
         name_length: None,
         tag_length: None,
+        tag_input: None,
     };
 
     /// Whether a first-run prompt asks this title's player for a name.

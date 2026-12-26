@@ -183,7 +183,7 @@ pub struct Words {
 }
 
 impl Words {
-    pub(super) fn medal(&self, medal: Medal) -> &str {
+    pub fn medal(&self, medal: Medal) -> &str {
         match medal {
             Medal::Gold => &self.gold,
             Medal::Silver => &self.silver,
@@ -271,7 +271,7 @@ pub fn locked_teams_on(
     archives: &mut oag_assets::Archives,
     records: &oag_records::Store,
 ) -> Vec<String> {
-    if title.campaign.list_entry.is_none() || crate::unlock::unlock_all() {
+    if title.campaign.list_entry.is_none() || crate::campaign::unlock::unlock_all() {
         return Vec::new();
     }
     match load(archives, title) {
@@ -290,10 +290,10 @@ pub fn locked_teams_of(
     title: &oag_title::Title,
     records: &oag_records::Store,
 ) -> Vec<String> {
-    if crate::unlock::unlock_all() {
+    if crate::campaign::unlock::unlock_all() {
         return Vec::new();
     }
-    let medal_of = crate::unlock::campaign_medal_of(
+    let medal_of = crate::campaign::unlock::campaign_medal_of(
         records,
         title.name,
         oag_tables::race_campaign::MedalTiers::standard(),
@@ -352,6 +352,3 @@ pub fn wording(strings: &StringTable) -> Words {
         bronze: say(2),
     }
 }
-
-#[cfg(test)]
-mod tests;

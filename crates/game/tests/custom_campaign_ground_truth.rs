@@ -12,7 +12,7 @@
 //! ```
 
 use oag_game::campaign::custom::{Custom, Installed};
-use oag_game::campaign::launch;
+use oag_raceplay::campaign::launch;
 
 /// The example mods, the campaign and the track-only Hillside it races: the
 /// `mod-examples` submodule, or `None` (said on stderr) when it is not checked out.

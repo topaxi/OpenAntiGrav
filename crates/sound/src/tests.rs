@@ -296,7 +296,7 @@ fn changing_the_music_source_seeks_rather_than_restarting() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -407,7 +407,7 @@ fn asking_for_the_music_again_never_restarts_it() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -480,7 +480,7 @@ fn a_source_with_no_music_is_not_retried_every_tick() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -572,7 +572,7 @@ fn music_with_no_counterpart_is_left_alone_whatever_the_row_says() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -647,7 +647,7 @@ fn a_dump_is_exactly_as_long_as_the_ticks_it_was_given() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -713,7 +713,7 @@ fn the_picture_stays_within_a_frame_of_the_sound_for_a_whole_reel() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -782,7 +782,7 @@ fn a_mixer_that_is_never_advanced_offers_no_clock() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -836,7 +836,7 @@ fn a_movie_with_no_voice_has_no_playhead() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -887,7 +887,7 @@ fn a_run_with_no_dump_accumulates_nothing() {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,
@@ -915,14 +915,18 @@ fn a_run_with_no_dump_accumulates_nothing() {
     assert!(audio.dump.is_none());
 }
 
-/// `next_race_index` in isolation: the playlist's real length needs a disc
+/// `playlist::next_index` in isolation: the playlist's real length needs a disc
 /// [`Audio::booted_soundtrack_len`] cannot fabricate in a unit test.
 #[test]
 fn the_race_index_wraps_at_the_soundtracks_length() {
-    assert_eq!(next_race_index(0, 16), 1);
-    assert_eq!(next_race_index(15, 16), 0, "wraps back to the first track");
+    assert_eq!(playlist::next_index(0, 16), 1);
     assert_eq!(
-        next_race_index(5, 0),
+        playlist::next_index(15, 16),
+        0,
+        "wraps back to the first track"
+    );
+    assert_eq!(
+        playlist::next_index(5, 0),
         5,
         "an unreadable soundtrack leaves the index where it was"
     );
@@ -957,7 +961,7 @@ pub(super) fn psp_boot_fixture() -> (Audio, Arc<Sound>, Arc<Sound>) {
         race_voice: None,
         race_from: None,
         race_index: None,
-        race_order: race_order::RaceOrder::new(MusicOrder::default()),
+        race_order: playlist::Playlist::new(MusicOrder::default(), race_order::DEFAULT_SEED),
         song_serial: 0,
         song_starts: 0,
         song: None,

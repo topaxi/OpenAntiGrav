@@ -231,7 +231,7 @@ impl Session {
 
     /// The line under the on-screen keyboard, naming the Back button of this title and pressing.
     pub(super) fn keyboard_hint(&self) -> String {
-        crate::app::hints::keyboard_hint(
+        oag_ui_screens::prompt::hints::keyboard_hint(
             self.shell.as_ref().map(|shell| &shell.strings),
             self.roles().back,
         )
@@ -239,7 +239,7 @@ impl Session {
 
     /// The line under Pulse's own `TagInput` row, naming the Back button likewise.
     pub(super) fn tag_entry_hint(&self) -> String {
-        crate::app::hints::tag_entry_hint(
+        oag_ui_screens::prompt::hints::tag_entry_hint(
             self.shell.as_ref().map(|shell| &shell.strings),
             self.roles().back,
         )
@@ -260,8 +260,8 @@ impl Session {
         }
         let strings = self.shell.as_ref().map(|shell| &shell.strings);
         let hint = match (by_keys, tag_entry) {
-            (true, false) => crate::app::hints::keyboard_keys_hint(strings),
-            (true, true) => crate::app::hints::tag_entry_keys_hint(strings),
+            (true, false) => oag_ui_screens::prompt::hints::keyboard_keys_hint(strings),
+            (true, true) => oag_ui_screens::prompt::hints::tag_entry_keys_hint(strings),
             (false, false) => self.keyboard_hint(),
             (false, true) => self.tag_entry_hint(),
         };

@@ -110,7 +110,7 @@ fn the_stored_name_is_seat_ones_tag_and_seat_two_keeps_its_stop_gap() {
     let Some(mut named) = two_people(true) else {
         return;
     };
-    let player = oag_game::settings::Player {
+    let player = oag_ui_screens::player::Player {
         name: "Ada".into(),
         ..Default::default()
     };
@@ -134,7 +134,7 @@ fn the_stored_name_is_seat_ones_tag_and_seat_two_keeps_its_stop_gap() {
     let mut blank = two_people(true).unwrap();
     oag_game::split_screen::name_first_seat(
         &mut blank,
-        &oag_game::settings::Player::default(),
+        &oag_ui_screens::player::Player::default(),
         &oag_pulse::TITLE.profile,
     );
     assert_eq!(blank.core.tag_name(0), "Player 1");

@@ -19,6 +19,7 @@ pub mod marquee;
 pub mod news;
 pub mod pause;
 pub mod picker;
+pub mod player;
 pub mod prompt;
 pub mod pure_chain;
 pub mod seat_assign;

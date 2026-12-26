@@ -54,8 +54,8 @@ pub mod wav;
 
 pub use adpcm::Adpcm;
 pub use mixer::{
-    Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, Play, Sound, VoiceId,
-    VoiceNow,
+    Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, MusicStream, Play,
+    Sound, VoiceId, VoiceNow,
 };
 #[cfg(feature = "device")]
 pub use output::Tap;

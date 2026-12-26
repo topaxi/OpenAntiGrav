@@ -143,9 +143,9 @@ fn every_offered_id_opens_its_own_hex_row() {
 /// `--unlock-all` opens every model, the zone hull aside (no directory of the variant table).
 #[test]
 fn unlock_all_opens_all_seven() {
-    crate::unlock::set_unlock_all(true);
+    oag_raceplay::campaign::unlock::set_unlock_all(true);
     let ids = offered(&Store::default());
-    crate::unlock::set_unlock_all(false);
+    oag_raceplay::campaign::unlock::set_unlock_all(false);
     assert_eq!(
         ids,
         [

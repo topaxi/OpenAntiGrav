@@ -71,7 +71,7 @@ fn resolve_race_page_class(
     mode: oag_race::Mode,
     stored: &str,
 ) -> Option<String> {
-    let stored = crate::pending_race::raced_class(mode, stored);
+    let stored = oag_raceplay::campaign::raced_class(mode, stored);
     let stored = stored.as_str();
     if stored.is_empty() {
         return None;
@@ -507,7 +507,7 @@ impl Session {
     /// The TRACK row's circuits for the mode and class the page is set to.
     pub(super) fn track_choices(&self, shell: &super::Shell) -> Vec<menu::Choice> {
         let mode = self.race_mode();
-        let raced = crate::unlock::Raced {
+        let raced = oag_raceplay::campaign::unlock::Raced {
             mode,
             class: &self.settings.race.class,
         };
@@ -1283,7 +1283,7 @@ impl Session {
         model.supply(
             menu::ValueSource::HudStyles,
             &menu::hud_style_choices(shell.title, &shell.strings, |skin| {
-                crate::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
+                oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
             }),
         );
         model.supply(

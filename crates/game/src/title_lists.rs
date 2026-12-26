@@ -286,7 +286,7 @@ pub fn two_title_offers(
 /// one alike). With `changed` set, only the queries that read that setting are re-listed.
 ///
 /// A `teams_of` class a `launch_race` row also reads is answered with the class that row's race
-/// runs ([`crate::pending_race::raced_class`]): Venom in Zone whatever is picked.
+/// runs ([`oag_raceplay::campaign::raced_class`]): Venom in Zone whatever is picked.
 /// `lists` maps a query and its arguments to its list, `None` when the title cannot be opened
 /// here (the row keeps its list: an unreadable source is not evidence the pick is wrong).
 pub fn resolve_queries(
@@ -340,7 +340,7 @@ fn resolve_each(
             .and_then(oag_race::Mode::from_name);
         let companion = match (mode, companion) {
             (Some(mode), Some(class)) if query.query == menu::Query::TeamsOf => {
-                Some(crate::pending_race::raced_class(mode, &class))
+                Some(oag_raceplay::campaign::raced_class(mode, &class))
             }
             (_, companion) => companion,
         };

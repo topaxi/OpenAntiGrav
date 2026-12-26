@@ -12,10 +12,10 @@
 //! race it asks for, the medal law over the real race clock and the real field,
 //! the store, and the gates the new medals open.
 
-use oag_game::campaign::launch::plan_cell_for;
 use oag_game::campaign::pure_chain::{Chain, Chosen, choose, present};
-use oag_game::campaign::pure_list::{self, PureCampaign};
 use oag_raceplay as race;
+use oag_raceplay::campaign::launch::plan_cell_for;
+use oag_raceplay::campaign::pure_list::{self, PureCampaign};
 use oag_records::{Medal, Store};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, EventKind};
@@ -315,7 +315,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         .finish_tick
         .expect("a finished race has a finish tick");
     let centiseconds =
-        oag_game::medal_watch::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
+        oag_raceplay::campaign::value::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
     let medal = event
         .cell
         .evaluate_medal(centiseconds, oag_pure::TITLE.campaign.counting_modes);
@@ -327,7 +327,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         event.cell.bronze
     );
     store.record_campaign(TITLE, &event.name, medal.map(convert), None);
-    let held = oag_game::unlock::campaign_medal_of(
+    let held = oag_raceplay::campaign::unlock::campaign_medal_of(
         &store,
         TITLE,
         oag_tables::race_campaign::MedalTiers::standard(),
@@ -822,7 +822,8 @@ fn the_packs_add_their_leagues_teams_names_and_blurbs() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit() {
-    use oag_game::unlock::{Gate, Raced, race_page_classes};
+    use oag_game::unlock::race_page_classes;
+    use oag_raceplay::campaign::unlock::{Gate, Raced};
 
     for image in [
         "data/images/pure-psp-usa.chd",

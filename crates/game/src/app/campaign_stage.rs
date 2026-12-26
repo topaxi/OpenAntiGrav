@@ -18,9 +18,8 @@ use oag_tables::race_campaign;
 use oag_ui_screens::campaign::selection::{Campaign, CampaignSelection};
 
 use crate::campaign::with_opening_difficulty;
-use crate::unlock::{
-    campaign_medal_of, campaign_tier, to_campaign_difficulty, to_record_difficulty,
-};
+use oag_raceplay::campaign::unlock::{campaign_medal_of, campaign_tier, to_campaign_difficulty};
+use oag_records::to_record_difficulty;
 
 /// One open campaign screen: `Campaign Selection` (HD and Omega), `Grid
 /// Selection`, or `Cell Selection` over one of its tiers.
@@ -1066,7 +1065,7 @@ impl CampaignStage {
         cell_name: &str,
     ) -> Option<i64> {
         let cell = cells.iter().find(|cell| cell.name == cell_name)?;
-        let mode = crate::campaign::race_mode_for_cell(cell.mode.clone())?;
+        let mode = oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())?;
         if mode == oag_race::Mode::Zone {
             // A count, not a time: the cell screen words it `<n> ZONES`.
             let zones = records.zone_best(title, cell.track.as_deref()).zones;
