@@ -267,10 +267,15 @@ fn the_save_notice_hears_of_every_writer_and_no_more() {
         save_in_background_to(file.clone(), &store);
     }
     finish_background_saves();
-    assert_eq!(
-        crate::save_report::snapshot(),
-        (Sources::NONE, Sources::NONE)
-    );
+    // The join is of the newest writer; an overtaken one may still be on its way out.
+    let started = std::time::Instant::now();
+    while crate::save_report::snapshot() != (Sources::NONE, Sources::NONE) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "a writer still counts as writing"
+        );
+        std::thread::yield_now();
+    }
 
     // A directory where the file goes cannot be written.
     let blocked = dir.join("blocked.toml");
