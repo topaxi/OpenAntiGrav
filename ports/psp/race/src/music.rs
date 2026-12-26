@@ -124,9 +124,13 @@ fn failed(code: i32) {
 }
 
 /// Looks the songs up in the game at `source` and loads the decoder, once a program. The
-/// reason there is no music where there is none.
+/// reason there is no music where there is none: none is played over USB.
 #[inline(never)]
 pub(crate) fn open(source: &str) -> Result<String, String> {
+    // Loading the decoder waits for the Media Engine, which never answers under PSPLINK.
+    if crate::remote::over_usb() {
+        return Err("started over USB".into());
+    }
     let mut disc =
         oag_source::title::open_source(source, alloc::vec::Vec::new(), alloc::vec::Vec::new())
             .map_err(|e| format!("{e:#}"))?;

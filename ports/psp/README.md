@@ -266,6 +266,7 @@ What hangs it (PSP-3000, LME 6.61, 2026-12-26), and what to do instead:
 | --- | --- | --- |
 | `ldstart` on a `.prx` while `build-race.sh` runs | cargo's file is whole but `fix-prx.py` has not been over it, and `ldstart` never comes back | `usb.py start`, which looks at the sections (`usb.py check`) |
 | `ldstart flash0:/kd/sc_sascore.prx` | its first mix waits for the Media Engine for ever | no sound over USB: the program does not try |
+| loading the ATRAC3+ decoder for the music | the same wait, in the menu | no music over USB: the program does not try; `usb.py free` ends it in an older build |
 | `reset` with `sceSAScore` loaded | the PSP hung in that second, once | `usb.py stop`, which refuses |
 | `modstun` or `kill` on the running program | it stopped at a breakpoint and the link was gone | leave the race by its own menu, then `usb.py stop` |
 
