@@ -4,7 +4,7 @@
 use super::*;
 use oag_vex::track::SplinePoint;
 use oag_weapons::projectile::quake::fronts::{Cursor, Fronts, Paths};
-use oag_weapons::projectile::quake::{CrossLine, Lane, Wave};
+use oag_weapons::projectile::quake::{CrossLine, Lane, Road, Wave};
 
 /// How far the sibling route's nearest point may stand from the firer for the wave to start on
 /// both (`Quake_Init`'s `900.0` squared).
@@ -144,34 +144,26 @@ impl RaceSim {
         Some(line_between(from, to, gone, wave))
     }
 
-    /// Where each of `wave`'s fronts lifts the road, and who it reaches.
-    pub(crate) fn quake_lanes(&self, wave: &Wave) -> [Option<Lane>; 2] {
-        match wave.fronts {
-            None => [
-                self.quake_line(wave).map(|line| Lane { line, path: None }),
-                None,
-            ],
-            Some(fronts) => [Some(fronts.lead), fronts.second].map(|front| {
-                let front = front?;
-                Some(Lane {
-                    line: self.front_line(wave, &front)?,
-                    path: Some(front.path),
-                })
-            }),
+    /// Where `wave`'s fronts lift the road and, on a circuit that forks, the path each craft is
+    /// on: a front reaches only those on its own.
+    pub(crate) fn quake_road(&self, wave: &Wave) -> Road {
+        let mut road = Road::NONE;
+        let Some(fronts) = wave.fronts else {
+            road.lanes[0] = self.quake_line(wave).map(|line| Lane { line, path: None });
+            return road;
+        };
+        road.lanes = [Some(fronts.lead), fronts.second].map(|front| {
+            let front = front?;
+            Some(Lane {
+                line: self.front_line(wave, &front)?,
+                path: Some(front.path),
+            })
+        });
+        let ships = self.world.ships.iter().take(self.world.ship_count as usize);
+        for (path, ship) in road.paths.iter_mut().zip(ships) {
+            *path = self.path_under(ship.physics.body.position);
         }
-    }
-
-    /// The path of every craft, for [`Self::quake_lanes`]' reach: none on a circuit of one
-    /// route, where a front reaches every craft.
-    pub(crate) fn quake_paths(&self, wave: Option<&Wave>) -> [Option<u16>; MAX_SHIPS] {
-        let mut paths = [None; MAX_SHIPS];
-        if wave.is_some_and(|wave| wave.fronts.is_some()) {
-            let ships = self.world.ships.iter().take(self.world.ship_count as usize);
-            for (path, ship) in paths.iter_mut().zip(ships) {
-                *path = self.path_under(ship.physics.body.position);
-            }
-        }
-        paths
+        road
     }
 
     /// One tick of a forked circuit's wave: ages it, walks its fronts `distance` on and puts

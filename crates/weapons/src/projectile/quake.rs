@@ -150,6 +150,23 @@ pub struct CrossLine {
     pub right: Vec3,
 }
 
+/// The road the wave lifts this tick, and where each craft is on it ([`LiftLaw::Rise`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Road {
+    /// Where each front lifts it.
+    pub lanes: [Option<Lane>; 2],
+    /// The path each craft is on, on a circuit that forks.
+    pub paths: [Option<u16>; MAX_SHIPS],
+}
+
+impl Road {
+    /// No wave on the road.
+    pub const NONE: Self = Self {
+        lanes: [None; 2],
+        paths: [None; MAX_SHIPS],
+    };
+}
+
 /// Where one front of the wave stands on the road, and who it reaches.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lane {
@@ -369,8 +386,8 @@ impl Wave {
     }
 
     /// One tick of every craft's wave height under `law`, `wave` being the wave
-    /// in flight if there is one, `lanes` where its fronts lift the road and `paths` the path
-    /// each craft is on ([`LiftLaw::Rise`] alone reads those two).
+    /// in flight if there is one and `road` where its fronts lift the road ([`LiftLaw::Rise`]
+    /// alone reads it).
     ///
     /// Runs for every craft every tick, **wave or none**: with no wave the raw
     /// height is `0.0` and `h` decays at [`LIFT_RATE`], which is how it keeps
@@ -380,13 +397,12 @@ impl Wave {
         wave: Option<&Self>,
         ships: &mut [S; MAX_SHIPS],
         ship_count: u8,
-        lanes: &[Option<Lane>; 2],
-        paths: &[Option<u16>; MAX_SHIPS],
+        road: &Road,
         length: f32,
         law: LiftLaw,
         dt: f32,
     ) {
-        for (ship, &path) in ships.iter_mut().zip(paths).take(ship_count as usize) {
+        for (ship, &path) in ships.iter_mut().zip(&road.paths).take(ship_count as usize) {
             let reached = wave.filter(|_| ship.active());
             let lift = match law {
                 LiftLaw::Smoothed => {
@@ -398,7 +414,7 @@ impl Wave {
                 }
                 LiftLaw::Rise => {
                     let raw = reached.map_or(0.0, |wave| {
-                        wave.raw_rise_in(lanes, path, ship.physics().body.position)
+                        wave.raw_rise_in(&road.lanes, path, ship.physics().body.position)
                     });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(ship.quake_lift(), raw, cap, dt)

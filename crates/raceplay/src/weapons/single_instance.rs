@@ -304,18 +304,18 @@ impl Race {
                 wave = None;
             }
         }
-        let lanes = wave
+        let road = wave
             .as_ref()
-            .map_or([None; 2], |wave| self.core.sim.quake_lanes(wave));
-        let paths = self.core.sim.quake_paths(wave.as_ref());
+            .map_or(oag_weapons::projectile::quake::Road::NONE, |wave| {
+                self.core.sim.quake_road(wave)
+            });
         // Every craft's wave height moves every tick, wave or none, so it keeps
         // decaying after the wave is dropped.
         oag_weapons::projectile::quake::Wave::update_lift(
             wave.as_ref(),
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
-            &lanes,
-            &paths,
+            &road,
             length,
             law,
             dt,
@@ -397,7 +397,7 @@ impl Race {
                             .is_some()
                             .then(|| self.core.sim.path_under(laid.position))
                             .flatten();
-                        wave.raw_rise_in(&lanes, path, laid.position)
+                        wave.raw_rise_in(&road.lanes, path, laid.position)
                     }
                 };
                 (height > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)
