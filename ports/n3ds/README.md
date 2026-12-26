@@ -98,6 +98,11 @@ its place for the next race, and goes on to the next song at the end of one. A s
 be read is tried for five seconds and then left until another is wanted. A folder without
 `music/` races without it and says so. The music's figures follow the `sound:` line of the log.
 
+Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
+0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us
+of the 15,640 a buffer lasts, the race's thread 120 us a tick (worst 1,343); pictures 16.7 ms
+mean, none late at tick 789. What eight craft cost with and without music is not measured.
+
 `ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
 does not ship. Without it the race is silent and one line says why.
 
