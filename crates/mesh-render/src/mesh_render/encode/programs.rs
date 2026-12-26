@@ -330,3 +330,12 @@ pub(super) const PROGRAM_CLOUD_PLATE: f32 = 52.0;
 /// binding at the entry's offset as its exponent, and the third times the entry's tint added
 /// after the light. See `oag_mesh::mesh::rcs::layered_ground`.
 pub(super) const PROGRAM_TRAFFIC: f32 = 60.0;
+
+/// `Emissive::program`'s mode for HD's `nr_greyscale2colour`: the albedo (the art) greyed and
+/// multiplied by the second binding's pattern toward the eye. See `oag_mesh::mesh::rcs::banner_art`.
+pub(super) const PROGRAM_GREYSCALE_COLOUR: f32 = 55.0;
+
+/// `Emissive::program`'s mode for HD's `nr_lcd_strips_alpha`: the albedo (the art) glinted through
+/// the second binding's noise, the entry's scale the output alpha. See
+/// `oag_mesh::mesh::rcs::banner_art`.
+pub(super) const PROGRAM_LCD_STRIPS: f32 = 56.0;

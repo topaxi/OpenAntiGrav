@@ -976,6 +976,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
     let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
     let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
+    // **HD's curved banners** (modes 55 and 56), `mesh::rcs::banner_art`: the albedo is the art,
+    // the second binding its pattern or noise. Both are read in the domain the textures decode to.
+    let greyscale_art = material_row(in.slots) != 0u && program_in(row_scale.z, 55u, 55u);
+    let lcd_art = material_row(in.slots) != 0u && program_in(row_scale.z, 56u, 56u);
     // **HD's traffic** (mode 60): every picture scrolls along `u` by the second lane.
     let traffic = material_row(in.slots) != 0u && program_in(row_scale.z, 60u, 60u);
     let drift = select(0.0, row_tint.w, cloud_plate) + select(0.0, row_scale.w, traffic);
@@ -1401,6 +1405,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // "2048 (Vita)", "The constant is not squared"). Omega's seas (kinds 9 and 10) keep the
         // decoded constant.
         picture = vec4<f32>(select(encode(row_tint.rgb), row_tint.rgb, omega_sea), picture.a);
+    }
+    if lcd_art {
+        coverage = vec4<f32>(row_scale.x);
     }
     if magnetic_squares {
         coverage *= coverage;
@@ -1935,6 +1942,30 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 snow_mask,
             );
         }
+        // **HD's curved banners** (`mesh::rcs::banner_art`), from the vertex's own normal and the
+        // eye. Greyscale: the art goes grey and patterned toward the eye (`mix` unsaturated, as the
+        // program's `MAD` is) and the highlight is `1 - cells`. LCD: the art is glinted by its
+        // noise at a coordinate shifted by the facing term, `lit = g * (light * art + 1)`.
+        // The noise is decoded like every colour unit read live: **chosen, not measured**.
+        var lcd_glow = vec3<f32>(0.0);
+        if greyscale_art && zone_program == 0.0 {
+            let cells = decode(material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb);
+            let grey = cells * ((albedo_linear.r + albedo_linear.g + albedo_linear.b) * 0.333008);
+            albedo_linear = mix(albedo_linear, grey, dot(n, to_eye));
+            specular_mask = 1.0;
+            specular_tint = vec3<f32>(1.0) - cells;
+        }
+        if lcd_art && zone_program == 0.0 {
+            let facing = dot(n, to_eye);
+            let shift = decode(vec3<f32>(material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xx).r)).r;
+            let glint = decode(vec3<f32>(
+                material_sample(MATERIAL_LIGHTMAP, vec2<f32>(shift - facing)).r,
+            )).r;
+            let spread = abs(vec3<f32>(glint) - albedo_linear);
+            lcd_glow = (first.a + facing) * (albedo_linear - spread) + spread;
+            albedo_linear *= lcd_glow;
+            specular_mask = 0.0;
+        }
         // **A pane's specular** is weighted by `1 - a` alone (`pane_clear`, below): the traced
         // `glass_texture_customr` program has no alpha gloss term, so the generic gloss-in-alpha
         // mask must not weight it a second time.
@@ -2305,7 +2336,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         );
         let lit_linear = scene.light.output_scale
             * ((surface_linear * program_light * pane_cover + program_specular) * program_multiplier
-                + zone_glow_term + glow_linear + pad_glow + mag_glow + chevron_glow + probe_reflection
+                + zone_glow_term + glow_linear + pad_glow + mag_glow + chevron_glow + lcd_glow + probe_reflection
                 + sky_reflection + vec3<f32>(hull_rim) + hull_overlay);
         let encoded = pow(
             clamp(lit_linear, vec3<f32>(0.0), vec3<f32>(1.0)),
