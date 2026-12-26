@@ -93,6 +93,8 @@ pub struct Machine<'a> {
     pub cache: Cache,
     shifts: Vec<u32>,
     tick: usize,
+    /// Where `memcpy` begins.
+    copy: u32,
     from: u64,
     /// The program's functions of the vector unit, which is not modelled.
     vectors: Vec<(u32, fn(f32) -> f32)>,
@@ -160,6 +162,9 @@ impl<'a> Machine<'a> {
                 .map(|f| shift(f, wanted.placement))
                 .collect(),
             tick,
+            copy: (functions.iter())
+                .find(|f| f.name == "memcpy")
+                .map_or(0, |f| BASE + f.start),
             from: wanted.from,
             vectors: (functions.iter())
                 .filter_map(|f| {
@@ -252,6 +257,10 @@ impl<'a> Machine<'a> {
         };
         let owner = self.owners[at] as usize;
         let began = self.cycles;
+        if here == self.copy {
+            let general = &self.registers.general;
+            self.profile.copy(general[31], general[6]);
+        }
         self.trace.step(here, owner);
         self.instructions += 1;
         let line = here.wrapping_add(self.shifts[owner]);

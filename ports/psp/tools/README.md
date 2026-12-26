@@ -41,7 +41,8 @@ With `front race=07_Track` in `quick.txt` and a Pulse image in `<folder>/ISO` it
 from the image, with sound, as a PSP does unattended; `leave=2030` ends it after a lap, in about a
 minute, and the result file's hash at tick 1800 must be the console's.
 
-- `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller.
+- `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller; the second
+  also counts system calls and, by size and place, the copies of `memcpy`.
 - `<out>.result-iso.txt`: what the race itself measured, by the model's clock.
 - `<out>.lists`: a line for each picture, with sums over the display list, the triangles and the
   graphics chip's state. Equal lines are equal pictures; addresses do not count.

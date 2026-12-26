@@ -38,6 +38,8 @@ pub struct Profile {
     pub stack: Stack,
     edges: HashMap<(usize, usize), (u64, f64)>,
     system: HashMap<(usize, usize), u64>,
+    /// How often a copy of so many bytes was made, by where it returns to.
+    copies: HashMap<(u32, u32), u64>,
 }
 
 impl Profile {
@@ -48,6 +50,7 @@ impl Profile {
             stack: Stack::default(),
             edges: HashMap::new(),
             system: HashMap::new(),
+            copies: HashMap::new(),
         }
     }
 
@@ -90,6 +93,12 @@ impl Profile {
                 edge.1 += time;
                 break;
             }
+        }
+    }
+
+    pub fn copy(&mut self, returns_to: u32, bytes: u32) {
+        if self.on {
+            *self.copies.entry((returns_to, bytes)).or_default() += 1;
         }
     }
 
@@ -142,6 +151,19 @@ impl Profile {
         for ((call, caller), count) in system {
             let (call, caller) = (&program.calls[*call], name(*caller));
             writeln!(out, "system {count:8} {call} <- {caller}")?;
+        }
+        let mut copies: Vec<_> = self.copies.iter().collect();
+        copies.sort_by_key(|((at, bytes), count)| {
+            (std::cmp::Reverse(u64::from(*bytes) * **count), *at)
+        });
+        for ((at, bytes), count) in copies.into_iter().take(300) {
+            let at = at - BASE;
+            let owner = program.functions.partition_point(|f| f.start <= at) - 1;
+            writeln!(
+                out,
+                "copy {count:8} of {bytes:6} B to {at:07x} {}",
+                name(owner)
+            )?;
         }
         Ok(())
     }
