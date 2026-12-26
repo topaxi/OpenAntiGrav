@@ -63,7 +63,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 14587 (23.6%) | 19737 (31.9%) | 25964 (42.0%) | 1535 (2.5%) |
+| HD/Fury | 608 | 61823 | 14775 (23.9%) | 19549 (31.6%) | 25964 (42.0%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 80157 (42.6%) | 64845 (34.4%) | 43182 (22.9%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 96223 (47.0%) | 23642 (11.6%) | 84800 (41.4%) | 1 (0.0%) |
 
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 8.7% on Omega an
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 23.6%, Omega 42.6%, 2048 46.3%.
+matcher column: HD 23.9%, Omega 42.6%, 2048 46.3%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original

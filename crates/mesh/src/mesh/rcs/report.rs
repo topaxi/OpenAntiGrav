@@ -376,6 +376,10 @@ pub struct Report {
     /// `dc_hologramwithstatic` materials left as the generic reading drew them: a picture or a
     /// rate did not read, the slot names another family's glow entry, or the table is full.
     pub static_hologram_unread: usize,
+    /// Material slots the curved banners' programs drew (`super::banner_art`).
+    pub banner_art_bound: usize,
+    /// Slots of those families left to the generic reading.
+    pub banner_art_unread: usize,
     /// `uvdistortion_*plusoverlay*` materials whose screens, clouds, Ossego logo and
     /// distortion values were bound - see `super::uv_overlay`.
     pub uv_overlay_bound: usize,
@@ -811,6 +815,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} static-hologram material(s) on an unread variant or with a picture or rate missing (drawn as the generic reading)"
+            ),
+        } + &match self.banner_art_bound {
+            0 => String::new(),
+            n => format!(", {n} curved banner material(s) with their art and pattern bound"),
+        } + &match self.banner_art_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} curved banner material(s) with a picture or value missing (drawn as the generic reading)"
             ),
         } + &match self.uv_overlay_bound {
             0 => String::new(),

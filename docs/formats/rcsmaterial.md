@@ -5694,3 +5694,67 @@ The plate's scroll rides the world (scenery) clock every other texture scroll us
 simulation ticks and the pre-race flyby: a paused race holds it.
 
 Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).
+
+## The curved banners (2026-12-26)
+
+The large curved trackside banners carry team art through two lit programs that take a second
+picture as well. The generic reading drew the first sampler as the surface's picture, which
+made them a white honeycomb (Sol 2) or flat purple (Ubermall).
+
+Both programs read the vertex's `float4` coordinate `v[8]` in two halves: the art at `v8.zw`,
+the other picture at `v8.xy`.
+
+| Material | Sampler hashes | Art | Other picture |
+|---|---|---|---|
+| `nr_greyscale2colour` | `0x11cb4f74` unit 0, `0x01b8d21d` unit 1 | unit 0, at `v8.zw` | a cell pattern (`reflectcells`), at `v8.xy` |
+| `nr_lcd_strips_alpha` | `0x9965651b` unit 0, `0xdcaf37ac` unit 1 | unit 1 (`*_lcd`, `qirex02_flat`), at `v8.zw` | noise (`animgradient_noisergb`), at `v8.xy` |
+
+`nr_greyscale2colour`, fragment block #3 `@0x1420` with vertex block #3 (confidence 90):
+
+```text
+a     = mix(art, cells * (art.r + art.g + art.b) * 0.333, dot(N, V))
+spec  = the authored specular power 0x7611a2d8, times (1 - cells)
+out   = ((ambient + sun * sat(N.sun)) * a + spec), fogged, / 2
+```
+
+`nr_lcd_strips_alpha`, fragment block #3 `@0x1450` with vertex block #3 (confidence 90):
+
+```text
+n1 = noise(v8.xx).x
+n2 = noise((n1 - dot(N, V)).xx).x
+d  = abs(n2 - art)
+g  = (art.a + dot(N, V)) * (art - d) + d
+out = g * (light * art + 1), alpha = 0x2f1fc695 (0.75)
+```
+
+`|-H1|` in the listing is `-|H1|`: the absolute value applies before the negate, so the second
+operand of the `MAD` is `art - d`. Read as `art + d` the banner washes out to white.
+
+Both textures are decoded from gamma on fetch, like the units read live elsewhere; for the noise
+and the cells this is **chosen, not measured**. The wiring is
+`oag_mesh::mesh::rcs::banner_art` (the pictures and the coordinates) and `shade.wesl`'s modes 55
+and 56; `hd_banner_art_ground_truth.rs` holds the real circuits to it.
+
+Circuits that carry them: greyscale on Sol 2, Metropia (`02_Track`) and Tech De Ra; LCD strips
+on Ubermall and Modesto Heights; each in both directions.
+
+Measured against the original's frames at the same poses, mean absolute grey over the banner
+box, before to after: Sol 2 lap 83 % 74.4 to 4.9 and 62.7 to 2.6; Ubermall Reverse lap 33 %
+29.6 to 9.1, lap 83 % 29.3 to 22.6. The lap 83 % figure is mostly the two captures' camera: our
+whole frame sits 5 to 8 px off the original's, static buildings included. Shifting ours by
+(7, -1) and leaving out the HUD panel takes the banner box from 26.0 to 10.6 with mean colour
+98/88/114 against 99/88/114.
+
+### Other titles
+
+- **2048: checked, applies, not wired.** The HD circuits in the DLC packs ship
+  `nr_greyscale2colour` (Metropia, Sol 2, Tech De Ra) with the same two sampler hashes. It
+  ships no `nr_lcd_strips` material. Its Vita programs were not read.
+- **Omega: checked, applies, not wired.** It ships `NR_greyscale2colour` (and `_1`, `_2`) and
+  `NR_LCD_strips_alpha` with the same sampler hashes. Its compiled programs were not read.
+- **The second coordinate: checked, differs in the declaration.** The banner chunks of 2048's
+  Sol 2 and Omega's Sol 2 and Ubermall declare the same `float4` as HD (`0x875926de`, and
+  `0x1aefe524` for the LCD strips). Where HD puts the two named pairs on its two halves
+  (offsets 10 and 14), both put **both** names on the second half (offset 24 on the Vita, 20
+  on the PS4, with the `float4` at 20 and 16). Which halves their vertex programs read is
+  therefore not known from the declaration, and HD's split is not assumed for them.

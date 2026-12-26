@@ -152,6 +152,11 @@ pub enum Surface {
     },
     /// `nr_twinblend`: the wipe scrolls at `rate` (`mesh::rcs::twin_blend`).
     TwinBlend { rate: f32 },
+    /// `nr_greyscale2colour`: the art, greyed and patterned where the surface faces the eye
+    /// (`mesh::rcs::banner_art`).
+    GreyscaleColour,
+    /// `nr_lcd_strips_alpha`: the art lit and glinted through its noise, blended at `alpha`.
+    LcdStrips { alpha: f32 },
     /// `dc_hologramwithstatic` (`mesh::rcs::static_hologram`).
     StaticHologram {
         advert_rate: f32,
