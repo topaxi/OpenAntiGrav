@@ -67,6 +67,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     circuit_kinds: &["Race", "Classic"],
     circuit_lineages: &[],
     class_rules: &[],
+    class_names: &[],
     // `false`: Pure's own menu offers exactly its four `type="Zone"`
     // circuits and nothing else, checked directly against the disc in
     // `pure_declares_zone_circuits_of_its_own_and_no_prefixed_file`. Unlike

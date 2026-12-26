@@ -76,6 +76,7 @@ const TITLE: &Title = &Title {
         circuit_kinds: &["Race"],
         circuit_lineages: &[],
         class_rules: &[],
+        class_names: &[],
         zone: oag_title::ZoneCircuit::Prefixed("zone_"),
         zone_craft: oag_title::ZoneCraft::ModelsInTeam {
             hull: "Zone",

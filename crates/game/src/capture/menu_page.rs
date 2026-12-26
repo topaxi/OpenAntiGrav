@@ -343,17 +343,18 @@ pub(super) fn menu_page(
     let class = &settings.race.class;
     let raced = oag_raceplay::campaign::unlock::Raced { mode, class };
     let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
+    let circuit = crate::class_names::circuit_of(&offered, &settings.race.track);
     race_sources::supply(
         &mut model,
         title,
-        &track_choices,
+        (&track_choices, circuit),
         teams,
         race_setup,
         strings,
         settings,
     );
     let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
-    query_sources::supply(
+    let union = query_sources::supply(
         &mut model,
         title,
         &track_choices,
@@ -475,6 +476,11 @@ pub(super) fn menu_page(
     for (key, value) in crate::settings::menu_seeds(settings, anisotropy, title, platform) {
         model.seed(key, &value);
     }
+    // After the seed, which is what puts the saved circuit on a mod page's TRACK row.
+    crate::class_names::name_union_rows(&mut model, &union, strings, |name, id| {
+        let track = offered.iter().find(|track| track.id == id)?;
+        (name == title.name).then(|| (title, track.location.clone()))
+    });
     crate::settings::supply_reset(&mut model, title, platform, strings);
     crate::screen::offer_strength_row(&mut model, &screen_filters);
     crate::water_setting::offer_reflection_row(&mut model, title);

@@ -467,3 +467,22 @@ fn the_mode_field_offers_fury_where_the_title_plays_it_and_writes_the_rules_key(
             .all(|event| event.rules.is_none())
     );
 }
+
+/// An event's class reads as its circuit names it, and is still written by its rung.
+#[test]
+fn an_events_class_is_shown_by_its_circuits_names_and_written_by_rung() {
+    let own = || vec![Some("D CLASS".to_string()), None, None, None];
+    let mut editor =
+        Editor::new(choices(), "Names").with_circuit_classes(vec![own(), vec![None; 4]]);
+    editor.select((0, 0));
+    editor.confirm();
+    assert_eq!(
+        editor.label((0, 0), Field::Class).as_deref(),
+        Some("D CLASS")
+    );
+    let def = editor.to_def().unwrap();
+    assert_eq!(def.grids[0].events[0].class.as_deref(), Some("Venom"));
+    editor.select_field(Field::Circuit);
+    editor.cycle(1);
+    assert_eq!(editor.label((0, 0), Field::Class).as_deref(), Some("VENOM"));
+}

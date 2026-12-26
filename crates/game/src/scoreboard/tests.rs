@@ -561,6 +561,33 @@ mod records_table_tests {
         );
     }
 
+    /// RECORDS on a 2048 circuit names its classes as 2048 does, and reads the record under the
+    /// rung's own name.
+    #[test]
+    fn a_2048_circuits_records_are_listed_by_its_class_names() {
+        let model = fixture_menu("records");
+        let entry = r"Data\art\published\environments\altima\track.vex";
+        let mut store = oag_records::Store::default();
+        store.record(
+            oag_records::Key::new("wipeout 2048", Some(entry), "time_trial", "venom"),
+            class_table_observation(true, 6042, Some(1987)),
+        );
+        let table = records_table(
+            &model,
+            oag_2048::TITLE,
+            &store,
+            &Default::default(),
+            |_, _| Some(entry.to_string()),
+        )
+        .expect("a class table");
+        assert_eq!(table[0].0, "D CLASS");
+        assert_eq!(table[0].1, format_lap_time(6042, Precision::Hundredths));
+        assert!(
+            table.iter().all(|(label, _)| label.ends_with("CLASS")),
+            "{table:?}"
+        );
+    }
+
     #[test]
     fn builds_one_row_per_class_off_the_held_mode_and_track() {
         let model = fixture_menu("records");
