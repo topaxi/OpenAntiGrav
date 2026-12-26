@@ -3933,12 +3933,13 @@ PCSX2 2.9.168 refuses the 2.9.39 race states; walk to a race again
 ([pcsx2-debugger.md](../reverse-engineering/pcsx2-debugger.md), "The walk into a race"),
 and answer the 60 Hz prompt `no`: the main-menu state saved on 2.9.168 is 60 Hz.
 
-## Weather in a pair (Pulse PSP, 2026-12-26)
+## Weather in a pair (Pulse and Pure PSP, 2026-12-26)
 
 The mist overlay's pattern and the lens's drops are random held state: two frames of the same place differ
 by tens of grey in the mist alone, so a pair on a weather circuit is taken one of two ways.
 
-- **Off** (`psp-pulse-pair.py --weather off`). The original's mist opacity and target (weather node
+- **Off** (`--weather off` on `psp-pulse-pair.py` and `psp-pure-pair.py`; Pure's node is laid out
+  differently, `docs/rendering/pure-weather.md`, "The node"). The original's mist opacity and target (weather node
   `+0x450`/`+0x454`) are written `0` at the `Weather_Update` stop before the grab, and the draw index
   (resource `+0xb8`, resource at instance `+0x20`) of the lens effect (node `+0x84`) and of the rain or snow
   (node `+0x88`) is written `9`, which draws nothing. Ours draws with `--weather-off`. The writes are listed
@@ -3951,8 +3952,9 @@ by tens of grey in the mist alone, so a pair on a weather circuit is taken one o
   covered section) ours gets `--weather-lens-dry`. The drops and the rain or snow remain random and differ.
 
 `--weather-off`, `--weather-mist` and `--weather-lens-dry` are capture-only: they need `--screenshot` and are
-refused on a network or driven race, and no menu row or setting reads them. `pulse_weather.py` holds the
-reads and writes (`python3 scripts/pulse_weather.py` self-tests its flag formatting).
+refused on a network or driven race, and no menu row or setting reads them. `psp_weather.py` holds both
+titles' offsets, reads and writes (`python3 scripts/psp_weather.py` self-tests its flag formatting). Pure's grab
+is the window at the stop, so four updates run after the writes before it.
 
 A craft posed under a roof shows a wet lens in ours because it is posed from tick 0, where the first section
 edge is "covered to covered" and leaves the lens alone; the original's craft drove there and dried. The flag

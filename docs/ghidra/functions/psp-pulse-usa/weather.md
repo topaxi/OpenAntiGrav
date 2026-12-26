@@ -411,3 +411,14 @@ Title check: HD, 2048 and Omega: not checkable here, the lens is Pulse-only code
   `0x5041805`). Nothing PS2-specific was run live. PS2 is corroboration only, so if the
   PS2 weather is wired, it plays the PSP law. Not wired: the PS2 port's circuits
   load no weather here.
+
+## Switching the weather off in a running race (2026-12-26)
+
+`ParticleSystem_DrawEmitterPool` (`0x08918bf8`) keeps the instance in `s0` and reads its resource at
+instance `+0x20`, then switches on resource `+0xb8`. The lens instance is node `+0x84`, the rain or snow instance
+node `+0x88`: writing `9` to each resource's `+0xb8` draws neither. The mist is switched off by writing `0` to
+the node's opacity and target (`+0x450`/`+0x454`) before `Weather_Update` runs, which copies the opacity into the
+overlay's `+0x94`. Checked on PPSSPP (software renderer): between two frames of one state at one stop, with and
+without the writes, the difference is the mist veil and the drops alone (`docs/tools/compare-page.md`, "Weather in
+a pair"). Confidence **90**.
+

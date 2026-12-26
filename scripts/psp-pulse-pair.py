@@ -64,7 +64,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
 import compare_provenance as cp  # noqa: E402
-import pulse_weather  # noqa: E402
+import psp_weather  # noqa: E402
 
 #: Our race's tick at which the race clock leaves 0: `oag_race::COUNTDOWN_TICKS`, read from ours by `compare_env.go_tick` (one
 #: length for every title today; it was a hard-coded 276 here until 2026-10-21, 4 ticks late).
@@ -775,7 +775,7 @@ def main():
         pickup_widget_state(args.port, args.hold, pair)
     args.weather_flags = []
     if args.weather:
-        args.weather_flags = pulse_weather.apply(args.port, args.weather, pair, args.ram_write)
+        args.weather_flags = psp_weather.apply(args.port, "pulse", args.weather, pair, args.ram_write)
     clock = Debugger(args.port).read_f32(CLOCK_ADDRESS)
     ram_fov = Debugger(args.port).read_f32(CAMERA_FOV_ADDRESS)
     if not 0.0 <= clock <= 3600.0:
