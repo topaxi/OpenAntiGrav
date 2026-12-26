@@ -485,6 +485,11 @@ nothing. Settings and saves stay separate.
   A lender never started or force-stopped answers. Another signing key, `..`
   and opening for writing are refused. Installing the nightly before the release
   grants the permission too. Not checked: after a phone reboot.
+- **Load time on the S21** (2026-12-26, three cold runs, medians, launch to the
+  first race frame): own copy, picked folder, release's copy: Pulse PSP 1.87,
+  1.91, 1.89 s; HD 3.75, 3.93, 4.09 s. HD's p99 frame time while racing was
+  111, 129 and 142 ms; whether a race reads the disc while running is not
+  established, so neither is the cause.
 
 ## Photos and replays
 
