@@ -26,10 +26,8 @@ fn has_lit_pixel(file: &[u8]) -> bool {
     gcn::scan(file).iter().any(|(_, program)| {
         let Ok(program) = program else {
             return false;
-            return false;
         };
         let Ok(reflection) = &program.reflection else {
-            return false;
             return false;
         };
         program.stage == Stage::Pixel

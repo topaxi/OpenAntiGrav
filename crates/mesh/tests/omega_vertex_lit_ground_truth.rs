@@ -13,8 +13,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_assets::psarc::Archive;
-use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface};
+use oag_mesh::mesh::material::{AddKind, GlowWeight, Material, Surface};
 use oag_mesh::mesh::rcs::psp2;
+use oag_mesh::mesh::{DrawCall, Model};
+use oag_rcs::rcsmodel::Factor;
 
 const ARCHIVES: [&str; 4] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -38,6 +40,15 @@ fn open() -> Option<Vec<Archive>> {
     );
     println!("skipping: Omega not extracted");
     None
+}
+
+/// The surface and lighting a draw is drawn with; `Look::index` is the entry plus one, `0` a
+/// plain lit surface.
+fn look_of(model: &Model, draw: &DrawCall) -> Material {
+    match usize::from(draw.look.index).checked_sub(1) {
+        Some(at) => model.looks[at],
+        None => Material::of(Surface::Lit),
+    }
 }
 
 #[test]
@@ -73,7 +84,7 @@ fn omegas_vertex_lit_surfaces_take_their_nova_colour_and_no_ambient() {
             let range = draw.look.vertices.start as usize..draw.look.vertices.end as usize;
             if model.vertices[range].iter().any(|v| v.sun_mask >= 2.0) {
                 assert!(
-                    !model.looks[usize::from(draw.look.index)].lighting.ambient,
+                    !look_of(&model, draw).lighting.ambient,
                     "{circuit}: no constant ambient"
                 );
             }
@@ -196,5 +207,35 @@ fn omegas_two_pair_signs_add_their_moving_picture() {
             }
         )),
         "no two-pair sign"
+    );
+}
+
+/// The Amphiseum's light shafts (`dc_lightcone`): HD's cone, additive over the roof, not an
+/// opaque wedge of their grey noise.
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_light_cones_draw_hds_cone() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let entry = "data/environments/amphiseum/track.final.rcsmodel";
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(entry).expect("the circuit ships");
+    let (model, _) = psp2::build(entry, &blob, None, &mut read).expect("builds");
+    let cones: Vec<_> = model
+        .transparent_draws
+        .iter()
+        .filter(|d| {
+            matches!(
+                look_of(&model, d).surface,
+                Surface::LightCone { gated: false, .. }
+            )
+        })
+        .collect();
+    assert!(!cones.is_empty(), "no light cone among the blended draws");
+    let added = oag_mesh::mesh::rcs::blend_state(Factor::SrcAlpha, Factor::One);
+    assert!(
+        cones.iter().all(|d| d.blend_state == Some(added)),
+        "additive"
     );
 }

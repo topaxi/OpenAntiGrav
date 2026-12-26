@@ -65,6 +65,7 @@ mod glass_reflect_opacity;
 mod glow;
 mod holo_billboard;
 mod hull_colour;
+mod light_cone;
 mod lit_alpha;
 mod normal_map;
 mod nova_phong;
@@ -440,6 +441,7 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let cones = light_cone::plan(&decoded, ps4, &mut glow.emissive);
     // The `alpha_emissive` families add the picture's alpha times `glowtinrt` after the light.
     alpha_emissive::plan(
         &decoded,
@@ -724,6 +726,14 @@ fn build_scanned(
                 Lighting::UNLIT,
             ),
             None if sign_glow => ([1.0; 4], 0.0, role, Lighting::UNLIT),
+            None if cones.of(submesh.material).is_some() => (
+                [1.0; 4],
+                0.0,
+                role | cones
+                    .of(submesh.material)
+                    .map_or(0, |c| c.slot << crate::mesh::slots::MATERIAL_SHIFT),
+                Lighting::UNLIT,
+            ),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (zone_tags::FOG_FLAT, 0.0, role, Lighting::UNLIT)
@@ -1140,7 +1150,9 @@ fn build_scanned(
             look: crate::mesh::Look::of(
                 &mut model.looks,
                 crate::mesh::material::Material::of(
-                    holo.surface(submesh.material)
+                    cones
+                        .surface(submesh.material)
+                        .or_else(|| holo.surface(submesh.material))
                         .or_else(|| clocked.surface(submesh.material))
                         .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
@@ -1200,6 +1212,7 @@ fn build_scanned(
             &phong,
             &sea,
             &holo,
+            &cones,
         ),
         pictures,
         &mut model,
@@ -1207,7 +1220,7 @@ fn build_scanned(
         textures,
         ps4,
     );
-    transparency::route(&decoded, &mut model, &mut report, ps4);
+    transparency::route(&decoded, &cones, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
     Ok((model, report))
 }
