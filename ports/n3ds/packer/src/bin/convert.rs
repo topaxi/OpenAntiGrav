@@ -207,8 +207,14 @@ fn main() -> Result<()> {
         handling.push((team.clone(), file));
     }
     // And what the menu draws with.
-    n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, title, &mut Vec::new())
+    let shell = n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, title, &mut Vec::new())
         .map_err(|e| anyhow!("the disc's front end: {e}"))?;
+    // A race of Pure's ends on pages of its own, which the console reads as it starts.
+    if let Some(source) = &shell.pure_pages {
+        source
+            .read(image, title, &shell.strings)
+            .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
+    }
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
     println!("disc: {} files", rows.len());
@@ -340,17 +346,13 @@ fn main() -> Result<()> {
     )
     .map_err(|e| anyhow!("{e}"))?
     .hud;
-    let digits = matches!(
-        title.hud_art.start_countdown,
-        Some(oag_title::hud::StartCountdown::Digits(_))
-    );
     std::fs::create_dir_all(out.join("countdown"))?;
     for (file, name) in [
         ("digits", n3ds_drive::countdown::DIGITS),
         ("ring", n3ds_drive::countdown::RING),
     ]
     .into_iter()
-    .filter(|_| digits)
+    .filter(|_| title.hud_art.start_countdown.is_some())
     {
         match n3ds_drive::countdown::widget(&hud, name) {
             Ok(widget) => {

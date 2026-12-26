@@ -14,6 +14,7 @@
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
 use ctru::prelude::*;
+use finished::Finished;
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::folders;
 use oag_raceplay::front::tuning::{self, Tuning};
@@ -21,7 +22,6 @@ use n3ds_drive::menu::{Front, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
-use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
 use oag_ui::menu::{Action, Menu, MenuEvent};
@@ -43,6 +43,7 @@ mod cards;
 mod countdown;
 mod craft;
 mod figures;
+mod finished;
 mod home;
 mod launcher;
 mod flame;
@@ -438,8 +439,12 @@ impl World {
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
+                let mut count = self.countdown.as_mut().filter(|_| counting);
+                if let Some(countdown) = count.take_if(|countdown| countdown.under_hud()) {
+                    countdown.draw(screen);
+                }
                 self.hud.draw(screen);
-                if counting && let Some(countdown) = &mut self.countdown {
+                if let Some(countdown) = count {
                     countdown.draw(screen);
                 }
                 if self.page_up
@@ -985,7 +990,8 @@ fn run(
     };
     let mut menu_input = Input::default();
     // The disc's results screens over a finished race.
-    let mut board: Option<Board> = None;
+    let mut board: Option<Finished> = None;
+    let pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
     // The disc's pause page, where the data folder has the menu's extract.
     let mut disc_pause: Option<Menu> = None;
     let mut touched = now();
@@ -1047,7 +1053,7 @@ fn run(
                 link.line(&line);
             }
         }
-        let disc_screens = disc.as_ref().is_some_and(|shell| shell.end_race.is_some());
+        let disc_screens = finished::has(disc.as_ref(), pages.as_ref());
         let mut command = None;
         if menu.is_none() && down.contains(KeyPad::SELECT) {
             command = flow.press(Press::Restart);
@@ -1136,17 +1142,27 @@ fn run(
         if !flow.paused() {
             disc_pause = None;
         }
-        if flow.step() == Step::Results && menu.is_none() && pass.is_none() && disc_screens {
+        if let Some(shell) = &disc
+            && flow.step() == Step::Results
+            && menu.is_none()
+            && pass.is_none()
+            && disc_screens
+        {
             menu_input.begin_frame(menu_held(hid.keys_held()));
             match &mut board {
                 // What is held as the line is crossed is not a press on the table.
-                None => board = Some(Board::of(&session.field)),
+                None => board = Some(Finished::of(&session.field, shell, pages.as_ref())),
                 Some(shown) => {
-                    let chosen = shown.press(&mut menu_input, down.contains(KeyPad::START));
+                    let pressed = down.contains(KeyPad::START);
+                    let chosen = shown.press(&session.field, shell, &mut menu_input, pressed);
                     if chosen.again {
                         command = Some(flow.again());
                     } else if chosen.leave {
                         command = Some(flow.leave());
+                    } else if chosen.next {
+                        // The race starts as one picked in the menu does.
+                        flow.again();
+                        start = Some(finished::next(&offer, &session.pick));
                     }
                 }
             }
@@ -1318,7 +1334,7 @@ fn run(
         } else if let (true, Some(page), Some(shell)) = (flow.paused(), &mut disc_pause, &mut disc) {
             listed = menu_gpu::pause_page(page, shell);
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
-            listed = menu_gpu::board_page(shown, shell);
+            listed = shown.list(shell);
         }
         let overlay: Option<Overlay> = if listed.is_some() {
             None
