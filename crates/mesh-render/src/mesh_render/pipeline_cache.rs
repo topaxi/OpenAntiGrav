@@ -21,7 +21,10 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ahead;
 mod compile;
+pub mod recorded;
 
 pub use compile::Pipeline;
 pub(crate) use compile::Request;
@@ -64,6 +67,24 @@ struct Key {
 }
 
 impl Key {
+    fn of(request: &Request<'_>) -> Self {
+        Self {
+            shader: request.shader.clone(),
+            vertex_entry: request.vertex_entry,
+            vertex_buffers: request.owned_vertex_buffers(),
+            fragment_entry: request.fragment_entry,
+            targets: request.targets.to_vec(),
+            primitive: request.primitive,
+            depth_stencil: request.depth_stencil.clone(),
+            multisample: request.multisample,
+            constants: Self::constants_of(
+                request.constants,
+                request.vertex_entry,
+                request.fragment_entry,
+            ),
+        }
+    }
+
     /// Everything but the shader module (a scope's own), for comparing two scopes' sets.
     #[cfg(test)]
     fn described(&self) -> String {
@@ -135,6 +156,11 @@ struct Cache {
     early: HashSet<Key>,
     /// `(pipelines the early pass compiled, of those asked for by this scope)`.
     early_counts: (u32, u32),
+    /// Pipelines this scope found still compiling on somebody else's worker, for
+    /// [`Scope::finish_compiles`] to wait for.
+    pending: Vec<Pipeline>,
+    /// What this scope found of the pipelines planned in the menus.
+    planned: Planned,
     /// One upload per distinct decoded texture across the whole scene, keyed
     /// by the `Arc`'s address. The `Weak` is what makes the address a safe
     /// key: it keeps the allocation reserved after every strong owner lets go
@@ -170,6 +196,15 @@ struct Cache {
     shader_hits: u32,
     pipeline_calls: u32,
     pipeline_hits: u32,
+}
+
+/// What a scene's scope met of the pipelines [`ahead`] planned.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Planned {
+    /// Planned but not begun when the scene asked, so the scene compiled them.
+    pub untouched: u32,
+    /// Still compiling when the scene asked, so it waited for them.
+    pub compiling: u32,
 }
 
 thread_local! {
@@ -441,15 +476,25 @@ impl Scope {
     /// later misses compile inline. Returns `(pipelines compiled on the workers, reads that
     /// waited for one before this call)`.
     pub fn finish_compiles(&self) -> (u32, u32) {
-        let pool = CACHE.with(|cell| {
-            cell.borrow_mut()
-                .as_mut()
-                .and_then(|cache| cache.pool.take())
+        let (pool, pending) = CACHE.with(|cell| {
+            cell.borrow_mut().as_mut().map_or_else(
+                || (None, Vec::new()),
+                |cache| (cache.pool.take(), std::mem::take(&mut cache.pending)),
+            )
         });
+        for pipeline in &pending {
+            pipeline.wait();
+        }
         pool.map_or((0, 0), |mut pool| {
             let waited = pool.finish();
             (pool.queued, waited)
         })
+    }
+
+    /// What this scope met of the pipelines planned in the menus ([`ahead`]).
+    #[must_use]
+    pub fn planned(&self) -> Planned {
+        with_open_cache(|cache| cache.planned)
     }
 
     /// `(shader module: calls, reused)` over this scope's life so far.
@@ -806,30 +851,40 @@ pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
     CACHE.with(|cell| match cell.borrow_mut().as_mut() {
         None => Pipeline::ready(request.create()),
         Some(cache) => {
-            let key = Key {
-                shader: request.shader.clone(),
-                vertex_entry: request.vertex_entry,
-                vertex_buffers: request.owned_vertex_buffers(),
-                fragment_entry: request.fragment_entry,
-                targets: request.targets.to_vec(),
-                primitive: request.primitive,
-                depth_stencil: request.depth_stencil.clone(),
-                multisample: request.multisample,
-                constants: Key::constants_of(
-                    request.constants,
-                    request.vertex_entry,
-                    request.fragment_entry,
-                ),
-            };
+            let key = Key::of(request);
+            recorded::note(request, cache.shader[1].as_ref() == Some(request.shader));
             cache.pipeline_calls += 1;
             let generation = cache.generation;
+            // One a worker gave up on is asked for afresh, so its error is reported here.
+            if cache
+                .pipelines
+                .get(&key)
+                .is_some_and(|(pipeline, _)| pipeline.gave_up())
+            {
+                cache.pipelines.remove(&key);
+            }
             if let Some((pipeline, used)) = cache.pipelines.get_mut(&key) {
                 cache.pipeline_hits += 1;
                 *used = generation;
                 if cache.early.remove(&key) {
                     cache.early_counts.1 += 1;
                 }
-                return pipeline.clone();
+                let pipeline = pipeline.clone();
+                if pipeline.claim(compile::Claim::Scene) {
+                    // Planned ahead and not begun: this scene compiles it.
+                    cache.planned.untouched += 1;
+                    match cache.pool.as_mut() {
+                        Some(pool) => pool.submit_into(request, &pipeline),
+                        None => pipeline.land(Some(request.create())),
+                    }
+                } else if pipeline.is_compiling_ahead() && !cache.pending.contains(&pipeline) {
+                    cache.planned.compiling += 1;
+                    cache.pending.push(pipeline.clone());
+                    if cache.pool.is_none() {
+                        pipeline.wait();
+                    }
+                }
+                return pipeline;
             }
             let pipeline = match cache.pool.as_mut() {
                 Some(pool) => pool.submit(request),

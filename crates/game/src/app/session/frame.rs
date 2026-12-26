@@ -144,6 +144,8 @@ impl Session {
         self.poll_disc_data();
         self.poll_preps();
         self.poll_foliage_builds();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.tend_pipelines_ahead();
         // Whatever the audio callback could not render while this thread held
         // the mixer lock, said out loud from a thread that can afford to
         // allocate a sentence. Here rather than in the tick loop because a

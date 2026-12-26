@@ -108,29 +108,14 @@ impl StageArt {
 /// textures: the fold frees two of the fragment stage's sampled-texture bindings so the material
 /// group's six fit in WebGPU's guaranteed 16 (`material_layout`'s count test).
 pub(super) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
-    let texture_entry = |binding, view_dimension| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension,
-            multisampled: false,
-        },
-        count: None,
-    };
-    let sampler_entry = |binding| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        count: None,
-    };
+    use super::layouts::{sampler, texture};
     [
-        texture_entry(1, wgpu::TextureViewDimension::D2Array),
-        sampler_entry(2),
-        sampler_entry(3),
-        texture_entry(4, wgpu::TextureViewDimension::D2),
-        sampler_entry(5),
-        texture_entry(10, wgpu::TextureViewDimension::D2Array),
+        texture(1, true),
+        sampler(2, true),
+        sampler(3, true),
+        texture(4, false),
+        sampler(5, true),
+        texture(10, true),
     ]
 }
 
@@ -544,77 +529,7 @@ pub(super) fn scene_bind_group(
     wgpu::Texture,
     RebindResources,
 ) {
-    let zone_entries = layout_entries();
-    let shadow_entries = super::shadow_map::layout_entries();
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        // Labelled for what the buffer holds, which is `Scene` - fog *and*
-        // the light rig. The three "fog" labels here predated `Light`
-        // joining it.
-        label: Some("scene"),
-        entries: &[
-            // Both stages: the fragment stage reads the fog, the rig, the
-            // Zone grade and the shadow map; the vertex stage reads the SPU
-            // vertex-light list (`spu_light_sum`), per vertex as the original
-            // does.
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                // **A dynamic offset**, so a race can keep one block per view and
-                // per kind of scene in a single buffer and bind every drawable of
-                // a kind to it ([`super::SCENE_STRIDE`]); a caller with one block
-                // binds offset `0`.
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: std::num::NonZeroU64::new(super::SCENE_SIZE),
-                },
-                count: None,
-            },
-            // The Zone stage's four textures, their two samplers and the
-            // visualiser lookup, in the *scene* group rather than the
-            // per-material one: they are a property of the race, not of a
-            // material slot, so binding them here uploads them once per
-            // model instead of once per slot naming a material. See
-            // [`layout_entries`].
-            zone_entries[0],
-            zone_entries[1],
-            zone_entries[2],
-            zone_entries[3],
-            zone_entries[4],
-            zone_entries[5],
-            // The shadow map, in the scene group for the same reason the
-            // Zone stage's textures are: it is a property of the frame, not
-            // of a material slot. Bound on every pipeline whether or not
-            // anything shadows - `Scene::shadow.strength` at zero is what
-            // makes it inert, so a title with no map still binds a
-            // placeholder rather than needing a second layout.
-            shadow_entries[0],
-            shadow_entries[1],
-            shadow_entries[2],
-            shadow_entries[3],
-            // The per-craft sun-occlusion array, binding 13 - past everything
-            // above for the same reason, and in this group because a hull
-            // picks its layer by a uniform field rather than by a bind group.
-            // The self-shadow depth array, binding 14, beside it for the same
-            // reason: the same hull compares against the same layer.
-            shadow_entries[4],
-            shadow_entries[5],
-            // The behind-the-glass target, binding 15: a picture of the frame
-            // like the maps above, read by Vineta K's tunnel glass alone.
-            shadow_entries[6],
-            // The per-craft environment probes, binding 16: the circuit's baked
-            // `.probes` blended at each craft, read by a hull whose uniform
-            // names a layer.
-            shadow_entries[7],
-            // The circuit's sky reflection map, binding 17: the engine's
-            // `paraboloidReflectionTex`, read by scenery glass.
-            shadow_entries[8],
-            // The per-craft spherical-harmonic ambient, binding 18: Omega's `shCoeffs`.
-            shadow_entries[9],
-            // The per-draw engine-light masks, binding 19, read by the vertex stage.
-            shadow_entries[10],
-        ],
-    });
+    let layout = super::layouts::scene(device);
 
     // Every pipeline gets a fog buffer, initialised to `Fog::off`. A caller
     // that never writes it therefore renders exactly as it did before fog

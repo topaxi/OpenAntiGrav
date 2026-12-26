@@ -11,7 +11,7 @@
 //! The pipelines are the same either way: one [`Request`] describes one descriptor, and the
 //! sequential path and a worker create it through the same [`Request::create`].
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 /// Everything one of `build`'s render pipelines is created from. Every pipeline `mesh.wesl`
@@ -92,7 +92,7 @@ impl Request<'_> {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn owned(&self) -> Owned {
+    pub(super) fn owned(&self) -> Owned {
         Owned {
             device: self.device.clone(),
             layout: self.layout.clone(),
@@ -115,25 +115,25 @@ pub(super) type OwnedLayout = (u64, wgpu::VertexStepMode, Vec<wgpu::VertexAttrib
 
 /// A [`Request`] that owns what it names, to be created on a worker.
 #[cfg(not(target_arch = "wasm32"))]
-struct Owned {
-    device: wgpu::Device,
-    layout: wgpu::PipelineLayout,
-    label: String,
-    shader: wgpu::ShaderModule,
-    vertex_entry: &'static str,
-    vertex_buffers: Vec<Option<OwnedLayout>>,
-    fragment_entry: &'static str,
-    targets: Vec<Option<wgpu::ColorTargetState>>,
-    primitive: wgpu::PrimitiveState,
-    depth_stencil: Option<wgpu::DepthStencilState>,
-    multisample: wgpu::MultisampleState,
-    constants: Vec<(&'static str, f64)>,
+pub(super) struct Owned {
+    pub(super) device: wgpu::Device,
+    pub(super) layout: wgpu::PipelineLayout,
+    pub(super) label: String,
+    pub(super) shader: wgpu::ShaderModule,
+    pub(super) vertex_entry: &'static str,
+    pub(super) vertex_buffers: Vec<Option<OwnedLayout>>,
+    pub(super) fragment_entry: &'static str,
+    pub(super) targets: Vec<Option<wgpu::ColorTargetState>>,
+    pub(super) primitive: wgpu::PrimitiveState,
+    pub(super) depth_stencil: Option<wgpu::DepthStencilState>,
+    pub(super) multisample: wgpu::MultisampleState,
+    pub(super) constants: Vec<(&'static str, f64)>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Owned {
     /// `with` given the [`Request`] this was made from.
-    fn as_request<R>(&self, with: impl FnOnce(&Request<'_>) -> R) -> R {
+    pub(super) fn as_request<R>(&self, with: impl FnOnce(&Request<'_>) -> R) -> R {
         let vertex_buffers: Vec<Option<wgpu::VertexBufferLayout<'_>>> = self
             .vertex_buffers
             .iter()
@@ -165,7 +165,7 @@ impl Owned {
         })
     }
 
-    fn create(&self) -> wgpu::RenderPipeline {
+    pub(super) fn create(&self) -> wgpu::RenderPipeline {
         self.as_request(|request| request.create())
     }
 }
@@ -176,7 +176,30 @@ impl Owned {
 /// waits for it. Two handles are equal when they are clones of one request, which is what two
 /// equal `wgpu::RenderPipeline`s are too: the same pipeline object.
 #[derive(Clone)]
-pub struct Pipeline(Arc<OnceLock<Option<wgpu::RenderPipeline>>>);
+pub struct Pipeline(Arc<Slot>);
+
+/// Where one pipeline lands, and whether somebody has taken on creating it. A pipeline planned
+/// ahead ([`super::ahead`]) waits here unclaimed: whoever claims it first, a worker of the plan or
+/// a scene that asks for it, is the only one that compiles it.
+struct Slot {
+    created: OnceLock<Option<wgpu::RenderPipeline>>,
+    claimed: AtomicU8,
+}
+
+/// Who creates a pipeline.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub(super) enum Claim {
+    Nobody,
+    /// The scene that asked for it, or its workers.
+    Scene,
+    /// A pass in the menus ([`super::ahead`]).
+    #[cfg_attr(
+        target_arch = "wasm32",
+        allow(dead_code, reason = "no pass on the web")
+    )]
+    Ahead,
+}
 
 /// Reads of a [`Pipeline`] that had to wait for its worker, since the last [`Pool::finish`]
 /// took the count: a scene build that reads its pipelines early serialises on them again.
@@ -185,19 +208,71 @@ static WAITED: AtomicU32 = AtomicU32::new(0);
 impl Pipeline {
     /// A pipeline created already.
     pub(crate) fn ready(pipeline: wgpu::RenderPipeline) -> Self {
-        Self(Arc::new(OnceLock::from(Some(pipeline))))
+        Self(Arc::new(Slot {
+            created: OnceLock::from(Some(pipeline)),
+            claimed: AtomicU8::new(Claim::Scene as u8),
+        }))
+    }
+
+    /// A pipeline nobody has taken on creating yet.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn planned() -> Self {
+        Self(Arc::new(Slot {
+            created: OnceLock::new(),
+            claimed: AtomicU8::new(Claim::Nobody as u8),
+        }))
+    }
+
+    /// Takes on creating the pipeline: `true` for the one caller that must now do it.
+    pub(super) fn claim(&self, by: Claim) -> bool {
+        self.0
+            .claimed
+            .compare_exchange(
+                Claim::Nobody as u8,
+                by as u8,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
+            .is_ok()
+    }
+
+    /// Whether somebody created or is creating the pipeline.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn is_claimed(&self) -> bool {
+        self.0.claimed.load(Ordering::Acquire) != Claim::Nobody as u8
+    }
+
+    /// Whether a pass in the menus is creating the pipeline now.
+    pub(super) fn is_compiling_ahead(&self) -> bool {
+        self.0.claimed.load(Ordering::Acquire) == Claim::Ahead as u8 && !self.is_ready()
+    }
+
+    /// Whether its worker ended without a pipeline.
+    pub(super) fn gave_up(&self) -> bool {
+        matches!(self.0.created.get(), Some(None))
+    }
+
+    /// Lands what the claimer created; `None` where it gave up.
+    pub(super) fn land(&self, created: Option<wgpu::RenderPipeline>) {
+        let _ = self.0.created.set(created);
+    }
+
+    /// Waits until the pipeline has landed.
+    pub(super) fn wait(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.0.created.wait();
     }
 
     /// Whether the pipeline has been created (or its worker gave up on it).
     #[must_use]
     pub fn is_ready(&self) -> bool {
-        self.0.get().is_some()
+        self.0.created.get().is_some()
     }
 
     /// Whether the pipeline exists: created, not given up on.
     #[cfg(test)]
     pub(crate) fn created(&self) -> bool {
-        matches!(self.0.get(), Some(Some(_)))
+        matches!(self.0.created.get(), Some(Some(_)))
     }
 }
 
@@ -205,11 +280,11 @@ impl std::ops::Deref for Pipeline {
     type Target = wgpu::RenderPipeline;
 
     fn deref(&self) -> &wgpu::RenderPipeline {
-        let created = match self.0.get() {
+        let created = match self.0.created.get() {
             Some(created) => created,
             None => {
                 WAITED.fetch_add(1, Ordering::Relaxed);
-                self.0.wait()
+                self.0.created.wait()
             }
         };
         created
@@ -250,7 +325,7 @@ pub(super) struct Pool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type Job = (Owned, Arc<OnceLock<Option<wgpu::RenderPipeline>>>);
+type Job = (Owned, Pipeline);
 
 impl Pool {
     /// `workers` threads, or `None` where none can start (the browser, one thread asked for
@@ -285,7 +360,7 @@ impl Pool {
                             // A process on its way out compiles nothing more for a scene nobody
                             // will see: the slot is filled empty, and only exit reads it.
                             if oag_thread::gpu_workers::stopping() {
-                                let _ = slot.set(None);
+                                slot.land(None);
                                 continue;
                             }
                             let created =
@@ -293,7 +368,7 @@ impl Pool {
                                     request.create()
                                 }))
                                 .ok();
-                            let _ = slot.set(created);
+                            slot.land(created);
                         }
                     });
                 match spawned {
@@ -317,17 +392,25 @@ impl Pool {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let slot = Arc::new(OnceLock::new());
-            let sent = self
-                .jobs
-                .as_ref()
-                .is_some_and(|jobs| jobs.send((request.owned(), Arc::clone(&slot))).is_ok());
-            if !sent {
-                return Pipeline::ready(request.create());
-            }
-            self.queued += 1;
-            Pipeline(slot)
+            let slot = Pipeline::planned();
+            slot.claim(Claim::Scene);
+            self.submit_into(request, &slot);
+            slot
         }
+    }
+
+    /// Hands `request` to a worker, to land in `slot`, which the caller has claimed.
+    pub(super) fn submit_into(&mut self, request: &Request<'_>, slot: &Pipeline) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self
+            .jobs
+            .as_ref()
+            .is_some_and(|jobs| jobs.send((request.owned(), slot.clone())).is_ok())
+        {
+            self.queued += 1;
+            return;
+        }
+        slot.land(Some(request.create()));
     }
 
     /// Waits until every pipeline handed out is created and the workers have ended. Returns

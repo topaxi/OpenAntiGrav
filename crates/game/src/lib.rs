@@ -91,6 +91,7 @@ pub mod official;
 pub mod online;
 pub mod online_screen;
 mod pipeline_cache;
+mod pipeline_recording;
 pub mod prefetch;
 pub mod preview;
 pub mod profile;

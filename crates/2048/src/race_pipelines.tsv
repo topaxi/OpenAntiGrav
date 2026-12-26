@@ -1,0 +1,2469 @@
+# The render pipelines this title's races ask for. Written by scripts/record-race-pipelines.py; do not edit.
+# state: what the pipeline is created from but for its overrides, as TOML.
+# A pipeline: the circuits (bit n: the nth of them), its state and its overrides (the nth of each, from 0).
+circuits	*craft	*craft#zone	*craft#zone_battle	altima	altima#detonator	altima#zone	altima#zone_battle	amphiseum	amphiseum#detonator	amphiseum#zone	amphiseum#zone_battle	anulpha_pass	anulpha_pass#detonator	anulpha_pass#zone	anulpha_pass#zone_battle	arena	arena#detonator	arena#zone	arena#zone_battle	bridge	bridge#detonator	bridge#zone	bridge#zone_battle	cathedral	cathedral#detonator	cathedral#zone	cathedral#zone_battle	chenghou_project	chenghou_project#detonator	chenghou_project#zone	chenghou_project#zone_battle	mall	mall#detonator	mall#zone	mall#zone_battle	metropia	metropia#detonator	metropia#zone	metropia#zone_battle	moa_therma	moa_therma#detonator	moa_therma#zone	moa_therma#zone_battle	modesto_heights	modesto_heights#detonator	modesto_heights#zone	modesto_heights#zone_battle	park	park#detonator	park#zone	park#zone_battle	sebenco_climb	sebenco_climb#detonator	sebenco_climb#zone	sebenco_climb#zone_battle	sol	sol#detonator	sol#zone	sol#zone_battle	sol_2	sol_2#detonator	sol_2#zone	sol_2#zone_battle	square	square#detonator	square#zone	square#zone_battle	subway	subway#detonator	subway#zone	subway#zone_battle	talons_junction	talons_junction#detonator	talons_junction#zone	talons_junction#zone_battle	tech_de_ra	tech_de_ra#detonator	tech_de_ra#zone	tech_de_ra#zone_battle	tower	tower#detonator	tower#zone	tower#zone_battle	ubermall	ubermall#detonator	ubermall#zone	ubermall#zone_battle	vineta_k	vineta_k#detonator	vineta_k#zone	vineta_k#zone_battle	zone_1	zone_1#detonator	zone_1#zone	zone_1#zone_battle	zone_2	zone_2#detonator	zone_2#zone	zone_2#zone_battle	zone_3	zone_3#detonator	zone_3#zone	zone_3#zone_battle	zone_4	zone_4#detonator	zone_4#zone	zone_4#zone_battle
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_depth_only_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 0 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_alpha_test_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "one" }, color = { dstFactor = "one", operation = "add", srcFactor = "one" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src" }, color = { dstFactor = "one", operation = "add", srcFactor = "src" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "src-alpha", operation = "add", srcFactor = "src" }, color = { dstFactor = "src-alpha", operation = "add", srcFactor = "src" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "src", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "src", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend", multisampled = false, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba8unorm", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 15 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less"], fragment = "fs_main_blend_velocity", multisampled = true, streamed = false, targets = [{ blend = { alpha = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" }, color = { dstFactor = "one", operation = "add", srcFactor = "src-alpha" } }, format = "rgba16float", writeMask = 7 }, { blend = { alpha = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "one" }, color = { dstFactor = "one-minus-src-alpha", operation = "add", srcFactor = "src-alpha" } }, format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba16float", writeMask = 15 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = true, depth = [false, "less-equal"], fragment = "fs_main_velocity", multisampled = true, streamed = false, targets = [{ format = "rgba16float", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+state	{ bindless = true, culled = false, depth = [true, "less"], fragment = "fs_main_velocity", multisampled = false, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 7 }, { format = "rg16float", writeMask = 15 }], vertex = "vs_main" }
+override	alpha_test_ref=0.5
+override	effect_lod_bias=-1.5
+override	emissive_rows=0
+override	emissive_rows=1
+override	flame_alpha_scale=0
+override	flame_colour_scale=10
+override	flame_colour_scale=20
+override	flame_colour_scale=3
+override	flame_facing=1
+override	flame_rim_min=0
+override	flame_rim_power=0
+override	flame_rim_scale=0
+override	flame_shading=1
+override	flame_speed=2
+override	flame_speed=3
+override	glow_program=1
+override	glow_stamp=1
+override	light_rig=0
+override	linear_out=1
+override	lit_by_rig=1
+override	material_lod_bias=-1.5
+override	nova_prelit=0
+override	nova_vertices=0
+override	packed_out=1
+override	program_codes=1049089
+override	program_codes=1049345
+override	program_codes=1053185
+override	program_codes=1053249
+override	program_codes=1053441
+override	program_codes=1053513
+override	program_codes=1180163
+override	program_codes=1180227
+override	program_codes=1184259
+override	program_codes=1184515
+override	program_codes=1200899
+override	program_codes=1311297
+override	program_codes=1311299
+override	program_codes=1442563
+override	program_codes=1446659
+override	program_codes=1590017
+override	program_codes=1725187
+override	program_codes=1839873
+override	program_codes=1852161
+override	program_codes=1966595
+override	program_codes=1987331
+override	program_codes=513
+override	program_codes_hi=0
+override	program_codes_hi=1024
+override	program_codes_hi=1280
+override	program_codes_hi=1920
+override	program_codes_hi=1936
+override	program_codes_hi=2432
+override	program_codes_hi=256
+override	program_codes_hi=3328
+override	program_codes_hi=3344
+override	program_codes_hi=384
+override	program_codes_hi=400
+override	program_codes_hi=4718976
+override	program_codes_hi=65792
+override	program_codes_hi=65920
+override	program_codes_hi=896
+override	program_codes_hi=9216
+override	programs_present=0
+override	rate_codes=1
+override	rate_codes=11
+override	rate_codes=17
+override	rate_codes=19
+override	rate_codes=27
+override	rate_codes=3
+override	receives_shadow=1
+override	receives_shadow=2
+override	rig_specular=0
+override	second_read=0
+override	shield_shading=1
+override	simplified_lighting=1
+override	slots_present=2147483864
+override	slots_present=2147483865
+override	slots_present=2147484376
+override	slots_present=2147484377
+override	slots_present=2147484409
+override	slots_present=4278190296
+override	slots_present=4278190553
+override	slots_present=4278190808
+override	slots_present=4278190809
+override	slots_present=4278190840
+override	slots_present=4278190841
+override	slots_present=4278191065
+override	slots_present=4278191097
+override	slots_present=4278321368
+override	slots_present=4278321881
+override	slots_present=4278321913
+override	slots_present=4278322137
+override	slots_present=4278322169
+override	slots_present=4279239641
+override	slots_present=4279239673
+override	slots_present=4286579673
+override	slots_present=4286579705
+override	slots_present=4286710745
+override	slots_present=4286710777
+override	square_decode=1
+override	tangents_present=0
+override	weapon_glow_rows=0
+override	zone_race=0
+override	zone_stage_light=1
+7ffffffffffffffffffffff	33	18 99 69 20 1 80 22 3 101 71 102 19
+7ffffffffffffffffffffff	42	18 99 69 20 1 80 22 3 101 71 102 19
+7ffffffffffffffffffffff	69	18 99 69 20 1 80 22 3 101 71 102 19
+7ffffffffffffffffffffff	73	18 99 69 20 1 80 22 3 101 71 102 19
+77777777777777777777770	31	18 99 20 1 75 22 100 2 62 101 71
+77777777777777777777770	33	18 99 69 20 1 75 22 100 2 62 101 71
+77777777777777777777770	35	18 99 69 20 1 75 22 100 2 62 101 71
+77777777777777777777770	39	18 99 69 20 1 73 80 22 100 3 101 71
+77777777777777777777770	40	18 99 20 1 75 22 100 2 62 101 71
+77777777777777777777770	42	18 99 69 20 1 75 22 100 2 62 101 71
+77777777777777777777770	43	18 99 69 20 1 75 22 100 2 62 101 71
+77777777777777777777770	66	18 99 69 20 1 73 80 22 100 3 101 71
+77777777777777777777770	73	18 99 69 20 1 75 22 100 2 62 101 71
+77777777777777777777770	76	18 99 69 20 1 75 22 100 2 62 101 71
+77577757777777577757770	46	23 20 1 75 22 100 2 62 101 71
+77577757777777577757770	47	23 20 1 75 22 100 2 62 101 71
+77577757777777577757770	79	23 20 1 75 22 100 2 62 101 71
+77677667676777676667760	67	18 99 16 15 20 1 75 22 100 2 62 101 71
+66666666666666666666666	35	18 99 69 20 1 80 22 3 101 71
+66666666666666666666666	43	18 99 69 20 1 80 22 3 101 71
+66666666666666666666666	53	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71
+66666666666666666666666	55	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71
+66666666666666666666666	66	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71
+66666666666666666666666	73	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71
+66666666666666666666666	73	18 99 69 20 1 80 22 3 101 71
+66666666666666666666666	76	18 99 69 20 1 80 22 3 101 71
+66666666666666666666662	53	18 99 69 20 1 73 80 22 100 3 101 71
+8888888888888888888889	35	18 99 69 20 1 80 22 3 101 71 102
+11111111111111111111114	35	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888889	43	18 99 69 20 1 80 22 3 101 71 102
+11111111111111111111114	43	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888889	53	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71 102
+8888888888888888888889	55	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71 102
+8888888888888888888889	66	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71 102
+8888888888888888888889	73	18 99 69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 71 102
+8888888888888888888889	73	18 99 69 20 1 80 22 3 101 71 102
+11111111111111111111114	73	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888889	76	18 99 69 20 1 80 22 3 101 71 102
+11111111111111111111110	8	18 99 0 69 20 1 75 22 100 2 62 101 71
+11111111111111111111110	9	18 99 0 69 20 1 75 22 100 2 62 101 71
+11111111111111111111110	26	18 99 69 20 1 75 22 100 2 62 101 71
+11111111111111111111110	26	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888888	31	18 99 20 1 75 22 100 2 62 101 71 102
+8888888888888888888888	33	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	33	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888888	35	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	35	18 99 69 20 1 82 22 100 3 101 71
+8888888888888888888888	39	18 99 69 20 1 73 80 22 100 3 101 71 102
+8888888888888888888888	40	18 99 20 1 75 22 100 2 62 101 71 102
+8888888888888888888888	42	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	42	18 99 69 20 1 80 22 100 3 101 71
+8888888888888888888888	43	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	43	18 99 69 20 1 82 22 100 3 101 71
+8888888888888888888888	46	23 20 1 75 22 100 2 62 101 71 102
+8888888888888888888888	47	23 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	52	18 99 69 20 1 75 22 100 2 62 101 71
+8888888888888888888888	53	18 99 69 20 1 73 80 22 100 3 101 71 102
+11111111111111111111110	54	18 99 69 20 1 75 22 100 2 62 101 71
+8888888888888888888888	66	18 99 69 20 1 73 80 22 100 3 101 71 102
+11111111111111111111110	66	18 99 69 20 1 75 22 100 2 62 101 71
+8888888888888888888888	73	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	73	18 99 69 20 1 82 22 100 3 101 71
+8888888888888888888888	74	18 99 20 1 75 22 100 2 62 101 71 102
+8888888888888888888888	76	18 99 69 20 1 75 22 100 2 62 101 71 102
+11111111111111111111110	76	18 99 69 20 1 82 22 100 3 101 71
+8888888888888888888888	79	23 20 1 75 22 100 2 62 101 71 102
+7fff80000000000000000000000	0	3 45 46
+7fff80000000000000000000000	1	3 45 46
+7fff80000000000000000000000	14	69 20 1 80 22 3 101 21 17 71 102
+7fff80000000000000000000000	18	69 20 1 80 22 3 101 21 17 71 102
+7fff80000000000000000000000	58	69 20 1 80 22 3 101 21 17 71 102
+7fff80000000000000000000000	62	69 20 1 80 22 3 101 21 17 71 102
+777700000000000000000000000	13	20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	14	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	15	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	16	69 20 1 73 80 22 100 3 101 21 17 71
+777700000000000000000000000	17	20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	18	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	19	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	46	23 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	47	23 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	56	69 20 1 73 80 22 100 3 101 21 17 71
+777700000000000000000000000	57	16 15 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	62	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	64	69 20 1 75 22 100 2 62 101 21 17 71
+777700000000000000000000000	79	23 20 1 75 22 100 2 62 101 21 17 71
+100110101000101110010	74	18 99 20 1 75 22 100 2 62 101 71
+666600000000000000000000000	12	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	14	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	15	69 20 1 80 22 3 101 21 17 71
+666600000000000000000000000	15	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	18	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	19	69 20 1 80 22 3 101 21 17 71
+666600000000000000000000000	19	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	49	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71
+666600000000000000000000000	49	69 20 1 73 80 22 100 3 101 21 17 71
+666600000000000000000000000	51	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71
+666600000000000000000000000	56	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71
+666600000000000000000000000	58	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	59	70 20 1 22 100 101 45 46 65 21 17 71 103 77 2 72
+666600000000000000000000000	59	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	60	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	61	70 20 1 22 100 101 45 46 65 21 17 71 103 77 2 72
+666600000000000000000000000	61	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	62	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71
+666600000000000000000000000	62	69 20 1 80 22 3 101 21 17 71
+666600000000000000000000000	62	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	63	70 20 1 22 100 101 45 46 65 21 17 71 103 77 2 72
+666600000000000000000000000	63	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	64	69 20 1 80 22 3 101 21 17 71
+666600000000000000000000000	64	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+666600000000000000000000000	65	70 20 1 22 100 101 45 46 65 21 17 71 103 77 2 72
+666600000000000000000000000	65	70 20 1 84 22 100 3 101 45 46 65 21 17 71 103
+5858000	2	3 42 53
+5858000	3	3 42 53
+20200000002220000	2	3 45 47
+20200000002220000	3	3 45 47
+200200002000200000000	2	3 24 47
+780000000000	2	3 25 56
+7800000000000000000	2	3 25 61
+780	2	3 26 53
+7800000000000000	2	3 26 60
+7800000000	2	3 27 51
+7800	2	3 29 52
+78000000	2	3 31 49
+78000000	2	3 31 50
+7800000000000000000000	2	3 32 58
+7800000000000000000000	2	3 32 59
+78000000000000000000000	2	3 33 57
+78000000000000	2	3 35 55
+78000000000000000000	2	3 36 48
+78000000000	2	3 43 48
+200200002000200000000	3	3 24 47
+780000000000	3	3 25 56
+7800000000000000000	3	3 25 61
+780	3	3 26 53
+7800000000000000	3	3 26 60
+7800000000	3	3 27 51
+7800	3	3 29 52
+78000000	3	3 31 49
+78000000	3	3 31 50
+7800000000000000000000	3	3 32 58
+7800000000000000000000	3	3 32 59
+78000000000000000000000	3	3 33 57
+78000000000000	3	3 35 55
+78000000000000000000	3	3 36 48
+78000000000	3	3 43 48
+111100000000000000000000000	4	0 69 20 1 75 22 100 2 62 101 21 17 71
+111100000000000000000000000	5	0 69 20 1 75 22 100 2 62 101 21 17 71
+111100000000000000000000000	11	69 20 1 75 22 100 2 62 101 21 17 71
+111100000000000000000000000	11	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	12	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	12	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	13	20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	14	69 20 1 75 22 100 2 62 101 21 17 71 102
+111100000000000000000000000	14	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	14	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	14	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	15	69 20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	15	69 20 1 80 22 3 101 21 17 71 102
+111100000000000000000000000	15	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	15	69 20 1 82 22 100 3 101 21 17 71
+111100000000000000000000000	15	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	15	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	16	69 20 1 73 80 22 100 3 101 21 17 71 102
+88880000000000000000000000	17	20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	18	69 20 1 75 22 100 2 62 101 21 17 71 102
+111100000000000000000000000	18	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	18	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	18	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	19	69 20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	19	69 20 1 80 22 3 101 21 17 71 102
+111100000000000000000000000	19	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	19	69 20 1 82 22 100 3 101 21 17 71
+111100000000000000000000000	19	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	19	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	46	23 20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	47	23 20 1 75 22 100 2 62 101 21 17 71 102
+111100000000000000000000000	48	69 20 1 75 22 100 2 62 101 21 17 71
+88880000000000000000000000	49	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	49	69 20 1 73 80 22 100 3 101 21 17 71 102
+111100000000000000000000000	50	69 20 1 75 22 100 2 62 101 21 17 71
+88880000000000000000000000	51	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	56	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	56	69 20 1 73 80 22 100 3 101 21 17 71 102
+111100000000000000000000000	56	69 20 1 75 22 100 2 62 101 21 17 71
+111100000000000000000000000	58	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	58	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	59	70 20 1 22 100 101 45 46 63 21 17 71 102 77 2 72
+111100000000000000000000000	59	70 20 1 22 100 101 45 46 65 21 17 71 77 2 72
+111100000000000000000000000	59	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	59	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+111100000000000000000000000	60	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	60	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	61	70 20 1 22 100 101 45 46 63 21 17 71 102 77 2 72
+111100000000000000000000000	61	70 20 1 22 100 101 45 46 65 21 17 71 77 2 72
+111100000000000000000000000	61	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	61	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	62	69 20 1 12 10 11 9 4 5 14 8 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	62	69 20 1 75 22 100 2 62 101 21 17 71 102
+111100000000000000000000000	62	69 20 1 80 22 100 3 101 21 17 71
+111100000000000000000000000	62	69 20 1 82 22 100 3 101 21 17 71
+111100000000000000000000000	62	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	62	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	63	20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	63	70 20 1 22 100 101 45 46 63 21 17 71 102 77 2 72
+111100000000000000000000000	63	70 20 1 22 100 101 45 46 65 21 17 71 77 2 72
+111100000000000000000000000	63	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	63	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	64	69 20 1 75 22 100 2 62 101 21 17 71 102
+88880000000000000000000000	64	69 20 1 80 22 3 101 21 17 71 102
+111100000000000000000000000	64	69 20 1 82 22 100 3 101 21 17 71
+111100000000000000000000000	64	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	64	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	65	70 20 1 22 100 101 45 46 63 21 17 71 102 77 2 72
+111100000000000000000000000	65	70 20 1 22 100 101 45 46 65 21 17 71 77 2 72
+111100000000000000000000000	65	70 20 1 82 22 100 3 101 45 46 65 21 17 71
+88880000000000000000000000	65	70 20 1 84 22 100 3 101 45 46 63 21 17 71 102
+88880000000000000000000000	79	23 20 1 75 22 100 2 62 101 21 17 71 102
+580000000000000	2	3 28 54
+580000000	2	3 34 53
+58	2	3 37 54
+5800000000000	2	3 38 54
+580000	2	3 39 54
+580000000000000000000	2	3 40 53
+580000000000000000	2	3 41 53
+58000000000000000	2	3 44 53
+580000000000000	3	3 28 54
+580000000	3	3 34 53
+58	3	3 37 54
+5800000000000	3	3 38 54
+580000	3	3 39 54
+580000000000000000000	3	3 40 53
+580000000000000000	3	3 41 53
+58000000000000000	3	3 44 53
+200000002200000	30	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	33	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	35	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	42	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	43	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	69	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	70	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+200000002200000	70	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	71	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	72	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+200000002200000	72	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	73	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	74	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+200000002200000	74	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	76	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000002200000	78	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+200000002200000	78	18 99 70 20 1 84 22 100 3 101 45 47 65 71
+200000000000200000000	6	18 99 0 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	6	18 99 0 70 20 1 84 22 100 3 101 24 47 65 71
+6000000000000000	6	18 99 0 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	6	18 99 0 70 20 1 85 3 101 35 55 65 71 103
+6000	6	18 99 0 70 20 1 87 3 101 29 52 66 71 103
+60000000	6	18 99 0 70 20 1 90 3 101 31 49 66 71 103
+60000000	6	18 99 0 70 20 1 90 3 101 31 50 66 71 103
+60000000000	6	18 99 0 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	6	18 99 0 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	6	18 99 0 70 20 1 92 3 101 32 59 66 71 103
+600000000000	6	18 99 0 70 20 1 96 3 101 25 56 66 71 103
+600	6	18 99 0 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	6	18 99 0 70 20 1 96 3 101 36 48 66 71 103
+600000000000	6	18 99 0 70 20 1 98 3 101 25 56 66 71 103
+6000000000	6	18 99 0 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	6	18 99 0 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	7	18 99 0 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	7	18 99 0 70 20 1 84 22 100 3 101 24 47 65 71
+6000000000000000	7	18 99 0 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	7	18 99 0 70 20 1 85 3 101 35 55 65 71 103
+6000	7	18 99 0 70 20 1 87 3 101 29 52 66 71 103
+60000000	7	18 99 0 70 20 1 90 3 101 31 49 66 71 103
+60000000	7	18 99 0 70 20 1 90 3 101 31 50 66 71 103
+60000000000	7	18 99 0 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	7	18 99 0 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	7	18 99 0 70 20 1 92 3 101 32 59 66 71 103
+600000000000	7	18 99 0 70 20 1 96 3 101 25 56 66 71 103
+600	7	18 99 0 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	7	18 99 0 70 20 1 96 3 101 36 48 66 71 103
+600000000000	7	18 99 0 70 20 1 98 3 101 25 56 66 71 103
+6000000000	7	18 99 0 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	7	18 99 0 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	8	18 99 0 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	8	18 99 0 70 20 1 84 22 100 3 101 24 47 65 71
+6000000000000000	8	18 99 0 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	8	18 99 0 70 20 1 85 3 101 35 55 65 71 103
+6000	8	18 99 0 70 20 1 87 3 101 29 52 66 71 103
+60000000	8	18 99 0 70 20 1 90 3 101 31 49 66 71 103
+60000000	8	18 99 0 70 20 1 90 3 101 31 50 66 71 103
+60000000000	8	18 99 0 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	8	18 99 0 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	8	18 99 0 70 20 1 92 3 101 32 59 66 71 103
+600000000000	8	18 99 0 70 20 1 96 3 101 25 56 66 71 103
+600	8	18 99 0 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	8	18 99 0 70 20 1 96 3 101 36 48 66 71 103
+600000000000	8	18 99 0 70 20 1 98 3 101 25 56 66 71 103
+6000000000	8	18 99 0 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	8	18 99 0 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	9	18 99 0 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	9	18 99 0 70 20 1 84 22 100 3 101 24 47 65 71
+6000000000000000	9	18 99 0 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	9	18 99 0 70 20 1 85 3 101 35 55 65 71 103
+6000	9	18 99 0 70 20 1 87 3 101 29 52 66 71 103
+60000000	9	18 99 0 70 20 1 90 3 101 31 49 66 71 103
+60000000	9	18 99 0 70 20 1 90 3 101 31 50 66 71 103
+60000000000	9	18 99 0 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	9	18 99 0 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	9	18 99 0 70 20 1 92 3 101 32 59 66 71 103
+600000000000	9	18 99 0 70 20 1 96 3 101 25 56 66 71 103
+600	9	18 99 0 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	9	18 99 0 70 20 1 96 3 101 36 48 66 71 103
+600000000000	9	18 99 0 70 20 1 98 3 101 25 56 66 71 103
+6000000000	9	18 99 0 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	9	18 99 0 70 20 1 98 100 3 101 25 61 66 71 103
+50000000000000000000000	10	18 99 0 70 20 1 81 3 101 71
+6000000000000000	21	18 99 70 20 1 85 3 101 26 60 66 71 103
+600000000000	21	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+60000000000	22	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+600000000000	23	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	23	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	23	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	23	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	23	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	23	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	23	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	23	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+6000	24	18 99 70 20 1 87 3 101 29 52 66 71 103
+600000000000	25	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+6000000000000000	26	18 99 70 20 1 85 3 101 26 60 66 71 103
+6000	26	18 99 70 20 1 87 3 101 29 52 66 71 103
+6000000000000000	27	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	27	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	27	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	27	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	27	18 99 70 20 1 90 3 101 31 50 66 71 103
+6000000000000000000	27	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	27	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	27	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000	27	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+6000000000000000000000	27	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	27	18 99 70 20 1 101 32 59 66 71 103 78 2 19 72 74
+60000000000000000000	27	18 99 70 20 1 101 36 48 66 71 103 77 2 19 72 74
+60000000000	27	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+6000000000000000	28	18 99 70 20 1 85 3 101 26 60 66 71 103
+600000000000	29	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	29	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+200000000000200000000	30	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	30	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	30	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+60000000000000	30	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	30	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	30	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	30	18 99 70 20 1 90 3 101 31 50 66 71 103
+600	30	18 99 70 20 1 96 3 101 26 53 66 71 103
+6000000000000000000	30	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+600000000000	30	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	30	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+500000000	30	18 99 70 20 1 101 34 53 66 71 76 2 19 72 74
+50	30	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+500000000000000000	30	18 99 70 20 1 101 41 53 66 71 76 2 19 72 74
+5000000	30	18 99 70 20 1 101 42 53 66 71 76 2 19 72 74
+50000000000000000	30	18 99 70 20 1 101 44 53 66 71 76 2 19 72 74
+50000000000000000000000	32	18 99 20 1 75 22 100 2 62 101 71
+5	33	18 99 69 20 1 80 22 100 3 101 71 102 19
+200000000000200000000	33	18 99 70 20 1 22 100 101 24 47 63 71 75 2 72 74
+200002000000000000	33	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+20000000000020000	33	18 99 70 20 1 22 100 101 45 47 63 71 75 2 72 74
+2200000	33	18 99 70 20 1 22 100 101 45 47 65 71 75 2 72 74
+200000000000200000000	33	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	33	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	33	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	33	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	33	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	33	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	33	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	33	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	33	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	33	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	33	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	33	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	33	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	33	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	33	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	33	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	33	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	33	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	33	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	33	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000	33	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+500000000000000	33	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000000000000000000000	33	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	33	18 99 70 20 1 101 32 59 66 71 103 78 2 19 72 74
+60000000000000000000000	33	18 99 70 20 1 101 33 57 66 71 103 76 2 19 72 74
+500000000	33	18 99 70 20 1 101 34 53 66 71 76 2 19 72 74
+60000000000000000000	33	18 99 70 20 1 101 36 48 66 71 103 75 2 19 72 74
+60000000000000000000	33	18 99 70 20 1 101 36 48 66 71 103 77 2 19 72 74
+50	33	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	33	18 99 70 20 1 101 38 54 66 71 76 2 19 72 74
+500000	33	18 99 70 20 1 101 39 54 66 71 76 2 19 72 74
+500000000000000000000	33	18 99 70 20 1 101 40 53 66 71 76 2 19 72 74
+500000000000000000	33	18 99 70 20 1 101 41 53 66 71 76 2 19 72 74
+5000000	33	18 99 70 20 1 101 42 53 66 71 76 2 19 72 74
+50000	33	18 99 70 20 1 101 42 53 67 71 76 2 19 72 74
+60000000000	33	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	33	18 99 70 20 1 101 44 53 66 71 76 2 19 72 74
+200000000000200000000	34	18 99 70 20 1 22 100 101 24 47 63 71 75 2 72 74
+200002000000000000	34	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+20000000000020000	34	18 99 70 20 1 22 100 101 45 47 63 71 75 2 72 74
+2200000	34	18 99 70 20 1 22 100 101 45 47 65 71 75 2 72 74
+200000000000200000000	34	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+60000000000000	34	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	34	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	34	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	34	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000000000000	34	18 99 70 20 1 96 3 101 36 48 66 71 103
+6000000000000000000	34	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	34	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	34	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+500000000000000	34	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000000000000000000000	34	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	34	18 99 70 20 1 101 32 59 66 71 103 78 2 19 72 74
+60000000000000000000000	34	18 99 70 20 1 101 33 57 66 71 103 76 2 19 72 74
+500000000	34	18 99 70 20 1 101 34 53 66 71 76 2 19 72 74
+60000000000000000000	34	18 99 70 20 1 101 36 48 66 71 103 75 2 19 72 74
+60000000000000000000	34	18 99 70 20 1 101 36 48 66 71 103 77 2 19 72 74
+50	34	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	34	18 99 70 20 1 101 38 54 66 71 76 2 19 72 74
+500000	34	18 99 70 20 1 101 39 54 66 71 76 2 19 72 74
+500000000000000000000	34	18 99 70 20 1 101 40 53 66 71 76 2 19 72 74
+500000000000000000	34	18 99 70 20 1 101 41 53 66 71 76 2 19 72 74
+5000000	34	18 99 70 20 1 101 42 53 66 71 76 2 19 72 74
+50000	34	18 99 70 20 1 101 42 53 67 71 76 2 19 72 74
+60000000000	34	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	34	18 99 70 20 1 101 44 53 66 71 76 2 19 72 74
+200002000000000000	35	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+200000000000200000000	35	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	35	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	35	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	35	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	35	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	35	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	35	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	35	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	35	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	35	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	35	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	35	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	35	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	35	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	35	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	35	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	35	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	35	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	35	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	35	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000	35	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+6000000000000000000000	35	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	35	18 99 70 20 1 101 32 59 66 71 103 78 2 19 72 74
+60000000000000000000000	35	18 99 70 20 1 101 33 57 66 71 103 76 2 19 72 74
+60000000000000000000	35	18 99 70 20 1 101 36 48 66 71 103 75 2 19 72 74
+60000000000000000000	35	18 99 70 20 1 101 36 48 66 71 103 77 2 19 72 74
+50	35	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	35	18 99 70 20 1 101 38 54 66 71 76 2 19 72 74
+500000000000000000000	35	18 99 70 20 1 101 40 53 66 71 76 2 19 72 74
+500000000000000000	35	18 99 70 20 1 101 41 53 66 71 76 2 19 72 74
+5000000	35	18 99 70 20 1 101 42 53 66 71 76 2 19 72 74
+60000000000	35	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	35	18 99 70 20 1 101 44 53 66 71 76 2 19 72 74
+50000000000000000000000	36	18 99 70 20 1 75 100 2 101 71
+50000000000000000000000	36	18 99 70 20 1 81 3 101 71
+500000000000000000	37	18 99 70 20 1 101 41 53 66 71 76 2 19 72 74
+200000000000200000000	38	18 99 70 20 1 22 100 101 24 47 63 71 75 2 72 74
+20000000000020000	38	18 99 70 20 1 22 100 101 45 47 63 71 75 2 72 74
+2200000	38	18 99 70 20 1 22 100 101 45 47 65 71 75 2 72 74
+500000000000000	38	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+500000000	38	18 99 70 20 1 101 34 53 66 71 76 2 19 72 74
+60000000000000000000	38	18 99 70 20 1 101 36 48 66 71 103 75 2 19 72 74
+50	38	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	38	18 99 70 20 1 101 38 54 66 71 76 2 19 72 74
+500000	38	18 99 70 20 1 101 39 54 66 71 76 2 19 72 74
+500000000000000000000	38	18 99 70 20 1 101 40 53 66 71 76 2 19 72 74
+5000000	38	18 99 70 20 1 101 42 53 66 71 76 2 19 72 74
+50000	38	18 99 70 20 1 101 42 53 67 71 76 2 19 72 74
+50000000000000000	38	18 99 70 20 1 101 44 53 66 71 76 2 19 72 74
+50000000000000000000000	41	18 99 20 1 75 22 100 2 62 101 71
+5	42	18 99 69 20 1 80 22 100 3 101 71 102 19
+200000000000200000000	42	18 99 70 20 1 22 100 101 24 47 63 71 75 2 72 74
+200002000000000000	42	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+20000000000020000	42	18 99 70 20 1 22 100 101 45 47 63 71 75 2 72 74
+2200000	42	18 99 70 20 1 22 100 101 45 47 65 71 75 2 72 74
+200000000000200000000	42	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	42	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	42	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	42	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	42	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	42	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	42	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	42	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	42	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	42	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	42	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	42	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	42	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	42	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	42	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	42	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	42	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	43	18 99 70 20 1 22 100 101 24 47 63 71 75 2 72 74
+200002000000000000	43	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+20000000000020000	43	18 99 70 20 1 22 100 101 45 47 63 71 75 2 72 74
+2200000	43	18 99 70 20 1 22 100 101 45 47 65 71 75 2 72 74
+200000000000200000000	43	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	43	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	43	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	43	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	43	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	43	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	43	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	43	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	43	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	43	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	43	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	43	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	43	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	43	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	43	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	43	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	43	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+600000000000	43	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+6000000000000000000000	43	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	43	18 99 70 20 1 101 32 59 66 71 103 78 2 19 72 74
+60000000000	43	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000000000	44	18 99 70 20 1 75 100 2 101 71
+50000000000000000000000	44	18 99 70 20 1 81 3 101 71
+50000000000000000000000	68	18 99 16 15 20 1 75 22 100 2 62 101 71
+5	69	18 99 69 20 1 80 22 100 3 101 71 102 19
+200000000000200000000	69	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	69	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	69	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	69	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	69	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	69	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	69	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	69	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	69	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	69	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	69	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	69	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	69	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	69	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	69	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	69	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	69	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	70	18 99 70 20 1 22 100 101 24 47 63 71 77 2 72 74
+200002000000000000	70	18 99 70 20 1 22 100 101 24 47 65 71 77 2 72 74
+20000000000020000	70	18 99 70 20 1 22 100 101 45 47 63 71 77 2 72 74
+200000000000200000000	70	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	70	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	70	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	70	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	70	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	70	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	70	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	70	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	70	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	70	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	70	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	70	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	70	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	70	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	70	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	70	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	70	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	70	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	70	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	70	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000000000	70	18 99 70 20 1 101 26 60 66 71 103 78 2 72 74
+6000000000	70	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+500000000000000	70	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000	70	18 99 70 20 1 101 29 52 66 71 103 79 2 19 72 74
+60000000	70	18 99 70 20 1 101 31 49 66 71 103 78 2 72 74
+60000000	70	18 99 70 20 1 101 31 50 66 71 103 78 2 72 74
+6000000000000000000000	70	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	70	18 99 70 20 1 101 32 59 66 71 103 79 2 19 72 74
+500000000	70	18 99 70 20 1 101 34 53 66 71 78 2 19 72 74
+60000000000000	70	18 99 70 20 1 101 35 55 65 71 103 78 2 19 72 74
+60000000000000000000	70	18 99 70 20 1 101 36 48 66 71 103 78 2 19 72 74
+50	70	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	70	18 99 70 20 1 101 38 54 66 71 78 2 19 72 74
+500000	70	18 99 70 20 1 101 39 54 66 71 78 2 19 72 74
+500000000000000000000	70	18 99 70 20 1 101 40 53 66 71 78 2 19 72 74
+500000000000000000	70	18 99 70 20 1 101 41 53 66 71 78 2 72 74
+5000000	70	18 99 70 20 1 101 42 53 66 71 78 2 19 72 74
+50000	70	18 99 70 20 1 101 42 53 67 71 78 2 19 72 74
+60000000000	70	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	70	18 99 70 20 1 101 44 53 66 71 78 2 19 72 74
+200000000000200000000	71	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	71	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	71	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	71	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	71	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	71	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	71	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	71	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	71	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	71	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	71	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	71	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	71	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	71	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	71	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	71	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	71	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	72	18 99 70 20 1 22 100 101 24 47 63 71 77 2 72 74
+200002000000000000	72	18 99 70 20 1 22 100 101 24 47 65 71 77 2 72 74
+20000000000020000	72	18 99 70 20 1 22 100 101 45 47 63 71 77 2 72 74
+200000000000200000000	72	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	72	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	72	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	72	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	72	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	72	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	72	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	72	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	72	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	72	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	72	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	72	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	72	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	72	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	72	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	72	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	72	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	72	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	72	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	72	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000000000	72	18 99 70 20 1 101 26 60 66 71 103 78 2 72 74
+6000000000	72	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+500000000000000	72	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000	72	18 99 70 20 1 101 29 52 66 71 103 79 2 19 72 74
+60000000	72	18 99 70 20 1 101 31 49 66 71 103 78 2 72 74
+60000000	72	18 99 70 20 1 101 31 50 66 71 103 78 2 72 74
+6000000000000000000000	72	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	72	18 99 70 20 1 101 32 59 66 71 103 79 2 19 72 74
+500000000	72	18 99 70 20 1 101 34 53 66 71 78 2 19 72 74
+60000000000000	72	18 99 70 20 1 101 35 55 65 71 103 78 2 19 72 74
+60000000000000000000	72	18 99 70 20 1 101 36 48 66 71 103 78 2 19 72 74
+50	72	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	72	18 99 70 20 1 101 38 54 66 71 78 2 19 72 74
+500000	72	18 99 70 20 1 101 39 54 66 71 78 2 19 72 74
+500000000000000000000	72	18 99 70 20 1 101 40 53 66 71 78 2 19 72 74
+500000000000000000	72	18 99 70 20 1 101 41 53 66 71 78 2 72 74
+5000000	72	18 99 70 20 1 101 42 53 66 71 78 2 19 72 74
+50000	72	18 99 70 20 1 101 42 53 67 71 78 2 19 72 74
+60000000000	72	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	72	18 99 70 20 1 101 44 53 66 71 78 2 19 72 74
+5	73	18 99 69 20 1 80 22 100 3 101 71 102 19
+200000000000200000000	73	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	73	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	73	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	73	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	73	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	73	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	73	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	73	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	73	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	73	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	73	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	73	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	73	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	73	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	73	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	73	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	73	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+200000000000200000000	74	18 99 70 20 1 22 100 101 24 47 63 71 77 2 72 74
+200002000000000000	74	18 99 70 20 1 22 100 101 24 47 65 71 77 2 72 74
+20000000000020000	74	18 99 70 20 1 22 100 101 45 47 63 71 77 2 72 74
+200000000000200000000	74	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	74	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	74	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	74	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	74	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	74	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	74	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	74	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	74	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	74	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	74	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	74	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	74	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	74	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	74	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	74	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	74	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	74	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	74	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	74	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000000000	74	18 99 70 20 1 101 26 60 66 71 103 78 2 72 74
+6000000000	74	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+500000000000000	74	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000	74	18 99 70 20 1 101 29 52 66 71 103 79 2 19 72 74
+60000000	74	18 99 70 20 1 101 31 49 66 71 103 78 2 72 74
+60000000	74	18 99 70 20 1 101 31 50 66 71 103 78 2 72 74
+6000000000000000000000	74	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	74	18 99 70 20 1 101 32 59 66 71 103 79 2 19 72 74
+500000000	74	18 99 70 20 1 101 34 53 66 71 78 2 19 72 74
+60000000000000	74	18 99 70 20 1 101 35 55 65 71 103 78 2 19 72 74
+60000000000000000000	74	18 99 70 20 1 101 36 48 66 71 103 78 2 19 72 74
+50	74	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	74	18 99 70 20 1 101 38 54 66 71 78 2 19 72 74
+500000	74	18 99 70 20 1 101 39 54 66 71 78 2 19 72 74
+500000000000000000000	74	18 99 70 20 1 101 40 53 66 71 78 2 19 72 74
+500000000000000000	74	18 99 70 20 1 101 41 53 66 71 78 2 72 74
+5000000	74	18 99 70 20 1 101 42 53 66 71 78 2 19 72 74
+50000	74	18 99 70 20 1 101 42 53 67 71 78 2 19 72 74
+60000000000	74	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	74	18 99 70 20 1 101 44 53 66 71 78 2 19 72 74
+200000000000200000000	76	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	76	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	76	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	76	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	76	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	76	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	76	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	76	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	76	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	76	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	76	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	76	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	76	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	76	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	76	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	76	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	76	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+50000000000000000000000	77	18 99 70 20 1 75 100 2 101 71
+50000000000000000000000	77	18 99 70 20 1 81 3 101 71
+200000000000200000000	78	18 99 70 20 1 22 100 101 24 47 63 71 77 2 72 74
+200002000000000000	78	18 99 70 20 1 22 100 101 24 47 65 71 77 2 72 74
+20000000000020000	78	18 99 70 20 1 22 100 101 45 47 63 71 77 2 72 74
+200000000000200000000	78	18 99 70 20 1 84 22 100 3 101 24 47 63 71
+200002000000000000	78	18 99 70 20 1 84 22 100 3 101 24 47 65 71
+20000000000020000	78	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+6000000000000000	78	18 99 70 20 1 85 3 101 26 60 66 71 103
+60000000000000	78	18 99 70 20 1 85 3 101 35 55 65 71 103
+6000	78	18 99 70 20 1 87 3 101 29 52 66 71 103
+60000000	78	18 99 70 20 1 90 3 101 31 49 66 71 103
+60000000	78	18 99 70 20 1 90 3 101 31 50 66 71 103
+60000000000	78	18 99 70 20 1 90 3 101 43 48 66 71 103
+6000000000000000000000	78	18 99 70 20 1 92 3 101 32 58 66 71 103
+6000000000000000000000	78	18 99 70 20 1 92 3 101 32 59 66 71 103
+600000000000	78	18 99 70 20 1 96 3 101 25 56 66 71 103
+600	78	18 99 70 20 1 96 3 101 26 53 66 71 103
+60000000000000000000	78	18 99 70 20 1 96 3 101 36 48 66 71 103
+600000000000	78	18 99 70 20 1 98 3 101 25 56 66 71 103
+6000000000	78	18 99 70 20 1 98 3 101 27 51 66 71 103
+6000000000000000000	78	18 99 70 20 1 98 100 3 101 25 61 66 71 103
+6000000000000000000	78	18 99 70 20 1 100 101 25 61 66 71 103 78 2 19 72 74
+600000000000	78	18 99 70 20 1 101 25 56 66 71 103 78 2 19 72 74
+600	78	18 99 70 20 1 101 26 53 66 71 103 78 2 19 72 74
+6000000000000000	78	18 99 70 20 1 101 26 60 66 71 103 78 2 72 74
+6000000000	78	18 99 70 20 1 101 27 51 66 71 103 78 2 19 72 74
+500000000000000	78	18 99 70 20 1 101 28 54 66 71 78 2 19 72 74
+6000	78	18 99 70 20 1 101 29 52 66 71 103 79 2 19 72 74
+60000000	78	18 99 70 20 1 101 31 49 66 71 103 78 2 72 74
+60000000	78	18 99 70 20 1 101 31 50 66 71 103 78 2 72 74
+6000000000000000000000	78	18 99 70 20 1 101 32 58 66 71 103 78 2 19 72 74
+6000000000000000000000	78	18 99 70 20 1 101 32 59 66 71 103 79 2 19 72 74
+500000000	78	18 99 70 20 1 101 34 53 66 71 78 2 19 72 74
+60000000000000	78	18 99 70 20 1 101 35 55 65 71 103 78 2 19 72 74
+60000000000000000000	78	18 99 70 20 1 101 36 48 66 71 103 78 2 19 72 74
+50	78	18 99 70 20 1 101 37 54 65 71 78 2 19 72 74
+5000000000000	78	18 99 70 20 1 101 38 54 66 71 78 2 19 72 74
+500000	78	18 99 70 20 1 101 39 54 66 71 78 2 19 72 74
+500000000000000000000	78	18 99 70 20 1 101 40 53 66 71 78 2 19 72 74
+500000000000000000	78	18 99 70 20 1 101 41 53 66 71 78 2 72 74
+5000000	78	18 99 70 20 1 101 42 53 66 71 78 2 19 72 74
+50000	78	18 99 70 20 1 101 42 53 67 71 78 2 19 72 74
+60000000000	78	18 99 70 20 1 101 43 48 66 71 103 78 2 19 72 74
+50000000000000000	78	18 99 70 20 1 101 44 53 66 71 78 2 19 72 74
+20	2	3 30 47
+20	3	3 30 47
+1000000000000000	6	18 99 0 70 20 1 83 3 101 26 60 66 71
+10000000000000	6	18 99 0 70 20 1 83 3 101 35 55 65 71
+10	6	18 99 0 70 20 1 83 3 101 37 54 65 71
+20	6	18 99 0 70 20 1 84 22 3 101 30 47 65 71
+20000000000000000	6	18 99 0 70 20 1 84 22 100 3 101 45 47 63 71
+800000000000000	6	18 99 0 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	6	18 99 0 70 20 1 85 3 101 35 55 63 71 102
+8	6	18 99 0 70 20 1 85 3 101 37 54 63 71 102
+40	6	18 99 0 70 20 1 85 3 101 37 54 65 71
+100000000000000	6	18 99 0 70 20 1 86 3 101 28 54 66 71
+1000	6	18 99 0 70 20 1 86 3 101 29 52 66 71
+100000000	6	18 99 0 70 20 1 86 3 101 34 53 66 71
+1000000000000	6	18 99 0 70 20 1 86 3 101 38 54 66 71
+100000	6	18 99 0 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	6	18 99 0 70 20 1 86 3 101 40 53 66 71
+100000000000000000	6	18 99 0 70 20 1 86 3 101 41 53 66 71
+1000000	6	18 99 0 70 20 1 86 3 101 42 53 66 71
+10000	6	18 99 0 70 20 1 86 3 101 42 53 67 71
+10000000000000000	6	18 99 0 70 20 1 86 3 101 44 53 66 71
+400000000000000	6	18 99 0 70 20 1 87 3 101 28 54 66 71
+80000000000000	6	18 99 0 70 20 1 87 3 101 28 54 68 71 102
+800	6	18 99 0 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	6	18 99 0 70 20 1 87 3 101 33 57 66 71 103
+400000000	6	18 99 0 70 20 1 87 3 101 34 53 66 71
+80000000	6	18 99 0 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	6	18 99 0 70 20 1 87 3 101 38 54 66 71
+800000000000	6	18 99 0 70 20 1 87 3 101 38 54 68 71 102
+400000	6	18 99 0 70 20 1 87 3 101 39 54 66 71
+80000	6	18 99 0 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	6	18 99 0 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	6	18 99 0 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	6	18 99 0 70 20 1 87 3 101 41 53 66 71
+80000000000000000	6	18 99 0 70 20 1 87 3 101 41 53 68 71 102
+8000	6	18 99 0 70 20 1 87 3 101 42 53 64 71 102
+4000000	6	18 99 0 70 20 1 87 3 101 42 53 66 71
+40000	6	18 99 0 70 20 1 87 3 101 42 53 67 71
+800000	6	18 99 0 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	6	18 99 0 70 20 1 87 3 101 44 53 66 71
+8000000000000000	6	18 99 0 70 20 1 87 3 101 44 53 68 71 102
+10000000	6	18 99 0 70 20 1 89 3 101 31 49 66 71
+10000000	6	18 99 0 70 20 1 89 3 101 31 50 66 71
+10000000000	6	18 99 0 70 20 1 89 3 101 43 48 66 71
+8000000	6	18 99 0 70 20 1 90 3 101 31 49 68 71 102
+8000000	6	18 99 0 70 20 1 90 3 101 31 50 68 71 102
+8000000000	6	18 99 0 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	6	18 99 0 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	6	18 99 0 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	6	18 99 0 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	6	18 99 0 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	6	18 99 0 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	6	18 99 0 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	6	18 99 0 70 20 1 94 3 101 33 57 68 71 102
+100000000000	6	18 99 0 70 20 1 95 3 101 25 56 66 71
+100	6	18 99 0 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	6	18 99 0 70 20 1 95 3 101 36 48 66 71
+80000000000	6	18 99 0 70 20 1 96 3 101 25 56 68 71 102
+80	6	18 99 0 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	6	18 99 0 70 20 1 96 3 101 36 48 68 71 102
+100000000000	6	18 99 0 70 20 1 97 3 101 25 56 66 71
+1000000000	6	18 99 0 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	6	18 99 0 70 20 1 97 100 3 101 25 61 66 71
+80000000000	6	18 99 0 70 20 1 98 3 101 25 56 68 71 102
+800000000	6	18 99 0 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	6	18 99 0 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000	7	18 99 0 70 20 1 83 3 101 26 60 66 71
+10000000000000	7	18 99 0 70 20 1 83 3 101 35 55 65 71
+10	7	18 99 0 70 20 1 83 3 101 37 54 65 71
+20	7	18 99 0 70 20 1 84 22 3 101 30 47 65 71
+20000000000000000	7	18 99 0 70 20 1 84 22 100 3 101 45 47 63 71
+800000000000000	7	18 99 0 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	7	18 99 0 70 20 1 85 3 101 35 55 63 71 102
+8	7	18 99 0 70 20 1 85 3 101 37 54 63 71 102
+40	7	18 99 0 70 20 1 85 3 101 37 54 65 71
+100000000000000	7	18 99 0 70 20 1 86 3 101 28 54 66 71
+1000	7	18 99 0 70 20 1 86 3 101 29 52 66 71
+100000000	7	18 99 0 70 20 1 86 3 101 34 53 66 71
+1000000000000	7	18 99 0 70 20 1 86 3 101 38 54 66 71
+100000	7	18 99 0 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	7	18 99 0 70 20 1 86 3 101 40 53 66 71
+100000000000000000	7	18 99 0 70 20 1 86 3 101 41 53 66 71
+1000000	7	18 99 0 70 20 1 86 3 101 42 53 66 71
+10000	7	18 99 0 70 20 1 86 3 101 42 53 67 71
+10000000000000000	7	18 99 0 70 20 1 86 3 101 44 53 66 71
+400000000000000	7	18 99 0 70 20 1 87 3 101 28 54 66 71
+80000000000000	7	18 99 0 70 20 1 87 3 101 28 54 68 71 102
+800	7	18 99 0 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	7	18 99 0 70 20 1 87 3 101 33 57 66 71 103
+400000000	7	18 99 0 70 20 1 87 3 101 34 53 66 71
+80000000	7	18 99 0 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	7	18 99 0 70 20 1 87 3 101 38 54 66 71
+800000000000	7	18 99 0 70 20 1 87 3 101 38 54 68 71 102
+400000	7	18 99 0 70 20 1 87 3 101 39 54 66 71
+80000	7	18 99 0 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	7	18 99 0 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	7	18 99 0 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	7	18 99 0 70 20 1 87 3 101 41 53 66 71
+80000000000000000	7	18 99 0 70 20 1 87 3 101 41 53 68 71 102
+8000	7	18 99 0 70 20 1 87 3 101 42 53 64 71 102
+4000000	7	18 99 0 70 20 1 87 3 101 42 53 66 71
+40000	7	18 99 0 70 20 1 87 3 101 42 53 67 71
+800000	7	18 99 0 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	7	18 99 0 70 20 1 87 3 101 44 53 66 71
+8000000000000000	7	18 99 0 70 20 1 87 3 101 44 53 68 71 102
+10000000	7	18 99 0 70 20 1 89 3 101 31 49 66 71
+10000000	7	18 99 0 70 20 1 89 3 101 31 50 66 71
+10000000000	7	18 99 0 70 20 1 89 3 101 43 48 66 71
+8000000	7	18 99 0 70 20 1 90 3 101 31 49 68 71 102
+8000000	7	18 99 0 70 20 1 90 3 101 31 50 68 71 102
+8000000000	7	18 99 0 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	7	18 99 0 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	7	18 99 0 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	7	18 99 0 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	7	18 99 0 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	7	18 99 0 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	7	18 99 0 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	7	18 99 0 70 20 1 94 3 101 33 57 68 71 102
+100000000000	7	18 99 0 70 20 1 95 3 101 25 56 66 71
+100	7	18 99 0 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	7	18 99 0 70 20 1 95 3 101 36 48 66 71
+80000000000	7	18 99 0 70 20 1 96 3 101 25 56 68 71 102
+80	7	18 99 0 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	7	18 99 0 70 20 1 96 3 101 36 48 68 71 102
+100000000000	7	18 99 0 70 20 1 97 3 101 25 56 66 71
+1000000000	7	18 99 0 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	7	18 99 0 70 20 1 97 100 3 101 25 61 66 71
+80000000000	7	18 99 0 70 20 1 98 3 101 25 56 68 71 102
+800000000	7	18 99 0 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	7	18 99 0 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000	8	18 99 0 70 20 1 83 3 101 26 60 66 71
+10000000000000	8	18 99 0 70 20 1 83 3 101 35 55 65 71
+10	8	18 99 0 70 20 1 83 3 101 37 54 65 71
+20	8	18 99 0 70 20 1 84 22 3 101 30 47 65 71
+20000000000000000	8	18 99 0 70 20 1 84 22 100 3 101 45 47 63 71
+800000000000000	8	18 99 0 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	8	18 99 0 70 20 1 85 3 101 35 55 63 71 102
+8	8	18 99 0 70 20 1 85 3 101 37 54 63 71 102
+40	8	18 99 0 70 20 1 85 3 101 37 54 65 71
+100000000000000	8	18 99 0 70 20 1 86 3 101 28 54 66 71
+1000	8	18 99 0 70 20 1 86 3 101 29 52 66 71
+100000000	8	18 99 0 70 20 1 86 3 101 34 53 66 71
+1000000000000	8	18 99 0 70 20 1 86 3 101 38 54 66 71
+100000	8	18 99 0 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	8	18 99 0 70 20 1 86 3 101 40 53 66 71
+100000000000000000	8	18 99 0 70 20 1 86 3 101 41 53 66 71
+1000000	8	18 99 0 70 20 1 86 3 101 42 53 66 71
+10000	8	18 99 0 70 20 1 86 3 101 42 53 67 71
+10000000000000000	8	18 99 0 70 20 1 86 3 101 44 53 66 71
+400000000000000	8	18 99 0 70 20 1 87 3 101 28 54 66 71
+80000000000000	8	18 99 0 70 20 1 87 3 101 28 54 68 71 102
+800	8	18 99 0 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	8	18 99 0 70 20 1 87 3 101 33 57 66 71 103
+400000000	8	18 99 0 70 20 1 87 3 101 34 53 66 71
+80000000	8	18 99 0 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	8	18 99 0 70 20 1 87 3 101 38 54 66 71
+800000000000	8	18 99 0 70 20 1 87 3 101 38 54 68 71 102
+400000	8	18 99 0 70 20 1 87 3 101 39 54 66 71
+80000	8	18 99 0 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	8	18 99 0 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	8	18 99 0 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	8	18 99 0 70 20 1 87 3 101 41 53 66 71
+80000000000000000	8	18 99 0 70 20 1 87 3 101 41 53 68 71 102
+8000	8	18 99 0 70 20 1 87 3 101 42 53 64 71 102
+4000000	8	18 99 0 70 20 1 87 3 101 42 53 66 71
+40000	8	18 99 0 70 20 1 87 3 101 42 53 67 71
+800000	8	18 99 0 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	8	18 99 0 70 20 1 87 3 101 44 53 66 71
+8000000000000000	8	18 99 0 70 20 1 87 3 101 44 53 68 71 102
+10000000	8	18 99 0 70 20 1 89 3 101 31 49 66 71
+10000000	8	18 99 0 70 20 1 89 3 101 31 50 66 71
+10000000000	8	18 99 0 70 20 1 89 3 101 43 48 66 71
+8000000	8	18 99 0 70 20 1 90 3 101 31 49 68 71 102
+8000000	8	18 99 0 70 20 1 90 3 101 31 50 68 71 102
+8000000000	8	18 99 0 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	8	18 99 0 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	8	18 99 0 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	8	18 99 0 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	8	18 99 0 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	8	18 99 0 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	8	18 99 0 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	8	18 99 0 70 20 1 94 3 101 33 57 68 71 102
+100000000000	8	18 99 0 70 20 1 95 3 101 25 56 66 71
+100	8	18 99 0 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	8	18 99 0 70 20 1 95 3 101 36 48 66 71
+80000000000	8	18 99 0 70 20 1 96 3 101 25 56 68 71 102
+80	8	18 99 0 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	8	18 99 0 70 20 1 96 3 101 36 48 68 71 102
+100000000000	8	18 99 0 70 20 1 97 3 101 25 56 66 71
+1000000000	8	18 99 0 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	8	18 99 0 70 20 1 97 100 3 101 25 61 66 71
+80000000000	8	18 99 0 70 20 1 98 3 101 25 56 68 71 102
+800000000	8	18 99 0 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	8	18 99 0 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000	9	18 99 0 70 20 1 83 3 101 26 60 66 71
+10000000000000	9	18 99 0 70 20 1 83 3 101 35 55 65 71
+10	9	18 99 0 70 20 1 83 3 101 37 54 65 71
+20	9	18 99 0 70 20 1 84 22 3 101 30 47 65 71
+20000000000000000	9	18 99 0 70 20 1 84 22 100 3 101 45 47 63 71
+800000000000000	9	18 99 0 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	9	18 99 0 70 20 1 85 3 101 35 55 63 71 102
+8	9	18 99 0 70 20 1 85 3 101 37 54 63 71 102
+40	9	18 99 0 70 20 1 85 3 101 37 54 65 71
+100000000000000	9	18 99 0 70 20 1 86 3 101 28 54 66 71
+1000	9	18 99 0 70 20 1 86 3 101 29 52 66 71
+100000000	9	18 99 0 70 20 1 86 3 101 34 53 66 71
+1000000000000	9	18 99 0 70 20 1 86 3 101 38 54 66 71
+100000	9	18 99 0 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	9	18 99 0 70 20 1 86 3 101 40 53 66 71
+100000000000000000	9	18 99 0 70 20 1 86 3 101 41 53 66 71
+1000000	9	18 99 0 70 20 1 86 3 101 42 53 66 71
+10000	9	18 99 0 70 20 1 86 3 101 42 53 67 71
+10000000000000000	9	18 99 0 70 20 1 86 3 101 44 53 66 71
+400000000000000	9	18 99 0 70 20 1 87 3 101 28 54 66 71
+80000000000000	9	18 99 0 70 20 1 87 3 101 28 54 68 71 102
+800	9	18 99 0 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	9	18 99 0 70 20 1 87 3 101 33 57 66 71 103
+400000000	9	18 99 0 70 20 1 87 3 101 34 53 66 71
+80000000	9	18 99 0 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	9	18 99 0 70 20 1 87 3 101 38 54 66 71
+800000000000	9	18 99 0 70 20 1 87 3 101 38 54 68 71 102
+400000	9	18 99 0 70 20 1 87 3 101 39 54 66 71
+80000	9	18 99 0 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	9	18 99 0 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	9	18 99 0 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	9	18 99 0 70 20 1 87 3 101 41 53 66 71
+80000000000000000	9	18 99 0 70 20 1 87 3 101 41 53 68 71 102
+8000	9	18 99 0 70 20 1 87 3 101 42 53 64 71 102
+4000000	9	18 99 0 70 20 1 87 3 101 42 53 66 71
+40000	9	18 99 0 70 20 1 87 3 101 42 53 67 71
+800000	9	18 99 0 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	9	18 99 0 70 20 1 87 3 101 44 53 66 71
+8000000000000000	9	18 99 0 70 20 1 87 3 101 44 53 68 71 102
+10000000	9	18 99 0 70 20 1 89 3 101 31 49 66 71
+10000000	9	18 99 0 70 20 1 89 3 101 31 50 66 71
+10000000000	9	18 99 0 70 20 1 89 3 101 43 48 66 71
+8000000	9	18 99 0 70 20 1 90 3 101 31 49 68 71 102
+8000000	9	18 99 0 70 20 1 90 3 101 31 50 68 71 102
+8000000000	9	18 99 0 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	9	18 99 0 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	9	18 99 0 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	9	18 99 0 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	9	18 99 0 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	9	18 99 0 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	9	18 99 0 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	9	18 99 0 70 20 1 94 3 101 33 57 68 71 102
+100000000000	9	18 99 0 70 20 1 95 3 101 25 56 66 71
+100	9	18 99 0 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	9	18 99 0 70 20 1 95 3 101 36 48 66 71
+80000000000	9	18 99 0 70 20 1 96 3 101 25 56 68 71 102
+80	9	18 99 0 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	9	18 99 0 70 20 1 96 3 101 36 48 68 71 102
+100000000000	9	18 99 0 70 20 1 97 3 101 25 56 66 71
+1000000000	9	18 99 0 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	9	18 99 0 70 20 1 97 100 3 101 25 61 66 71
+80000000000	9	18 99 0 70 20 1 98 3 101 25 56 68 71 102
+800000000	9	18 99 0 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	9	18 99 0 70 20 1 98 100 3 101 25 61 68 71 102
+8000000000000000000000	10	18 99 0 70 20 1 81 3 101 71 102
+1	20	18 99 69 20 1 75 22 100 2 62 101 71 102 19
+1	20	18 99 69 20 1 80 22 3 101 71 102 19
+1	20	18 99 69 20 1 80 22 100 3 101 71 102
+2	20	18 99 69 20 1 88 22 3 101 71
+2	20	18 99 69 20 1 88 22 3 101 71 102 19
+1000000000000000	21	18 99 70 20 1 83 3 101 26 60 66 71
+800000000000000	21	18 99 70 20 1 85 3 101 26 60 68 71 102
+100000000000	21	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	21	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+10000000000	22	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	22	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+100000000000	23	18 99 70 20 1 95 3 101 25 56 66 71
+100	23	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	23	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	23	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	23	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	23	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	23	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	23	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	23	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	23	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	23	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	23	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	23	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	23	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	23	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	23	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+1000	24	18 99 70 20 1 86 3 101 29 52 66 71
+800	24	18 99 70 20 1 87 3 101 29 52 68 71 102
+100000000000	25	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	25	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+1000000000000000	26	18 99 70 20 1 83 3 101 26 60 66 71
+800000000000000	26	18 99 70 20 1 85 3 101 26 60 68 71 102
+1000	26	18 99 70 20 1 86 3 101 29 52 66 71
+800	26	18 99 70 20 1 87 3 101 29 52 68 71 102
+1000000000000000	27	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	27	18 99 70 20 1 83 3 101 35 55 65 71
+800000000000000	27	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	27	18 99 70 20 1 85 3 101 35 55 63 71 102
+1000	27	18 99 70 20 1 86 3 101 29 52 66 71
+800	27	18 99 70 20 1 87 3 101 29 52 68 71 102
+10000000	27	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	27	18 99 70 20 1 89 3 101 31 50 66 71
+8000000	27	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	27	18 99 70 20 1 90 3 101 31 50 68 71 102
+1000000000000000000	27	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	27	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	27	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	27	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	27	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	27	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000	27	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	27	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+1000000000000000000000	27	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	27	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	27	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	27	18 99 70 20 1 101 32 59 68 71 102 78 2 19 72 74
+10000000000000000000	27	18 99 70 20 1 101 36 48 66 71 77 2 19 72 74
+8000000000000000000	27	18 99 70 20 1 101 36 48 68 71 102 77 2 19 72 74
+10000000000	27	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	27	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+1000000000000000	28	18 99 70 20 1 83 3 101 26 60 66 71
+800000000000000	28	18 99 70 20 1 85 3 101 26 60 68 71 102
+100000000000	29	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	29	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	29	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	29	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+200000000000000000	30	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+20	30	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+10000000000000	30	18 99 70 20 1 83 3 101 35 55 65 71
+10	30	18 99 70 20 1 83 3 101 37 54 65 71
+20	30	18 99 70 20 1 84 22 3 101 30 47 65 71
+8000000000000	30	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	30	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	30	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	30	18 99 70 20 1 86 3 101 28 54 66 71
+1000	30	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	30	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	30	18 99 70 20 1 86 3 101 38 54 66 71
+100000	30	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	30	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	30	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	30	18 99 70 20 1 86 3 101 42 53 66 71
+10000	30	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	30	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	30	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	30	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	30	18 99 70 20 1 87 3 101 29 52 68 71 102
+400000000	30	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	30	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	30	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	30	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	30	18 99 70 20 1 87 3 101 39 54 66 71
+80000	30	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	30	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	30	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	30	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	30	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	30	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	30	18 99 70 20 1 87 3 101 42 53 66 71
+40000	30	18 99 70 20 1 87 3 101 42 53 67 71
+800000	30	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	30	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	30	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	30	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	30	18 99 70 20 1 89 3 101 31 50 66 71
+8000000	30	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	30	18 99 70 20 1 90 3 101 31 50 68 71 102
+100	30	18 99 70 20 1 95 3 101 26 53 66 71
+80	30	18 99 70 20 1 96 3 101 26 53 68 71 102
+1000000000000000000	30	18 99 70 20 1 97 100 3 101 25 61 66 71
+800000000000000000	30	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+100000000000	30	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	30	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	30	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	30	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+80000000	30	18 99 70 20 1 101 34 53 68 71 102 76 2 19 72 74
+8	30	18 99 70 20 1 101 37 54 63 71 102 78 2 19 72 74
+80000000000000000	30	18 99 70 20 1 101 41 53 68 71 102 76 2 19 72 74
+800000	30	18 99 70 20 1 101 42 53 68 71 102 76 2 19 72 74
+8000000000000000	30	18 99 70 20 1 101 44 53 68 71 102 76 2 19 72 74
+8000000000000000000000	32	18 99 20 1 75 22 100 2 62 101 71 102
+1	33	18 99 69 20 1 75 22 100 2 62 101 71 102 19
+1	33	18 99 69 20 1 80 22 100 3 101 71 102
+2	33	18 99 69 20 1 88 22 3 101 71
+2	33	18 99 69 20 1 88 22 3 101 71 102 19
+200000000000000	33	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+20	33	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	33	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	33	18 99 70 20 1 83 3 101 35 55 65 71
+10	33	18 99 70 20 1 83 3 101 37 54 65 71
+20	33	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	33	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	33	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	33	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	33	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	33	18 99 70 20 1 86 3 101 28 54 66 71
+1000	33	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	33	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	33	18 99 70 20 1 86 3 101 38 54 66 71
+100000	33	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	33	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	33	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	33	18 99 70 20 1 86 3 101 42 53 66 71
+10000	33	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	33	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	33	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	33	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	33	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	33	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	33	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	33	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	33	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	33	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	33	18 99 70 20 1 87 3 101 39 54 66 71
+80000	33	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	33	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	33	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	33	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	33	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	33	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	33	18 99 70 20 1 87 3 101 42 53 66 71
+40000	33	18 99 70 20 1 87 3 101 42 53 67 71
+800000	33	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	33	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	33	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	33	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	33	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	33	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	33	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	33	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	33	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	33	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	33	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	33	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	33	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	33	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	33	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	33	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	33	18 99 70 20 1 95 3 101 25 56 66 71
+100	33	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	33	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	33	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	33	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	33	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	33	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	33	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	33	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	33	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	33	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	33	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	33	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	33	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	33	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	33	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	33	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	33	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000	33	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	33	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+80000000000000	33	18 99 70 20 1 101 28 54 68 71 102 78 2 19 72 74
+1000000000000000000000	33	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	33	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	33	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	33	18 99 70 20 1 101 32 59 68 71 102 78 2 19 72 74
+10000000000000000000000	33	18 99 70 20 1 101 33 57 66 71 76 2 19 72 74
+8000000000000000000000	33	18 99 70 20 1 101 33 57 68 71 102 76 2 19 72 74
+80000000	33	18 99 70 20 1 101 34 53 68 71 102 76 2 19 72 74
+10000000000000000000	33	18 99 70 20 1 101 36 48 66 71 75 2 19 72 74
+10000000000000000000	33	18 99 70 20 1 101 36 48 66 71 77 2 19 72 74
+8000000000000000000	33	18 99 70 20 1 101 36 48 68 71 102 75 2 19 72 74
+8000000000000000000	33	18 99 70 20 1 101 36 48 68 71 102 77 2 19 72 74
+8	33	18 99 70 20 1 101 37 54 63 71 102 78 2 19 72 74
+800000000000	33	18 99 70 20 1 101 38 54 68 71 102 76 2 19 72 74
+80000	33	18 99 70 20 1 101 39 54 68 71 102 76 2 19 72 74
+80000000000000000000	33	18 99 70 20 1 101 40 53 68 71 102 76 2 19 72 74
+80000000000000000	33	18 99 70 20 1 101 41 53 68 71 102 76 2 19 72 74
+8000	33	18 99 70 20 1 101 42 53 64 71 102 76 2 19 72 74
+800000	33	18 99 70 20 1 101 42 53 68 71 102 76 2 19 72 74
+10000000000	33	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	33	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000000000	33	18 99 70 20 1 101 44 53 68 71 102 76 2 19 72 74
+200000000000000	34	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+10000000000000	34	18 99 70 20 1 83 3 101 35 55 65 71
+10	34	18 99 70 20 1 83 3 101 37 54 65 71
+20	34	18 99 70 20 1 84 22 3 101 30 47 65 71
+20000000000000000	34	18 99 70 20 1 84 22 100 3 101 45 47 63 71
+8000000000000	34	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	34	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	34	18 99 70 20 1 85 3 101 37 54 65 71
+1000	34	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	34	18 99 70 20 1 86 3 101 34 53 66 71
+100000000000000000000	34	18 99 70 20 1 86 3 101 40 53 66 71
+10000000000000000	34	18 99 70 20 1 86 3 101 44 53 66 71
+800	34	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	34	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	34	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	34	18 99 70 20 1 87 3 101 34 53 68 71 102
+400000000000000000000	34	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	34	18 99 70 20 1 87 3 101 40 53 68 71 102
+40000000000000000	34	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	34	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	34	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	34	18 99 70 20 1 89 3 101 31 50 66 71
+8000000	34	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	34	18 99 70 20 1 90 3 101 31 50 68 71 102
+10000000000000000000	34	18 99 70 20 1 95 3 101 36 48 66 71
+8000000000000000000	34	18 99 70 20 1 96 3 101 36 48 68 71 102
+1000000000000000000	34	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	34	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	34	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	34	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	34	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	34	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+80000000000000	34	18 99 70 20 1 101 28 54 68 71 102 78 2 19 72 74
+1000000000000000000000	34	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	34	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	34	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	34	18 99 70 20 1 101 32 59 68 71 102 78 2 19 72 74
+10000000000000000000000	34	18 99 70 20 1 101 33 57 66 71 76 2 19 72 74
+8000000000000000000000	34	18 99 70 20 1 101 33 57 68 71 102 76 2 19 72 74
+80000000	34	18 99 70 20 1 101 34 53 68 71 102 76 2 19 72 74
+10000000000000000000	34	18 99 70 20 1 101 36 48 66 71 75 2 19 72 74
+10000000000000000000	34	18 99 70 20 1 101 36 48 66 71 77 2 19 72 74
+8000000000000000000	34	18 99 70 20 1 101 36 48 68 71 102 75 2 19 72 74
+8000000000000000000	34	18 99 70 20 1 101 36 48 68 71 102 77 2 19 72 74
+8	34	18 99 70 20 1 101 37 54 63 71 102 78 2 19 72 74
+800000000000	34	18 99 70 20 1 101 38 54 68 71 102 76 2 19 72 74
+80000	34	18 99 70 20 1 101 39 54 68 71 102 76 2 19 72 74
+80000000000000000000	34	18 99 70 20 1 101 40 53 68 71 102 76 2 19 72 74
+80000000000000000	34	18 99 70 20 1 101 41 53 68 71 102 76 2 19 72 74
+8000	34	18 99 70 20 1 101 42 53 64 71 102 76 2 19 72 74
+800000	34	18 99 70 20 1 101 42 53 68 71 102 76 2 19 72 74
+10000000000	34	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	34	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000000000	34	18 99 70 20 1 101 44 53 68 71 102 76 2 19 72 74
+1	35	18 99 69 20 1 80 22 100 3 101 71 102
+20	35	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	35	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	35	18 99 70 20 1 83 3 101 35 55 65 71
+10	35	18 99 70 20 1 83 3 101 37 54 65 71
+20	35	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	35	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	35	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	35	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	35	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	35	18 99 70 20 1 86 3 101 28 54 66 71
+1000	35	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	35	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	35	18 99 70 20 1 86 3 101 38 54 66 71
+100000	35	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	35	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	35	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	35	18 99 70 20 1 86 3 101 42 53 66 71
+10000	35	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	35	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	35	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	35	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	35	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	35	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	35	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	35	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	35	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	35	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	35	18 99 70 20 1 87 3 101 39 54 66 71
+80000	35	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	35	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	35	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	35	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	35	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	35	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	35	18 99 70 20 1 87 3 101 42 53 66 71
+40000	35	18 99 70 20 1 87 3 101 42 53 67 71
+800000	35	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	35	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	35	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	35	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	35	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	35	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	35	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	35	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	35	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	35	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	35	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	35	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	35	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	35	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	35	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	35	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	35	18 99 70 20 1 95 3 101 25 56 66 71
+100	35	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	35	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	35	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	35	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	35	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	35	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	35	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	35	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	35	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	35	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	35	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	35	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	35	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	35	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	35	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	35	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	35	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000	35	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	35	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+1000000000000000000000	35	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	35	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	35	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	35	18 99 70 20 1 101 32 59 68 71 102 78 2 19 72 74
+10000000000000000000000	35	18 99 70 20 1 101 33 57 66 71 76 2 19 72 74
+8000000000000000000000	35	18 99 70 20 1 101 33 57 68 71 102 76 2 19 72 74
+10000000000000000000	35	18 99 70 20 1 101 36 48 66 71 75 2 19 72 74
+10000000000000000000	35	18 99 70 20 1 101 36 48 66 71 77 2 19 72 74
+8000000000000000000	35	18 99 70 20 1 101 36 48 68 71 102 75 2 19 72 74
+8000000000000000000	35	18 99 70 20 1 101 36 48 68 71 102 77 2 19 72 74
+8	35	18 99 70 20 1 101 37 54 63 71 102 78 2 19 72 74
+800000000000	35	18 99 70 20 1 101 38 54 68 71 102 76 2 19 72 74
+80000000000000000000	35	18 99 70 20 1 101 40 53 68 71 102 76 2 19 72 74
+80000000000000000	35	18 99 70 20 1 101 41 53 68 71 102 76 2 19 72 74
+800000	35	18 99 70 20 1 101 42 53 68 71 102 76 2 19 72 74
+10000000000	35	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	35	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000000000	35	18 99 70 20 1 101 44 53 68 71 102 76 2 19 72 74
+8000000000000000000000	36	18 99 70 20 1 75 100 2 101 71 102
+8000000000000000000000	36	18 99 70 20 1 81 3 101 71 102
+200000000000000000	37	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+80000000000000000	37	18 99 70 20 1 101 41 53 68 71 102 76 2 19 72 74
+2000000000000	38	18 99 70 20 1 22 100 101 24 47 65 71 75 2 72 74
+200000000000000	38	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+20	38	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+80000000000000	38	18 99 70 20 1 101 28 54 68 71 102 78 2 19 72 74
+80000000	38	18 99 70 20 1 101 34 53 68 71 102 76 2 19 72 74
+10000000000000000000	38	18 99 70 20 1 101 36 48 66 71 75 2 19 72 74
+8000000000000000000	38	18 99 70 20 1 101 36 48 68 71 102 75 2 19 72 74
+8	38	18 99 70 20 1 101 37 54 63 71 102 78 2 19 72 74
+800000000000	38	18 99 70 20 1 101 38 54 68 71 102 76 2 19 72 74
+80000	38	18 99 70 20 1 101 39 54 68 71 102 76 2 19 72 74
+80000000000000000000	38	18 99 70 20 1 101 40 53 68 71 102 76 2 19 72 74
+8000	38	18 99 70 20 1 101 42 53 64 71 102 76 2 19 72 74
+800000	38	18 99 70 20 1 101 42 53 68 71 102 76 2 19 72 74
+8000000000000000	38	18 99 70 20 1 101 44 53 68 71 102 76 2 19 72 74
+8000000000000000000000	41	18 99 20 1 75 22 100 2 62 101 71 102
+1	42	18 99 69 20 1 75 22 100 2 62 101 71 102 19
+1	42	18 99 69 20 1 80 22 100 3 101 71 102
+2	42	18 99 69 20 1 88 22 3 101 71
+2	42	18 99 69 20 1 88 22 3 101 71 102 19
+200000000000000	42	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+20	42	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	42	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	42	18 99 70 20 1 83 3 101 35 55 65 71
+10	42	18 99 70 20 1 83 3 101 37 54 65 71
+20	42	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	42	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	42	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	42	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	42	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	42	18 99 70 20 1 86 3 101 28 54 66 71
+1000	42	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	42	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	42	18 99 70 20 1 86 3 101 38 54 66 71
+100000	42	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	42	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	42	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	42	18 99 70 20 1 86 3 101 42 53 66 71
+10000	42	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	42	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	42	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	42	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	42	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	42	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	42	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	42	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	42	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	42	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	42	18 99 70 20 1 87 3 101 39 54 66 71
+80000	42	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	42	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	42	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	42	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	42	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	42	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	42	18 99 70 20 1 87 3 101 42 53 66 71
+40000	42	18 99 70 20 1 87 3 101 42 53 67 71
+800000	42	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	42	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	42	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	42	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	42	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	42	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	42	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	42	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	42	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	42	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	42	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	42	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	42	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	42	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	42	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	42	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	42	18 99 70 20 1 95 3 101 25 56 66 71
+100	42	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	42	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	42	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	42	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	42	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	42	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	42	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	42	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	42	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	42	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	42	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1	43	18 99 69 20 1 80 22 100 3 101 71 102
+200000000000000	43	18 99 70 20 1 22 100 101 45 47 65 71 77 2 72 74
+20	43	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	43	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	43	18 99 70 20 1 83 3 101 35 55 65 71
+10	43	18 99 70 20 1 83 3 101 37 54 65 71
+20	43	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	43	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	43	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	43	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	43	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	43	18 99 70 20 1 86 3 101 28 54 66 71
+1000	43	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	43	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	43	18 99 70 20 1 86 3 101 38 54 66 71
+100000	43	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	43	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	43	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	43	18 99 70 20 1 86 3 101 42 53 66 71
+10000	43	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	43	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	43	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	43	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	43	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	43	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	43	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	43	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	43	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	43	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	43	18 99 70 20 1 87 3 101 39 54 66 71
+80000	43	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	43	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	43	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	43	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	43	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	43	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	43	18 99 70 20 1 87 3 101 42 53 66 71
+40000	43	18 99 70 20 1 87 3 101 42 53 67 71
+800000	43	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	43	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	43	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	43	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	43	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	43	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	43	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	43	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	43	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	43	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	43	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	43	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	43	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	43	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	43	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	43	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	43	18 99 70 20 1 95 3 101 25 56 66 71
+100	43	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	43	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	43	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	43	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	43	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	43	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	43	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	43	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	43	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	43	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	43	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+100000000000	43	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	43	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+1000000000000000000000	43	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	43	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	43	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	43	18 99 70 20 1 101 32 59 68 71 102 78 2 19 72 74
+10000000000	43	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	43	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000000000000000	44	18 99 70 20 1 75 100 2 101 71 102
+8000000000000000000000	44	18 99 70 20 1 81 3 101 71 102
+2	45	18 99 69 20 1 88 22 3 101 71
+2	45	18 99 69 20 1 88 22 3 101 71 102 19
+4	53	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71
+1	53	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71 102
+1	53	18 99 69 20 1 12 10 11 9 4 6 13 8 75 22 100 2 62 101 71 102
+2	53	18 99 69 20 1 12 10 11 9 4 7 14 8 75 22 100 2 62 101 71
+2	53	18 99 69 20 1 73 75 22 100 2 62 101 71
+4	55	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71
+1	55	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71 102
+1	55	18 99 69 20 1 12 10 11 9 4 6 13 8 75 22 100 2 62 101 71 102
+2	55	18 99 69 20 1 12 10 11 9 4 7 14 8 75 22 100 2 62 101 71
+4	66	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71
+1	66	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71 102
+1	66	18 99 69 20 1 12 10 11 9 4 6 13 8 75 22 100 2 62 101 71 102
+2	66	18 99 69 20 1 12 10 11 9 4 7 14 8 75 22 100 2 62 101 71
+2	66	18 99 69 20 1 73 75 22 100 2 62 101 71
+1	69	18 99 69 20 1 75 22 100 2 62 101 71 102 19
+2	69	18 99 69 20 1 88 22 3 101 71 102 19
+1000000000000000	69	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	69	18 99 70 20 1 83 3 101 35 55 65 71
+10	69	18 99 70 20 1 83 3 101 37 54 65 71
+20	69	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	69	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	69	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	69	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	69	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	69	18 99 70 20 1 86 3 101 28 54 66 71
+1000	69	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	69	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	69	18 99 70 20 1 86 3 101 38 54 66 71
+100000	69	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	69	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	69	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	69	18 99 70 20 1 86 3 101 42 53 66 71
+10000	69	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	69	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	69	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	69	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	69	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	69	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	69	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	69	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	69	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	69	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	69	18 99 70 20 1 87 3 101 39 54 66 71
+80000	69	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	69	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	69	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	69	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	69	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	69	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	69	18 99 70 20 1 87 3 101 42 53 66 71
+40000	69	18 99 70 20 1 87 3 101 42 53 67 71
+800000	69	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	69	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	69	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	69	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	69	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	69	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	69	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	69	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	69	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	69	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	69	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	69	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	69	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	69	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	69	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	69	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	69	18 99 70 20 1 95 3 101 25 56 66 71
+100	69	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	69	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	69	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	69	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	69	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	69	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	69	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	69	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	69	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	69	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	69	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+20	70	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	70	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	70	18 99 70 20 1 83 3 101 35 55 65 71
+10	70	18 99 70 20 1 83 3 101 37 54 65 71
+20	70	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	70	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	70	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	70	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	70	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	70	18 99 70 20 1 86 3 101 28 54 66 71
+1000	70	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	70	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	70	18 99 70 20 1 86 3 101 38 54 66 71
+100000	70	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	70	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	70	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	70	18 99 70 20 1 86 3 101 42 53 66 71
+10000	70	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	70	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	70	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	70	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	70	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	70	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	70	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	70	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	70	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	70	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	70	18 99 70 20 1 87 3 101 39 54 66 71
+80000	70	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	70	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	70	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	70	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	70	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	70	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	70	18 99 70 20 1 87 3 101 42 53 66 71
+40000	70	18 99 70 20 1 87 3 101 42 53 67 71
+800000	70	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	70	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	70	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	70	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	70	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	70	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	70	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	70	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	70	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	70	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	70	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	70	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	70	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	70	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	70	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	70	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	70	18 99 70 20 1 95 3 101 25 56 66 71
+100	70	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	70	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	70	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	70	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	70	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	70	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	70	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	70	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	70	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	70	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	70	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	70	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	70	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	70	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	70	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	70	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	70	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000000000	70	18 99 70 20 1 101 26 60 66 71 78 2 72 74
+800000000000000	70	18 99 70 20 1 101 26 60 68 71 102 78 2 72 74
+1000000000	70	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	70	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+80000000000000	70	18 99 70 20 1 101 28 54 68 71 102 78 2 72 74
+1000	70	18 99 70 20 1 101 29 52 66 71 78 2 19 72 74
+800	70	18 99 70 20 1 101 29 52 68 71 102 79 2 19 72 74
+10000000	70	18 99 70 20 1 101 31 49 66 71 78 2 72 74
+8000000	70	18 99 70 20 1 101 31 49 68 71 102 78 2 72 74
+10000000	70	18 99 70 20 1 101 31 50 66 71 78 2 72 74
+8000000	70	18 99 70 20 1 101 31 50 68 71 102 78 2 72 74
+1000000000000000000000	70	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	70	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	70	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	70	18 99 70 20 1 101 32 59 68 71 102 79 2 19 72 74
+10000000000000000000000	70	18 99 70 20 1 101 33 57 66 71 78 2 19 72 74
+20000000000000000000000	70	18 99 70 20 1 101 33 57 66 71 103 78 2 19 72 74
+40000000000000000000000	70	18 99 70 20 1 101 33 57 66 71 103 78 2 72 74
+8000000000000000000000	70	18 99 70 20 1 101 33 57 68 71 102 78 2 72 74
+80000000	70	18 99 70 20 1 101 34 53 68 71 102 78 2 72 74
+8000000000000	70	18 99 70 20 1 101 35 55 63 71 102 78 2 19 72 74
+8000000000000	70	18 99 70 20 1 101 35 55 63 71 102 78 2 72 74
+10000000000000	70	18 99 70 20 1 101 35 55 65 71 78 2 19 72 74
+40000000000000	70	18 99 70 20 1 101 35 55 65 71 103 78 2 72 74
+10000000000000000000	70	18 99 70 20 1 101 36 48 66 71 78 2 19 72 74
+8000000000000000000	70	18 99 70 20 1 101 36 48 68 71 102 78 2 19 72 74
+8	70	18 99 70 20 1 101 37 54 63 71 102 78 2 72 74
+800000000000	70	18 99 70 20 1 101 38 54 68 71 102 78 2 19 72 74
+80000	70	18 99 70 20 1 101 39 54 68 71 102 78 2 19 72 74
+80000000000000000000	70	18 99 70 20 1 101 40 53 68 71 102 78 2 72 74
+80000000000000000	70	18 99 70 20 1 101 41 53 68 71 102 78 2 72 74
+8000	70	18 99 70 20 1 101 42 53 64 71 102 78 2 19 72 74
+800000	70	18 99 70 20 1 101 42 53 68 71 102 78 2 72 74
+10000000000	70	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	70	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000	70	18 99 70 20 1 101 43 48 68 71 102 78 2 72 74
+8000000000000000	70	18 99 70 20 1 101 44 53 68 71 102 78 2 72 74
+1000000000000000	71	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	71	18 99 70 20 1 83 3 101 35 55 65 71
+10	71	18 99 70 20 1 83 3 101 37 54 65 71
+20	71	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	71	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	71	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	71	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	71	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	71	18 99 70 20 1 86 3 101 28 54 66 71
+1000	71	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	71	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	71	18 99 70 20 1 86 3 101 38 54 66 71
+100000	71	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	71	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	71	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	71	18 99 70 20 1 86 3 101 42 53 66 71
+10000	71	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	71	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	71	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	71	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	71	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	71	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	71	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	71	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	71	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	71	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	71	18 99 70 20 1 87 3 101 39 54 66 71
+80000	71	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	71	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	71	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	71	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	71	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	71	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	71	18 99 70 20 1 87 3 101 42 53 66 71
+40000	71	18 99 70 20 1 87 3 101 42 53 67 71
+800000	71	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	71	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	71	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	71	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	71	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	71	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	71	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	71	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	71	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	71	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	71	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	71	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	71	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	71	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	71	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	71	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	71	18 99 70 20 1 95 3 101 25 56 66 71
+100	71	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	71	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	71	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	71	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	71	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	71	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	71	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	71	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	71	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	71	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	71	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+20	72	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	72	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	72	18 99 70 20 1 83 3 101 35 55 65 71
+10	72	18 99 70 20 1 83 3 101 37 54 65 71
+20	72	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	72	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	72	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	72	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	72	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	72	18 99 70 20 1 86 3 101 28 54 66 71
+1000	72	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	72	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	72	18 99 70 20 1 86 3 101 38 54 66 71
+100000	72	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	72	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	72	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	72	18 99 70 20 1 86 3 101 42 53 66 71
+10000	72	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	72	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	72	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	72	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	72	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	72	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	72	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	72	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	72	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	72	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	72	18 99 70 20 1 87 3 101 39 54 66 71
+80000	72	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	72	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	72	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	72	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	72	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	72	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	72	18 99 70 20 1 87 3 101 42 53 66 71
+40000	72	18 99 70 20 1 87 3 101 42 53 67 71
+800000	72	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	72	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	72	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	72	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	72	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	72	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	72	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	72	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	72	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	72	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	72	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	72	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	72	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	72	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	72	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	72	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	72	18 99 70 20 1 95 3 101 25 56 66 71
+100	72	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	72	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	72	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	72	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	72	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	72	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	72	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	72	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	72	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	72	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	72	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	72	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	72	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	72	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	72	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	72	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	72	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000000000	72	18 99 70 20 1 101 26 60 66 71 78 2 72 74
+800000000000000	72	18 99 70 20 1 101 26 60 68 71 102 78 2 72 74
+1000000000	72	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	72	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+80000000000000	72	18 99 70 20 1 101 28 54 68 71 102 78 2 72 74
+1000	72	18 99 70 20 1 101 29 52 66 71 78 2 19 72 74
+800	72	18 99 70 20 1 101 29 52 68 71 102 79 2 19 72 74
+10000000	72	18 99 70 20 1 101 31 49 66 71 78 2 72 74
+8000000	72	18 99 70 20 1 101 31 49 68 71 102 78 2 72 74
+10000000	72	18 99 70 20 1 101 31 50 66 71 78 2 72 74
+8000000	72	18 99 70 20 1 101 31 50 68 71 102 78 2 72 74
+1000000000000000000000	72	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	72	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	72	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	72	18 99 70 20 1 101 32 59 68 71 102 79 2 19 72 74
+10000000000000000000000	72	18 99 70 20 1 101 33 57 66 71 78 2 19 72 74
+20000000000000000000000	72	18 99 70 20 1 101 33 57 66 71 103 78 2 19 72 74
+40000000000000000000000	72	18 99 70 20 1 101 33 57 66 71 103 78 2 72 74
+8000000000000000000000	72	18 99 70 20 1 101 33 57 68 71 102 78 2 72 74
+80000000	72	18 99 70 20 1 101 34 53 68 71 102 78 2 72 74
+8000000000000	72	18 99 70 20 1 101 35 55 63 71 102 78 2 19 72 74
+8000000000000	72	18 99 70 20 1 101 35 55 63 71 102 78 2 72 74
+10000000000000	72	18 99 70 20 1 101 35 55 65 71 78 2 19 72 74
+40000000000000	72	18 99 70 20 1 101 35 55 65 71 103 78 2 72 74
+10000000000000000000	72	18 99 70 20 1 101 36 48 66 71 78 2 19 72 74
+8000000000000000000	72	18 99 70 20 1 101 36 48 68 71 102 78 2 19 72 74
+8	72	18 99 70 20 1 101 37 54 63 71 102 78 2 72 74
+800000000000	72	18 99 70 20 1 101 38 54 68 71 102 78 2 19 72 74
+80000	72	18 99 70 20 1 101 39 54 68 71 102 78 2 19 72 74
+80000000000000000000	72	18 99 70 20 1 101 40 53 68 71 102 78 2 72 74
+80000000000000000	72	18 99 70 20 1 101 41 53 68 71 102 78 2 72 74
+8000	72	18 99 70 20 1 101 42 53 64 71 102 78 2 19 72 74
+800000	72	18 99 70 20 1 101 42 53 68 71 102 78 2 72 74
+10000000000	72	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	72	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000	72	18 99 70 20 1 101 43 48 68 71 102 78 2 72 74
+8000000000000000	72	18 99 70 20 1 101 44 53 68 71 102 78 2 72 74
+4	73	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71
+1	73	18 99 69 20 1 12 10 11 9 4 5 13 8 75 22 100 2 62 101 71 102
+1	73	18 99 69 20 1 12 10 11 9 4 6 13 8 75 22 100 2 62 101 71 102
+2	73	18 99 69 20 1 12 10 11 9 4 7 14 8 75 22 100 2 62 101 71
+1	73	18 99 69 20 1 75 22 100 2 62 101 71 102 19
+1	73	18 99 69 20 1 80 22 100 3 101 71 102
+2	73	18 99 69 20 1 88 22 3 101 71
+2	73	18 99 69 20 1 88 22 3 101 71 102 19
+1000000000000000	73	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	73	18 99 70 20 1 83 3 101 35 55 65 71
+10	73	18 99 70 20 1 83 3 101 37 54 65 71
+20	73	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	73	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	73	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	73	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	73	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	73	18 99 70 20 1 86 3 101 28 54 66 71
+1000	73	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	73	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	73	18 99 70 20 1 86 3 101 38 54 66 71
+100000	73	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	73	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	73	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	73	18 99 70 20 1 86 3 101 42 53 66 71
+10000	73	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	73	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	73	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	73	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	73	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	73	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	73	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	73	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	73	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	73	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	73	18 99 70 20 1 87 3 101 39 54 66 71
+80000	73	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	73	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	73	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	73	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	73	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	73	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	73	18 99 70 20 1 87 3 101 42 53 66 71
+40000	73	18 99 70 20 1 87 3 101 42 53 67 71
+800000	73	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	73	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	73	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	73	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	73	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	73	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	73	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	73	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	73	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	73	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	73	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	73	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	73	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	73	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	73	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	73	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	73	18 99 70 20 1 95 3 101 25 56 66 71
+100	73	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	73	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	73	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	73	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	73	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	73	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	73	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	73	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	73	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	73	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	73	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+20	74	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	74	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	74	18 99 70 20 1 83 3 101 35 55 65 71
+10	74	18 99 70 20 1 83 3 101 37 54 65 71
+20	74	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	74	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	74	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	74	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	74	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	74	18 99 70 20 1 86 3 101 28 54 66 71
+1000	74	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	74	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	74	18 99 70 20 1 86 3 101 38 54 66 71
+100000	74	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	74	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	74	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	74	18 99 70 20 1 86 3 101 42 53 66 71
+10000	74	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	74	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	74	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	74	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	74	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	74	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	74	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	74	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	74	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	74	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	74	18 99 70 20 1 87 3 101 39 54 66 71
+80000	74	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	74	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	74	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	74	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	74	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	74	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	74	18 99 70 20 1 87 3 101 42 53 66 71
+40000	74	18 99 70 20 1 87 3 101 42 53 67 71
+800000	74	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	74	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	74	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	74	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	74	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	74	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	74	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	74	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	74	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	74	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	74	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	74	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	74	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	74	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	74	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	74	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	74	18 99 70 20 1 95 3 101 25 56 66 71
+100	74	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	74	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	74	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	74	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	74	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	74	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	74	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	74	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	74	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	74	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	74	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	74	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	74	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	74	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	74	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	74	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	74	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000000000	74	18 99 70 20 1 101 26 60 66 71 78 2 72 74
+800000000000000	74	18 99 70 20 1 101 26 60 68 71 102 78 2 72 74
+1000000000	74	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	74	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+80000000000000	74	18 99 70 20 1 101 28 54 68 71 102 78 2 72 74
+1000	74	18 99 70 20 1 101 29 52 66 71 78 2 19 72 74
+800	74	18 99 70 20 1 101 29 52 68 71 102 79 2 19 72 74
+10000000	74	18 99 70 20 1 101 31 49 66 71 78 2 72 74
+8000000	74	18 99 70 20 1 101 31 49 68 71 102 78 2 72 74
+10000000	74	18 99 70 20 1 101 31 50 66 71 78 2 72 74
+8000000	74	18 99 70 20 1 101 31 50 68 71 102 78 2 72 74
+1000000000000000000000	74	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	74	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	74	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	74	18 99 70 20 1 101 32 59 68 71 102 79 2 19 72 74
+10000000000000000000000	74	18 99 70 20 1 101 33 57 66 71 78 2 19 72 74
+20000000000000000000000	74	18 99 70 20 1 101 33 57 66 71 103 78 2 19 72 74
+40000000000000000000000	74	18 99 70 20 1 101 33 57 66 71 103 78 2 72 74
+8000000000000000000000	74	18 99 70 20 1 101 33 57 68 71 102 78 2 72 74
+80000000	74	18 99 70 20 1 101 34 53 68 71 102 78 2 72 74
+8000000000000	74	18 99 70 20 1 101 35 55 63 71 102 78 2 19 72 74
+8000000000000	74	18 99 70 20 1 101 35 55 63 71 102 78 2 72 74
+10000000000000	74	18 99 70 20 1 101 35 55 65 71 78 2 19 72 74
+40000000000000	74	18 99 70 20 1 101 35 55 65 71 103 78 2 72 74
+10000000000000000000	74	18 99 70 20 1 101 36 48 66 71 78 2 19 72 74
+8000000000000000000	74	18 99 70 20 1 101 36 48 68 71 102 78 2 19 72 74
+8	74	18 99 70 20 1 101 37 54 63 71 102 78 2 72 74
+800000000000	74	18 99 70 20 1 101 38 54 68 71 102 78 2 19 72 74
+80000	74	18 99 70 20 1 101 39 54 68 71 102 78 2 19 72 74
+80000000000000000000	74	18 99 70 20 1 101 40 53 68 71 102 78 2 72 74
+80000000000000000	74	18 99 70 20 1 101 41 53 68 71 102 78 2 72 74
+8000	74	18 99 70 20 1 101 42 53 64 71 102 78 2 19 72 74
+800000	74	18 99 70 20 1 101 42 53 68 71 102 78 2 72 74
+10000000000	74	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	74	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000	74	18 99 70 20 1 101 43 48 68 71 102 78 2 72 74
+8000000000000000	74	18 99 70 20 1 101 44 53 68 71 102 78 2 72 74
+8000000000000000000000	75	18 99 20 1 75 22 100 2 62 101 71 102
+4	76	18 99 69 20 1 80 22 100 3 101 71
+1	76	18 99 69 20 1 80 22 100 3 101 71 102
+1000000000000000	76	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	76	18 99 70 20 1 83 3 101 35 55 65 71
+10	76	18 99 70 20 1 83 3 101 37 54 65 71
+20	76	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	76	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	76	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	76	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	76	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	76	18 99 70 20 1 86 3 101 28 54 66 71
+1000	76	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	76	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	76	18 99 70 20 1 86 3 101 38 54 66 71
+100000	76	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	76	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	76	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	76	18 99 70 20 1 86 3 101 42 53 66 71
+10000	76	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	76	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	76	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	76	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	76	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	76	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	76	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	76	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	76	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	76	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	76	18 99 70 20 1 87 3 101 39 54 66 71
+80000	76	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	76	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	76	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	76	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	76	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	76	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	76	18 99 70 20 1 87 3 101 42 53 66 71
+40000	76	18 99 70 20 1 87 3 101 42 53 67 71
+800000	76	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	76	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	76	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	76	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	76	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	76	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	76	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	76	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	76	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	76	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	76	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	76	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	76	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	76	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	76	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	76	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	76	18 99 70 20 1 95 3 101 25 56 66 71
+100	76	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	76	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	76	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	76	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	76	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	76	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	76	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	76	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	76	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	76	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	76	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+8000000000000000000000	77	18 99 70 20 1 75 100 2 101 71 102
+8000000000000000000000	77	18 99 70 20 1 81 3 101 71 102
+20	78	18 99 70 20 1 22 101 30 47 65 71 77 2 72 74
+1000000000000000	78	18 99 70 20 1 83 3 101 26 60 66 71
+10000000000000	78	18 99 70 20 1 83 3 101 35 55 65 71
+10	78	18 99 70 20 1 83 3 101 37 54 65 71
+20	78	18 99 70 20 1 84 22 3 101 30 47 65 71
+800000000000000	78	18 99 70 20 1 85 3 101 26 60 68 71 102
+8000000000000	78	18 99 70 20 1 85 3 101 35 55 63 71 102
+8	78	18 99 70 20 1 85 3 101 37 54 63 71 102
+40	78	18 99 70 20 1 85 3 101 37 54 65 71
+100000000000000	78	18 99 70 20 1 86 3 101 28 54 66 71
+1000	78	18 99 70 20 1 86 3 101 29 52 66 71
+100000000	78	18 99 70 20 1 86 3 101 34 53 66 71
+1000000000000	78	18 99 70 20 1 86 3 101 38 54 66 71
+100000	78	18 99 70 20 1 86 3 101 39 54 66 71
+100000000000000000000	78	18 99 70 20 1 86 3 101 40 53 66 71
+100000000000000000	78	18 99 70 20 1 86 3 101 41 53 66 71
+1000000	78	18 99 70 20 1 86 3 101 42 53 66 71
+10000	78	18 99 70 20 1 86 3 101 42 53 67 71
+10000000000000000	78	18 99 70 20 1 86 3 101 44 53 66 71
+400000000000000	78	18 99 70 20 1 87 3 101 28 54 66 71
+80000000000000	78	18 99 70 20 1 87 3 101 28 54 68 71 102
+800	78	18 99 70 20 1 87 3 101 29 52 68 71 102
+20000000000000000000000	78	18 99 70 20 1 87 3 101 33 57 66 71 103
+400000000	78	18 99 70 20 1 87 3 101 34 53 66 71
+80000000	78	18 99 70 20 1 87 3 101 34 53 68 71 102
+4000000000000	78	18 99 70 20 1 87 3 101 38 54 66 71
+800000000000	78	18 99 70 20 1 87 3 101 38 54 68 71 102
+400000	78	18 99 70 20 1 87 3 101 39 54 66 71
+80000	78	18 99 70 20 1 87 3 101 39 54 68 71 102
+400000000000000000000	78	18 99 70 20 1 87 3 101 40 53 66 71
+80000000000000000000	78	18 99 70 20 1 87 3 101 40 53 68 71 102
+400000000000000000	78	18 99 70 20 1 87 3 101 41 53 66 71
+80000000000000000	78	18 99 70 20 1 87 3 101 41 53 68 71 102
+8000	78	18 99 70 20 1 87 3 101 42 53 64 71 102
+4000000	78	18 99 70 20 1 87 3 101 42 53 66 71
+40000	78	18 99 70 20 1 87 3 101 42 53 67 71
+800000	78	18 99 70 20 1 87 3 101 42 53 68 71 102
+40000000000000000	78	18 99 70 20 1 87 3 101 44 53 66 71
+8000000000000000	78	18 99 70 20 1 87 3 101 44 53 68 71 102
+10000000	78	18 99 70 20 1 89 3 101 31 49 66 71
+10000000	78	18 99 70 20 1 89 3 101 31 50 66 71
+10000000000	78	18 99 70 20 1 89 3 101 43 48 66 71
+8000000	78	18 99 70 20 1 90 3 101 31 49 68 71 102
+8000000	78	18 99 70 20 1 90 3 101 31 50 68 71 102
+8000000000	78	18 99 70 20 1 90 3 101 43 48 68 71 102
+1000000000000000000000	78	18 99 70 20 1 91 3 101 32 58 66 71
+1000000000000000000000	78	18 99 70 20 1 91 3 101 32 59 66 71
+800000000000000000000	78	18 99 70 20 1 92 3 101 32 58 68 71 102
+800000000000000000000	78	18 99 70 20 1 92 3 101 32 59 68 71 102
+10000000000000000000000	78	18 99 70 20 1 93 3 101 33 57 66 71
+40000000000000000000000	78	18 99 70 20 1 94 3 101 33 57 66 71 103
+8000000000000000000000	78	18 99 70 20 1 94 3 101 33 57 68 71 102
+100000000000	78	18 99 70 20 1 95 3 101 25 56 66 71
+100	78	18 99 70 20 1 95 3 101 26 53 66 71
+10000000000000000000	78	18 99 70 20 1 95 3 101 36 48 66 71
+80000000000	78	18 99 70 20 1 96 3 101 25 56 68 71 102
+80	78	18 99 70 20 1 96 3 101 26 53 68 71 102
+8000000000000000000	78	18 99 70 20 1 96 3 101 36 48 68 71 102
+100000000000	78	18 99 70 20 1 97 3 101 25 56 66 71
+1000000000	78	18 99 70 20 1 97 3 101 27 51 66 71
+1000000000000000000	78	18 99 70 20 1 97 100 3 101 25 61 66 71
+80000000000	78	18 99 70 20 1 98 3 101 25 56 68 71 102
+800000000	78	18 99 70 20 1 98 3 101 27 51 68 71 102
+800000000000000000	78	18 99 70 20 1 98 100 3 101 25 61 68 71 102
+1000000000000000000	78	18 99 70 20 1 100 101 25 61 66 71 78 2 19 72 74
+800000000000000000	78	18 99 70 20 1 100 101 25 61 68 71 102 78 2 19 72 74
+100000000000	78	18 99 70 20 1 101 25 56 66 71 78 2 19 72 74
+80000000000	78	18 99 70 20 1 101 25 56 68 71 102 78 2 19 72 74
+100	78	18 99 70 20 1 101 26 53 66 71 78 2 19 72 74
+80	78	18 99 70 20 1 101 26 53 68 71 102 78 2 19 72 74
+1000000000000000	78	18 99 70 20 1 101 26 60 66 71 78 2 72 74
+800000000000000	78	18 99 70 20 1 101 26 60 68 71 102 78 2 72 74
+1000000000	78	18 99 70 20 1 101 27 51 66 71 78 2 19 72 74
+800000000	78	18 99 70 20 1 101 27 51 68 71 102 78 2 19 72 74
+80000000000000	78	18 99 70 20 1 101 28 54 68 71 102 78 2 72 74
+1000	78	18 99 70 20 1 101 29 52 66 71 78 2 19 72 74
+800	78	18 99 70 20 1 101 29 52 68 71 102 79 2 19 72 74
+10000000	78	18 99 70 20 1 101 31 49 66 71 78 2 72 74
+8000000	78	18 99 70 20 1 101 31 49 68 71 102 78 2 72 74
+10000000	78	18 99 70 20 1 101 31 50 66 71 78 2 72 74
+8000000	78	18 99 70 20 1 101 31 50 68 71 102 78 2 72 74
+1000000000000000000000	78	18 99 70 20 1 101 32 58 66 71 78 2 19 72 74
+800000000000000000000	78	18 99 70 20 1 101 32 58 68 71 102 78 2 19 72 74
+1000000000000000000000	78	18 99 70 20 1 101 32 59 66 71 78 2 19 72 74
+800000000000000000000	78	18 99 70 20 1 101 32 59 68 71 102 79 2 19 72 74
+10000000000000000000000	78	18 99 70 20 1 101 33 57 66 71 78 2 19 72 74
+20000000000000000000000	78	18 99 70 20 1 101 33 57 66 71 103 78 2 19 72 74
+40000000000000000000000	78	18 99 70 20 1 101 33 57 66 71 103 78 2 72 74
+8000000000000000000000	78	18 99 70 20 1 101 33 57 68 71 102 78 2 72 74
+80000000	78	18 99 70 20 1 101 34 53 68 71 102 78 2 72 74
+8000000000000	78	18 99 70 20 1 101 35 55 63 71 102 78 2 19 72 74
+8000000000000	78	18 99 70 20 1 101 35 55 63 71 102 78 2 72 74
+10000000000000	78	18 99 70 20 1 101 35 55 65 71 78 2 19 72 74
+40000000000000	78	18 99 70 20 1 101 35 55 65 71 103 78 2 72 74
+10000000000000000000	78	18 99 70 20 1 101 36 48 66 71 78 2 19 72 74
+8000000000000000000	78	18 99 70 20 1 101 36 48 68 71 102 78 2 19 72 74
+8	78	18 99 70 20 1 101 37 54 63 71 102 78 2 72 74
+800000000000	78	18 99 70 20 1 101 38 54 68 71 102 78 2 19 72 74
+80000	78	18 99 70 20 1 101 39 54 68 71 102 78 2 19 72 74
+80000000000000000000	78	18 99 70 20 1 101 40 53 68 71 102 78 2 72 74
+80000000000000000	78	18 99 70 20 1 101 41 53 68 71 102 78 2 72 74
+8000	78	18 99 70 20 1 101 42 53 64 71 102 78 2 19 72 74
+800000	78	18 99 70 20 1 101 42 53 68 71 102 78 2 72 74
+10000000000	78	18 99 70 20 1 101 43 48 66 71 78 2 19 72 74
+8000000000	78	18 99 70 20 1 101 43 48 68 71 102 78 2 19 72 74
+8000000000	78	18 99 70 20 1 101 43 48 68 71 102 78 2 72 74
+8000000000000000	78	18 99 70 20 1 101 44 53 68 71 102 78 2 72 74

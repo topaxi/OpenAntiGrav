@@ -39,6 +39,7 @@ const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: None,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
         title: "Wipeout Pure",

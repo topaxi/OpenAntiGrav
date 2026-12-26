@@ -83,6 +83,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: false,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: Some(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,

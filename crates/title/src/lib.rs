@@ -181,6 +181,10 @@ pub struct Title {
     /// pack the engine cannot read is news to its player. Only Pure's own: the scan is
     /// title-agnostic and finds the same zips for every start.
     pub mounts_pure_dlc: bool,
+    /// The render pipelines this title's races ask for, recorded from its circuits and compiled
+    /// while the player is in the menus (`docs/architecture/load-time.md`, "A race's shaders
+    /// compile while the player is in the menus"). `None` compiles nothing early.
+    pub race_pipelines: Option<&'static str>,
     /// This title's front end, or `None` when none of it has been recovered. See
     /// [`FrontEnd`] for why layout and boot chain are one field and why `None` is
     /// a measurement.
