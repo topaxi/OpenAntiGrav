@@ -957,7 +957,7 @@ pub fn load_shell(
     // See [`oag_ui_screens::shell::screens::read_ticker`]'s own doc.
     let mut ticker = read_ticker(skin_xml.as_deref(), &screens.globals);
     if let Some(ticker) = ticker.as_mut() {
-        ticker.news = crate::campaign::read_news(&mut archives, title);
+        ticker.news = oag_ui_screens::shell::campaign::read_news(&mut archives, title);
         report.push(format!(
             "footer ticker: viewport {:?}, {} messages",
             ticker.viewport,

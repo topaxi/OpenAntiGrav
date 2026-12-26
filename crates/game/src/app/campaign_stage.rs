@@ -82,7 +82,7 @@ pub(crate) struct CampaignStage {
     cell_help_button: Button,
     /// The front-end root's own `Confirm`/`Back` legend - `None` on a
     /// source whose `Skin.xml` this pass could not read at all (logged when
-    /// that happens, see `crate::campaign::read_footer`).
+    /// that happens, see `oag_ui_screens::shell::campaign::read_footer`).
     nav_legend: Option<oag_ui_screens::campaign::footer::NavigationLegend>,
     /// The front-end root's own scrolling tip ticker layout - its messages are
     /// [`Self::ticker_tips`].
