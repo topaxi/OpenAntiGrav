@@ -47,6 +47,7 @@ use oag_rcs::rcsmodel::psp2::lighting_only;
 
 mod alpha_emissive;
 mod alpha_product;
+mod banner_art;
 mod banner_skin;
 mod bind;
 mod cannon_bolt;

@@ -1962,12 +1962,29 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // noise at a coordinate shifted by the facing term, `lit = g * (light * art + 1)`.
         // The noise is decoded like every colour unit read live: **chosen, not measured**.
         var lcd_glow = vec3<f32>(0.0);
+        var banner_gloss = vec3<f32>(0.0);
+        // 2048's (`row_scale.w`) takes the cells from the third binding at the second coordinate
+        // pair, weighs them toward grazing angles by the program's own literals and declares no
+        // highlight.
+        // 2048's (`row_scale.w` 1 or 2) take the cells from the third binding at the second
+        // coordinate pair. 2 weighs them toward grazing angles by the program's own literals,
+        // and `row_scale.x` is its sun Phong power, 0 where it declares no specular.
         if greyscale_art && zone_program == 0.0 {
-            let cells = decode(material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb);
+            let vita = row_scale.w > 0.5;
+            var tap = material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb;
+            if vita {
+                tap = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).rgb;
+            }
+            let cells = decode(tap);
             let grey = cells * ((albedo_linear.r + albedo_linear.g + albedo_linear.b) * 0.333008);
-            albedo_linear = mix(albedo_linear, grey, dot(n, to_eye));
-            specular_mask = 1.0;
+            let facing = dot(n, to_eye);
+            let grazing = clamp(2.998047 - 2.998047 * facing, 0.0, 1.0);
+            albedo_linear = mix(albedo_linear, grey, select(facing, grazing, row_scale.w > 1.5));
+            specular_mask = select(1.0, 0.0, vita);
             specular_tint = vec3<f32>(1.0) - cells;
+            if vita && row_scale.x > 0.0 {
+                banner_gloss = vec3<f32>(1.0) - cells;
+            }
         }
         if lcd_art && zone_program == 0.0 {
             let facing = dot(n, to_eye);
@@ -2044,6 +2061,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 specular = scene.light.sun_specular.rgb * (pow(facing, row_scale.x) * mask * rig_on * in.lit_light.x)
                     * highlight;
             }
+        }
+
+        // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
+        // reflected about the normal.
+        if any(banner_gloss > vec3<f32>(0.0)) {
+            let lobe = clamp(dot(reflect(-to_eye, n), scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb * banner_gloss
+                * (pow(lobe, row_scale.x) * mask * rig_on * in.lit_light.x);
         }
 
         if omega_snow_on {
