@@ -37,9 +37,7 @@ pub(super) fn records_draws(
     let classes = crate::scoreboard::speed_class_choices(title);
     let table =
         oag_ui_screens::records::records_table(model, title, records, strings, &classes, entry);
-    let Some(rows) = table
-        .or_else(|| crate::mods::table_for(model, mods, strings))
-    else {
+    let Some(rows) = table.or_else(|| crate::mods::table_for(model, mods, strings)) else {
         return Vec::new();
     };
     oag_ui_screens::records::lines(model, skin, frame_ink, &rows)

@@ -1339,7 +1339,7 @@ fn run(
                 touched = at;
             }
             let idle = ms((at - touched) as f64) >= IDLE_SECONDS * 1e3;
-            if testing && (down.contains(KeyPad::Y) || idle) {
+            if testing && ((down.contains(KeyPad::Y) && !naming) || idle) {
                 menu = None;
                 flow.press(Press::Start);
                 flow.loaded();
