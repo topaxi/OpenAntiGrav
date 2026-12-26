@@ -47,7 +47,15 @@ pub fn tree(
     strings: &StringTable,
     title: &'static oag_title::Title,
 ) -> Result<Definition, String> {
-    let support = parsed(support)?;
+    // `RACE CAMPAIGN` reads a grid-shaped campaign; a title without one does not list it.
+    let support = if title.campaign.definition_entry.is_none() {
+        parsed(&support.replace(
+            "serves action:open_campaign\n",
+            "lacks action:open_campaign no screens for this campaign yet\n",
+        ))?
+    } else {
+        parsed(support)?
+    };
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
