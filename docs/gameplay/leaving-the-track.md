@@ -50,6 +50,75 @@ Pulse's table is `ResetTriggers::PULSE`; each title carries which rows exist as
 and stall rescues chosen; Pure, HD, Omega and 2048 inherit). The airborne row is not held
 back by the cooldown, as the original's clock is not.
 
+## 2048 waits eight seconds (2026-12-26)
+
+2048's own craft is not put back by the older titles' two clocks. Not wired: every title still
+races on `ResetTriggers::PULSE`'s numbers.
+
+| Craft | In the air | Too far from the line | Confidence |
+| --- | --- | --- | --- |
+| Pulse, PSP (`FUN_088418e0`) | 4.0 s | 200 units for 0.5 s | see above |
+| HD/Fury (`Ship_UpdateEntity`, `0x000eadb8`) | 4.0 s (`0x000ec1e0`) | 200 units for 0.5 s (`0x000eb244`) | 84 |
+| 2048's own craft (`0x812cb4da`) | **8.0 s** | **200 units for 2.0 s, and only after 2.0 s in the air** | 95 |
+| 2048's craft for the HD and Fury campaigns (`0x811c0c60`) | 4.0 s | 300 units for 0.7 s (`0x811c10e8`) | 82 |
+| Omega's 2048 craft (`FUN_017b1850`) | **8.0 s** (`0x017b2468`) | **as 2048's own** | 84 |
+| Omega's HD craft (`FUN_01304ab0`) | 4.0 s (`0x01305cb6`) | 300 units for 0.7 s (`0x01305c48`) | 82 |
+
+The native block is `0x812cb6b0`-`0x812cb79e`. In the racing state alone, for a person's craft and
+an opponent's alike, with no test of the mode, the class or the circuit:
+
+```text
+far = distance to the located track point > 200 ? far + dt : 0
+if air > 2.0 and (air > 8.0 or far > 2.0 or dot(craft up, track up) < 0): reset
+```
+
+So a craft upside down over its road goes back after two seconds, and one that is upright and
+near its road has eight. `air` is craft `+0x534`, `far` is ship `+0x5f40`, the track's down is ship
+`+0x6e90`, the state is ship `+0x5638` (3 is the reset). The game mode picks the class of craft it
+builds: 2048's events the native one (vtable `0x8151680c` on all eight craft of Empire Climb), the
+HD and Fury campaigns' modes the base one (`0x81511d00`).
+
+**Measured on running 2048** (Vita3K, Empire Climb, C class, all eight craft held in the air at once
+by writing their bodies, timed on the race clock; one step is 0.067 s):
+
+| Held | Put back after |
+| --- | --- |
+| upright, 60 units up (the player and an opponent) | 8.07 s, 8.00 s |
+| tilted 80 degrees | 8.00 s |
+| 257 units off | 2.07 s, then every 2.0 s, four times |
+| upside down, 60 units up | 2.07 s, then every 2.0 s, four times |
+| 260 units off for 1.5 s, then 60 | 8.00 s |
+| 60 units up, moved 260 off at 5.0 s | 6.93 s |
+| 60 units up, let go at 7.0 s | landed at 7.2 s, not put back; the clock went to 0 |
+
+The HD-lineage craft of 2048 and both of Omega's are read in the executable only. No run on HD
+either: its read is Pulse's rule.
+
+### Where the four second clock is wrong for a player
+
+`air_time_sweep` flies each take-off of a lap again in 120 ways (stick, Turbo from a second before
+the lip to half a second after it, Barrel Roll, steering let go). It counts the flights our two
+clocks end although 2048's rule does not and the craft lands on the road by itself. Six craft, four
+classes on 2048; the default craft alone on Omega. Samples are the spline table's.
+
+| Circuit | 2048 | Omega | Lip at sample | Longest such flight |
+| --- | --- | --- | --- | --- |
+| Altima (`altima`) | 63 of 6720 (30 by the distance clock) | 22 of 1320 | 3465, 4490 | 5.0 s |
+| Capital Reach (`bridge`) | 64 of 9960 | 2 of 2040 | 5405, 3930, 1650 | 6.1 s |
+| Downtown (`cathedral`) | 48 of 10440 | 0 | 5655 | 7.3 s, at the road's edge |
+| Sol (`sol`) | 7 of 14160 | 0 | 2290 | 5.9 s |
+| Subway (`subway`) | 5 of 1200 | 0 | 2155 | 4.9 s |
+| the other five | 0 | 0 | - | 3.9 s |
+
+All but two of them used a Turbo; those two are AG Systems' speed craft on Altima
+in the PHANTOM class with the stick half back (4.2 s in the air). A
+Barrel Roll changes nothing in the air. Under the title's rules as they stand (`OAG_AIR_RULES=title`)
+the same flights end in an `Airborne` or a `Distance` put-back.
+
+**No second cause.** Over 616 runs of two laps (every circuit of 2048, Omega and HD, four classes, and
+the five further craft on 2048's own), the longest the hover probes lost a floor less than 6 units
+below the craft is 0.27 s, and one contact of one probe clears the clock.
+
 ## The survey
 
 One craft alone, 18,000 ticks, all 24 circuit-directions, all four tiers, `VENOM`.
