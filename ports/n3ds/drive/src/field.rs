@@ -130,6 +130,10 @@ pub struct Field {
     /// Set where something takes the race's cues after each tick (`sound.rs`); they are
     /// dropped here otherwise.
     pub heard: bool,
+    /// What the circuit's file authors of its own sounds, taken while the race's load has the
+    /// file: read again for the sound, its megabytes would have to fit beside the pictures.
+    #[cfg(feature = "sound")]
+    pub(crate) emitters: oag_sound::sfx::TrackEmitters,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
 }
@@ -152,6 +156,8 @@ impl Field {
             None,
         );
         let circuit = loaded.circuit;
+        #[cfg(feature = "sound")]
+        let emitters = oag_sound::sfx::TrackEmitters::parse(&circuit, &loaded.track_blob);
         let stats = loaded.track_stats;
         let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
         // What the desktop does after a load (`oag-game`'s `ai_choice`): the
@@ -199,6 +205,8 @@ impl Field {
             warnings: Default::default(),
             looking_back: false,
             heard: false,
+            #[cfg(feature = "sound")]
+            emitters,
             give: None,
         })
     }
