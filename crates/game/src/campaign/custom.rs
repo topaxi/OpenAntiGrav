@@ -554,7 +554,7 @@ impl Launch {
             let medal = self.tiers.find(name)?;
             Some(oag_records::TierEarned {
                 name: &self.tiers.get(medal)?.name,
-                class: crate::unlock::to_records_medal(self.tiers.class(medal)),
+                class: oag_records::to_records_medal(self.tiers.class(medal)),
                 points: self.tiers.points(medal),
                 order: &order,
             })

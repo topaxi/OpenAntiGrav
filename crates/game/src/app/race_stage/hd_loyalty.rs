@@ -70,8 +70,8 @@ pub(crate) fn hd_award(race: HdRace) -> u32 {
 pub(crate) fn earned(earning: oag_title::loyalty::LoyaltyEarning, race: HdRace) -> u32 {
     match earning.law {
         oag_title::loyalty::LoyaltyLaw::Hd => hd_award(race),
-        oag_title::loyalty::LoyaltyLaw::Pulse => {
-            super::endrace::loyalty_award(super::endrace::LoyaltyInputs {
+        oag_title::loyalty::LoyaltyLaw::Pulse => oag_raceplay::campaign::loyalty::loyalty_award(
+            oag_raceplay::campaign::loyalty::LoyaltyInputs {
                 mode: race.mode,
                 laps: race.laps,
                 perfect_laps: 0,
@@ -80,8 +80,8 @@ pub(crate) fn earned(earning: oag_title::loyalty::LoyaltyEarning, race: HdRace) 
                 perfect_zones: 0,
                 difficulty: None,
                 suggested_ship: false,
-            })
-        }
+            },
+        ),
     }
 }
 

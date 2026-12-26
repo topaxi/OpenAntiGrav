@@ -1026,6 +1026,27 @@ pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
     ))
 }
 
+/// The gold, silver or bronze a stored row keeps for a medal: `medal` is a class
+/// (`MedalTiers::class`), so any position past silver is bronze.
+#[must_use]
+pub fn to_records_medal(medal: oag_tables::race_campaign::Medal) -> Medal {
+    match medal {
+        oag_tables::race_campaign::Medal::Gold => Medal::Gold,
+        oag_tables::race_campaign::Medal::Silver => Medal::Silver,
+        _ => Medal::Bronze,
+    }
+}
+
+/// The rung a profile stores for a campaign table's.
+#[must_use]
+pub fn to_record_difficulty(difficulty: oag_tables::race_campaign::Difficulty) -> Difficulty {
+    match difficulty {
+        oag_tables::race_campaign::Difficulty::Easy => Difficulty::Easy,
+        oag_tables::race_campaign::Difficulty::Medium => Difficulty::Medium,
+        oag_tables::race_campaign::Difficulty::Hard => Difficulty::Hard,
+    }
+}
+
 /// The title string campaign rows are filed under for `title` on `platform`.
 ///
 /// A title that ships on two consoles can author a different campaign on each
