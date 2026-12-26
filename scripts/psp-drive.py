@@ -98,13 +98,17 @@ class CraftLayout:
     velocity: int
     omega: int
     avel: int
+    #: How far a held craft may settle below its place before it is put back (`HOLD_SINK`).
+    sink: float
 
 
-PULSE = CraftLayout(SHIP_UPDATE_CRAFT, BODY_TRANSPOSE, BODY_VELOCITY, BODY_OMEGA, BODY_AVEL)
+PULSE = CraftLayout(SHIP_UPDATE_CRAFT, BODY_TRANSPOSE, BODY_VELOCITY, BODY_OMEGA, BODY_AVEL, 2.0)
 # Pure's body is Pulse's shifted by 0x40 after the inverse inertia: `Body_Integrate` (0x089345e8) loads the velocity from
 # `+0x180` and the angular pair from `+0x190` and `+0x1a0`, and stores the transposed basis at `+0x100`
-# (docs/ghidra/functions/psp-pure-usa/craft-physics.md).
-PURE = CraftLayout(0x0892D214, 0x100, 0x180, 0x190, 0x1A0)
+# (docs/ghidra/functions/psp-pure-usa/craft-physics.md). Its hover rests about 3 units below ours' ride height at some
+# places (measured on Blue Ridge), and a craft put back every time it sinks 2 never lands: the game then takes it for
+# falling and changes the camera.
+PURE = CraftLayout(0x0892D214, 0x100, 0x180, 0x190, 0x1A0, 8.0)
 
 # PSP cycles per displayed frame. The CPU counter runs at 222 MHz and the
 # hardware's vblank at 59.94 Hz - both confirmed live here (`gpu.stats.get`
@@ -789,13 +793,13 @@ def write_body(dbg, body, rows, position, velocity, layout=PULSE):
 HOLD_SINK = 2.0
 
 
-def hold_step(position, target, down):
+def hold_step(position, target, down, play=None):
     """One tick of holding a craft at `target`: the position to write back over what the game integrated, at rest.
     Along the surface normal (`down`, a unit vector) the game's own position is kept while it stays within `HOLD_SINK`
     of the target, so the hover creeps to its own ride height; across it, and past that depth, the craft stays on the
     target. The velocity is always written as zero: a craft over a jump would otherwise fall through that play."""
     sink = sum((p - t) * d for p, t, d in zip(position, target, down))
-    if abs(sink) > HOLD_SINK:
+    if abs(sink) > (HOLD_SINK if play is None else play):
         return tuple(target)
     return tuple(t + d * sink for t, d in zip(target, down))
 
@@ -810,7 +814,7 @@ def hold_at(dbg, craft, position, tangent, up, ticks, layout=PULSE):
     seen = 0
     for _ in dbg.each_hit(layout.update, ticks * 8, timeout=60, condition="a0 == 0x%08x" % craft):
         at = struct.unpack("<3f", dbg.read(body + BODY_POSITION, 12))
-        write_body(dbg, body, rows, hold_step(at, position, down), (0.0, 0.0, 0.0), layout)
+        write_body(dbg, body, rows, hold_step(at, position, down, layout.sink), (0.0, 0.0, 0.0), layout)
         seen += 1
         if seen >= ticks:
             break

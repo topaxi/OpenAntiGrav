@@ -57,13 +57,7 @@ def log(text):
     print("TOUR " + text, file=sys.stderr, flush=True)
 
 
-def prepare_home(home, save):
-    """A private memstick: the pristine save copied over whatever the last run left, and the DLC packs beside it."""
-    psp = home / ".config" / "ppsspp" / "PSP"
-    target = psp / "SAVEDATA" / SAVE_DIR
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(save, target)
+def mute_notifications(psp):
     # The emulator keeps its own `NotificationPos` in ppsspp.ini, which the appended ini does not override: a loaded
     # machine would draw "Running slow" over the frame.
     ini = psp / "SYSTEM" / "ppsspp.ini"
@@ -74,6 +68,16 @@ def prepare_home(home, save):
         text = text.replace("[General]\n", "[General]\nNotificationPos = -1\n", 1)
     ini.parent.mkdir(parents=True, exist_ok=True)
     ini.write_text(text)
+
+
+def prepare_home(home, save):
+    """A private memstick: the pristine save copied over whatever the last run left, and the DLC packs beside it."""
+    psp = home / ".config" / "ppsspp" / "PSP"
+    target = psp / "SAVEDATA" / SAVE_DIR
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(save, target)
+    mute_notifications(psp)
     packs = psp / "GAME" / DLC_ID
     if not packs.is_dir():
         packs.mkdir(parents=True)
@@ -113,6 +117,8 @@ class Emulator:
         self.stop()
         if self.args.title == TITLE:
             prepare_home(self.home, self.args.save)
+        else:
+            mute_notifications(self.home / ".config" / "ppsspp" / "PSP")
         subprocess.run([str(HERE / "ppsspp-start.sh"), self.args.lane, str(self.args.display), str(self.args.port), str(self.image)],
                        env=self.env, check=True, stdout=subprocess.DEVNULL)
         os.environ["DISPLAY"] = self.env["DISPLAY"]
