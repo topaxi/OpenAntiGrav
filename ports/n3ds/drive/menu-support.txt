@@ -99,6 +99,7 @@ lacks setting:display.pause_on_focus_loss fixed hardware: no display or graphics
 lacks setting:display.vsync fixed hardware: no display or graphics settings
 lacks setting:display.window_mode fixed hardware: no display or graphics settings
 lacks setting:display.window_size fixed hardware: no display or graphics settings
+lacks setting:graphics.chase_camera the far view's rig choice is not wired yet
 lacks setting:graphics.advert_cards the effect is not ported yet
 lacks setting:graphics.anisotropy fixed hardware: no display or graphics settings
 lacks setting:graphics.bloom fixed hardware: no display or graphics settings

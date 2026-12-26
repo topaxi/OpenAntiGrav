@@ -482,7 +482,7 @@ targets = ["3ds"]
 
 [[component]]
 name = "glam"
-version = "0.34.3"
+version = "0.34.4"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright 2020 Cameron Hart"]
 source = "https://github.com/bitshifter/glam-rs"
