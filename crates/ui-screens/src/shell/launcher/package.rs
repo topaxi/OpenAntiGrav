@@ -6,11 +6,12 @@
 //! a worker the stage owns, and the row shows how far it got.
 
 use oag_disc::vpk::{IndexError, Problem};
-use oag_display::space::SCREEN;
+use oag_hud::sprite::Sheet;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
-use super::{Candidate, Chooser, HIGHLIGHT, MARGIN, SELECTED, State, text};
+use super::route::kit::{Ink, SMALL};
+use super::{Candidate, Chooser, State};
 
 /// Why a `.vpk` cannot be played.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -360,20 +361,17 @@ impl Chooser {
         if let Some((_, layout)) = self.route_screen() {
             return Some(layout.cancel);
         }
-        let width = self.cancel_word().chars().count() as f32 * 6.0 + 12.0;
-        Some([SCREEN.0 - MARGIN - width, 32.0, width, 14.0])
+        Some(self.edges().cancel)
     }
 
     /// Draws the CANCEL target.
-    pub(super) fn draw_cancel(&self, out: &mut Vec<Draw>) {
-        let Some([x, y, w, h]) = self.cancel_target() else {
+    pub(super) fn draw_cancel(&self, sheet: &Sheet, out: &mut Vec<Draw>) {
+        let Some(rect) = self.cancel_target() else {
             return;
         };
-        out.push(Draw::Fill {
-            rect: [x, y, w, h],
-            color: HIGHLIGHT,
-        });
-        out.push(text(x + 6.0, y + 3.0, 1.0, SELECTED, &self.cancel_word()));
+        let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
+        ink.button(rect, SMALL, &self.cancel_word(), false);
+        out.append(&mut ink.out);
     }
 }
 
