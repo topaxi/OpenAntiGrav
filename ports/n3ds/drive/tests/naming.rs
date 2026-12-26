@@ -2,6 +2,7 @@
 
 use n3ds_drive::naming::Naming;
 use n3ds_drive::{Button, Input};
+use oag_raceplay::front::Kept;
 use oag_ui::language::StringTable;
 use oag_ui_screens::player::{Player, Section};
 
@@ -64,4 +65,27 @@ fn a_stored_name_survives_a_restart_beside_the_other_sections() {
     .expect("writes");
     assert_eq!(Section::read(&written), player);
     assert!(written.contains("sfx_volume = 25"), "{written}");
+}
+
+/// Both of the writes a port makes to its settings file, one after the other, then a restart's
+/// reads: the OPTIONS rows (`Kept`) and the name (`Section`).
+#[test]
+fn a_changed_announcer_row_and_a_name_both_survive_a_restart() {
+    let player = Player {
+        name: "kim".into(),
+        tag: "KIM".into(),
+    };
+    let named = oag_raceplay::front::merged(
+        "",
+        &Section {
+            player: player.clone(),
+        },
+    )
+    .expect("writes the name");
+    let mut kept = Kept::default();
+    assert!(kept.options.change("audio.speech_volume", "40"));
+    let written = kept.text_over(&named).expect("writes the rows");
+    let read = Kept::read(&written).expect("reads");
+    assert_eq!(read.options.audio.speech_volume, 40);
+    assert_eq!(Section::read(&written), player, "{written}");
 }
