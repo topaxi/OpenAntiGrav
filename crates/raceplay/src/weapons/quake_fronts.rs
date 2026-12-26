@@ -1,0 +1,207 @@
+//! A Quake on a circuit that forks: its two fronts walk the track's own paths
+//! (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "Forks").
+
+use super::*;
+use oag_vex::track::SplinePoint;
+use oag_weapons::projectile::quake::fronts::{Cursor, Fronts, Paths};
+use oag_weapons::projectile::quake::{CrossLine, Lane, Wave};
+
+/// How far the sibling route's nearest point may stand from the firer for the wave to start on
+/// both (`Quake_Init`'s `900.0` squared).
+const LAUNCH_SIBLING_REACH: f32 = 30.0;
+
+/// How far `Track_FindSiblingSection` searches the other route.
+const SIBLING_SEARCH: f32 = 500.0;
+
+impl Paths for Spline {
+    fn nodes(&self, path: u16) -> usize {
+        self.control_count(path)
+    }
+
+    fn gap(&self, path: u16, from: usize, to: usize) -> f32 {
+        match (self.control(path, from), self.control(path, to)) {
+            (Some(a), Some(b)) => lifted(a).distance(lifted(b)),
+            _ => 0.0,
+        }
+    }
+
+    fn next(&self, path: u16) -> [Option<u16>; 2] {
+        Self::slots(self.junction_after(path).map(|junction| junction.next))
+    }
+
+    fn prev(&self, path: u16) -> [Option<u16>; 2] {
+        Self::slots(self.junction_before(path).map(|junction| junction.prev))
+    }
+}
+
+fn lifted(point: &SplinePoint) -> Vec3 {
+    Vec3::from_array(point.lifted_pos())
+}
+
+/// The line across the road `gone` of the way from `from` to `to`, carried the wave's half
+/// width on along the tangent in the direction it travels.
+pub(crate) fn line_between(
+    from: &SplinePoint,
+    to: &SplinePoint,
+    gone: f32,
+    wave: &Wave,
+) -> CrossLine {
+    let blend = |a: [f32; 3], b: [f32; 3]| Vec3::from_array(a).lerp(Vec3::from_array(b), gone);
+    let lateral = blend(from.lateral, to.lateral);
+    let centre = blend(from.lifted_pos(), to.lifted_pos())
+        + blend(from.tangent, to.tangent)
+            * (wave.direction * oag_weapons::projectile::quake::half_width(wave.age));
+    CrossLine {
+        left: centre - lateral * from.half_width_left,
+        right: centre + lateral * from.half_width_right,
+    }
+}
+
+impl RaceSim {
+    /// Whether this race's Quake runs the walk with two fronts.
+    pub(crate) fn quake_forks(&self) -> bool {
+        self.quake_hit.rides_wave() && self.spline.has_forks()
+    }
+
+    /// The path `position` is on, read off its nearest spline sample.
+    pub(crate) fn path_under(&self, position: Vec3) -> Option<u16> {
+        self.spline
+            .nearest(position)
+            .and_then(|(index, _, _)| self.spline.path_of(index))
+    }
+
+    /// The control point of `path` nearest `position`, and how far it stands.
+    fn nearest_node(&self, path: u16, position: Vec3) -> Option<(usize, f32)> {
+        (0..self.spline.control_count(path))
+            .filter_map(|node| {
+                Some((
+                    node,
+                    lifted(self.spline.control(path, node)?).distance(position),
+                ))
+            })
+            .min_by(|(_, a), (_, b)| a.total_cmp(b))
+    }
+
+    /// The fronts a Quake leaving `position` starts with: front 0 on the craft's own path at the
+    /// nearer of the two control points it stands between, and front 1 on the other route of a
+    /// split when that route runs right beside it (`Quake_Init`). `Track_SpansAreNeighbours` is
+    /// taken as always, as the Detonator's placement does.
+    pub(crate) fn quake_fronts_from(&self, position: Vec3) -> Option<Fronts> {
+        let (sample, _, _) = self.spline.nearest(position)?;
+        let (path, point) = self.spline.control_of(sample)?;
+        let away = |node: usize| Some(lifted(self.spline.control(path, node)?).distance(position));
+        let node = match (away(point), away(point + 1)) {
+            (Some(here), Some(next)) if next < here => point + 1,
+            _ => point,
+        };
+        let lead = Cursor {
+            path,
+            node: u16::try_from(node).ok()?,
+            past: 0.0,
+        };
+        let second = self.sibling_route(path).and_then(|other| {
+            let at = lifted(self.spline.control(path, node)?);
+            let (node, apart) = self.nearest_node(other, at)?;
+            let near = apart < SIBLING_SEARCH
+                && lifted(self.spline.control(other, node)?).distance(position)
+                    < LAUNCH_SIBLING_REACH;
+            near.then_some(Cursor {
+                path: other,
+                node: u16::try_from(node).ok()?,
+                past: 0.0,
+            })
+        });
+        Some(Fronts { lead, second })
+    }
+
+    /// The other route beside `path`: the other path out of the junction it leaves, else into
+    /// the one it arrives at (`Track_FindSiblingSection`).
+    fn sibling_route(&self, path: u16) -> Option<u16> {
+        let other =
+            |routes: [Option<u16>; 2]| routes.into_iter().flatten().find(|&route| route != path);
+        other(self.spline.next_of_before(path)).or_else(|| other(self.spline.prev_of_after(path)))
+    }
+
+    /// The control points `front` stands between, and how much of the way it has gone.
+    fn front_span(&self, wave: &Wave, front: &Cursor) -> Option<(&SplinePoint, &SplinePoint, f32)> {
+        let node = usize::from(front.node);
+        let from = self.spline.control(front.path, node)?;
+        let to = if wave.direction < 0.0 {
+            node.checked_sub(1)
+        } else {
+            Some(node + 1)
+        }
+        .and_then(|to| self.spline.control(front.path, to))
+        .unwrap_or(from);
+        let span = lifted(from).distance(lifted(to));
+        let gone = if span > 0.0 { front.past / span } else { 0.0 };
+        Some((from, to, gone))
+    }
+
+    /// The line across the road `front` lifts for `wave`.
+    pub(crate) fn front_line(&self, wave: &Wave, front: &Cursor) -> Option<CrossLine> {
+        let (from, to, gone) = self.front_span(wave, front)?;
+        Some(line_between(from, to, gone, wave))
+    }
+
+    /// Where each of `wave`'s fronts lifts the road, and who it reaches.
+    pub(crate) fn quake_lanes(&self, wave: &Wave) -> [Option<Lane>; 2] {
+        match wave.fronts {
+            None => [
+                self.quake_line(wave).map(|line| Lane { line, path: None }),
+                None,
+            ],
+            Some(fronts) => [Some(fronts.lead), fronts.second].map(|front| {
+                let front = front?;
+                Some(Lane {
+                    line: self.front_line(wave, &front)?,
+                    path: Some(front.path),
+                })
+            }),
+        }
+    }
+
+    /// The path of every craft, for [`Self::quake_lanes`]' reach: none on a circuit of one
+    /// route, where a front reaches every craft.
+    pub(crate) fn quake_paths(&self, wave: Option<&Wave>) -> [Option<u16>; MAX_SHIPS] {
+        let mut paths = [None; MAX_SHIPS];
+        if wave.is_some_and(|wave| wave.fronts.is_some()) {
+            let ships = self.world.ships.iter().take(self.world.ship_count as usize);
+            for (path, ship) in paths.iter_mut().zip(ships) {
+                *path = self.path_under(ship.physics.body.position);
+            }
+        }
+        paths
+    }
+
+    /// One tick of a forked circuit's wave: ages it, walks its fronts `distance` on and puts
+    /// [`Wave::progress`] at front 0's place on the ring.
+    pub(crate) fn walk_quake_fronts(&self, wave: &mut Wave, distance: f32, dt: f32) {
+        let Some(mut fronts) = wave.fronts else {
+            return;
+        };
+        fronts.walk(&*self.spline, distance, wave.direction < 0.0);
+        wave.fronts = Some(fronts);
+        let progress = self.front_progress(wave, &fronts.lead);
+        wave.advance_to(progress.unwrap_or(wave.progress), dt);
+    }
+
+    /// Where a front stands in course progress, a side route's its stand-in on the ring.
+    pub(crate) fn front_progress(&self, wave: &Wave, front: &Cursor) -> Option<f32> {
+        let (from, to, gone) = self.front_span(wave, front)?;
+        let at = lifted(from).lerp(lifted(to), gone);
+        Some(self.course.as_deref()?.locate(at, None)?.progress)
+    }
+
+    /// The progress of every front of `wave` that reaches a craft on `path`.
+    pub(crate) fn quake_fronts_at(&self, wave: &Wave, path: Option<u16>) -> [Option<f32>; 2] {
+        match wave.fronts {
+            None => [Some(wave.progress), None],
+            Some(fronts) => [Some(fronts.lead), fronts.second].map(|front| {
+                front
+                    .filter(|front| Some(front.path) == path)
+                    .and_then(|front| self.front_progress(wave, &front))
+            }),
+        }
+    }
+}

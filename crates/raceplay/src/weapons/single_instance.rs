@@ -45,10 +45,21 @@ impl RaceSim {
         // to pick which way the wave travels. `unwrap_or(1.0)` is the "forward,
         // not stalled" default `Wave::launch` itself takes for an
         // exactly-perpendicular dot.
-        let forward_dot_tangent = ship
-            .standing
-            .course_index
-            .and_then(|index| self.course.as_deref()?.tangent(index as usize))
+        let fronts = self
+            .quake_forks()
+            .then(|| self.quake_fronts_from(ship.physics.body.position))
+            .flatten();
+        let tangent = match fronts {
+            Some(fronts) => self
+                .spline
+                .control(fronts.lead.path, usize::from(fronts.lead.node))
+                .map(|point| Vec3::from_array(point.tangent)),
+            None => ship
+                .standing
+                .course_index
+                .and_then(|index| self.course.as_deref()?.tangent(index as usize)),
+        };
+        let forward_dot_tangent = tangent
             .map(|tangent| tangent.dot(ship.physics.body.forward()))
             .unwrap_or(1.0);
         let forward_only =
@@ -58,12 +69,17 @@ impl RaceSim {
         } else {
             forward_dot_tangent
         };
-        self.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
+        let mut wave = oag_weapons::projectile::quake::Wave::launch(
             slot as u8,
             progress,
             forward_dot_tangent,
             &stats,
-        ));
+        );
+        wave.fronts = fronts;
+        if let Some(fronts) = fronts {
+            wave.progress = self.front_progress(&wave, &fronts.lead).unwrap_or(progress);
+        }
+        self.world.quake = Some(wave);
         true
     }
 
@@ -183,19 +199,14 @@ impl RaceSim {
         &self,
         wave: &oag_weapons::projectile::quake::Wave,
     ) -> Option<oag_weapons::projectile::quake::CrossLine> {
+        if let Some(fronts) = wave.fronts {
+            return self.front_line(wave, &fronts.lead);
+        }
         let (index, part) = self.course.as_deref()?.segment_at(wave.progress)?;
         let node = self.wave_node(index)?;
         let gone = node.fraction(index, part);
         let (from, to) = (node.at, node.next.unwrap_or(node.at));
-        let blend = |a: [f32; 3], b: [f32; 3]| Vec3::from_array(a).lerp(Vec3::from_array(b), gone);
-        let lateral = blend(from.lateral, to.lateral);
-        let centre = blend(from.lifted_pos(), to.lifted_pos())
-            + blend(from.tangent, to.tangent)
-                * (wave.direction * oag_weapons::projectile::quake::half_width(wave.age));
-        Some(oag_weapons::projectile::quake::CrossLine {
-            left: centre - lateral * from.half_width_left,
-            right: centre + lateral * from.half_width_right,
-        })
+        Some(super::quake_fronts::line_between(from, to, gone, wave))
     }
 
     /// The track node ring point `index` was sampled from.
@@ -278,9 +289,13 @@ impl Race {
                     live.advance(speed, length, dt);
                 }
                 oag_weapons::projectile::quake::LiftLaw::Rise => {
-                    match self.core.sim.quake_walked(live, speed * dt) {
-                        Some(progress) => live.advance_to(progress, dt),
-                        None => live.advance(speed, length, dt),
+                    if live.fronts.is_some() {
+                        self.core.sim.walk_quake_fronts(live, speed * dt, dt);
+                    } else {
+                        match self.core.sim.quake_walked(live, speed * dt) {
+                            Some(progress) => live.advance_to(progress, dt),
+                            None => live.advance(speed, length, dt),
+                        }
                     }
                 }
             }
@@ -289,16 +304,18 @@ impl Race {
                 wave = None;
             }
         }
-        let line = wave
+        let lanes = wave
             .as_ref()
-            .and_then(|wave| self.core.sim.quake_line(wave));
+            .map_or([None; 2], |wave| self.core.sim.quake_lanes(wave));
+        let paths = self.core.sim.quake_paths(wave.as_ref());
         // Every craft's wave height moves every tick, wave or none, so it keeps
         // decaying after the wave is dropped.
         oag_weapons::projectile::quake::Wave::update_lift(
             wave.as_ref(),
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
-            line.as_ref(),
+            &lanes,
+            &paths,
             length,
             law,
             dt,
@@ -375,7 +392,12 @@ impl Race {
                         wave.raw_lift(located.progress, length, dt)
                     }
                     oag_weapons::projectile::quake::LiftLaw::Rise => {
-                        wave.raw_rise(line.as_ref()?, laid.position)
+                        let path = wave
+                            .fronts
+                            .is_some()
+                            .then(|| self.core.sim.path_under(laid.position))
+                            .flatten();
+                        wave.raw_rise_in(&lanes, path, laid.position)
                     }
                 };
                 (height > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)

@@ -19,6 +19,7 @@ fn wave(progress: f32, age: f32) -> SimWave {
         slowdown_time: 0.0,
         hit: [false; MAX_SHIPS],
         age,
+        fronts: None,
     }
 }
 

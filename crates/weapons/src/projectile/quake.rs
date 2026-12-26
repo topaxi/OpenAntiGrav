@@ -45,6 +45,8 @@
 //! distance-exact. **Chosen, not measured:** a craft on a split's other branch is
 //! treated by course distance too, where the original compares span segments.
 
+pub mod fronts;
+
 use crate::{Craft, MAX_SHIPS};
 use oag_core::math::Vec3;
 use oag_tables::weapons::QuakeStats;
@@ -148,6 +150,16 @@ pub struct CrossLine {
     pub right: Vec3,
 }
 
+/// Where one front of the wave stands on the road, and who it reaches.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lane {
+    /// The front's line across the road.
+    pub line: CrossLine,
+    /// The one path a craft or Mine must be on for the front to reach it, on a circuit that
+    /// forks; `None` reaches any.
+    pub path: Option<u16>,
+}
+
 impl CrossLine {
     /// How far `point` is from the line, or `None` past either end: half the road's width
     /// beyond each edge, as the original's query reaches.
@@ -243,6 +255,9 @@ pub struct Wave {
     /// inherit each other's age (see [`LIFETIME_SECONDS`]), so one scalar is the
     /// same clock.
     pub age: f32,
+    /// The wave's fronts on a circuit that forks, where [`Self::progress`] is only front 0's
+    /// place on the ring; `None` on a circuit of one route.
+    pub fronts: Option<fronts::Fronts>,
 }
 
 impl Wave {
@@ -262,6 +277,7 @@ impl Wave {
             slowdown_time: stats.slowdown_time,
             hit: [false; MAX_SHIPS],
             age: 0.0,
+            fronts: None,
         }
     }
 
@@ -340,9 +356,21 @@ impl Wave {
         }
     }
 
+    /// HD's raw height at `point` on `path`: the highest [`Self::raw_rise`] of the fronts that
+    /// reach that path.
+    #[must_use]
+    pub fn raw_rise_in(&self, lanes: &[Option<Lane>; 2], path: Option<u16>, point: Vec3) -> f32 {
+        lanes
+            .iter()
+            .flatten()
+            .filter(|lane| lane.path.is_none_or(|on| Some(on) == path))
+            .map(|lane| self.raw_rise(&lane.line, point))
+            .fold(0.0, f32::max)
+    }
+
     /// One tick of every craft's wave height under `law`, `wave` being the wave
-    /// in flight if there is one and `line` where it lifts the road ([`LiftLaw::Rise`]
-    /// alone reads it).
+    /// in flight if there is one, `lanes` where its fronts lift the road and `paths` the path
+    /// each craft is on ([`LiftLaw::Rise`] alone reads those two).
     ///
     /// Runs for every craft every tick, **wave or none**: with no wave the raw
     /// height is `0.0` and `h` decays at [`LIFT_RATE`], which is how it keeps
@@ -352,12 +380,13 @@ impl Wave {
         wave: Option<&Self>,
         ships: &mut [S; MAX_SHIPS],
         ship_count: u8,
-        line: Option<&CrossLine>,
+        lanes: &[Option<Lane>; 2],
+        paths: &[Option<u16>; MAX_SHIPS],
         length: f32,
         law: LiftLaw,
         dt: f32,
     ) {
-        for ship in ships.iter_mut().take(ship_count as usize) {
+        for (ship, &path) in ships.iter_mut().zip(paths).take(ship_count as usize) {
             let reached = wave.filter(|_| ship.active());
             let lift = match law {
                 LiftLaw::Smoothed => {
@@ -368,12 +397,9 @@ impl Wave {
                     smooth_lift(ship.quake_lift(), raw, dt)
                 }
                 LiftLaw::Rise => {
-                    let raw = match (reached, line) {
-                        (Some(wave), Some(line)) => {
-                            wave.raw_rise(line, ship.physics().body.position)
-                        }
-                        _ => 0.0,
-                    };
+                    let raw = reached.map_or(0.0, |wave| {
+                        wave.raw_rise_in(lanes, path, ship.physics().body.position)
+                    });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(ship.quake_lift(), raw, cap, dt)
                 }

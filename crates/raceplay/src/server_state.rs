@@ -34,6 +34,7 @@ use oag_weapons::light_barrier::{Barrier, POOL_SIZE, Pool};
 use oag_weapons::pickup::Held;
 use oag_weapons::projectile::leach_beam::{Beam, Kind};
 use oag_weapons::projectile::quake::Wave;
+use oag_weapons::projectile::quake::fronts::{Cursor, Fronts};
 use oag_weapons::projectile::repulser::{Front, Repulser};
 use oag_weapons::projectile::{MAX_PROJECTILES, Projectile, Projectiles};
 
@@ -211,6 +212,16 @@ blank! {
         slowdown_time: 0.0,
         hit: [false; MAX_SHIPS],
         age: 0.0,
+        fronts: None,
+    };
+    Fronts = Fronts {
+        lead: Cursor::BLANK,
+        second: None,
+    };
+    Cursor = Cursor {
+        path: 0,
+        node: 0,
+        past: 0.0,
     };
     Beam = Beam {
         owner: 0,
@@ -346,7 +357,9 @@ carried!(Projectile {
 } keeps {
     orientation,
 });
-carried!(Wave { owner, progress, direction, damage, slowdown_time, hit, age } keeps {});
+carried!(Wave { owner, progress, direction, damage, slowdown_time, hit, age, fronts } keeps {});
+carried!(Fronts { lead, second } keeps {});
+carried!(Cursor { path, node, past } keeps {});
 carried!(Beam {
     owner, target, kind, age, disconnected_at, first_drain, first_repair, damage, repair, range,
     active_time, energy_multiplier, slow_ship_factor, trip,
