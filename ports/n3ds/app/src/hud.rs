@@ -112,6 +112,8 @@ impl Hud {
             screen.over(run.additive);
             match run.page {
                 Page::Glow => screen.texture(None),
+                // The HUD's sheet is not cut.
+                Page::Band(_) => continue,
                 Page::Sheet => screen.texture(Some(&mut self.sheet)),
                 Page::Glyphs(face, border) => {
                     screen.glyphs(&mut self.fonts[face], u32::from_le_bytes(border));

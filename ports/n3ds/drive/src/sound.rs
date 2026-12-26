@@ -151,7 +151,7 @@ impl Sound {
         // Before the next are read, so two sets are never held.
         self.race = None;
         self.held = None;
-        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let mut report = Vec::new();
         let request = SoundRequest {

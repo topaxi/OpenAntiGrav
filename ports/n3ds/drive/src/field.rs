@@ -89,12 +89,25 @@ pub fn hull_entry(
 
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
-pub fn hull_file(mode: oag_race::Mode, team: &str) -> String {
+pub fn hull_file(mode: oag_race::Mode, team: &str, circuit_hull: Option<&str>) -> String {
     let team = team.to_lowercase();
-    if mode == oag_race::Mode::Zone {
-        format!("ship-{team}-zone")
-    } else {
-        format!("ship-{team}")
+    match circuit_hull {
+        _ if mode == oag_race::Mode::Zone => format!("ship-{team}-zone"),
+        // The title's name for it is a path under the team's directory (`VR\Ship`).
+        Some(hull) => {
+            let hull: String = hull
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() {
+                        c.to_ascii_lowercase()
+                    } else {
+                        '-'
+                    }
+                })
+                .collect();
+            format!("ship-{team}-{hull}")
+        }
+        None => format!("ship-{team}"),
     }
 }
 
@@ -169,7 +182,7 @@ impl Field {
                 .sim
                 .use_original_ai(None, options.difficulty.level());
         }
-        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let mut locators = Vec::with_capacity(teams.len());
         let hulls = teams
@@ -264,7 +277,7 @@ impl Field {
         source: &str,
         choice: &Choice,
     ) -> Result<(crate::fx::Effects, crate::fx::Points), String> {
-        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         Ok(crate::fx::load(
             &mut disc.archives,
@@ -299,7 +312,7 @@ impl Field {
     ///
     /// The source did not open or does not hold them.
     pub fn plans_key(&self, source: &str, choice: &Choice) -> Result<u64, String> {
-        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let mut names = vec![
             choice.track.clone(),

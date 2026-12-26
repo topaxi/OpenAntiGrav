@@ -50,7 +50,7 @@ impl Gantry {
 /// `<image>:<archive>`, `name` the track's entry name and `blob` its file.
 pub fn adverts(spec: &str, name: &str, blob: &[u8]) -> Result<Vec<Card>> {
     let image = spec.rsplit_once(':').map_or(spec, |(image, _)| image);
-    let title = oag_pulse::TITLE;
+    let title = oag_source::title::open_source(image, Vec::new(), Vec::new())?.title;
     let Some(adverts) = title.adverts else {
         return Ok(Vec::new());
     };
@@ -84,7 +84,7 @@ pub fn shared_slot(cards: &[Card], slot: u32) -> u32 {
 /// `spec` is `<image>:<archive>`, `blob` the track file and `board` the gantry's entry name.
 pub fn load(spec: &str, blob: &[u8], track: &str, board: &str) -> Result<Gantry> {
     let image = spec.rsplit_once(':').map_or(spec, |(image, _)| image);
-    let title = oag_pulse::TITLE;
+    let title = oag_source::title::open_source(image, Vec::new(), Vec::new())?.title;
     let adverts = title
         .adverts
         .filter(|adverts| adverts.gantry_card)
