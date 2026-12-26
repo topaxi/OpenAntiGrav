@@ -187,21 +187,32 @@ fn released_ticks(world_tick: u64) -> u64 {
 }
 
 /// The grid slots a title's craft are held on until the green light (`oag_physics::grid_hold`).
+// One a race, and plain data so the race state copies.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GridHold {
     /// The title holds nobody: the force law alone keeps a craft on its slot.
     Off,
     /// The title holds its craft, and no tick has run yet.
-    Unplaced,
+    Unplaced(Held),
     /// Where each craft stood when the first tick began, by slot.
-    Slots([GridSlot; oag_gameplay::MAX_SHIPS]),
+    Slots(Held, [GridSlot; oag_gameplay::MAX_SHIPS]),
+}
+
+/// How much of its spawn pose a waiting craft is put back into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Its place across its own up axis and its heading; it bobs and leans.
+    Slot,
+    /// All of it.
+    Pose,
 }
 
 impl GridHold {
     /// A race's hold before its first tick.
-    pub(super) fn of(laws: Option<&CraftLaws>) -> Self {
+    pub(super) fn of(laws: Option<&CraftLaws>, whole_pose: bool) -> Self {
         if laws.is_some_and(|laws| laws.update.grid_holds.value) {
-            Self::Unplaced
+            Self::Unplaced(if whole_pose { Held::Pose } else { Held::Slot })
         } else {
             Self::Off
         }
@@ -211,17 +222,17 @@ impl GridHold {
 impl RaceSim {
     /// Before the first step, takes the pose each craft was placed at as its slot.
     pub(super) fn note_grid_slots(&mut self) {
-        if self.grid_hold == GridHold::Unplaced {
-            self.grid_hold = GridHold::Slots(std::array::from_fn(|slot| {
-                GridSlot::of(&self.world.ships[slot].physics.body)
-            }));
+        if let GridHold::Unplaced(held) = self.grid_hold {
+            let slots =
+                std::array::from_fn(|slot| GridSlot::of(&self.world.ships[slot].physics.body));
+            self.grid_hold = GridHold::Slots(held, slots);
         }
     }
 
-    /// Takes the stick off a computer-flown craft that is held on its slot. A held craft turns
-    /// its stick into an angular rate it cannot spend, and leaves the grid with it; the
-    /// original's opponents wait with none (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`,
-    /// "Live").
+    /// Takes the stick off a craft that is held on its slot, whoever flies it. A held craft turns
+    /// its stick into an angular rate it cannot spend, and would leave the grid with it; the
+    /// original's stores none until the green light
+    /// (`docs/ghidra/functions/ps4-omega-eu/grid-hold.md`, "Live").
     pub(super) fn steady_on_the_grid(&self, slot: usize, controls: &mut ShipControls) {
         if self.grid_hold != GridHold::Off && self.world.ships[slot].physics.on_grid {
             controls.steer_x = 0.0;
@@ -230,12 +241,15 @@ impl RaceSim {
 
     /// After every craft was stepped, puts those still in the grid state back on their slots.
     pub(super) fn hold_grid(&mut self) {
-        let GridHold::Slots(slots) = self.grid_hold else {
+        let GridHold::Slots(held, slots) = self.grid_hold else {
             return;
         };
         for (ship, slot) in self.world.ships.iter_mut().zip(&slots) {
             if ship.physics.on_grid {
-                slot.hold(&mut ship.physics.body);
+                match held {
+                    Held::Slot => slot.hold(&mut ship.physics.body),
+                    Held::Pose => slot.pin(&mut ship.physics.body),
+                }
             }
         }
     }

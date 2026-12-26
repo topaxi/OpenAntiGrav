@@ -1,5 +1,5 @@
 use super::*;
-use oag_vex::track::{AiTrack, Path, SplinePoint};
+use oag_vex::track::{AiTrack, Junction, Path, SplinePoint};
 
 /// A straight path along `+x`, `count` control points six units apart, `+z` lateral,
 /// level, with half-widths from `half_width`.
@@ -39,6 +39,31 @@ fn straight(count: usize, half_width: impl Fn(f32) -> (f32, f32)) -> AiTrack {
         }],
         junctions: Vec::new(),
     }
+}
+
+/// The straight of [`level`] cut into two paths at `at`, joined by a junction, with a side
+/// path that also arrives at it first in the file.
+fn cut(count: usize, at: usize) -> AiTrack {
+    let mut track = level(count);
+    let after = track.paths[0].points.split_off(at);
+    let mut side = track.paths[0].clone();
+    for point in &mut side.points {
+        point.pos[2] += 200.0;
+    }
+    track.paths[0].exit = Some(0);
+    side.exit = Some(0);
+    let onward = Path {
+        points: after,
+        max_spacing: 6.0,
+        entry: Some(0),
+        exit: None,
+    };
+    track.paths = vec![side, track.paths.remove(0), onward];
+    track.junctions = vec![Junction {
+        prev: [Some(1), Some(0)],
+        next: [Some(2), None],
+    }];
+    track
 }
 
 fn level(count: usize) -> AiTrack {
@@ -84,7 +109,7 @@ fn each_step_is_the_located_tangent_and_each_located_record_is_scaled_again() {
     let track = level(60);
     let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
     // Slot 8 is the first located record; each slot ahead of it is one step on.
-    for (index, pose) in slots.iter().enumerate().rev() {
+    for (index, WalkedSlot { pose, .. }) in slots.iter().enumerate().rev() {
         let steps = GRID_SLOTS as usize - 1 - index;
         let want = expected_x(150.0, steps);
         assert!(
@@ -98,9 +123,9 @@ fn each_step_is_the_located_tangent_and_each_located_record_is_scaled_again() {
     // over a third of a unit short of that, which is what the loop above is pinned to.
     let unscaled = 150.0 + 7.0 * GRID_ROW_PITCH;
     assert!(
-        (unscaled - slots[0].position.x) > 0.3,
+        (unscaled - slots[0].pose.position.x) > 0.3,
         "{} against {unscaled}",
-        slots[0].position.x
+        slots[0].pose.position.x
     );
 }
 
@@ -109,7 +134,7 @@ fn the_sides_alternate_about_the_corridor_midpoint_starting_on_the_nodes_own() {
     let track = level(60);
     // The node is right of the midpoint (z positive is the lateral axis).
     let right = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
-    for (index, pose) in right.iter().enumerate() {
+    for (index, WalkedSlot { pose, .. }) in right.iter().enumerate() {
         let slot = index + 1;
         let want = if slot % 2 == 0 { 10.0 } else { -10.0 };
         assert!(
@@ -120,7 +145,7 @@ fn the_sides_alternate_about_the_corridor_midpoint_starting_on_the_nodes_own() {
     }
     // And the other side of the midpoint flips the whole pattern.
     let left = walk(&track, Vec3::new(150.0, 0.0, -10.0), RECORD_SCALE).expect("a grid");
-    for (index, pose) in left.iter().enumerate() {
+    for (index, WalkedSlot { pose, .. }) in left.iter().enumerate() {
         let slot = index + 1;
         let want = if slot % 2 == 0 { -10.0 } else { 10.0 };
         assert!(
@@ -137,7 +162,7 @@ fn the_heading_runs_along_the_edges_not_along_the_tangent() {
     // edge's chord leans `0.1` toward `+z` and the unit sum of the two chords does too.
     let track = straight(60, |x| (12.0, 12.0 + 0.1 * x));
     let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
-    let forward = slots[3].orientation * Vec3::NEG_Z;
+    let forward = slots[3].pose.orientation * Vec3::NEG_Z;
     let right_chord = Vec3::new(1.0, 0.0, 0.1).normalize();
     let want = (Vec3::X + right_chord).normalize();
     assert!(
@@ -218,4 +243,29 @@ fn locate_picks_the_road_the_query_is_nearest_to_not_the_nearest_centreline() {
     track.paths.pop();
     let at = locate(&track, query, RECORD_SCALE).expect("a track");
     assert!(at.position.z.abs() < 1e-3);
+}
+
+#[test]
+fn the_window_crosses_the_junction_where_a_path_ends_under_the_query() {
+    let whole = level(60);
+    let cut = cut(60, 25);
+    // The cut is between the control points at x = 144 and x = 150: a query just before it,
+    // inside it and just after it, and the grid over it.
+    for x in [141.5, 144.5, 147.0, 149.5, 152.5] {
+        let query = Vec3::new(x, 0.0, 2.0);
+        let want = locate(&whole, query, EXACT_RECORD_SCALE).expect("a track");
+        let got = locate(&cut, query, EXACT_RECORD_SCALE).expect("a track");
+        assert!(
+            (got.position - want.position).length() < 1e-4,
+            "x {x}: {:?} against {:?}",
+            got.position,
+            want.position
+        );
+    }
+    let node = Vec3::new(147.0, 0.0, 10.0);
+    let want = walk(&whole, node, EXACT_RECORD_SCALE).expect("a grid");
+    let got = walk(&cut, node, EXACT_RECORD_SCALE).expect("a grid");
+    for (want, got) in want.iter().zip(&got) {
+        assert!((want.pose.position - got.pose.position).length() < 1e-3);
+    }
 }

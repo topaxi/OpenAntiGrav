@@ -86,9 +86,17 @@ fn both_start_alike(direction: &str, mode: oag_race::Mode) {
             .iter()
             .zip(&theirs.core.sim.world.ships)
         {
-            // The two splines' rounding: a hair on a craft 13 units long.
+            // The two splines' rounding: a hair on a craft 13 units long. Moa Therma reversed is
+            // the one circuit whose racing line the two discs author differently round the grid,
+            // and each copy stands its craft on its own disc's line until the server's state
+            // arrives (`docs/gameplay/cross-play.md`).
+            let bound = if shared == "moa_therma/track_reversed.vex" {
+                0.25
+            } else {
+                0.01
+            };
             let apart = a.physics.body.position - b.physics.body.position;
-            assert!(apart.length() < 0.01, "{shared}: {apart:?}");
+            assert!(apart.length() < bound, "{shared}: {apart:?}");
         }
     }
 }
@@ -182,6 +190,10 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
         let mut options = options(&sources[at], shared, true, mode);
         // A Zone Battle short enough to be won inside the run.
         options.zone_battle_target = (mode == oag_race::Mode::ZoneBattle).then_some(15);
+        // About a third of these fields destroy nobody in ninety seconds: a seed that does.
+        if mode == oag_race::Mode::Eliminator {
+            options.seed = Some(17);
+        }
         start_with(options)
     });
     let mut flown = [None, None];

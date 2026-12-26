@@ -62,6 +62,8 @@
 
 use std::path::{Path, PathBuf};
 
+use oag_core::math::Vec3;
+use oag_display::display::ChaseCamera;
 use oag_race::chase_rig::Target;
 use oag_raceplay as race;
 use oag_render::camera::chase::Chase;
@@ -111,6 +113,11 @@ fn require_capture(path: &Path) -> String {
 /// The ship's `<ExternalCameraClose>` block, off the user's own disc and through
 /// the same `race::chase_params` the game uses - the craft scale included.
 fn close_params() -> Option<oag_race::chase_rig::ChaseParams> {
+    stats().map(|stats| race::chase_params(stats.external_camera_close))
+}
+
+/// The capture's ship, off the user's own disc.
+fn stats() -> Option<oag_tables::handling::Stats> {
     let image = repo().join("data/images/pulse-psp-usa.chd");
     if !image.exists() {
         assert!(
@@ -129,7 +136,7 @@ fn close_params() -> Option<oag_race::chase_rig::ChaseParams> {
         .unwrap_or_else(|e| panic!("reading {name}: {e}"));
     let stats =
         oag_tables::handling::from_blob(&blob).unwrap_or_else(|e| panic!("parsing {name}: {e}"));
-    Some(race::chase_params(stats.external_camera_close))
+    Some(stats)
 }
 
 #[test]
@@ -307,4 +314,84 @@ fn the_captures_first_tick_agrees_with_the_discs_own_close_block() {
         "{sideways:.4} off the craft's centre line"
     );
     assert!(offset.length() > 1.0, "a degenerate offset: {offset:?}");
+}
+
+/// Ticks of the loop capture where the craft strikes the wall and the original pulls its eye
+/// in (`Camera_UpdatePlayerView`'s collision), which is not the rig's lift
+/// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift follows the world
+/// height of the craft's up axis").
+const PULLED_IN: std::ops::RangeInclusive<u64> = 1640..=1643;
+
+/// `ORIGINAL` flies the original's FAR eye and view direction through a whole loop on Talon's
+/// Junction White, and the default does not: the capture is the original's craft and camera,
+/// every tick from the grid to the loop's exit.
+#[test]
+#[ignore = "needs a disc image in data/images/ and a capture in data/traces/"]
+fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
+    let path = repo().join("data/traces/talons-junction-loop-chase-far.csv");
+    let text = require_capture(&path);
+    let Some(stats) = stats() else {
+        return;
+    };
+    let params = race::chase_params(stats.external_camera_far);
+    let trace = oag_trace::Trace::parse(&text).expect("the loop capture is a trace");
+    let first = trace.frames.first().expect("a non-empty capture");
+    let target_of = |frame: &oag_trace::Frame| Target {
+        position: frame.position,
+        forward: frame.forward,
+        up: frame.up,
+    };
+    let eye_of = |frame: &oag_trace::Frame| frame.camera_position.expect("captured with --camera");
+    let start = target_of(first);
+    let mut camera = Chase::at(
+        start.position + (eye_of(first) - start.position) / params.craft_scale
+            - start.up * (start.up.y * params.pos_height),
+    );
+
+    let (mut worst_eye, mut worst_view, mut worst_tick, mut worst_default) =
+        (0.0f32, 0.0f32, 0, 0.0f32);
+    let mut inverted = 0;
+    for frame in &trace.frames {
+        let target = target_of(frame);
+        camera.advance(target, &params, frame.dt);
+        inverted += usize::from(target.up.y < -0.3);
+        if PULLED_IN.contains(&frame.tick) {
+            continue;
+        }
+        let original = eye_of(frame);
+        worst_default = worst_default.max((camera.eye(target, &params) - original).length());
+        let ours = camera.eye_with(target, &params, ChaseCamera::Original);
+        let error = (ours - original).length();
+        if error > worst_eye {
+            (worst_eye, worst_tick) = (error, frame.tick);
+        }
+        // The camera node is stored transposed: the view direction is the negated third
+        // column of its three rows.
+        let rows = (
+            frame.camera_row0.expect("captured with --camera"),
+            frame.camera_up.expect("captured with --camera"),
+            frame.camera_forward.expect("captured with --camera"),
+        );
+        let theirs = -Vec3::new(rows.0.z, rows.1.z, rows.2.z);
+        let view = camera
+            .view_with(target, &params, ChaseCamera::Original)
+            .inverse();
+        let forward = -view.z_axis.truncate();
+        worst_view = worst_view.max(forward.angle_between(theirs.normalize()).to_degrees());
+    }
+    println!(
+        "{} tick(s), {inverted} inverted: ORIGINAL eye worst {worst_eye:.4} (tick {worst_tick}), \
+         view worst {worst_view:.3} deg; default eye worst {worst_default:.3}",
+        trace.frames.len()
+    );
+    assert!(inverted > 100, "the capture must ride a loop inverted");
+    assert!(
+        worst_eye < 0.1,
+        "{worst_eye:.4} units off at tick {worst_tick}"
+    );
+    assert!(worst_view < 1.0, "view {worst_view:.3} degrees off");
+    assert!(
+        worst_default > 3.0,
+        "the default must differ, or this capture tells the two apart from nothing: {worst_default:.3}"
+    );
 }

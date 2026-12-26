@@ -333,6 +333,11 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Chosen,
     },
+    // `camera.md`, "What each title does with the lift".
+    sinking_chase_camera: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     // Pure's own pool routines carry the same near tests (`particle-bars.md`, "Near the
     // eye"); the GE's screen-range drop is the PSP's, measured on Pulse alone.
     psp_particle_clip: Rule {

@@ -15,6 +15,7 @@
 //! own `0.01` velocity damping shows: without it this engine reads `101.09`, `112.45` and
 //! `118.89` (`docs/ghidra/functions/ps3-hdfury-eu/body-damping.md`).
 
+use oag_core::math::{Quat, Vec3};
 use oag_gameplay::input::{Button, Input};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay as race;
@@ -24,6 +25,11 @@ const TRACK: &str = r"Data\Environments\Talons_Junction\track.vex";
 /// Thrust starts this many ticks in: past the countdown and the start-boost window, which the
 /// original's craft, teleported to the grid after the start, never has.
 const ONSET: u64 = 400;
+/// Where the scenario puts the original's craft down, level and facing `+x`. Its own grid slot
+/// is turned with the road, and that line meets the wall just before the last row.
+const PLACE: Vec3 = Vec3::new(6.10, -51.91, -195.92);
+/// The craft is put there this long before the thrust, as the original's settles first.
+const SETTLE: u64 = 60;
 
 fn cross(down: bool) -> PlayerInputs {
     let mut buttons = Input::EMPTY;
@@ -57,6 +63,14 @@ fn held_throttle_from_rest_follows_the_originals_speed_curve() {
     .expect("loading the race");
     let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
     while race.core.sim.world.tick < ONSET {
+        if race.core.sim.world.tick == ONSET - SETTLE {
+            let body = &mut race.core.sim.world.ships[0].physics.body;
+            body.position = PLACE;
+            body.orientation = Quat::IDENTITY;
+            body.orientation = Quat::from_rotation_arc(body.forward(), Vec3::X);
+            body.linear_velocity = Vec3::ZERO;
+            body.angular_velocity = Vec3::ZERO;
+        }
         race.tick(&cross(false));
     }
     // (ticks of thrust, the original's forward speed then).

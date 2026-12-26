@@ -99,7 +99,7 @@ impl std::fmt::Debug for Served {
 
 /// The identity as rustls signs with it, refused when the key is not the certificate's.
 fn certified(identity: &Identity) -> Result<Arc<CertifiedKey>> {
-    let provider = web_transport_quinn::crypto::default_provider()?;
+    let provider = web_transport_quinn::crypto::default_provider();
     CertifiedKey::from_der(identity.chain.clone(), identity.key.clone_key(), &provider)
         .map(Arc::new)
         .map_err(|_| {

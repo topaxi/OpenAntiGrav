@@ -72,7 +72,15 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
-    exact_record_scale: false,
+    // `docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles".
+    exact_record_scale: true,
+    grid_drop: Some(oag_title::race::GridDrop {
+        rise: 2.0,
+        reach: 20.0,
+        // The original drops it at 2.0 and it settles at 2.13 to 2.19 during the fly-by
+        // (`docs/physics/hd-ride-height.md`).
+        clearance: None,
+    }),
     free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout Pulse"),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),

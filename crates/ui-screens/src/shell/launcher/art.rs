@@ -47,7 +47,8 @@ pub struct Art {
     pub logo: Option<Image>,
 }
 
-/// The sheet of `art`, with the route look's own art when `route`, sized for a
+/// The sheet of `art` with the screens' own lettering and shapes, and the closed cards' prints
+/// when `route`, sized for a
 /// screen of `pixels` pixels a grid unit ([`route::PIXELS`] on the desktop).
 ///
 /// A caller that passes another size tells the chooser too
@@ -82,9 +83,7 @@ pub fn build(
         }
     }
     images.extend(disc(icons::disc_side(pixels)));
-    if route {
-        images.extend(route::artwork(pixels));
-    }
+    images.extend(route::artwork(pixels));
     let mut report = Vec::new();
     let sheet = Sheet::build_with(&[], images, &mut report);
     for line in report {

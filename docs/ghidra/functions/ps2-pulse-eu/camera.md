@@ -130,7 +130,8 @@ anchorPos  = shipPos + fwd * pos_length;
 eye        = prevEye + spring(anchorPos - prevEye) * dt;   /* prevEye at craft+0x870 / +0x880 */
 eye        = anchorLook + normalize(eye - anchorLook) * length(anchorPos - anchorLook);
 prevEye    = eye;                                          /* stored BEFORE the scale */
-eye       += up * (pos_height + stats[0x94] [*2 for far]);
+eye       += up * (pos_height + stats[0x94]);            /* close */
+eye       += up * up.y * (pos_height + 2 * stats[0x94]); /* far */
 eye        = shipPos + (eye  - shipPos) * g_craft_scale;   /* -> craft+0x860 close, +0x850 far */
 look       = shipPos + (anchorLook - shipPos) * g_craft_scale;
 ```

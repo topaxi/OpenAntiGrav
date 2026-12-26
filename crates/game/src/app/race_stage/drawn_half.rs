@@ -67,6 +67,8 @@ pub(crate) fn arm(race: &mut race::Race, arm: &Arm<'_>) -> oag_replay::Header {
     // set again whenever the cycle button or the menu row moves it - see
     // `Session::cycle_camera_view`.
     race.set_camera_view(settings.graphics.camera_view);
+    let offered = title.looks.sinking_chase_camera.applies_everywhere();
+    race.set_chase_camera(settings.graphics.chase_camera.flown(offered));
     let launch = race::Launch {
         scheme,
         difficulty,

@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use oag_gameplay::input::{Button, Input};
-use oag_ui_screens::shell::launcher::MARGIN;
 use oag_ui_screens::shell::launcher::button::HEIGHT;
+use oag_ui_screens::shell::launcher::page::LEFT;
 
 use super::{Action, Launcher, Mode, Step};
 
@@ -69,8 +69,8 @@ pub(super) struct Questions {
 /// The team buttons a row holds: twelve teams stacked would run off the screen.
 const COLUMNS: usize = 3;
 /// How far apart the columns are, and how wide a button in one.
-const PITCH: f32 = 150.0;
-const WIDTH: f32 = 144.0;
+const PITCH: f32 = 146.0;
+const WIDTH: f32 = 140.0;
 /// The layout's height, which a long list at a phone's size passes in [`COLUMNS`].
 const PAGE: f32 = 272.0;
 
@@ -82,6 +82,10 @@ pub(super) fn grid(actions: Vec<Action>, top: f32, scale: f32) -> Vec<(Action, [
     let columns = if too_tall { COLUMNS + 1 } else { COLUMNS };
     let pitch = PITCH * COLUMNS as f32 / columns as f32;
     let width = WIDTH - (PITCH - pitch);
+    // The rows close up when even that many columns would run off the bottom.
+    let rows = teams.div_ceil(columns) as f32;
+    let room = (PAGE - 4.0 - HEIGHT * scale - top) / rows.max(1.0);
+    let step = step.min(room.max(HEIGHT * scale));
     actions
         .into_iter()
         .enumerate()
@@ -92,7 +96,7 @@ pub(super) fn grid(actions: Vec<Action>, top: f32, scale: f32) -> Vec<(Action, [
                 (0, teams.div_ceil(columns))
             };
             let y = top + row as f32 * step;
-            let x = MARGIN + column as f32 * pitch;
+            let x = LEFT + column as f32 * pitch;
             (action, [x, y, width, HEIGHT * scale])
         })
         .collect()

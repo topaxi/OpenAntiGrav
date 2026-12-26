@@ -1,8 +1,8 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-12-16
-summary: "Dependency benefits left: winit 0.31, web-transport-quinn/rind, cpal 0.19, Vulkan over DXGI on Windows, zip zstd-rs, HDR, mixer bench"
+updated: 2026-12-26
+summary: "Dependency benefits left: winit 0.31, web-transport-quinn follow-ups, cpal 0.19, Vulkan over DXGI on Windows, zip zstd-rs, HDR, mixer bench"
 categories: [rendering, audio]
 size: L (40)
 difficulty: medium (40)
@@ -57,18 +57,13 @@ the numbers below is measured unless it says so.
   Wait for the stable release; reopen as an `oag-game` and `oag-view` migration
   lane then. It also turns the startup panic on an X server without RandR into an
   error (`docs/rendering/dynamic-resolution.md`); it does not make one work.
-- **web-transport-quinn 0.14 follow-ups** (the bump itself landed with `rind`
-  as the provider; `docs/architecture/dependency-upgrades.md`, ranked row 6).
+- **web-transport-quinn follow-ups** (`rind` is the
+  provider since 0.14; `docs/architecture/dependency-upgrades.md`, ranked row 6).
   Unadopted: `with_system_roots` for a CA-signed public server,
   `with_congestion_control(LowLatency)` (BBR) and `with_transport_config` for
   the link, response headers on `reject`, and the `qlog` feature. Measuring
   command for the congestion choice: the `oag-net` loopback tests with a
   lossy path. Size S (60), difficulty easy (60).
-- **`rind` 0.5 with the next web-transport-quinn.** 0.14.0 takes `rind` 0.3, so
-  `rind-rustls` stays at 0.23.3 (0.23.5 would build a second `rind`). Upstream's default
-  branch is on 0.5 ([#611](https://github.com/moq-dev/web-transport/pull/611)). When a
-  release carries it, move `web-transport-quinn` and `rind-rustls` together. Check:
-  `cargo tree -i rind` shows one version. Size XS (70), difficulty easy (80).
 - **zip's `zstd-rs` feature** (zip 9.8.0,
   [#1329](https://github.com/zip-rs/zip2/pull/1329)) would let the web build read zstd mod
   entries and drop the C `zstd-sys` build, which `crates/mod/Cargo.toml` names as the
@@ -91,8 +86,8 @@ the numbers below is measured unless it says so.
 
 1. When the maintainer next has a Deck on the desk, run the headphone mixer
    bench (S) and close that item.
-2. Open the web-transport-quinn 0.14 follow-ups when a lossy-path measurement is
-   wanted, and the winit 0.31 lane when it is stable. wasmtime 52 takes `wat` 1.264 with it. The `x11rb` 0.13 copy goes with winit and
+2. Open the web-transport-quinn follow-ups when a lossy-path measurement is
+   wanted, and the winit 0.31 lane when it is stable. The `x11rb` 0.13 copy goes with winit and
    `arboard` (`docs/architecture/dependency-upgrades.md`, "Held back on 2026-12-16" and
    "Benefits ranked").
 3. Decide the HDR direction with the existing HDR target thread before anything
