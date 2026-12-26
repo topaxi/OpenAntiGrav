@@ -79,5 +79,6 @@ does not produce, **chosen** so the screens show adverts. Over the eight circuit
 states' advert in 10 of 42 slots. To compare a picture card for card, ours would need the seed
 (`g_billboard_seed`, readable in any save state) as an input.
 
-**2048 and Omega**: not checkable as the same law, they have no advert pass. **HD**: its pool order is unread and
-this says nothing about it. **Pulse PS2**: its shuffle is unread; Pure's result says nothing about it.
+**2048 and Omega** draw adverts through HD's pass with `colour_pool: false`; their pool order is unread, and Pure's
+law is not assumed for them. **HD**: its pool order is unread. **Pulse PS2**: its shuffle is unread; Pure's result
+says nothing about it.
