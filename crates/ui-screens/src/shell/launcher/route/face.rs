@@ -6,7 +6,7 @@
 use std::sync::{Mutex, OnceLock};
 
 use oag_hud::sprite::DecodedImage;
-use oag_ui::frontend::{Align, Draw};
+use oag_ui::frontend::Draw;
 
 use super::super::lettering::{
     self, ABOVE, BELOW, Face, PAD, SIZES, cell, key, mark_cell, mark_key,
@@ -35,11 +35,11 @@ fn bare(letter: char) -> (char, Option<(&'static str, f32)>) {
     }
 }
 
-/// Whether the face has every letter and digit of `text`.
-fn sets(text: &str) -> bool {
-    text.chars()
-        .flat_map(char::to_uppercase)
-        .all(|c| !c.is_alphanumeric() || face().glyphs.contains_key(&bare(c).0))
+/// The letter `whole` stands as: one the face lacks shows that one is missing; anything else it
+/// lacks is a gap.
+fn shown(whole: char) -> char {
+    let known = face().glyphs.contains_key(&bare(whole).0) || !whole.is_alphanumeric();
+    if known { whole } else { '?' }
 }
 
 /// How far accents may reach out of the title's room, above it and below: clear of the header
@@ -86,6 +86,7 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
     let (mut pen, mut last, mut end) = (0.0, None, 0.0);
     let mut words: Vec<Vec<(char, f32)>> = vec![Vec::new()];
     for whole in text.chars().flat_map(char::to_uppercase) {
+        let whole = shown(whole);
         let letter = bare(whole).0;
         let Some(glyph) = face.glyphs.get(&letter) else {
             pen += face.space;
@@ -127,12 +128,6 @@ fn place(text: &str, [left, top, wide, tall]: Rect) -> Vec<Vec<Slot>> {
 /// their place in it: one that stays the same keeps it, any other turns into the letter that
 /// takes its place, and the rest of the word follows the last one matched.
 pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned: f32) {
-    // A title the face cannot set in full is all in the built-in font, never short of a letter.
-    if !sets(to) {
-        plain(ink, to, room, color);
-        return;
-    }
-    let from = if sets(from) { from } else { "" };
     let after = place(to, room);
     // Never waits: the art worker holds the fields while it works them out.
     let kept = (turned < 1.0 && from != to)
@@ -203,13 +198,6 @@ pub fn turn(ink: &mut Ink, from: &str, to: &str, room: Rect, color: Rgba, turned
             }
         }
     }
-}
-
-/// `text` in the built-in font, as large as `room` takes it.
-fn plain(ink: &mut Ink, text: &str, [left, top, wide, tall]: Rect, color: Rgba) {
-    let scale = (wide / kit::text_width(text, 1.0).max(1.0)).min(3.0);
-    let y = top + (tall - 7.0 * scale) / 2.0;
-    ink.text([left, y], scale, Align::Left, color, text);
 }
 
 /// The size on the sheet a letter `high` grid units high is drawn from.
@@ -320,7 +308,7 @@ fn letters_of(text: &str) -> impl Iterator<Item = char> {
     let face = face();
     text.chars()
         .flat_map(char::to_uppercase)
-        .map(|c| bare(c).0)
+        .map(|c| bare(shown(c)).0)
         .filter(move |c| face.glyphs.contains_key(c))
 }
 
@@ -615,7 +603,7 @@ mod tests {
         release();
         let sheet = oag_hud::sprite::Sheet::default();
         let drawn = |turned| {
-            let mut ink = Ink::new(&sheet, 1.0);
+            let mut ink = Ink::new(&sheet, 1.0, crate::shell::launcher::theme::LIGHT);
             turn(
                 &mut ink,
                 "WIPEOUT PURE",
@@ -637,7 +625,7 @@ mod tests {
         let held = lock();
         let picture = std::thread::spawn(move || {
             let sheet = oag_hud::sprite::Sheet::default();
-            let mut ink = Ink::new(&sheet, 1.0);
+            let mut ink = Ink::new(&sheet, 1.0, crate::shell::launcher::theme::LIGHT);
             turn(
                 &mut ink,
                 "WIPEOUT PURE",
