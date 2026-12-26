@@ -179,6 +179,9 @@ pub struct UpdateLaws {
     /// A pair's impulses and push are weighted by the craft's `<BespokeStats><Misc immovability>`
     /// (`oag_physics::laws::PairLaws::immovability`): Omega's.
     pub pair_immovability: Sourced<bool>,
+    /// A craft is put back on its grid slot after every step until the green light
+    /// (`oag_physics::grid_hold`): Omega's. Off: the force law alone holds it there.
+    pub grid_holds: Sourced<bool>,
 }
 
 impl UpdateLaws {
@@ -200,6 +203,7 @@ impl UpdateLaws {
         pair_restitution_from_file: Sourced::inherited(false, "Pulse"),
         pair_spins: Sourced::inherited(false, "Pulse"),
         pair_immovability: Sourced::inherited(false, "Pulse"),
+        grid_holds: Sourced::inherited(false, "Pulse"),
     };
 }
 

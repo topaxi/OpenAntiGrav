@@ -63,6 +63,7 @@ pub mod damage;
 pub mod engine;
 pub mod flip;
 pub mod forces;
+pub mod grid_hold;
 pub mod hover;
 pub mod integrate;
 pub mod launch;

@@ -498,6 +498,8 @@ pub struct RaceSim {
     pub(super) inertia_frame: oag_physics::InertiaFrame,
     /// Every craft's force-law constants, the title's - see [`SimSetup::craft_laws`].
     pub(super) physics_laws: oag_physics::laws::Laws,
+    /// The slots every craft is put back on until the green light, on a title that does it.
+    pub(super) grid_hold: super::launch_hover::GridHold,
     /// The damage-off recovery, the title's ([`SimSetup::craft_laws`]).
     pub(super) damage_recovery: oag_physics::Recovery,
     /// Whether an ungifted Cannon's absorb pays the share of its magazine left - see

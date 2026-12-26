@@ -34,6 +34,7 @@ mod omega_assist_hud_ground_truth;
 mod omega_base_only_ground_truth;
 mod omega_countdown_ground_truth;
 mod omega_eliminator_ground_truth;
+mod omega_grid_ground_truth;
 mod omega_hud_ground_truth;
 mod omega_lightmap_ground_truth;
 mod omega_original_ai_ground_truth;

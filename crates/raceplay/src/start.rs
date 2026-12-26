@@ -941,6 +941,7 @@ impl Race {
                     eliminator_wrong_way_kill,
                     inertia_frame,
                     physics_laws,
+                    grid_hold: crate::launch_hover::GridHold::of(craft_laws),
                     autopilot_engine,
                     destroyed,
                     weapon_pad_glow,
