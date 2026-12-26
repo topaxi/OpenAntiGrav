@@ -413,3 +413,5 @@
 0x08a8e7c8	data	g_billboard_manager	92	billboards.md
 0x08a8e7d0	data	g_billboard_seed	92	billboards.md
 0x08b17c18	data	g_app_clock	65	billboards.md
+0x08865ab0	function	Display_FogOff	95	underwater-fog.md
+0x08865acc	function	Display_ApplyWorldFog	85	underwater-fog.md
