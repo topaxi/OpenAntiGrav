@@ -851,17 +851,16 @@ code of ours; the gain is current releases and one fewer held crate.
 | `tokio`, `zip`, `wasm-bindgen`, `cc`, `thiserror`, `libc`, `rustix`, `toml_edit` and other lockfile rows | | | patch and minor fixes. The web build needs `wasm-bindgen-cli` 0.2.131 |
 | binaryen, wasi-sdk, cargo-xwin, CI nextest | 130, 34, 0.24.2, 0.9.152 | 134.a, 35, 0.25.0, 0.9.154 | wasi-sdk 35 keeps the libc headers in `share/wasi-sysroot/include`; the codec script extracts that. cargo-xwin and the nextest pin were not run locally |
 
-**Before and after**, same host, back to back:
+**Before and after**, the pass's base commit against its end, same host:
 
 | What | Before | After |
 | --- | ---: | ---: |
-| `dist` `oag-game` (`--features extensions`), bytes | 432,939,584 | 427,815,200 |
-| its cold build (`-j 8`, no compiler cache): user plus system CPU, s | 1,061 | 1,046 |
+| `dist` `oag-game` (`--features extensions`), bytes | 432,940,544 | 427,815,200 |
 | crates in `Cargo.lock` | 742 | 720 |
-| `oag_web_bg.wasm`, bytes (gzip -9) | 28,258,653 (9,629,415) | 28,277,610 (9,637,300) |
+| `oag_web_bg.wasm`, bytes (gzip -9) | 28,258,193 (9,628,574) | 28,277,610 (9,637,300) |
 | `oag_av.wasm`, bytes (gzip -9) | 763,659 (313,101) | 767,446 (314,068) |
 
-Wall time is not compared: the load differed between the two builds.
+Build time is not compared: the host's load differed between the builds.
 
 **Holds.** `nix` 0.31.4 for `gilrs-core` and `zip`; a second `nix` 0.32 comes
 with `kio` and cannot be folded. `cfg-expr` 0.20.11 with `target-lexicon` 0.13.5,
@@ -881,7 +880,7 @@ shown: the differences go both ways. The sandbox pages under
 [`wasm-extensions/`](wasm-extensions/) cite the source of 51, not re-read here.
 
 **web-transport-quinn 0.15.** A client that never finishes a handshake is
-released by our own 10 s `HANDSHAKE_TIMEOUT` and the door's limits
+released, by the code's reading (no test run), by our own 10 s `HANDSHAKE_TIMEOUT` and the door's limits
 (`crates/net/src/wt.rs`), so its `Server::accept` deadline adds nothing. The
 x86_64 build holds `rind` 0.5 and no `libcrux`; the default key exchange groups
 read the same as in 0.14 (X25519MLKEM768, X25519, P-256, P-384, TLS 1.3).
