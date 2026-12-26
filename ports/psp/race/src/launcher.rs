@@ -93,6 +93,51 @@ struct Shown {
     face: Vec<Band>,
     atlas: &'static Atlas,
     screen: Screen,
+    change: Change,
+}
+
+/// Pictures timed after the cursor moved: longer than the route takes to settle.
+const TIMED: u32 = 45;
+
+/// What the pictures of the last change between two games cost, in microseconds: the shared
+/// draw list, its quads, the chip's list, and the wait for the chip and the screen.
+#[derive(Default)]
+struct Change {
+    pictures: u32,
+    parts: [(u32, u32); 4],
+    whole: u32,
+}
+
+impl Change {
+    /// One more picture, its parts between the five clock readings.
+    fn add(&mut self, at: [u32; 5]) {
+        self.pictures += 1;
+        for (part, (from, to)) in self.parts.iter_mut().zip(at.iter().zip(&at[1..])) {
+            let took = to.wrapping_sub(*from);
+            *part = (part.0 + took, part.1.max(took));
+        }
+        self.whole = self.whole.max(at[4].wrapping_sub(at[0]));
+    }
+
+    fn line(&self) -> String {
+        let mean = |part: usize| self.parts[part].0 / self.pictures.max(1);
+        let whole: u32 = self.parts.iter().map(|part| part.0).sum();
+        format!(
+            "change between games: {} pictures in {} ms, worst {} us; list {}/{} quads {}/{} \
+             send {}/{} wait {}/{} us",
+            self.pictures,
+            whole / 1000,
+            self.whole,
+            mean(0),
+            self.parts[0].1,
+            mean(1),
+            self.parts[1].1,
+            mean(2),
+            self.parts[2].1,
+            mean(3),
+            self.parts[3].1,
+        )
+    }
 }
 
 impl Shown {
@@ -156,6 +201,7 @@ impl Shown {
             face,
             atlas,
             screen: Screen::default(),
+            change: Change::default(),
         })
     }
 
@@ -182,6 +228,7 @@ impl Shown {
         let mut frames = 0;
         // The titles turn into one another once this is done, a few rows a picture.
         let (began, mut ready) = (now(), false);
+        let mut timed = TIMED + 1;
         let picked = loop {
             let data = pad();
             if data.buttons.bits() != held.bits() {
@@ -189,7 +236,12 @@ impl Shown {
             }
             held = data.buttons;
             recorded(&data).snapshot(&mut input);
+            let cursor = self.chooser.cursor();
             let mut picked = self.chooser.update(&mut input, Button::Circle);
+            if self.chooser.cursor() != cursor {
+                self.change = Change::default();
+                timed = 0;
+            }
             if after == Some(frames) {
                 picked = self.chooser.pick();
             }
@@ -201,8 +253,14 @@ impl Shown {
                 break None;
             }
             *idle = idle.saturating_sub(1);
+            let from = now();
             let list = self.chooser.draw(&self.loaded.sheet);
-            self.present(&mut screen, &list);
+            self.present(&mut screen, &list, from);
+            timed = timed.saturating_add(1);
+            if timed == TIMED {
+                report.say(self.change.line());
+                report.save_aside();
+            }
             if !ready && self.chooser.warm_title_fields(ROWS_A_PICTURE) {
                 ready = true;
                 report.say(format!(
@@ -215,8 +273,9 @@ impl Shown {
         // The picked game's picture grows to the screen and stays there while it loads.
         if picked.is_some() && self.chooser.leave() {
             while !self.chooser.step_leaving() {
+                let from = now();
                 let list = self.chooser.cover(&self.loaded.sheet, 1.0);
-                self.present(&mut screen, &list);
+                self.present(&mut screen, &list, from);
             }
         }
         // The GE is done with the pages before they are let go.
@@ -224,7 +283,9 @@ impl Shown {
         Ok(picked)
     }
 
-    fn present(&mut self, screen: &mut gu::Gpu, list: &[Draw]) {
+    /// Draws `list`, whose making began at `from`.
+    fn present(&mut self, screen: &mut gu::Gpu, list: &[Draw], from: u32) {
+        let listed = now();
         let none = Substitution::none();
         let faces = Faces {
             atlas: self.atlas,
@@ -237,14 +298,17 @@ impl Shown {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
+        let set = now();
         screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
         pages::submit(
             &self.screen,
             oag_display::space::SCREEN,
             [&self.pages, &self.face, &[], &[]],
         );
+        let sent = now();
         screen.end_frame();
         screen.show(true);
+        self.change.add([from, listed, set, sent, now()]);
     }
 }
 
