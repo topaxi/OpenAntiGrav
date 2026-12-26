@@ -422,3 +422,16 @@ overlay's `+0x94`. Checked on PPSSPP (software renderer): between two frames of 
 without the writes, the difference is the mist veil and the drops alone (`docs/tools/compare-page.md`, "Weather in
 a pair"). Confidence **90**.
 
+
+## Where PS2 keeps it in memory (2026-12-26)
+
+Read out of the EE RAM of 39 PCSX2 savestates on circuits `07`, `11` and `14` (`SCES_547.48`); `scripts/ps2_weather.py`
+finds it by shape. The overlay is the PSP's (constants `0.02, 1.0, 0.8` at `+0x88`, opacity `+0x94`, the layer fields
+at the PSP offsets), and the node holds the lens at `+0x84`, the rain or snow at `+0x88` and the overlay at `+0x90` as
+on PSP, but the opacity is at `+0x444` and its target at `+0x448`. Under a roof the target reads `0` and the lens is
+dry, as on PSP. Writing both to `0` and each effect resource's draw index to `9` removes the mist, rain, snow and
+drops from the frame. Confidence **85** for the node and the writes.
+
+Every state's two layers still hold what `WeatherMist_Construct` sets (phases `0` and `0.5`, no scroll, no turn), after
+the craft had been flown along the lap. So either the PS2 mist does not move, or its step keeps its state elsewhere;
+not read. The mist itself is very faint in the PS2 frame: about 0.5 of 255 in flat areas at opacity `0.3`.

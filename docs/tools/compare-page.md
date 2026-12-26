@@ -3959,3 +3959,9 @@ is the window at the stop, so four updates run after the writes before it.
 A craft posed under a roof shows a wet lens in ours because it is posed from tick 0, where the first section
 edge is "covered to covered" and leaves the lens alone; the original's craft drove there and dried. The flag
 is a capture aid for that, not a change to the race.
+
+**Pulse PS2** takes the same two modes through `pcsx2-tour.py`, from each place's grab state.
+`--regrab-without-weather` loads the state, writes the weather off (`ps2_weather.py`), holds the craft on its place
+again and grabs into `<work>/grabs-off`; `--rebuild --weather off` builds from those, `--rebuild --weather read`
+from the original grabs with the state's own mist. Ours draws no mist on that disc yet, so a PS2 `read` pair says so.
+
