@@ -23,10 +23,10 @@ use crate::{
 pub(crate) fn menu(report: &mut Report) {
     let (games, compressed) = iso::games(report);
     if games.is_empty() {
-        let why = if compressed > 0 {
-            format!("{compressed} CSO files cannot be read. Unpack them to ISO.")
-        } else {
-            "No game found. Put a Wipeout Pulse or Pure ISO in ms0:/ISO.".into()
+        let why = match compressed {
+            0 => "No game found. Put a Wipeout Pulse or Pure ISO in ms0:/ISO.".into(),
+            1 => "1 CSO file cannot be read. Unpack it to ISO.".into(),
+            n => format!("{n} CSO files cannot be read. Unpack them to ISO."),
         };
         psp::dprintln!("{}", why);
         report.say(why);
