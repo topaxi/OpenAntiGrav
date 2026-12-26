@@ -338,8 +338,9 @@ impl Lab {
     }
 
     /// Two clients race; `a` is on the road and has written its seat, `b` is in the race too.
+    /// Without weapons: a craft that comes back last can be shot down, and then flies no lap.
     fn race(&self) -> (Proc, Proc) {
-        let a = self.client("a", true);
+        let a = self.client_with("a", true, &["--online-no-weapons"]);
         self.wait("the room to open", 90, |lab| {
             lab.read("a").contains("online: room 1: 1 in it")
         });
