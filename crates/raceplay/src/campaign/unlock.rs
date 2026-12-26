@@ -263,6 +263,48 @@ pub fn class_open(title: &oag_title::Title, records: &Store, class: &str) -> boo
         .any(|open| open.title().eq_ignore_ascii_case(class))
 }
 
+/// The speed classes `title`'s race page lists, by the disc's names.
+#[must_use]
+pub fn speed_class_names(title: &oag_title::Title) -> Vec<&'static str> {
+    match title.race.speed_classes {
+        Some(ladder) => ladder.race_page().collect(),
+        None => oag_tables::handling::SpeedClass::ALL
+            .iter()
+            .map(|class| class.as_str())
+            .collect(),
+    }
+}
+
+/// [`speed_class_names`] cut to those the profile has opened ([`class_open`]).
+#[must_use]
+pub fn race_page_classes(title: &oag_title::Title, records: &Store) -> Vec<&'static str> {
+    let mut names = speed_class_names(title);
+    names.retain(|name| class_open(title, records, name));
+    names
+}
+
+/// `stored` if the race page offers it on `title`, else that page's first class; `stored`
+/// unchanged on a title that gates no class. The value comes back as the row holds it, in
+/// lower case.
+#[must_use]
+pub fn open_class(title: &oag_title::Title, records: &Store, stored: &str) -> String {
+    if stored.is_empty() || title.campaign.classes_at_start.is_none() {
+        return stored.to_string();
+    }
+    let offered = race_page_classes(title, records);
+    let held = offered.iter().any(|name| name.eq_ignore_ascii_case(stored));
+    match offered.first() {
+        Some(first) if !held => first.to_lowercase(),
+        _ => stored.to_string(),
+    }
+}
+
+/// Drops from `teams` those in `locked`
+/// ([`super::pure_list::locked_teams_of`]), as Team Selection leaves them out.
+pub fn retain_open_teams<T>(teams: &mut Vec<T>, locked: &[String], id: impl Fn(&T) -> &str) {
+    teams.retain(|team| !locked.iter().any(|closed| closed == id(team)));
+}
+
 /// Whether a craft variant's `<Unlock>` rows pass: `Definition_IsUnlocked`'s
 /// own combine, restricted to the one condition Pulse's variants author
 /// (`loyalty`).
