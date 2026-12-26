@@ -177,6 +177,6 @@ fn a_lap_of_mall_posts_its_landings_and_nothing_on_level_road() {
 }
 
 /// The first tick of each landing. The first is the hover rising through the window as the grid
-/// is released, which the law posts too; the two jumps of this lap end at ticks 2387 and 3969. At
+/// is released, which the law posts too; the two jumps of this lap end at ticks 2387 and 3961. At
 /// 2271 the road steepens under the craft and presses it down to the law's 3.5 units.
-const LANDINGS: [u64; 7] = [353, 897, 1643, 2271, 2387, 3749, 3969];
+const LANDINGS: [u64; 8] = [353, 897, 1643, 2271, 2387, 3395, 3737, 3961];

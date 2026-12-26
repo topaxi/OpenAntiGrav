@@ -127,6 +127,8 @@ impl Race {
             laid_mines_outlive_the_last,
             free_lap_turbo,
             grid_frame_from_sample,
+            grid_drop,
+            grid_holds_whole_pose,
             slot_teams,
             hit_shake,
             row_teams,
@@ -414,13 +416,7 @@ impl Race {
         let walked = grid_frame_from_sample
             .then_some(start_position.as_ref())
             .flatten()
-            .and_then(|slot| {
-                oag_gameplay::grid_walk::walk(
-                    &ai,
-                    oag_core::math::Vec3::from_array(slot.position),
-                    spline.record_scale(),
-                )
-            });
+            .and_then(|slot| spawn::WalkedGrid::lay(&ai, slot, spline.record_scale(), grid_drop));
         // A solo mode (time trial, speed lap, Zone) grids the player alone, and
         // alone they go on slot 1, not slot 8.
         //
@@ -941,7 +937,7 @@ impl Race {
                     eliminator_wrong_way_kill,
                     inertia_frame,
                     physics_laws,
-                    grid_hold: crate::launch_hover::GridHold::of(craft_laws),
+                    grid_hold: crate::launch_hover::GridHold::of(craft_laws, grid_holds_whole_pose),
                     autopilot_engine,
                     destroyed,
                     weapon_pad_glow,

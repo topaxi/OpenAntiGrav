@@ -60,7 +60,7 @@ fn when_two_games_could_take_a_skin_the_game_is_asked_first() {
 fn every_team_button_is_on_the_screen_and_the_arrows_walk_the_grid() {
     for phone in [false, true] {
         let mut launcher = asking(vec![game("Wipeout Pulse", "wipeout-pulse", 12)], phone);
-        for (_, [x, y, w, h]) in launcher.button_rects(launcher.buttons_top()) {
+        for (_, [x, y, w, h]) in launcher.button_rects() {
             assert!(
                 x + w <= SCREEN.0 && y + h <= SCREEN.1,
                 "phone {phone}: {y} {h}"

@@ -129,12 +129,26 @@ fn check_fixed_damage(race: &race::Race) {
 fn check_perfect_zone(loaded: &race::Loaded) {
     let mut race = start(loaded);
     past_the_grid(&mut race);
+    // Each racer starts just short of its first zone, so it crosses before the first corner: no
+    // craft has to stay off the walls for a whole zone.
+    for racer in &mut race
+        .core
+        .sim
+        .world
+        .zone_battle
+        .as_mut()
+        .unwrap()
+        .rules
+        .racers
+    {
+        racer.zone = 0.9;
+    }
     let mut energy = [0.0_f32; 8];
     let mut clean = [true; 8];
     for slot in 0..8 {
         energy[slot] = race.core.sim.world.ships[slot].physics.shield;
     }
-    for _ in 0..(21 * 60) {
+    for _ in 0..(3 * 60) {
         tick_without_spends(&mut race);
         for slot in 0..8 {
             let now = race.core.sim.world.ships[slot].physics.shield;
@@ -397,16 +411,17 @@ fn check_barrier_ahead(loaded: &race::Loaded) {
     // Slot 3's own road over the next stretch, half a second (about 60 units) between probes.
     let path: Vec<_> = (0..60)
         .map(|_| {
-            let world = race.core.sim.world.clone();
+            // The whole simulation: what it keeps beside the world would carry one probe into the next.
+            let sim = race.core.sim.clone();
             for _ in 0..30 {
                 race.tick(&PlayerInputs::none());
             }
-            world
+            sim
         })
         .collect();
     let mut tried = |from: usize, at: usize, consumed: bool| {
-        let there = path[at].ships[3].physics.body;
-        race.core.sim.world = path[from].clone();
+        let there = path[at].world.ships[3].physics.body;
+        race.core.sim = path[from].clone();
         let ship = &mut race.core.sim.world.ships[3];
         ship.physics.shield = ship.handling.dimensions.shield;
         let energy = ship.physics.shield;

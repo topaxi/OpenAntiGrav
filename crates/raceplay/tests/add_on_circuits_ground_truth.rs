@@ -301,7 +301,8 @@ fn the_reversed_circuits_the_base_cannot_draw_load_from_the_package() {
 /// xz, of where the original's eighth grid craft stands, read out of Vita3K. The Vita blends
 /// its located records with a whole sixth; PSP's 8190/8192 puts every one of these slots
 /// past its `reach` (`docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md`, "The record's
-/// weights are a whole sixth").
+/// weights are a whole sixth"), and so does a drop along the road's own axis instead of straight
+/// down (`docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles").
 fn slot_eight_stands_at(environment: &str, original: (f32, f32), reach: f32) {
     let Some(eu) = package("PCSF00007") else {
         return;
@@ -327,19 +328,19 @@ fn slot_eight_stands_at(environment: &str, original: (f32, f32), reach: f32) {
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn moa_therma_grids_the_player_where_the_original_does() {
-    slot_eight_stands_at(r"DLC1\environments\Moa_Therma", (-385.651, 127.105), 0.02);
+    slot_eight_stands_at(r"DLC1\environments\Moa_Therma", (-385.651, 127.105), 0.01);
 }
 
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn empire_climb_grids_the_player_where_the_original_does() {
-    slot_eight_stands_at(r"environments\tower", (295.8662, 1223.1191), 0.04);
+    slot_eight_stands_at(r"environments\tower", (295.8662, 1223.1191), 0.005);
 }
 
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn queens_mall_grids_the_player_where_the_original_does() {
-    slot_eight_stands_at(r"environments\mall", (661.4651, 1400.277), 0.04);
+    slot_eight_stands_at(r"environments\mall", (661.4651, 1400.277), 0.005);
 }
 
 /// The eight grid craft of Modesto Heights (Fury pack) as the original stands them before GO, read
@@ -380,7 +381,7 @@ fn modesto_heights_grids_every_slot_where_the_original_does() {
             slot + 1
         );
         assert!(
-            off < 0.06,
+            off < 0.005,
             "modesto slot {}: ours {at:?}, {off:.4} xz from the original's",
             slot + 1
         );

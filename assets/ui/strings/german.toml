@@ -295,6 +295,8 @@ OAG_GRAPHICS_SCREEN_FILTER = { text = "BILDSCHIRMFILTER", human = false }
 OAG_GRAPHICS_SCREEN_FILTER_STRENGTH = { text = "FILTERSTÄRKE", human = false }
 OAG_GRAPHICS_ANISOTROPIC_FILTERING = { text = "ANISOTROPE FILTERUNG", human = false }
 OAG_GRAPHICS_CAMERA_VIEW = { text = "KAMERAANSICHT", human = false }
+OAG_GRAPHICS_CHASE_CAMERA = { text = "VERFOLGERKAMERA", human = false }
+OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL sinkt in Loopings und Steilkurven hinter das Schiff. Nur in der Fernansicht.", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "SICHTFELD", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "SICHTFELD-RUCK BEI BOOST", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST-ZOOM", human = false }

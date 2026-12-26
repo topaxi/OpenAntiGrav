@@ -431,8 +431,8 @@ pub use anim_track::AnimTrack;
 pub mod node_blend;
 mod vertex;
 pub use vertex::{
-    DEFAULT_SPECULAR_EXPONENT, GpuVertex, NO_SPECULAR, ROAD_MARK, TangentFrame, factor_sun_mask,
-    road_texture, slots,
+    DEFAULT_SPECULAR_EXPONENT, GpuVertex, NO_FOG_MARK, NO_SPECULAR, ROAD_MARK, TangentFrame,
+    factor_sun_mask, road_texture, slots,
 };
 
 mod anim_node;
@@ -962,7 +962,14 @@ fn build_class(
                         texcoord: v.texcoord.unwrap_or([0.0, 0.0]),
                         // No PSP or PS2 model authors a lightmap; the white 1x1
                         // bound for them makes the shader's multiply identity.
-                        lightmap_texcoord: [0.0, 0.0],
+                        lightmap_texcoord: [
+                            if batch.takes_no_fog() {
+                                NO_FOG_MARK
+                            } else {
+                                0.0
+                            },
+                            0.0,
+                        ],
                         lit: if v.colour.is_some() || v.normal.is_none() {
                             0.0
                         } else {

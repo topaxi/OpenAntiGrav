@@ -774,8 +774,13 @@ impl RaceView {
                 quake_lift,
             )
         } else {
+            // The original's lift is the far block's alone; the close one has none.
+            let camera = match self.camera_view {
+                oag_display::display::CameraView::Far => self.viewpoints.chase_camera,
+                _ => oag_display::display::ChaseCamera::OpenAntiGrav,
+            };
             crate::weapons::ridden_view(
-                self.camera.view(target, &self.chase_params),
+                self.camera.view_with(target, &self.chase_params, camera),
                 self.wave_ride(core, core.player_slot()),
             )
         }

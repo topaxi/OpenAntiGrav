@@ -964,6 +964,21 @@ impl Session {
                     return;
                 }
             },
+            "graphics.chase_camera" => match text.parse::<display::ChaseCamera>() {
+                Ok(camera) => {
+                    self.settings.graphics.chase_camera = camera;
+                    let offered = self
+                        .title_raced()
+                        .is_some_and(|t| t.looks.sinking_chase_camera.applies_everywhere());
+                    if let Stage::Race(stage) = self.stack.top_mut() {
+                        stage.race.set_chase_camera(camera.flown(offered));
+                    }
+                }
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             // The scheme the *next* race starts with. Not applied to a race
             // already running: `RaceSim::set_control_scheme` is called once before
             // the first tick, and swapping mid-race would leave a half-finished

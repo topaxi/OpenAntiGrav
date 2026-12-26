@@ -698,6 +698,10 @@ pub struct SimSetup {
     /// layout function read and measured against the original:
     /// `docs/physics/grid-state.md`.
     pub grid_frame_from_sample: bool,
+    /// How a walked slot is put down on the road: `RaceDefaults::grid_drop`.
+    pub grid_drop: Option<oag_title::race::GridDrop>,
+    /// The circuit's craft wait in their whole spawn pose: `CircuitLineage::grid_holds_whole_pose`.
+    pub grid_holds_whole_pose: bool,
     /// The team id each grid slot flies (`Feisar`), for the HUD's per-craft
     /// rows - the Eliminator's kill column. Ids, not names: the string table
     /// turns one into the name a player reads at draw time. Empty where a

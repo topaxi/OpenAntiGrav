@@ -227,7 +227,7 @@ jobs:
         with:
           path: /home/runner/.cache/cargo-xwin/xwin
           key: cargo-xwin-${{ runner.os }}-x86_64
-      - run: cargo install cargo-xwin --version 0.24.2 --locked
+      - run: cargo install cargo-xwin --version 0.25.0 --locked
       - run: cargo xwin build --target x86_64-pc-windows-msvc --profile dist -p oag-game --no-default-features --features extensions
       - name: Stage the zip
         shell: bash
