@@ -47,6 +47,7 @@ mod ai_roll_ground_truth;
 mod ai_span_sweep;
 mod aim_steer_sweep;
 mod aiming_ground_truth;
+mod air_clock_ground_truth;
 mod air_time_sweep;
 mod airtime_budget_ground_truth;
 mod arena_beneath_ground_truth;

@@ -12,8 +12,9 @@
 //! flown again from a second before the lip with thrust held: stick level, back or forward, a
 //! Turbo from a second before the lip to half a second after it, a Barrel Roll, the steering let
 //! go. The airborne and the distance trigger are off in the race flown (`OAG_AIR_RULES=title` keeps
-//! them); the sweep notes where each would have fired and ends a flight by 2048's own rule
-//! (`docs/gameplay/leaving-the-track.md`, "2048 waits eight seconds").
+//! them); a flight goes on until the craft is down again, and the sweep notes where our trigger and
+//! each of the original's two rules would have fired (`docs/gameplay/leaving-the-track.md`,
+//! "2048 waits eight seconds").
 //! `OAG_AIR_CIRCUITS` and `OAG_AIR_CLASSES` narrow it, `OAG_AIR_TEAMS` names the craft.
 
 use std::collections::VecDeque;
@@ -32,6 +33,8 @@ const LAP_TICKS: u64 = 14_000;
 const LEAD: u64 = 60;
 /// The shortest flight that is a jump.
 const JUMP_SECONDS: f32 = 0.6;
+/// A craft up for this long never comes down.
+const NEVER_DOWN_SECONDS: f32 = 14.0;
 const DT: f32 = 1.0 / 60.0;
 
 fn list(name: &str, default: &str) -> Vec<String> {
@@ -216,6 +219,9 @@ fn fly(
     let mut flown = false;
     let mut ours = String::from("-\t-\t-\t-\t-\t-\t-\t-");
     let mut far_ticks = 0;
+    // When the rule of the HD events and the rule of 2048's own would have put the craft back.
+    let (mut hd, mut native) = (None, None);
+    let mut far_hd = 0.0_f32;
     // The craft's place on the tick before the end: a put-back has moved it by then.
     let mut last = place(&race.core.sim);
     let mut peak = f32::MIN;
@@ -283,26 +289,50 @@ fn fly(
                 here.upright,
             );
         }
-        // 2048's own.
-        let theirs = air > 2.0 && (air > 8.0 || far > 2.0 || here.upright < 0.0);
+        far_hd = if here.distance > 300.0 {
+            far_hd + DT
+        } else {
+            0.0
+        };
+        if hd.is_none() && air > 4.0 {
+            hd = Some(("air", air));
+        } else if hd.is_none() && far_hd > 0.7 {
+            hd = Some(("distance", air));
+        }
+        if native.is_none() && air > 2.0 {
+            native = if air > 8.0 {
+                Some(("air", air))
+            } else if far > 2.0 {
+                Some(("distance", air))
+            } else if here.upright < 0.0 {
+                Some(("over", air))
+            } else {
+                None
+            };
+        }
         last = here;
         if flown {
             break "landed".to_string();
         }
-        if theirs {
-            break "2048's rule".to_string();
+        if air > NEVER_DOWN_SECONDS {
+            break "never down".to_string();
         }
         if tick > LEAD + 90 && best < 0.3 {
             break "no jump".to_string();
         }
     };
+    let fired = |rule: Option<(&str, f32)>| {
+        rule.map_or("-".to_string(), |(cause, at)| format!("{cause} {at:.2}"))
+    };
     format!(
-        "FLIGHT\t{head}\t{lip}\t{}\t{speed:.0}\t{best:.2}\t{end}\t{}\t{:.2}\t{:.0}\t{}\t{peak:.0}\t{ours}",
+        "FLIGHT\t{head}\t{lip}\t{}\t{speed:.0}\t{best:.2}\t{end}\t{}\t{:.2}\t{:.0}\t{}\t{peak:.0}\t{ours}\t{}\t{}",
         way,
         last.index,
         last.lateral,
         last.distance,
         last.floor.map_or("none".into(), |d| format!("{d:.0}")),
+        fired(hd),
+        fired(native),
     )
 }
 
@@ -431,7 +461,8 @@ fn sweep(job: &Job) -> Vec<String> {
 /// sample, the way, the speed a second before the lip, the longest air time, how it ended, the
 /// sample, lateral place (1 is the road's edge), distance and floor under the craft there, the
 /// highest over the line; then the trigger that would have put the craft back first, with the air
-/// time, sample, distance, height, lateral place, floor and how upright the craft is there.
+/// time, sample, distance, height, lateral place, floor and how upright the craft is there; then
+/// when the HD events' rule and when 2048's own would have fired.
 #[test]
 #[ignore = "a sweep: set OAG_SWEEP"]
 fn air_time_sweep() {

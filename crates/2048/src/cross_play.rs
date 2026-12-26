@@ -75,6 +75,7 @@ pub const RULES: &Title = &Title {
     ),
     eliminator_flip: oag_hd::TITLE.eliminator_flip,
     reset_enables: oag_hd::TITLE.reset_enables,
+    reset_clocks: oag_hd::TITLE.reset_clocks,
     destroyed: oag_hd::TITLE.destroyed,
     contact_cues: oag_hd::TITLE.contact_cues,
     score_pace: oag_hd::TITLE.score_pace,

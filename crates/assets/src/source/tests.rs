@@ -348,6 +348,9 @@ const TITLE: &Title = &Title {
     photo: oag_title::photo::Strings::NONE,
     photo_shot: None,
     reset_enables: oag_title::recovery::ResetEnables::PULSE,
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::PULSE),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PULSE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
     floor_contact_sparks: false,

@@ -117,6 +117,10 @@ class CollisionNode:
 HOSTS = ("wipeout-pulse", "wipeout-pure", "wipeout-hd", "wipeout-omega-collection", "wipeout-2048")
 
 
+# The shortest and longest `air_seconds` the reader takes (`oag_trackfile::AIR_SECONDS`).
+AIR_SECONDS = (1.0, 60.0)
+
+
 @dataclass
 class Track:
     id: str
@@ -139,6 +143,8 @@ class Track:
     channels: list = field(default_factory=list)
     # Which pads each race mode arms (`[pads.<mode>]`): mode name to `PadRule`.
     pad_rules: dict = field(default_factory=dict)
+    # `[track] air_seconds`: seconds in the air before a craft is put back, None for the game's own.
+    air_seconds: float = None
     # What the scene says that an author should look at; never written.
     warnings: list = field(default_factory=list)
 

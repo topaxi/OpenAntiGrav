@@ -21,6 +21,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `track.id`, `track.title` | Identifier (keys records and ghosts as `foreign:<id>`) and display title. |
 | `track.host` | The title whose disc the art borrows from, spelled as `oag_source::layers::slug` spells its name (`wipeout-pulse`, `wipeout-pure`, `wipeout-hd`, `wipeout-omega-collection`, `wipeout-2048`; a mod's `titles` vocabulary). **Required exactly when the art borrows** (a `host` texture or a `sky`), optional otherwise. A track that names one loads only with that title's disc as the track source; on another title it races as a Race Remix with the host's disc as the track source ([ADR-0076](../architecture/adr/0076-a-track-file-carries-its-art-as-an-optional-section.md) decision 13). The disc exporter writes its source's title. |
 | `track.titles` | Optional. The titles the author offers the track on (same slugs); absent is every title. Checked against the craft's title (chosen, not measured). |
+| `track.air_seconds` | Optional. Seconds a craft may stay in the air before it is put back, 1 to 60 (anything else is refused by name); absent is the rule of the game the track is raced in (4, or 8 in 2048, [leaving the track](../gameplay/leaving-the-track.md#the-circuit-decides)). For a track with a longer jump. |
 | `track.glb` | The glb's file name, relative to the manifest. |
 | `track.notes` | The producer's free text (what it chose, ignored, could not map). Printed in the loader report. |
 | `spline.point_version` | The `WO Track` point version (`SHORT_POINT_VERSION` = `0x107` = 263 for importer output). |
@@ -39,8 +40,8 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). |
 
 No simulation float is in the manifest: a decimal float is an `f64` round trip. The art's
-numbers are render-side only, so they are TOML floats (an integer reads too). `[props]` is the
-one exception a mod reads: each value is written as its `f32` widened to `f64` (the shortest
+numbers are render-side only, so they are TOML floats (an integer reads too). `[props]`,
+which a mod reads, and `track.air_seconds` are the exceptions: each value is written as its `f32` widened to `f64` (the shortest
 decimal of that double), which reads back to the same `f32`.
 
 ### Glb (glTF 2.0 binary)
