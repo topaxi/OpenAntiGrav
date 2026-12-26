@@ -19,7 +19,7 @@ use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
-use oag_core::buttons::Input;
+use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
@@ -35,6 +35,7 @@ use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
 use oag_ui_screens::player::entry::Field as Named;
 use oag_ui_screens::prompt::Outcome;
+use psp::sys::CtrlButtons;
 
 /// The first page of the menu with the picks on their rows.
 fn front_menu(
@@ -101,6 +102,8 @@ pub struct Front {
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
     naming: Naming,
+    /// Whether START was down on the last frame a prompt was open.
+    start_held: bool,
     screen: Screen,
 }
 
@@ -217,6 +220,7 @@ impl Front {
             note: None,
             legend,
             naming,
+            start_held: false,
             screen: Screen::default(),
         })
     }
@@ -261,7 +265,15 @@ impl Front {
             return None;
         }
         if self.naming.is_open() {
-            self.naming.update(input, self.offer.title(), &self.strings);
+            // The menu's input carries no START, which the prompt accepts on.
+            let held = crate::pad().buttons.contains(CtrlButtons::START);
+            let pressed = held && !core::mem::replace(&mut self.start_held, held);
+            self.start_held = held;
+            let mut start = Input::default();
+            start.begin_frame(Button::Start.bit());
+            let presses = if pressed { &mut start } else { input };
+            self.naming
+                .update(presses, self.offer.title(), &self.strings);
             self.keep_name();
             return None;
         }
