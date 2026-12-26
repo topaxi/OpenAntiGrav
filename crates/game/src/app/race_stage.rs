@@ -1,6 +1,5 @@
 //! The race stage: a loaded track, and the scene that draws it.
 
-use crate::medal_watch::ticks_to_centiseconds;
 use oag_display::display;
 use oag_present::upscale;
 use oag_raceplay as race;
@@ -648,55 +647,18 @@ impl RaceStage {
         finished: bool,
         best_lap_ticks: Option<u32>,
     ) -> Option<oag_tables::race_campaign::Medal> {
-        use oag_tables::race_campaign::Mode as CampaignMode;
         let cell = self.run.campaign_cell.as_ref()?;
-        if self.race.core.result_forfeited() {
-            return None;
-        }
-        let value = match cell.mode {
-            CampaignMode::Race | CampaignMode::Head2Head if finished => {
-                Some(i64::from(self.race.core.player_place()))
-            }
-            CampaignMode::TimeTrial if finished => {
-                let tick = self
-                    .race
-                    .core
-                    .player_standing()
-                    .finish_tick
-                    .unwrap_or(self.race.core.sim.world.tick);
-                Some(ticks_to_centiseconds(oag_race::race_clock_ticks(tick)))
-            }
-            CampaignMode::Race | CampaignMode::Head2Head | CampaignMode::TimeTrial => None,
-            CampaignMode::SpeedLap => {
-                best_lap_ticks.map(|ticks| ticks_to_centiseconds(u64::from(ticks)))
-            }
-            CampaignMode::Zone => crate::medal_watch::live_value(&cell.mode, &self.race),
-            // Kills on a title that flips Elimination, the place on the end-of-race board
-            // elsewhere (HD, Omega): `crate::medal_watch::elimination_value`.
-            CampaignMode::Elimination => crate::medal_watch::elimination_value(
-                self.title.campaign.counting_modes,
-                self.run.campaign_custom.is_some(),
+        let value = oag_raceplay::campaign::value::cell_value(
+            &self.race.core,
+            &cell.mode,
+            &oag_raceplay::campaign::value::Facts {
+                counting: self.title.campaign.counting_modes,
+                mod_targets: self.run.campaign_custom.is_some(),
                 finished,
-                self.race.core.eliminator_count(),
-                self.race.core.eliminator_place(),
-            ),
-            CampaignMode::Tournament => self.tournament_final_rank.map(i64::from),
-            // A Detonator cell's medal is the cannon's score
-            // (`crate::medal_watch::detonator_value`).
-            CampaignMode::Other(ref name)
-                if name == oag_raceplay::campaign::DETONATOR_CELL_MODE =>
-            {
-                crate::medal_watch::detonator_value(finished, self.race.core.sim.detonator_score())
-            }
-            // A Zone Battle cell's medal is the place on the standings, compared as an
-            // Elimination cell's (`docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`, 70).
-            CampaignMode::Other(ref name)
-                if name == oag_raceplay::campaign::ZONE_BATTLE_CELL_MODE =>
-            {
-                finished.then(|| i64::from(self.race.core.player_place()))
-            }
-            CampaignMode::CustomGrid | CampaignMode::AiRace | CampaignMode::Other(_) => None,
-        }?;
+                best_lap_ticks,
+                tournament_rank: self.tournament_final_rank,
+            },
+        )?;
         // Evaluated against whichever rung the cell was actually launched
         // at (`Session::launch_campaign_cell`'s own doc), falling back to
         // `Medium` - the same rung `Cell::evaluate_medal` itself always

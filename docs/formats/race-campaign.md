@@ -274,7 +274,7 @@ ladders, the nitro triple a dummy `1`/`1`/`1`). Since 2026-12-21 the 13 `NitroBa
 too, as Zone Battle: all 167 cells launch on each of HD, Omega and 2048's two Fury/HD packs.
 
 - **The value is the Detonator score** (`SimRace::detonator_score`, `World::detonator.cannon.score`,
-  the int `rm+0x2df0`), read by `RaceStage::campaign_tier` through `medal_watch::detonator_value`,
+  the int `rm+0x2df0`), read by `RaceStage::campaign_tier` through `oag_raceplay::campaign::value::detonator_value`,
   and only once the race is finished. Detonator is in every title's `counting_modes`
   (`PI_Cell_EvaluateMedalForValue` flips for mode `0xe`), so the compare is `score >= target`:
   gold at its target or above, silver from its target, bronze from its target, nothing below.
@@ -296,7 +296,7 @@ too, as Zone Battle: all 167 cells launch on each of HD, Omega and 2048's two Fu
   run (finished or destroyed) call the builder with `force = 1`, so a destroyed run records too.
   The mid-race medal widgets (`DetonatorGoldMedal`..) are the HUD's and are drawn since
   2026-11-23 (`detonator-hud.md`, "The medals"): `medal_watch::tick` hands the cell's targets at the
-  launch rung to the race; `medal_watch::live_value` still does not read Detonator, so the
+  launch rung to the race; `oag_raceplay::campaign::value::live_value` still does not read Detonator, so the
   `ER_*MA` lines and cues are not raised (nothing measured them for Detonator); 2048 draws a Detonator card with Elimination's crosshair icon (it has four glyphs).
 - A clean lap adds `1000` to that score before it is read (`detonator-mode.md`, "What a completed lap
   pays"), so the medal and the end screen count it.

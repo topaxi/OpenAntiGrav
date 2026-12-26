@@ -1,9 +1,10 @@
 //! What a campaign cell is, for every build that flies one: the rules it races under and the
 //! circuits, class, laps and targets it asks for. Cells and medals are
-//! `oag_tables::race_campaign`'s, drawing and the screens are
+//! `oag_tables::race_campaign`'s, what a race earns them by is [`value`]'s, drawing and the screens are
 //! the host's.
 
 pub mod launch;
+pub mod value;
 
 use oag_tables::race_campaign;
 
