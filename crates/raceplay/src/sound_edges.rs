@@ -229,18 +229,13 @@ impl Race {
     /// `Cue::WrongWay` for each one heard on this machine that lit ([`oag_race::wrong_way`]).
     pub(crate) fn advance_wrong_way(&mut self) {
         let mode = self.core.sim.world.mode();
-        let zone = matches!(mode, Mode::Zone | Mode::ZoneBattle | Mode::Detonator);
         let lineage = self.hears_lineage_voices();
         #[cfg(feature = "view")]
         let viewed = self.view.viewport_count();
         #[cfg(not(feature = "view"))]
         let viewed = 1;
         let art = self.wrong_way_art;
-        let delay = if zone && art.slow_in_zone {
-            oag_race::wrong_way::ZONE_DELAY
-        } else {
-            oag_race::wrong_way::DELAY
-        };
+        let delay = self.wrong_way_delay();
         let quiet = mode == Mode::Eliminator && art.quiet_eliminator && !lineage;
         for slot in 0..MAX_SHIPS {
             let flown = self.core.sim.world.person_flown(slot);
@@ -254,6 +249,36 @@ impl Race {
                 let cue = CueEvent::new(oag_gameplay::cue::Cue::WrongWay, slot);
                 self.core.sim.cues.push(cue);
             }
+        }
+    }
+
+    /// Rebuilds slot 0's `WrongWay` warning as if its craft had stood on the pose it has now
+    /// since the race started, with no cue.
+    ///
+    /// A posed capture runs the clock while its craft slides and turns, then puts the pose
+    /// back: the warning would otherwise still tell of the craft that drifted
+    /// (`docs/gameplay/wrong-way.md`, "A held pose").
+    pub fn rest_wrong_way_on_pose(&mut self) {
+        let facing_back = self.core.sim.facing_back(0);
+        let delay = self.wrong_way_delay();
+        let dt = self.core.sim.dt;
+        let mut warning = oag_race::wrong_way::Warning::default();
+        for _ in 0..self.core.sim.world.tick {
+            warning.advance(facing_back, delay, dt);
+        }
+        self.wrong_way[0] = warning;
+    }
+
+    /// How long a craft must face back before its warning comes up.
+    fn wrong_way_delay(&self) -> f32 {
+        let zone = matches!(
+            self.core.sim.world.mode(),
+            Mode::Zone | Mode::ZoneBattle | Mode::Detonator
+        );
+        if zone && self.wrong_way_art.slow_in_zone {
+            oag_race::wrong_way::ZONE_DELAY
+        } else {
+            oag_race::wrong_way::DELAY
         }
     }
 }
