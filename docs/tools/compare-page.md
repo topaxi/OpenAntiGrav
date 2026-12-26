@@ -3965,3 +3965,7 @@ is a capture aid for that, not a change to the race.
 again and grabs into `<work>/grabs-off`; `--rebuild --weather off` builds from those, `--rebuild --weather read`
 from the original grabs with the state's own mist. Ours draws no mist on that disc yet, so a PS2 `read` pair says so.
 
+
+The page's own line for such a place comes from `original.weather.mode` (`compare-page.py`, `weather_note`): `off`
+and `read` each have one; `covered` (a place under cover whose original frame was kept, with only ours re-rendered
+with `--weather-off`, the mode set by hand in its `pair.json`) has none.

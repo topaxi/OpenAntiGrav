@@ -442,34 +442,4 @@ pub fn vertices(quads: &[[[f32; 2]; 4]; 2], alphas: [f32; 2]) -> [Vertex; VERTIC
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_pin_draws_the_given_state_without_rerolling() {
-        let config = Config {
-            tex_scale: 3.1,
-            aspect: 0.5625,
-            display_scale: 0.8,
-        };
-        let mut rng = Rng::new(1);
-        let mut layers = Layers::new(&mut rng);
-        let layer = |phase, u| PinnedLayer {
-            phase,
-            scroll: [0.0, 0.0],
-            turn: [0.0, 0.0],
-            offset: [u, 0.0],
-        };
-        layers.pin(
-            &config,
-            &[layer(0.25, 0.3), layer(0.75, 0.6)],
-            0.4,
-            0.0,
-            &mut rng,
-        );
-        // `t = 1 - phase`, faded `2t` below a half and `2 - 2t` above it.
-        assert_eq!(layers.alphas(1.0), [0.2, 0.2]);
-        assert_eq!(layers.offset, [[0.3, 0.0], [0.6, 0.0]]);
-        assert_eq!(layers.phase, [0.25, 0.75]);
-    }
-}
+mod tests;

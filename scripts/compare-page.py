@@ -239,6 +239,19 @@ def trimmed_geometry(p: Path) -> str | None:
     return out
 
 
+#: What the page says of a tour place on a circuit with weather.
+WEATHER_OFF_NOTE = "Weather switched off on both sides."
+WEATHER_ON_NOTE = "Weather on; drops and rain differ by chance."
+
+
+def weather_note(record):
+    """The page's weather line for one `pair.json`, from what the pair script recorded (`original.weather.mode`): `off`
+    where the original's weather was written off, `read` where it was left on and read. Empty for anything else: a
+    circuit without weather, and a covered place whose original was not switched off (`covered`)."""
+    mode = ((record.get("original") or {}).get("weather") or {}).get("mode")
+    return {"off": WEATHER_OFF_NOTE, "read": WEATHER_ON_NOTE}.get(mode, "")
+
+
 def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
     """The circuit tours beside the manifests, `<manifest dir>/tours/<title>/<circuit>/<place>/pair.json`,
     as manifest entries: each pair's own record names it, so no manifest lists them. A manifest whose
@@ -269,7 +282,8 @@ def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
             line = compare_circuits.read_line(root, w["title"], w["circuit_id"])
             e["_base"] = out
             e["_tour"] = dict(w, line=line)
-            e["note"] = " ".join(filter(None, [w["note"], e.get("note", "")]))
+            weather = weather_note(json.loads((place_dir / "pair.json").read_text()))
+            e["note"] = " ".join(filter(None, [weather, w["note"], e.get("note", "")]))
             scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png", w["title"])
             e.setdefault("environment", {})["scene_rmse"] = f"{scene:.3f}"
             entries.append(e)
@@ -571,6 +585,9 @@ def selftest():
     assert [r["group"].get("place") or r["group"]["section"] for r in records] == ["50 % of the lap", "Grid pair", "Menus and loading"]
     assert group_of(dict(grid, place="Race start, last place"))["place"] == "Race start, last place"
     assert records[0]["group"]["circuit"] == records[1]["group"]["circuit"] == "queens-mall"
+    pair = lambda mode: {"original": {"weather": {"mode": mode}}}
+    assert weather_note(pair("off")) == WEATHER_OFF_NOTE and weather_note(pair("read")) == WEATHER_ON_NOTE
+    assert weather_note(pair("covered")) == "" and weather_note({"original": {}}) == ""
     print("compare-page selftest: ok")
 
 
