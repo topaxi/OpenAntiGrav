@@ -857,3 +857,12 @@ fn the_ribbon_textures_mean_is_weighted_by_alpha() {
     };
     assert_eq!(texture.mean_rgb(), [1.0, 0.0, 0.0]);
 }
+
+#[test]
+fn a_whole_age_reads_the_laws_themselves() {
+    for sample in 0..=TRAIL_SAMPLES {
+        let age = sample as f32;
+        assert_eq!(trail_fade_at(age).to_bits(), fade_at(age).to_bits());
+        assert_eq!(trail_stretch_at(age).to_bits(), stretch_at(age).to_bits());
+    }
+}
