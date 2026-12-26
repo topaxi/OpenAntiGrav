@@ -1437,7 +1437,7 @@ Sebenco's digit allows, so a per-grab 3 is not excluded.
    grey). The time digits' roughly 3 px wider run over six glyphs is the earlier finding; the clocks box reads 0.65 to 0.86 grey on nine of the ten pairs split (Sol 2 1.55, an advert behind it), and the target box up to 1.50 (Mandrashee). Box figures include the scenery behind.
 3. **The presented lag**, above: 0.16 to 0.96 grey on all twelve. Tooling, not the renderer.
 4. **Song lines** (capture state: ours holds `COLD STORAGE / ONYX`, the original plays what it plays), up to 0.64 grey.
-5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots: Pure has `adverts: None`, so every slot's placeholder is suppressed (6 to 25 draws on the
+5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots (wired 2026-12-26, [`billboards.md`](../ghidra/functions/psp-pulse-usa/billboards.md), "Pure (PSP): the same pass"; at the time of this split every slot's placeholder was suppressed, 6 to 25 draws on the
    Alpha and Beta circuits) and the original's signs are missing (Citta Nuova's blue sign, Vineta's orange panel, Sol 2's flag, Blue Ridge's small boards). Their footprint holds 1.30 grey on
    Sol 2 (0.37 outside HUD boxes), 0.36 on Sinucit, at most 0.14 on the others: visible to a player, small in the score.
 
