@@ -47,6 +47,11 @@ dry run, prefetch, network flag or `--original-menu` run never gets the prompt. 
 their provenance (ADR-0025) and the prompt is ours, so it hides under `--original-menu` with the
 rest of our additions.
 
+The 3DS and PSP ports ask the same way, with the same words and defaults, on a launch a person
+drives: not under the PSP's `quick.txt`, and not on the 3DS's test marker files. The name and tag
+are the `[player]` table of the port's `settings.toml`. A 3DS data folder converted before the
+prompt carried no `TagInput` row has none, and gets the grid until the disc is converted again.
+
 ## How it is drawn
 
 Pulse plays its own authored `<TagInput name="Name">` / `name="Tag"` row
