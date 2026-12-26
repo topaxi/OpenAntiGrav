@@ -425,7 +425,7 @@ impl Audio {
         let scene = shots::Scene {
             listener: &listener,
             craft: &craft,
-            projectiles: &projectiles,
+            projectiles: &projectiles.slots,
             ship_exponent: banks.ship_exponent(&listener, &craft),
         };
         self.output.with_mixer(|mixer| {
@@ -782,12 +782,13 @@ impl Audio {
             // engines below do. The one-shot endings (`*HITWALL`/`*HITSHIP`, never
             // both) are separate `CueEvent`s with their impact point, pushed from
             // `crates/raceplay/src/tick.rs`.
+            let flying = projectiles.occupied();
             voices.plasma_travel.tick(
                 mixer,
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::PlasmaTravel,
                 banks.reach(Cue::PlasmaTravel),
                 // The rising edge: charge reached zero this tick
@@ -800,7 +801,7 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::RocketTravel,
                 banks.reach(Cue::RocketTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Rocket),
@@ -811,7 +812,7 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::MissileTravel,
                 banks.reach(Cue::MissileTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Missile),
@@ -823,7 +824,7 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::ShurikenTravel,
                 banks.reach(Cue::ShurikenTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Shuriken),

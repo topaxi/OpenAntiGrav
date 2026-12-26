@@ -178,10 +178,9 @@ pub fn frame_of<'a>(
         landing_cue: posts_landing(core),
         speed_class: core.sim.speed_class(),
         internal_view: ears.internal_view,
-        // An owned snapshot - `Projectile` is `Copy` and the array is small.
         // Read after `Race::tick` has already run, so a bolt that ended this
         // tick is already back to `Projectile::default()` here.
-        projectiles: core.sim.world.projectiles.slots,
+        projectiles: &core.sim.world.projectiles,
         running: !core.sim.finished(),
         shielded: std::array::from_fn(|slot| core.shield_is_up(slot)),
         exploding: core.craft_is_exploding(),
