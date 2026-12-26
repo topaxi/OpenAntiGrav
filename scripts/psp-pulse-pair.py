@@ -645,6 +645,9 @@ def main():
     ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
     ap.add_argument("--emulator-binary", help="the running PPSSPPSDL, recorded with its hash in original.emulator")
     ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded beside it")
+    ap.add_argument("--chase-camera", choices=("openantigrav", "original"), default="openantigrav",
+                    help="our [graphics] chase_camera: original flies the far view on the game's own rig, "
+                         "which differs from the default only where the craft's up is off world up")
     ap.add_argument("--ours-ticks", type=int, default=None,
                     help="ticks our race runs before the frame. Default: GO_TICK + the original's race clock, read "
                          "out of its RAM (%#x, seconds as a float) after the load, so both sides are the same "
@@ -876,7 +879,8 @@ def main():
     pair.rec["original"]["camera_view"] = {"view": view, "source": "camera-to-craft distance (%.2f units; the chase "
                                            "views sit 11.64 away, the cockpit view 3.0)" % camera_craft_distance(theirs_row)}
     pair.rec["ours"]["camera_view"] = view
-    view_flags = ["--camera-view", view]
+    pair.rec["ours"]["chase_camera"] = args.chase_camera
+    view_flags = ["--camera-view", view, "--chase-camera", args.chase_camera]
     pair.check_size("original", out / "theirs.png")
     pair.check("no emulator notification over the original's frame", not ce.toast_over_frame(out / "theirs.png"),
                "PPSSPP's green 'Game controller connected' banner (any pad appearing on the machine raises it) covers the top-left")

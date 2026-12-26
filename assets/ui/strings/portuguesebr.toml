@@ -304,6 +304,8 @@ OAG_GRAPHICS_SCREEN_FILTER = { text = "FILTRO DE TELA", human = false }
 OAG_GRAPHICS_SCREEN_FILTER_STRENGTH = { text = "INTENSIDADE DO FILTRO DE TELA", human = false }
 OAG_GRAPHICS_ANISOTROPIC_FILTERING = { text = "FILTRAGEM ANISOTRÓPICA", human = false }
 OAG_GRAPHICS_CAMERA_VIEW = { text = "VISÃO DA CÂMERA", human = false }
+OAG_GRAPHICS_CHASE_CAMERA = { text = "CÂMERA DE PERSEGUIÇÃO", human = false }
+OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL afunda atrás da nave em loopings e curvas inclinadas. Só na visão distante.", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "CAMPO DE VISÃO", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "IMPULSO DO CAMPO DE VISÃO NO TURBO", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "ZOOM DO TURBO", human = false }

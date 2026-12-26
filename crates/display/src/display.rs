@@ -1117,6 +1117,61 @@ impl std::fmt::Display for CameraView {
     }
 }
 
+/// Whose chase camera the FAR view flies. `[graphics] chase_camera`.
+///
+/// The two differ only in the far rig's height lift over a loop or a steep bank
+/// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift follows the world
+/// height of the craft's up axis"). Render-only, like [`CameraView`]. A title whose original
+/// does not sink the eye there is flown [`Self::OpenAntiGrav`] whatever is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChaseCamera {
+    /// The lift stays along the craft's own up, all the way round. The default.
+    #[default]
+    OpenAntiGrav,
+    /// The original's: the lift follows the world height of the craft's up, so
+    /// the eye sinks behind the ship on a wall and passes below it when inverted.
+    Original,
+}
+
+impl ChaseCamera {
+    /// Both, in the order the menu row lists them.
+    pub const ALL: [Self; 2] = [Self::OpenAntiGrav, Self::Original];
+
+    /// The spelling used in a settings file and on a menu row.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::OpenAntiGrav => "openantigrav",
+            Self::Original => "original",
+        }
+    }
+
+    /// What a title that offers the choice flies for this setting; one that does
+    /// not (`offered` false) flies [`Self::OpenAntiGrav`].
+    #[must_use]
+    pub fn flown(self, offered: bool) -> Self {
+        if offered { self } else { Self::OpenAntiGrav }
+    }
+}
+
+impl std::str::FromStr for ChaseCamera {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|camera| camera.name().eq_ignore_ascii_case(text))
+            .ok_or_else(|| format!("{text:?} is not a chase camera; try openantigrav or original"))
+    }
+}
+
+impl std::fmt::Display for ChaseCamera {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// Where a window of `size` goes to sit centred on a monitor whose own
 /// rectangle starts at `origin` and is `area` across, all in physical pixels.
 ///

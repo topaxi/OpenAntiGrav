@@ -1303,6 +1303,12 @@ pub struct Looks {
     /// whose original draws a different one: Pulse and Pure. Unread on the titles whose original
     /// draws the HD-style shield itself (HD, 2048, Omega), which drop the row.
     pub own_shield: Rule,
+    /// The original's FAR rig lifts its eye by the world height of the craft's up axis, so a
+    /// title is offered the player's `graphics.chase_camera` (`ORIGINAL`). HD, 2048 and Omega
+    /// lift by a ramped sign that only turns over inverted with no hover contact, so they keep
+    /// the one rig (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "What each title does with
+    /// the lift").
+    pub sinking_chase_camera: Rule,
     /// The front end never waits at its language picker on a fresh run: the
     /// original leaves `Language Selection` within milliseconds, so this build
     /// defaults to English instead of stopping there. Not a race look, but the
@@ -1478,6 +1484,7 @@ impl Looks {
             track_caustic: Rule::UNREAD,
             shield_palette,
             own_shield: Rule::UNREAD,
+            sinking_chase_camera: Rule::UNREAD,
             skips_language_picker: Rule::UNREAD,
             lit_output_halved: Rule::UNREAD,
             shield_shell_lit: Rule::UNREAD,
