@@ -180,16 +180,9 @@ impl Session {
             .and_then(|board| board.row_of(own.slot))
             .map(|row| row.place);
         let standing = &own.standing;
-        // Laps flown, for what is paid per lap. A Detonator run destroyed in stage 5 reads
-        // `finished`, which pads the observation's laps to the target (14), where the original
-        // pays on the laps completed (4): the scoreboard's row keeps that count.
-        let laps_flown = match (
-            mode,
-            board.as_ref().and_then(|board| board.row_of(own.slot)),
-        ) {
-            (oag_race::Mode::Detonator, Some(row)) => row.laps_completed,
-            _ => observation.laps_completed,
-        };
+        // Laps flown, for what is paid per lap.
+        let laps_flown =
+            oag_raceplay::campaign::loyalty::laps_flown(&stage.race.core, &observation);
         let boosts = own.stats.boosts_by_lap;
         let laps = own.laps();
         // The menu's new-ghost line, which a mode that keeps no lap time has none of.
@@ -204,21 +197,10 @@ impl Session {
         // once (`docs/gameplay/after-the-finish.md`).
         let runs_on_after_the_end = stage.race.core.runs_on_after_the_end() && !watching;
 
-        // `Race_ComputeLoyaltyAward`'s own inputs - see `LoyaltyInputs`'s own
-        // doc for why `perfect_laps`/`perfect_zones` are `0` outside Zone,
-        // `suggested_ship` is `false` and `difficulty` is `None` in this build.
-        let zone_race = &own.state;
-        let (loyalty_laps, perfect_laps, perfect_zones) =
-            loyalty_lap_terms(zone_race, laps_flown, own.stats.perfect_zones);
+        // `Race_ComputeLoyaltyAward`'s own inputs.
         let loyalty_inputs = LoyaltyInputs {
             mode,
-            laps: loyalty_laps,
-            perfect_laps,
-            kills: standing.kills,
-            zones: u32::from(zone_race.zone),
-            perfect_zones,
-            difficulty: None,
-            suggested_ship: false,
+            ..oag_raceplay::campaign::loyalty::inputs(&stage.race.core, laps_flown)
         };
         let (award, reasons) = if forfeited {
             (0, Vec::new())

@@ -108,6 +108,10 @@ mod tests {
             "campaign_tier must take a cell's value from oag_raceplay"
         );
         assert!(
+            stage.contains("oag_raceplay::campaign::filing::cell_tier("),
+            "a disc cell is judged the way a port judges it"
+        );
+        assert!(
             stage.contains("tournament_rank: self.tournament_final_rank"),
             "a Tournament cell is judged on the standings"
         );

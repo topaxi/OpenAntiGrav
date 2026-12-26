@@ -136,3 +136,29 @@ fn zone_loyalty_pays_its_cleared_and_perfect_laps() {
     };
     assert_eq!(loyalty_lap_terms(&trial, 3, 7), (3, 0, 0));
 }
+
+/// What the desktop's end screen banks on Pulse, and nothing where a title does not bank there.
+#[test]
+fn a_finished_race_banks_its_award_for_the_team_flown() {
+    let mut race = crate::tests::race_with_a_grid();
+    let laps = race.core.sim.world.laps_target().expect("a lap race");
+    let standing = &mut race.core.sim.world.ships[0].standing;
+    standing.lap = laps + 1;
+    standing.finish_tick = Some(oag_race::COUNTDOWN_TICKS + 5_000);
+    race.core.sim.world.primary_race_mut().finished = true;
+
+    let mut store = oag_records::Store::default();
+    let banked = bank_endrace(&mut store, oag_pulse::TITLE, "Assegai", &race.core);
+    assert_eq!(banked, Some((laps * 15, laps * 15)));
+    assert_eq!(store.loyalty_total(oag_pulse::TITLE, "Assegai"), laps * 15);
+
+    race.core.sim.world.ships[0].standing.finish_tick = None;
+    race.core.sim.world.ships[0].physics.craft_state = oag_physics::CraftState::Destroyed;
+    let banked = bank_endrace(&mut store, oag_pulse::TITLE, "Assegai", &race.core);
+    assert_eq!(banked, Some((0, laps * 15)), "a wreck banks nothing");
+
+    assert_eq!(
+        bank_endrace(&mut store, oag_pure::TITLE, "Assegai", &race.core),
+        None
+    );
+}

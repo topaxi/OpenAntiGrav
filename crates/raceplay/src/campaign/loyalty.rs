@@ -1,6 +1,8 @@
 //! Pulse's team loyalty law, `Race_ComputeLoyaltyAward`: what a finished race banks for the
 //! team flown (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`). HD's is its own.
 
+use crate::SimRace;
+
 /// The lap, perfect-lap and perfect-zone terms of [`LoyaltyInputs`] for one craft's race: a
 /// Zone run's own tallies (the results block `Race_ComputeLoyaltyAward` reads at `+0x1140`,
 /// `+0x1144` and `+0x1138` is copied from `Zone_Update`'s `+0x1a14`, `+0x1a16` and `+0x1a12`,
@@ -140,6 +142,61 @@ pub fn loyalty_award(inputs: LoyaltyInputs) -> u32 {
     }
 
     multiplier * (lap_term + kill_term + zone_term)
+}
+
+/// The laps a finished race pays for. A Detonator run destroyed in stage 5 reads `finished`,
+/// which pads the observation's laps to the target (14), where the original pays on the laps
+/// completed (4): the scoreboard's row keeps that count.
+#[must_use]
+pub fn laps_flown(core: &SimRace, observed: &oag_records::Observation) -> u32 {
+    match (
+        core.sim.world.mode(),
+        core.results()
+            .and_then(|board| board.row_of(core.player_slot())),
+    ) {
+        (oag_race::Mode::Detonator, Some(row)) => row.laps_completed,
+        _ => observed.laps_completed,
+    }
+}
+
+/// This race's inputs to [`loyalty_award`]. `difficulty` and `suggested_ship` are what this
+/// build can say about them (see [`loyalty_award`]).
+#[must_use]
+pub fn inputs(core: &SimRace, laps_flown: u32) -> LoyaltyInputs {
+    let slot = core.player_slot();
+    let world = &core.sim.world;
+    let state = &world.race[slot];
+    let (laps, perfect_laps, perfect_zones) =
+        loyalty_lap_terms(state, laps_flown, core.run_stats().perfect_zones);
+    LoyaltyInputs {
+        mode: world.mode(),
+        laps,
+        perfect_laps,
+        kills: world.ships[slot].standing.kills,
+        zones: u32::from(state.zone),
+        perfect_zones,
+        difficulty: None,
+        suggested_ship: false,
+    }
+}
+
+/// Banks `team`'s award for a finished race where `title` banks on its end screens, as the
+/// desktop's `EndRace Rewards` does: a wreck out of the race banks nothing but keeps the row.
+/// The award and the team's new total, `None` where the title does not bank there.
+pub fn bank_endrace(
+    store: &mut oag_records::Store,
+    title: &oag_title::Title,
+    team: &str,
+    core: &SimRace,
+) -> Option<(u32, u32)> {
+    title.loyalty.filter(|earning| earning.banked_by_endrace)?;
+    let observed = core.observation();
+    let award = if core.result_forfeited() {
+        0
+    } else {
+        loyalty_award(inputs(core, laps_flown(core, &observed)))
+    };
+    Some((award, store.record_loyalty(title, team, award)))
 }
 
 #[cfg(test)]
