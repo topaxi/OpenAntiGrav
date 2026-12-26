@@ -59,8 +59,14 @@ pub const BIG_STACK: usize = 16 << 20;
 pub fn lower_priority() {
     // On Linux the call with no process named is about the calling thread alone.
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    if let Err(error) = rustix::process::setpriority_process(None, 10) {
-        log::debug!("a background thread keeps its priority: {error}");
+    {
+        use rustix::process::{getpriority_process, setpriority_process};
+        // From where the thread stands: a fixed value would raise one in a game started low.
+        let lowered =
+            getpriority_process(None).and_then(|now| setpriority_process(None, (now + 10).min(19)));
+        if let Err(error) = lowered {
+            log::debug!("a background thread keeps its priority: {error}");
+        }
     }
 }
 
@@ -349,7 +355,7 @@ mod tests {
         })
         .join()
         .unwrap();
-        assert_eq!(lowered, before.max(10));
+        assert_eq!(lowered, (before + 10).min(19));
         assert_eq!(nice(), before);
     }
 }
