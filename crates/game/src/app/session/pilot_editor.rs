@@ -443,12 +443,15 @@ impl Session {
             .ok_or("no disc source loaded yet")?
             .source;
         let title = self.shell.as_ref().ok_or("no front end loaded yet")?.title;
-        if title.profile.tag_input.is_none() {
-            return Err("this title has no TagInput of its own");
-        }
-        let mut archives =
-            oag_assets::Archives::open(source, title).map_err(|_| "the disc did not open")?;
-        tag_entry::Rows::read(&mut archives, title)
+        let (root, screens) = tag_entry::Rows::sources(title)?;
+        let mut archives = oag_pulse::open(source).map_err(|_| "not a Pulse source")?;
+        let root = archives
+            .read_name(root)
+            .map_err(|_| "no front-end root on this disc")?;
+        let screens = archives
+            .read_hash(screens)
+            .map_err(|_| "no TagInput screens entry on this disc")?;
+        tag_entry::Rows::parse(title, &root, &screens)
     }
 
     /// One of the title's own rows off the loaded disc. Shared by

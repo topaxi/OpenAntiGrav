@@ -978,7 +978,16 @@ fn pulse_tag_entry(
     text: &str,
 ) -> Result<oag_ui_screens::tag_entry::TagEntry> {
     let mut archives = oag_pulse::open(source).context("this source is not Pulse's own")?;
-    oag_ui_screens::tag_entry::Rows::read(&mut archives, oag_pulse::TITLE)
+    let title = oag_pulse::TITLE;
+    let (root, screens) =
+        oag_ui_screens::tag_entry::Rows::sources(title).map_err(anyhow::Error::msg)?;
+    let root = archives
+        .read_name(root)
+        .context("no front-end root on this disc")?;
+    let screens = archives
+        .read_hash(screens)
+        .context("no TagInput screens entry on this disc")?;
+    oag_ui_screens::tag_entry::Rows::parse(title, &root, &screens)
         .and_then(|rows| rows.row(widget, text, labels, accepts))
         .map_err(anyhow::Error::msg)
 }
