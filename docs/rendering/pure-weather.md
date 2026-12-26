@@ -122,3 +122,14 @@ Sebenco, so it plays, not only the still.
 - **HD, 2048, Omega: not checked, not wired.** Their `title.weather` stays `Unplayed` and the new rule is `UNREAD`;
   2048 and Omega ship no `WO_RAIN`, `WO_RAIN_LENS` or `WO_SNOW` entry (`oag_2048`, `oag_omega` effect notes), and HD's
   weather is not read.
+
+## The node (2026-12-26)
+
+Read out of `psp-pure-usa`'s `Weather_Update` (`0x089382a0`, node in `a0`) and checked on PPSSPP by switching the
+weather off in a running race (`docs/tools/compare-page.md`, "Weather in a pair"): the lens instance is node
+`+0x88`, the rain or snow instance `+0x8c`, the mist overlay a pointer at node `+0x94`, the opacity `+0x454` and its
+target `+0x450` (Pulse holds them the other way round). The overlay's fields sit 4 bytes further in than
+Pulse's (`+0x98` opacity, phase `+0x48`). The instance's resource is at `+0x20` and its draw index at `+0xb8`, as on
+Pulse. Confidence **85**: read from the writer and confirmed by the frame losing its mist, rain, snow and drops; the
+layer offsets rest on the matched pairs.
+

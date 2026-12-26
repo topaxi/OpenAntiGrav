@@ -429,6 +429,68 @@ the release's id, so a release installs over it and keeps its data; the new nigh
 builds the same APK under another application id (its own, empty, files directory), named
 `OAG-test-<version>-android-arm64.apk` and labelled "OAG test".
 
+## Playing a game where it is
+
+A game file or a folder of games can be used without copying it into the app's
+own folder, so the device holds it once. Checked on a Galaxy S21 (Android 15,
+2026-12-26) with Pulse and Pure PSP: a picked folder, a picked file, a restart,
+a race read in place with no copy made, a renamed folder and a moved file.
+
+- **A file.** After picking a `.iso`, `.chd`, `.vpk`, `.vpk.zip` or `.pkg`, the
+  question offers USE WITHOUT COPYING beside copy, also when there is no room to
+  copy. A `.zip` may be DLC or a mod and is only copied.
+- **A folder.** ADD GAMES FOLDER (`ACTION_OPEN_DOCUMENT_TREE`) keeps a
+  read-only grant on the folder. Its files are read each start, so new ones
+  appear; nothing is written there. Files that are no game known here are left
+  out without a word, sub-folders are not searched. A picked folder that adds
+  nothing (no game, or all listed already) says so.
+- **Keeping.** `takePersistableUriPermission` and one line per game or folder in
+  the app's preferences (`OagActivity`, `sharedGames`).
+- **Reading.** `openFileDescriptor`, checked seekable with `Os.lseek`, detached
+  and read at offsets by any number of readers. Each game is registered with
+  `oag_disc::mount` under `/oag-mounted/doc/` and opens its file on its first
+  read, so a large folder holds no descriptors.
+- **A gone file** (moved, deleted, grant revoked) is listed as a row that says
+  so and offers REMOVE FROM LIST, which also releases the grant. A game
+  remembered as the last one played is forgotten when it is gone. A file that
+  leaves a picked folder is not reported: the folder simply no longer holds it.
+- **Doubles.** A game the player also has as a file of the app's own is listed
+  once, the own file; a picked file also stands for the release's.
+- **The system's limits.** Android refuses a folder grant on the root of a
+  storage volume, the Download folder itself and `Android/data` and
+  `Android/obb`; a sub-folder of Download can be picked.
+- **Not shared:** DLC, mods, skins and unpacked game folders, which are read
+  with directory listings and `File::open` rather than through the registry.
+
+## Sharing games between the release and the nightly
+
+A nightly lists the games in the installed release's games folder and reads them
+there; the card says IN RELEASE. The release needs no switch and shows
+nothing. Settings and saves stay separate.
+
+- **Offered by** `GamesProvider`, read-only, in its own `:games` process, so the
+  release's game does not start to answer. It lists the files of its games folder
+  and opens one by plain name; `..` and any path are refused, as is every write.
+- **Guard.** `<package>.permission.READ_GAMES`, protection level `signature`: the
+  two must be signed with the same key. A nightly declares the use of the
+  release's permission (`scripts/build-apk.sh`); a test pair is `X` and
+  `X.nightly`.
+- **Asked through** an unstable provider client, so a release that is updated or
+  removed does not take the nightly with it.
+- **Checked on the S21** (2026-12-26, test ids, a random 256 MiB file): four
+  parallel reads on the lender's descriptor matched the file; an update during
+  reading caused no error; with the lender removed during reading the open
+  descriptor still read the whole file (the page cache could not be flushed),
+  the space is freed when it closes, and a restarted reader finds no provider.
+  A lender never started or force-stopped answers. Another signing key, `..`
+  and opening for writing are refused. Installing the nightly before the release
+  grants the permission too. Not checked: after a phone reboot.
+- **Load time on the S21** (2026-12-26, three cold runs, medians, launch to the
+  first race frame): own copy, picked folder, release's copy: Pulse PSP 1.87,
+  1.91, 1.89 s; HD 3.75, 3.93, 4.09 s. HD's p99 frame time while racing was
+  111, 129 and 142 ms; whether a race reads the disc while running is not
+  established, so neither is the cause.
+
 ## Photos and replays
 
 A phone offers photo mode and records replays: both write into the app's files directory,

@@ -280,6 +280,15 @@ impl super::RaceSim {
 }
 
 #[cfg(feature = "view")]
+impl super::Race {
+    /// Pins the weather as a capture's frame draws it ([`super::CaptureWeather`]), after its ticks.
+    pub fn pin_weather(&mut self, pin: &super::CaptureWeather) {
+        let camera = self.view.camera_frame(&self.core);
+        self.view.scenery_fx.weather_mut().pin(pin, camera);
+    }
+}
+
+#[cfg(feature = "view")]
 impl RaceView {
     /// The weather's one step: where the camera is and the section the drawn
     /// craft is in, as `cam+0x1e8` publishes it through `FUN_08878644`.

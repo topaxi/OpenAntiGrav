@@ -27,6 +27,7 @@ pub mod export;
 pub mod ios;
 pub mod packaged;
 pub mod refresh;
+pub mod shared;
 
 /// Whether this build targets a phone or tablet: the touch overlay is on by
 /// default and a way to quit is not offered (the OS owns the app's lifetime).

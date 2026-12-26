@@ -470,7 +470,7 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
     assert_eq!(l.add.focus, 1, "COPY, KEEP THE ORIGINAL first");
     let shown = said(&l);
     let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
-    let note = l.move_note(1.0);
+    let note = l.note_under(Action::Move, 1.0);
     assert_eq!(
         note.iter()
             .map(|line| line.trim())
@@ -639,7 +639,7 @@ fn the_desktops_screens_fit_the_screen_in_every_language() {
                 }
             }
         }
-        let note = ask.move_note(1.0);
+        let note = ask.note_under(Action::Move, 1.0);
         let rects = ask.button_rects_at(100.0, 1.0);
         let note_end = rects[0].1[1] + HEIGHT + 3.0 + ROW * note.len() as f32;
         assert!(note.len() > 1 && note_end <= rects[1].1[1] + ROW);

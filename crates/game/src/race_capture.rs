@@ -319,6 +319,8 @@ pub struct CaptureOptions {
     pub pose_lean: Option<pose_lean::PoseLean>,
     /// `--pose-flaps`: ship 0's air brake levels from the pose's trace row, after the ticks. See [`pose_flaps`].
     pub pose_flaps: Option<pose_flaps::PoseFlaps>,
+    /// `--weather-off`, `--weather-mist`, `--weather-lens-dry`: after the ticks, what is drawn.
+    pub weather_pin: Option<oag_raceplay::CaptureWeather>,
     /// `--no-grid-flaps`, or a posed capture (`--pose-from`, `--field-from`, `--pose`), which stands
     /// for a craft off the grid: the grid state does not force the flaps out. See
     /// [`oag_raceplay::Race::stow_grid_flaps`].
@@ -1137,6 +1139,9 @@ pub fn capture(
     }
     pose_lean::apply_all(options.pose_lean, &options.field_lean, &mut race);
     pose_flaps::apply(options.pose_flaps, &mut race);
+    if let Some(pin) = &options.weather_pin {
+        race.pin_weather(pin);
+    }
     println!(
         "after {} tick(s): {}",
         race.core.sim.world.tick,

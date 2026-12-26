@@ -570,6 +570,8 @@ pub use capture::{
     CameraOverride, CaptureHeadToHead, CaptureHud, CaptureShieldFlash, CaptureSong, CaptureZone,
     PoseRequest,
 };
+#[cfg(feature = "fx")]
+pub use capture::{CaptureMist, CaptureWeather};
 
 /// [`Options`]' `Default`.
 mod defaults;

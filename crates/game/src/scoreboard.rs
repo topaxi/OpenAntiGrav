@@ -206,14 +206,13 @@ pub fn class_table(
 /// read it off.
 #[must_use]
 pub fn speed_class_choices(title: &'static oag_title::Title) -> Vec<menu::Choice> {
-    let named: Vec<&'static str> = match title.race.speed_classes {
-        Some(ladder) => ladder.race_page().collect(),
-        None => oag_tables::handling::SpeedClass::ALL
-            .iter()
-            .map(|class| class.as_str())
-            .collect(),
-    };
-    named
+    class_choices(oag_raceplay::campaign::unlock::speed_class_names(title))
+}
+
+/// Speed classes by the disc's names, as a `choice` row holds them.
+#[must_use]
+pub(crate) fn class_choices(names: Vec<&'static str>) -> Vec<menu::Choice> {
+    names
         .into_iter()
         .map(|name| menu::Choice::labelled(name.to_lowercase(), name))
         .collect()

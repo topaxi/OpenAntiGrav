@@ -262,7 +262,11 @@ impl Pick {
                 self.mode = value;
                 self.supply_circuits(menu, circuits);
             }
-            "race.class" => self.class = value,
+            // A gated list moves with the class, so the host passes this class's own.
+            "race.class" => {
+                self.class = value;
+                self.supply_circuits(menu, circuits);
+            }
             "race.kill_target" => self.kills = value,
             "ai.driver" => self.driver = value,
             "ai.difficulty" => self.difficulty = value,

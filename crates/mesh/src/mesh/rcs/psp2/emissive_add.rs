@@ -57,7 +57,7 @@ use std::sync::Arc;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::{Report, pair_scroll, two_taps};
+use super::{Report, banner_art, pair_scroll, two_taps};
 use crate::mesh::material::{AddKind, GlowWeight, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::{ModelTexture, slots};
@@ -450,7 +450,12 @@ pub(super) fn plan(
         let unlit = tapped
             .as_ref()
             .is_some_and(|r| !matches!(r.surface, Surface::BubbleFall { .. }));
-        let paired = tapped.or_else(|| {
+        let banner = || {
+            (!ps4)
+                .then(|| banner_art::of(decoded, out.adds.len() - 1, material, textures))
+                .flatten()
+        };
+        let paired = tapped.or_else(banner).or_else(|| {
             (!ps4 || pair_scroll::read_on_ps4(material))
                 .then(|| pair_scroll::of(material))
                 .flatten()
@@ -583,7 +588,9 @@ fn admit_pair(
         .flatten();
     let outcome = if slot.is_some() {
         report.emissive_add_materials += 1;
-        report.pair_scroll_materials += 1;
+        // The banners' second picture stands still.
+        report.pair_scroll_materials +=
+            usize::from(!matches!(reading.surface, Surface::GreyscaleColour { .. }));
         crate::mesh::rcs::census::Outcome::Drawn
     } else {
         report.emissive_add_unread += 1;

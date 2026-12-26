@@ -755,6 +755,12 @@ const HUD_PINS: [&[&str]; 7] = [
     &["--hud-state", "1,1,0,0", "--hud-shield-flash", "0.1335,0"],
 ];
 
+const WEATHER_PINS: [&[&str]; 3] = [
+    &["--weather-off"],
+    &["--weather-lens-dry"],
+    &["--weather-mist", "0.3,0,0,0,0,0,0,0,0.5,0,0,0,0,0,0"],
+];
+
 const CERT_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// Every route that is a race a person plays or joins: a menu launch, `--race`, `--drive`,
@@ -772,7 +778,7 @@ fn live_routes() -> Vec<Vec<&'static str>> {
 #[test]
 fn a_hud_pin_without_a_capture_is_refused_on_every_live_route() {
     for route in live_routes() {
-        for pin in HUD_PINS {
+        for pin in HUD_PINS.iter().chain(&WEATHER_PINS) {
             let args = std::iter::once("oag-game")
                 .chain(route.iter().copied())
                 .chain(pin.iter().copied());
@@ -818,6 +824,56 @@ fn a_hud_pin_is_refused_on_a_captured_network_race() {
         assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
         assert!(error.to_string().contains(route[0]), "{error}");
     }
+}
+
+#[test]
+fn a_weather_pin_is_refused_on_a_captured_network_race() {
+    for pin in WEATHER_PINS {
+        let error = Cli::try_parse_from(
+            [
+                "oag-game",
+                "--screenshot",
+                "out.png",
+                "--connect",
+                "host:1",
+                "--cert-hash",
+                CERT_HASH,
+            ]
+            .into_iter()
+            .chain(pin.iter().copied()),
+        )
+        .map(|_| ())
+        .expect_err("a network race is never pinned");
+        assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
+    }
+}
+
+#[test]
+fn a_capture_with_no_weather_flag_pins_nothing() {
+    let cli = Cli::try_parse_from(["oag-game", "--race", "--screenshot", "out.png"]).unwrap();
+    assert_eq!(cli.weather.pin().unwrap(), None);
+}
+
+#[test]
+fn the_weather_flags_reach_the_pin() {
+    let cli = Cli::try_parse_from([
+        "oag-game",
+        "--race",
+        "--screenshot",
+        "out.png",
+        "--weather-lens-dry",
+        "--weather-mist",
+        "0.3,0.25,1,2,3,4,0.5,0.6,0.75,5,6,7,8,0.1,0.2",
+    ])
+    .unwrap();
+    let pin = cli.weather.pin().unwrap().expect("a pin");
+    assert!(pin.lens_dry && !pin.off);
+    let mist = pin.mist.expect("mist");
+    assert_eq!(mist.opacity, 0.3);
+    assert_eq!(mist.layers[0].phase, 0.25);
+    assert_eq!(mist.layers[0].turn, [3.0, 4.0]);
+    assert_eq!(mist.layers[1].phase, 0.75);
+    assert_eq!(mist.layers[1].offset, [0.1, 0.2]);
 }
 
 /// `psp-pulse-pair.py`'s argv shape for a posed race shot: the pins reach `race::Options`.
