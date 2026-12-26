@@ -78,7 +78,7 @@ fn hud_text(context: &oag_hud::Context<'_>, readout: &oag_hud::Readout) -> Vec<S
 }
 
 /// The native layout heads the race with the score over the pass bar, then over the elite one
-/// once the pass is met, with `Name (score)` rows and no `POS` or `TIME`.
+/// once the pass is met, with `Name (score)` rows, no `POS`, and the time left under `TIME`.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_2048_elimination_event_heads_its_hud_with_the_score_over_its_bar() {
@@ -102,8 +102,12 @@ fn a_2048_elimination_event_heads_its_hud_with_the_score_over_its_bar() {
     let rows = text.iter().filter(|t| t.ends_with(" (0)")).count();
     assert_eq!(rows, 8, "a row per craft: {text:?}");
     assert!(
-        !text.iter().any(|t| t == "POS" || t == "TIME"),
-        "the bind hides both: {text:?}"
+        !text.iter().any(|t| t == "POS"),
+        "the bind hides it: {text:?}"
+    );
+    assert!(
+        text.iter().any(|t| t == "TIME") && text.iter().any(|t| t == "3.00.00"),
+        "the full 180 s still on the grid: {text:?}"
     );
     race.core.sim.world.ships[0].standing.score = 60.0;
     let text = hud_text(&context, &race.readout());
