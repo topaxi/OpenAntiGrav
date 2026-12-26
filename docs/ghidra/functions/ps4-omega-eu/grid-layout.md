@@ -91,13 +91,29 @@ Reversed circuits were not read. The original steps them backwards (`-19.8`, slo
 - **Wipeout HD: ported** (confidence 90). `Race_PlaceGrid` (`0x00058600`) runs the `20.0` ray straight down and places
   the craft **`2.0`** above the hit (`0x008c1448`), not `2.2`. Ours takes the place and heading and stands it at its rest
   height, 2.16: the original settles there during the fly-by (2.13 to 2.19,
-  [hd-ride-height.md](../../../physics/hd-ride-height.md)), and ours holds the world at its first tick through it. `0x3e2aaaab` is in the executable and PSP's blend
-  is not. Its layout function was not read to the end. The stored RPCS3 pairs' Time Trial craft, 14 seconds into the race
+  [hd-ride-height.md](../../../physics/hd-ride-height.md)), and ours holds the world at its first tick through it. The blend is the whole
+  sixth (next section). Its layout function was not read to the end. The stored RPCS3 pairs' Time Trial craft, 14 seconds into the race
   with nothing pressed, stands on slot 1: on level Moa Therma ours is 0.0002 units and 0.007 degrees off, where it was
   0.70 and 0.17; on the three circuits that slope along the road alone it is within 0.005 across
   (`hd_grid_ground_truth`). The other seven slots are not read on HD.
+  Races do not suffer for it: 8 circuits, 12 nudged starts each, 100 s, Venom, wall contact ticks summed over the field
+  went from 303 (standard deviation 46) to 282 (47) with this engine's driver and from 26 (17) to 30 (35) with the original's; laps and
+  respawns are level.
 - **Pulse and Pure: the junction step applies**, being the shared locate's; only a grid at a path's end moves. Pulse's
   drop is along the road's axis by its own reading ([grid.md](../psp-pulse-usa/grid.md)), and stays.
+
+### One record fill for the grid and the opponents
+
+`RaceDefaults::exact_record_scale` is not a grid setting: it also scales the record that places a craft at a fork
+(`oag_raceplay::routes`, `own_record`). It leaves the racing line's own samples alone. The originals use one fill for both:
+
+- **HD** (confidence 95): `Race_ComputeGridLayout`, `Craft_UpdateLapProgress` and `Ai_PlanLane` (`bl` at `0x00102618`) all call
+  `Track_UpdateCursor`, which ends in `Track_EvaluateSpline` (`0x000a7cc8`); `Ai_SampleLookahead` calls that directly (`0x000fe7a8`).
+  It loads `0x3e2aaaab` once (`0x000a7d54`) and multiplies all four weights by it (`0x000a7d8c`, `0x000a7ec0`, `0x000a7f30`,
+  `0x000a7f64`).
+- **Omega** (confidence 92): `Race_PlaceGrid` and `AI_UpdateCraft` (base `0x012c0480`, calls at `0x012c121c`, `0x012c1eac` and
+  `0x012c23cb`) both call `AiTrack_ProjectPosition`, which ends in the evaluator at `0x013b0610` (1.07). Its sixth is `0x3e2aaaab`
+  (`0x01860d90`), and the three Newton steps before it use another copy (`0x01860dd4`).
 
 ## In this engine
 
