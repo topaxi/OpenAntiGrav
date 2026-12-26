@@ -638,8 +638,8 @@ off the stream. The per-node tint can only reach the program as that same
 attribute, and a bound stream wins. Confidence **85** that the authored `.w` is
 the alpha (vertex program and declaration), **75** that the flickered tint
 reaches no pixel (the measurement below; node `+0xf0`'s consumer is unread). The
-flicker still scales the shell, and the cockpit sphere (an inline chunk with no
-declaration) keeps its flickered colour in ours, unread.
+flicker still scales the shell. The cockpit sphere takes none either, since its draw
+was read ("The cockpit sphere's draw").
 
 ### The pairs
 

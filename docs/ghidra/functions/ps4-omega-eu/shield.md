@@ -245,14 +245,14 @@ scrolls"). Also read and wired now:
 
 ## Wired (lane `omega-2048-shield-wire`)
 
-- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread; the cockpit floor below makes it moot). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
+- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
 - Target alpha is `max(shell.a, cockpit.a)` (`ShieldPalette::Omega`, `Palette::target_alpha_from_cockpit`, `Origin::Measured`); the cockpit is `Data\Weapons\vr_shield_cockpit` with alpha 1, so Omega's HD-content shells always target alpha 1.
-- The colour rate is `Palette::colour_rate`; `0.05` (`CONTENT_2048_COLOUR_RATE`) exists but no palette carries it: every mode this project launches on Omega and 2048 is a named one (`< 0x17`), so the `0.15` branch is the one that runs. A mode `>= 0x17` (2048's own campaign events) would need the mode id threaded to the palette and `Data\Weapons2048\vr_shield_cockpit` as its cockpit.
+- The colour rate is `Palette::colour_rate`: `0.05` (`CONTENT_2048_COLOUR_RATE`) in 2048's own events, `0.15` elsewhere. `roster::own_event` answers the original's mode test (`>= 0x17`) for the rate and for the cockpit sphere, `Data\Weapons2048\vr_shield_cockpit` (alpha `0`) there and `Data\Weapons\vr_shield_cockpit` (alpha `1`) elsewhere.
 - Render-only: `ShipShield` is not simulation state; no hash or lone-craft gate moves.
 
 ## The `2048_Magnetic_Shield` program (read 2026-11-03, PS4 pixel shader, confidence 70)
 
-`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`, floored to target alpha 1 by the cockpit rule): a cyan lattice around the hull. Not read on the Vita `.gxp` side (`checked, applies, not wired` for the Vita program itself: the same material name and the same constant name).
+`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`): a cyan lattice around the hull. Not read on the Vita `.gxp` side (`checked, applies, not wired` for the Vita program itself: the same material name and the same constant name).
 
 ## The two shell programs (PS4 GCN, read 2026-11-03, confidence 70)
 
@@ -282,3 +282,11 @@ other mode loads the weapon table's time (`+0x104`, or the slot's `+0x340` in mo
 Vita, which has [the same test](../vita-2048-eu-v104/shield.md#how-long-a-pickups-shield-lasts).
 **Wired** on the 2048 circuits (`WeaponShields::pickup_lasts_craft_time`); the HD circuits keep
 the table's.
+
+## The shell's look
+
+2026-12-26. [2048's page](../vita-2048-eu-v104/shield.md#the-shells-look) holds the reading and the
+measurement. **Ported**: the painted vertex alpha on the colour and the coverage (this pixel program,
+85), `SRC_ALPHA`/`ONE` for `2048_magnetic_shield` (inherited from 2048's frame), the cull, the absent
+flicker, and on the 2048 circuits the `0.05` rate, the `Data\Weapons2048` sphere and the light
+(`0x0136ef30`). The PS4 program does not square the coverage.

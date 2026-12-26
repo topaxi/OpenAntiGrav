@@ -3376,6 +3376,10 @@ share material names.**
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
   The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque: the draw took the lit path (lightmap and sun added), which its fragment programs do not read; see 2048-material-params.md, "The start beam is unlit".
+- **2048's own shield shell is inherited by equivalence, with a frame behind it.** `2048_magnetic_shield`
+  (`wire_pulse`, blended, 2048 and Omega) takes `hexagonalshield_rich`'s `SRC_ALPHA`/`ONE`; of four pairs drawn it
+  is the one whose tint fits 2048's screen (75,
+  [shield.md](../ghidra/functions/vita-2048-eu-v104/shield.md#the-shells-look)).
 - **2048's muzzle flash material is inherited by equivalence too.** `Data\Weapons2048\hd_muzzleflash.rcsmodel`
   binds `wo2048_muzzleflash` where HD's and Omega's copies bind `hd_muzzleflash`; the picture is the same
   `pulse_muzzleflash_glow`. Drawn alpha-over it read as a brown patch on the Cannon's muzzle;

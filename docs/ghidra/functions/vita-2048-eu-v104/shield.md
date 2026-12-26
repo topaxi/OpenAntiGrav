@@ -327,9 +327,8 @@ weapon slot, the fire press (`0x8120f876`). Ours still runs Pulse's absorb there
   the material's fragment program `#1`, confidence 85): `ShieldColour` is a **three-component**
   uniform, so `.a` never reaches a pixel; output alpha is `tex.r^2 * attribute`. The same as the
   PS4 recompile. With the cockpit sphere now loaded from `Data\Weapons2048` (alpha `0`, the same
-  material), the target-alpha maximum gives `0`; this engine does read that alpha, so
-  `oag_livery` stands a `2048_Magnetic_Shield` shell's as `1`.
-- The two draw routines were read for constants, not traced instruction for instruction.
+  material), the target-alpha maximum gives `0`, which reaches no pixel ("The shell's look").
+- `ShipShield_DrawCockpit` was read for constants, not traced instruction for instruction.
 
 
 ## The lattice scrolls
@@ -367,15 +366,82 @@ the gamma-2 scene only. The magnetic shell rides the plain scroll track
 and `game::shield_shell_scroll_ground_truth`. **Open:** the cockpit sphere's
 blend stays the chosen alpha-over (its material has no HD equivalent in the
 lineage blend table), the Vita lit variants and `constantAmbientColour` are
-unread, and no Vita3K frame of a raised shield has judged the brightness.
+unread, and of a raised shield only the magnetic shell's steady state has been judged against a frame
+("The shell's look").
 
 ## Wired (lane `omega-2048-shield-wire`)
 
-- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread; the cockpit floor below makes it moot). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
+- `oag_livery::shield` builds the shell through `psp2::build` and reads `ShieldColour` with `oag_rcs::rcsmodel::psp2` (a missing fourth component reads `0.0`, unread). Ground truth: `crates/raceplay/tests/omega_2048_shield_colour_ground_truth.rs` (every one of 13 teams' colours and a built shell).
 - Target alpha is `max(shell.a, cockpit.a)` (`ShieldPalette::Omega`, `Palette::target_alpha_from_cockpit`, `Origin::Measured`); the cockpit is `Data\Weapons\vr_shield_cockpit` with alpha 1, so Omega's HD-content shells always target alpha 1.
-- The colour rate is `Palette::colour_rate`; `0.05` (`CONTENT_2048_COLOUR_RATE`) exists but no palette carries it: every mode this project launches on Omega and 2048 is a named one (`< 0x17`), so the `0.15` branch is the one that runs. A mode `>= 0x17` (2048's own campaign events) would need the mode id threaded to the palette and `Data\Weapons2048\vr_shield_cockpit` as its cockpit.
+- The colour rate is `Palette::colour_rate`: `0.05` (`CONTENT_2048_COLOUR_RATE`) in 2048's own events, `0.15` elsewhere. `roster::own_event` answers the original's mode test (`>= 0x17`) for the rate and for the cockpit sphere, `Data\Weapons2048\vr_shield_cockpit` (alpha `0`) there and `Data\Weapons\vr_shield_cockpit` (alpha `1`) elsewhere.
 - Render-only: `ShipShield` is not simulation state; no hash or lone-craft gate moves.
 
 ## The `2048_Magnetic_Shield` program (read 2026-11-03, PS4 pixel shader, confidence 70)
 
-`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`, floored to target alpha 1 by the cockpit rule): a cyan lattice around the hull. The Vita's lightning programs were read 2026-11-26 ("The lattice scrolls"); the magnetic pixel program's alpha-and-colour reading above is the PS4's.
+`ShieldColour` is a 12-byte (three-component) constant in the pixel program's cbuffer: only `.rgb` is loaded. Output RGB is `ShieldColour.rgb * Texture1 * attr0.w * attr2.x`, lerped toward fog; output alpha is `tex.r * attr2.x`, where `attr2.x` is the vertex stream's `VertexColour1.w`. So `ShieldColour.a` never reaches a pixel through this program, and the alpha `0` authored on these shells does not by itself hide them. Drawn on 2048 (HDR cyan `(0, 4.59, 4.59)`): a cyan lattice around the hull. The Vita's lightning programs were read 2026-11-26 ("The lattice scrolls"); the magnetic pixel program's alpha-and-colour reading above is the PS4's.
+
+## The shell's look
+
+2026-12-26. Static reading of the shell's programs, model and draw, judged against one Vita3K
+frame (a Feisar with a Shield up for 2 s, the `shield` row of
+[2048-weapon-pairs.md](../../../rendering/2048-weapon-pairs.md)).
+
+**The pixel (85).** With `a = VertexColour1.w`:
+
+```text
+rgb   = a * ShieldColour.rgb * tex(u + time * Speed_multiplier, v)^2
+alpha = a * tex.r^2            (PS4: a * tex.r)
+```
+
+`a` is painted along each ribbon, from `0` at its ends. The mesh build had dropped it on every
+shell, so ribbons ended in hard edges at full strength. The colour carries `a` as well as the
+coverage does. The packs' craft keep HD's materials (`hexagonalshield_rich`, 9 shells;
+`hexagonalshield_alpha`, 3; `zonebattle_shield`, 1), and those programs multiply their alpha by the
+same `a` and by the picture's alpha.
+
+**The flicker reaches no pixel (85).** `ShipShield_Update` writes it to the per-submesh tint, which
+no shell program reads. The cockpit sphere runs a shell program too.
+
+**The blend pair (75).** The model header names none. Four pairs were drawn at the frame's pose; the
+row is red added over cyan added by a ribbon on bare road, in three bands of the ribbon's strength:
+
+| Pair | weak | middle | full |
+| --- | ---: | ---: | ---: |
+| original | 0.42 | 0.34 | 0.33 |
+| `SRC_ALPHA` / `ONE` | 0.38 | 0.33 | 0.35 |
+| `SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA` | 0.28 | 0.25 | 0.25 |
+| `ONE` / `ONE` | 0.79 | 0.41 | 0.41 |
+| `ONE` / `ONE_MINUS_SRC_ALPHA` | 0.78 | 0.38 | 0.36 |
+
+`SRC_ALPHA`/`ONE` is also what HD authors for its own shell, and what `2048_engine_additive`, of the
+same state word `0x39`, was captured with. Not read off a shield draw.
+
+**The cull (80).** The state word's cull bit holds, and the front faces are the outer ones: with the
+winding flipped the error at the frame's pose rises from 32.8 to 44.3.
+
+**The end (85).** The target alpha is `0` in 2048's own events, so the shell goes on the first update
+after its end, where HD's fades.
+
+**The light (85).** `ShipShield_DrawShell` submits one vertex light a frame at the craft plus `2.0`
+along its up: [weapon-lights.md](weapon-lights.md), "The Shield's gate".
+
+**Against the frame.** RMS over the shell's box (360 x 275 at `300, 250` of 960 x 544), 16 ages across
+one scroll period: `45.7` before (43.3 to 48.7), `33.1` after (30.0 to 35.9), and every age improves.
+The scroll's phase at the frame is unknown, so the spread is what a phase is worth.
+
+**Checked against Omega: ported.** One loader, blend row, light and event test serve both; the PS4
+program's unsquared coverage is `Surface::MagneticShield`'s flag. No live Omega frame.
+**Checked against HD:** its shell already faded by `a`, culled and added; its cockpit sphere loses
+the flicker, as its live `ShieldColour` has none
+([HD's page](../ps3-hdfury-eu/shield.md), "The cockpit sphere's draw", 88).
+
+**Tests:** `omega_shield_lightning_lit_path::the_magnetic_shell_fades_by_the_vertex_alpha_twice`,
+`omega_2048_shield_colour_ground_truth`, `hd_lineage_blend_ground_truth`,
+`zone_fallback_ground_truth` (which sphere), `title_table::a_raised_shield_lights_every_mode_but_zone_battle`.
+
+**Open:**
+
+- The raise, the hit, the end and the cockpit have no frame of the original.
+- The cockpit sphere draws no visible pixel in ours on 2048, before or after.
+- `hexagonalshield_rich`'s and `hexagonalshield_alpha`'s Vita programs scroll their colour
+  (`u + k * time`), and the second has the lightning layer. The packs' shells hold still in ours.

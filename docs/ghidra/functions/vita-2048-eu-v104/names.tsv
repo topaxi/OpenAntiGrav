@@ -11,6 +11,7 @@
 # names rather than the project's Subsystem_VerbNoun scheme.
 #
 # address	kind	name	confidence	evidence
+0x81001982	function	GameMode_IsZoneBattle	85	weapon-lights.md
 0x81003dd2	function	Game_Main	90	game-boot.md
 0x81000032	function	GameRoot_Construct	90	game-boot.md
 0x811dcff8	function	CannonBullet_SpawnMatrix	75	cannon-casings.md
