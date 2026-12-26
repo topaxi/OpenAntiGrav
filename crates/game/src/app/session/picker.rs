@@ -385,19 +385,26 @@ impl Session {
                     .iter()
                     .find(|team| team.id == choice.value);
                 // The livery row, one rule with the `--menu-page` still: see
-                // `crate::livery_row`.
-                let crate::livery_row::Livery {
+                // `oag_raceplay::ship_select::livery_row`.
+                let oag_raceplay::ship_select::livery_row::Livery {
                     skins,
                     mut variants,
                     ..
-                } = crate::livery_row::ship_livery(
+                } = oag_raceplay::ship_select::livery_row::ship_livery(
                     title,
                     &choice.value,
                     details,
                     &shell.strings,
                     records,
                     &shell.model_gate,
-                    (mode, self.circuit_hull()),
+                    oag_raceplay::ship_select::livery_row::RaceOn {
+                        mode,
+                        pictures: &crate::player_pictures::listed(
+                            title,
+                            &choice.value,
+                            (mode, self.circuit_hull()),
+                        ),
+                    },
                 );
                 let craft = |id: &str| {
                     crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
@@ -418,13 +425,17 @@ impl Session {
                     })
                     .unwrap_or_default();
                 // The mode's own craft is not any of the team's own models, and the grid's
-                // thumbnails are theirs: see `crate::livery_row::own_craft_model_cells`.
+                // thumbnails are theirs: see `oag_raceplay::ship_select::livery_row::own_craft_model_cells`.
                 let own_entry = crate::preview::own_craft_entry(title, &choice.value, mode);
                 let models = if own_entry.is_some() {
-                    crate::livery_row::own_craft_model_cells()
+                    oag_raceplay::ship_select::livery_row::own_craft_model_cells()
                 } else {
                     details
-                        .map(|team| crate::livery_row::model_cells(title, team, &variants, mode))
+                        .map(|team| {
+                            oag_raceplay::ship_select::livery_row::model_cells(
+                                title, team, &variants, mode,
+                            )
+                        })
                         .unwrap_or_default()
                 };
                 Some((
@@ -432,7 +443,9 @@ impl Session {
                         id: choice.value.clone(),
                         label: choice.label.clone(),
                         details: Details::Ship {
-                            rating: crate::livery_row::ship_rating(title, details, mode),
+                            rating: oag_raceplay::ship_select::livery_row::ship_rating(
+                                title, details, mode,
+                            ),
                             variants,
                             stats,
                             models,
@@ -457,7 +470,7 @@ impl Session {
         // a locked Concept hull until the first skin unlocked.
         let axis = if self.shell.as_ref().is_some_and(|shell| {
             let team = shell.team_details.iter().find(|team| team.id == team_id);
-            crate::livery_row::skin_row(shell.title, team)
+            oag_raceplay::ship_select::livery_row::skin_row(shell.title, team)
         }) {
             LiveryAxis::Skin
         } else {
@@ -519,7 +532,14 @@ impl Session {
         )
         .with_help_texts(help_texts)
         .with_descriptions(descriptions)
-        .with_fixed_livery(|team| crate::livery_row::fixed_row(title, team, mode));
+        .with_fixed_livery(|team| {
+            oag_raceplay::ship_select::livery_row::fixed_row(
+                title,
+                team,
+                mode,
+                &crate::player_pictures::listed(title, team, (mode, None)),
+            )
+        });
         // HD's screen lays the teams out across - see
         // `Picker::with_entries_across`.
         let model = if layout.hd.is_some() {

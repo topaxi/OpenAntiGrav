@@ -1028,7 +1028,7 @@ pub(super) struct PickerPageArgs<'a> {
     pub(super) title: &'static oag_title::Title,
     pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
     pub(super) teams: &'a [oag_raceplay::catalogue::Team],
-    pub(super) model_gate: &'a crate::unlock::ModelGate,
+    pub(super) model_gate: &'a oag_raceplay::campaign::unlock::model_gate::ModelGate,
     pub(super) strings: &'a oag_ui::language::StringTable,
     pub(super) backdrop: Option<oag_ui::menu::Picture>,
     pub(super) skin: &'a oag_ui::menu::Skin,
@@ -1129,17 +1129,28 @@ pub(super) fn picker_page(
                 .iter()
                 .map(|team| {
                     // The live screen's own rule: `session::picker::open_ship_picker`.
-                    let variants = crate::livery_row::ship_livery(
+                    let variants = oag_raceplay::ship_select::livery_row::ship_livery(
                         title,
                         &team.id,
                         Some(team),
                         strings,
                         &saved,
                         model_gate,
-                        (
+                        oag_raceplay::ship_select::livery_row::RaceOn {
                             mode,
-                            crate::livery_row::circuit_hull(title, tracks, &settings.race.track),
-                        ),
+                            pictures: &crate::player_pictures::listed(
+                                title,
+                                &team.id,
+                                (
+                                    mode,
+                                    oag_raceplay::ship_select::livery_row::circuit_hull(
+                                        title,
+                                        tracks,
+                                        &settings.race.track,
+                                    ),
+                                ),
+                            ),
+                        },
                     )
                     .variants;
                     let join = title.race.join_for(&team.id);
@@ -1148,9 +1159,11 @@ pub(super) fn picker_page(
                     // The live screen's rule, `session::picker`.
                     let own_entry = crate::preview::own_craft_entry(title, &team.id, mode);
                     let models = if own_entry.is_some() {
-                        crate::livery_row::own_craft_model_cells()
+                        oag_raceplay::ship_select::livery_row::own_craft_model_cells()
                     } else {
-                        crate::livery_row::model_cells(title, team, &variants, mode)
+                        oag_raceplay::ship_select::livery_row::model_cells(
+                            title, team, &variants, mode,
+                        )
                     };
                     (
                         Entry {
@@ -1159,7 +1172,11 @@ pub(super) fn picker_page(
                             details: Details::Ship {
                                 loyalty: shows_loyalty
                                     .then(|| saved.loyalty_total(title, &team.id)),
-                                rating: crate::livery_row::ship_rating(title, Some(team), mode),
+                                rating: oag_raceplay::ship_select::livery_row::ship_rating(
+                                    title,
+                                    Some(team),
+                                    mode,
+                                ),
                                 variants,
                                 stats,
                                 models,
@@ -1174,8 +1191,10 @@ pub(super) fn picker_page(
                 .unzip()
         }
     };
-    let skinned =
-        crate::livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
+    let skinned = oag_raceplay::ship_select::livery_row::skin_row(
+        title,
+        teams.iter().find(|t| t.id == settings.race.team),
+    );
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (
@@ -1189,7 +1208,13 @@ pub(super) fn picker_page(
     };
     let mut picker =
         Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
-            kind == Kind::Ship && crate::livery_row::fixed_row(title, team, mode)
+            kind == Kind::Ship
+                && oag_raceplay::ship_select::livery_row::fixed_row(
+                    title,
+                    team,
+                    mode,
+                    &crate::player_pictures::listed(title, team, (mode, None)),
+                )
         });
     if kind == Kind::Track {
         let raced = oag_raceplay::campaign::unlock::Raced {

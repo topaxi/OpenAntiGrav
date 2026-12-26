@@ -515,7 +515,7 @@ pub struct TeamModel {
     /// none is available from a fresh profile.
     pub has_unlock: bool,
     /// The model's `<Unlock>` rows, in file order: what each asks for. Whether one holds is
-    /// `oag_game::unlock::ModelGate`'s.
+    /// `campaign::unlock::model_gate::ModelGate`'s.
     pub unlock: Vec<ModelUnlock>,
     /// The `texturelocation`: the livery folder inside [`Self::model_location`] the hull is
     /// painted from (`livery1`; `SKIN1` is `livery2`). `None` where the model authors none.
@@ -602,7 +602,7 @@ impl Team {
         std::iter::once(first).chain(second)
     }
 
-    #[cfg(feature = "hud")]
+    #[cfg(any(feature = "hud", feature = "ship-select"))]
     /// What to show a player for this team.
     ///
     /// **The order is the whole content of this function**, and the middle step
@@ -866,7 +866,7 @@ impl Team {
         Some((String::new(), model.name.clone()))
     }
 
-    #[cfg(feature = "view")]
+    #[cfg(feature = "ship-select")]
     /// What `Team Selection`'s hex column shows for each of this team's
     /// [`Self::models`], in file order: the model's own thumbnail, and
     /// whether it can be picked right now.
@@ -874,7 +874,7 @@ impl Team {
     /// A row is open when it is the model one of `variant_ids` races as
     /// ([`Self::model_for_variant`], carrying that variant's index) and
     /// padlocked otherwise: the caller passes the ids the profile has opened
-    /// (`oag_game::livery_row`), so a model whose `<Unlock>` row does not hold
+    /// (`ship_select::livery_row`), so a model whose `<Unlock>` row does not hold
     /// is a padlock, as the original draws Feisar's on a fresh profile.
     #[must_use]
     pub fn hex_cells<'a>(

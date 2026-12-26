@@ -230,7 +230,7 @@ pub(super) fn paints_stills(previews: &Previews, kind: picker::Kind) -> bool {
     kind == picker::Kind::Ship
         && previews
             .title
-            .is_some_and(crate::livery_row::paints_by_name)
+            .is_some_and(oag_raceplay::ship_select::livery_row::paints_by_name)
 }
 
 /// The player's picture the `variant` row holds, and the hull file under the craft's directory

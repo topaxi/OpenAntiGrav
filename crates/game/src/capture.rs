@@ -772,11 +772,12 @@ pub fn run(
                     _ => None,
                 };
                 // The live screen's model gate, off the same source (`unlock::ModelGate`).
-                let model_gate = archives
-                    .as_mut()
-                    .map_or_else(crate::unlock::ModelGate::none, |archives| {
-                        crate::unlock::ModelGate::read(title, archives)
-                    });
+                let model_gate = archives.as_mut().map_or_else(
+                    oag_raceplay::campaign::unlock::model_gate::ModelGate::none,
+                    |archives| {
+                        oag_raceplay::campaign::unlock::model_gate::ModelGate::read(title, archives)
+                    },
+                );
                 let (stills, mode3d_model) = picker_stills(
                     kind,
                     split.map_or(layout, |halves| &halves[0]),

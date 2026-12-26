@@ -225,7 +225,9 @@ pub fn query_choices(
                     .first()
                     .map_or("", |team| team.value.as_str())
             });
-            Some(crate::livery_row::variant_choices(title, team))
+            Some(oag_raceplay::ship_select::livery_row::variant_choices(
+                title, team,
+            ))
         }
         _ => None,
     }

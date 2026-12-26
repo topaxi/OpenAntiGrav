@@ -936,7 +936,7 @@ fn omega_lights_its_craft_from_its_own_front_end_file() {
 }
 
 /// Ship Select's model row on HD and Omega follows each `PI_TeamModel`'s own `<Unlock>` row
-/// (`oag_game::unlock::ModelGate`, the boot's own gate): Feisar on a fresh profile offers
+/// (`oag_raceplay::campaign::unlock::model_gate::ModelGate`, the boot's own gate): Feisar on a fresh profile offers
 /// `concept1` (`_c1`) and `normal` (`""`) alone; its own loyalty of 4000 adds `SKIN1`
 /// (`livery2`), 8000 `SKIN2` (`livery3`); gold on all 87 cells of the `HD` campaign's grids adds
 /// `chrome` (`livery4`), gold on all 80 of `Fury`'s adds `chrome_c1` and (`grid8`'s points met)
@@ -1000,10 +1000,16 @@ fn the_model_row_follows_the_discs_unlock_rows(
         title.name
     );
     let offered = |records: &Store| -> Vec<String> {
-        oag_game::livery_row::gated_variant_choices(title, "Feisar", &shell.teams, records, gate)
-            .into_iter()
-            .map(|choice| choice.value)
-            .collect()
+        oag_raceplay::ship_select::livery_row::gated_variant_choices(
+            title,
+            "Feisar",
+            &shell.teams,
+            records,
+            gate,
+        )
+        .into_iter()
+        .map(|choice| choice.value)
+        .collect()
     };
     assert_eq!(offered(&Store::default()), ["_c1", ""], "{}", title.name);
     let mut loyal = Store::default();

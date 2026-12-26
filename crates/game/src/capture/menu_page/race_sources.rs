@@ -33,12 +33,12 @@ pub(super) fn supply(
     );
     model.supply(
         oag_ui::menu::ValueSource::RaceVariant,
-        &crate::livery_row::gated_variant_choices(
+        &oag_raceplay::ship_select::livery_row::gated_variant_choices(
             title,
             team,
             teams,
             &crate::records::load(),
-            &crate::unlock::ModelGate::none(),
+            &oag_raceplay::campaign::unlock::model_gate::ModelGate::none(),
         ),
     );
     let drivers = oag_raceplay::ai_driver::driver_choices(title, mode, &race.class);
@@ -211,7 +211,7 @@ mod tests {
         }
     }
 
-    /// Why [`supply`] may pass [`crate::unlock::ModelGate::none`]: a title that gates its models
+    /// Why [`supply`] may pass [`oag_raceplay::campaign::unlock::model_gate::ModelGate::none`]: a title that gates its models
     /// and still drew the row would need the disc's campaign grids here.
     #[test]
     fn no_title_that_gates_models_has_a_variant_row() {
