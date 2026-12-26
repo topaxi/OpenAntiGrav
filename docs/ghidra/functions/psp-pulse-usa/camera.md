@@ -888,7 +888,8 @@ eye        = prevEye + up   * dot(d, up)   * spring_vert  * dt
                      + fwd  * dot(d, fwd)  * spring_horiz * dt;
 eye        = anchorLook + normalize(eye - anchorLook) * length(anchorPos - anchorLook);
 prevEye    = eye;                       /* close: craft+0x7e0, far: craft+0x7f0 */
-eye       += up * pos_height;
+eye       += up * (pos_height + craft[0x74]);                   /* close */
+eye       += up * up.y * (pos_height + 2 * craft[0x74]);        /* far */
 eye        = shipPos + (eye  - shipPos) * g_craft_scale;
 look       = shipPos + (anchorLook - shipPos) * g_craft_scale;
 Tripod_LookAt_q(tripod, &eye, &look, up);
@@ -959,15 +960,75 @@ plus a 150-tick numerical agreement to three decimal places, on a capture that
 was not used to fit anything. `crates/raceplay/tests/chase_camera_ground_truth.rs` is
 the comparison, `#[ignore]`d because it needs both a disc image and the capture.
 
-**One thing was not confirmed and should not be transcribed.** The far block's
-`pos_height` term decompiles as `up * up.y * (pos_height + 2 * stats[0x74])`, with
-an extra `up.y` factor and a doubled `stats+0x74` that the close block does not
-have. It was not checked at assembly level. The measured vertical offset sat at
-2.91-3.01 - `0.75 * 4.0` - through a run in which the craft pitched and rolled, so
-any extra `up.y` factor is either absent or stayed at about 1 throughout, and a
-plain scale matches every measurement. Treated as a decompiler artefact.
-`stats+0x74` is unidentified and reads `0` on the evidence available, so nothing
-here depends on it.
+### The far block's lift follows the world height of the craft's up axis
+
+The far block's `pos_height` term is `up * up.y * (pos_height + 2 * craft[0x74])`
+(`0x08846704`..`0x088467cc`), where `up.y` is the world-vertical component of the
+up vector being lifted along. The close block (`0x08846210`..`0x08846294`) is
+`up * (pos_height + craft[0x74])`, with no `up.y`. The base here is the function's
+`a0`, the ship entity (`entity+0x94` is the craft, `+0x374`/`+0x378`/`+0x37c` the
+body's forward, up and side rows), and `craft+0x74` reads `0.0` live. The far
+spring's state is stored (`0x08846700`) before the lift, so nothing feeds back,
+and `Tripod_LookAt_q` is still handed the unmodified up.
+
+Level flight hides it (`up.y` near 1), which is why the at-rest captures and the
+150-tick boost capture never separated it. A loop does: on a wall the lift
+vanishes, and upside down it points the other way, along `-up`.
+
+**Measured** (PPSSPP, software renderer, Assegai, the authored far block
+`pos_height 4`, `pos_length -19`): the original's eye replayed by our rig over a
+capture of Talon's Junction White's loop and Moa Therma White's long bank, with
+and without the `up.y` factor. Eye distance to the original's, world units,
+RMS / max:
+
+| World up of the craft | without `up.y` | with `up.y` |
+| --- | ---: | ---: |
+| above 0.9 | 0.065 / 0.57 | 0.017 / 0.57 |
+| 0.3 to 0.9 | 0.78 / 2.06 | 0.014 / 0.061 |
+| -0.3 to 0.3 | 3.03 / 3.89 | 0.014 / 0.025 |
+| below -0.3 | 5.34 / 6.00 | 0.006 / 0.013 |
+
+The view direction agrees to 0.04 degrees inside the loop with the factor and
+differs by up to 11.7 degrees without it. The close block agrees without it, to
+0.037 units. The one `0.57` in the top band is four ticks at an impact, where the
+speed falls from 107 to 88: the original's craft-to-eye distance drops from
+`14.50` to `14.10` and eases back, the collision pull-in of
+`Camera_UpdatePlayerView`, which is not part of the rig. Confidence **92**: an
+instruction-level read and agreement to hundredths of a unit through an inversion.
+
+### What each title does with the lift
+
+| Title | Far block | Close block | Status |
+| --- | --- | --- | --- |
+| Pulse PSP (this page) | `up * up.y * (h + 2k)` | `up * (h + k)` | measured live |
+| Pulse PS2 (`0x00158568`) | `up * up.y * (h + 2k)` | `up * (h + k)` | ported: read as instructions (`0x001589e0`..`0x00158a20`), 85 |
+| Pure (`0x0892a7d0`, USA) | `up * up.y * h` | `up * h` | ported: read as instructions (`0x0892adfc`..`0x0892ae68`), 85; no `k` term |
+| HD/Fury (`0x000d80e0`) | `up * (s * h + 2k)` | `up * (s * h + k)` | differs, see below |
+| 2048 (`0x811bd89a`) | `up * (s * h + 2k)` | `up * (s * h + k)` | differs, see below |
+| Omega (base eboot, `0x012f42d0`) | `up * (s * h + 2k)` | `up * (s * h + k)` | differs, see below |
+
+`h` is `pos_height` and `k` the per-craft stats term. **HD, 2048 and Omega use a
+ramped sign `s`, not `up.y`**: `s` moves at 10 per second (the step's `dt` capped
+at 0.1) towards `+1`, except while `up.y < 0` **and** bit 0 of the craft's flag
+word is clear, when it moves towards `-1`; it is clamped to `[-1, 1]`. HD keeps
+`s` at `ship+0x6280` and the flags at `craft+0x264` (`0x000d83e4`..`0x000d8414`,
+`0x000d88d8`..`0x000d890c`), 2048 at `ship+0x58d0` and `craft+0x264`
+(`0x811bdc46`..`0x811be2a2`), Omega at `ship+0x68f0` and `craft+0x2c4`
+(`0x012f4588`..`0x012f4611`, read with `objdump` off the base eboot). Bit 0 is "a
+hover probe touched" on HD ([craft-flags.md](../ps3-hdfury-eu/craft-flags.md),
+live); Omega's offset is the same word by its use here, not traced on its own.
+
+So on HD, 2048 and Omega a loop ridden with the hover probes touching keeps the
+full lift, the same eye as a plain `up * h`; the lift flips only upside down and
+off the track. Confidence **85** for the three, static reads; none was run.
+
+### What the lock-on sight sees
+
+The sight projects its target with the frame's view matrix
+([lock-sight.md](lock-sight.md)), so it sees the lifted eye the player sees.
+Confidence **70**: which view-matrix global it takes was not traced. Our lock law
+runs off its own unsprung camera in the simulation (`crates/raceplay/src/lock.rs`), which
+the drawn camera does not feed.
 
 ## The internal rig, at instruction level: `pitch` is a rise over a run of 10
 
