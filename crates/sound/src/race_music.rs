@@ -32,30 +32,6 @@ impl std::fmt::Debug for Loaded {
     }
 }
 
-/// The index one before `index` in a soundtrack of `len` tracks, wrapping; the inverse of
-/// [`next_race_index`].
-pub(crate) fn previous_race_index(index: usize, len: usize) -> usize {
-    if len == 0 {
-        index
-    } else {
-        (index % len + len - 1) % len
-    }
-}
-
-/// The song a random run opens on: one of `len`, drawn from `seed`, and on a PS2 boot (whose
-/// menus loop `MUSIC_TRACK`) never that one. [`MUSIC_TRACK`] when the playlist is unknown.
-pub(crate) fn random_first_index(seed: u64, len: usize, menu_plays_a_track: bool) -> usize {
-    if len == 0 {
-        return MUSIC_TRACK;
-    }
-    let index = oag_core::Rng::new(seed).below(len as u32) as usize;
-    if menu_plays_a_track && len > 1 && index == MUSIC_TRACK {
-        (index + 1) % len
-    } else {
-        index
-    }
-}
-
 /// Which track of `platform`'s soundtrack `index` means, `index` being an entry
 /// in the **booted** disc's own order.
 ///
@@ -215,7 +191,7 @@ impl RacePick {
             Pick::Exact(index) => index,
             Pick::FirstRace if discs.booted() != Some(Platform::Ps2) => MUSIC_TRACK,
             Pick::Random(seed) => {
-                random_first_index(seed, len, discs.booted() == Some(Platform::Ps2))
+                playlist::random_first_index(seed, len, discs.booted() == Some(Platform::Ps2))
             }
             Pick::Before(index) => {
                 if len == 0 {
@@ -224,7 +200,7 @@ impl RacePick {
                          playlist stays on track {index} rather than the one before it"
                     );
                 }
-                previous_race_index(index, len)
+                playlist::previous_index(index, len)
             }
             Pick::After(_) | Pick::FirstRace => {
                 let index = match self.index {
@@ -237,7 +213,7 @@ impl RacePick {
                          playlist stays on track {index} rather than the one after it"
                     );
                 }
-                next_race_index(index, len)
+                playlist::next_index(index, len)
             }
         };
         let Some(saved) = self.saved else {
