@@ -2,7 +2,7 @@
 //! ([`oag_title::race::ClassNames`]). The one place a label is chosen; values are never changed.
 
 use oag_ui::language::StringTable;
-use oag_ui::menu::Choice;
+use oag_ui::menu::{Choice, Menu};
 
 /// The title a room or a replay names by [`oag_title::Title::name`].
 #[must_use]
@@ -50,6 +50,30 @@ pub fn relabel(
     for choice in choices {
         if let Some(label) = shown(title, circuit, &choice.value, strings) {
             choice.label = label;
+        }
+    }
+}
+
+/// Names a two-title race page's class rows, which list every title's ladder (`union`), for the
+/// circuit its TRACK row holds. `circuit` answers (title name, track id) with that title and the
+/// circuit's folder; where it has no answer the rungs keep their own names.
+pub fn name_union_rows(
+    menu: &mut Menu,
+    union: &[Choice],
+    strings: &StringTable,
+    mut circuit: impl FnMut(&str, &str) -> Option<(&'static oag_title::Title, String)>,
+) {
+    for (class, track_title, track) in menu.definition().union_class_rows() {
+        let found = menu
+            .value_of(&track_title)
+            .zip(menu.value_of(&track))
+            .and_then(|(title, track)| circuit(title, track));
+        for choice in union {
+            let label = found
+                .as_ref()
+                .and_then(|(title, folder)| shown(title, folder, &choice.value, strings))
+                .unwrap_or_else(|| choice.label.clone());
+            menu.relabel_choice(&class, &choice.value, &label);
         }
     }
 }
