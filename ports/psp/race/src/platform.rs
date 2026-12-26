@@ -5,6 +5,17 @@ use core::ffi::c_void;
 
 use psp::sys::{self, IoOpenFlags, IoWhence, SceIoDirent, SceIoStat, SceUid};
 
+/// Waits for a thread the caller created and gives its stack back. The thread returns and
+/// leaves its deletion to this: the number of one that deletes itself is free again, and a
+/// wait for it would then be a wait for whichever thread got the number next.
+pub(crate) fn join(thread: SceUid) {
+    // SAFETY: the caller's own thread, which exists until it is deleted here.
+    unsafe {
+        sys::sceKernelWaitThreadEnd(thread, core::ptr::null_mut());
+        sys::sceKernelDeleteThread(thread);
+    }
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn oag_time_micros() -> u64 {
     // SAFETY: reads the system timer.

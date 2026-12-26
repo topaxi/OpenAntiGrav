@@ -15,7 +15,7 @@ use oag_records::copies::{self, Card, Slot};
 use psp::sys::{self, IoOpenFlags, SceUid, ThreadAttributes};
 
 use crate::report::{self, Report};
-use crate::power;
+use crate::{platform, power};
 
 /// What the firmware answers for a file that is not there.
 const NOT_FOUND: u32 = 0x8001_0002;
@@ -314,6 +314,9 @@ impl Keeper {
             if started {
                 self.writing = Some((thread, job));
             } else {
+                if thread.0 >= 0 {
+                    sys::sceKernelDeleteThread(thread);
+                }
                 let mut job = Box::from_raw(job);
                 job.run();
                 for line in job.lines {
@@ -328,11 +331,9 @@ impl Keeper {
         let Some((thread, job)) = self.writing.take() else {
             return;
         };
-        // SAFETY: the thread's own id; once it has ended the job is this thread's again.
-        let lines = unsafe {
-            sys::sceKernelWaitThreadEnd(thread, core::ptr::null_mut());
-            Box::from_raw(job).lines
-        };
+        platform::join(thread);
+        // SAFETY: the writing thread has ended, so the job is this thread's again.
+        let lines = unsafe { Box::from_raw(job).lines };
         for line in lines {
             report.say(line);
         }
@@ -347,9 +348,6 @@ impl Keeper {
 
 unsafe extern "C" fn write_thread(_: usize, args: *mut c_void) -> i32 {
     // SAFETY: the pointer `file` copied here, live until this thread has ended.
-    unsafe {
-        (**args.cast::<*mut Job>()).run();
-        sys::sceKernelExitDeleteThread(0);
-    }
+    unsafe { (**args.cast::<*mut Job>()).run() };
     0
 }

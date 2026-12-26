@@ -14,7 +14,7 @@ use std::vec::Vec;
 
 use psp::sys::{self, IoOpenFlags, SceUid, ThreadAttributes};
 
-use crate::{Second, now, quick, vblank};
+use crate::{Second, now, platform, quick, vblank};
 
 /// What the last write of the other thread took, in microseconds.
 static LAST_WRITE: AtomicU32 = AtomicU32::new(0);
@@ -82,10 +82,9 @@ impl Report {
 
     /// A report whose saves add to what `file` holds.
     pub fn appending(file: &'static CStr) -> Self {
-        Self {
-            appends: true,
-            ..Self::new(file)
-        }
+        let mut report = Self::new(file);
+        report.appends = true;
+        report
     }
 
     pub fn say(&mut self, line: String) {
@@ -106,8 +105,7 @@ impl Report {
     /// Waits for a write that is still going.
     fn settle(&mut self) {
         if let Some((thread, from)) = self.writing.take() {
-            // SAFETY: the thread's own id; one that has ended and gone answers at once.
-            unsafe { sys::sceKernelWaitThreadEnd(thread, core::ptr::null_mut()) };
+            platform::join(thread);
             // What did not reach the card goes with the next save.
             if FAILED.swap(false, Ordering::Relaxed) {
                 self.saved = from;
@@ -178,8 +176,13 @@ impl Report {
                 ) >= 0;
             if started {
                 self.writing = Some((thread, from));
-            } else if !write(&Box::from_raw(job)) {
-                self.saved = from;
+            } else {
+                if thread.0 >= 0 {
+                    sys::sceKernelDeleteThread(thread);
+                }
+                if !write(&Box::from_raw(job)) {
+                    self.saved = from;
+                }
             }
         }
         let handed = now().wrapping_sub(asked);
@@ -195,6 +198,12 @@ impl Report {
         loop {
             vblank();
         }
+    }
+}
+
+impl Drop for Report {
+    fn drop(&mut self) {
+        self.settle();
     }
 }
 
@@ -228,7 +237,5 @@ unsafe extern "C" fn write_thread(_: usize, args: *mut c_void) -> i32 {
     FAILED.store(!write(&job), Ordering::Relaxed);
     drop(job);
     LAST_WRITE.store(now().wrapping_sub(started).max(1), Ordering::Relaxed);
-    // SAFETY: ends this thread and gives its stack back.
-    unsafe { sys::sceKernelExitDeleteThread(0) };
     0
 }
