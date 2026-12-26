@@ -210,7 +210,7 @@ pub fn load(
         (None, source)
     } else {
         match read_pulse(&mut archives, &strings, scales, grid, &globals) {
-            Ok(screens) => (Some((screens.results, screens.menu)), None),
+            Ok(screens) => (Some((screens.results, screens.menu, screens.rewards)), None),
             Err(error) => {
                 report.push(format!("no end-of-race screens: {error:#}"));
                 (None, None)
@@ -243,7 +243,11 @@ pub fn load(
         strings,
         languages: offered,
         language,
-        end_race: board.map(|(results, menu)| Screens { results, menu }),
+        end_race: board.map(|(results, menu, rewards)| Screens {
+            results,
+            menu,
+            rewards,
+        }),
         pure_pages,
         prompts: title.prompts,
         legend,

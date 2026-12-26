@@ -126,8 +126,8 @@ pub struct Front {
     campaign: Option<Box<CampaignPages>>,
     /// The campaign opens on the next frame, its wait on the page already.
     opening: bool,
-    /// The race about to run, or just run, was a campaign cell.
-    resume_campaign: bool,
+    /// The campaign cell the race about to run, or just run, was launched from.
+    resume_campaign: Option<String>,
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
@@ -242,7 +242,7 @@ impl Front {
             screen: Screen::default(),
             campaign: None,
             opening: false,
-            resume_campaign: false,
+            resume_campaign: None,
             lines: Vec::new(),
             layout,
         })
@@ -260,7 +260,7 @@ impl Front {
             &self.strings,
             (&self.languages, &self.language),
         );
-        if self.resume_campaign {
+        if self.resume_campaign.is_some() {
             self.say_loading();
             self.opening = true;
         }
@@ -333,7 +333,7 @@ impl Front {
                     Ok(choice) => {
                         self.keep_campaign();
                         self.campaign = None;
-                        self.resume_campaign = true;
+                        self.resume_campaign = Some(cell.name.clone());
                         Some((choice, self.settings.power()))
                     }
                     Err(error) => {
@@ -371,8 +371,11 @@ impl Front {
             return None;
         }
         if core::mem::take(&mut self.opening) {
-            self.resume_campaign = false;
+            let cell = self.resume_campaign.take();
             self.open_campaign();
+            if let (Some(cell), Some(pages)) = (cell, &mut self.campaign) {
+                pages.campaign.land_on(&cell);
+            }
             return None;
         }
         if self.campaign.is_some() {
@@ -419,7 +422,7 @@ impl Front {
                     self.opening = true;
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
-                    self.resume_campaign = false;
+                    self.resume_campaign = None;
                     self.keep();
                     return Some((choice(&self.pick, &self.offer), self.settings.power()));
                 }

@@ -4,8 +4,11 @@
 
 use oag_hud::RecordTarget;
 use oag_raceplay::campaign::filing::CellRun;
+use oag_raceplay::campaign::{loyalty, unlock};
 use oag_records::copies::{self, Card};
 use oag_records::{Counted, Key, Store};
+use oag_ui_screens::endrace::reveal::Reveal;
+use oag_ui_screens::endrace::{Loyalty, Rewards};
 
 use crate::field::{Choice, Field};
 
@@ -22,6 +25,8 @@ pub(crate) struct Filing {
         oag_tables::race_campaign::Difficulty,
         String,
     )>,
+    /// What `EndRace Rewards` says of a finished cell, from when it was filed.
+    pub(crate) rewards: Option<Rewards>,
     counted: Counted,
     filed: bool,
     /// A run nobody drives: a test's autopilot, script or handed-over weapon.
@@ -29,6 +34,11 @@ pub(crate) struct Filing {
 }
 
 impl Filing {
+    /// Whether the race is a campaign cell's, so its end screens have `EndRace Rewards`.
+    pub(crate) fn campaign(&self) -> bool {
+        self.cell.is_some()
+    }
+
     pub(crate) fn new(title: &'static oag_title::Title, choice: &Choice, circuit: &str) -> Self {
         Self {
             key: Key::raced(
@@ -49,6 +59,7 @@ impl Filing {
                     oag_records::campaign_title(title, oag_assets::Platform::Psp),
                 )
             }),
+            rewards: None,
             counted: Counted::default(),
             filed: false,
             unattended: false,
@@ -150,12 +161,31 @@ impl Records {
             run.as_ref(),
         );
         if field.race.core.sim.finished() {
-            oag_raceplay::campaign::loyalty::bank_endrace(
+            let core = &field.race.core;
+            let banked = loyalty::bank_endrace(
                 &mut self.store,
                 field.filing.title,
                 &field.filing.team,
-                &field.race.core,
+                core,
             );
+            field.filing.rewards = run.as_ref().map(|run| {
+                let observed = core.cell_observation(run);
+                let medal = observed.campaign_medal.map(unlock::to_campaign_medal);
+                Rewards {
+                    medal,
+                    tier: None,
+                    campaign: true,
+                    loyalty: banked.map(|(award, total)| {
+                        let inputs = loyalty::inputs(core, loyalty::laps_flown(core, &observed));
+                        Loyalty {
+                            team_name: field.filing.team.clone(),
+                            award,
+                            total,
+                            reveal: Reveal::new(loyalty::loyalty_reasons(inputs), medal.is_some()),
+                        }
+                    }),
+                }
+            });
         }
         if self.locked {
             return None;

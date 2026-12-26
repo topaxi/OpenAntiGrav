@@ -5,6 +5,7 @@ use n3ds_drive::campaign::{Campaign, Outcome};
 use n3ds_drive::field::Field;
 use n3ds_drive::menu::{SUPPORT, cell_choice};
 use n3ds_drive::records::Records;
+use n3ds_drive::results::Board;
 use n3ds_drive::{Button, Input, disc_offer, shell};
 use oag_raceplay::front::{Offer, Pick};
 
@@ -62,9 +63,48 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
         .expect("the cell has its row");
     assert!(filed.best_medal.is_some(), "a one tick finish medals");
 
+    let screens = front.end_race.as_ref().expect("the end-of-race screens");
+    let mut board = Board::of(&field);
+    let mut cross = |board: &mut Board| {
+        let mut input = Input::new();
+        input.inject_press(Button::Cross);
+        board.press(&mut input, false)
+    };
+    let sprites = |src: &str| {
+        front
+            .placed
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, placed)| *placed)
+    };
+    let text = |board: &Board| {
+        format!(
+            "{:?}",
+            board.list(screens, &front.skin, &front.frame, &front.strings, &sprites)
+        )
+    };
+    let table = text(&board);
+    cross(&mut board);
+    for _ in 0..600 {
+        board.press(&mut Input::new(), false);
+    }
+    let rewards = text(&board);
+    assert_ne!(table, rewards);
+    assert!(
+        rewards.contains(front.strings.get_or_id("ER_LOY")),
+        "the loyalty line: {rewards}"
+    );
+    cross(&mut board);
+    assert!(
+        text(&board).contains(front.strings.get_or_id("ER_RETURN_GRID")),
+        "a cell's menu returns to the grid"
+    );
+    assert!(cross(&mut board).leave);
+
     campaign.refresh(records.store().clone());
+    campaign.land_on(&cell.name);
     let Outcome::Race { cell: again, .. } = press(&mut campaign, Button::Cross) else {
-        panic!("the cursor stays on the cell");
+        panic!("RETURN TO GRID lands on the cell");
     };
     assert_eq!(again.name, cell.name);
 }
@@ -90,14 +130,22 @@ fn every_cell_but_a_tournament_is_a_race_the_console_offers() {
     let (mut raced, mut tournaments, mut refused) = (0, 0, Vec::new());
     for grid in &grids {
         for cell in &grid.cells {
-            match cell_choice(&pick, &offer, cell, oag_tables::race_campaign::Difficulty::Medium) {
+            match cell_choice(
+                &pick,
+                &offer,
+                cell,
+                oag_tables::race_campaign::Difficulty::Medium,
+            ) {
                 Ok(_) => raced += 1,
                 Err(why) if why.contains("tournament") => tournaments += 1,
                 Err(why) => refused.push(why),
             }
         }
     }
-    println!("{raced} raced, {tournaments} tournaments, {} refused", refused.len());
+    println!(
+        "{raced} raced, {tournaments} tournaments, {} refused",
+        refused.len()
+    );
     assert_eq!(refused, Vec::<String>::new());
     assert!(raced > 100, "{raced}");
 }

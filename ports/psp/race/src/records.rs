@@ -31,6 +31,18 @@ pub struct Stick {
 const RECORDS: &str = "records";
 pub const SETTINGS: &str = "settings";
 const SAVE_TEST: &str = "savetest";
+/// `testrecords` in `quick.txt`: a race the autopilot flies is filed, in a file of the test's
+/// own and never in the player's.
+const TEST_RECORDS: &str = "testrecords";
+
+/// The records file this run reads and writes.
+fn records_name() -> &'static str {
+    if crate::has_word(TEST_RECORDS) {
+        TEST_RECORDS
+    } else {
+        RECORDS
+    }
+}
 /// The size of a save test's file: a records file with some forty rows.
 const SAVE_TEST_BYTES: usize = 8192;
 
@@ -100,6 +112,7 @@ impl Card for Stick {
         match self.name {
             SETTINGS => "settings.toml",
             SAVE_TEST => "savetest.toml",
+            TEST_RECORDS => "testrecords.toml",
             _ => "records.toml",
         }
     }
@@ -178,7 +191,7 @@ impl Keeper {
         for line in lines {
             report.say(line);
         }
-        if counts {
+        if counts || crate::has_word(TEST_RECORDS) {
             power::unsaved(true);
         } else {
             field.leave_no_record();
@@ -222,7 +235,7 @@ impl Keeper {
         let (records, lines) = match folder {
             Some(folder) => Records::open(&mut Stick {
                 folder,
-                name: RECORDS,
+                name: records_name(),
             }),
             None => (Records::default(), vec!["no records: no folder".to_string()]),
         };
@@ -251,12 +264,12 @@ impl Keeper {
         let lines = match copies::save(
             &mut Stick {
                 folder,
-                name: RECORDS,
+                name: records_name(),
             },
             &text,
         ) {
             Ok(lines) => lines,
-            Err(why) => vec![format!("{RECORDS} not written: {why}")],
+            Err(why) => vec![format!("{} not written: {why}", records_name())],
         };
         power::unsaved(false);
         lines
@@ -267,7 +280,7 @@ impl Keeper {
         let (text, name) = if core::mem::take(&mut self.save_test) {
             (Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)), SAVE_TEST)
         } else {
-            (self.records.file(field), RECORDS)
+            (self.records.file(field), records_name())
         };
         let (Some(text), Some(folder)) = (text, self.folder) else {
             return;

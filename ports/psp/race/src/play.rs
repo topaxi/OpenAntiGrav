@@ -114,6 +114,8 @@ pub(crate) fn menu(report: &mut Report) {
         let Some((choice, power)) = next.or_else(|| show(report, &mut front, &mut idle)) else {
             return;
         };
+        // The campaign's screens may have just been let go.
+        crate::oag_trim_heap();
         flow.press(Press::Start);
         if let Err(error) = run(report, &mut flow, &mut front, &source, &choice, power) {
             flow.failed();

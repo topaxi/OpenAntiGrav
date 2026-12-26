@@ -168,6 +168,21 @@ impl Campaign {
         self.page = Page::Cell { model, grid: index };
     }
 
+    /// Lands `Cell Selection` on the cell named `cell`, as `RETURN TO GRID` does.
+    pub fn land_on(&mut self, cell: &str) {
+        let Some(grid) = self
+            .grids
+            .iter()
+            .position(|grid| grid.cells.iter().any(|c| c.name == cell))
+        else {
+            return;
+        };
+        self.open_cells(grid);
+        if let Page::Cell { model, .. } = &mut self.page {
+            model.select_by_name(cell);
+        }
+    }
+
     /// One frame's presses.
     pub fn update(&mut self, input: &mut Input) -> Outcome {
         match &mut self.page {
