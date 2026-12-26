@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use glam::Mat4;
 use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
+use n3ds_drive::luck::Dealer;
 use oag_raceplay::flow::{Flow, Press};
 use psp::sys::CtrlButtons;
 
@@ -101,6 +102,9 @@ pub(crate) fn menu(report: &mut Report) {
     let mut flow = Flow::default();
     let mut asked = script::races().into_iter();
     let mut unattended = asked.len() > 0;
+    let dealer = Dealer {
+        fixed: script::fixed_luck(),
+    };
     loop {
         // What the last race cut its small buffers from and no longer holds.
         crate::oag_trim_heap();
@@ -123,14 +127,26 @@ pub(crate) fn menu(report: &mut Report) {
             )
         });
         music::enter_menu(front.options().audio.music_volume);
-        let Some((choice, power)) = next.or_else(|| show(report, &mut front, &mut idle)) else {
+        let dealt = |(mut choice, power)| {
+            dealer.start(&mut choice, clock());
+            (choice, power)
+        };
+        let picked = next.or_else(|| show(report, &mut front, &mut idle).map(dealt));
+        let Some((choice, power)) = picked else {
             music::stop();
             return;
         };
         // The campaign's screens may have just been let go.
         crate::oag_trim_heap();
         flow.press(Press::Start);
-        if let Err(error) = run(report, &mut flow, &mut front, &source, &choice, power) {
+        if let Err(error) = run(
+            report,
+            &mut flow,
+            &mut front,
+            &source,
+            &choice,
+            (power, dealer),
+        ) {
             flow.failed();
             report.say(format!("race not started: {error}"));
             report.save();
@@ -149,11 +165,7 @@ pub(crate) fn menu(report: &mut Report) {
 }
 
 /// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
-fn show(
-    report: &mut Report,
-    front: &mut front::Front,
-    idle: &mut u32,
-) -> Option<(Choice, Power)> {
+fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
     screen.flush();
@@ -222,13 +234,14 @@ fn run(
     front: &mut front::Front,
     source: &str,
     choice: &Choice,
-    power: Power,
+    (power, dealer): (Power, Dealer),
 ) -> Result<(), String> {
     let mut choice = choice.clone();
-    while let Some(track) = one_race(report, flow, front, source, &choice, power)? {
+    while let Some(track) = one_race(report, flow, front, source, &choice, (power, dealer))? {
         report.say(format!("next race: {track}"));
         report.save();
         choice.track = track;
+        dealer.start(&mut choice, clock());
         // As between races from the menu: what the last one cut and no longer holds.
         crate::oag_trim_heap();
     }
@@ -251,7 +264,7 @@ fn one_race(
     front: &mut front::Front,
     source: &str,
     choice: &Choice,
-    power: Power,
+    (power, dealer): (Power, Dealer),
 ) -> Result<Option<String>, String> {
     let mut report_race = Report::appending(c"result-menu.txt");
     report_race.say(crate::NAME.into());
@@ -272,7 +285,7 @@ fn one_race(
         after.0, after.1
     ));
     report.save();
-    let course = Course {
+    let mut course = Course {
         choice: choice.clone(),
         source: source.into(),
         from_iso: true,
@@ -282,6 +295,7 @@ fn one_race(
     };
     let pausing = &mut Pausing::disc(flow, front);
     music::stop();
+    say_luck(&mut report_race, &course.choice);
     while race(
         &mut report_race,
         &camera,
@@ -290,6 +304,9 @@ fn one_race(
         &course,
         pausing,
     ) {
+        // RESTART RACE and RACE AGAIN.
+        dealer.again(&mut course.choice, clock());
+        say_luck(&mut report_race, &course.choice);
         // The new race loads beside the pictures the last one drew.
         crate::oag_trim_heap();
         let largest = free().0;
@@ -297,7 +314,7 @@ fn one_race(
             report_race.say(format!("the pictures load again: {largest} B in one block"));
             drop(picture);
             crate::oag_trim_heap();
-            picture = Picture::from_disc(&mut report_race, source, choice)?;
+            picture = Picture::from_disc(&mut report_race, source, &course.choice)?;
         }
     }
     music::hold();
@@ -305,6 +322,18 @@ fn one_race(
         .take_next()
         .then(|| pausing.next_circuit(&choice.track, choice.mode))
         .flatten())
+}
+
+/// The system timer: what a race's seed is drawn from.
+fn clock() -> u64 {
+    // SAFETY: reads the system timer.
+    unsafe { psp::sys::sceKernelGetSystemTimeWide() as u64 }
+}
+
+/// The seeds of the race about to start, so a race a player reports can be flown again.
+fn say_luck(report: &mut Report, choice: &Choice) {
+    report.say(format!("seed {} roster {}", choice.seed, choice.roster()));
+    report.save();
 }
 
 /// The circuit's file a race of `choice` flies: a Zone race's is the title's Zone environment,

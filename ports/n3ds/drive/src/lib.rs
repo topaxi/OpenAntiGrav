@@ -13,6 +13,7 @@ pub mod gantry;
 pub mod glow;
 pub mod licences;
 pub mod locks;
+pub mod luck;
 pub mod menu;
 #[cfg(feature = "sound")]
 pub mod music;

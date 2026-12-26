@@ -23,6 +23,7 @@ use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::campaign::Outcome as Campaigned;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
+use n3ds_drive::luck::Dealer;
 use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
@@ -1011,7 +1012,16 @@ fn run(
     } else {
         fitted(&opening, &shown)
     };
-    let mut session = Session::new(&offer, &opening)?;
+    // A marker file's run, and the desktop's race flown again, keep the test seed.
+    let dealer = Dealer {
+        fixed: testing
+            || ["autopilot", "fly", "still", "figures", "mix", "compare"]
+                .iter()
+                .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok()),
+    };
+    let mut first = choice(&opening, &offer);
+    dealer.start(&mut first, now());
+    let mut session = Session::of(&offer, &opening, first)?;
     keeper.chase(&mut session.field);
     let mut disc =
         menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
@@ -1509,10 +1519,9 @@ fn run(
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
-                session = match cell_race.take() {
-                    Some(race) => Session::of(&offer, &pick, race)?,
-                    None => Session::new(&offer, &pick)?,
-                };
+                let mut race = cell_race.take().unwrap_or_else(|| choice(&pick, &offer));
+                dealer.start(&mut race, now());
+                session = Session::of(&offer, &pick, race)?;
                 keeper.chase(&mut session.field);
                 let pages = world.pages.take();
                 world = screen.loading(|| {
@@ -1541,7 +1550,15 @@ fn run(
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
             audio.stop();
-            session = Session::of(&offer, &session.pick.clone(), session.choice.clone())?;
+            let mut race = session.choice.clone();
+            // A race started from the menu is a new one; RESTART RACE and RACE AGAIN keep
+            // the field.
+            if started {
+                dealer.start(&mut race, now());
+            } else {
+                dealer.again(&mut race, now());
+            }
+            session = Session::of(&offer, &session.pick.clone(), race)?;
             keeper.chase(&mut session.field);
             for line in audio.load(&offer, &mut session) {
                 link.line(&line);
@@ -1551,6 +1568,13 @@ fn run(
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh {
+            link.line(&format!(
+                "race {} seed {} roster {}",
+                session.choice.track,
+                session.choice.seed,
+                session.choice.roster()
+            ));
+            link.save();
             // The finished race's screen is not over the new one's first picture.
             board = None;
             apply_options(&options, &mut session, &mut audio);

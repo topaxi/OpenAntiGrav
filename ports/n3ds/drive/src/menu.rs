@@ -152,6 +152,8 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         tuning: offer.tuning.clone(),
         language: offer.language.clone(),
         cell: None,
+        seed: crate::luck::TEST_SEED,
+        roster_seed: None,
     }
 }
 

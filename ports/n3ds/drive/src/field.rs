@@ -36,6 +36,18 @@ pub struct Choice {
     pub language: Option<String>,
     /// The campaign cell this race was launched from.
     pub cell: Option<Box<CellRace>>,
+    /// The race's luck ([`crate::luck::Dealer`]).
+    pub seed: u64,
+    /// The seed the opposing field was drawn from, where it is not [`Self::seed`].
+    pub roster_seed: Option<u64>,
+}
+
+impl Choice {
+    /// What the opposing field is drawn from.
+    #[must_use]
+    pub fn roster(&self) -> u64 {
+        self.roster_seed.unwrap_or(self.seed)
+    }
 }
 
 /// A grid cell as `RACE CAMPAIGN` launches it.
@@ -61,6 +73,8 @@ impl Default for Choice {
             tuning: oag_raceplay::front::tuning::Tuning::default(),
             language: None,
             cell: None,
+            seed: crate::luck::TEST_SEED,
+            roster_seed: None,
         }
     }
 }
@@ -78,7 +92,8 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         mode: choice.mode,
         weapons_override: choice.mode.weapons_choosable().then_some(choice.weapons),
         eliminator_kill_target: choice.kill_target,
-        seed: Some(1),
+        seed: Some(choice.seed),
+        roster_seed: choice.roster_seed,
         difficulty: choice.difficulty,
         language: choice.language.clone(),
         ..Options::default()

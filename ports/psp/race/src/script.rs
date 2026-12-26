@@ -20,6 +20,12 @@ pub fn attended() -> bool {
     std::fs::metadata("quick.txt").is_err()
 }
 
+/// Whether `quick.txt` drives this run's races, which then all draw the same seed.
+pub fn fixed_luck() -> bool {
+    let script = Script::read();
+    !races().is_empty() || crate::has_word("autopilot") || script.drives() || script.again > 0
+}
+
 /// The circuits of the `race=<circuit folder>` words, in their order: a run nobody attends.
 /// Each is an eight-craft Single Race (or `mode=`'s) on the autopilot that draws everything on every lap and
 /// ends by itself.
