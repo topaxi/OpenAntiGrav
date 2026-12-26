@@ -70,12 +70,23 @@ impl Launcher {
         self.report(vec![line], play);
     }
 
-    /// The games of a folder the player added are listed; whatever in it is no
-    /// game we know is not mentioned.
+    /// The new games of a folder the player added are listed; whatever in it is
+    /// no game we know is not mentioned, but a folder with nothing new says so.
     pub fn finish_games_folder(&mut self, rows: Vec<Candidate>) {
+        let (mut fresh, _) = self.without_own_copies(rows);
+        fresh.retain(|row| !self.rows().iter().any(|listed| listed.source == row.source));
+        if fresh.is_empty() {
+            let line = self.words().say("OAG_SHARED_NO_NEW");
+            self.report(vec![line], None);
+            return;
+        }
         self.add.step = Step::Idle;
-        let (fresh, _) = self.without_own_copies(rows);
         self.take_rows(fresh);
+    }
+
+    /// The folder picker was left without a folder.
+    pub fn cancel_games_folder(&mut self) {
+        self.add.step = Step::Idle;
     }
 
     /// The rows read in place that add a game, and the source of the listed own

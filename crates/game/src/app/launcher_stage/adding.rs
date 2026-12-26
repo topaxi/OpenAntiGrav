@@ -33,7 +33,7 @@ pub(super) struct Jobs {
     /// Keeping and reading the files the player uses where they are.
     in_place: Option<Task<(Vec<oag_ui_screens::shell::launcher::Candidate>, Vec<String>)>>,
     /// The folder picker, then reading what is in the folder.
-    games_folder: Option<Task<Vec<oag_ui_screens::shell::launcher::Candidate>>>,
+    games_folder: Option<Task<Option<Vec<oag_ui_screens::shell::launcher::Candidate>>>>,
 }
 
 struct Copy {

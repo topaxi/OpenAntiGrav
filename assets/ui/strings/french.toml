@@ -422,6 +422,7 @@ OAG_ADD_BUTTON_IN_PLACE = { text = "SANS COPIER", human = false }
 OAG_ADD_IN_PLACE_NOTE = { text = "Le fichier reste à sa place. Ne le déplacez pas.", human = false }
 OAG_ADD_BUTTON_GAMES_FOLDER = { text = "AJOUTER UN DOSSIER DE JEUX", human = false }
 OAG_CARD_NOT_COPIED = { text = "NON COPIÉ", human = false }
+OAG_SHARED_NO_NEW = { text = "AUCUN NOUVEAU JEU TROUVÉ DANS CE DOSSIER.", human = false }
 OAG_SHARED_GONE = { text = "Fichier introuvable. Ajoutez-le à nouveau.", human = false }
 OAG_SHARED_REMOVE = { text = "RETIRER DE LA LISTE", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }

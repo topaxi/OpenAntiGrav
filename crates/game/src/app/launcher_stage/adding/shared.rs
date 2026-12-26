@@ -45,8 +45,10 @@ impl LauncherStage {
             }));
         }
         if let Some(mut task) = jobs.games_folder.take_if(|t| t.is_finished()) {
-            let rows = task.join().and_then(Result::ok).unwrap_or_default();
-            launcher.finish_games_folder(rows);
+            match task.join().and_then(Result::ok).flatten() {
+                Some(rows) => launcher.finish_games_folder(rows),
+                None => launcher.cancel_games_folder(),
+            }
         }
         if jobs.games_folder.is_none() && launcher.take_games_folder_request() {
             let known: Vec<String> = launcher.rows().iter().map(|r| r.source.clone()).collect();
@@ -122,20 +124,20 @@ fn use_in_place(
 }
 
 /// Opens the folder picker and reads the folder chosen: the games in it that
-/// are not on the list `known` already.
-fn add_games_folder(known: &[String]) -> Vec<Candidate> {
+/// are not on the list `known` already, or `None` when no folder was read.
+fn add_games_folder(known: &[String]) -> Option<Vec<Candidate>> {
     if let Err(why) = shared::begin_pick_folder() {
         log::warn!("the folder picker did not open: {why}");
-        return Vec::new();
+        return None;
     }
     loop {
         match documents::take_picked() {
-            Ok(Some(chosen)) if chosen.is_empty() => return Vec::new(),
+            Ok(Some(chosen)) if chosen.is_empty() => return None,
             Ok(Some(_)) => break,
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
             Err(why) => {
                 log::warn!("the folder picker failed: {why}");
-                return Vec::new();
+                return None;
             }
         }
     }
@@ -143,7 +145,7 @@ fn add_games_folder(known: &[String]) -> Vec<Candidate> {
         Ok(list) => list,
         Err(why) => {
             log::warn!("the games read in place could not be listed: {why}");
-            return Vec::new();
+            return None;
         }
     };
     shared_games::mount(&list, shared::open);
@@ -153,5 +155,5 @@ fn add_games_folder(known: &[String]) -> Vec<Candidate> {
         .filter(|p| !known.contains(&p.to_string_lossy().into_owned()))
         .filter(|p| oag_disc::mount::is_file(p))
         .collect();
-    games_among(&paths)
+    Some(games_among(&paths))
 }

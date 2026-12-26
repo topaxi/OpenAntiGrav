@@ -283,6 +283,12 @@ fn add_screens(table: &StringTable, phone: bool) -> Vec<(&'static str, Launcher)
     if phone {
         screens.push(("files or a folder", picked_add(table)));
         screens.push(("a gone game", picked_gone(table)));
+        screens.push(("a folder with nothing new", {
+            let mut launcher = Launcher::new(library()).with_strings(table.clone());
+            launcher.set_phone(true);
+            launcher.finish_games_folder(Vec::new());
+            launcher
+        }));
     }
     if !phone {
         let broken = Launcher::new(vec![refused("x.iso", Refusal::Encrypted)])

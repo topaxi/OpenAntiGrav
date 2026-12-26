@@ -154,6 +154,7 @@ fn a_lone_gone_game_still_opens_the_chooser() {
     assert!(Launcher::new(vec![gone]).has_selectable());
 }
 
+const NO_NEW: &str = "NO NEW GAMES FOUND IN THIS FOLDER.";
 const FOLDER_PULSE: &str = "/oag-mounted/doc/g/pulse.chd";
 
 #[test]
@@ -167,6 +168,18 @@ fn a_folder_added_twice_lists_its_game_once() {
         )]);
     }
     assert_eq!(launcher.rows().len(), 1);
+    assert_eq!(launcher.add_title(), NO_NEW);
+}
+
+#[test]
+fn a_folder_with_no_game_we_read_says_so_and_a_cancelled_picker_says_nothing() {
+    let mut launcher = Launcher::first_screen(PathBuf::from("games"));
+    launcher.set_phone(true);
+    launcher.finish_games_folder(Vec::new());
+    assert_eq!(launcher.add_page(), Some("launcher-add-report"));
+    assert_eq!(launcher.add_title(), NO_NEW);
+    launcher.cancel_games_folder();
+    assert_eq!(launcher.add_page(), Some("launcher-add"));
 }
 
 #[test]
@@ -180,6 +193,7 @@ fn a_game_already_copied_gets_no_second_row_from_a_folder_or_a_file() {
     let mut launcher = Launcher::new(vec![own]);
     launcher.finish_games_folder(vec![shared.clone()]);
     assert_eq!(launcher.rows().len(), 1);
+    assert_eq!(launcher.add_title(), NO_NEW);
     launcher.finish_in_place(vec![shared], Vec::new());
     assert_eq!(launcher.rows().len(), 1);
     assert_eq!(launcher.add_title(), "Wipeout Pulse is ready to play.");
