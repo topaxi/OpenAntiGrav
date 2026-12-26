@@ -271,6 +271,13 @@ What the texture carries instead, measured on the discs:
 | Pure | `speedup_GLOW_KEY.tga` | the same; its batches ask for alpha reference `0`, which is what keeps the glow visible - see [`vex.md`](../formats/vex.md#a-batchs-own-attributes-decide-its-pipeline-not-which-list-it-came-from) |
 | HD / Fury | `ds_speedup_cs.gtf`, 1024x1024 | a grey plate with a **blue** chevron outline |
 
+**A speed pad that looks white against a gold original is animation phase** (2026-12-25, Pulse PSP Tech de Ra White,
+lap 33). The `flicker1` texture coordinates step with the world clock, on a 1 s period, between a white and a gold part
+of the picture. Ours matches the original's gold bars at world clock 6.073 s, 0.700 s after the offset that pair
+recorded (5.373 s); the trackside screen of the same frame, a 2 s period, matches there too. Why the recorded offset is
+0.7 s out is not known. The texture, the UV range and the one depth-tested draw that paints it (texture unmodified)
+agree with the original's GE list.
+
 Pulse's pad vertices carry a flat white (`255,255,255,255` on PSP, `253` on
 PS2 - the PS2 exporter's own quantisation) plus one dark warm accent
 (`34,34,17`), so the file's own vertex colour passes the texture through
