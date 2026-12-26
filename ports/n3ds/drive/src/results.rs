@@ -3,6 +3,7 @@
 //! race does.
 
 use crate::field::Field;
+use oag_raceplay::tournament::tournament_results;
 use oag_core::buttons::Input;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -10,7 +11,7 @@ use oag_ui::menu::{Frame, Skin};
 use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
 use oag_ui_screens::endrace::{
     EliminationResults, EndRaceMenu, Event, LapSplit, Layout, MenuOption, Results, Rewards,
-    ZoneResults,
+    TournamentResults, ZoneResults,
 };
 
 /// The disc's own two screens, read with the menu's pages.
@@ -24,6 +25,7 @@ enum Table {
     Laps(Results),
     Elimination(EliminationResults),
     Zone(ZoneResults),
+    Tournament(TournamentResults),
 }
 
 /// What one tick's presses on a finished race asked for.
@@ -31,7 +33,8 @@ enum Table {
 pub struct Chosen {
     pub again: bool,
     pub leave: bool,
-    /// The next circuit of the CIRCUIT row's list, with the same picks.
+    /// The next circuit of the CIRCUIT row's list, with the same picks, or a tournament's next
+    /// leg.
     pub next: bool,
 }
 
@@ -58,6 +61,16 @@ impl Board {
         let world = &core.sim.world;
         let standing = world.ships[slot].standing;
         let stats = core.run_stats();
+        let tournament = field.standings().and_then(|standings| {
+            tournament_results(
+                core.results(),
+                standings,
+                Some(&field.teams),
+                standings.is_last_leg(),
+                slot,
+            )
+        });
+        let next_leg = field.next_leg().is_some();
         let table = match world.mode() {
             oag_race::Mode::Eliminator => Table::Elimination(elimination_results(
                 &world.ships[..usize::from(world.ship_count)],
@@ -89,8 +102,11 @@ impl Board {
             }
         };
         Self {
-            table,
-            menu: EndRaceMenu::new(menu_options(field.filing.campaign(), false, false), None),
+            table: tournament.map_or(table, Table::Tournament),
+            menu: EndRaceMenu::new(
+                menu_options(field.filing.campaign(), next_leg, false),
+                None,
+            ),
             rewards: field.filing.rewards.clone(),
             page: Page::Table,
         }
@@ -132,12 +148,20 @@ impl Board {
                 match self.menu.selected() {
                     Some(MenuOption::RaceAgain) => chosen.again = true,
                     Some(MenuOption::ViewResultsAgain) => self.page = Page::Table,
+                    Some(MenuOption::NextRace) => chosen.next = true,
                     Some(_) => chosen.leave = true,
                     None => {}
                 }
             }
         }
         chosen
+    }
+
+    /// `seconds` passed with this screen up: a Tournament's table turns every three.
+    pub fn advance(&mut self, seconds: f32) {
+        if let (Page::Table, Table::Tournament(model)) = (self.page, &mut self.table) {
+            model.tick(seconds);
+        }
     }
 
     #[must_use]
@@ -174,6 +198,16 @@ impl Board {
             )
         } else {
             match &self.table {
+                Table::Tournament(model) => oag_ui_screens::endrace::tournament_results_draw_list(
+                    model,
+                    &screens.results,
+                    skin,
+                    frame,
+                    strings,
+                    None,
+                    true,
+                    sprites,
+                ),
                 Table::Laps(model) => draw::results_draw_list(
                     model,
                     &screens.results,

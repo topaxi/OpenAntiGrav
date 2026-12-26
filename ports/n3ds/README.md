@@ -58,8 +58,9 @@ there); this draws it flat.
 `RACE CAMPAIGN` opens Pulse's grids and cells, read off `disc/`, and a confirmed cell is raced
 on the RACE page's TEAM with the cell's own circuit, mode, class, laps and weapons. The race ends
 on the medal and loyalty pages and `RETURN TO GRID`. A cell whose circuit the folder was not
-converted with shows its lock, as do Tournament cells, whose legs the port cannot run yet; convert
-every circuit to play the whole campaign. A folder converted before the campaign has to be
+converted with shows its lock, and a Tournament needs every one of its legs' circuits; convert
+every circuit to play the whole campaign. A Tournament runs leg by leg with `Next Race`;
+quitting or switching off between legs loses it, as on the desktop. A folder converted before the campaign has to be
 converted again. Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
 Open: Team Selection for a cell, Pure's chain of cells, trophies, the desktop's in-race medal
