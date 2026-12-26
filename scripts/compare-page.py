@@ -240,8 +240,8 @@ def trimmed_geometry(p: Path) -> str | None:
 
 
 #: What the page says of a tour place on a circuit with weather.
-WEATHER_OFF_NOTE = "Weather switched off on both sides."
-WEATHER_ON_NOTE = "Weather on; drops and rain differ by chance."
+WEATHER_OFF_NOTE = "Weather is off in both."
+WEATHER_ON_NOTE = "Weather is on. Drops and snow fall at random."
 
 
 def weather_note(record):
