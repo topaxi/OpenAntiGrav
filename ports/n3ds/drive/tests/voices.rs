@@ -110,7 +110,9 @@ fn a_new_voice_in_a_slot_whose_loop_still_sounds_stops_it_first() {
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
 fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
-    let _banks = BANKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _banks = BANKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
     let image = image.to_str().expect("a path");
     let choice = Choice {
@@ -153,7 +155,9 @@ fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
 fn a_compressed_zone_race_keys_the_milestone_announcer() {
-    let _banks = BANKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _banks = BANKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
     let image = image.to_str().expect("a path");
     let choice = Choice {
