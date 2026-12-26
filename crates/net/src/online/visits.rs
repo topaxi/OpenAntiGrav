@@ -166,11 +166,8 @@ fn title_id(name: &str) -> &'static str {
         "wipeout-omega-collection",
         "wipeout-2048",
     ];
-    oag_source::title::ALL
-        .into_iter()
-        .find(|title| title.name == name)
-        .and_then(|title| IDS.into_iter().find(|id| *id == title.slug()))
-        .unwrap_or(OTHER)
+    let slug = oag_source::layers::slug_of(name);
+    IDS.into_iter().find(|id| *id == slug).unwrap_or(OTHER)
 }
 
 /// Who was turned away at the door.
