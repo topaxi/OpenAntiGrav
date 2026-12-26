@@ -1,4 +1,4 @@
-//! [`Clouds`]: `05_Track`'s cloud puffs on the GPU side of [`super::Scene`].
+//! [`Clouds`]: a circuit's cloud puffs on the GPU side of [`super::Scene`].
 //!
 //! The state and the maths - what a sprite is, how it rotates, what it draws
 //! with what colour - are all `oag_fx::cloud`'s; see that module's own
@@ -15,8 +15,8 @@
 
 use super::*;
 
-/// `05_Track`'s cloud pipeline and the tick its sprites last advanced at, or
-/// nothing at all for every other circuit and for a ribbon build.
+/// The cloud pipeline and the tick its sprites last advanced at, or
+/// nothing at all for a circuit with none and for a ribbon build.
 #[derive(Debug, Default)]
 pub(super) struct Clouds {
     state: Option<(oag_fx::cloud::Layer, oag_fx_render::cloud::Pipeline)>,
@@ -43,7 +43,7 @@ impl Clouds {
                 store,
                 &texture,
                 sample_count,
-                mesh_render::Velocity::Write,
+                layer.look(),
             );
             (layer, pipeline)
         });
@@ -59,6 +59,7 @@ impl Clouds {
         tick: u64,
         camera: &oag_fx::psys::field::Frame,
         visible: u64,
+        alpha: f32,
     ) {
         let Some((layer, pipeline)) = self.state.as_mut() else {
             return;
@@ -70,7 +71,7 @@ impl Clouds {
             layer.advance(visible);
         }
         let mut vertices = Vec::new();
-        layer.extend_vertices(&mut vertices, camera, visible);
+        layer.extend_vertices(&mut vertices, camera, visible, alpha);
         pipeline.upload(queue, view_projection, &vertices);
     }
 

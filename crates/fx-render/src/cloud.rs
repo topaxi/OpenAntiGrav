@@ -1,7 +1,7 @@
 //! The cloud field's pipeline, over [`oag_fx::cloud`]'s sprites.
 
 use crate::pipeline::{self, PassShape, desc::*};
-use oag_fx::cloud::{BLEND, MAX_VERTICES};
+use oag_fx::cloud::{BLEND, GLOW_ERASING_BLEND, MAX_VERTICES};
 use oag_fx::exhaust::FlareTexture;
 use oag_mesh::mesh::GpuVertex;
 
@@ -37,8 +37,7 @@ impl Pipeline {
     /// Builds the pipeline and uploads the cloud texture.
     ///
     /// `texture` is RGBA8, normally
-    /// `Data\Tex\Cloud\Wipeout_Clouds_D_128x64x4.mip` decoded by
-    /// `oag_texture::texture`. `format` must match the caller's render pass
+    /// The title's cloud atlas, decoded. `format` must match the caller's render pass
     /// and `sample_count` its multisample state - see `mesh_render::build`.
     #[must_use]
     pub fn new(
@@ -49,7 +48,7 @@ impl Pipeline {
         store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         sample_count: u32,
-        velocity: oag_mesh_render::mesh_render::Velocity,
+        look: &oag_title::clouds::CloudLook,
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud"),
@@ -57,6 +56,11 @@ impl Pipeline {
                 include_str!(concat!(env!("OUT_DIR"), "/cloud.wgsl")).into(),
             ),
         });
+
+        let mut constants = oag_mesh_render::mesh_render::linear_constants(format, store).to_vec();
+        if look.linear_vertex_colour {
+            constants.push(("linear_vertex_colour", 1.0));
+        }
 
         let uniform_layout = pipeline::bind_group_layout(
             device,
@@ -73,7 +77,7 @@ impl Pipeline {
                 device,
                 format,
                 sample_count,
-                velocity,
+                velocity: oag_mesh_render::mesh_render::Velocity::Write,
             },
             &pipeline::pipeline_layout(device, "cloud", &[&uniform_layout, &texture_layout]),
             &shader,
@@ -81,7 +85,7 @@ impl Pipeline {
                 label: "cloud",
                 vertex: "vs_main",
                 fragment: "fs_main",
-                constants: oag_mesh_render::mesh_render::linear_constants(format, store),
+                constants: &constants,
                 buffers: &[VertexBuffer {
                     stride: std::mem::size_of::<GpuVertex>() as u64,
                     attributes: &MESH_ATTRIBUTES,
@@ -94,10 +98,18 @@ impl Pipeline {
                 depth: Some(Depth::read(Compare::Less)),
                 colour: Colour {
                     format: ColourFormat::Scene,
-                    blend: Some(BLEND),
-                    // Colour only - `Gu_PixelMask(0xff000000)` masks the alpha
-                    // channel out of every write; see clouds.md.
-                    writes: Writes::Rgb,
+                    blend: Some(if look.erases_glow_mask {
+                        GLOW_ERASING_BLEND
+                    } else {
+                        BLEND
+                    }),
+                    // The PSP masks the alpha channel out of every write; HD's
+                    // draw scales it, and it is the bloom's glow mask there.
+                    writes: if look.erases_glow_mask {
+                        Writes::Rgba
+                    } else {
+                        Writes::Rgb
+                    },
                 },
                 velocity: pipeline::desc::Velocity::Masked,
                 multisampled: true,

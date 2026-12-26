@@ -37,6 +37,20 @@ pub mod textures;
 use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
+/// The cloud draw, read on the PSP: a 128x64 atlas of 4x2 cells, the vertex
+/// colour and the texel multiplied as gamma-authored values and no depth fade
+/// (`docs/ghidra/functions/psp-pulse-usa/clouds.md`).
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip",
+    atlas_rows: 2,
+    cells: [(0, 4), (4, 2), (6, 2), (0, 1)],
+    depth_fade: None,
+    linear_vertex_colour: false,
+    // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
+    erases_glow_mask: false,
+    draws_in_zone: true,
+};
+
 /// Wipeout Pulse, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout Pulse",
@@ -166,6 +180,7 @@ pub const TITLE: &Title = &Title {
         // lens); Outpost 7's is snow.
         rain_circuit: Some(r"Data\Environments\14_Track\track.vex"),
     },
+    clouds: Some(CLOUDS),
     water: oag_title::water::Water {
         // Vostok Reef's caustic pass on the PS2 disc (`looks.track_caustic`); the flag is per
         // title, and the PSP pressing's row is shown by `enhanced` anyway.

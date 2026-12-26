@@ -1124,6 +1124,7 @@ impl Scene {
             race.core.sim.world.tick,
             &race.view.camera_frame(&race.core),
             visible_set.map_or(oag_vex::pvs::ALL_VISIBLE, |set| set.mask()),
+            race.view.draw_alpha(),
         );
         oag_gpu::perfprobe::mark("exhaust-upload");
         self.upload_particles(race, queue, &vp, right, up, additive, alpha);

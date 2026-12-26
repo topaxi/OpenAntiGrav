@@ -308,6 +308,7 @@ const NATIVE: &Title = &Title {
     },
     occlusion_box: oag_title::shadow::OcclusionBox::CraftCube,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under
         // `original` (`oag_mesh::mesh::rcs::psp2::water`); under `off` it is the flat colour.

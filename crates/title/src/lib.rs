@@ -33,6 +33,7 @@ pub mod autopilot_engine;
 pub mod boot;
 pub mod campaign;
 pub mod canvas_shape;
+pub mod clouds;
 pub mod contact_cue;
 pub mod craft_laws;
 pub mod cross_play;
@@ -406,6 +407,9 @@ pub struct Title {
     /// Whether a circuit's rain and snow are played, and so whether the weather
     /// setting is offered. See [`weather::Weather`].
     pub weather: weather::Weather,
+    /// How a circuit's `cloudGroup` nodes are drawn, `None` where the title's
+    /// draw is unread or it has none.
+    pub clouds: Option<clouds::CloudLook>,
     /// Whether the water setting has anything to change here, and the surfaces its
     /// `enhanced` law is drawn on. See [`water::Water`].
     pub water: water::Water,
