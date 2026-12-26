@@ -343,10 +343,11 @@ pub(super) fn menu_page(
     let class = &settings.race.class;
     let raced = oag_raceplay::campaign::unlock::Raced { mode, class };
     let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
+    let circuit = crate::class_names::circuit_of(&offered, &settings.race.track);
     race_sources::supply(
         &mut model,
         title,
-        &track_choices,
+        (&track_choices, circuit),
         teams,
         race_setup,
         strings,

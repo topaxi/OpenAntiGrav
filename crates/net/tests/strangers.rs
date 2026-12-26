@@ -60,6 +60,7 @@ fn offering() -> Config {
         absent: Vec::new(),
         modes: vec!["single_race".into()],
         class_rules: &[],
+        class_names: &[],
     }];
     config
 }

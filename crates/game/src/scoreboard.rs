@@ -314,7 +314,8 @@ pub fn records_table(
     if oag_records::is_zone_row(mode.name()) {
         return Some(zone_table(title.name, &entry_name, store, strings));
     }
-    let classes = speed_class_choices(title);
+    let mut classes = speed_class_choices(title);
+    crate::class_names::relabel(&mut classes, title, Some(&entry_name), strings);
     Some(class_table(title.name, &entry_name, mode, &classes, store))
 }
 

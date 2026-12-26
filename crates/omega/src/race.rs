@@ -79,6 +79,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: LINEAGES,
     class_rules: CLASS_RULES,
+    class_names: CLASS_NAMES,
     // **Zero-fabrication placeholder, not a finding.** `SameCircuit` is the
     // one `ZoneCircuit` variant that names no path at all - 2048's own shape,
     // picked here only because it requires inventing nothing. Omega's Zone
@@ -284,6 +285,13 @@ pub const DETONATOR_HANDLING: oag_title::zone_handling::ZoneHandling =
         landing_rebound: oag_title::pre_race::Sourced::inherited(0.0, "Wipeout HD"),
         rebound_jump_time: oag_title::pre_race::Sourced::inherited(2.0, "Wipeout HD"),
     };
+
+/// The 2048 circuits are raced in 2048's D to A+ classes, as 2048 names them; the HD and Fury
+/// circuits (`Data\Environments\`) keep HD's names.
+pub const CLASS_NAMES: &[oag_title::race::ClassNames] = &[oag_title::race::ClassNames {
+    circuits: r"Data\environments2048\",
+    names: oag_title::race::ClassNames::WIPEOUT_2048,
+}];
 
 /// Sol, the 2048 circuit, is raced in A and A+ alone: Track Select and the Tournament's list
 /// compare the circuit's name with `sol` under a mode of 2048's that is not Zone (v1.07
