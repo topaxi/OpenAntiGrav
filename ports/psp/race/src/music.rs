@@ -145,7 +145,7 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
     let mut tracks = [(0, 0); MOST_TRACKS];
     let mut count = 0;
     let soundtrack =
-        oag_music::listing(disc.title, &mut disc.archives).map_err(|e| format!("{e:#}"))?;
+        oag_music::riff_listing(disc.title, &mut disc.archives).map_err(|e| format!("{e:#}"))?;
     for track in soundtrack.into_iter().take(MOST_TRACKS) {
         let (offset, len) = oag_music::stored_in_image(disc.title, &mut disc.archives, track.at)
             .ok_or_else(|| format!("track {:08x} is not stored as it is", track.at))?;

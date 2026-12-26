@@ -1998,7 +1998,8 @@ A race is silent until GO where the title's original waits for it (Pulse), then 
 soundtrack's songs in the order the MUSIC ORDER row picks (`oag_sound::playlist`, in order by
 default from the first; a change is heard from the next song) at the MUSIC VOLUME row's level; a pause holds the song, and the
 next race goes on where the last left it. The songs are the desktop's own list
-(`oag_music::listing`, a population search of `Data.wad` for Pulse, which declares none), each
+(`oag_music::riff_listing`, a population search of `Data.wad` for Pulse, which declares none;
+equal to `listing` on Pulse and Pure, `stored_tracks_ground_truth`), each
 found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
 The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident;
 the decoder thread runs below the race thread during a race.
@@ -2016,9 +2017,22 @@ The song is held silent through every countdown, a restarted race's included, an
 reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the
 song audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
 
-Eight-craft Single Races in PPSSPP at a console's memory: `16_Track` lowest free 6.15 MB,
-`07_Track` 6.62 MB; 0 underruns, 0 late effect grains, 0 race steps let go, state hashes equal to
-a real PSP's run without the music. Low point of the ring after the start: 11 of 16 blocks, at the
+Eight-craft Single Races in PPSSPP at a console's memory (music 50, random order), lowest free in
+the race, each finished at place 1 of 8 with 0 underruns and 0 read errors:
+
+| Circuit | `listing` | `riff_listing` |
+|---|---|---|
+| Pulse `16_Track` | 5,173,504 B | 6,233,600 B |
+| Pulse `07_Track` | 5,758,976 B | 6,819,072 B |
+| Pulse `03_Track` | 6,201,344 B | 7,261,440 B |
+
+`listing` names every title's container reader (symphonia's MP4, Ogg, FLAC, MP3 and AAC, and
+Omega's Wwise walk), and a program that calls it links them all: 1.06 MB that a PSP never runs.
+`riff_listing` names ATRAC3+'s alone. What the music then costs is 213 KB of program, 150 KB of
+it the static buffers, and 33 KB while it runs. Pure's `08_Sinucit` stands at 4,178,432 B with
+music and 4,424,704 B without.
+
+Low point of the ring after the start: 11 of 16 blocks, at the
 forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
 97,280 and the next GO releases it at 99,328, one decode call on. A disk-audio capture then
 follows the song's own decode under the race's effects (correlation up to 0.77).
