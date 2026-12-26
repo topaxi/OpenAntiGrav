@@ -1,5 +1,6 @@
 use super::*;
-use crate::race_music::{RacePick, random_first_index};
+use crate::playlist::random_first_index;
+use crate::race_music::RacePick;
 
 fn discs() -> MusicDiscs {
     MusicDiscs {

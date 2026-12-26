@@ -915,14 +915,18 @@ fn a_run_with_no_dump_accumulates_nothing() {
     assert!(audio.dump.is_none());
 }
 
-/// `next_race_index` in isolation: the playlist's real length needs a disc
+/// `playlist::next_index` in isolation: the playlist's real length needs a disc
 /// [`Audio::booted_soundtrack_len`] cannot fabricate in a unit test.
 #[test]
 fn the_race_index_wraps_at_the_soundtracks_length() {
-    assert_eq!(next_race_index(0, 16), 1);
-    assert_eq!(next_race_index(15, 16), 0, "wraps back to the first track");
+    assert_eq!(playlist::next_index(0, 16), 1);
     assert_eq!(
-        next_race_index(5, 0),
+        playlist::next_index(15, 16),
+        0,
+        "wraps back to the first track"
+    );
+    assert_eq!(
+        playlist::next_index(5, 0),
         5,
         "an unreadable soundtrack leaves the index where it was"
     );
