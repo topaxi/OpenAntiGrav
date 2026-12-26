@@ -570,7 +570,7 @@ pub(in crate::sfx) mod pause {
             autopilot_active: false,
             thrust_gated: false,
             sight: oag_race::sight::State::Absent,
-            quake_point: None,
+            quake_points: [None; 2],
             leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
         }
     }

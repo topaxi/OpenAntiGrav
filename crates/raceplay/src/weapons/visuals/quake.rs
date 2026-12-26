@@ -3,7 +3,7 @@
 //! Split out of `visuals.rs` under the 1,000-line rule; a move.
 
 use super::*;
-use crate::quake_road::{ridden_road, road_near};
+use crate::quake_road::wave_sections;
 
 /// How far from the wave's midpoint the road still lifts, in world units:
 /// `quakePointA.w`, read live off Wipeout HD's `StaticQuake` registers at two
@@ -51,12 +51,18 @@ impl QuakeFx {
     /// craft the shooter included.
     fn advance(&mut self, core: &SimRace) {
         let wave = core.sim.world.quake;
-        let line = wave.as_ref().and_then(|wave| core.sim.quake_line(wave));
+        let road = wave.as_ref().map(|wave| core.sim.quake_road(wave));
         let count = usize::from(core.sim.world.ship_count);
-        for (lift, ship) in self.lift.iter_mut().zip(&core.sim.world.ships).take(count) {
-            let raw = match (wave, &line) {
-                (Some(wave), Some(line)) if ship.active => {
-                    wave.raw_rise(line, ship.physics.body.position)
+        for (slot, (lift, ship)) in self
+            .lift
+            .iter_mut()
+            .zip(&core.sim.world.ships)
+            .take(count)
+            .enumerate()
+        {
+            let raw = match (wave, &road) {
+                (Some(wave), Some(road)) if ship.active => {
+                    wave.raw_rise_in(&road.lanes, road.paths[slot], ship.physics.body.position)
                 }
                 _ => 0.0,
             };
@@ -169,32 +175,44 @@ impl RaceView {
     /// the templates, let the particles fade" shape
     /// [`crate::RaceView::advance_projectile_flares`] takes.
     pub(crate) fn advance_quake_visual(&mut self, core: &SimRace) {
-        let Some(wave) = core.sim.world.quake else {
-            self.quake_point = None;
-            self.quake_surface = None;
-            if let Some(playing) = self.quake_effect.take() {
-                self.stage.release(playing);
-            }
-            return;
-        };
         // Where the hulls ride the wave (the title's own law, or QUAKE LIFTS SHIPS drawing
         // HD's), the road and fire sit on the line that rise is measured from.
         let rides = core.sim.quake_hit.rides_wave() || self.quake_fx.is_some();
-        let Some((left, right, track_up)) = (if rides {
-            ridden_road(core, &wave)
-        } else {
-            road_near(core, wave.progress)
-        }) else {
-            return;
-        };
+        let wave = core.sim.world.quake;
+        let sections = wave.map_or([None; 2], |wave| wave_sections(core, &wave, rides));
+        for (front, section) in sections.into_iter().enumerate() {
+            let Some((wave, (left, right, track_up))) = wave.zip(section) else {
+                // A front that has ended hands its effect back; a wave that only lost its
+                // road for a tick keeps what it had.
+                if wave.is_none() || front > 0 {
+                    self.quake_point[front] = None;
+                    self.quake_surface[front] = None;
+                    if let Some(playing) = self.quake_effect[front].take() {
+                        self.stage.release(playing);
+                    }
+                }
+                continue;
+            };
+            self.draw_quake_front(core, front, wave.age, (left, right, track_up));
+        }
+    }
+
+    /// One front's road point, road lift, rings, fire and flash.
+    fn draw_quake_front(
+        &mut self,
+        core: &SimRace,
+        front: usize,
+        age: f32,
+        (left, right, track_up): (Vec3, Vec3, Vec3),
+    ) {
         let midpoint = (left + right) * 0.5;
-        self.quake_point = Some(midpoint);
+        self.quake_point[front] = Some(midpoint);
         // The road itself: lifted wherever a surface carries
         // `GpuVertex::quake`, which is where the disc ships a program reading the
-        // wave: HD's, 2048's and Omega's (`Race::quake_wave`).
-        self.quake_surface = Some(surface_wave(left, right, track_up, wave.age));
+        // wave: HD's, 2048's and Omega's (`Race::quake_waves`).
+        self.quake_surface[front] = Some(surface_wave(left, right, track_up, age));
         if let Some(pool) = &mut self.shockwaves {
-            pool.advance_quake(left, right, track_up, core.sim.dt);
+            pool.advance_quake(front, left, right, track_up, core.sim.dt);
         }
         let scale = (right - left).length() / 50.0;
         // The frame's `X` runs edge to edge: `Quake_Update`'s basis starts
@@ -226,10 +244,10 @@ impl RaceView {
             }
             _ => midpoint,
         };
-        let playing = match self.quake_effect {
+        let playing = match self.quake_effect[front] {
             None => {
-                self.quake_effect = self.stage.attach(&effect, anchor, severity);
-                self.quake_effect
+                self.quake_effect[front] = self.stage.attach(&effect, anchor, severity);
+                self.quake_effect[front]
             }
             Some(playing) => {
                 self.stage.follow(playing, anchor);

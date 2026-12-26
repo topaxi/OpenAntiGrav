@@ -213,16 +213,20 @@ fn the_quake_lifts_marked_surfaces_by_the_staticquake_law_and_nothing_else() {
 
     // Amplitude zero: the other registers are set and nothing moves.
     let mut idle = Scene::off();
-    idle.quake = wave(0.0);
+    idle.quake = [wave(0.0); 2];
     let (_, _, idle_pixels) = rows(idle);
     assert_eq!(rest, idle_pixels, "a zero amplitude is the identity");
 
     let amplitude = 0.4;
     let mut live = Scene::off();
-    live.quake = wave(amplitude);
+    live.quake = [wave(amplitude), wave(0.0)];
     let (flagged, plain, _) = rows(live);
 
-    let mean_lift = FLAGGED.iter().map(|&p| lift(&live.quake, p)).sum::<f32>() / 3.0;
+    let mean_lift = FLAGGED
+        .iter()
+        .map(|&p| lift(&live.quake[0], p))
+        .sum::<f32>()
+        / 3.0;
     assert!(
         mean_lift > 0.15,
         "the test wave should move the triangle: {mean_lift}"

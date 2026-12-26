@@ -310,7 +310,7 @@ fn mix_posting(
             autopilot_active: false,
             thrust_gated: false,
             sight: oag_race::sight::State::Absent,
-            quake_point: None,
+            quake_points: [None; 2],
             leach_beams: Default::default(),
         });
         audio.tick();

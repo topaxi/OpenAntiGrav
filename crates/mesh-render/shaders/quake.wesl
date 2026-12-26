@@ -1,6 +1,7 @@
 // The Quake's travelling displacement of the road.
 
 import package::bindings::{scene};
+import package::types::{QuakeWave};
 
 // **Wipeout HD's `StaticQuake` vertex program, step for step.** The class is
 // `Static` with this in front of the transform (`track_surface.rcsmaterial`'s
@@ -21,18 +22,23 @@ import package::bindings::{scene};
 // midpoint. The normal is not touched, and neither is anything with
 // `amplitude == 0`, which is how a race with no wave in flight draws exactly
 // as it would without the wave.
+// A wave split at a fork has a second set of registers for its second front,
+// and each displaces the road round its own line.
 fn quake_lifted(world: vec3<f32>) -> vec3<f32> {
-    let wave = scene.quake;
+    return world + front_lift(scene.quake[0], world) + front_lift(scene.quake[1], world);
+}
+
+fn front_lift(wave: QuakeWave, world: vec3<f32>) -> vec3<f32> {
     let amplitude = wave.point_b.w;
     let radius = wave.point_a.w;
     let width = wave.offset.w;
     if amplitude <= 0.0 || radius <= 0.0 || width <= 0.0 {
-        return world;
+        return vec3<f32>(0.0);
     }
     let a = wave.point_a.xyz;
     let midpoint = (a + wave.point_b.xyz) * 0.5;
     let falloff = sqrt(saturate(1.0 - length(midpoint - world) / radius));
     let along = length(cross(a - world, wave.offset.xyz)) / width / radius;
     let bump = cos(clamp(along, 0.0, 1.5707964));
-    return world + wave.up.xyz * (amplitude * bump * falloff);
+    return wave.up.xyz * (amplitude * bump * falloff);
 }

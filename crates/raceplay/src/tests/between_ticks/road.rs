@@ -126,15 +126,15 @@ fn the_hd_road_uniform_lies_between_two_ticks_and_is_the_ticks_at_alpha_one() {
     let (from, to) = (surface(100.0, 11.0), surface(104.5, 10.9));
     let mut race = gliding_race();
     race.core.sim.world.quake = Some(before);
-    race.view.quake_surface = Some(from);
+    race.view.quake_surface = [Some(from), None];
     race.tick(&PlayerInputs::none());
     race.core.sim.world.quake = Some(after);
-    race.view.quake_surface = Some(to);
+    race.view.quake_surface = [Some(to), None];
 
-    assert_eq!(race.quake_wave(), to);
+    assert_eq!(race.quake_waves()[0], to);
     for alpha in [0.25f32, 0.5, 0.75] {
         race.set_draw_alpha(alpha);
-        let drawn = race.quake_wave();
+        let drawn = race.quake_waves()[0];
         // `point_a.w` is the constant radius of influence, `point_b.w` the amplitude.
         for (name, a, b, d, axes) in [
             ("point_a", from.point_a, to.point_a, drawn.point_a, [0, 0]),
@@ -156,26 +156,26 @@ fn the_hd_road_uniform_lies_between_two_ticks_and_is_the_ticks_at_alpha_one() {
         assert_ne!(drawn, to, "alpha {alpha} drew the tick");
     }
     race.set_draw_alpha(1.0);
-    assert_eq!(race.quake_wave(), to);
+    assert_eq!(race.quake_waves()[0], to);
 }
 
 #[test]
 fn the_hd_road_uniform_snaps_where_the_wave_does() {
     let to = surface(104.5, 10.9);
     let mut race = ticked_with(None, Some(wave(104.5, 1.0)));
-    race.view.quake_surface = Some(to);
+    race.view.quake_surface = [Some(to), None];
     race.set_draw_alpha(0.5);
-    assert_eq!(race.quake_wave(), to, "the tick it was fired on");
+    assert_eq!(race.quake_waves()[0], to, "the tick it was fired on");
 
     let mut race = ticked_with(Some(wave(100.0, 4.99)), None);
-    race.view.quake_surface = None;
+    race.view.quake_surface = [None; 2];
     race.set_draw_alpha(0.5);
-    assert_eq!(race.quake_wave(), QuakeWave::off(), "the tick it went");
+    assert_eq!(race.quake_waves()[0], QuakeWave::off(), "the tick it went");
 
     let mut race = ticked_with(Some(wave(100.0, 3.0)), Some(wave(900.0, 0.0)));
-    race.view.quake_surface = Some(to);
+    race.view.quake_surface = [Some(to), None];
     race.set_draw_alpha(0.5);
-    assert_eq!(race.quake_wave(), to, "a replaced wave");
+    assert_eq!(race.quake_waves()[0], to, "a replaced wave");
 }
 
 /// A shell that fades from tick to tick: its colour moves between the two ticks' values, with

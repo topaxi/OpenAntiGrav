@@ -144,24 +144,35 @@ impl RaceSim {
         Some(line_between(from, to, gone, wave))
     }
 
-    /// Where `wave`'s fronts lift the road and, on a circuit that forks, the path each craft is
-    /// on: a front reaches only those on its own.
-    pub(crate) fn quake_road(&self, wave: &Wave) -> Road {
-        let mut road = Road::NONE;
+    /// Where each of `wave`'s fronts lifts the road, and who it reaches.
+    pub(crate) fn quake_lanes(&self, wave: &Wave) -> [Option<Lane>; 2] {
         let Some(fronts) = wave.fronts else {
-            road.lanes[0] = self.quake_line(wave).map(|line| Lane { line, path: None });
-            return road;
+            return [
+                self.quake_line(wave).map(|line| Lane { line, path: None }),
+                None,
+            ];
         };
-        road.lanes = [Some(fronts.lead), fronts.second].map(|front| {
+        [Some(fronts.lead), fronts.second].map(|front| {
             let front = front?;
             Some(Lane {
                 line: self.front_line(wave, &front)?,
                 path: Some(front.path),
             })
-        });
-        let ships = self.world.ships.iter().take(self.world.ship_count as usize);
-        for (path, ship) in road.paths.iter_mut().zip(ships) {
-            *path = self.path_under(ship.physics.body.position);
+        })
+    }
+
+    /// [`Self::quake_lanes`] and, on a circuit that forks, the path each craft is on: a front
+    /// reaches only those on its own.
+    pub(crate) fn quake_road(&self, wave: &Wave) -> Road {
+        let mut road = Road {
+            lanes: self.quake_lanes(wave),
+            ..Road::NONE
+        };
+        if wave.fronts.is_some() {
+            let ships = self.world.ships.iter().take(self.world.ship_count as usize);
+            for (path, ship) in road.paths.iter_mut().zip(ships) {
+                *path = self.path_under(ship.physics.body.position);
+            }
         }
         road
     }

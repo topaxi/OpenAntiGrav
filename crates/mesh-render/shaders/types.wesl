@@ -257,7 +257,7 @@ struct Scene {
     refraction: mat4x4<f32>,
     // The Quake's travelling displacement - `oag_mesh_render::mesh_render::QuakeWave`,
     // read by `quake.wesl` for the surfaces whose vertex carries `quake`.
-    quake: QuakeWave,
+    quake: array<QuakeWave, 2>,
     // `mesh_render::Scene::sea_reflection`: `x` the sea's `distortion`, `y` 1.0 where the planar
     // reflection target is bound in `behind_glass_tex` through `refraction`, `zw` the largest
     // texture coordinate inside the rectangle that target was drawn into (1.0 at full size).

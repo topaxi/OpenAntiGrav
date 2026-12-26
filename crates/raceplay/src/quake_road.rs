@@ -8,18 +8,16 @@ use oag_race::sight;
 use crate::SimRace;
 
 impl SimRace {
-    /// The midpoint of the road under the Quake wave, while one travels: where
+    /// The midpoint of the road under each front of the Quake wave, while it travels: where
     /// [`oag_gameplay::cue::Cue::QuakeTravel`] is heard from. The title's own law; a
     /// drawing with QUAKE LIFTS SHIPS keeps its own point on the line its hulls ride.
     #[must_use]
-    pub fn quake_heard_from(&self) -> Option<Vec3> {
-        let wave = self.sim.world.quake?;
-        let (left, right, _) = if self.sim.quake_hit.rides_wave() {
-            ridden_road(self, &wave)
-        } else {
-            road_near(self, wave.progress)
-        }?;
-        Some((left + right) * 0.5)
+    pub fn quake_heard_from(&self) -> [Option<Vec3>; 2] {
+        let Some(wave) = self.sim.world.quake else {
+            return [None; 2];
+        };
+        wave_sections(self, &wave, self.sim.quake_hit.rides_wave())
+            .map(|section| section.map(|(left, right, _)| (left + right) * 0.5))
     }
 
     /// What the player's lock-on is doing, off the lock the simulation itself keeps
@@ -44,14 +42,21 @@ pub(crate) fn road_near(core: &SimRace, progress: f32) -> Option<(Vec3, Vec3, Ve
     ))
 }
 
-/// The two ends of the line HD's law lifts the road along, and the road's up under it.
-pub(crate) fn ridden_road(
+/// The road under each front of `wave`: its two edges and its up. `rides` takes the lines
+/// HD's law lifts the road along, else the road at the wave's course progress.
+pub(crate) fn wave_sections(
     core: &SimRace,
     wave: &oag_weapons::projectile::quake::Wave,
-) -> Option<(Vec3, Vec3, Vec3)> {
-    let line = core.sim.quake_line(wave)?;
-    let (_, sample, _) = core.sim.spline.nearest((line.left + line.right) * 0.5)?;
-    Some((line.left, line.right, up_of(sample)))
+    rides: bool,
+) -> [Option<(Vec3, Vec3, Vec3)>; 2] {
+    if !rides {
+        return [road_near(core, wave.progress), None];
+    }
+    core.sim.quake_lanes(wave).map(|lane| {
+        let line = lane?.line;
+        let (_, sample, _) = core.sim.spline.nearest((line.left + line.right) * 0.5)?;
+        Some((line.left, line.right, up_of(sample)))
+    })
 }
 
 /// A track sample's up, `Y` where it authors no axis.

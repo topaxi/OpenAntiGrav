@@ -149,6 +149,33 @@ fn a_wave_fired_on_a_side_route_runs_along_it_and_not_the_other() {
     assert!(peak[2] <= 0.1, "it ran along the other route: {peak:?}");
 }
 
+/// The road's lift, the fire and the `~QUAKETRAVEL` emitter each have one per front.
+#[test]
+#[ignore = "needs the unpacked 2048 packages in data/extracted/"]
+fn a_split_wave_is_drawn_and_heard_on_both_routes() {
+    let Some(mut race) = altima() else {
+        return;
+    };
+    let count = race.core.sim.spline.control_count(BEFORE);
+    let firer = over(&race, BEFORE, count - 40);
+    let at = [firer; 3];
+    hold(&mut race, at, 2);
+    assert!(race.core.sim.launch_quake(0), "the Quake did not launch");
+    let mut twice = false;
+    for _ in 0..320 {
+        hold(&mut race, at, 1);
+        if let [Some(one), Some(other)] = race.quake_points()
+            && apart(one, other)
+        {
+            let waves = race.quake_waves();
+            assert!(waves.iter().all(|wave| wave.point_b[3] > 0.0), "{waves:?}");
+            assert_eq!(race.core.quake_heard_from(), race.quake_points());
+            twice = true;
+        }
+    }
+    assert!(twice, "the fronts were never drawn apart");
+}
+
 /// Every fork of every forked circuit splits the walk and later leaves one front again, the
 /// shorter route's and the longer's alike.
 #[test]

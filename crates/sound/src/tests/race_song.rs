@@ -59,7 +59,7 @@ fn step(audio: &mut Audio, gated: bool) {
         autopilot_active: false,
         thrust_gated: gated,
         sight: oag_race::sight::State::Absent,
-        quake_point: None,
+        quake_points: [None; 2],
         leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
     });
 }
