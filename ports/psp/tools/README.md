@@ -43,9 +43,15 @@ minute, and the result file's hash at tick 1800 must be the console's.
 
 - `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller; the second
   also counts system calls and, by size and place, the copies of `memcpy`.
+- `<out>.misses`: the cache misses by instruction, for `addr2line` on a build with
+  `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`, and what kind of data was missed.
 - `<out>.result-iso.txt`: what the race itself measured, by the model's clock.
 - `<out>.lists`: a line for each picture, with sums over the display list, the triangles and the
   graphics chip's state. Equal lines are equal pictures; addresses do not count.
+
+At the console's own clock the two builds draw different ticks, and the lists cannot be compared.
+`clock=3330` is a processor so fast that every tick gets its picture: then line for line the lists
+are the same pictures, and the functions' sums are what one step and one picture cost.
 
 A function added or removed moves all others in the cache, which alone changes a picture's time by
 tenths of a millisecond. Compare a small change with `placement=1`, `2` and `3` as well, which move
