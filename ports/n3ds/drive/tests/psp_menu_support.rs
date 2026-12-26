@@ -20,6 +20,7 @@ fn the_psp_would_show_these_rows() {
         rows(&tree),
         [
             "main: RACEBOX",
+            "main: EXTRAS",
             "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
@@ -30,6 +31,10 @@ fn the_psp_would_show_these_rows() {
             "race: POWER MODE",
             "race: START",
             "race: BACK",
+            "extras: LICENCES",
+            "extras: BACK",
+            "licences: COMPONENT",
+            "licences: BACK",
         ]
     );
 }

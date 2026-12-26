@@ -18,7 +18,7 @@ const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
 fn press(front: &mut Front, button: Button) -> Option<Pick> {
     let mut input = Input::new();
     input.begin_frame(1 << button.index());
-    front.update(&mut input)
+    front.update(&mut input, oag_ui::font::builtin())
 }
 
 #[test]
@@ -48,6 +48,31 @@ fn start_takes_the_picked_driver() {
     let choice = choice(&pick, &offer);
     assert!(choice.ai_ours);
     assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
+}
+
+#[test]
+fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, EXTRAS; EXTRAS holds LICENCES alone.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "licences");
+    assert!(front.reading().is_none());
+    assert!(press(&mut front, Button::Cross).is_none());
+    let shown = front.reading().expect("a text is open");
+    assert!(
+        shown.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::FacedText { text, .. } if text.starts_with("OpenAntiGrav")
+        )),
+        "{shown:?}"
+    );
+    press(&mut front, Button::Circle);
+    assert!(front.reading().is_none());
+    assert_eq!(front.menu_mut().page().id, "licences");
 }
 
 #[test]

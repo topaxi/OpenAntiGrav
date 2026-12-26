@@ -22,6 +22,7 @@ fn the_3ds_shows_these_rows() {
         rows(&tree),
         [
             "main: RACEBOX",
+            "main: EXTRAS",
             "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
@@ -32,6 +33,10 @@ fn the_3ds_shows_these_rows() {
             "race: TRACK",
             "race: START",
             "race: BACK",
+            "extras: LICENCES",
+            "extras: BACK",
+            "licences: COMPONENT",
+            "licences: BACK",
         ]
     );
 }

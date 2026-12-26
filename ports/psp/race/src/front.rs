@@ -11,6 +11,7 @@ use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::Power;
 use crate::settings::Settings;
 use n3ds_drive::field::Choice;
+use n3ds_drive::licences;
 use n3ds_drive::menu::choice;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -25,6 +26,8 @@ use oag_ui::menu::{Definition, Frame, Menu, MenuEvent, Skin, Value};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
+use oag_ui_screens::licences::Reader;
+use oag_ui_screens::prompt::Outcome;
 
 /// The first page of the menu with the picks on their rows.
 fn front_menu(
@@ -54,6 +57,8 @@ pub struct Front {
     skin: Skin,
     pens: oag_ui::font::Pens,
     menu: Menu,
+    /// The licence text over the list, where one is open.
+    reading: Option<Reader>,
     definition: Definition,
     strings: StringTable,
     support: String,
@@ -139,6 +144,7 @@ impl Front {
             skin,
             pens,
             menu,
+            reading: None,
             definition,
             strings,
             support: support.into(),
@@ -156,6 +162,7 @@ impl Front {
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
     pub fn home(&mut self) {
         self.note = None;
+        self.reading = None;
         self.menu = front_menu(
             &self.definition,
             &self.offer,
@@ -184,6 +191,12 @@ impl Front {
     /// One frame's presses; `Some` when START is taken, the picks kept on the card.
     pub fn update(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
         self.skin.tick_pulse(1.0 / 60.0);
+        if let Some(reader) = &mut self.reading {
+            if reader.update(input) == Outcome::Cancelled {
+                self.reading = None;
+            }
+            return None;
+        }
         for event in self.menu.update(input) {
             self.note = None;
             match event {
@@ -202,6 +215,9 @@ impl Front {
                             .change(&mut self.menu, self.offer.title(), &setting, value);
                     }
                 }
+                MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
+                    self.open_licence(&id);
+                }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
                     self.keep();
                     return Some((choice(&self.pick, &self.offer), self.settings.power()));
@@ -210,6 +226,14 @@ impl Front {
             }
         }
         None
+    }
+
+    #[inline(never)]
+    fn open_licence(&mut self, id: &str) {
+        if let Some(face) = licences::face(&self.atlases, self.body_role) {
+            let labels = licences::labels(&self.strings);
+            self.reading = licences::open(id, &labels, &self.skin, face);
+        }
     }
 
     fn keep(&mut self) {
@@ -232,6 +256,11 @@ impl Front {
     /// Draws the page into the frame being built.
     #[inline(never)]
     pub fn draw(&mut self) {
+        if let Some(reader) = &self.reading {
+            let list = reader.draw();
+            self.paint(&list);
+            return;
+        }
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };

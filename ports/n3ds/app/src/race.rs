@@ -848,6 +848,8 @@ fn menu_held(keys: KeyPad) -> u32 {
     [
         (KeyPad::A, Button::Cross),
         (KeyPad::B, Button::Circle),
+        (KeyPad::L, Button::L),
+        (KeyPad::R, Button::R),
         (KeyPad::DPAD_UP, Button::Up),
         (KeyPad::CPAD_UP, Button::Up),
         (KeyPad::DPAD_DOWN, Button::Down),
@@ -1057,7 +1059,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 break;
             }
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            start = shown_menu.update(&mut menu_input);
+            let face = disc
+                .as_ref()
+                .and_then(|shell| n3ds_drive::licences::face(&shell.atlases, shell.body_role));
+            start = shown_menu.update(
+                &mut menu_input,
+                face.unwrap_or(&session.field.hud.default_font),
+            );
             if start.is_some() {
                 flow.press(Press::Start);
             }
