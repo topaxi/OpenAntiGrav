@@ -118,7 +118,13 @@ pub const TITLE: &Title = &Title {
     // Measured: the six stand-in codepoints and the glyph each draws, read off
     // `pulse_text.fnt`, `Pulse_14.fnt` and `Pulse_20.fnt` - see `prompts`.
     prompts: prompts::PROMPTS,
-    profile: oag_title::profile::Profile::NAME_AND_TAG,
+    profile: oag_title::profile::Profile {
+        tag_input: Some(oag_title::profile::TagInput {
+            screens: hashes::TAG_INPUT_SCREENS,
+            alphabet: tag_input::ALPHABET,
+        }),
+        ..oag_title::profile::Profile::NAME_AND_TAG
+    },
     photo: oag_title::photo::Strings::PULSE,
     photo_shot: None,
     // The reset state `FUN_088418e0` enters (`docs/gameplay/leaving-the-track.md`).

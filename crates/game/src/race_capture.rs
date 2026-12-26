@@ -395,7 +395,7 @@ pub struct CaptureOptions {
     /// ([`crate::settings::Display::multiplayer_tags_shown`]).
     pub player_tags: bool,
     /// The stored player name, which names seat 1 ([`crate::split_screen::name_first_seat`]).
-    pub player: crate::settings::Player,
+    pub player: oag_ui_screens::player::Player,
     /// What casts a shadow in the captured frame: `--shadows`. Unlike [`Self::motion_blur`] it needs
     /// no primer frame, a blob being placed from the tick's own pose.
     pub shadows: oag_display::display::Shadows,

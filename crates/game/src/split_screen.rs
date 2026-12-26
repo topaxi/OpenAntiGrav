@@ -423,7 +423,7 @@ pub fn seat_for_launch(
 }
 
 /// Names the person at this machine, seat 1 ([`SimRace::player_slot`](oag_raceplay::SimRace::player_slot)), with the stored player
-/// name ([`crate::settings::Player::name`]), so the multiplayer tag over their craft in the
+/// name ([`oag_ui_screens::player::Player::name`]), so the multiplayer tag over their craft in the
 /// other seat's view and their row on the end screens carry it. Every other slot stays unnamed
 /// and keeps `Player N`. With no name stored, or on a title that keeps no name
 /// (`profile`: 2048 and Omega, which ask when it is first needed), nothing is set. A network
@@ -432,7 +432,7 @@ pub fn seat_for_launch(
 /// Display only: nothing here reaches the simulation or its hash.
 pub fn name_first_seat(
     race: &mut Race,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
     profile: &oag_title::profile::Profile,
 ) {
     let Some(name) = player.name().filter(|_| profile.asks_for_name()) else {

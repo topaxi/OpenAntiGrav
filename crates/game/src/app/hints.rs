@@ -17,6 +17,7 @@
 
 use oag_gameplay::input::Button;
 use oag_ui::language::StringTable;
+use oag_ui_screens::prompt::hints::button_word;
 
 /// Looks `id` up in `strings`, falling back to `literal` when there is no
 /// override - the same fallback `resolve()` uses in `oag_ui::menu::definition`
@@ -48,19 +49,6 @@ pub(crate) fn shell_title(strings: &StringTable) -> String {
     resolved(strings, "OAG_HINTS_SHELL_TITLE", "OpenAntiGrav - menu")
 }
 
-/// The word for a face button in a hint, in the player's language: `circle`, `triangle`. Any other
-/// button is named as it is.
-pub(crate) fn button_word(strings: Option<&StringTable>, button: Button) -> String {
-    let id = match button {
-        Button::Circle => "OAG_HINTS_BUTTON_CIRCLE",
-        Button::Triangle => "OAG_HINTS_BUTTON_TRIANGLE",
-        other => return other.to_string(),
-    };
-    strings
-        .and_then(|table| table.get(id))
-        .map_or_else(|| button.to_string(), str::to_string)
-}
-
 /// What a hint calls the buttons and keys that go back: the keys bound to `back` and the pad
 /// button's word, as `backspace, z, y, circle`.
 pub(crate) fn back_list(strings: Option<&StringTable>, back: Button, keys: &[&str]) -> String {
@@ -81,93 +69,6 @@ pub(crate) fn shell_keys(strings: &StringTable, back: Button, keys: &[&str]) -> 
          return, X or cross selects, %s or escape goes back",
     )
     .replace("%s", &back_list(Some(strings), back, keys))
-}
-
-/// The line under the on-screen keyboard's grid. `%s` is the word for the Back button.
-pub(crate) fn keyboard_hint(strings: Option<&StringTable>, back: Button) -> String {
-    strings
-        .and_then(|table| table.get("OAG_KEYBOARD_HINT"))
-        .unwrap_or("CROSS TYPE   SQUARE DELETE   START ACCEPT   %s CANCEL")
-        .replace("%s", &button_word(strings, back).to_uppercase())
-}
-
-/// The line under Pulse's own `TagInput` row. `%s` is the word for the Back button.
-pub(crate) fn tag_entry_hint(strings: Option<&StringTable>, back: Button) -> String {
-    strings
-        .and_then(|table| table.get("OAG_TAG_ENTRY_HINT"))
-        .unwrap_or("LEFT/RIGHT CELL   UP/DOWN GLYPH   CROSS/START ACCEPT   %s CANCEL")
-        .replace("%s", &button_word(strings, back).to_uppercase())
-}
-
-/// [`keyboard_hint`] for a player at a keyboard: the keys that act while a prompt is open
-/// (`crate::app::typing`). Letters type themselves, so there is no entry for typing.
-pub(crate) fn keyboard_keys_hint(strings: Option<&StringTable>) -> String {
-    strings
-        .and_then(|table| table.get("OAG_KEYBOARD_HINT_KEYS"))
-        .unwrap_or("BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL")
-        .to_string()
-}
-
-/// [`tag_entry_hint`] for a player at a keyboard. The arrows move and step the cells.
-pub(crate) fn tag_entry_keys_hint(strings: Option<&StringTable>) -> String {
-    strings
-        .and_then(|table| table.get("OAG_TAG_ENTRY_HINT_KEYS"))
-        .unwrap_or(
-            "LEFT/RIGHT CELL   UP/DOWN GLYPH   BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL",
-        )
-        .to_string()
-}
-
-/// The entries of a hint line the strings word as `KEY WORD   KEY WORD   ...` (three spaces between
-/// entries, in every language), each paired with the press the entry names, by position. A line
-/// with more entries than presses leaves the rest words only.
-pub(crate) fn legend_entries(
-    line: &str,
-    presses: &[Option<oag_ui::hints::Press>],
-) -> Vec<oag_ui::hints::Entry> {
-    line.split("   ")
-        .map(str::trim)
-        .filter(|entry| !entry.is_empty())
-        .enumerate()
-        .map(|(index, entry)| {
-            let press = presses.get(index).copied().flatten();
-            oag_ui::hints::Entry::new(press, entry).after(if index == 0 { "" } else { "   " })
-        })
-        .collect()
-}
-
-/// The presses of [`keyboard_hint`]'s entries: type, delete, accept, cancel.
-pub(crate) fn keyboard_hint_presses(back: Button) -> [Option<oag_ui::hints::Press>; 4] {
-    use oag_ui::hints::Press::Button as B;
-    [
-        Some(B(Button::Cross)),
-        Some(B(Button::Square)),
-        Some(B(Button::Start)),
-        Some(B(back)),
-    ]
-}
-
-/// The presses of [`tag_entry_hint`]'s entries: cell and glyph name directions (no one control),
-/// then accept, then cancel.
-pub(crate) fn tag_entry_hint_presses(back: Button) -> [Option<oag_ui::hints::Press>; 4] {
-    use oag_ui::hints::Press::Button as B;
-    [None, None, Some(B(Button::Cross)), Some(B(back))]
-}
-
-/// The presses of [`keyboard_keys_hint`]'s entries: delete, accept, cancel.
-pub(crate) fn keyboard_keys_hint_presses() -> [Option<oag_ui::hints::Press>; 3] {
-    use oag_ui::hints::Press::{Button as B, Escape};
-    [
-        Some(B(Button::Square)),
-        Some(B(Button::Start)),
-        Some(Escape),
-    ]
-}
-
-/// The presses of [`tag_entry_keys_hint`]'s entries.
-pub(crate) fn tag_entry_keys_hint_presses() -> [Option<oag_ui::hints::Press>; 5] {
-    let [delete, accept, cancel] = keyboard_keys_hint_presses();
-    [None, None, delete, accept, cancel]
 }
 
 /// And once a race has taken it over.
@@ -283,107 +184,6 @@ mod tests {
                 .ends_with("f4, Dreieck or escape goes back")
         );
         assert!(shell_keys(&strings, Button::Circle, &[]).ends_with("circle or escape goes back"));
-    }
-
-    /// The keyboard and tag-entry hints name the Back button, uppercase, in the language.
-    #[test]
-    fn the_keyboard_hints_name_the_back_button_and_leave_no_placeholder() {
-        let none = None;
-        for back in [Button::Circle, Button::Triangle] {
-            let word = back.to_string().to_uppercase();
-            assert!(keyboard_hint(none, back).ends_with(&format!("{word} CANCEL")));
-            assert!(tag_entry_hint(none, back).ends_with(&format!("{word} CANCEL")));
-        }
-    }
-
-    /// Each language's keyboard line splits into four entries, and the ones that name a control are
-    /// the presses of that control (the cell and glyph entries of the tag row name no one).
-    #[test]
-    fn the_keyboard_and_tag_hint_entries_carry_the_presses_of_their_keys() {
-        use oag_ui::hints::Press::Button as B;
-        let presses = |entries: &[oag_ui::hints::Entry]| {
-            entries.iter().map(|entry| entry.press).collect::<Vec<_>>()
-        };
-        for back in [Button::Circle, Button::Triangle] {
-            let keyboard = legend_entries(&keyboard_hint(None, back), &keyboard_hint_presses(back));
-            assert_eq!(
-                presses(&keyboard),
-                [
-                    Some(B(Button::Cross)),
-                    Some(B(Button::Square)),
-                    Some(B(Button::Start)),
-                    Some(B(back))
-                ]
-            );
-            assert!(keyboard[3].text.ends_with("CANCEL"));
-            let tag = legend_entries(&tag_entry_hint(None, back), &tag_entry_hint_presses(back));
-            assert_eq!(
-                presses(&tag),
-                [None, None, Some(B(Button::Cross)), Some(B(back))]
-            );
-        }
-    }
-
-    /// A keyboard player's lines name the keys that act with a prompt open, in every language,
-    /// and each entry's click is the press its words say.
-    #[test]
-    fn the_keyboard_players_lines_name_keys_and_press_what_they_say() {
-        use oag_ui::hints::Press::{Button as B, Escape};
-        for (language, escape, file) in [
-            (
-                "english",
-                "ESCAPE",
-                include_str!("../../../../assets/ui/strings/english.toml"),
-            ),
-            (
-                "french",
-                "ÉCHAP",
-                include_str!("../../../../assets/ui/strings/french.toml"),
-            ),
-            (
-                "german",
-                "ESC",
-                include_str!("../../../../assets/ui/strings/german.toml"),
-            ),
-            (
-                "portuguesebr",
-                "ESC",
-                include_str!("../../../../assets/ui/strings/portuguesebr.toml"),
-            ),
-        ] {
-            let table = |id: &str| {
-                let line = file
-                    .lines()
-                    .find(|line| line.starts_with(&format!("{id} = ")))
-                    .unwrap_or_else(|| panic!("{language} has no {id}"));
-                line.split('"').nth(1).expect("a quoted text").to_string()
-            };
-            let mut strings = StringTable::default();
-            strings.merge(HashMap::from(
-                ["OAG_KEYBOARD_HINT_KEYS", "OAG_TAG_ENTRY_HINT_KEYS"]
-                    .map(|id| (id.to_string(), table(id))),
-            ));
-            let grid = legend_entries(
-                &keyboard_keys_hint(Some(&strings)),
-                &keyboard_keys_hint_presses(),
-            );
-            let tag = legend_entries(
-                &tag_entry_keys_hint(Some(&strings)),
-                &tag_entry_keys_hint_presses(),
-            );
-            assert_eq!(grid.len(), 3, "{language}");
-            assert_eq!(tag.len(), 5, "{language}");
-            for entries in [&grid[..], &tag[2..]] {
-                for (entry, (key, press)) in entries.iter().zip([
-                    ("BACKSPACE", B(Button::Square)),
-                    ("ENTER", B(Button::Start)),
-                    (escape, Escape),
-                ]) {
-                    assert!(entry.text.starts_with(key), "{language}: {}", entry.text);
-                    assert_eq!(entry.press, Some(press), "{language}: {}", entry.text);
-                }
-            }
-        }
     }
 
     /// Every language's sentence takes the Back button through `%s`, so no language keeps saying

@@ -9,7 +9,7 @@ use oag_ui_screens::prompt;
 
 use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
 use crate::app::stage::StageKind;
-use crate::settings::player::{MAX_NAME, NAME_KEYS};
+use oag_ui_screens::player::{MAX_NAME, NAME_KEYS};
 
 use super::flow::{Action, Effect, Failure, Flow, Screen};
 use super::{Online, Session, Step, host};
