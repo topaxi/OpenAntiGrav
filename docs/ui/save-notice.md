@@ -75,6 +75,7 @@ moves are chosen, not measured, from stills of the menus and a race of each game
 | Pure | Race | top 64/544 | the bronze time |
 | Pure | Menus | right 160/960 | the logo in the corner |
 | HD/Fury | Race | top 100/544 | the record panel |
+| Omega | Menus | right 8/960 | the line under the page title and the tab row |
 | Omega | Race | top 76/544 | the record panel |
 
 Each title's picture and places are [`SaveIcon`](../../crates/title/src/save_icon.rs) data:

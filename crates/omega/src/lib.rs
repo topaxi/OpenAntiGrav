@@ -457,7 +457,7 @@ pub const TITLE: &Title = &Title {
     save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
     save_icon: &oag_title::save_icon::SaveIcon {
         art: oag_title::save_icon::SaveArt::Picture("Data/fe/NewImages/ICON_SAVE.gnf"),
-        menu: oag_title::save_icon::Spot::CORNER,
+        menu: oag_title::save_icon::Spot { top: 8, right: 8 },
         race: oag_title::save_icon::Spot::under(76),
     },
     campaign: &oag_title::Campaign {
