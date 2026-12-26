@@ -837,6 +837,57 @@ pins"; the rest, for us:
   611.12 to 611.16 and 610.75 to 610.86. **The new build executes 0.05 to 0.2 % fewer, so
   no added CPU work was found.** GPU p50 in rounds 1 and 3 is within 2 %.
 
+## Fourth pass (2026-12-26)
+
+Every direct dependency went to its newest usable release. No new API replaced
+code of ours; the gain is current releases and one fewer held crate.
+
+| Crate or tool | From | To | For us |
+| --- | --- | --- | --- |
+| `glam` | 0.34.3 | 0.34.4 | `acos_approx` clamps out-of-range input and `Vec3A::angle_between` changes; no `Vec3A` and no simulation caller of `angle_between`. Every determinism hash unmoved |
+| `web-transport-quinn` | 0.14.0 | 0.15.0 | builds against `rind` 0.5, so the `rind-rustls` hold is gone. `default_provider()` returns an `Arc` |
+| `wasmtime`, `wat` | 51.0.2, 1.263 | 52.0.1, 1.264 | Pulley is no longer implicit (we name it) |
+| `ctt-astcenc` | 0.6.1 | 0.7.1 | same sources, `-m` flags for clang-cl. The cache key still names 0.6.1: the output is the same |
+| `tokio`, `zip`, `wasm-bindgen`, `cc`, `thiserror`, `libc`, `rustix`, `toml_edit` and other lockfile rows | | | patch and minor fixes. The web build needs `wasm-bindgen-cli` 0.2.131 |
+| binaryen, wasi-sdk, cargo-xwin, CI nextest | 130, 34, 0.24.2, 0.9.152 | 134.a, 35, 0.25.0, 0.9.154 | wasi-sdk 35 keeps the libc headers in `share/wasi-sysroot/include`; the codec script extracts that. cargo-xwin and the nextest pin were not run locally |
+
+**Before and after**, the pass's base commit against its end, same host:
+
+| What | Before | After |
+| --- | ---: | ---: |
+| `dist` `oag-game` (`--features extensions`), bytes | 432,940,544 | 427,815,200 |
+| crates in `Cargo.lock` | 742 | 720 |
+| `oag_web_bg.wasm`, bytes (gzip -9) | 28,258,193 (9,628,574) | 28,277,610 (9,637,300) |
+| `oag_av.wasm`, bytes (gzip -9) | 763,659 (313,101) | 767,446 (314,068) |
+
+Build time is not compared: the host's load differed between the builds.
+
+**Holds.** `nix` 0.31.4 for `gilrs-core` and `zip`; a second `nix` 0.32 comes
+with `kio` and cannot be folded. `cfg-expr` 0.20.11 with `target-lexicon` 0.13.5,
+as on the earlier passes. `gilrs` 0.11.2 until 0.11.3 is out.
+
+**wasmtime 52 measured** (release build, minimum of the runs, a loaded host):
+
+| Tick | 51, us | 52, us |
+| --- | ---: | ---: |
+| arithmetic, Cranelift | 7.8 | 7.3 |
+| counter, Cranelift | 5.7 | 6.3 |
+| arithmetic, Pulley | 63.4 | 75.4 |
+| counter, Pulley | 6.0 | 6.5 |
+
+Fuel is the same to the unit (22 and 9,058, both engines). No tick speed-up is
+shown: the differences go both ways. The sandbox pages under
+[`wasm-extensions/`](wasm-extensions/) cite the source of 51, not re-read here.
+
+**web-transport-quinn 0.15.** A client that never finishes a handshake is
+released, by the code's reading (no test run), by our own 10 s `HANDSHAKE_TIMEOUT` and the door's limits
+(`crates/net/src/wt.rs`), so its `Server::accept` deadline adds nothing. The
+x86_64 build holds `rind` 0.5 and no `libcrux`; the default key exchange groups
+read the same as in 0.14 (X25519MLKEM768, X25519, P-256, P-384, TLS 1.3).
+Local races old server with new client and the reverse ran to the end with
+matching state hashes. A released 0.5.0 peer is refused by the protocol number
+(2 against 1), after a working transport handshake.
+
 ## wgpu trunk on the Steam Deck
 
 Measured 2026-11-26 (`deck-wgpu`): gfx-rs/wgpu trunk at `60cef2be828e` (branch `wgpu-trunk`, not merged at the time)
