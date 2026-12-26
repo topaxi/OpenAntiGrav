@@ -211,25 +211,56 @@ impl Gate {
     /// against - rather than locking every circuit away.
     #[must_use]
     pub fn read(title: &oag_title::Title, archives: &mut oag_assets::Archives) -> Self {
+        Self::try_read(title, archives).unwrap_or_else(|error| {
+            log::warn!("{error} - so no circuit is locked");
+            Self::open()
+        })
+    }
+
+    /// [`Self::read`] for a caller that must not open what it cannot check.
+    ///
+    /// # Errors
+    ///
+    /// A title that gates its circuits, on a source whose campaign will not read.
+    pub fn try_read(
+        title: &oag_title::Title,
+        archives: &mut oag_assets::Archives,
+    ) -> Result<Self, String> {
         let campaign = title.campaign;
         if campaign.list_entry.is_some() {
             return PureDisc::read(archives, title)
-                .map_or_else(Self::open, |disc| Self::on_list(Arc::new(disc)));
+                .map(|disc| Self::on_list(Arc::new(disc)))
+                .ok_or_else(|| "the campaign's list will not read".to_string());
         }
         let Some(entry) = campaign
             .definition_entry
             .filter(|_| campaign.circuit_unlocks)
         else {
-            return Self::open();
+            return Ok(Self::open());
         };
-        match crate::campaign::read_grids(archives, entry, campaign.grid_archive) {
-            Ok(grids) => Self::on_grids(grids),
-            Err(error) => {
-                log::warn!("{error:#} - no campaign grids, so no circuit is locked");
-                Self::open()
-            }
-        }
+        crate::campaign::read_grids(archives, entry, campaign.grid_archive)
+            .map(Self::on_grids)
+            .map_err(|error| format!("{error:#} - no campaign grids"))
     }
+
+    /// The list campaign gating, on a title that has one.
+    #[must_use]
+    pub fn list(&self) -> Option<&PureDisc> {
+        self.list.as_deref()
+    }
+}
+
+/// Whether the profile in `records` may pick the speed class named `class` on `title`
+/// ([`super::pure_list::classes_offered`]; only Pure gates any).
+#[must_use]
+pub fn class_open(title: &oag_title::Title, records: &Store, class: &str) -> bool {
+    if title.campaign.classes_at_start.is_none() {
+        return true;
+    }
+    let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
+    super::pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of)
+        .iter()
+        .any(|open| open.title().eq_ignore_ascii_case(class))
 }
 
 /// Whether a craft variant's `<Unlock>` rows pass: `Definition_IsUnlocked`'s
