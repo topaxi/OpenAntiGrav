@@ -315,6 +315,8 @@ fn main() -> Result<()> {
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
         }
     }
+    // The RACE page's locks read on the console what they read here.
+    n3ds_drive::locks::Locks::read(image, title).map_err(|e| anyhow!("the disc's locks: {e}"))?;
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
     println!("disc: {} files", rows.len());

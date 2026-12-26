@@ -176,6 +176,11 @@ Team Selection screen yet, so a cell flies the RACE page's TEAM; trophies are no
 screens have no title ticker or hex glow; a Tournament cell shows its lock because the port
 cannot run its legs yet.
 
+The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
+circuit, speed class or team the records have not opened is absent, and a pick that has become
+locked falls back to the first open one. A race named in `quick.txt` (`race=`, `mode=`) does not
+pass through the page, so a test run flies any circuit; the `front` menu is gated.
+
 The other titles' built-in result table is left with CROSS, as the desktop's is, and says so.
 
 `weapon-mods.txt` beside the program carries the desktop's weapon values

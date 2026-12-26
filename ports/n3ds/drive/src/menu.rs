@@ -9,6 +9,7 @@
 use oag_core::buttons::Input;
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Circuits, Offer, Pick};
+use oag_records::Store;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -23,6 +24,7 @@ use oag_ui_screens::prompt::Outcome;
 
 use crate::field::Choice;
 use crate::licences;
+use crate::locks::Locks;
 use crate::naming::Naming;
 use crate::screens::Overlay;
 
@@ -205,6 +207,8 @@ pub struct Front {
     pick: Pick,
     title: &'static oag_title::Title,
     circuits: Circuits,
+    /// What a row's change is gated by, where the class moves the circuit list.
+    gated: Option<Box<(Locks, Offer, Store)>>,
     /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
     campaign: bool,
     naming: Naming,
@@ -250,6 +254,7 @@ impl Front {
             pick: pick.clone(),
             title: offer.title(),
             circuits: offer.circuits.clone(),
+            gated: None,
             campaign: false,
             naming: Naming::default(),
             strings: strings.clone(),
@@ -262,6 +267,14 @@ impl Front {
         options.seed(&mut self.menu);
         self.menu.settle();
         self.options = options;
+        self
+    }
+
+    /// The menu moving its circuit list with the class, as `locks` opens them for `records`
+    /// out of everything the data holds (`full`).
+    #[must_use]
+    pub fn with_locks(mut self, locks: Locks, full: Offer, records: Store) -> Self {
+        self.gated = Some(Box::new((locks, full, records)));
         self
     }
 
@@ -357,6 +370,12 @@ impl Front {
                         self.unwritten.changed(&self.menu.page().id);
                         self.relanguage |= setting == "language";
                     } else {
+                        if setting == "race.class"
+                            && let Some(gated) = &self.gated
+                            && let Ok(shown) = gated.0.offer(&gated.1, &gated.2, &value)
+                        {
+                            self.circuits = shown.circuits;
+                        }
                         self.pick.change(
                             &mut self.menu,
                             self.title,

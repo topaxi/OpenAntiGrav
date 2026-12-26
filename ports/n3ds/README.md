@@ -64,6 +64,13 @@ converted again. Test builds file the autopilot's races to `testrecords.toml` wi
 file in the RomFS.
 Open: Team Selection for a cell, Pure's chain of cells, trophies.
 
+The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
+circuit, speed class or team the records have not opened is absent, and a pick that has become
+locked falls back to the first open one. A test build (one that carries its data, without a `play`
+file) locks nothing; a race named by a RomFS `mode`, `fly` or `still` file never passes through
+the page. A folder whose only circuits are still locked has nothing to race from the page, and says
+so.
+
 LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`
 for each (about 3 KB in all); a folder converted before has none and offers only the language it
