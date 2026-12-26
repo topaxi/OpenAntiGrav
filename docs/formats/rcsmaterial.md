@@ -5777,8 +5777,15 @@ and the frame matches the original).
   (`320x200+540+0` and `170x200+1215+0` of 1920x1080): 28.8 to 25.6 and 23.6 to 21.5. The rest
   of the difference in those boxes is the HUD panel and the two captures' camera.
 - `hd_card_hologram_ground_truth.rs` holds it.
-- 2048 and Omega: checked, differs. Only the PS3 reader (`mesh::rcs::holo_billboard`) sets the
-  look, so their card quads never take this branch.
+- The HD census ran every HD circuit in both directions and the four Zone circuits: only the two
+  Tech De Ra layouts have such a quad. 2048 and Omega: checked, differs. Their reader
+  (`mesh::rcs::psp2::holo_billboard`) sets the same look, but no card is bound into a slot with
+  it on any circuit that loads (2048's 35, Omega's 37; Omega's Zone_3 did not load for this
+  census), so nothing of theirs changes.
+- The lettering sits where the original's does: at the lap 17 % pose, with the original's HUD
+  safe area, the two signs' letters agree within about a pixel. The card's brightness follows
+  the scenery clock (`--world-clock-offset`) and its lettering does not move with it. Ours reads
+  more yellow than the original's orange on the scanlines (open).
 
 ## The Tech De Ra gantry holograms (2026-12-26)
 
