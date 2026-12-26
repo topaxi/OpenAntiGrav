@@ -446,14 +446,17 @@ fn the_lobby_counts_whom_it_turns_away_by_reason() {
     send(&mut lab, &hello(PROTOCOL, "Quillon", "0.0 (other)"));
     send(&mut lab, &hello(PROTOCOL, "Zebediah", &build));
     send(&mut lab, &Message::ListRooms);
-    lab.until("all four refused", |lab| {
+    // A hello no build of ours can read.
+    let mut garbled = oag_net::wt::connect(&lab.addr(), lab.server.cert_hash()).expect("connects");
+    garbled.send_reliable(vec![0xFF, 1, 2]);
+    lab.until("all five refused", |lab| {
         let day = today(lab);
-        day.refused_wrong_build + day.refused_other == 4
+        day.refused_wrong_build + day.refused_other == 5
     });
     let day = today(&lab);
     assert_eq!(
         (day.refused_wrong_build, day.refused_other, day.connections),
-        (2, 2, 1)
+        (3, 2, 1)
     );
 
     // A lobby that holds nobody, and one that bans this address.
@@ -481,4 +484,19 @@ fn the_lobby_counts_whom_it_turns_away_by_reason() {
             (u64::from(full), u64::from(!full), 0)
         );
     }
+}
+
+#[test]
+fn a_race_that_cannot_be_launched_failed_to_start_once_its_retries_are_spent() {
+    let dir = oag_testdata::scratch::dir("net-visits-nolaunch");
+    let clock = Hand::at(3600);
+    let file = dir.path().join("visits.json");
+    let mut lab = clock.lab(&file, child_runner(dir.path().join("no-such-program")));
+    let (ada, bob) = (lab.join("Zebediah"), lab.join("Quillon"));
+    lab.room_starts(ada, bob, ["Feisar", "Qirex"]);
+    lab.until("given up", |lab| {
+        lab.phase(ada) == Some(RoomPhase::Open) && today(lab).races_failed_to_start > 0
+    });
+    let day = today(&lab);
+    assert_eq!((day.races_failed_to_start, day.races_started), (1, 0));
 }
