@@ -211,7 +211,7 @@ impl Sound {
             listener,
             internal_view: false,
             sight: field.race.core.lock_state(),
-            quake_point: field.race.core.quake_heard_from(),
+            quake_points: field.race.core.quake_heard_from(),
         };
         if let Some(log) = &mut self.log {
             log.extend(
