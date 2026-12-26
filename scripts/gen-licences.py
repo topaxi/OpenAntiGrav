@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Writes `assets/ui/licences.toml`: what the shipped `oag-game` links or carries, and under
-which licence. The LICENCES screen reads that file. `docs/tools/licences.md` is the page.
+which licence; and one file for each console port (`CONSOLES`). The LICENCES screen reads the
+file of the build it is in. `docs/tools/licences.md` is the page.
 
-    scripts/gen-licences.py            rewrite the file
-    scripts/gen-licences.py --check    fail when the file is not what this would write
+    scripts/gen-licences.py            rewrite the files
+    scripts/gen-licences.py --check    fail when a file is not what this would write; a port
+                                       whose dependencies are not fetched is skipped, said so
     scripts/gen-licences.py --counts   print the crates per target and write nothing
 
 The crates come from `cargo tree` per target with the features that target's package build
@@ -221,8 +223,112 @@ COPYRIGHT_LINE = re.compile(
 BOILERPLATE = re.compile(r"(?i)\[yyyy\]|<year>|\[year\]|name of copyright owner|\{year\}|yyyy")
 
 
-def run(args):
-    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+# The console ports, each a cargo workspace of its own that nothing in the main build reaches.
+# `exclude` is what the port's build script patches out of the crates `cargo tree` still names.
+CONSOLES = {
+    "psp": {
+        "directory": "ports/psp",
+        "package": "psp-race",
+        "triple": "mipsel-sony-psp",
+        "output": ROOT / "assets/ui/licences-psp.toml",
+        # `ports/psp/build-race.sh` builds `zip` without its zstd codec.
+        "exclude": {"zstd", "zstd-safe", "zstd-sys"},
+    },
+    "3ds": {
+        "directory": "ports/n3ds",
+        "package": "n3ds-app",
+        "triple": "armv6k-nintendo-3ds",
+        "output": ROOT / "assets/ui/licences-3ds.toml",
+        "exclude": set(),
+    },
+}
+
+# What cargo does not know about in a console port's binary. The keys are `BUNDLED`'s; `with`
+# names a crate the port links.
+CONSOLE_BUNDLED = {
+    "psp": [
+        {
+            "name": "libunwind (LLVM)",
+            "license": "Apache-2.0 WITH LLVM-exception",
+            "copyright": ["The LLVM Project contributors"],
+            "texts": ["Apache-2.0", "LLVM-exception"],
+            "with": "psp",
+        },
+    ],
+    "3ds": [
+        {
+            "name": "libctru",
+            "license": "Zlib",
+            "copyright": ["The libctru contributors, https://github.com/devkitPro/libctru"],
+            "notice": "licences/libctru-NOTICE.txt",
+            "texts": [],
+            "with": "ctru-sys",
+        },
+        {
+            "name": "citro3d",
+            "license": "Zlib",
+            "copyright": ["Copyright (C) 2014-2018 fincs"],
+            "notice": "licences/citro3d-NOTICE.txt",
+            "texts": [],
+            "with": "citro3d-sys",
+        },
+        {
+            "name": "newlib",
+            "license": "See the licence file",
+            "copyright": ["The newlib contributors, https://github.com/devkitPro/newlib"],
+            "notice": "licences/newlib-COPYING.txt",
+            "texts": [],
+            "with": "ctru-sys",
+        },
+        {
+            "name": "devkitARM start-up code (crtls)",
+            "license": "MPL-2.0",
+            "copyright": ["https://github.com/devkitPro/devkitarm-crtls"],
+            "texts": ["MPL-2.0"],
+            "with": "ctru-sys",
+        },
+        {
+            "name": "GCC runtime (libgcc and start files)",
+            "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+            "copyright": ["The Free Software Foundation, Inc., https://gcc.gnu.org"],
+            "texts": ["GPL-3.0-or-later", "GCC-exception-3.1"],
+            "with": "ctru-sys",
+        },
+    ],
+}
+# The desktop `BUNDLED` entries a console port carries too, where the named crate is linked.
+CONSOLE_SHARES = ["PromptFont", "Rust std library"]
+# Unbounded is the launcher's lettering, so a port carries it where its program draws one.
+LAUNCHER = "shell::launcher"
+# What a port's `Rust std library` and `Unbounded` entries hang from, in place of `oag-game`.
+CONSOLE_CARRIER = {"oag-game": "oag-ui-screens"}
+
+# What `cargo` says when a dependency of a port is not on this machine.
+UNFETCHED = ("--offline", "offline mode", "failed to download", "failed to get", "no matching package")
+
+
+class Unfetched(Exception):
+    pass
+
+
+def run(args, cwd=ROOT):
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+
+
+def port_cargo(directory, args):
+    """`cargo <args>` offline in a port's workspace, leaving its `Cargo.lock` as it was."""
+    lock = ROOT / directory / "Cargo.lock"
+    before = lock.read_bytes()
+    try:
+        done = run(["cargo", *args, "--offline"], cwd=ROOT / directory)
+    finally:
+        if lock.read_bytes() != before:
+            lock.write_bytes(before)
+    if done.returncode != 0:
+        if any(said in done.stderr for said in UNFETCHED):
+            raise Unfetched(next((l for l in done.stderr.splitlines() if l.strip()), "not fetched"))
+        sys.exit(f"cargo {' '.join(args)} in {directory} failed:\n{done.stderr}")
+    return done.stdout
 
 
 def cargo(args):
@@ -239,30 +345,24 @@ def cargo(args):
     return done.stdout
 
 
-def linked(triple, features):
-    """The `(name, version)` of every package `oag-game` links on `triple`."""
-    args = [
-        "tree",
-        "-p",
-        "oag-game",
-        "--target",
-        triple,
-        "-e",
-        "normal,no-proc-macro",
-        "--no-default-features",
-        "--prefix",
-        "none",
-        "--format",
-        "{p}",
-    ]
-    if features:
-        args += ["--features", features]
+TREE = ["-e", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}"]
+
+
+def packages_named(tree):
     found = set()
-    for line in cargo(args).splitlines():
+    for line in tree.splitlines():
         parts = line.split()
         if len(parts) >= 2:
             found.add((parts[0], parts[1].lstrip("v")))
     return found
+
+
+def linked(triple, features):
+    """The `(name, version)` of every package `oag-game` links on `triple`."""
+    args = ["tree", "-p", "oag-game", "--target", triple, "--no-default-features", *TREE]
+    if features:
+        args += ["--features", features]
+    return packages_named(cargo(args))
 
 
 def per_target():
@@ -274,8 +374,26 @@ def per_target():
     return out
 
 
-def metadata():
-    packages = json.loads(cargo(["metadata", "--format-version", "1"]))["packages"]
+def shared_with(label):
+    """The `BUNDLED` names the port `label` carries too."""
+    sources = (ROOT / CONSOLES[label]["directory"]).glob("*/src/**/*.rs")
+    draws_a_launcher = any(LAUNCHER in read(path) for path in sources)
+    return CONSOLE_SHARES + (["Unbounded"] if draws_a_launcher else [])
+
+
+def console_linked(label):
+    """The `(name, version)` of every package the port `label` links."""
+    port = CONSOLES[label]
+    tree = port_cargo(
+        port["directory"], ["tree", "-p", port["package"], "--target", port["triple"], *TREE]
+    )
+    return {key for key in packages_named(tree) if key[0] not in port["exclude"]}
+
+
+def metadata(port=None):
+    args = ["metadata", "--format-version", "1"]
+    out = cargo(args) if port is None else port_cargo(port["directory"], args)
+    packages = json.loads(out)["packages"]
     return {(p["name"], p["version"]): p for p in packages}
 
 
@@ -450,17 +568,18 @@ def crate_component(key, package, targets, files_shown):
     }
 
 
-def bundled_component(entry, targets_of):
-    shipped = targets_of.get(entry["with"], [])
+def bundled_component(entry, targets_of, carrier=None):
+    with_ = (carrier or {}).get(entry["with"], entry["with"])
+    shipped = targets_of.get(with_, [])
     targets = [t for t in shipped if t in entry.get("only", shipped)]
     if not targets:
-        sys.exit(f"BUNDLED {entry['name']!r}: no target links {entry['with']!r}")
+        sys.exit(f"BUNDLED {entry['name']!r}: no target links {with_!r}")
     component = {
         "name": entry["name"],
         "version": "",
         "license": entry["license"],
         "copyright": entry["copyright"],
-        "source": "",
+        "source": entry.get("source", ""),
         "texts": entry["texts"],
         "targets": targets,
     }
@@ -473,9 +592,14 @@ def bundled_component(entry, targets_of):
 
 
 def check_listed(named):
-    """Every file in `licences/` is a `BUNDLED` notice, the text of an id some component's
+    """Every file in `licences/` is a bundled notice, the text of an id some component's
     licence names, or one of `KEPT_TEXTS`."""
-    shown = {e["notice"] for e in BUNDLED if "notice" in e}
+    every = BUNDLED + [e for entries in CONSOLE_BUNDLED.values() for e in entries]
+    shown = {e["notice"] for e in every if "notice" in e}
+    # A port's entries are named here whether or not its dependencies are fetched.
+    named = named + [
+        i for e in every for i in e["texts"] + ids_of(e["license"]) if e not in BUNDLED
+    ]
     texts = {text_file(spdx).name for spdx in named}
     texts |= {f"{kept}.txt" for kept in KEPT_TEXTS}
     for path in sorted(TEXTS.iterdir()):
@@ -509,12 +633,25 @@ def project_copyright():
     return copyright_lines([ROOT / "LICENSE-MIT"])
 
 
-def render():
-    sets = per_target()
-    packages = metadata()
+def render(label=None):
+    """The list of the desktop builds, or of the console port `label`."""
+    if label is None:
+        labels = list(TARGETS)
+        sets = per_target()
+        packages = metadata()
+        bundled, carrier = BUNDLED, None
+        header = "# What the shipped oag-game links or carries, read by the LICENCES screen."
+    else:
+        labels = [label]
+        sets = {label: console_linked(label)}
+        packages = metadata(CONSOLES[label])
+        shared = shared_with(label)
+        shares = [e for e in BUNDLED if e["name"] in shared]
+        bundled, carrier = shares + CONSOLE_BUNDLED[label], CONSOLE_CARRIER
+        header = f"# What the {label} port links or carries, read by its LICENCES screen."
     everything = set().union(*sets.values())
     targets_of = {
-        name: [t for t in TARGETS if any(k[0] == name for k in sets[t])]
+        name: [t for t in labels if any(k[0] == name for k in sets[t])]
         for name in {k[0] for k in everything}
     }
 
@@ -527,9 +664,9 @@ def render():
             sys.exit(f"cargo metadata has no package {key}")
         if is_ours(package):
             continue
-        targets = [t for t in TARGETS if key in sets[t]]
+        targets = [t for t in labels if key in sets[t]]
         components.append(crate_component(key, package, targets, files_shown))
-    components += [bundled_component(entry, targets_of) for entry in BUNDLED]
+    components += [bundled_component(entry, targets_of, carrier) for entry in bundled]
 
     needed = ids_of(PROJECT_LICENSE)
     for component in components:
@@ -540,15 +677,18 @@ def render():
     named = list(needed)
     for component in components:
         named += ids_of(component["license"])
-    check_listed(named)
+    # A port's own list names no file of the desktop's alone, so only the desktop's is held to
+    # every file in `licences/`.
+    if label is None:
+        check_listed(named)
 
     out = [
         "# Written by scripts/gen-licences.py (just gen-licences); do not edit.",
-        "# What the shipped oag-game links or carries, read by the LICENCES screen.",
+        header,
         "",
         SCHEMA_HEADER,
         "",
-        f"targets = {toml_array(list(TARGETS))}",
+        f"targets = {toml_array(labels)}",
         "",
         "[project]",
         'name = "OpenAntiGrav"',
@@ -576,32 +716,45 @@ def render():
     return "\n".join(out) + "\n", sets, packages, components
 
 
+def counts(sets, packages, components):
+    for label, found in sets.items():
+        third = [k for k in found if not is_ours(packages[k])]
+        print(f"{label}: {len(third)} third-party crates")
+    crates = [c for c in components if c["version"]]
+    authors = sum(1 for c in crates if c["copyright"][0].startswith("Authors: "))
+    repository = sum(1 for c in crates if c["copyright"][0].startswith("Repository: "))
+    print(f"{len(components)} components, {authors + repository} crates without a copyright "
+          f"line of their own ({authors} fall back to authors, {repository} to the "
+          "repository)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--counts", action="store_true")
     args = parser.parse_args()
-    rendered, sets, packages, components = render()
-    if args.counts:
-        for label, found in sets.items():
-            third = [k for k in found if not is_ours(packages[k])]
-            print(f"{label}: {len(third)} third-party crates")
-        crates = [c for c in components if c["version"]]
-        authors = sum(1 for c in crates if c["copyright"][0].startswith("Authors: "))
-        repository = sum(1 for c in crates if c["copyright"][0].startswith("Repository: "))
-        print(f"{len(components)} components, {authors + repository} crates without a copyright "
-              f"line of their own ({authors} fall back to authors, {repository} to the "
-              "repository)")
-        return
-    if args.check:
-        current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.is_file() else ""
-        if current != rendered:
-            sys.exit(f"{OUTPUT.relative_to(ROOT)} is out of date: run `just gen-licences`")
-        print(f"check-licences: {len(components)} components, up to date")
-        return
-    OUTPUT.write_text(rendered, encoding="utf-8")
-    print(f"wrote {OUTPUT.relative_to(ROOT)}: {len(components)} components")
+    for label in [None, *CONSOLES]:
+        output = OUTPUT if label is None else CONSOLES[label]["output"]
+        name = output.relative_to(ROOT)
+        try:
+            rendered, sets, packages, components = render(label)
+        except Unfetched as why:
+            if args.check:
+                print(f"check-licences: {name} skipped: {why}")
+                continue
+            sys.exit(f"{name}: {why}\nfetch the port's dependencies: `cargo fetch` in "
+                     f"{CONSOLES[label]['directory']}")
+        if args.counts:
+            counts(sets, packages, components)
+        elif args.check:
+            current = output.read_text(encoding="utf-8") if output.is_file() else ""
+            if current != rendered:
+                sys.exit(f"{name} is out of date: run `just gen-licences`")
+            print(f"check-licences: {name}: {len(components)} components, up to date")
+        else:
+            output.write_text(rendered, encoding="utf-8")
+            print(f"wrote {name}: {len(components)} components")
 
 
 if __name__ == "__main__":

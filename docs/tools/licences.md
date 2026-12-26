@@ -74,6 +74,37 @@ What the system supplies and no package carries (glibc, ALSA, Vulkan loaders,
 the Wayland client, `libX11`) is not listed. PipeWire's client library and the smaller X11
 and keyboard libraries are, because the AppImage carries copies. The mods shipped beside the game state their own licences on the MODS page.
 
+## On the consoles
+
+Both ports show EXTRAS > LICENCES with a list of their own, since a console program links
+none of the desktop's platform crates: `assets/ui/licences-psp.toml` and
+`licences-3ds.toml`, each embedded only in its own build (`cfg(target_os)` in
+`oag_ui_screens::licences`), parsed when the page is opened and dropped after. Rows and
+reader are the desktop's screens. `just gen-licences` writes all three files.
+
+- The crates come from `cargo tree` in the port's workspace, for its triple. A port whose
+  dependencies are not fetched is reported as `skipped:` by `just check-licences`, and a
+  list that is stale with them there fails. The port's `Cargo.lock` is left as it was.
+- `zstd`, `zstd-safe` and `zstd-sys` are not on the PSP list: its `zip` patch removes them.
+- What `cargo` does not know about is `CONSOLE_BUNDLED` in the script: PSP, LLVM's
+  `libunwind` (prebuilt in the `psp` crate); 3DS, `libctru`, `citro3d`, `newlib`, the
+  devkitARM start-up code and GCC's runtime. The 3DS set was read from the program's link
+  map. PromptFont and the Rust standard library are on both, and the launcher's Unbounded
+  lettering where a port's sources use the launcher.
+
+Licence texts fetched from upstream (checked 2026-12-26, with the toolchain versions the
+ports were built with):
+
+| File in `licences/` | Source |
+| --- | --- |
+| `libctru-NOTICE.txt` | the licence section of `devkitPro/libctru` `README.md`, branch `master` (libctru 2.7.0) |
+| `citro3d-NOTICE.txt` | `devkitPro/citro3d` `LICENSE`, branch `master` (citro3d 1.7.1) |
+| `newlib-COPYING.txt` | `devkitPro/newlib` `COPYING.NEWLIB`, branch `devkitPro` (newlib 4.6.0.20260123) |
+| `GCC-exception-3.1.txt`, `GPL-3.0-or-later.txt` | `gcc-mirror/gcc` `COPYING.RUNTIME` and `COPYING3`, branch `releases/gcc-16.1.0` |
+
+The devkitARM start-up code's MPL-2.0 is stated in the header of `devkitPro/devkitarm-crtls`'
+`3dsx_crt0.s` (1.2.6).
+
 ## Cost
 
 The data file is 759 KB, 104 KB under `gzip -9`, and is embedded in every build (not
