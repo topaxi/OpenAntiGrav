@@ -18,6 +18,7 @@ pub(super) type Plans<'a> = (
     &'a zone_lights::Plan,
     &'a nova_phong::Plan,
     &'a super::water::Plan,
+    &'a holo_billboard::Plan,
 );
 
 /// Binds each draw to its own submesh's material's texture.
@@ -30,7 +31,21 @@ pub(super) type Plans<'a> = (
 /// missing archive entry costs one lookup rather than one per submesh.
 pub(super) fn bind_textures(
     decoded: &psp2::Model,
-    (glow, twin, normals, emissive_add, tarmac, chevron, clocked, blend, snow, cells, phong, sea): Plans<'_>,
+    (
+        glow,
+        twin,
+        normals,
+        emissive_add,
+        tarmac,
+        chevron,
+        clocked,
+        blend,
+        snow,
+        cells,
+        phong,
+        sea,
+        holo,
+    ): Plans<'_>,
     mut diffuses: Pictures,
     model: &mut Model,
     report: &mut Report,
@@ -77,8 +92,9 @@ pub(super) fn bind_textures(
                 _ if twin_here.is_some() => twin_here.map(|t| t.first.as_str()),
                 _ if refraction::is_pictureless(material) => None,
                 Some(layer) => Some(layer.diffuse.as_str()),
-                None => clocked
-                    .picture(Some(index))
+                None => holo
+                    .advert(Some(index))
+                    .or_else(|| clocked.picture(Some(index)))
                     .or_else(|| emissive_add.colour(Some(index)))
                     .or_else(|| blend.first(Some(index)))
                     .or_else(|| nova_phong::colour(material))
@@ -106,7 +122,7 @@ pub(super) fn bind_textures(
                     alpha_pictures
                         .entry((map, colour.map(f32::to_bits)))
                         .or_insert_with(|| {
-                            let (texture, _) = decode_texture_form(map, &textures(map)?)?;
+                            let (texture, _) = colour_form(map, &mut *textures)?;
                             let picture = alpha_product::picture(&texture, colour)?;
                             Some(std::sync::Arc::new(crate::mesh::texture_offer::offer(
                                 picture,
@@ -169,7 +185,7 @@ pub(super) fn bind_textures(
                 .flatten()
                 .zip(path)
                 .and_then(|(tint, path)| {
-                    let (map, _) = decode_texture_form(path, &textures(path)?)?;
+                    let (map, _) = colour_form(path, &mut *textures)?;
                     tinted(&map, tint, SceneStore::Squared)
                 });
             let texture = match tinted_picture {
@@ -198,7 +214,13 @@ pub(super) fn bind_textures(
             // Positionally beside the diffuse, as `Model::lightmaps` is
             // defined; left empty for a model no material of which names one,
             // which is every Vita model.
-            if twin.any() || normals.any() || emissive_add.any() || blend.any() || clocked.any() {
+            if twin.any()
+                || normals.any()
+                || emissive_add.any()
+                || blend.any()
+                || clocked.any()
+                || holo.any()
+            {
                 debug_assert_eq!(model.pad_masks.len(), at);
                 model.pad_masks.push(
                     twin_here
@@ -206,7 +228,8 @@ pub(super) fn bind_textures(
                         .or_else(|| emissive_add.mask(Some(index)).cloned())
                         .or_else(|| normals.of(Some(index)).cloned())
                         .or_else(|| clocked.third(Some(index)).cloned())
-                        .or_else(|| blend.second(Some(index)).cloned()),
+                        .or_else(|| blend.second(Some(index)).cloned())
+                        .or_else(|| holo.layer(Some(index)).cloned()),
                 );
             }
             if tarmac.any() || chevron.any() || snow.any() || clocked.any_high() {
@@ -251,6 +274,7 @@ pub(super) fn bind_textures(
             if glow.has_layers()
                 || twin.any()
                 || clocked.any_second()
+                || holo.any()
                 || decoded.materials.iter().any(|m| m.lightmap.is_some())
             {
                 debug_assert_eq!(model.lightmaps.len(), at);
@@ -258,6 +282,7 @@ pub(super) fn bind_textures(
                     .map(|t| t.second.clone())
                     .or_else(|| layer.map(|l| l.texture.clone()))
                     .or_else(|| clocked.second(Some(index)).cloned())
+                    .or_else(|| holo.scanlines(Some(index)).cloned())
                     .or_else(|| {
                         decoded.materials[index]
                             .lightmap

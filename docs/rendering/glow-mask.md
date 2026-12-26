@@ -7,6 +7,11 @@ The bloom's four passes are recovered on
 reads it, and whether the pass runs at all. This page is that measurement,
 and the rules it gives for writing the mask.
 
+**A warning on originals taken with PPSSPP v1.20.4's software renderer** (2026-12-25): it lets alpha-0 texels
+stamp the mask where a `GREATER 0` alpha test should drop them
+([ppsspp-debugger.md](../reverse-engineering/ppsspp-debugger.md), "The software renderer skips an alpha test it
+should run"). Which readings on this page, if any, that reaches has not been checked.
+
 ## The bloom runs every race frame
 
 A logged, non-halting read watchpoint on `g_bloom_scratch_a` (`0x08a84cf8`),

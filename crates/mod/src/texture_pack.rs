@@ -15,14 +15,15 @@
 //! a mod to the game").
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use oag_texture::replacement_pack::Pack;
-use oag_texture::replacer::{Files, Replacements};
+use oag_texture::replacer::{Files, Names, Replacements};
 use serde::Serialize;
 
 use crate::{
     Container, Error, License, MANIFEST, Manifest, Mod, PackFormat, SCHEMA_KIND, SCHEMA_MAJOR,
-    TexturePack,
+    TexturePack, texture_file,
 };
 
 /// A pack's ini, at the pack's root.
@@ -326,49 +327,88 @@ impl Files for Mod {
     }
 }
 
-/// The pack `module` is, indexed over the mod's own files: a PPSSPP pack's `textures.ini`
-/// read once, a PCSX2 pack's file names read once, and the PNGs read as a texture asks for
-/// them.
+/// The pictures `module` gives `disc`: its own texture file's names ([`texture_file`]) and,
+/// when `keyed` says the pack was made for this disc's platform, the keys of the pack it is (a
+/// PPSSPP pack's `textures.ini` read once, a PCSX2 pack's file names read once). The PNGs are
+/// read as a texture asks for them. What one of the two cannot use is in
+/// [`Replacements::notes`] and leaves the other.
 ///
 /// # Errors
 ///
-/// The mod is not a texture pack, its ini will not read, or the pack hashes in a way this
-/// build does not compute (`oag_texture::replacer::Refused`).
-pub fn replacements(module: Mod) -> Result<Replacements, String> {
+/// Neither can be used: the texture file will not read, or the pack will not (its ini is
+/// missing, or it hashes in a way this build does not compute, `oag_texture::replacer::Refused`).
+pub fn replacements(
+    module: Mod,
+    disc: texture_file::For<'_>,
+    keyed: bool,
+) -> Result<Replacements, String> {
     let label = module.label();
-    let pack = module
-        .manifest
-        .texture_pack
-        .clone()
-        .ok_or_else(|| format!("{label}: not a texture pack"))?;
     let name = module.manifest.name.clone();
-    match pack.format {
-        PackFormat::Ppsspp => {
-            let text = module
-                .read_text(&pack.root)
-                .map_err(|e| e.to_string())?
-                .ok_or_else(|| format!("{label}: no {}", pack.root))?;
-            Replacements::new(&name, &text, Box::new(module))
-                .map_err(|why| format!("{label}: {why}"))
+    let pack = module.manifest.texture_pack.clone().filter(|_| keyed);
+    let (names, mut notes, failed) = match texture_file::read(&module, disc) {
+        Ok(Some(read)) => (read.names, read.problems, None),
+        Ok(None) => (Names::default(), Vec::new(), None),
+        Err(why) => (Names::default(), Vec::new(), Some(why)),
+    };
+    let Some(pack) = pack else {
+        if let Some(why) = failed {
+            return Err(why);
         }
+        let mut replacements = Replacements::by_name(&name, names, Box::new(module));
+        replacements.add_notes(notes);
+        return Ok(replacements);
+    };
+    notes.extend(failed);
+    let paths: Vec<String> = match pack.format {
+        PackFormat::Ppsspp => Vec::new(),
         PackFormat::Pcsx2 => {
-            let serial = pack
-                .serials
-                .first()
-                .cloned()
-                .ok_or_else(|| format!("{label}: the pack names no disc serial"))?;
             let below = format!("{}/", pack.root);
-            let paths: Vec<String> = module
-                .container
+            module
                 .names()
                 .into_iter()
                 .filter(|path| path.starts_with(&below))
-                .collect();
-            if paths.is_empty() {
-                return Err(format!("{label}: no files under {}", pack.root));
-            }
-            Ok(Replacements::pcsx2(&name, &serial, paths, Box::new(module)))
+                .collect()
         }
+    };
+    let ini = match pack.format {
+        PackFormat::Ppsspp => module.read_text(&pack.root).map_err(|e| e.to_string())?,
+        PackFormat::Pcsx2 => None,
+    };
+    let module = Arc::new(module);
+    let files = || Box::new(Shared(Arc::clone(&module)));
+    let keys = match pack.format {
+        PackFormat::Ppsspp => ini
+            .ok_or_else(|| format!("{label}: no {}", pack.root))
+            .and_then(|text| {
+                Replacements::new(&name, &text, files()).map_err(|why| format!("{label}: {why}"))
+            }),
+        PackFormat::Pcsx2 => match pack.serials.first() {
+            None => Err(format!("{label}: the pack names no disc serial")),
+            Some(_) if paths.is_empty() => Err(format!("{label}: no files under {}", pack.root)),
+            Some(serial) => Ok(Replacements::pcsx2(&name, serial, paths, files())),
+        },
+    };
+    let mut replacements = match keys {
+        Ok(mut keys) => {
+            keys.add_names(names);
+            keys
+        }
+        Err(why) if !names.is_empty() => {
+            notes.push(why);
+            Replacements::by_name(&name, names, files())
+        }
+        Err(why) => return Err(why),
+    };
+    replacements.add_notes(notes);
+    Ok(replacements)
+}
+
+/// A mod's files, for a [`Replacements`] that is built in more than one try.
+struct Shared(Arc<Mod>);
+
+impl Files for Shared {
+    fn read(&self, name: &str) -> Option<Vec<u8>> {
+        Files::read(&*self.0, name)
     }
 }
 

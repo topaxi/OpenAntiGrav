@@ -30,6 +30,7 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+pub mod copies;
 mod cursor;
 mod difficulty;
 mod found;

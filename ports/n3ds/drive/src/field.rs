@@ -110,9 +110,13 @@ pub struct Field {
     hulls: Vec<Option<Occluder>>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
-    /// What a Time Trial's or Speed Lap's HUD chases, from the circuit's `stats.xml`. No
-    /// times are kept yet, so it is never the player's own best.
-    record: Option<oag_hud::RecordTarget>,
+    /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
+    /// the player's own best once [`Self::chase`] has run.
+    pub(crate) record: Option<oag_hud::RecordTarget>,
+    /// The circuit's `stats.xml`, for [`Self::chase`].
+    pub(crate) stats: Option<oag_tables::track_stats::TrackStats>,
+    /// Which row of the records file this race is, and what it has filed there.
+    pub(crate) filing: crate::records::Filing,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
     /// Whether the person holds the rear view, which draws its own display and none of the
@@ -147,6 +151,8 @@ impl Field {
             None,
             None,
         );
+        let circuit = loaded.circuit;
+        let stats = loaded.track_stats;
         let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
         // What the desktop does after a load (`oag-game`'s `ai_choice`): the
         // original's driver flies the opponents, on the race box's default rung,
@@ -172,6 +178,7 @@ impl Field {
             })
             .collect::<Result<_, String>>()?;
         race.set_hull_locators(disc.title, locators);
+        let filing = crate::records::Filing::new(disc.title, choice, &circuit);
         let mut report = loaded.report;
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         if let Some(record) = &mut record {
@@ -181,6 +188,8 @@ impl Field {
             title: disc.title,
             circuit_hull,
             record,
+            stats,
+            filing,
             hud,
             hulls,
             race,

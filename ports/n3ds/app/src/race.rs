@@ -55,6 +55,7 @@ mod menu_gpu;
 mod meter;
 mod moving;
 mod picks;
+mod records;
 mod scene;
 mod shadow;
 mod sound;
@@ -667,6 +668,7 @@ struct Pass {
 /// Hands the person's craft to the autopilot and runs one tick with it: its first tick
 /// learns a speed plan, seconds on this console, which belongs to no frame.
 fn fly_itself(session: &mut Session) {
+    session.field.leave_no_record();
     session.field.race.core.sim.set_autopilot(true);
     session.tick(Pad {
         held: 0,
@@ -681,6 +683,7 @@ fn fly_itself(session: &mut Session) {
 /// on the even ticks (`--press square`), `fire@` on that tick alone (as an `--input-script`
 /// does), `absorb@` circle likewise, and `give` keeps the pickup slot full (`--give`).
 fn fly_test(session: &mut Session, asked: &str) {
+    session.field.leave_no_record();
     let mut words = asked.split_whitespace();
     let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
     let (mut hold, mut held, mut pressed, mut once, mut absorb) = (false, 0, 0, None, None);
@@ -880,6 +883,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         picks::opening(&offer)
     };
     let mut session = Session::new(&offer, &opening)?;
+    let (mut keeper, kept_lines) = records::Keeper::open(testing);
+    report.extend(kept_lines);
+    keeper.chase(&mut session.field);
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
@@ -1034,6 +1040,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if finished {
             flow.finished();
         }
+        if menu.is_none() && pass.is_none() && session.field.race.core.sim.finished() {
+            for line in keeper.file(&mut session.field) {
+                link.line(&line);
+            }
+        }
         let disc_screens = disc.as_ref().is_some_and(|shell| shell.end_race.is_some());
         let mut command = None;
         if menu.is_none() && down.contains(KeyPad::SELECT) {
@@ -1148,6 +1159,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if open_menu {
+            for line in keeper.file(&mut session.field) {
+                link.line(&line);
+            }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
             menu = Some(front(&offer, &session, disc.as_ref())?);
@@ -1170,6 +1184,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
                 session = Session::new(&offer, &pick)?;
+                keeper.chase(&mut session.field);
                 let pages = world.pages.take();
                 world = screen.loading(|| {
                     drop(world);
@@ -1198,6 +1213,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             println!("\x1b[2J\x1b[Hloading...");
             audio.stop();
             session = Session::new(&offer, &session.pick.clone())?;
+            keeper.chase(&mut session.field);
             for line in audio.load(&offer, &mut session) {
                 link.line(&line);
             }
@@ -1212,6 +1228,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             audio.begin(off, &mut session);
         }
         if fresh && autopilot {
+            session.field.leave_no_record();
             session.field.race.core.sim.set_autopilot(true);
         }
         let (x, y) = hid.circlepad_position();
@@ -1481,7 +1498,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         shown.clear();
         (last, owed) = (now(), 0.0);
     }
+    let in_pass = pass.is_some();
     if let Some(passing) = pass {
+        for _ in 0..3 {
+            link.line(&records::save_test());
+        }
         link.line("figures DONE");
         link.save();
         println!(
@@ -1495,6 +1516,15 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             }
             flush_and_wait();
         }
+    }
+    // Closed from the HOME menu or by the power button in a race: a leave, as the desktop's
+    // window closing is.
+    if menu.is_none() && !in_pass {
+        report.extend(keeper.file(&mut session.field));
+    }
+    for line in keeper.settle() {
+        link.line(&line);
+        report.push(line);
     }
     report.extend(audio.figures());
     link.close();

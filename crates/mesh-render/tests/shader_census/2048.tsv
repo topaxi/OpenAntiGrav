@@ -29,7 +29,7 @@
 14f7e2fed4eaa411	matcher:fragment_clock
 155f8188e6c5b0fa	generic
 15698966149a1b02	generic
-15945ca2ff07ac61	generic
+15945ca2ff07ac61	matcher:emissive_add
 15d253d85ee6b8bd	generic
 1635f6c6b56f6ab7	generic
 1688da973fdade3c	generic
@@ -100,7 +100,7 @@
 43951506dd685de6	matcher:glow_layer
 448cf96a3f2d3a88	generic
 44e26fe3870730b7	matcher:nova_phong
-4643cef5dd6e0cdc	generic
+4643cef5dd6e0cdc	matcher:nova_phong
 4649c4260632cfb8	generic
 46eb125a3230116a	generic
 47b8ed1ea5c7339c	matcher:emissive_add
@@ -267,7 +267,7 @@ aafc4b301105caad	matcher:emissive_add
 ab0b13e13b31d57e	matcher:emistint
 abeabf2c8d8e36c1	matcher:emistint
 abfd4bec42826faa	generic
-ac087ce164030901	generic
+ac087ce164030901	matcher:holo_billboard
 acbc8f568c0b9137	matcher:emissive_add
 ad3fc92c24cdb751	generic
 aeb36f5f031853d5	generic
@@ -307,7 +307,7 @@ ba5c7ebf78648e38	generic
 bb5d6bfb2c0ad1da	generic
 bd121437076f237d	generic
 bd3360b6720f1d0f	generic
-bda71969e8273356	generic
+bda71969e8273356	matcher:holo_billboard
 be29af86b0e17462	generic
 be527e811635f1b3	generic
 be799cd0d561be2d	matcher:glow_layer
@@ -316,7 +316,7 @@ c0e0c33db4712f45	matcher:emissive_add
 c17b623ba6865067	generic
 c21ad02c0228324b	generic
 c28c67a73c7ceb34	generic
-c34fb69801f20ddd	generic
+c34fb69801f20ddd	matcher:emissive_add
 c4f7f2b342409e9e	matcher:vertex_blend
 c536efa68bd251c5	generic
 c80818b430a216ce	generic

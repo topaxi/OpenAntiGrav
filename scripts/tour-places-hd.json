@@ -1,0 +1,224 @@
+{
+ "title": "hd",
+ "divisions": 6,
+ "ships": [
+  "Harimau",
+  "Feisar",
+  "Qirex",
+  "AG_Systems",
+  "Assegai",
+  "EGX",
+  "Goteki",
+  "Icaras",
+  "Mirage",
+  "Piranha",
+  "Triakis",
+  "Auricom",
+  "Harimau_c1",
+  "Feisar_c1",
+  "Qirex_c1",
+  "AG_Systems_c1",
+  "Assegai_c1",
+  "EGX_c1",
+  "Goteki_c1",
+  "Icaras_c1",
+  "Mirage_c1",
+  "Piranha_c1",
+  "Triakis_c1",
+  "Auricom_c1"
+ ],
+ "circuits": [
+  {
+   "id": "vineta-k",
+   "name": "Vineta K",
+   "menu": 0,
+   "reverse": false,
+   "track": "Data\\Environments\\01_Vineta_K\\track.vex",
+   "ship": "Harimau"
+  },
+  {
+   "id": "anulpha-pass",
+   "name": "Anulpha Pass",
+   "menu": 1,
+   "reverse": false,
+   "track": "Data\\Environments\\15_Anulpha_Pass\\track.vex",
+   "ship": "Feisar"
+  },
+  {
+   "id": "moa-therma",
+   "name": "Moa Therma",
+   "menu": 2,
+   "reverse": false,
+   "track": "Data\\Environments\\03_Track\\track.vex",
+   "ship": "Qirex"
+  },
+  {
+   "id": "chenghou-project",
+   "name": "Chenghou Project",
+   "menu": 3,
+   "reverse": false,
+   "track": "Data\\Environments\\04_Chenghou_Project\\track.vex",
+   "ship": "AG_Systems"
+  },
+  {
+   "id": "metropia",
+   "name": "Metropia",
+   "menu": 4,
+   "reverse": false,
+   "track": "Data\\Environments\\02_Track\\track.vex",
+   "ship": "Assegai"
+  },
+  {
+   "id": "sebenco-climb",
+   "name": "Sebenco Climb",
+   "menu": 5,
+   "reverse": false,
+   "track": "Data\\Environments\\10_Sebenco_Climb\\track.vex",
+   "ship": "EGX"
+  },
+  {
+   "id": "ubermall",
+   "name": "Ubermall",
+   "menu": 6,
+   "reverse": false,
+   "track": "Data\\Environments\\05_Ubermall\\track.vex",
+   "ship": "Goteki"
+  },
+  {
+   "id": "sol-2",
+   "name": "Sol 2",
+   "menu": 7,
+   "reverse": false,
+   "track": "Data\\Environments\\12_Sol_2\\track.vex",
+   "ship": "Icaras"
+  },
+  {
+   "id": "talons",
+   "name": "Talon's Junction",
+   "menu": 8,
+   "reverse": false,
+   "track": "Data\\Environments\\Talons_Junction\\track.vex",
+   "ship": "Mirage"
+  },
+  {
+   "id": "the-amphiseum",
+   "name": "The Amphiseum",
+   "menu": 9,
+   "reverse": false,
+   "track": "Data\\Environments\\Amphiseum\\track.vex",
+   "ship": "Piranha"
+  },
+  {
+   "id": "modesto-heights",
+   "name": "Modesto Heights",
+   "menu": 10,
+   "reverse": false,
+   "track": "Data\\Environments\\Modesto_Heights\\track.vex",
+   "ship": "Triakis"
+  },
+  {
+   "id": "tech-de-ra",
+   "name": "Tech de Ra",
+   "menu": 11,
+   "reverse": false,
+   "track": "Data\\Environments\\Tech_De_Ra\\track.vex",
+   "ship": "Auricom"
+  },
+  {
+   "id": "vineta-k-reverse",
+   "name": "Vineta K Reverse",
+   "menu": 0,
+   "reverse": true,
+   "track": "Data\\Environments\\01_Vineta_K\\track_reversed.vex",
+   "ship": "Harimau_c1"
+  },
+  {
+   "id": "anulpha-pass-reverse",
+   "name": "Anulpha Pass Reverse",
+   "menu": 1,
+   "reverse": true,
+   "track": "Data\\Environments\\15_Anulpha_Pass\\track_reversed.vex",
+   "ship": "Feisar_c1"
+  },
+  {
+   "id": "moa-therma-reverse",
+   "name": "Moa Therma Reverse",
+   "menu": 2,
+   "reverse": true,
+   "track": "Data\\Environments\\03_Track\\track_reversed.vex",
+   "ship": "Qirex_c1"
+  },
+  {
+   "id": "chenghou-project-reverse",
+   "name": "Chenghou Project Reverse",
+   "menu": 3,
+   "reverse": true,
+   "track": "Data\\Environments\\04_Chenghou_Project\\track_reversed.vex",
+   "ship": "AG_Systems_c1"
+  },
+  {
+   "id": "metropia-reverse",
+   "name": "Metropia Reverse",
+   "menu": 4,
+   "reverse": true,
+   "track": "Data\\Environments\\02_Track\\track_reversed.vex",
+   "ship": "Assegai_c1"
+  },
+  {
+   "id": "sebenco-climb-reverse",
+   "name": "Sebenco Climb Reverse",
+   "menu": 5,
+   "reverse": true,
+   "track": "Data\\Environments\\10_Sebenco_Climb\\track_reversed.vex",
+   "ship": "EGX_c1"
+  },
+  {
+   "id": "ubermall-reverse",
+   "name": "Ubermall Reverse",
+   "menu": 6,
+   "reverse": true,
+   "track": "Data\\Environments\\05_Ubermall\\track_reversed.vex",
+   "ship": "Goteki_c1"
+  },
+  {
+   "id": "sol-2-reverse",
+   "name": "Sol 2 Reverse",
+   "menu": 7,
+   "reverse": true,
+   "track": "Data\\Environments\\12_Sol_2\\track_reversed.vex",
+   "ship": "Icaras_c1"
+  },
+  {
+   "id": "talons-reverse",
+   "name": "Talon's Junction Reverse",
+   "menu": 8,
+   "reverse": true,
+   "track": "Data\\Environments\\Talons_Junction\\track_reversed.vex",
+   "ship": "Mirage_c1"
+  },
+  {
+   "id": "the-amphiseum-reverse",
+   "name": "The Amphiseum Reverse",
+   "menu": 9,
+   "reverse": true,
+   "track": "Data\\Environments\\Amphiseum\\track_reversed.vex",
+   "ship": "Piranha_c1"
+  },
+  {
+   "id": "modesto-heights-reverse",
+   "name": "Modesto Heights Reverse",
+   "menu": 10,
+   "reverse": true,
+   "track": "Data\\Environments\\Modesto_Heights\\track_reversed.vex",
+   "ship": "Triakis_c1"
+  },
+  {
+   "id": "tech-de-ra-reverse",
+   "name": "Tech de Ra Reverse",
+   "menu": 11,
+   "reverse": true,
+   "track": "Data\\Environments\\Tech_De_Ra\\track_reversed.vex",
+   "ship": "Auricom_c1"
+  }
+ ]
+}

@@ -278,6 +278,7 @@ const TITLE: &Title = &Title {
     score_pace: oag_title::pre_race::Sourced::chosen(
         oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,
     ),
+    hud_ps2: None,
     hud_art: &oag_title::HudArt {
         always_on: &[],
         raster: false,
@@ -288,6 +289,7 @@ const TITLE: &Title = &Title {
         text_shadow: None,
         text_outline_alpha: None,
         whole_pixel_text: None,
+        raster_text: None,
         sights: &oag_title::hud::Sights::Unread,
         pickup_backdrop_colour: None,
         pickup_colours: None,

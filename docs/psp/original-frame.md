@@ -2,8 +2,9 @@
 
 What Pulse USA (UCUS-98712, `BOOT.BIN` at `0x08804000`) does per frame, what it does once at
 load, and what it leaves out. Static reading in Ghidra, 2026-12-24, plus what earlier pages
-had already measured (cited). Only [the rate on a console](#7-the-rate-on-a-console) was measured
-with the game running. Confidence follows the
+had already measured (cited). [The rate on a console](#7-the-rate-on-a-console) and
+[the instruction counts](#8-instructions-per-part-the-original-beside-ours) were measured with the
+game running. Confidence follows the
 [rubric](../reverse-engineering/confidence-rubric.md); a static reading stays at 84 or below
 unless a disassembled branch or an earlier independent reading settles it.
 
@@ -187,6 +188,106 @@ It agrees with the present path (section 1): one vblank is asked for and a late 
 the next blank without catching up, so the rate falls in heavy scenes instead of locking to 30.
 Not measured: the rate at 333 MHz, and whether the processor or the GE is late.
 
+## 8. Instructions per part, the original beside ours
+
+Measured 2026-12-25 in PPSSPP: executed CPU instructions per part for Pulse USA and for our PSP
+race build, on Moa Therma (`03_Track`) and Outpost 7 (`07_Track`), forward, Venom, eight craft,
+weapons on, the player's craft flown by each program's Autopilot. These are cost figures only:
+an Autopilot run says nothing about physics.
+
+**Instructions are not cycles.** One VFPU instruction can do four lanes, and cache misses,
+uncached writes and FPU stalls do not show. Nothing HLE emulates is counted: the GE's drawing,
+`sceSas` mixing, `sceAtrac`, the kernel. The original makes about 1,000 syscalls a step, ours
+about 130 to 150. Both sides' clocks (222 or 333 MHz) do not enter.
+
+### Method
+
+- A private PPSSPP 1.20.4 (the release tag, built locally, not part of this repository) with the
+  CPU core set to Interpreter and function replacements off. A counter in the interpreter adds
+  one per executed instruction, per guest thread, under a shadow call stack (`jal`/`jalr` push,
+  `jr ra` pops). Annulled branch-likely slots are not executed and not counted.
+- A window is 300 pictures of the original (marker `Game_UpdateFrame`, `0x08804978`) or 300
+  simulation ticks of ours (marker `Race::tick`), with our build held at one tick a picture.
+  Four windows a boot, two boots, per circuit and side: 8 windows a cell, all from the first
+  lap's early part.
+- Setup: ours ran with difficulty `elite` and team Assegai. The original ran whatever its profile
+  held; the craft on screen looks the same, and team and difficulty were not verified.
+- Original: a function's group is that of its nearest ancestor with a name in
+  [`names.tsv`](../ghidra/functions/psp-pulse-usa/names.tsv). Ours: the DWARF inline chain of each
+  address (line tables only, which leave the code as built), library leaves shared out by caller.
+- Checks: in every window the call tree, the flat per-address counts and the total are equal;
+  our marker's entry count is 300 in 300 ticks; two boots agree within about 10 %. **Not done:**
+  a run with counting off compared by state hash, and a comparison against our program's own
+  time table (its parts are time, and its spans do not match these groups).
+- The original in this emulator runs at one step every 1/60 s (mean of `dt` read 150 times:
+  0.01670 s on 03, 0.01665 s on 07). A console shows 40 pictures a second in the countdown
+  ([section 7](#7-the-rate-on-a-console)).
+
+Confidence: the totals and the counter itself 90; the split of the original into groups 80; of
+ours 75 (inlining, and library calls shared out by caller).
+
+### Per step and picture
+
+Thousands of instructions, mean over 8 windows with the range. The original takes one step a
+picture. All threads are summed. The main thread holds all but: the original's sound timer
+thread, 27 (03) and 36 (07), and its ATRAC3 thread, under 1; ours' `oag_sound` thread, about 1.
+Ours here is one tick plus one picture, built from `a91f718663` (the fork-circuit
+progress search repaired).
+
+| Part | Original 03 | Ours 03 | Original 07 | Ours 07 |
+| --- | ---: | ---: | ---: | ---: |
+| collision (with the craft cage and pads) | 385 [324-433] | 303 [278-336] | 543 [429-595] | 291 [276-310] |
+| physics | 65 [62-67] | 80 [78-82] | 68 [65-74] | 78 [77-80] |
+| AI | 77 [60-85] | 72 [67-77] | 83 [75-89] | 61 [57-66] |
+| progress and standings | 5 [4-9] | 69 [68-71] | 6 [4-12] | 98 [92-116] |
+| weapons | 9 [8-12] | 1 [0-4] | 10 [9-12] | 0 |
+| sound | 55 [42-64] | 217 [209-222] | 73 [62-87] | 222 [217-231] |
+| HUD | 127 [122-140] | 113 [92-139] | 131 [124-145] | 128 [95-154] |
+| effects (trail, exhaust, shadow) | 63 [37-89] | 144 [49-236] | 141 [99-222] | 139 [66-206] |
+| scene and drawing | 272 [183-316] | 427 [391-497] | 319 [270-344] | 503 [428-580] |
+| rest | 56 [52-63] | 96 [74-114] | 67 [64-75] | 97 [78-111] |
+| **total** | **1,114 [1,028-1,201]** | **1,523 [1,322-1,662]** | **1,442 [1,313-1,544]** | **1,616 [1,529-1,759]** |
+
+- **The original's step costs more on 07 than on 03**, about 1.3 times: collision (+160), effects
+  (+80) and drawing (+50). Confidence 85.
+- VFPU: 8 to 10 % of the original's instructions, none of ours. Scalar FPU: about 9 % of the
+  original's, 25 to 28 % of ours.
+- Before the progress repair (build of `071573652d`) ours was 1,642 on 03 and 2,691 on 07, with
+  1,100 of 07's in progress and standings.
+
+### Per second of race
+
+Ours steps 60 times a second whatever the picture rate, and in these windows its tick part is
+798 (03) and 806 (07) thousand, its picture part (with the frame loop) 726 and 810. The
+original's cost is one step per picture; its sound thread (27 to 36 thousand a step) runs on
+time and is held at 60 a second below. Millions of instructions a second:
+
+| | at 60 pictures | at 40 | at 30 |
+| --- | ---: | ---: | ---: |
+| Original 03 | 67 | 45 | - |
+| Ours 03 | 91 | 77 | 70 |
+| Original 07 | 87 | 58 | - |
+| Ours 07 | 97 | 81 | 73 |
+
+At 60 pictures ours executes about 1.37 times the original's instructions on 03 and 1.12 times
+on 07. The original at 30 is not given: it was not seen there.
+
+### Where ours spends more
+
+Ranked by the excess per step and picture on 03 and 07. Causes named below were read in our
+source and in the call counts; savings were not tried.
+
+| # | Excess (03 / 07) | Where | Cheapest next step | Conf |
+| --- | --- | --- | --- | ---: |
+| 1 | sound, +160 / +150 | `TravelVoices::follow` (`crates/sound/src/sfx/travel.rs`) asks `Banks::limits` and `Banks::program`, each a `BTreeMap` lookup, for every slot on every tick before it knows whether anything flies: about 1,000 lookups and 93 thousand instructions a tick. `exp2` of the engine pitch goes through software `f64` (`__muldf3`, about 10) | leave early for an empty slot with nothing to follow, or look the cue up once a tick | 85 |
+| 2 | drawing, +155 / +185 | texture binds in `Circuit::bind` (`ports/psp/race/src/disc.rs`), 90 to 140, where the original calls lists recorded at load ([section 2](#2-drawing)). `u64` to `f32` conversions in the gantry clock's counting loop (`ReleaseWindow::ticks_inside`), about 500 a picture, 35 to 40 | count in `u32` in that loop; then record each texture's bind as a list | 75 |
+| 3 | progress, +64 / +92 | `Course::fix` and the along-course searches; the original keeps a cursor a craft | read what `Course::fix` searches each tick | 55 |
+| 4 | rest, +40 / +30, and `memcpy` in every group (about 100 in all) | the largest single caller is `Race::tick_body`, about 50 copies and 22 a tick | find the large by-value moves in the tick | 60 |
+| 5 | effects, +80 / 0 | `craft_shadow` 60 to 75, `shadow_occluder` 20 to 25, the exhaust ribbon (about 17) with a `powf` a segment (about 17 to 20 more) | the range between windows is wider than the gap: compare the same view before acting | 50 |
+
+Where ours spends less: collision (about 80 on 03, 250 on 07), AI and weapons.
+Ours may also draw less (not compared effect by effect).
+
 ## Not read, and how to read it
 
 - **Texture swizzling and EDRAM placement**: follow `Texture_BuildBindList` (`0x08928d4c`) and
@@ -198,5 +299,5 @@ Not measured: the rate at 333 MHz, and whether the processor or the GE is late.
 - **Fog per frame**: the callers of `Gu_Fog` (`0x08811748`).
 - **Clock in other modules**: search the disc's `.prx` files for `scePowerSetClockFrequency`.
 - **Live counts** (rays per tick, draws and list calls per frame, milliseconds in
-  `sceGeDrawSync`): breakpoints on `0x08816ac0`, `0x08810e98`, `0x08810598` and `0x0891e1b8`
+  `sceGeDrawSync`; [section 8](#8-instructions-per-part-the-original-beside-ours) has instructions, not these): breakpoints on `0x08816ac0`, `0x08810e98`, `0x08810598` and `0x0891e1b8`
   in PPSSPP.

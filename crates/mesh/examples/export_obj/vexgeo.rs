@@ -17,7 +17,7 @@ fn texture_set(
     entry: &str,
     data: &[u8],
 ) -> Result<Option<(usize, mesh::Ps2TextureSet)>> {
-    if mesh::embedded_texture_slots(data)?
+    if mesh::embedded_texture_slots(entry, data)?
         .iter()
         .any(Option::is_some)
     {
@@ -46,7 +46,7 @@ pub fn objects(
     let external = set.as_ref().map(|(_, set)| set);
     let textures = match external {
         Some(set) => mesh::resolve_texture_slots(data, &nodes, classes.texture, set),
-        None => mesh::embedded_texture_slots(data)?,
+        None => mesh::embedded_texture_slots(entry, data)?,
     };
     let unresolved: Vec<Value> = nodes
         .iter()

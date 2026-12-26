@@ -350,7 +350,15 @@ fn a_pcsx2_pack_is_recognised_by_its_replacements_folder() {
     assert_eq!(pack.root, "textures/SCES-54748/replacements");
     assert_eq!(pack.serials, ["SCES-54748"]);
 
-    let replacements = crate::texture_pack::replacements(module).unwrap();
+    let replacements = crate::texture_pack::replacements(
+        module,
+        crate::texture_file::For {
+            title: "wipeout-pulse",
+            platform: Some("ps2"),
+        },
+        true,
+    )
+    .unwrap();
     assert_eq!(replacements.keys(), 1);
     assert!(replacements.serves("SCES-54748"));
 }

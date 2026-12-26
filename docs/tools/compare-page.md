@@ -219,6 +219,8 @@ HUD clock, exhaust), and the craft is put back on the fed pose for the frame and
 pair made before it): Pulse PSP Talon's Junction White, refused at 0.777 units, passes at 0.000 units and 0.000
 degrees (edge correlation 0.34 before, 0.36 after); HD Talon's after `Restart Race` at 17.1 s is 0.000 units and
 0.088 degrees in one run, against 4.085 degrees without the hold (edge correlation 0.24 on the old pair, 0.25).
+The held frame also drops the craft's stale place on the course, so the hull's light scale is read at the pose
+([scene-light.md](../ghidra/functions/psp-pulse-usa/scene-light.md), "The scales").
 `--ticks 0` with an imposed `--hud-state`, the race shots' route, was tried for the grid pairs and dropped: the
 trackside GO board renders dark and the exhaust glow is missing at tick 0.
 
@@ -576,7 +578,7 @@ its `pair.json` has no failed check.
 | Title | Status | What matched | How |
 | --- | --- | --- | --- |
 | Pulse PSP | **works**, about 1.5 min per circuit (a mid-race **race shot** with the whole field: see "Race shots" below) | everything in the checks above | `PPSSPP_EXTRA_INI=<file from compare_env.py ppsspp-ini pulse-psp> scripts/ppsspp-start.sh <lane> <display> <port> <image>`, then `scripts/psp-pulse-pair.py --port P --home $PP_HOME --out D --track NN_Track --state <ppst>` (it resizes the SDL window to 960x544 for `psp-state.py`'s pause-menu clicks, loads the state, stops the CPU, resizes the window to the native 480x272 and crops the Xvfb root at the window origin: nothing is scaled), or `scripts/compare-pulse-psp-batch.py --out D` for all 24 kept states. No state yet: `psp-drive.py menu --unlock --track-down N --any-track` (about 105 s from a fresh profile, N from [the table](../reverse-engineering/ppsspp-debugger.md#every-circuit-not-three-the-dev-unlock-byte-2026-09-29)), then `psp-state.py save 1 --keep`. Full pipeline: [frame comparison](frame-compare.md) |
-| HD (PS3) | **works**, about 1.5 min per circuit | pose, camera, fov, clock | `export OAG_COMPARE_PLATFORM=hd-fury` before `scripts/emu-restore-state.sh` (so `rpcs3-drive.py` writes the profile's video settings into the private config **and** the game's custom config), restore the state with `--restart`, then `OAG_RPCS3_ATTACH=1 scripts/rpcs3-hd-pair.py --out D --team harimau --state <state>`: it resizes RPCS3's window to 1920x1080 (the default 1760x1072 window carries black bars), captures, and checks the frame is exactly 1920x1080. One state per circuit: `scripts/emu-hd-timetrial-state.sh <lane> <circuit-index> <team-rights> <classic 0\|1> <name>` (Track Select index 0 is Vineta K, 8 Talon's Junction; Harimau classic is 9 `right`s and a `down`). The state only names the circuit and craft: **the pair is taken after `Restart Race`, a few seconds into a fresh Time Trial**, so the clock is small and the double-counted resting turn small. `--team` carries HD's variant (`Assegai_c1` is the Fury Concept craft). |
+| HD (PS3) | **works**, about 1.5 min per circuit (RPCS3 0.0.43-20574: "HD/Fury tours" above) | pose, camera, fov, clock | `export OAG_COMPARE_PLATFORM=hd-fury` before `scripts/emu-restore-state.sh` (so `rpcs3-drive.py` writes the profile's video settings into the private config **and** the game's custom config), restore the state with `--restart`, then `OAG_RPCS3_ATTACH=1 scripts/rpcs3-hd-pair.py --out D --team harimau --state <state>`: it resizes RPCS3's window to 1920x1080 (the default 1760x1072 window carries black bars), captures, and checks the frame is exactly 1920x1080. One state per circuit: `scripts/emu-hd-timetrial-state.sh <lane> <circuit-index> <team-rights> <classic 0\|1> <name>` (Track Select index 0 is Vineta K, 8 Talon's Junction; Harimau classic is 9 `right`s and a `down`). The state only names the circuit and craft: **the pair is taken after `Restart Race`, a few seconds into a fresh Time Trial**, so the clock is small and the double-counted resting turn small. `--team` carries HD's variant (`Assegai_c1` is the Fury Concept craft). |
 | Pulse PS2 | **works for all 16 circuits** (2026-11-11, `gallery-pulse-ps2`; section below): one grid pair each, forward layout where the original's entry has one, widescreen, camera matched | pose, clock, circuit, layout, the state's `Aspect Ratio 16:9` (read back from the projection), the camera's look direction at the craft, PCSX2's `AspectRatio` | PCSX2 booted by `pcsx2-drive.py boot` with `OAG_COMPARE_PLATFORM=pulse-ps2` in the environment (its ini carries the profile's upscale, screenshot size and `AspectRatio 16:9`). States: `scripts/pcsx2-pulse-walk.py` (below) saves one per Track Select entry into `data/saves/pulse-ps2/`. Pair: `scripts/pcsx2-pulse-pair.py --slot S --state <p2s> --track NN_Track [--reversed] --out D --autopilot off --meta <json>`. Pose, craft, clock and **camera** (`pcsx2_state.camera`: eye, axes and fov of the object `Camera_SubmitScene` runs on, [camera.md](../ghidra/functions/ps2-pulse-eu/camera.md)) are read out of the state file's own EE RAM, the frame is PCSX2's GS screenshot of the loaded state taken while the VM runs on (the race clock is read before and after the grab and ours is rendered at its mean). **What is left is the original's `40/21` projection shown at `16:9`: ours draws everything 7.1 % wider** (camera.md) |
 | Pure (PSP) | **works** (2026-10-22, `pure-pairs`), about 30 s per pair once a state exists; twelve circuits (the Alpha, Beta and Classic leagues; 2026-11-11 `gallery-pure`), Feisar, Vector | pose, circuit, camera (the original's Close eye read at `(0, 3.000, -11.250)` in the body frame; ours' own chase rig is checked by the hull's px offset, 0 to 1 px), fov 60, race clock (read at the state's own first stop, the HUD tenth equal on 4 of 4) | **USA disc** (`data/images/pure-psp-usa.chd`, `UCUS98612` 2.00): every live Pure address is recovered on it; the EU image is not read. `PPSSPP_EXTRA_INI=<file from compare_env.py ppsspp-ini pure-psp> scripts/ppsspp-start.sh <lane> <display> <port> <usa image>`, then `scripts/psp-pure-pair.py --port P --home $PP_HOME --out D --track 01_Vineta_K --state <ppst> --class vector --team Feisar --autopilot off --meta <json>` (`OAG_SHOT_DISPLAY`, `DISPLAY`, `HOME`, `XDG_CONFIG_HOME` as for Pulse). States: `scripts/psp-pure-walk.py --port P --track-index N --keep data/saves/pure-psp/<name>.ppst` walks pad presses from a running race (`start`, Quit) or the Main Menu to Time Trial, Vector, Alpha, circuit N, Feisar, and saves a state 16 s after Track Selection (a fresh profile has only Vector and Venom and the Alpha league: Vineta K, Modesto Heights, Chenghou Project, Blue Ridge, directories `01_Vineta_K`, `03_Modesto_Heights`, `04_Chenghou_Project`, `07_Blue_Ridge`; **`--unlock --league N` writes Pure's dev-unlock byte and picks Beta (1: `08_Sinucit`, `09_Citta_Nuova_V`, `10_Sebenco_Climb`, `12_Sol_2`) or Classic (2: `ClassicsNS/01_Karbonis`, `02_Sagarmartha`, `03_Manor_Top`, `04_Mandrashee`, which `psp-pure-pair.py --track` takes as a `Data`-relative path and `--hull-differs` for the Classic hull)**). **Not matched: the plume glow and the ground shadow, the HUD (ours has no speed gauge and prints `TOTAL` where the original prints `BRONZE TIME`).** Details: "Pure (PSP) pairs" below |
 | 2048 (Vita) | **works for a grid before GO** (2026-10-22, `pairs-2048`), about 1 min per pair once Vita3K's shaders are cached; fourteen circuits (Empire Climb, Queens Mall and, from the DLC's HD Campaign node, Vineta K plus eleven more DLC circuits by "Eleven pairs through a renamed grid cell" below), Feisar, 8th on the grid | circuit, craft, grid slot (8/8 on both HUDs, by eye), window size 960x544, ours' settings; **no pose, camera or clock is read** (Vita3K has no state channel, and the race clock reads zero for the whole countdown) | Vita3K on its own weston and Xwayland (`vita3k-drive.py display`), a private `HOME`, `pref-path` and config, `SDL_AUDIODRIVER=dummy`, then `scripts/vita-2048-pair.py --out D --walk --event "2048 - Event 2" --node X Y --autopilot off --meta <json>` (`OAG_VITA3K_CACHE`, `OAG_VITA3K_CONFIG`, `OAG_VITA3K_DISPLAY`, `XDG_CONFIG_HOME` as for the others). It boots, waits on each screen by the frame's mean luma and the HUD's white text rather than a fixed sleep, taps the campaign event, pauses, Retries and grabs frames every 0.16 s through the countdown; the grid frame is the one 3 s after the HUD's first frame, ours renders tick `round(60 * 3.0)`. **Not matched: the lighting (the original is darker, mean grey 45 to 57; since 2026-10-26 ours runs 2048's own composite with the exposure held at the original's 1.15, mean grey 23 to 39, "Exposure" below), the grid pose (heading, and Queens Mall's pitch: ours rests 1.15 degrees nose-down of the original, which is the whole of its floor sitting 8 px high; the "hull 30 px up and left" reading of 2026-10-22 was the yellow-centroid metric catching other yellow, the nose tips agree to 2 px), and, on the DLC pair, the texture detail, shadows and hull shading (the lighting itself matches, 48.3 against 45.1 mean luminance, re-measured 2026-10-29).** The original's drawn-hull shake is patched out in its memory by the pair script (`--walk`), and its grid pose is read out of that memory with `--read-pose`. Details: "2048 (Vita) pairs" and "The hull shake and the grid pose" below |
@@ -2463,6 +2465,15 @@ Menu pairs are 2D and are not touched. A projection other than `40/21` is refuse
 projection (a Zone race grabs `1592x896` in both). The pair's page note says the picture is widened and that the original's HUD
 is therefore `7 %` wider than on a television. Self-test: `scripts/check-compare-environment.py` (`just check-docs`).
 
+**The whole-frame score punishes a HUD in its right place.** `theirs.png` widens the HUD with the world, so a cluster at the
+edge of the original's frame is up to 40 px off in it. When ours took the PS2's own HUD places, text size and outline, every race pair
+lost 0.13 to 0.36 of mean grey while the HUD's own boxes against `theirs-gs.png` improved on all 17 grid pairs
+([hud-text.md](../ghidra/functions/ps2-pulse-eu/hud-text.md#against-the-frames)). So the page's whole-frame score
+cannot judge a HUD change on a PS2 race pair; judge it on `theirs-gs.png`.
+
+**The refresh rate.** The 17 grid pairs were grabbed at 50 Hz (a `1820x1024` screenshot, 512 lines) and the Zone and menu pairs at
+60 Hz (`1592x896`). Ours is the 60 Hz console, so the pair scripts pass `--hud-50hz` to a 50 Hz race pair (`compare_env.ps2_refresh_flags`).
+
 **Rebuild and adopt.** `python3 scripts/pcsx2-pairs-widen.py data/reference/compare-page/pulse-ps2/<pair>...` remakes `theirs.png`,
 `side.png` and the scores from the stored grab (no emulator). `python3 scripts/pcsx2-pairs-widen.py --manifests
 data/reference/compare-page/*.toml data/reference/curated/*.toml` then writes the scores and the note sentence into the entries.
@@ -2895,10 +2906,13 @@ The forward layout is the one HD races: its start and lap line are Pulse's forwa
 circuits (Moa Therma, Talon's Junction, Tech de Ra: White; Metropia, The Amphiseum: Black), and Omega's on the
 three compared (Talon's Junction, Tech de Ra, The Amphiseum). 2048's line was not compared.
 
-**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
-differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
-HUD does not draw even with `--hud-pickup Turbo`; and a campaign event prints its medal target (`GOLD`) where
-ours, launched by `--track`, has no event to take it from and prints `TOTAL`.
+**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. One HUD
+difference remains, outside the score: a campaign event prints its medal target (`GOLD`) where ours, launched by
+`--track`, has no event to take it from and prints `TOTAL`.
+
+**The held Turbo.** Ours holds one wherever the original's picture does. `tour_rerender.py` reads that off the original's
+pickup slot (`holds_turbo`) and passes `--hud-pickup Turbo`, which draws the settled icon. In 2048 the slot is empty on
+the grid, in the nine single-race circuits, and at Modesto Heights 83 % and Queens Mall 63 % and 67 %.
 
 Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no memory readout.
 
@@ -2906,6 +2920,125 @@ Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no me
 needs ticks to exist has spawned (2048's magstrip sparks, `--pose-hold-ticks` draws them), and an effect with a period of
 about a second (2048's magstrip floor dodge) is drawn at a phase the recorded world clock does not pin, so it can be dark
 in ours and lit in the original ([2048-material-params.md](../formats/2048-material-params.md), "The magstrip wave").
+
+### Pulse (PSP) tours (2026-12-25)
+
+**The list** is `scripts/tour-places-pulse-psp.json`: the 32 entries of Track Select (16 circuits, White and Black, the
+four DLC packs' included, [dlc-pack.md](../formats/dlc-pack.md#running-a-pack-in-the-original-ppsspp)), in the menu's order, and
+the 12 teams in Ship Select's order; entry `i` flies team `i % 12`, so every team is on the page at least twice.
+
+```sh
+cargo build -p oag-game -p oag-raceplay --example circuit_places --bin oag-game
+XDG_CONFIG_HOME=data/scratch/<lane>/profile/cfg OAG_NO_AUDIO=1 \
+python3 scripts/psp-tour.py --lane <lane> --display 99 --port 49200        # every missing pair
+python3 scripts/psp-tour.py ... --circuit moa-therma-black --places lap-50  # take one again
+python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/pulse-psp-usa.chd
+```
+
+The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
+software renderer on a private memstick with a copy of the save and the packs.
+
+- **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
+  all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
+  unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
+- **A place** (`psp-pulse-pair.py --place`, `psp-drive.py hold_at`) writes the craft's rigid body on the line at ride
+  height and holds it for 180 of its own ticks. The velocity is written as zero every tick; along the normal the
+  game's position is kept within 2 units, so the hover creeps to its own ride height, and past that the craft is put
+  back (over a jump a craft let fall through those 2 units read 14 units/s at the stop).
+- **Hops.** The craft goes through every 1/24 of the lap short of the place first (`--via`, six ticks a hop), so the
+  game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
+  about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
+  Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
+- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
+  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
+  gave the close chase. The cause was not found.
+- **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
+  pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
+  (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
+
+About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
+
+**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
+`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
+the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+
+Seen in the set, neither fixed here:
+
+- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
+  running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
+  disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
+  `11_Track`), so a pack's circuit has none.
+- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
+  much fainter or not at all.
+
+### Pulse (PS2) tours (2026-12-25, `tours-ps2`)
+
+`scripts/tour-places-pulse-ps2.json` lists all 32 entries of Racebox's Track Select, each with the ship of the
+same circuit on PSP. `scripts/pcsx2-tour.py` takes them and `pcsx2-pulse-pair.py --tour-from` builds each
+pair. Run it with PCSX2 booted on a private data directory and a state on Track Select in Time Trial, Venom,
+with the unlock word set, in the refresh mode wanted (the pictures here are 50 Hz, `--hud-50hz` on ours).
+
+```sh
+python3 scripts/pcsx2-tour.py --slot S --track-select-state TS.p2s --work DIR   # every missing place
+python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/pulse-ps2-eu.chd
+```
+
+- **Menus.** The cursors are read back from RAM (Track Select `0x48DFA0`, Ship Select `0x470A4C`): presses are
+  lost or doubled on a loaded machine. The PS2 ship order differs from the PSP's, and the craft the menu calls
+  Mirage is the disc's `Mantis` hull (there is no `Data/Ships/Mirage`).
+- **Placing.** The rigid body is the PSP's layout (rows, position `+0x30`, transpose `+0xC0`, velocity
+  `+0x140`), written over PINE in batches while the VM runs, held with the PSP's sink allowance, and hopped
+  along the line first. Proven by writing a pose and seeing the craft at rest there with the camera following
+  (confidence 90). A grab is refused when the craft is more than 2 units off its place or faster than 6.
+- **Clocks.** The race clock is found between two states; the HUD's lap clock is `+0x100` above it and the
+  shield percentage `+0x94` (100.0 fresh, 89.84 and 99.28 after a wall clip; confidence 75, two clips seen).
+  The presented picture trails the grabbed state by 4 frames (0.08 s at 50 Hz): without taking that off, ours'
+  lap clock and record countdown read 0.1 s ahead on most places; with it, all six places of Talon's Junction
+  match digit for digit.
+- **Pictures.** The original is widened as the other PS2 pairs are (`theirs-gs.png` is kept). The held Turbo
+  icon that appears once the craft is put past the start line is read from the frame and drawn by ours too.
+- **The start board's GO** fades in and out for the whole race, so it is judged by eye only.
+- **The haze** on Talon's Junction and De Konstruct is the original's own fog drawn as if its near distance were negative; ours draws
+  the disc's. A circuit's `note` in the list of places is put on each of its pairs, and says so there.
+
+### HD/Fury tours (2026-12-25)
+
+**The list** is `scripts/tour-places-hd.json`: the 24 Time Trial layouts (the 12 circuits of Track Select and each one's
+reverse, the second hex row), the 12 teams' plain hulls on the forward ones and their Fury (`_c1`) hulls on the reverse.
+The four Zone circuits (`zone_1` to `zone_4`) are raced in Zone mode only and have no pair.
+
+```sh
+cargo build -p oag-game -p oag-raceplay --example circuit_places --bin oag-game   # then copy the binary somewhere that stays put
+source data/scratch/<lane>/env.sh      # emu-env.sh, plus OAG_COMPARE_PLATFORM=hd-fury and OAG_RPCS3_BIN
+nice python3 scripts/rpcs3-hd-tour.py --lane <lane> --oag-game <that copy>             # every missing pair
+nice python3 scripts/rpcs3-hd-tour.py ... --circuit talons --places lap-50             # take one again
+python3 scripts/compare_circuits.py lines --title hd --image data/images/hdfury-ps3-eu-dec.iso
+```
+
+**The emulator is RPCS3 0.0.43-20574**, the build the published HD pairs were taken with. The installed 0.0.44-20683 exposes
+a HD frame about 3.71x where 20574 gives 1.72x (`scripts/rpcs3-hd-adapt-probe.py`). The AppImage is from RPCS3's own release
+page (`RPCS3/rpcs3-binaries-linux`, tag `build-8183f6e328f4d9903b29325978db59226e5e7177`,
+`rpcs3-v0.0.43-20574-8183f6e3_linux64.AppImage`, sha256 `8df0abe5de313842ef56348efa8e21edec606caf78fa22a76e434ff71cf1d84d`,
+checked against the release's own digest), extracted under `data/tools/rpcs3-20574/`, never installed. Point
+`OAG_RPCS3_BIN` at its `squashfs-root/AppRun` and `OAG_RPCS3_APPIMAGE` at the AppImage; every `pair.json` records the version
+line the emulator logged and the AppImage's sha256. On it the published Talon's grid reproduces: mean luminance of the
+original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boot; confidence 70).
+
+- **`OAG_COMPARE_PLATFORM` must be set at boot.** The video settings are written into the private config when RPCS3
+  starts: without it the emulator's own overlays are on and a "hold START to resume" popup is in the frame.
+- **A cold boot per layout** (a restored save state paints garbage on the glass). `OAG_HD_MENU_WAIT` holds the walk's first
+  press while the Main Menu is still assembling on a loaded machine.
+- **A place** (`rpcs3-hd-pair.py --place`): the body is teleported onto the circuit's line at ride height with the line's
+  heading and held through `/proc/<pid>/mem` (`rpcs3_hd_hold.py`), keeping the game's own distance along the surface normal
+  within 2 units. The frame is taken after at least 6 game seconds and once the adapted luminance has stopped moving.
+  Refused: more than 2.5 units off the place, faster than 1.5 units/s, luminance still moving, or the camera moving more
+  than 0.2 units between the two shots.
+- **Ours takes the craft's whole attitude** (`--field-from`, slot 0) and the original's camera from its push buffer.
+- **The Turbo.** The original grants a Time Trial its free Turbo on the line crossing ([pickups.md](../gameplay/pickups.md)),
+  which a teleported craft has done and ours, posed, has not. The held state is read in the capture's pause and ours' HUD is
+  told what to draw (`--hud-state`, `--hud-pickup`), so the pickup row is not a comparison.
+
+About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 

@@ -186,6 +186,17 @@ def check_ps2_world_clock(root):
     assert pcsx2_state.world_clock(root / "state.p2s") is None
 
 
+def check_ps2_refresh():
+    """Ours' race text is set on the raster the PS2 original's grab was made at: 512 lines at 50 Hz, 448 at 60 Hz."""
+    def flags(size, **rec):
+        return ce.ps2_refresh_flags({"profile": "pulse-ps2", "original": {"gs_screenshot_size": size}, **rec}, ["--race"])
+    assert flags([1820, 1024]) == ["--race", "--hud-50hz"]
+    assert flags([1592, 896]) == ["--race"]
+    assert flags(None) == ["--race"]
+    assert flags([1820, 1024], profile="pulse-psp") == ["--race"]
+    assert flags([1820, 1024], kind="menu") == ["--race"]
+
+
 def check_hd_flame_clock():
     """An HD grab records the frame context's boot clock (`*0x00936fd4 + 0xc4`) as `flame_clock_s`, and a re-render puts it
     on ours as `--flame-clock` less the measured lag; a record without it, a non-HD record, or flags that carry one keep theirs."""
@@ -719,6 +730,7 @@ def main():
         check_safe_area(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_ps2_world_clock(Path(t))
+        check_ps2_refresh()
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_ps2_widened(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:

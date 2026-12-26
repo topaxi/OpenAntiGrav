@@ -296,6 +296,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     text_outline_alpha: None,
     // Read off the executable's glyph-quad builder and fitted on the 17 `2048-vita` race pairs
     // (`docs/formats/2048-hud.md`, "The text builder").
+    raster_text: None,
     whole_pixel_text: Some(oag_title::pre_race::Sourced::measured(
         oag_title::hud::WholePixelText { top_texels: 1 },
     )),

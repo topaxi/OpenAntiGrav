@@ -14,4 +14,19 @@ set -euo pipefail
 
 here="$(dirname "$(readlink -f "${0}")")"
 
-exec "$here/usr/bin/oag-game" "$@"
+game="$here/usr/bin/oag-game"
+
+# Libraries the program needs and a system may lack: it is linked against
+# libpipewire, and it opens the X11 and keyboard ones for its window. Each folder
+# is a set that is used whole, and only where the system lacks one of it: an
+# installed library matches the sound server, the drivers and the keymaps there.
+# The loader itself answers, by preloading the set into a shell that does nothing.
+for folder in "$here"/usr/lib/fallback/*/; do
+    names="$(cd "$folder" && echo *)"
+    if ! said="$(LC_ALL=C BASH_ENV='' LD_PRELOAD="$names" "$BASH" -c : 2>&1)" \
+        || [[ $said == *ld.so* ]]; then
+        export LD_LIBRARY_PATH="${folder%/}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+done
+
+exec "$game" "$@"

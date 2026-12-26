@@ -37,6 +37,18 @@ Two things any PSP program here has to keep to:
 `build.sh` (`circuit/`, `hello/`) does not build today, and neither takes
 `psp-maths.py`: their `f32::trunc` is the crate's broken one.
 
+### Memory
+
+Measure with the word `console`: without it PPSSPP reads 5 MB more free than a console has.
+Figures are the result files' `lowest free in the race`, which includes the load.
+
+`alloc_impl.rs` cuts requests up to 16 KiB out of 256 KiB chunks and gives a larger one a
+kernel block of its own, returned when freed. A chunk holds its memory until `oag_trim_heap`,
+which the menu calls between races, finds nothing live in it: without that the second race of a
+sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB every
+picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
+it makes 0 to 2.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
@@ -117,7 +129,9 @@ A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed wi
 banks' own PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound
 chip"). No announcer and no music. Holding L as a race starts, or `nosound` in `quick.txt`,
 races it silent; `keylog` writes every cue, voice start, stop and hold into `result-menu.txt`, which
-`ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. A race's block then ends
+`ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. `savetest` has a race that leaves no record write
+and remove a file as large as a full `records.toml` at its end, and says how long that took.
+A race's block then ends
 with `sound:` lines: voices alive, `sceSas` time, late grains, waveforms held and what did
 not load, and the race thread's time a tick.
 
@@ -159,6 +173,12 @@ keeps saying so and races the original's.
 Where the folder also holds the converted race, a menu left alone for 15 s runs the recorded
 races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for
 15 s more the autopilot starts with the choice as it stands.
+
+`records.toml` beside the program keeps the player's best lap and total per circuit, mode and
+class, in the desktop's own format, and the Time Trial and Speed Lap HUD chases it. It is written
+when a race finishes or is left, with a second copy `records.toml.new`; delete both to reset
+(`docs/architecture/persistence.md`, "A port's records file"). Test races and scripted drives
+write none.
 
 `settings.toml` in the same folder keeps the menu's picks in the desktop's `[race]` and `[ai]`
 sections and the POWER MODE as `power`; without one it is Performance:

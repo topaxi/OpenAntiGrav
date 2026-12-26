@@ -738,6 +738,66 @@ def _parse_vec(text, flag):
         raise SystemExit("%s: %r is not three numbers" % (flag, text))
 
 
+def basis(tangent, up):
+    """The craft's `(row0, row1, row2)` facing `tangent` with `up` above it: row2 = forward, row1 = up orthogonalised
+    against it, row0 = up x forward. Built this way round so the recorded rows' own orientation identity,
+    cross(row0, row1) = row2 (measured on 200/200 ticks), holds for the written basis without naming row 0 left or right."""
+    row2 = _normalized(tangent)
+    up = _normalized(up)
+    lean = up[0] * row2[0] + up[1] * row2[1] + up[2] * row2[2]
+    row1 = _normalized((up[0] - lean * row2[0], up[1] - lean * row2[1], up[2] - lean * row2[2]))
+    return _cross(row1, row2), row1, row2
+
+
+def write_body(dbg, body, rows, position, velocity):
+    """Write a pose into the rigid body at `body`: the basis rows, their transpose, position, velocity and zero angular
+    state. The caller holds the CPU at a tick boundary, so no frame integrates a half-written body."""
+    row0, row1, row2 = rows
+    dbg.write_f32s(body + BODY_ROW0, row0)
+    dbg.write_f32s(body + BODY_UP, row1)
+    dbg.write_f32s(body + BODY_FORWARD, row2)
+    dbg.write_f32s(body + BODY_POSITION, position)
+    # The transpose's columns are the rows' components, row-major at 0x10 stride like the rows themselves.
+    for slot in range(3):
+        dbg.write_f32s(body + BODY_TRANSPOSE + 0x10 * slot, (row0[slot], row1[slot], row2[slot]))
+    dbg.write_f32s(body + BODY_VELOCITY, velocity)
+    dbg.write_f32s(body + BODY_OMEGA, (0.0, 0.0, 0.0))
+    dbg.write_f32s(body + BODY_AVEL, (0.0, 0.0, 0.0))
+
+
+#: How far along the surface normal a held craft may settle from its place before it is put back: the hover's own
+#: play around the ride height. Past it there is no ground under the craft (a jump), and it would fall while held.
+HOLD_SINK = 2.0
+
+
+def hold_step(position, target, down):
+    """One tick of holding a craft at `target`: the position to write back over what the game integrated, at rest.
+    Along the surface normal (`down`, a unit vector) the game's own position is kept while it stays within `HOLD_SINK`
+    of the target, so the hover creeps to its own ride height; across it, and past that depth, the craft stays on the
+    target. The velocity is always written as zero: a craft over a jump would otherwise fall through that play."""
+    sink = sum((p - t) * d for p, t, d in zip(position, target, down))
+    if abs(sink) > HOLD_SINK:
+        return tuple(target)
+    return tuple(t + d * sink for t, d in zip(target, down))
+
+
+def hold_at(dbg, craft, position, tangent, up, ticks):
+    """Put `craft` at `position` facing `tangent` and hold it there at rest for `ticks` of its own updates, so the chase
+    camera, the hover and the render node settle on the place. Returns where the craft stands after the last tick."""
+    rows = basis(tangent, up)
+    down = tuple(-c for c in rows[1])
+    body = dbg.read_u32(craft + BODY_POINTER)
+    write_body(dbg, body, rows, position, (0.0, 0.0, 0.0))
+    seen = 0
+    for _ in dbg.each_hit(SHIP_UPDATE_CRAFT, ticks * 8, timeout=60, condition="a0 == 0x%08x" % craft):
+        at = struct.unpack("<3f", dbg.read(body + BODY_POSITION, 12))
+        write_body(dbg, body, rows, hold_step(at, position, down), (0.0, 0.0, 0.0))
+        seen += 1
+        if seen >= ticks:
+            break
+    return struct.unpack_from("<3f", dbg.read(body + BODY_POSITION, 12), 0)
+
+
 def _pad_target(args):
     """The (position, tangent, up) a pads CSV row asks for."""
     prefix = "before%.0f" % args.before
@@ -798,13 +858,7 @@ def place(args):
     # Built this way round so the recorded rows' own orientation identity -
     # cross(row0, row1) = row2, measured on 200/200 ticks - holds for the
     # written basis too, without ever naming row 0 left or right.
-    row2 = _normalized(tangent)
-    up = _normalized(up)
-    lean = up[0] * row2[0] + up[1] * row2[1] + up[2] * row2[2]
-    row1 = _normalized(
-        (up[0] - lean * row2[0], up[1] - lean * row2[1], up[2] - lean * row2[2])
-    )
-    row0 = _cross(row1, row2)
+    row0, row1, row2 = basis(tangent, up)
     velocity = tuple(c * args.speed for c in row2)
 
     dbg = Debugger(args.port)
@@ -826,21 +880,7 @@ def place(args):
             if hit != craft:
                 continue
             if not placed:
-                body = dbg.read_u32(craft + BODY_POINTER)
-                dbg.write_f32s(body + BODY_ROW0, row0)
-                dbg.write_f32s(body + BODY_UP, row1)
-                dbg.write_f32s(body + BODY_FORWARD, row2)
-                dbg.write_f32s(body + BODY_POSITION, position)
-                # The transpose's columns are the rows' components, row-major
-                # at 0x10 stride like the rows themselves.
-                for slot in range(3):
-                    dbg.write_f32s(
-                        body + BODY_TRANSPOSE + 0x10 * slot,
-                        (row0[slot], row1[slot], row2[slot]),
-                    )
-                dbg.write_f32s(body + BODY_VELOCITY, velocity)
-                dbg.write_f32s(body + BODY_OMEGA, (0.0, 0.0, 0.0))
-                dbg.write_f32s(body + BODY_AVEL, (0.0, 0.0, 0.0))
+                write_body(dbg, dbg.read_u32(craft + BODY_POINTER), (row0, row1, row2), position, velocity)
                 placed = True
                 print(
                     "placed at (%.2f, %.2f, %.2f), facing (%.3f, %.3f, %.3f), "

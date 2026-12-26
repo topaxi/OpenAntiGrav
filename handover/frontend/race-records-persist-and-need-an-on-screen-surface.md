@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-09-25
+updated: 2026-12-25
 summary: "Runtime-verify the live per-class records table on a real desktop; a campaign medal is still unfed"
 ---
 
@@ -208,10 +208,11 @@ than overlapping it).
 
 ## Next Steps
 
-- **Console ports keep no times yet.** `oag-records` and `SimRace::observation` are ready;
-  the 3DS and PSP ports still pass no bests to `RecordTarget::new` and write no file
-  (`docs/architecture/persistence.md`, "A port's records file"). Unverified: 3DS rename over
-  an existing file. A port's ghost would also need `oag-game`'s `ghosts.rs` file side.
+- **The console ports keep times** (`docs/architecture/persistence.md`, "A port's records
+  file"), checked on PPSSPP and Azahar only. Unverified on the real consoles; the 3DS's HOME
+  and power button, and a full card, are untried. Open: ghosts on a port, which need the file
+  side of `oag-game`'s `ghosts.rs`. The records and `toml` code costs the PSP about 280 KB of
+  a race's free memory.
 
 2. **Runtime-verify the live per-class table on a real desktop** - the one
    thing this change could not confirm itself, for the same reason

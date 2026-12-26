@@ -67,6 +67,8 @@ fn packs() -> Option<String> {
 }
 
 const TO_LAN: &str = "boot; select multiplayer; press cross; select multiplayer_lan; press cross";
+/// The host's last step: its game closing ends the race for a joiner that is still loading.
+const STAY: &str = "wait 6000";
 
 /// The host takes an add-on team the joiner's install has no pack for: START is refused until
 /// the host changes it, and neither Ship Select offers it once the joiner is in the room.
@@ -90,7 +92,7 @@ fn a_lan_room_starts_only_with_picks_everybody_can_load() {
          expect stage=menu; select ship; press cross; until screen.id=ship-select; \
          expect rows!=Harimau; select Feisar; press cross; until rows=ship within 600; \
          wait 2000; select start; press cross; until stage=race within 20000; \
-         expect race.team=Feisar"
+         expect race.team=Feisar; {STAY}"
     );
     let joiner = format!(
         "{TO_LAN}; wait 6000; select lan_join; press cross; until screen=join; \
@@ -130,7 +132,7 @@ fn a_lan_joiner_whose_last_ship_the_host_lacks_is_not_ready_until_they_pick() {
          select launch_race; press cross; until screen=picker; press cross; \
          until rows=ship within 6000; until rows=seat(1) within 20000; wait 3000; \
          select start; press cross; wait 3000; expect stage=menu; \
-         wait 12000; select start; press cross; until stage=race within 20000"
+         wait 12000; select start; press cross; until stage=race within 20000; {STAY}"
     );
     let joiner = format!(
         "{TO_LAN}; wait 6000; select lan_join; press cross; \

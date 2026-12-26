@@ -185,6 +185,11 @@ pub struct MenuSkin {
     /// starts at its first glyph's ink" and "Pulse's text pens step up to whole units"). `false`
     /// lays the pen out on the advance alone.
     pub bearing_pens: bool,
+    /// Whether a text draws in one pass in its own colour, its `BorderColor` ignored: the face's
+    /// dark rim shows at the text's alpha, and each quad is half a unit wider than its cell on
+    /// every side. **Measured on Pulse PS2**, whose race HUD draws through the same code
+    /// (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`, "The outline").
+    pub one_pass_text: bool,
     /// Whether a selection screen's `font="default"` rows draw at their authored
     /// scale in the one face the title has (`true`: HD and Omega, which load no
     /// `menu`-role face) or as the `menu` face scaled by Pulse's `default` over
@@ -643,6 +648,7 @@ mod tests {
         stats_font: None,
         snapped_pens: false,
         bearing_pens: false,
+        one_pass_text: false,
         default_face_is_row_face: false,
         first_row_y: Some(32.0),
         row_extra_leading: Some(6.0),
