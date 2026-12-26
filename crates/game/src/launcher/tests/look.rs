@@ -19,8 +19,9 @@ use oag_ui_screens::shell::launcher::{Candidate, Chooser, State, cards, steam};
 use crate::launcher::add::{Added, Checked, Kind, SkinGame, Unteamed};
 use crate::launcher::{Launcher, draw, not_found_notice_desktop};
 
-/// Pixels a grid unit in these tests' sheet.
-const PIXELS: f32 = 1.0;
+/// Pixels a grid unit in these tests' sheet: the fewest at which text is set at the size the
+/// desktop and a phone show it at.
+const PIXELS: f32 = 2.0;
 
 /// Colours no launcher drawing would hold by itself, each field its own.
 const LOUD: Theme = Theme {
