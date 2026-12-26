@@ -173,7 +173,15 @@ Omega, FLASH and PHANTOM, two seeds, on Pulse's numbers and on the new ones: 304
 driver, the default, no finishing time moves by a tick, and no opponent meets either clock. On this project's
 driver two races end differently, both PHANTOM on 2048: on Altima one opponent finishes 26 s later, and on `park`
 one that used to be put back three times by the clock near sample 180 is put back once and does not finish.
-One race each, so they say that the rule reaches this driver, not that it helps or harms it.
+Ten seeds on each of the two, PHANTOM, before and after: on Altima all 70 opponents finish both ways, with 9
+put-backs before and 10 after; on `park` 69 of 70 finished before and 67 after, with 15 put-backs before and 11
+after. The craft that do not finish are wrecked with an empty shield while racing at 180 to 210 units a second,
+one before and three after. None is left standing: outside a wreck no craft stays within 40 units for more than
+5.8 s, the same before and after. Three wrecks are too few to say whether the rule costs this driver anything.
+
+**The older titles do not move.** Pulse on `03_Track`, `07_Track` and `16_Track`, and Pure and HD on their
+default circuits, reach the same state hash at tick 1800 before and after, on either driver, and this
+project's driver learns the same speed plans to the last digit.
 
 ### Where the four second clock is wrong for a player
 

@@ -57,7 +57,7 @@ fn source_of(title: &str) -> Option<String> {
     path.map(|path| path.display().to_string())
 }
 
-fn circuits(source: &str) -> Vec<(String, String)> {
+pub(crate) fn circuits(source: &str) -> Vec<(String, String)> {
     let opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .unwrap_or_else(|e| panic!("{source}: {e:#}"));
     let title = opened.title;

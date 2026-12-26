@@ -302,3 +302,23 @@ fn a_recording_plays_back_on_the_clocks_it_was_made_with() {
     assert_eq!(play(ResetClocks::OWN_2048).expect("the same states"), 900);
     assert!(play(ResetClocks::HD_EVENTS).is_err());
 }
+
+/// Pulse, Pure and HD/Fury race on the table they always did, on any circuit.
+#[test]
+fn the_older_titles_keep_pulses_table() {
+    for title in [&oag_pulse::TITLE, &oag_pure::TITLE, &oag_hd::TITLE] {
+        for circuit in [title.race.track, "foreign:x"] {
+            assert_eq!(
+                crate::respawn::reset_triggers_for(
+                    &title.reset_enables,
+                    title.reset_clocks.on(circuit),
+                    None
+                ),
+                oag_race::recovery::ResetTriggers::PULSE,
+                "{} on {circuit}",
+                title.name
+            );
+        }
+        assert!(title.reset_clocks.by_circuit.is_empty(), "{}", title.name);
+    }
+}

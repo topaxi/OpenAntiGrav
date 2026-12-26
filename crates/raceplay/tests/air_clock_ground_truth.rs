@@ -187,3 +187,46 @@ fn the_circuit_decides_in_omega() {
         r"Feisar2048\3",
     );
 }
+
+/// Every circuit the two games ship, by the clocks of its era: 2048's ten give 2048's, all the
+/// others, the HD and Fury packs' in 2048 among them, HD's.
+#[test]
+#[ignore = "needs a disc image; see the module docs"]
+fn every_circuit_has_the_clocks_of_its_era() {
+    use oag_title::recovery::ResetClocks;
+    const OWN: [&str; 10] = [
+        "altima",
+        "arena",
+        "bridge",
+        "cathedral",
+        "mall",
+        "park",
+        "sol",
+        "square",
+        "subway",
+        "tower",
+    ];
+    for (name, title) in [("2048", &oag_2048::TITLE), ("omega", &oag_omega::TITLE)] {
+        let Some(source) = source(name) else {
+            continue;
+        };
+        let (mut own, mut hd) = (0, 0);
+        for (id, entry) in crate::air_time_sweep::circuits(&source) {
+            let is_own = OWN.contains(&id.to_ascii_lowercase().as_str());
+            let expected = if is_own {
+                own += 1;
+                ResetClocks::OWN_2048
+            } else {
+                hd += 1;
+                ResetClocks::HD_EVENTS
+            };
+            assert_eq!(
+                title.reset_clocks.on(&entry),
+                expected,
+                "{name} {id} {entry}"
+            );
+        }
+        println!("{name}: {own} of 2048's, {hd} of HD's");
+        assert_eq!((own, hd), (10, 28), "{name}");
+    }
+}
