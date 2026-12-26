@@ -80,7 +80,9 @@ catalogue (2026-12-26). The seed is presentation only, no part of `World` or a s
 
 - It is the seed the race drew its field from (`Options::roster_seed`), mixed with the circuit's entry name. That is
   new at each launch from the menus, kept by RESTART RACE and RACE AGAIN (which draw a new world seed over the same
-  field), the same for every player of a network race, and written in a replay. The original's clock is not
+  field), the same for every player of a network race, and written in a replay. A network race outside a Tournament
+  has no field seed of its own and takes the server's race seed: drawn per race by the online lobby and per hosting
+  by a LAN host, and fixed at `--seed` (default 1) on an `oag-server` run by hand, which repeats its adverts. The original's clock is not
   reproduced: the draw is a fresh one, not the one the original would make at the same uptime.
 - A Tournament's legs share the field seed and differ by the circuit name. A circuit raced twice on one field seed
   would repeat its adverts.
@@ -88,9 +90,10 @@ catalogue (2026-12-26). The seed is presentation only, no part of `World` or a s
 - `--advert-seed` imposes the original's (`docs/tools/oag-game.md`). `psp-pure-pair.py` records it as
   `original.advert_seed`; `scripts/pure-advert-seeds.py` reads it from an older pair's save state.
 
-**Against the original** (2026-12-26): at the seed read from RAM, Citta Nuova draws the six names captured above at
-both loads and Sebenco Climb its five (`billboard_adverts_ground_truth`,
-`pures_seeded_pool_draws_what_the_original_showed`). Over 97 Pure pairs re-rendered with their states' seeds (87 race
+**Against the original** (2026-12-26): at each circuit's seed read from RAM, 41 of the 41 colour slots ours draws on
+the eight circuits with any name the original's advert (the original fills a 42nd, Vineta K slot 4, which no quad of
+ours shows). Citta Nuova at both loads and Sebenco Climb are held by `billboard_adverts_ground_truth`,
+`pures_seeded_pool_draws_what_the_original_showed`. Over 97 Pure pairs re-rendered with their states' seeds (87 race
 pairs carry one), against the same binary on Pulse's counter, 22 improve in mean grey difference and none worsens
 (summed 590.2 to 580.9).
 
