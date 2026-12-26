@@ -35,3 +35,29 @@ fn every_listed_pulse_song_lies_where_it_is_said_to() {
         assert!(read == entry, "song {:08x}", song.at);
     }
 }
+
+/// A console lists with [`oag_music::riff_listing`], which links no reader but ATRAC3+'s: it
+/// has to give the desktop's entries, by the found route (Pulse) and the declared one (Pure).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_console_listing_is_the_desktops_for_pulse_and_pure() {
+    for (name, title) in [
+        ("pulse-psp-usa.chd", oag_pulse::TITLE),
+        ("pure-psp-usa.chd", oag_pure::TITLE),
+    ] {
+        let Some(image) = oag_testdata::image(name) else {
+            continue;
+        };
+        let mut archives = Archives::open(&image.to_string_lossy(), title).expect("it opens");
+        let desktop = oag_music::listing(title, &mut archives).expect("a listing");
+        let console = oag_music::riff_listing(title, &mut archives).expect("a listing");
+        assert!(desktop.len() >= 16, "{name}: {} songs", desktop.len());
+        let key = |songs: &[oag_music::Entry]| {
+            songs
+                .iter()
+                .map(|song| (song.at, song.seconds.to_bits()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(key(&desktop), key(&console), "{name}");
+    }
+}
