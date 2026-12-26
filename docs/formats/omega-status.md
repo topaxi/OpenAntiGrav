@@ -1551,11 +1551,14 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   2.5x scale would clip more**; it is not a verdict either, because the
   original writes fp16 and tonemaps afterwards.
 
-  **Not wired, recovered:** the shadow-light factor on the prelit term
+  **Not wired, recovered:** the shadow-light factor on the lightmapped prelit term
   (`0.75 + 0.25 * sat(N.L_shadow) + ...`, general in presence across the 4,664
-  shaders and fixed in form in only 1,780), left at 1 (**chosen, not
-  measured**); and the vertex-colour variant of the same curve (`NOVAColor`),
-  which needs role bits the PS4 material container does not yet provide.
+  shaders and fixed in form in only 1,780), left at 1 there (**chosen, not
+  measured**).
+  **Vertex-lit surfaces, the fog-only pictures, the two-pair sign and the light cones** (2026-12-26):
+  wired from their own GCN programs, with the shadow-light factor on the vertex-lit surfaces
+  ([`lightmap-prelit.md`](../ghidra/functions/ps4-omega-eu/lightmap-prelit.md), "The vertex-lit
+  permutation" and the three sections after it).
 
   **The `Tonemap.*` block is applied** (`omega-tonemap`, 2026-10-05). Its consumer
   is `ToneMap_ApplyEnvSettings` (`0x01620980`), which reads the block through the

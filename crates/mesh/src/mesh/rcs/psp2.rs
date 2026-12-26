@@ -65,6 +65,7 @@ mod glass_reflect_opacity;
 mod glow;
 mod holo_billboard;
 mod hull_colour;
+mod light_cone;
 mod lit_alpha;
 mod normal_map;
 mod nova_phong;
@@ -89,6 +90,7 @@ mod two_taps;
 mod uv_flip;
 mod uv_keys;
 mod vertex_blend;
+mod vertex_lit;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
@@ -439,6 +441,7 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let cones = light_cone::plan(&decoded, ps4, &mut glow.emissive);
     // The `alpha_emissive` families add the picture's alpha times `glowtinrt` after the light.
     alpha_emissive::plan(
         &decoded,
@@ -578,6 +581,7 @@ fn build_scanned(
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
+    let vertex_lit = vertex_lit::plan(&decoded, ps4, &mut *textures);
     let unlit_emissive = vita_slots::unlit_emissive(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
@@ -722,6 +726,14 @@ fn build_scanned(
                 Lighting::UNLIT,
             ),
             None if sign_glow => ([1.0; 4], 0.0, role, Lighting::UNLIT),
+            None if cones.of(submesh.material).is_some() => (
+                [1.0; 4],
+                0.0,
+                role | cones
+                    .of(submesh.material)
+                    .map_or(0, |c| c.slot << crate::mesh::slots::MATERIAL_SHIFT),
+                Lighting::UNLIT,
+            ),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (zone_tags::FOG_FLAT, 0.0, role, Lighting::UNLIT)
@@ -774,36 +786,57 @@ fn build_scanned(
             .is_some_and(|m| unlit_emissive.get(m) == Some(&true))
         {
             lighting = Lighting::UNLIT;
+            report.unlit_picture_submeshes += usize::from(ps4 && !place.hidden);
         }
         if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
         // **A vertex-lit surface**: a submesh whose declaration names `NOVAColor` and no
-        // lightmap. Its vertex program lays `scale * rgb + bias` on the baked colour and passes
-        // `a` on as the sun's mask, and its fragment program adds the two to the sun and
-        // multiplies the albedo - **no constant ambient** (docs/formats/2048-material-params.md,
-        // "Vertex-lit and lightmapped combines"). The marker rides `sun_mask`, which
-        // `shade.wesl` reads as `2 + mask`.
+        // lightmap. Its vertex program lays `scale * rgb^power + bias` (2048 has no power) on the
+        // baked colour and passes `a` on as the sun's mask, and its fragment program adds the two
+        // to the sun and multiplies the albedo - **no constant ambient**
+        // (docs/formats/2048-material-params.md, "Vertex-lit and lightmapped combines", and
+        // docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md, "The vertex-lit permutation").
+        // The marker rides `sun_mask`, which `shade.wesl` reads as `2 + mask`.
         let vertex_sign = submesh
             .material
             .is_some_and(|m| vertex_tinted.get(m) == Some(&true));
-        let nova_vertex = !ps4
-            && !vertex_sign
-            && lit > 0.5
-            && twin_here.is_none()
-            && !submesh.colours.is_empty()
-            && submesh.lightmap_texcoords.is_empty();
-        if nova_vertex {
-            lighting.ambient = false;
-        }
-        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {
             &submesh.colours
         } else {
             &submesh.vita_vertex_colour1
         };
+        let hull_factor = hull_colour.of(submesh.material)
+            && lit > 0.5
+            && twin_here.is_none()
+            && !vertex_colour1.is_empty()
+            && submesh.lightmap_texcoords.is_empty()
+            && tarmac.of(submesh.material).is_none()
+            && !glass.is_ice(submesh.material);
+        let nova_colours = if ps4 {
+            &submesh.ps4_nova_colour
+        } else {
+            &submesh.colours
+        };
+        // Omega's snow and tarmac roads write their own vertex channels.
+        let lit_by_nova = submesh
+            .material
+            .is_some_and(|m| vertex_lit.get(m) == Some(&true));
+        let nova_vertex = lit_by_nova
+            && !vertex_sign
+            && lit > 0.5
+            && twin_here.is_none()
+            && !(ps4 && hull_factor)
+            && !nova_colours.is_empty()
+            && submesh.lightmap_texcoords.is_empty()
+            && (!ps4 || snow.role(submesh.material) == 0)
+            && (!ps4 || tarmac.of(submesh.material).is_none());
+        if nova_vertex {
+            lighting.ambient = false;
+        }
+        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         let submesh_vertex_colour1 = vertex_colour1;
         let alpha_ramp = submesh
             .material
@@ -812,13 +845,6 @@ fn build_scanned(
                 m.name.to_ascii_lowercase().contains("engine_additive")
                     || shield_lightning::is_shield(m)
             });
-        let hull_factor = hull_colour.of(submesh.material)
-            && lit > 0.5
-            && twin_here.is_none()
-            && !vertex_colour1.is_empty()
-            && submesh.lightmap_texcoords.is_empty()
-            && tarmac.of(submesh.material).is_none()
-            && !glass.is_ice(submesh.material);
         if hull_factor && !place.hidden {
             let name = submesh
                 .material
@@ -943,7 +969,7 @@ fn build_scanned(
             let texcoord2 = blend
                 .texcoord2(submesh.material, submesh.vita_vertex_colour1.get(i))
                 .unwrap_or(texcoord2);
-            let (colour, sun_mask) = match submesh.colours.get(i) {
+            let (colour, sun_mask) = match nova_colours.get(i) {
                 _ if hull_factor && vertex_colour1.get(i).is_some() => {
                     hull_colour::vertex(vertex_colour1[i])
                 }
@@ -1000,11 +1026,7 @@ fn build_scanned(
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
-                .vertex_tint(
-                    submesh.material,
-                    submesh.vita_vertex_colour1.get(i),
-                    (colour, sun_mask),
-                )
+                .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))
                 .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
             // The one-pair sign's tint is its `VertexColour1`, interpolating as the varying does.
             let colour = match submesh.vita_vertex_colour1.get(i) {
@@ -1128,7 +1150,9 @@ fn build_scanned(
             look: crate::mesh::Look::of(
                 &mut model.looks,
                 crate::mesh::material::Material::of(
-                    holo.surface(submesh.material)
+                    cones
+                        .surface(submesh.material)
+                        .or_else(|| holo.surface(submesh.material))
                         .or_else(|| clocked.surface(submesh.material))
                         .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
@@ -1188,6 +1212,7 @@ fn build_scanned(
             &phong,
             &sea,
             &holo,
+            &cones,
         ),
         pictures,
         &mut model,
@@ -1195,7 +1220,7 @@ fn build_scanned(
         textures,
         ps4,
     );
-    transparency::route(&decoded, &mut model, &mut report, ps4);
+    transparency::route(&decoded, &cones, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
     Ok((model, report))
 }

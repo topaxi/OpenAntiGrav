@@ -18,6 +18,7 @@ mod hd_zone_wave_census_ground_truth;
 mod omega_hull_vertex_colour_ground_truth;
 mod omega_material_clock_ground_truth;
 mod omega_pvs_placement_ground_truth;
+mod omega_vertex_lit_ground_truth;
 mod psp2_airbrake_flaps_ground_truth;
 mod psp2_backface_cull_ground_truth;
 mod psp2_banner_skin_ground_truth;
