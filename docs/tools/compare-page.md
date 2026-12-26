@@ -2998,7 +2998,13 @@ What differs, by eye, at the ten highest RMSE places (seen once each, causes not
 | Talon's Black, grid | the veil and GO | real, and phase |
 | Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
 
-The veil is on both layouts of Talon's Junction; on the contact sheets the other circuits' blacks match.
+The veil is the original's own fog: the PS2 draws a circuit's linear fog with the near distance negated, so
+the floor at the eye is `colour * near / (far + near)` (measured from a GS dump, confidence 90; the code that
+computes it is not read). Ours draws the fog the disc authors and no picture was adjusted. It shows clearly on
+Talon's Junction (both layouts), mildly on Basilico Black, De Konstruct and Fort Gale: the darkest 1 % of the
+original sits above ours by 40 to 55 levels on Talon's and 8 to 18 on the others (median over the six places,
+rows 130 to 510).
+
 Outside the ten:
 
 - Vostok Reef draws moving caustic light on the road in ours and none in the original.
