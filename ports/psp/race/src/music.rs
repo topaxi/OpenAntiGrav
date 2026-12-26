@@ -390,7 +390,7 @@ pub(crate) fn note(line: String) {
 pub(crate) fn figures() -> String {
     let get = |of: &AtomicU32| of.load(Ordering::Relaxed);
     format!(
-        "music: {} blocks, underruns {}, fewest held {} of {RING} at block {}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x}), starts {}, writes {}",
+        "music: {} blocks, underruns {}, fewest held {} of {RING} at block {}, loops {}, card waits {}, decode worst {} us, errors {} (last {:#x}), starts {}, writes {}, level {}/32768, {} order, race song {}",
         get(&FIGURES.blocks),
         get(&FIGURES.underruns),
         get(&FIGURES.fewest),
@@ -402,6 +402,16 @@ pub(crate) fn figures() -> String {
         get(&FIGURES.last_error),
         get(&FIGURES.starts),
         get(&FIGURES.writes),
+        VOLUME.load(Ordering::Relaxed),
+        if RANDOM.load(Ordering::Relaxed) {
+            "random"
+        } else {
+            "sequential"
+        },
+        match LAST.load(Ordering::Relaxed) {
+            MENU_SONG => 0,
+            track => track + 1,
+        },
     )
 }
 
