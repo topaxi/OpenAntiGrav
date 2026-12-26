@@ -10,14 +10,16 @@
 
 use oag_core::math::Vec3;
 use oag_gameplay::{MAX_SHIPS, PlayerInputs};
+use oag_race::Mode;
 use oag_raceplay::{Options, Race, ViewSetup};
 
-fn started(track: &str) -> Option<Race> {
+fn started(track: &str, mode: Mode) -> Option<Race> {
     let source = oag_testdata::exact("data/extracted/ps4")?;
     let loaded = oag_raceplay::load_sim(&Options {
         source: source.display().to_string(),
         class: "Venom".to_string(),
         track: Some(track.to_string()),
+        mode,
         seed: Some(1),
         ribbon: true,
         ..Options::default()
@@ -38,17 +40,24 @@ fn poses(race: &Race) -> [(Vec3, Vec3, Vec3); MAX_SHIPS] {
 }
 
 /// Tech De Ra's grid is banked 1.7 degrees and Talon's Junction's is steeper: without the hold
-/// the craft yaw by 1.6 and 0.7 degrees and slide down the bank through the countdown.
+/// the craft yaw by 1.6 and 0.7 degrees and slide down the bank through the countdown. Without
+/// the still stick the computer-flown craft steer against a heading they cannot change.
 #[test]
 #[ignore = "needs the decrypted Omega packages in data/extracted/ps4/"]
 fn a_waiting_craft_stays_on_its_slot_until_the_green_light() {
-    for track in [
-        r"Data\Environments\tech_de_ra\track.vex",
-        r"Data\Environments\talons_junction\track.vex",
+    let tech_de_ra = r"Data\Environments\tech_de_ra\track.vex";
+    let talons = r"Data\Environments\talons_junction\track.vex";
+    // Zone Battle's hulls and hover are the Zone craft's.
+    for (track, mode) in [
+        (tech_de_ra, Mode::SingleRace),
+        (talons, Mode::SingleRace),
+        (tech_de_ra, Mode::ZoneBattle),
     ] {
-        let Some(mut race) = started(track) else {
+        let Some(mut race) = started(track, mode) else {
             return;
         };
+        // The player's craft flown by the driver too, which steers hardest of the eight.
+        race.core.sim.set_autopilot(true);
         let placed = poses(&race);
         loop {
             race.tick_sim_only(&PlayerInputs::none());
@@ -61,8 +70,16 @@ fn a_waiting_craft_stays_on_its_slot_until_the_green_light() {
                 let turned = now.1.cross(then.1).dot(now.2).abs().asin().to_degrees();
                 assert!(
                     across < 1e-3 && turned < 0.01,
-                    "{track} tick {} slot {slot}: {across} off its slot, {turned} degrees round",
+                    "{track} {mode:?} tick {} slot {slot}: {across} off its slot, {turned} degrees round",
                     race.core.sim.world.tick
+                );
+            }
+            // The original's eight wait at under 0.003 rad/s about their up axis.
+            for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
+                let turning = ship.physics.body.angular_velocity.y.abs();
+                assert!(
+                    turning < 0.01,
+                    "{track} {mode:?} slot {slot}: waits with a turn of {turning} rad/s in hand"
                 );
             }
         }

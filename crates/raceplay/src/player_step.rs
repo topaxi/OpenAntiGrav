@@ -158,6 +158,9 @@ impl RaceSim {
         if RaceState::thrust_gated(self.world.tick) {
             controls.thrust = 0.0;
         }
+        if flown {
+            self.steady_on_the_grid(slot, &mut controls);
+        }
         controls
     }
 }

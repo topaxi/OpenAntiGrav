@@ -41,6 +41,10 @@ Player's craft, eighth on the grid, Feisar Venom, Single Race, nothing held; one
 All eight craft hold on both. The `0.004` degrees and `0.0001` units are records caught between the integrator and
 the hold: the turn of one frame at the angular rate below.
 
+**The opponents do not steer while they wait.** Their angular rate about their own up axis reads `0.0002` to `0.0026`
+rad/s on Talon's Junction, the drift a hands-off craft has, and is the same at 1, 3 and 5 s. A held craft that did steer
+would store the rate and leave the grid turning. What a person's stick does there is not measured.
+
 **After the green light nothing holds an idle craft.** On Talon's Junction (a 0.5 degree bank) the player's, left
 alone for 11.5 s, turned from `0.00` to `-1.76` degrees at a steady `0.0027` rad/s, the rate it already carried
 while held, and slid `0.10` units at about `0.01` units/s. On Modesto Heights' slope it slides `0.10` units/s
@@ -51,7 +55,9 @@ and only the wait is held.
 
 `oag_physics::grid_hold::GridSlot`, switched by `UpdateLaws::grid_holds` and applied after the craft pairs are resolved.
 The slot is the pose a craft has when the first tick begins. `omega_grid_ground_truth` flies the countdown on both
-circuits and fails on the third tick without it.
+circuits and fails on the third tick without it. A computer-flown craft gets no steering in the grid state on a title that
+holds (`RaceSim::steady_on_the_grid`): this engine's driver would steer against a heading it cannot change, at up to
+1.4 rad/s by the green light.
 
 **The other titles**: Wipeout HD's and 2048's ship updates are not read for the same arm, so both keep Pulse's, which
 holds nobody and does not turn a waiting craft (its bank-to-yaw is off in the grid state,
