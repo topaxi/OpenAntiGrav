@@ -74,6 +74,20 @@ error.
 Craft spend two fifths of the time against each other in more and shorter touches and are thrown twice as far; the shield difference is within two standard errors and the results do not move. One start says nothing: a single pair of races differs by more than any mean here except the ticks in contact. A lone craft flies
 the same state bit for bit under both laws.
 
+### Bridge's finish time
+
+The campaign's Bridge event ("2048 - Event 2-1") and Tower's ("2048 - Event 1"), twenty nudged starts each, both laws from the same start, player
+parked. Seconds until the last opponent is home or wrecked:
+
+| Event | Pulse's law | Own law | Difference | Past 300 s |
+| --- | ---: | ---: | ---: | ---: |
+| Bridge | `303.0 +- 18.6` | `305.0 +- 18.4` | `+2.0 +- 4.6` | `8` / `10` of 20 |
+| Tower | `273.0 +- 4.5` | `273.5 +- 3.2` | `+0.4 +- 1.3` | `0` / `0` of 20 |
+
+Every Bridge race past 300 s is one that lost a craft to a wreck; without a wreck the last is home by 291.5 s. The
+law moves which starts lose one, not how many. The slowest of the 40 took 342.8 s, so
+`the_field_finishes_bridge` allows 360 s.
+
 ## Omega
 
 **Ported, the other way about**: the law was read on Omega first and 2048 flies the same one. Omega's open question, the push against
