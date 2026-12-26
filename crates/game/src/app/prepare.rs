@@ -293,6 +293,7 @@ impl Pending {
             trail_sparks: self.cli.race_debug.trail_sparks,
             seed: self.cli.seed(),
             roster_seed: None,
+            advert_seed: self.cli.capture_view.advert_seed,
             tournament_grid: Vec::new(),
             tournament_grid_places_people: false,
             pose: self.pose,

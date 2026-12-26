@@ -300,7 +300,7 @@ pub const TITLE: &Title = &Title {
         target: (128, 128),
         near: 1.2,
         far: 2017.7,
-        colour_pool: true,
+        colour_pool: oag_title::adverts::ColourPool::Counter,
         flip_v: true,
         // Measured (2026-10-18, PPSSPP software GE dumps, two boots, ten circuits): every
         // draw sampling the 128 x 128 target carries `TEXWRAP` 0 (repeat on U and V), where

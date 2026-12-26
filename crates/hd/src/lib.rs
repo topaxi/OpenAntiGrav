@@ -436,7 +436,7 @@ pub const TITLE: &Title = &Title {
         near: 0.5,
         far: 5500.0,
         // `Billboard_CreateFromColour_q`'s pool order is not read on HD.
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,

@@ -508,7 +508,7 @@ pub const TITLE: &Title = &Title {
         target: (512, 256),
         near: 0.5,
         far: 5500.0,
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,

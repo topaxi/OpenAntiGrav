@@ -90,6 +90,7 @@ impl Default for Options {
             people: 0,
             trail_sparks: false,
             seed: None,
+            advert_seed: None,
             roster_seed: None,
             tournament_grid: Vec::new(),
             tournament_grid_places_people: false,

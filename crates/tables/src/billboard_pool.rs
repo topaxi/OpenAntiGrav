@@ -4,11 +4,11 @@
 //! `Billboard_CreateFromColour` (`0x08901004` on the PSP) draws one from a
 //! per-race pool: the first entry whose type matches and whose colour mask shares
 //! a bit with the slot's, which then goes to the back of the pool. **The pool is
-//! `Data\Plugins\PI004\Definition.xml`'s 35 entries in file order, shuffled once
-//! by `FUN_08900e90`'s fixed swap loop** - on Pulse no random number is involved, so
-//! every race of a circuit hands the same slots the same adverts. Pure seeds the same
-//! loop from its application clock instead
-//! (`docs/ghidra/functions/psp-pure-usa/billboards.md`), which this module does not do.
+//! `Data\Plugins\PI004\Definition.xml`'s entries in file order, shuffled once**
+//! ([`Order`]): Pulse by `FUN_08900e90`'s fixed swap loop, so every race of a
+//! circuit hands the same slots the same adverts, Pure by the same number of swaps
+//! drawn from a generator seeded off its application clock
+//! (`docs/ghidra/functions/psp-pure-usa/billboards.md`).
 //!
 //! **Confidence 90 for the order, 80 for the draws over several slots.** A live
 //! PPSSPP read of the pool in a Talon's Junction race (2026-10-06) matched this
@@ -79,6 +79,15 @@ pub fn parse(xml: &[u8]) -> Vec<Entry> {
         .collect()
 }
 
+/// How a title shuffles the catalogue before any draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// Pulse's: the swaps are picked by a counter.
+    Counter,
+    /// Pure's: the swaps are picked by its generator, started at this seed.
+    Seeded(u32),
+}
+
 /// The race's pool of adverts a colour can draw from.
 #[derive(Debug, Clone)]
 pub struct Pool {
@@ -86,16 +95,31 @@ pub struct Pool {
 }
 
 impl Pool {
-    /// The pool `FUN_08900e90` builds from the catalogue in file order.
+    /// The pool built from the catalogue in file order, `2n` swaps of the entry at
+    /// `(r & 0xff) % n` with the one at `(r >> 8) % n`.
     ///
-    /// Its counter starts at 0 and steps once per swap, for twice the entry
-    /// count: each step swaps the entry at `(counter & 0xff) % n` with the one at
-    /// `(counter >> 8) % n`.
+    /// [`Order::Counter`]'s `r` steps once per swap, the first at 1.
+    /// [`Order::Seeded`]'s is one `Rng_Next` per swap: `state * 0x41c64e6d +
+    /// 0x3039` kept in 32 bits, of which the low 31 are returned.
     #[must_use]
-    pub fn new(mut entries: Vec<Entry>) -> Self {
+    pub fn new(mut entries: Vec<Entry>, order: Order) -> Self {
         let n = entries.len();
-        for counter in 1..=n * 2 {
-            entries.swap((counter & 0xff) % n, (counter >> 8) % n);
+        let mut state = match order {
+            Order::Counter => 0,
+            Order::Seeded(seed) => seed,
+        };
+        for _ in 0..n * 2 {
+            let r = match order {
+                Order::Counter => {
+                    state += 1;
+                    state
+                }
+                Order::Seeded(_) => {
+                    state = state.wrapping_mul(0x41c6_4e6d).wrapping_add(0x3039);
+                    state & 0x7fff_ffff
+                }
+            } as usize;
+            entries.swap((r & 0xff) % n, (r >> 8) % n);
         }
         Self { entries }
     }
@@ -127,11 +151,15 @@ impl Pool {
 /// out of the pool. A slot an earlier entry of the file already filled is
 /// skipped, as the engine skips it.
 #[must_use]
-pub fn colour_fills(manifest: &TrackStartup, catalogue: Vec<Entry>) -> Vec<(u32, Option<Entry>)> {
+pub fn colour_fills(
+    manifest: &TrackStartup,
+    catalogue: Vec<Entry>,
+    order: Order,
+) -> Vec<(u32, Option<Entry>)> {
     if catalogue.is_empty() {
         return Vec::new();
     }
-    let mut pool = Pool::new(catalogue);
+    let mut pool = Pool::new(catalogue, order);
     let mut filled = Vec::new();
     let mut out = Vec::new();
     for billboard in &manifest.billboards {

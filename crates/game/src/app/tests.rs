@@ -378,6 +378,7 @@ fn every_flag_group_is_flattened_into_the_command() {
         "hud_state",
         "world_clock_offset",
         "flame_clock",
+        "advert_seed",
         "pose_boost",
     ] {
         assert!(

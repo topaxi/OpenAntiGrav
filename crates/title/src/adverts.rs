@@ -21,10 +21,9 @@ pub struct Adverts {
     pub near: f32,
     /// The far plane of the advert's projection.
     pub far: f32,
-    /// Whether a slot that names a colour draws an advert from the engine's pool
-    /// (`oag_tables::billboard_pool`). `false` where the pool order is not
-    /// measured: those slots stay undrawn and the load report names them.
-    pub colour_pool: bool,
+    /// How a slot that names a colour draws an advert from the engine's pool
+    /// (`oag_tables::billboard_pool`).
+    pub colour_pool: ColourPool,
     /// Whether the track draws that show a target sample it with V negated.
     ///
     /// Pulse does: a live PPSSPP dump of Talon's Junction puts `TEXSCALE (1, -1)`
@@ -128,6 +127,19 @@ pub struct Adverts {
     pub gantry_states: &'static [BoardStates],
     /// Where the numbers came from.
     pub origin: crate::Origin,
+}
+
+/// The order a title's advert pool is in when a colour slot draws from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColourPool {
+    /// The order is not measured: those slots stay undrawn and the load report
+    /// names them.
+    None,
+    /// Shuffled by a fixed counter, the same at every load. Pulse.
+    Counter,
+    /// Shuffled from a seed the original takes off its application clock at each
+    /// circuit load. Pure (`docs/ghidra/functions/psp-pure-usa/billboards.md`).
+    Seeded,
 }
 
 /// What a card target stores of the colour drawn into it.
