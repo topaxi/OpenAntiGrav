@@ -435,8 +435,8 @@ impl Session {
         self.pulse_tag_entry("Name", name, labels, prompt::accepts)
     }
 
-    /// The loaded disc, on a title whose own `<TagInput>` row it holds.
-    pub(super) fn tag_archives(&self) -> Result<oag_assets::Archives, &'static str> {
+    /// The loaded title's own `<TagInput>` rows, off the loaded disc.
+    pub(super) fn tag_rows(&self) -> Result<tag_entry::Rows, &'static str> {
         let source = &self
             .race_options
             .as_ref()
@@ -446,10 +446,12 @@ impl Session {
         if title.profile.tag_input.is_none() {
             return Err("this title has no TagInput of its own");
         }
-        oag_assets::Archives::open(source, title).map_err(|_| "the disc did not open")
+        let mut archives =
+            oag_assets::Archives::open(source, title).map_err(|_| "the disc did not open")?;
+        tag_entry::Rows::read(&mut archives, title)
     }
 
-    /// The title's own `<TagInput>` row ([`tag_entry::read`]) off the loaded disc. Shared by
+    /// One of the title's own rows off the loaded disc. Shared by
     /// the pilot rename and the player name and tag.
     fn pulse_tag_entry(
         &self,
@@ -458,9 +460,7 @@ impl Session {
         labels: tag_entry::Labels,
         accepts: impl Fn(char) -> bool,
     ) -> Result<TagEntry, &'static str> {
-        let title = self.shell.as_ref().ok_or("no front end loaded yet")?.title;
-        let mut archives = self.tag_archives()?;
-        tag_entry::read(&mut archives, title, widget, text, labels, accepts)
+        self.tag_rows()?.row(widget, text, labels, accepts)
     }
 
     /// Asks whether to delete PILOT's file, and says what deleting it will

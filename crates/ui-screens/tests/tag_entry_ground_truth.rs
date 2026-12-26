@@ -152,11 +152,13 @@ fn the_name_and_tag_prompts_are_pulses_own_row() {
     let Some(path) = image() else { return };
     let mut archives = oag_assets::Archives::open(&path.to_string_lossy(), oag_pulse::TITLE)
         .expect("the archives open");
+    let rows = oag_ui_screens::tag_entry::Rows::read(&mut archives, oag_pulse::TITLE)
+        .expect("Pulse's title data finds both widgets");
     for field in [Field::Name, Field::Tag] {
         let opened = Entry::open(
             field,
             oag_pulse::TITLE,
-            Some(&mut archives),
+            Some(&rows),
             "",
             None,
             oag_gameplay::input::Button::Circle,
