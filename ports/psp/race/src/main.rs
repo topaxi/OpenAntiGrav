@@ -99,7 +99,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 26";
+const NAME: &str = "OpenAntiGrav test 27";
 /// The original's near plane (`docs/ghidra/functions/psp-pulse-usa/section-view-cull.md`): a farther
 /// one cuts the exhaust's ribbon and the walls beside the camera.
 const NEAR: f32 = oag_fx::psys::guard::NEAR_PLANE;
@@ -1018,7 +1018,9 @@ fn race(
 ) -> bool {
     mark_free();
     // Held as the race starts, for a comparison of one race with and without its sound.
-    let silent = has_word("nosound") || pad().buttons.contains(CtrlButtons::LTRIGGER);
+    let silent = has_word("nosound")
+        || remote::over_usb()
+        || pad().buttons.contains(CtrlButtons::LTRIGGER);
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;

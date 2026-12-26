@@ -122,6 +122,8 @@ STRING_CONSUMERS = [
     "crates/raceplay/src/campaign/pure_list.rs",
     "crates/game/src/mods.rs",
     "crates/ui-screens/src/licences.rs",
+    "crates/ui-screens/src/player/entry.rs",
+    "crates/ui-screens/src/prompt/hints.rs",
     "crates/ui-screens/src/shell.rs",
     "crates/game/src/benchmark/text.rs",
     "crates/game/src/campaign/editor.rs",

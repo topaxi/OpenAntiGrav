@@ -13,6 +13,8 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
+use oag_ui_screens::player::Player;
+use n3ds_drive::naming::Naming;
 use ctru::prelude::*;
 use finished::Finished;
 use n3ds_drive::field::{self, Choice, Field};
@@ -859,6 +861,7 @@ fn front(
     session: &Session,
     disc: Option<&Shell>,
     options: &Options,
+    (player, ask): (&Player, bool),
 ) -> Result<Front, String> {
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
@@ -867,6 +870,7 @@ fn front(
             front
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
+                .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
         });
     }
     let mut strings = session.field.hud.strings.clone();
@@ -877,7 +881,11 @@ fn front(
         &strings,
         session.field.hud.default_font.line_height,
     )
-    .map(|front| front.with_options(options.clone()))
+    .map(|front| {
+        front
+            .with_options(options.clone())
+            .with_naming(Naming::new(player.clone(), None), ask)
+    })
 }
 
 /// The languages of `shell` the data folder words its choices in; a folder converted before
@@ -951,13 +959,14 @@ fn run(
     let mut offer = offer(root, options.language.as_deref())?;
     println!("loading...");
     // The desktop's race is flown again only when asked: it costs a second load.
-    let mut report = match std::fs::metadata("romfs:/compare") {
-        Ok(_) => {
+    let compare = std::fs::metadata("romfs:/compare").is_ok();
+    let mut report = match compare {
+        true => {
             let recording =
                 std::fs::read("romfs:/field.bin").map_err(|e| format!("field.bin: {e}"))?;
             check(apt, &offer, &recording)?
         }
-        Err(_) => Vec::new(),
+        false => Vec::new(),
     };
     let opening = if testing {
         let mut pick = offer.first();
@@ -975,6 +984,14 @@ fn run(
     keeper.chase(&mut session.field);
     let mut disc =
         menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
+    let mut player = if testing {
+        Player::default()
+    } else {
+        picks::player()
+    };
+    if let Some(shell) = &mut disc {
+        menu_gpu::tag(shell, &player, offer.title());
+    }
     let mut world = load_world(&session)?;
     if let Some(shell) = &disc {
         world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
@@ -1053,6 +1070,8 @@ fn run(
     let mut shown = Vec::new();
     // Pictures of the learning message given to the screen so far.
     let mut said = 0_u32;
+    // A test file: every race started flies itself, to reach its result.
+    let autopilot = std::fs::metadata("romfs:/autopilot").is_ok();
     // The menu, over the grid of what is loaded. A test file that runs the race skips it.
     let mut menu = if figures
         || ["romfs:/fly", "romfs:/still"]
@@ -1061,7 +1080,9 @@ fn run(
     {
         None
     } else {
-        Some(front(&offer, &session, disc.as_ref(), &options)?)
+        // Asked only of someone at the console: never of a run a marker file drives.
+        let ask = !testing && !autopilot && mix.is_none() && !compare;
+        Some(front(&offer, &session, disc.as_ref(), &options, (&player, ask))?)
     };
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -1100,8 +1121,6 @@ fn run(
         .filter(|&v| v != Variant::Low16 || screen.make_low())
         .unwrap_or(Variant::Now);
     let twice = std::fs::metadata("romfs:/twice").is_ok();
-    // A test file: every race started flies itself, to reach its result.
-    let autopilot = std::fs::metadata("romfs:/autopilot").is_ok();
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
@@ -1142,10 +1161,16 @@ fn run(
         let mut begun = false;
         let mut relanguaged = None;
         if let Some(shown_menu) = &mut menu {
-            if down.contains(KeyPad::START) {
+            let naming = shown_menu.naming().is_open();
+            if down.contains(KeyPad::START) && !naming {
                 break;
             }
-            menu_input.begin_frame(menu_held(hid.keys_held()));
+            let mut held = menu_held(hid.keys_held());
+            // A prompt takes START as the desktop's does; on the menu it leaves the program.
+            if naming && hid.keys_held().contains(KeyPad::START) {
+                held |= Button::Start.bit();
+            }
+            menu_input.begin_frame(held);
             let face = disc
                 .as_ref()
                 .and_then(|shell| n3ds_drive::licences::face(&shell.atlases, shell.body_role));
@@ -1155,6 +1180,15 @@ fn run(
             );
             if let Some(changed) = shown_menu.take_language() {
                 relanguaged = Some((changed, shown_menu.menu_mut().trail()));
+            }
+            if let Some(changed) = shown_menu.take_player() {
+                player = changed;
+                if let Some(shell) = &mut disc {
+                    menu_gpu::tag(shell, &player, offer.title());
+                }
+                if !testing {
+                    picks::keep_player(&player);
+                }
             }
             if let Some(changed) = shown_menu.take_options() {
                 options = changed;
@@ -1288,7 +1322,8 @@ fn run(
             let mut lines = Vec::new();
             world.pages = None;
             disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut lines);
-            if let Some(shell) = &disc {
+            if let Some(shell) = &mut disc {
+                menu_gpu::tag(shell, &player, offer.title());
                 world.pages =
                     Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
             }
@@ -1296,7 +1331,7 @@ fn run(
                 link.line(line);
             }
             pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
-            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options)?;
+            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options, (&player, false))?;
             shown_menu.menu_mut().restore_trail(&trail);
             menu = Some(shown_menu);
             (last, owed) = (now(), 0.0);
@@ -1314,7 +1349,7 @@ fn run(
             }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session, disc.as_ref(), &options)?);
+            menu = Some(front(&offer, &session, disc.as_ref(), &options, (&player, false))?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();

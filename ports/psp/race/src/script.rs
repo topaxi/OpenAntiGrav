@@ -15,6 +15,11 @@ use psp::sys;
 
 use crate::report::{self, Report};
 
+/// Whether a person drives this run: no `quick.txt` presses for it.
+pub fn attended() -> bool {
+    std::fs::metadata("quick.txt").is_err()
+}
+
 /// The circuits of the `race=<circuit folder>` words, in their order: a run nobody attends.
 /// Each is an eight-craft Single Race (or `mode=`'s) on the autopilot that draws everything on every lap and
 /// ends by itself.

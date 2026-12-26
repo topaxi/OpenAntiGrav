@@ -143,12 +143,12 @@ fn a_language_step_is_handed_to_the_host_to_reload_in() {
     let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
         .expect("the menu")
         .with_languages(&languages, "English");
-    // RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, LANGUAGE.
+    // RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, PLAYER NAME, PLAYER TAG, LANGUAGE.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    press(&mut front, Button::Down);
-    press(&mut front, Button::Down);
-    press(&mut front, Button::Down);
+    for _ in 0..5 {
+        press(&mut front, Button::Down);
+    }
     assert!(front.take_language().is_none(), "nothing picked yet");
     press(&mut front, Button::Right);
     let options = front.take_language().expect("the row was stepped");
@@ -170,4 +170,45 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     press(&mut front, Button::Circle);
     let changed = front.take_options().expect("the page was left");
     assert_eq!(changed.graphics.camera_view, CameraView::Far);
+}
+
+#[cfg(feature = "sound")]
+#[test]
+fn the_announcer_row_turns_the_speech_bus_alone() {
+    use oag_audio::Bus;
+    use oag_raceplay::front::options::Volumes;
+    let mut sound = n3ds_drive::sound::Sound::new(32_000);
+    let mut gains = |volumes: &Volumes| {
+        sound.set_mix(volumes);
+        sound
+            .mixer()
+            .with_mixer(|mixer| (mixer.bus_gain(Bus::Sfx), mixer.bus_gain(Bus::Speech)))
+    };
+    let full = gains(&Volumes::default());
+    let quiet = gains(&Volumes {
+        speech_volume: 0,
+        ..Volumes::default()
+    });
+    assert!(full.1 > 0.0, "{full:?}");
+    assert_eq!(quiet, (full.0, 0.0));
+}
+
+#[test]
+fn the_player_name_row_opens_the_prompt_instead_of_starting_a_race() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACEBOX, OPTIONS; PLAYER NAME is its fourth row.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    for _ in 0..3 {
+        press(&mut front, Button::Down);
+    }
+    assert!(press(&mut front, Button::Cross).is_none(), "no race");
+    assert!(front.naming().is_open());
+    // The grid's first cell, then accept: a name, and the tag follows.
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Start);
+    let player = front.take_player().expect("the name changed");
+    assert_eq!(player.name, "a");
 }

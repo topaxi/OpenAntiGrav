@@ -1,7 +1,7 @@
 //! What a lobby takes as a person's name, and when two names are one.
 //!
 //! The set is what the game's keyboard can type and its front-end fonts draw (the letters,
-//! digits and hyphen of `settings::player::allowed`, the keyboard's `_`), plus the space and
+//! digits and hyphen of `oag_ui_screens::player::allowed`, the keyboard's `_`), plus the space and
 //! dot of a login name, which the lobby's name field opens on. ASCII only, so no control
 //! character, bidirectional mark, invisible blank or look-alike letter gets in. No word filter.
 

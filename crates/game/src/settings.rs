@@ -74,7 +74,6 @@ mod music_profile;
 pub mod notices;
 mod online;
 pub mod platform;
-pub mod player;
 mod quake_fx;
 mod render_profile;
 mod rescue;
@@ -85,8 +84,8 @@ pub use stereo::{PREFIX as STEREO_PREFIX, Stereo3d};
 pub mod web;
 
 pub use controls::{Controls, TriggerSensitivity};
+use oag_ui_screens::player::Player;
 pub use online::Online;
-pub use player::Player;
 pub use room::take_room;
 pub mod mod_settings;
 use music_profile::migrate_music_profiles;

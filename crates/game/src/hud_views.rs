@@ -39,7 +39,7 @@ pub fn apply_record_target(
 /// the ghost row, and whether the title's clock counts up.
 pub fn dress_record_target(
     target: &mut Option<oag_hud::RecordTarget>,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
     total_counts_up: bool,
 ) {
     if let Some(target) = target {

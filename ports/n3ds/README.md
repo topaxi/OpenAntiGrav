@@ -46,9 +46,11 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
-AUDIO (MUSIC VOLUME, SFX VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST) and LANGUAGE, and EXTRAS
-holds LICENCES; the pause screen has no GAME OPTIONS. There is no MASTER VOLUME row: the
-console has its own volume control, so the master stays at full. SELECT in a race cycles the camera view
+AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT
+ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
+`docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES; the pause screen has no GAME
+OPTIONS. There is no MASTER VOLUME row: the console has its own volume control, so the master
+stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.

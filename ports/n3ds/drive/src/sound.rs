@@ -62,6 +62,7 @@ impl Sound {
         self.audio.apply(&Settings {
             music_volume: percent(volumes.music_volume),
             sfx_volume: percent(volumes.sfx_volume),
+            speech_volume: percent(volumes.speech_volume),
             ..Settings::default()
         });
     }

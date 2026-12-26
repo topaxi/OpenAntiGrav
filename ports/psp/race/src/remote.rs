@@ -17,6 +17,12 @@ static BUTTONS: AtomicU32 = AtomicU32::new(0);
 /// The stick, x in the low byte and y above it.
 static STICK: AtomicU32 = AtomicU32::new(REST);
 
+/// Whether the program was started from the PC. Its races are silent: the firmware's mixer waits
+/// for the Media Engine for ever there (`ports/psp/README.md`, "Tests over USB").
+pub fn over_usb() -> bool {
+    crate::report::folder().is_some_and(|folder| folder.starts_with(HOST))
+}
+
 /// Follows `pad.bin` in the program's own folder when that folder is the PC's and has one:
 /// the buttons as the firmware's own 32 bits, then the stick's x and y, one byte each.
 pub fn start() {

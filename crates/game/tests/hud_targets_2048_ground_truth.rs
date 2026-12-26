@@ -10,10 +10,10 @@
 use std::path::{Path, PathBuf};
 
 use oag_game::hud_views::{apply_record_target, arm_event_target, dress_record_target};
-use oag_game::settings::Player;
 use oag_hud::{Context, RecordTarget, draw_list};
 use oag_raceplay as race;
 use oag_ui::frontend::Draw;
+use oag_ui_screens::player::Player;
 
 fn source() -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
