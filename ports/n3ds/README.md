@@ -62,7 +62,18 @@ converted with shows its lock, as do Tournament cells, whose legs the port canno
 every circuit to play the whole campaign. A folder converted before the campaign has to be
 converted again. Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
-Open: Team Selection for a cell, Pure's chain of cells, trophies.
+Open: Team Selection for a cell, Pure's chain of cells, trophies, the desktop's in-race medal
+message.
+
+The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
+circuit, speed class or team the records have not opened is absent, and a pick that has become
+locked falls back to the first open one. `convert` always packs the open circuits beside the
+ones it is asked for; a folder that still holds none leaves RACEBOX out of the menu and says so
+in the log. A folder whose campaign does not read locks nothing and says so there too.
+
+For a test build, a file named `unlockall` in the RomFS root turns every lock off, as the
+desktop's `--unlock-all` does, and `convert` then packs only what it is asked for. A race named
+by the RomFS `mode`, `fly` or `still` files never passes through the page.
 
 LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`

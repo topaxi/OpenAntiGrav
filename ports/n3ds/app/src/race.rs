@@ -22,6 +22,7 @@ use n3ds_drive::folders;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::campaign::Outcome as Campaigned;
+use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
@@ -867,16 +868,20 @@ fn offer(root: &str, language: Option<&str>) -> Result<Offer, String> {
 
 fn front(
     offer: &Offer,
+    (locks, records): (&Locks, &oag_records::Store),
     session: &Session,
     disc: Option<&Shell>,
     options: &Options,
     (player, ask): (&Player, bool),
 ) -> Result<Front, String> {
+    let shown = locks.offer(offer, records, &session.pick.class);
+    let pick = fitted(&session.pick, &shown);
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
-        return Front::new(offer, &session.pick, &shell.strings, rows.line_height).map(|front| {
+        return Front::new(&shown, &pick, &shell.strings, rows.line_height).map(|front| {
             front
+                .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
                 .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
@@ -885,13 +890,14 @@ fn front(
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
     Front::new(
-        offer,
-        &session.pick,
+        &shown,
+        &pick,
         &strings,
         session.field.hud.default_font.line_height,
     )
     .map(|front| {
         front
+            .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
             .with_naming(Naming::new(player.clone(), None), ask)
     })
@@ -987,11 +993,25 @@ fn run(
     } else {
         picks::opening(&offer)
     };
-    let mut session = Session::new(&offer, &opening)?;
     // A test file: the autopilot's races are filed, in a file of their own.
     let test_records = std::fs::metadata("romfs:/testrecords").is_ok();
     let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
+    // A test build made with an `unlockall` file locks nothing, as `--unlock-all` does.
+    oag_raceplay::campaign::unlock::set_unlock_all(std::fs::metadata("romfs:/unlockall").is_ok());
+    let (locks, unread) = Locks::read("disc", offer.title());
+    report.extend(unread);
+    let shown = locks.offer(&offer, &keeper.store(), &opening.class);
+    if nothing_to_race(&shown) {
+        report.push(NOTHING_TO_RACE.to_owned());
+    }
+    // A test build's race is named by its files and flies any circuit.
+    let opening = if testing {
+        opening
+    } else {
+        fitted(&opening, &shown)
+    };
+    let mut session = Session::new(&offer, &opening)?;
     keeper.chase(&mut session.field);
     let mut disc =
         menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
@@ -1093,7 +1113,14 @@ fn run(
     } else {
         // Asked only of someone at the console: never of a run a marker file drives.
         let ask = !testing && !autopilot && mix.is_none() && !compare;
-        Some(front(&offer, &session, disc.as_ref(), &options, (&player, ask))?)
+        Some(front(
+            &offer,
+            (&locks, &keeper.store()),
+            &session,
+            disc.as_ref(),
+            &options,
+            (&player, ask),
+        )?)
     };
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -1382,7 +1409,8 @@ fn run(
                     } else if chosen.next {
                         // The race starts as one picked in the menu does.
                         flow.again();
-                        start = Some(finished::next(&offer, &session.pick));
+                        let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
+                        start = Some(finished::next(&shown, &session.pick));
                     }
                 }
             }
@@ -1409,7 +1437,14 @@ fn run(
                 link.line(line);
             }
             pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
-            let mut shown_menu = front(&offer, &session, disc.as_ref(), &options, (&player, false))?;
+            let mut shown_menu = front(
+                &offer,
+                (&locks, &keeper.store()),
+                &session,
+                disc.as_ref(),
+                &options,
+                (&player, false),
+            )?;
             shown_menu.menu_mut().restore_trail(&trail);
             menu = Some(shown_menu);
             (last, owed) = (now(), 0.0);
@@ -1427,7 +1462,14 @@ fn run(
             }
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session, disc.as_ref(), &options, (&player, false))?);
+            menu = Some(front(
+                &offer,
+                (&locks, &keeper.store()),
+                &session,
+                disc.as_ref(),
+                &options,
+                (&player, false),
+            )?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
