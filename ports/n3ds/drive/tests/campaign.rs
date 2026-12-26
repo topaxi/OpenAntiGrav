@@ -107,6 +107,14 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
         panic!("RETURN TO GRID lands on the cell");
     };
     assert_eq!(again.name, cell.name);
+
+    // A cell the data folder cannot race shows its lock and starts nothing.
+    assert_eq!(
+        campaign.lock_unraceable(&|other| other.name != cell.name),
+        1
+    );
+    campaign.land_on(&cell.name);
+    assert!(matches!(press(&mut campaign, Button::Cross), Outcome::Stay));
 }
 
 /// Every Pulse cell but the Tournaments is one the data folder can race.

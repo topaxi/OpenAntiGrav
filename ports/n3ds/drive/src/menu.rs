@@ -13,7 +13,7 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::{
-    Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource, draw_list,
+    Action, Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource, draw_list,
 };
 
 use oag_ui_screens::licences::{Labels, Reader};
@@ -194,6 +194,8 @@ pub struct Front {
     pick: Pick,
     title: &'static oag_title::Title,
     circuits: Circuits,
+    /// Set by `RACE CAMPAIGN`, until the host takes it and opens the screens.
+    campaign: bool,
 }
 
 impl Front {
@@ -234,6 +236,7 @@ impl Front {
             pick: pick.clone(),
             title: offer.title(),
             circuits: offer.circuits.clone(),
+            campaign: false,
         })
     }
 
@@ -253,6 +256,17 @@ impl Front {
         self.menu.seed("language", &Value::Text(current.into()));
         self.menu.settle();
         self
+    }
+
+    /// Whether `RACE CAMPAIGN` was taken, once.
+    pub fn take_campaign(&mut self) -> bool {
+        std::mem::take(&mut self.campaign)
+    }
+
+    /// What the RACE page holds.
+    #[must_use]
+    pub fn pick(&self) -> &Pick {
+        &self.pick
     }
 
     /// The options holding a LANGUAGE pick the host has to load, once.
@@ -312,6 +326,7 @@ impl Front {
                         );
                     }
                 }
+                MenuEvent::Fired(Action::OpenCampaign) => self.campaign = true,
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
                     self.reading =

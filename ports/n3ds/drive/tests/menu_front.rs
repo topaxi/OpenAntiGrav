@@ -27,6 +27,8 @@ fn start_takes_the_picked_driver() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    // RACE CAMPAIGN, RACEBOX.
+    press(&mut front, Button::Down);
     assert_eq!(
         press(&mut front, Button::Cross),
         None,
@@ -56,7 +58,8 @@ fn a_licence_row_opens_its_text_and_back_returns_to_the_list() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS, EXTRAS; EXTRAS holds LICENCES alone.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS, EXTRAS; EXTRAS holds LICENCES alone.
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
@@ -82,7 +85,8 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's first row.
+    press(&mut front, Button::Down);
+    // RACE CAMPAIGN, RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's first row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Down);
@@ -142,7 +146,8 @@ fn a_language_step_is_handed_to_the_host_to_reload_in() {
     let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
         .expect("the menu")
         .with_languages(&languages, "English");
-    // RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, LANGUAGE.
+    press(&mut front, Button::Down);
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, LANGUAGE.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Down);
@@ -160,7 +165,8 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACEBOX, OPTIONS; GRAPHICS is its first row.
+    press(&mut front, Button::Down);
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS is its first row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     press(&mut front, Button::Cross);
@@ -169,4 +175,15 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     press(&mut front, Button::Circle);
     let changed = front.take_options().expect("the page was left");
     assert_eq!(changed.graphics.camera_view, CameraView::Far);
+}
+
+#[test]
+fn race_campaign_is_the_first_row_and_is_handed_to_the_host_once() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    assert!(!front.take_campaign());
+    assert_eq!(press(&mut front, Button::Cross), None, "no race");
+    assert!(front.take_campaign());
+    assert!(!front.take_campaign());
 }

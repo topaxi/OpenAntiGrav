@@ -21,6 +21,7 @@ fn the_3ds_shows_these_rows() {
     assert_eq!(
         rows(&tree),
         [
+            "main: RACE CAMPAIGN",
             "main: RACEBOX",
             "main: OPTIONS",
             "main: EXTRAS",

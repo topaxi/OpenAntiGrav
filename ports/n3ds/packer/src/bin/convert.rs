@@ -294,6 +294,17 @@ fn main() -> Result<()> {
             &mut Vec::new(),
         )
         .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
+        // Pulse's RACE CAMPAIGN screens read on the console what they read here.
+        if title.name == oag_pulse::TITLE.name {
+            n3ds_drive::campaign::Campaign::open(
+                image,
+                title,
+                &worded.layout,
+                &worded.strings,
+                Default::default(),
+            )
+            .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
+        }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {
             source

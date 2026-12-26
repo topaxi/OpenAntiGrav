@@ -2,8 +2,9 @@
 //! filled off the card's records and drawn by `oag_ui_screens::campaign`, as the desktop draws
 //! them (`oag-game`'s `campaign_stage`). A confirmed cell is the port's to race.
 //!
-//! The title's ticker and the hex glow are not drawn here. A Tournament cell shows its lock:
-//! the port cannot run its legs yet.
+//! The title's ticker and the hex glow are not drawn here. A cell the port cannot run shows its
+//! lock: a Tournament, whose legs it cannot run yet, and what [`Campaign::lock_unraceable`]
+//! finds missing.
 
 use oag_core::buttons::Input;
 use oag_raceplay::campaign::read_grids;
@@ -53,6 +54,8 @@ pub struct Campaign {
     records: Store,
     cursor: CellCursor,
     page: Page,
+    /// The names of the cells `lock_unraceable` refused.
+    unraceable: Vec<String>,
 }
 
 impl Campaign {
@@ -110,9 +113,23 @@ impl Campaign {
             records,
             cursor,
             page: Page::Grid(GridSelection::new(Vec::new())),
+            unraceable: Vec::new(),
         };
         campaign.open_grids();
         Ok((campaign, report))
+    }
+
+    /// Shows the lock on every cell `raceable` refuses, and returns how many those are. A data
+    /// folder holding only some circuits refuses the cells on the others.
+    pub fn lock_unraceable(&mut self, raceable: &dyn Fn(&Cell) -> bool) -> usize {
+        self.unraceable = self
+            .grids
+            .iter()
+            .flat_map(|grid| &grid.cells)
+            .filter(|cell| !raceable(cell))
+            .map(|cell| cell.name.clone())
+            .collect();
+        self.unraceable.len()
     }
 
     fn open_grids(&mut self) {
@@ -149,6 +166,7 @@ impl Campaign {
             })
             .map(|cell| cell.name.clone())
             .collect();
+        let unraceable = &self.unraceable;
         let model = screens::cell_selection(
             cells,
             &self.records,
@@ -159,6 +177,7 @@ impl Campaign {
         .with_fixed_locks(&|name| {
             tournaments
                 .iter()
+                .chain(unraceable)
                 .any(|other| other == name)
                 .then_some(true)
         });

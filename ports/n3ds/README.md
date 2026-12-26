@@ -52,6 +52,15 @@ holds LICENCES; the pause screen has no GAME OPTIONS. SELECT in a race cycles th
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
 
+`RACE CAMPAIGN` opens Pulse's grids and cells, read off `disc/`, and a confirmed cell is raced
+on the RACE page's TEAM with the cell's own circuit, mode, class, laps and weapons. The race ends
+on the medal and loyalty pages and `RETURN TO GRID`. A cell whose circuit the folder was not
+converted with shows its lock, as do Tournament cells, whose legs the port cannot run yet; convert
+every circuit to play the whole campaign. A folder converted before the campaign has to be
+converted again. Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
+file in the RomFS.
+Open: Team Selection for a cell, Pure's chain of cells, trophies.
+
 LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`
 for each (about 3 KB in all); a folder converted before has none and offers only the language it
