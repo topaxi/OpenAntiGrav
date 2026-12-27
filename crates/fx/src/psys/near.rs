@@ -16,6 +16,8 @@
 
 use oag_core::math::Vec3;
 
+mod fill;
+
 use super::guard::GuardBand;
 use super::{Effect, EmitterSpec, Particle};
 

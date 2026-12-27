@@ -193,6 +193,10 @@ fn model(
     }
 }
 
+/// The screens of particle cover a picture may hold on the PSP: the GE pays for every pixel
+/// a blended quad covers, overdraw included (`ports/psp/README.md`, "Fill").
+const AREA_SCREENS: f32 = 3.0;
+
 pub struct Effects {
     /// First, so it is dropped before what the GE reads.
     _waits: gu::Waits,
@@ -202,6 +206,8 @@ pub struct Effects {
     /// The collision spark, drawn from the race's own pool.
     spark: Option<Arc<psys::Effect>>,
     psp_strips: bool,
+    /// The screens of cover the particle quads of one picture may take.
+    pub area: f32,
     underlay: Vec<GpuVertex>,
     additive: Vec<GpuVertex>,
     over: Vec<GpuVertex>,
@@ -235,6 +241,7 @@ impl Effects {
             sheet: Picture::of_4444(SIDE, height(&art.library), pixels),
             spark: art.spark.clone(),
             psp_strips: art.psp_strips,
+            area: AREA_SCREENS,
             underlay: Vec::new(),
             additive: Vec::with_capacity(LIST_QUADS * 6),
             over: Vec::with_capacity(LIST_QUADS * 6),
@@ -299,6 +306,10 @@ impl Effects {
                 near,
             );
         }
+        weight.fx_dropped = cone.keep_within(
+            &mut [&mut self.underlay, &mut self.over, &mut self.additive],
+            self.area,
+        ) as u32;
         weight.fx_build += crate::micros().wrapping_sub(from);
         weight.fx_live = race.stage().alive_count() as u32;
         let from = crate::micros();
@@ -330,31 +341,10 @@ impl Effects {
                 }
                 room -= needs;
                 weight.fx_quads += needs as u32;
-                weight.fx_area += screens(quad, camera.eye, [right, up, forward], camera.tan);
+                weight.fx_area += cone.screens(quad);
             }
         }
     }
-}
-
-/// The screens `quad` covers, its corners held to the screen: an estimate of the fill it costs.
-fn screens(quad: &[GpuVertex], eye: Vec3, basis: [Vec3; 3], tan: [f32; 2]) -> f32 {
-    let at = |vertex: &GpuVertex| {
-        let from = Vec3::from(vertex.position) - eye;
-        let depth = from.dot(basis[2]).max(0.1);
-        [
-            (from.dot(basis[0]) / (depth * tan[0])).clamp(-1.0, 1.0),
-            (from.dot(basis[1]) / (depth * tan[1])).clamp(-1.0, 1.0),
-        ]
-    };
-    quad.as_chunks::<3>()
-        .0
-        .iter()
-        .map(|corners| {
-            let [a, b, c] = corners.each_ref().map(at);
-            0.5 * ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs()
-        })
-        .sum::<f32>()
-        / 4.0
 }
 
 /// How many quads the GE is handed for one of the race's.

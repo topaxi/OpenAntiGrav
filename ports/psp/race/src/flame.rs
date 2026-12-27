@@ -18,6 +18,11 @@ use crate::effects;
 use crate::gu;
 use crate::scene::Weight;
 
+/// The effects the PSP holds at once, each 33 KB of particle pool: a normal race was seen at
+/// 16 and a wreck holds some 20, the desktop's 64 take 2.1 MB (`ports/psp/README.md`,
+/// "Memory"). Past it a play recycles another instance and never waits.
+const INSTANCES: usize = 40;
+
 /// A texture on 16 bytes, as the GE reads it.
 pub(crate) struct Picture {
     format: TexturePixelFormat,
@@ -267,6 +272,13 @@ pub struct Flame {
 }
 
 impl Flame {
+    /// Holds a picture's particles to `screens` of cover instead of the port's own figure.
+    pub fn budget(&mut self, screens: f32) {
+        if let Some(effects) = &mut self.effects {
+            effects.area = screens;
+        }
+    }
+
     /// The disc's two textures, and each craft's nozzle off its own hull. What does not
     /// load is not drawn, and `report` says so.
     pub fn load(
@@ -326,7 +338,7 @@ impl Flame {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);
                 if weapons {
-                    race.set_weapon_effects(disc.title, &art.library);
+                    race.set_weapon_effects(disc.title, &art.library, INSTANCES);
                     let platform = disc.archives.layout.platform;
                     let palette = disc.title.looks.shield_palette.on(platform);
                     race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);

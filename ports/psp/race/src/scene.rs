@@ -22,6 +22,7 @@ pub struct Weight {
     pub fx_quads: u32,
     pub fx_live: u32,
     pub fx_area: f32,
+    pub fx_dropped: u32,
 }
 
 pub struct Scene {
