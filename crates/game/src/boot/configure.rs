@@ -14,6 +14,7 @@ pub(super) fn apply(
         Vec<Tier>,
         Vec<TeamRating>,
     ),
+    (serial, guest_roster): (Option<&str>, Option<&'static oag_title::race::GuestRoster>),
 ) {
     frontend.set_menu_skin(menu_skin);
     if !face_scales.is_empty() {
@@ -31,4 +32,6 @@ pub(super) fn apply(
     }
     frontend.set_tiers(tiers);
     frontend.set_team_ratings(team_ratings);
+    frontend.set_release_serial(serial);
+    frontend.set_hd_roster(guest_roster);
 }

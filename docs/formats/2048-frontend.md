@@ -870,16 +870,29 @@ including screen. Every `.gtf` the XML names is respelled `.gxt` once the
 name as written fails, which is every one of them on this package. The
 `--dry-run` report names each include and each image.
 
-**A MODS tile on `2048extras` (2026-12-25).** The disc's screen lays out four tiles (its fifth,
-AR Museum, is the typo'd `<aTouchButton>`); this build adds MODS after the last of them, at the
-row's own pitch, with a glyph of ours. Title data (`oag_title::ScreenTile`); it opens the MODS page
-and BACK returns to the screen with the tile still selected
-(`extras_carries_a_mods_tile_and_comes_back_to_it`). The disc's MANUAL and HD MANUAL tiles share
-one place there and their labels overlap: the v1.04 XML authors both at `(86, 190)` with no
-condition on either, so which one the executable hides is not read and both draw here. The later
-one, not loaded and grey, covers MANUAL, which the pad still marks first, unseen. The grey of
-HD MANUAL, TUTORIALS and EULA is ours (screens this build does not load). **Omega: not checkable as a tile**, its front end is
-HD's and reaches MODS from OPTIONS.
+### The EXTRAS row
+
+**What the executable does with the XML's tiles (2026-12-27, confidence 90).** `Extras_Definition_EU.xml`
+authors `extrasManualButton` and `extrasManualDLC1Button` (the HD MANUAL) at the same `(86, 190)`, with no
+condition on either. The v1.04 EU eboot decides at run time: `FUN_81123a26` (string xrefs at `0x81469f54`
+and `0x81469f68`) hides the base MANUAL where `Language_RegionMode` is not zero (the US release, mode 1;
+[language.md](../ghidra/functions/vita-2048-eu-v104/language.md)), hides HD MANUAL where neither `g_bDlc1Mounted`
+nor `g_bDlc2Mounted` is set, and then, with more than three tiles left, lays the manuals, TUTORIALS, EULA and
+CREDITS out centred at a pitch of 162: `x = (960 - n * 162) / 2 + i * 162`. So they never overlap: an EU player
+sees four at `156..642` with no pack and five at `75..723` with one, not the XML's `86..572`. With a pack, DLC2
+also repoints the HD manual's book at `data/Books/ManualDLC2` (not read here: neither manual screen loads pages).
+`oag_ui` (`frontend/extras_row.rs`) applies the hide and the layout; the pack is read as the `HD` or `Fury`
+campaign being mounted.
+
+**Our MODS tile (chosen, not measured).** It follows the row at its pitch when that fits. With five disc tiles
+there is no room for a sixth, so it starts a second row, centred, 38 below the tiles, and no disc tile moves.
+Title data (`oag_title::ScreenTile`); it opens the MODS page and BACK returns to the screen with the tile still
+selected (`extras_carries_a_mods_tile_and_comes_back_to_it`). The grey of HD MANUAL, TUTORIALS and EULA is ours
+(screens this build does not load).
+
+**Omega: checked, differs.** v1.07's `eboot` carries `2048extras`, `extrasManualButton` and
+`extrasManualDLC1Button` (`0x01887bde` onward), but Omega's front end here is HD's, loads no `2048extras` and
+reaches MODS from OPTIONS; nothing to wire. **HD:** not this screen.
 
 **Two tiles the disc does not author, and two of its own that open our pages (2026-12-16).**
 2048 ships no race box and no `CellMode_Definition.xml` (base, patch and both DLC packages
