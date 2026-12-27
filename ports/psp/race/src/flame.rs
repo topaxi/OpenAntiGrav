@@ -311,7 +311,9 @@ impl Flame {
                 effects::SIDE,
                 &mut report,
             );
-            flame.effects = effects::Effects::new(&art);
+            let blasts =
+                weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut report));
+            flame.effects = effects::Effects::new(&art, blasts);
             if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);
@@ -344,6 +346,7 @@ impl Flame {
     /// picture. Call after what writes depth.
     pub fn draw(
         &mut self,
+        screen: &mut gu::Gpu,
         race: &Race,
         camera: &effects::Camera,
         seen: impl Fn(usize, Vec3) -> bool,
@@ -353,7 +356,7 @@ impl Flame {
         let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
         let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
         if let Some(effects) = &mut self.effects {
-            effects.draw(race, camera, weight);
+            effects.draw(screen, race, camera, weight);
         }
         for slot in 0..usize::from(race.core.sim.world.ship_count) {
             let Some(nozzle) = race.nozzle_of(slot) else {

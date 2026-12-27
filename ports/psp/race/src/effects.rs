@@ -2,6 +2,7 @@
 //! sparks), built into quads each picture and handed to the GE from the effects' own sheet,
 //! which a console loads at a size the GE binds (`craft_fx::console_art`).
 
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use std::sync::Arc;
 
@@ -13,8 +14,8 @@ use oag_raceplay::{Race, craft_fx};
 use psp::sys;
 
 use crate::flame::{Mix, Picture, Point, add_with, colour};
-use crate::gu;
 use crate::scene::Weight;
+use crate::{disc, gu};
 
 /// The sheet's sides: what the effects of a race with weapons take.
 pub const SIDE: u32 = 512;
@@ -25,10 +26,80 @@ const RESERVED: usize = 384;
 /// The same for the list drawn over, which fewer effects fill.
 const RESERVED_OVER: usize = 128;
 
+/// The two models a Bomb's blast stands as, out of the title's own entries.
+pub struct Blasts {
+    hemisphere: Option<disc::Circuit>,
+    shockwave: Option<disc::Circuit>,
+}
+
+impl Blasts {
+    /// Empty for a title that names none; a model that does not load is said and not drawn.
+    pub fn load(
+        archives: &mut oag_assets::Archives,
+        title: &oag_title::Title,
+        report: &mut Vec<String>,
+    ) -> Self {
+        let named = title.weapon_models.bomb_blast_pulse;
+        let mut model = |entry: Option<&str>| {
+            let entry = entry?;
+            let loaded = archives
+                .read_name(entry)
+                .map_err(|error| error.to_string())
+                .and_then(|data| disc::Circuit::from_vex(&data, false));
+            match loaded {
+                Ok(model) => Some(model),
+                Err(error) => {
+                    report.push(alloc::format!("{entry}: {error}: not drawn"));
+                    None
+                }
+            }
+        };
+        Self {
+            hemisphere: model(named.map(|named| named.hemisphere)),
+            shockwave: model(named.map(|named| named.shockwave)),
+        }
+    }
+
+    /// Each live blast in sight of `cone`, its textures at its own age.
+    fn draw(
+        &mut self,
+        screen: &mut gu::Gpu,
+        race: &Race,
+        eye: Vec3,
+        cone: &ViewCone,
+        weight: &mut Weight,
+    ) {
+        for draw in race.bomb_blast_draws_seen_from(eye).iter().flatten() {
+            let shown = |model: &disc::Circuit, place: Mat4| {
+                let stretch = [place.x_axis, place.y_axis, place.z_axis]
+                    .map(|axis| axis.truncate().length())
+                    .into_iter()
+                    .fold(0.0, f32::max);
+                cone.sees(place.w_axis.truncate(), model.reach() * stretch)
+            };
+            if draw.hemisphere_visible
+                && let Some(model) = &mut self.hemisphere
+                && shown(model, draw.hemisphere_matrix)
+            {
+                model.animate(draw.age, disc::EVERYWHERE);
+                model.draw_moving_at(screen, draw.hemisphere_matrix, weight);
+            }
+            if draw.shockwave_visible
+                && let Some(model) = &mut self.shockwave
+                && shown(model, draw.shockwave_matrix)
+            {
+                model.animate(draw.age, disc::EVERYWHERE);
+                model.draw_faded(screen, draw.shockwave_matrix, draw.shockwave_alpha, weight);
+            }
+        }
+    }
+}
+
 pub struct Effects {
     /// First, so it is dropped before what the GE reads.
     _waits: gu::Waits,
     sheet: Picture,
+    blasts: Option<Blasts>,
     /// The collision spark, drawn from the race's own pool.
     spark: Option<Arc<psys::Effect>>,
     psp_strips: bool,
@@ -52,10 +123,11 @@ fn height(library: &oag_fx::psys::Library) -> u32 {
 
 impl Effects {
     /// `art`'s sheet in the GE's memory, or `None` where the library placed nothing.
-    pub fn new(art: &craft_fx::SparkArt) -> Option<Self> {
+    pub fn new(art: &craft_fx::SparkArt, blasts: Option<Blasts>) -> Option<Self> {
         let pixels = art.library.sheet().pixels()?;
         Some(Self {
             _waits: gu::Waits,
+            blasts,
             sheet: Picture::of_4444(SIDE, height(&art.library), pixels),
             spark: art.spark.clone(),
             psp_strips: art.psp_strips,
@@ -67,12 +139,21 @@ impl Effects {
 
     /// Everything playing, seen by `camera`. Call after what writes depth.
     #[inline(never)]
-    pub fn draw(&mut self, race: &Race, camera: &Camera, weight: &mut Weight) {
+    pub fn draw(
+        &mut self,
+        screen: &mut gu::Gpu,
+        race: &Race,
+        camera: &Camera,
+        weight: &mut Weight,
+    ) {
         let view = &camera.view;
         let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
         let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
         let forward = -Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let cone = ViewCone::new(camera.eye, right, up, forward, camera.tan);
+        if let Some(blasts) = &mut self.blasts {
+            blasts.draw(screen, race, camera.eye, &cone, weight);
+        }
         let guard = self.psp_strips.then_some(GuardBand {
             eye: camera.eye,
             right,
@@ -140,12 +221,7 @@ fn quads_of(quad: &[GpuVertex]) -> usize {
 /// # Safety
 ///
 /// Inside a frame, with the sheet bound.
-unsafe fn submit(
-    list: &[GpuVertex],
-    mix: Mix,
-    room: &mut usize,
-    weight: &mut Weight,
-) {
+unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut Weight) {
     let mut quads = 0;
     let mut taken = 0;
     for quad in list.as_chunks::<6>().0 {

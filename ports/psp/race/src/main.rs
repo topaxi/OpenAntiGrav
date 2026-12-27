@@ -1030,13 +1030,19 @@ fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overla
 /// The exhausts and trails of every craft in sight. Out of line, as are the two below: a branch
 /// of this processor reaches 128 kB, and [`race`] is close to that with its callees inlined.
 #[inline(never)]
-fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weight) {
+fn exhaust(
+    screen: &mut gu::Gpu,
+    flame: &mut flame::Flame,
+    session: &Session,
+    weight: &mut scene::Weight,
+) {
     let (look_back, own) = (session.look_back, session.slot);
     let world = &session.field.race.core.sim.world;
     let ship = &world.ships[session.slot].physics;
     let (view, fov, eye) = session.views.of(ship, &session.camera, session.look_back);
     let tan_y = (fov * 0.5).tan();
     flame.draw(
+        screen,
         &session.field.race,
         &effects::Camera {
             view,
@@ -1357,7 +1363,7 @@ fn race(
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut flame, &session, &mut weight);
+            exhaust(&mut screen, &mut flame, &session, &mut weight);
         }
         here[8] = lap_of(&mut from);
         let mut from = now();

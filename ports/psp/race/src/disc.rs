@@ -971,13 +971,55 @@ impl Circuit {
         }
     }
 
+    /// [`Self::draw_moving_at`] with every vertex's alpha times `alpha`, from a copy in the
+    /// list: the GE runs a picture behind, so the file's own vertices are not written.
+    pub fn draw_faded(&self, screen: &mut gu::Gpu, place: Mat4, alpha: f32, weight: &mut Weight) {
+        let scale = (alpha.clamp(0.0, 1.0) * 256.0) as u32;
+        let mut bound = None;
+        for piece in &self.pieces {
+            let Ok(layout) = vex::VertexLayout::from_vertex_type(piece.kind as u16) else {
+                continue;
+            };
+            let model = piece
+                .node
+                .and_then(|node| self.worlds.get(node))
+                .map_or(piece.model, |world| *world * piece.model);
+            screen.material(&piece.material, piece.culled, piece.writes_depth);
+            self.bind(screen, piece.texture, &mut bound);
+            weight.count(piece);
+            self.scroll(piece);
+            let len = piece.count * layout.stride;
+            let [b0, b1, b2, a] = piece.bare.to_le_bytes();
+            let bare = u32::from_le_bytes([b0, b1, b2, ((u32::from(a) * scale) >> 8) as u8]);
+            // SAFETY: inside a frame; the block is the open list's own, as long as the batch.
+            unsafe {
+                sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(place * model));
+                let block = sys::sceGuGetMemory(len as i32).cast::<u8>();
+                block.copy_from_nonoverlapping(self.file.at(piece.at), len);
+                if let Some((colour, format)) = layout.colour {
+                    for vertex in 0..piece.count {
+                        fade(block.add(vertex * layout.stride + colour), format, scale);
+                    }
+                }
+                self.array(piece, bare, block);
+            }
+        }
+    }
+
     /// Draws a piece's vertices with what is set.
     fn vertices(&self, piece: &Piece) {
-        // SAFETY: the vertices are inside the file's copy, which was written back, and
-        // the flags are the ones the file declares for them.
+        // SAFETY: the vertices are inside the file's copy, which was written back.
+        unsafe { self.array(piece, piece.bare, self.file.at(piece.at)) };
+    }
+
+    /// # Safety
+    ///
+    /// Inside a frame; `at` holds the piece's vertices and outlives the list.
+    unsafe fn array(&self, piece: &Piece, bare: u32, at: *const u8) {
+        // SAFETY: the caller's, and the flags are the ones the file declares for them.
         unsafe {
             // Batches without a colour of their own take this one.
-            sys::sceGuColor(piece.bare);
+            sys::sceGuColor(bare);
             sys::sceGuDrawArray(
                 if piece.strip {
                     GuPrimitive::TriangleStrip
@@ -987,7 +1029,7 @@ impl Circuit {
                 VertexType::from_bits_truncate(piece.kind as i32) | VertexType::TRANSFORM_3D,
                 piece.count as i32,
                 core::ptr::null(),
-                self.file.at(piece.at).cast::<c_void>(),
+                at.cast::<c_void>(),
             );
         }
     }
@@ -1007,6 +1049,42 @@ impl Circuit {
         // SAFETY: a state call inside a frame.
         unsafe { sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model)) };
         self.vertices(piece);
+    }
+}
+
+/// Scales the alpha at `at` by `scale` out of 256; the colour itself where the format has
+/// no alpha, which adds as much less.
+///
+/// # Safety
+///
+/// `at` has the bytes of one colour of `format`, on a boundary of its size.
+unsafe fn fade(at: *mut u8, format: vex::ColourFormat, scale: u32) {
+    let part = |v: u16| ((u32::from(v) * scale) >> 8) as u16;
+    // SAFETY: the caller's.
+    unsafe {
+        match format {
+            vex::ColourFormat::Abgr8888 => {
+                let at = at.add(3);
+                at.write(((u32::from(at.read()) * scale) >> 8) as u8);
+            }
+            vex::ColourFormat::Abgr4444 => {
+                let at = at.cast::<u16>();
+                let word = at.read();
+                at.write(word & 0x0fff | part(word >> 12) << 12);
+            }
+            vex::ColourFormat::Bgr5650 => {
+                let at = at.cast::<u16>();
+                let w = at.read();
+                at.write(part(w & 31) | part(w >> 5 & 63) << 5 | part(w >> 11) << 11);
+            }
+            vex::ColourFormat::Abgr5551 => {
+                let at = at.cast::<u16>();
+                let w = at.read();
+                at.write(
+                    w & 0x8000 | part(w & 31) | part(w >> 5 & 31) << 5 | part(w >> 10 & 31) << 10,
+                );
+            }
+        }
     }
 }
 
