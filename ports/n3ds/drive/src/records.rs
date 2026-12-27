@@ -144,6 +144,9 @@ impl Records {
         }
         field.filing.filed = true;
         let key = field.filing.key.clone();
+        let tournament_rank = field
+            .standings()
+            .and_then(|standings| standings.final_rank(field.race.core.player_slot()));
         let run = field
             .filing
             .cell
@@ -153,6 +156,7 @@ impl Records {
                 difficulty: *difficulty,
                 title,
                 counting: field.filing.title.campaign.counting_modes,
+                tournament_rank,
             });
         field.race.core.file_record(
             &mut self.store,

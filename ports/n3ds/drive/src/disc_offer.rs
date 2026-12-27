@@ -25,7 +25,22 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
     );
     let strings =
         oag_ui::language::load::load_strings(&mut archives, &languages, language, &mut report);
-    let documents = oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
+    choices_from(&mut archives, title, &strings)
+}
+
+/// [`choices`] of a source already open, worded from a string table already read: what a port
+/// whose menu has just loaded holds ([`crate::shell::Shell`]).
+///
+/// # Errors
+///
+/// The title names no front end or race setup.
+pub fn choices_from(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    strings: &oag_ui::language::StringTable,
+) -> Result<String, String> {
+    let front_end = title.front_end.ok_or("the title has no front end")?;
+    let documents = oag_raceplay::catalogue::documents(archives, &[title.plugin_definition]);
     let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
     let teams: Vec<_> = documents
         .iter()
@@ -45,7 +60,7 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
         .race
         .speed_classes
         .ok_or("the title names no speed classes")?;
-    let held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
+    let held = oag_raceplay::catalogue::modes::mode_data_held(archives, title);
     let modes: Vec<Mode> = oag_raceplay::catalogue::modes::offered_modes(title, &held);
 
     let mut choices = format!("title\t{0}\t{0}\n", title.name);
@@ -57,11 +72,11 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
     }
     let names = Default::default();
     for track in &tracks {
-        let label = oag_raceplay::catalogue::label(track, &names, &strings, &tracks);
+        let label = oag_raceplay::catalogue::label(track, &names, strings, &tracks);
         choices += &format!("circuit\t{}\t{label}\t{}\n", track.id, track.entry_name());
     }
     for team in &teams {
-        choices += &format!("team\t{}\t{}\n", team.id, team.label(&strings));
+        choices += &format!("team\t{}\t{}\n", team.id, team.label(strings));
     }
     for class in classes.names {
         choices += &format!("class\t{class}\t{class}\n");
@@ -74,7 +89,7 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
             &documents,
         );
         for track in &zone {
-            let label = oag_raceplay::catalogue::label(track, &names, &strings, &zone);
+            let label = oag_raceplay::catalogue::label(track, &names, strings, &zone);
             choices += &format!("zone\t{}\t{label}\t{}\n", track.id, track.entry_name());
         }
     }

@@ -3169,6 +3169,7 @@ dependencies = [
  "oag-disc",
  "oag-display",
  "oag-formats",
+ "oag-fx",
  "oag-gameplay",
  "oag-gpu",
  "oag-hd",

@@ -73,7 +73,7 @@ fn classify(family: &str, material: &rcsmodel::Material) -> Option<Kind> {
         "nr_greyscale2colour" => Some(Kind {
             art: GREY_ART,
             other: GREY_CELLS,
-            surface: Surface::GreyscaleColour,
+            surface: Surface::GreyscaleColour { vita: None },
         }),
         "nr_lcd_strips_alpha" => {
             let alpha = material
@@ -184,7 +184,7 @@ pub(super) fn route(
         .checked_sub(1)
         .and_then(|i| table.get(i as usize));
     let (first, second) = match entry.map(|m| m.surface) {
-        Some(Surface::GreyscaleColour) => (GREY_UV0, GREY_UV1),
+        Some(Surface::GreyscaleColour { .. }) => (GREY_UV0, GREY_UV1),
         Some(Surface::LcdStrips { .. }) => (LCD_UV0, LCD_UV1),
         _ => return (texcoords, lightmap),
     };

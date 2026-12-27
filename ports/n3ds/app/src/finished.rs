@@ -77,6 +77,13 @@ impl Finished {
         }
     }
 
+    /// `seconds` passed with the screen up.
+    pub fn advance(&mut self, seconds: f32) {
+        if let Self::Table(board) = self {
+            board.advance(seconds);
+        }
+    }
+
     pub fn list(&self, shell: &mut Shell) -> Option<Vec<Draw>> {
         match self {
             Self::Table(board) => menu_gpu::board_page(board, shell),

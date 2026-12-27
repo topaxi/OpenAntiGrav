@@ -66,6 +66,7 @@ mod vita_2048_sun_occlusion_box_ground_truth;
 mod vita_2048_video_screens_ground_truth;
 mod vpk_deflated_ground_truth;
 mod weapon_stamp_ground_truth;
+mod weather_pin_ground_truth;
 mod web_official_mods;
 mod window_layout_ground_truth;
 mod window_seats_grid_ground_truth;

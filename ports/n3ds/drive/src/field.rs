@@ -8,6 +8,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
 
@@ -45,6 +46,13 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// Whether this is a tournament's leg after its first, which keeps the field.
+    #[must_use]
+    pub fn later_leg(&self) -> bool {
+        let run = self.cell.as_ref().and_then(|cell| cell.tournament.as_ref());
+        run.is_some_and(|run| run.progress.leg_number() > 1)
+    }
+
     /// What the opposing field is drawn from.
     #[must_use]
     pub fn roster(&self) -> u64 {
@@ -59,6 +67,17 @@ pub struct CellRace {
     pub cell: oag_tables::race_campaign::Cell,
     pub difficulty: oag_tables::race_campaign::Difficulty,
     pub plan: oag_raceplay::campaign::launch::CellPlan,
+    /// A Tournament cell's run of legs, standing at the leg this race is.
+    pub tournament: Option<Tournament>,
+}
+
+/// What a Tournament carries from leg to leg.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tournament {
+    pub progress: Progress,
+    /// The opponents' skill the first leg resolved, which every leg flies at
+    /// (`crates/game/src/app/session/campaign.rs`, `ai_skill_scale`).
+    pub skill_scale: Option<f32>,
 }
 
 impl Default for Choice {
@@ -112,6 +131,12 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         options.skill_level =
             oag_raceplay::campaign::cell::campaign_skill_level(true, None, Some(race.difficulty));
         options.campaign = true;
+        // A later leg's circuit and grid; the first leg's are the cell's own.
+        if let Some(run) = &race.tournament
+            && run.progress.leg_number() > 1
+        {
+            run.progress.set_leg(&mut options, choice.roster_seed);
+        }
     }
     options
 }
@@ -196,6 +221,12 @@ pub struct Field {
     /// file: read again for the sound, its megabytes would have to fit beside the pictures.
     #[cfg(feature = "sound")]
     pub(crate) emitters: oag_sound::sfx::TrackEmitters,
+    /// What the race was loaded from: a tournament's next leg is made of it.
+    choice: Choice,
+    /// The opponents' skill a cell's race flies at.
+    skill_scale: Option<f32>,
+    /// A tournament's standings with this leg scored, from the tick it finished.
+    scored: Option<Progress>,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
 }
@@ -227,12 +258,21 @@ impl Field {
         // original's driver flies the opponents, on the race box's default rung,
         // unless AI DRIVER says ours. Its own fallbacks keep our driver where the
         // tables do not read.
+        let mut skill_scale = None;
         if let Some(cell) = &choice.cell {
-            let scale = oag_raceplay::campaign::cell::skill_scale(
-                &cell.cell,
-                Some(cell.difficulty),
-                stats.as_ref(),
-            );
+            let later = cell
+                .tournament
+                .as_ref()
+                .filter(|run| run.progress.leg_number() > 1);
+            let scale = match later {
+                Some(run) => run.skill_scale,
+                None => oag_raceplay::campaign::cell::skill_scale(
+                    &cell.cell,
+                    Some(cell.difficulty),
+                    stats.as_ref(),
+                ),
+            };
+            skill_scale = scale;
             oag_raceplay::campaign::cell::start_opponents(
                 &mut race.core.sim,
                 scale,
@@ -284,6 +324,9 @@ impl Field {
             heard: false,
             #[cfg(feature = "sound")]
             emitters,
+            choice: choice.clone(),
+            skill_scale,
+            scored: None,
             give: None,
         })
     }
@@ -468,6 +511,7 @@ impl Field {
             pickup.weapon.get_or_insert(weapon);
         }
         self.race.tick(&inputs);
+        self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
@@ -487,6 +531,46 @@ impl Field {
             self.race.core.sim.drain_cues();
             self.race.core.sim.drain_mod_sounds();
         }
+    }
+
+    /// Scores a tournament's leg once, off the board taken on the finishing tick.
+    fn score_leg(&mut self) {
+        if self.scored.is_some() {
+            return;
+        }
+        let run = self
+            .choice
+            .cell
+            .as_ref()
+            .and_then(|c| c.tournament.as_ref());
+        if let (Some(run), Some(board)) = (run, self.race.core.results()) {
+            let mut progress = run.progress.clone();
+            progress.record_leg(board);
+            self.scored = Some(progress);
+        }
+    }
+
+    /// The tournament's standings with this leg in them; `None` outside a tournament and
+    /// before the finish.
+    #[must_use]
+    pub fn standings(&self) -> Option<&Progress> {
+        self.scored.as_ref()
+    }
+
+    /// The race of the leg after this one; `None` outside a tournament, before the finish and
+    /// on the last leg. The port deals it its luck ([`crate::luck::Dealer::again`]).
+    #[must_use]
+    pub fn next_leg(&self) -> Option<Choice> {
+        let mut progress = self.scored.clone()?;
+        if !progress.advance() {
+            return None;
+        }
+        let mut choice = self.choice.clone();
+        choice.track = progress.current_track()?.to_string();
+        let run = choice.cell.as_mut()?.tournament.as_mut()?;
+        run.progress = progress;
+        run.skill_scale = self.skill_scale;
+        Some(choice)
     }
 
     /// A sphere that holds the shadow of the craft in `slot` wherever the road under it is, for

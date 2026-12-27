@@ -19,7 +19,7 @@
 
 use oag_core::Rng;
 use oag_core::math::Vec3;
-use oag_fx::mist::{self, Config as Layout, Layers, Motion};
+use oag_fx::mist::{self, Config as Layout, Layers, Motion, PinnedLayer};
 use oag_fx::psys::field::Frame;
 use oag_tables::trackstartup::Weather as Config;
 
@@ -85,6 +85,20 @@ impl Mist {
     #[must_use]
     pub fn opacity(&self) -> f32 {
         self.opacity
+    }
+
+    /// A capture's pin: the opacity and layers the original was read with, drawn from where
+    /// `camera` stands.
+    pub fn pin(&mut self, opacity: f32, layers: &[PinnedLayer; 2], camera: Frame) {
+        self.opacity = opacity;
+        self.target = opacity;
+        self.layers.pin(
+            &self.layout,
+            layers,
+            opacity,
+            mist::camera_roll(&camera),
+            &mut self.rng,
+        );
     }
 
     /// A section edge: the target `Weather_Update` sets on it.

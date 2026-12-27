@@ -164,6 +164,8 @@ pub struct Weather {
     wind: Wind,
     lens: Lens,
     mist: Option<Mist>,
+    /// A capture asked for no weather in its frame: nothing of it is drawn.
+    hidden: bool,
     clock: f32,
     rng: Rng,
     /// The enhanced weather's splashes: empty and never touched at
@@ -219,6 +221,7 @@ impl Weather {
             wind,
             lens: Lens::new(None),
             mist,
+            hidden: false,
             clock: 0.0,
             rng,
             splashes: Splashes::default(),
@@ -306,7 +309,9 @@ impl Weather {
     /// The mist overlay, when the circuit authors one and its texture decoded.
     #[must_use]
     pub fn mist(&self) -> Option<&Mist> {
-        self.mist.as_ref().filter(|_| self.is_active())
+        self.mist
+            .as_ref()
+            .filter(|_| self.is_active() && !self.hidden)
     }
 
     /// The mist overlay's decoded texture, for the renderer.
@@ -404,7 +409,10 @@ impl Weather {
         up: Vec3,
         behind: f32,
     ) {
-        if let Some(cell) = self.splash_cell().filter(|_| self.is_active()) {
+        if let Some(cell) = self
+            .splash_cell()
+            .filter(|_| self.is_active() && !self.hidden)
+        {
             self.splashes
                 .extend_vertices(additive, alpha_over, right, up, cell, behind);
             self.spray.extend_vertices(alpha_over, right, up, cell);
@@ -421,6 +429,18 @@ impl Weather {
     /// caller passes `false` whenever the enhanced weather is off.
     pub fn set_lens_boosting(&mut self, boosting: bool) {
         self.lens.set_boosting(boosting);
+    }
+
+    /// A capture's pin over the weather the ticks left, drawn from `camera`
+    /// ([`crate::CaptureWeather`]). Render state only; no race runs it.
+    pub fn pin(&mut self, pin: &crate::CaptureWeather, camera: Frame) {
+        self.hidden |= pin.off;
+        if pin.lens_dry {
+            self.lens.wipe();
+        }
+        if let (Some(mist), Some(state)) = (&mut self.mist, &pin.mist) {
+            mist.pin(state.opacity, &state.layers, camera);
+        }
     }
 
     /// One frame: `camera` is where the lens is, `section` the one the craft is in.
@@ -541,7 +561,7 @@ impl Weather {
         up: Vec3,
         cull: psys::Cull<'_>,
     ) {
-        if !self.is_active() {
+        if !self.is_active() || self.hidden {
             return;
         }
         self.lens

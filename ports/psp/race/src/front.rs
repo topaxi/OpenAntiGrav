@@ -171,6 +171,7 @@ impl Front {
         report: &mut Vec<String>,
     ) -> Result<Self, String> {
         let Shell {
+            mut archives,
             title: _,
             sheet,
             placed,
@@ -210,10 +211,12 @@ impl Front {
             atlas.luma = Vec::new();
         }
         let sheet = sheet_bands(&sheet)?;
-        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(
-            source,
-            Some(language.as_str()),
+        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices_from(
+            &mut archives,
+            title,
+            &strings,
         )?)?;
+        drop(archives);
         offer.language = Some(language.clone());
         // The official mods' weapon values, as the converter writes them for this folder. It
         // converts a Pulse disc, so they are that disc's mods and no other's.

@@ -3,7 +3,7 @@
 //! them (`oag-game`'s `campaign_stage`). A confirmed cell is the port's to race.
 //!
 //! The title's ticker and the hex glow are not drawn here. A cell the port cannot run shows its
-//! lock: a Tournament, whose legs it cannot run yet, and what [`Campaign::lock_unraceable`]
+//! lock: a mode it has no law for, and what [`Campaign::lock_unraceable`]
 //! finds missing.
 
 use oag_core::buttons::Input;
@@ -158,12 +158,9 @@ impl Campaign {
             return;
         }
         let cells = grid.cells.clone();
-        let tournaments: Vec<String> = cells
+        let unknown: Vec<String> = cells
             .iter()
-            .filter(|cell| {
-                oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone())
-                    .is_none_or(|mode| mode == oag_race::Mode::Tournament)
-            })
+            .filter(|cell| oag_raceplay::campaign::race_mode_for_cell(cell.mode.clone()).is_none())
             .map(|cell| cell.name.clone())
             .collect();
         let unraceable = &self.unraceable;
@@ -175,7 +172,7 @@ impl Campaign {
             &self.tiers,
         )
         .with_fixed_locks(&|name| {
-            tournaments
+            unknown
                 .iter()
                 .chain(unraceable)
                 .any(|other| other == name)

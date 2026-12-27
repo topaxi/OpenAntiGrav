@@ -583,6 +583,7 @@ pub fn run(
                 pose_launch: None,
                 pose_lean: None,
                 pose_flaps: None,
+                weather_pin: None,
                 stow_grid_flaps: false,
                 light_engine_glows: false,
                 field_lean: Vec::new(),
