@@ -131,7 +131,11 @@ impl System {
         if remaining == 0 {
             return;
         }
+        let full = |list: &Vec<GpuVertex>| cull.most.is_some_and(|most| list.len() >= most * 6);
         for particle in &self.particles {
+            if full(additive) && full(alpha_over) {
+                break;
+            }
             if !particle.alive() {
                 continue;
             }
@@ -139,7 +143,11 @@ impl System {
             let spec = &effect.emitters[usize::from(particle.spec)];
             if spec.shader.is_none()
                 && spec.under_alpha == underlay
-                && !matches!(spec.blend, Blend::Distort)
+                && match spec.blend {
+                    Blend::Additive => !full(additive),
+                    Blend::AlphaOver => !full(alpha_over),
+                    Blend::Distort => false,
+                }
             {
                 let (age, half, alpha, colour) = self.look(spec, particle);
                 if cull

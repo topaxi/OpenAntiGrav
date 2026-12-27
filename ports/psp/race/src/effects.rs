@@ -22,10 +22,10 @@ use crate::{disc, gu, view};
 pub const SIDE: u32 = 512;
 /// The most quads a picture draws, from one display list of a megabyte.
 const MOST_QUADS: usize = 1024;
-/// The quads each list is sized for when the race loads.
-const RESERVED: usize = 384;
-/// The same for the list drawn over, which fewer effects fill.
-const RESERVED_OVER: usize = 128;
+/// The most quads each list is built to, and what the two that fill are sized for when the race
+/// loads. A limit of the PSP's memory: unbounded, a rocket worst case grew them past 2,000 quads
+/// and 2.2 MB (`ports/psp/README.md`, "Memory"). A race without one stays under it.
+const LIST_QUADS: usize = 384;
 
 /// The two models a Bomb's blast stands as, out of the title's own entries.
 pub struct Blasts {
@@ -236,8 +236,8 @@ impl Effects {
             spark: art.spark.clone(),
             psp_strips: art.psp_strips,
             underlay: Vec::new(),
-            additive: Vec::with_capacity(RESERVED * 6),
-            over: Vec::with_capacity(RESERVED_OVER * 6),
+            additive: Vec::with_capacity(LIST_QUADS * 6),
+            over: Vec::with_capacity(LIST_QUADS * 6),
         })
     }
 
@@ -276,6 +276,7 @@ impl Effects {
             }),
             hidden: &[],
             seen: Some(&cone),
+            most: Some(LIST_QUADS),
         };
         let guarded = Cull {
             guard: guard.as_ref(),

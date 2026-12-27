@@ -27,6 +27,7 @@ const CULL: Cull<'static> = Cull {
     guard: None,
     near: Some(EYE),
     seen: None,
+    most: None,
 };
 
 /// One billboard of half size `size` and alpha 1, under `law` with cap `cap`.
@@ -241,4 +242,25 @@ fn a_particle_outside_the_view_is_built_into_nothing() {
     };
     assert!(at(0.0) > 0);
     assert_eq!(at(200.0), 0);
+}
+
+/// A renderer's bound on its quad lists stops the build there, in each list alone.
+#[test]
+fn a_bounded_build_stops_at_its_quads() {
+    let effect = billboard_effect(1.0, None, None);
+    let mut system = System::new();
+    system.ignite(&effect, Vec3::ZERO, 1.0);
+    let mut rng = Rng::new(7);
+    for _ in 0..30 {
+        system.advance(&effect, 1.0 / 60.0, Vec3::ZERO, Vec3::Y, &mut rng);
+    }
+    let built = |most| {
+        let (mut additive, mut alpha) = (Vec::new(), Vec::new());
+        let cull = Cull { most, ..Cull::NONE };
+        system.extend_vertices(&mut additive, &mut alpha, &effect, Vec3::X, Vec3::Y, cull);
+        additive.len() / 6
+    };
+    let all = built(None);
+    assert!(all > 2, "{all} quads");
+    assert_eq!(built(Some(2)), 2);
 }

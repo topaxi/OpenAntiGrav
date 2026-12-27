@@ -58,6 +58,9 @@ pub struct Cull<'a> {
     pub hidden: &'a [super::Playing],
     /// What the camera can see, for a renderer that does no work on a particle outside it.
     pub seen: Option<&'a ViewCone>,
+    /// The most quads each list is built to, for a renderer whose memory bounds them. A
+    /// particle past it is not built.
+    pub most: Option<usize>,
 }
 
 impl Cull<'_> {
@@ -67,6 +70,7 @@ impl Cull<'_> {
         near: None,
         hidden: &[],
         seen: None,
+        most: None,
     };
 }
 

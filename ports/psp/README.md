@@ -59,6 +59,12 @@ Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.
 against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
 wall sparks.
 
+The PSP builds each particle quad list to 384 quads (`oag_fx::psys::Cull::most`). Unbounded, a
+player firing rockets without end on `16_Track` grew the lists past 1,900 quads and the lowest
+free fell to 4.49 MB; bounded it is 6.56 MB, and the same race without weapons given keeps its
+state hash and picture times (PPSSPP at a console's memory). Past the bound a particle is not
+drawn.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
