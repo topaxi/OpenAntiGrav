@@ -6,6 +6,7 @@
 
 use super::*;
 mod foliage;
+mod holo_card;
 mod instance;
 mod moving;
 mod pad_glow;
@@ -397,19 +398,15 @@ impl Drawable {
     ) {
         // Slot 0 is the white fallback, so a texture slot n binds group n + 1.
         let slot = texture_slot + 1;
+        // A holographic billboard's program reads its own scanlines and layer beside the card
+        // it is handed, so it keeps them (`docs/formats/rcsmaterial.md`, "The billboard cards
+        // keep the hologram's own pictures").
+        let holo = matches!(rest, Rest::Card { .. })
+            && holo_card::shows_a_hologram(&self.model, texture_slot);
         let (Some(bind), Some(own)) = (self.textures.get_mut(slot), self.materials.get(slot))
         else {
             return;
         };
-        // A holographic billboard's program reads its own scanlines and layer beside the card
-        // it is handed, so it keeps them (`docs/formats/rcsmaterial.md`, "The billboard cards
-        // keep the hologram's own pictures").
-        let holo = self.model.looks.get(texture_slot).is_some_and(|look| {
-            matches!(
-                look.surface,
-                oag_mesh::mesh::material::Surface::HoloBillboard
-            )
-        });
         let rest = match rest {
             Rest::Card { .. } if holo => own,
             Rest::Card { wrap } => self

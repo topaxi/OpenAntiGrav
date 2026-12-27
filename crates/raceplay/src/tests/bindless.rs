@@ -19,7 +19,7 @@ const UNDECODED: usize = 6;
 /// other strip of either half has, except that slot [`SHARED`] names slot [`SHARED_WITH`]'s
 /// texture (the arrays hold it once) and slot [`UNDECODED`] has none (the white fallback
 /// every such slot shares).
-pub(super) fn strips(half: usize) -> Model {
+pub(crate) fn strips(half: usize) -> Model {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     let mut draws = Vec::new();

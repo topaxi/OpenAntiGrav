@@ -5836,10 +5836,19 @@ and the frame matches the original).
   of the difference in those boxes is the HUD panel and the two captures' camera.
 - `hd_card_hologram_ground_truth.rs` holds it.
 - The HD census ran every HD circuit in both directions and the four Zone circuits: only the two
-  Tech De Ra layouts have such a quad. 2048 and Omega: checked, differs. Their reader
-  (`mesh::rcs::psp2::holo_billboard`) sets the same look, but no card is bound into a slot with
-  it on any circuit that loads (2048's 35, Omega's 37; Omega's Zone_3 did not load for this
-  census), so nothing of theirs changes.
+  Tech De Ra layouts have such a quad.
+- **2048 (2026-12-27): ported.** Tech De Ra's advert boards were black. The test above asked
+  `Model::looks` at the texture slot's number, which is a slot's own look on HD only: 2048 lists
+  each look once and its draws name them, and `mesh_render::encode::lower` folds them into the
+  vertices before a card is bound. `drawable::holo_card::shows_a_hologram` reads the draw's
+  vertices, so it holds on both. Four of 2048's Tech De Ra card slots are holograms (33, 50, 130,
+  157: `scanlinebillboard`, `_alphaboost` and `_desaturate`); an earlier census said none, by the
+  same wrong index. At the tour's lap 50 % place the board draws `Piranha_LANDSCAPE.vex`'s yellow
+  card with its scanlines as the original does (confidence 92); which second of the card's loop
+  is on screen is not matched. Its Talon's Junction places do not change by a pixel.
+- **Omega (2026-12-27): checked, differs.** The same board at the same pose and the pairs of
+  Tech De Ra and Talon's Junction draw bit-identically before and after: its boards were lit
+  already.
 - The lettering sits where the original's does: at the lap 17 % pose, with the original's HUD
   safe area, the two signs' letters agree within about a pixel. The card's brightness follows
   the scenery clock (`--world-clock-offset`) and its lettering does not move with it. Ours reads
