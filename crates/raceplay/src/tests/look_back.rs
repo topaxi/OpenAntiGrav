@@ -86,8 +86,21 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
     race.set_camera_view(CameraView::Close);
     assert!(race.hud_shown());
     race.set_look_back(true);
-    assert!(!race.hud_shown());
+    assert!(race.hud_bare());
+    let readout = race.readout_for(race.core.player_slot());
+    assert!(readout.hud_bare && readout.sight.is_none());
     race.view.look_back_hides_hud = false;
+    assert!(!race.hud_bare());
+}
+
+/// The touch buttons draw while [`crate::Race::hud_shown`] answers yes, so looking back must
+/// not turn it off.
+#[test]
+fn looking_back_does_not_take_the_race_off_the_glass() {
+    let mut race = race();
+    flown(&mut race, 30);
+    race.view.look_back_hides_hud = true;
+    race.set_look_back(true);
     assert!(race.hud_shown());
 }
 

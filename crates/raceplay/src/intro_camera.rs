@@ -465,12 +465,25 @@ impl Race {
         progress.visible().then_some(progress)
     }
 
+    /// Whether the lone view's HUD is bare: looking back where the title's
+    /// `PlayerStatus_Update` clears the HUD's visible bit
+    /// (`oag_title::RaceDefaults::look_back_hides_hud`), so the pictures that are no part of the
+    /// readout (the start's models and word, the medals) stay off too. Never under a split.
+    #[must_use]
+    pub fn hud_bare(&self) -> bool {
+        self.view.look_back_hides_hud && self.view.viewport_count() <= 1 && self.looks_back()
+    }
+
     /// Whether the HUD is drawn: not through the flyby, not for [`IntroCamera::hud_delay`] ticks of
     /// the race after it, and not before the race is released where the title's mode holds it
     /// until then (`oag_title::RaceDefaults::hud_waits_for_go`; HD's Zone,
     /// `docs/ghidra/functions/ps3-hdfury-eu/hud-start-gate.md`). A capture that imposes a HUD state
     /// ([`crate::CaptureHud`]) depicts a frame with that HUD on screen, so the release gate leaves it
     /// alone.
+    ///
+    /// **Looking back is not asked here.** Each view's readout answers for it
+    /// ([`oag_hud::Readout::hud_bare`]), so the name tags, the touch buttons and the other
+    /// views of a split stay.
     #[must_use]
     pub fn hud_shown(&self) -> bool {
         // A Zone craft's end hides the HUD at the blast (`zone-destroy.md`, row Z9: the race
@@ -480,13 +493,6 @@ impl Race {
         }
         // A Detonator craft's blast hides it the same way while the end plays.
         if self.core.sim.detonator_ending(self.core.player_slot()) {
-            return false;
-        }
-        // Looking back clears the HUD's visible bit where the title's `PlayerStatus_Update`
-        // does (`oag_title::RaceDefaults::look_back_hides_hud`).
-        // Under a split each view answers for itself (its readout is the look-back frame), so
-        // one player's look back takes nothing off the others.
-        if self.view.look_back_hides_hud && self.view.viewport_count() <= 1 && self.looks_back() {
             return false;
         }
         if self.view.hud_waits_for_go

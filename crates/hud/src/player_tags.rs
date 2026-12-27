@@ -44,16 +44,6 @@ pub fn in_view_row(section: Option<u8>, row: u64) -> bool {
 pub const FADE_IN_PER_SECOND: f32 = 1.2;
 /// How far above the craft a fully faded-in tag sits, in world units.
 pub const RAISE: f32 = 2.0;
-/// The law a single-player look back draws rivals' tags by: Pure's reach, fade and shrink
-/// with the whole name.
-pub const LOOK_BACK: TagLaw = TagLaw {
-    near: Some([10.0, 20.0]),
-    full_to: 200.0,
-    gone_at: 300.0,
-    end_scale: 0.5,
-    name_chars: None,
-};
-
 /// One tag, already projected into the grid the view's reticle uses.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerTag {

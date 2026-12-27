@@ -342,6 +342,7 @@ fn a_readouts_tag_is_drawn_in_its_view_and_an_empty_list_draws_nothing() {
         screen: [240.0, 100.0],
         alpha: 0.5,
         name: "Player 2".to_string(),
+        scale: 1.0,
     };
     let drawn = names(vec![tag]);
     assert!(
@@ -356,6 +357,26 @@ fn a_readouts_tag_is_drawn_in_its_view_and_an_empty_list_draws_nothing() {
         "alpha follows the law: {color:?}"
     );
     assert!(names(Vec::new()).is_empty(), "no tag, no text");
+
+    // A lone view (a network race) draws them too, and keeps them while looking back.
+    for looking_back in [false, true] {
+        let mut readout = one_view_each(1).remove(0);
+        readout.player_tags = vec![oag_hud::PlayerTag {
+            screen: [240.0, 100.0],
+            alpha: 0.5,
+            name: "Player 2".to_string(),
+            scale: 1.0,
+        }];
+        readout.looking_back = looking_back;
+        let frame = crate::hud_overlay::lone_frame(&cx, &readout);
+        assert!(
+            frame.default_text.iter().any(|draw| matches!(
+                draw,
+                oag_ui::frontend::Draw::Text { text, .. } if text == "Player 2"
+            )),
+            "no tag in a lone view, looking back: {looking_back}"
+        );
+    }
 }
 
 /// The speed bar's fill in the PSP grid, and the copies a boost at its peak draws of it.
