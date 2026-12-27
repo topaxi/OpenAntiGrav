@@ -699,6 +699,7 @@ fn run(
         Some(shell) => Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?),
         None => None,
     };
+    let mut left_in_flight = false;
     let mut audio = sound::Audio::open(root, mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.music_line());
@@ -1363,6 +1364,10 @@ fn run(
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if open_menu {
+            // A flight left half flown starts over, though its world has not ticked.
+            left_in_flight = race
+                .as_ref()
+                .is_some_and(|race| race.session.field.race.intro_to_play());
             if let Some(Loaded { session, .. }) = &mut race {
                 for line in keeper.file(&mut session.field) {
                     link.line(&line);
@@ -1424,6 +1429,7 @@ fn run(
                 });
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other
+                || std::mem::take(&mut left_in_flight)
                 || race
                     .as_ref()
                     .is_some_and(|race| race.session.field.race.core.sim.world.tick > 0);
