@@ -171,8 +171,9 @@ the render calls; engine-trail.md, "The draw state's two non-material constants,
 records it beside the scenery clock (`grab_with_clock` writes `flame_clock_s` in `<stem>.clock.json`;
 `rpcs3_hd_field.flame_clock`), the pair script stores it as `original.flame_clock_s` and runs ours with
 `--flame-clock` at the recorded value less the lag below (`compare_env.flame_pin`), and a re-render adds the flag
-to an HD pair whose record holds the field. Ours' `--flame-clock` sets the flame surfaces' block's clock alone
-(`oag_raceplay`'s `flame_seconds`); every other animation keeps the world clock.
+to an HD pair whose record holds the field. Ours' `--flame-clock` sets that clock alone
+(`oag_raceplay`'s `flame_seconds`): the flame, the mag-strip wave and Tech De Ra's clouds and heat haze read it,
+every other animation keeps the world clock.
 
 | Finding | Evidence | Confidence |
 | --- | --- | --- |

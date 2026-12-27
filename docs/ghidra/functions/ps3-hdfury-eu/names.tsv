@@ -1432,3 +1432,8 @@
 0x002e9620	function	CloudGroup_BuildField	85	../psp-pulse-usa/clouds.md
 0x002e8d00	function	CloudGroup_BuildDisplayList	85	../psp-pulse-usa/clouds.md
 0x002e8548	function	CloudGroup_Draw	85	../psp-pulse-usa/clouds.md
+0x0040ffe0	function	Shadow_RenderSpotShadowMaps	85	spot-shadow-maps.md
+0x0040f3d8	function	Shadow_CreateSpotMaps	80	spot-shadow-maps.md
+0x0040f7b0	function	SpotLight_PickForModel	82	spot-shadow-maps.md
+0x00410f70	function	SpotLight_UpdateVisible	82	spot-shadow-maps.md
+0x00410988	function	SpotLight_BuildMatrices	80	spot-shadow-maps.md

@@ -5926,3 +5926,90 @@ same shape; it has no `tech_de_ra_rocks`. **Omega: checked, applies, not wired.*
 `Tech_De_Ra_Rocks` (PS4, with `RockTexture`, `DirtTexture`, `RockMult`, `DirtMult`) and
 `Tech_De_Ra_Rock_Floor` (and `DC_Rocks`). Both titles load through `mesh::rcs::psp2`, which this
 law does not touch; how they draw these two materials today was not checked.
+
+## Tech De Ra's clouds are an overlay (2026-12-27)
+
+`tech_de_ra_cloud_effect` (slot 444 forward, 448 reverse; the two files are byte-identical). Read
+from the RSX fragment blocks `0x16c0` (lit), `0x1d90` (shadowed), `0x11e0` (no sun) and the vertex
+block `0x1530`. With `t` the parameter `time` (`0x906b67ba`):
+
+```text
+A     = 0xa2d555b9(uv1 + t (0x7611a2d8, 0x2481ef75))
+B     = 0x3bdc0403(uv1 + t (0x87d769dc, 0x2481ef75))
+over(a, b) = a < 0.5 ? 2 a b : 1 - 2 (1 - a)(1 - b)      per channel
+out   = fog(over(0xef18f362, over(A, B)) * light) / 2
+alpha = 0xd5d2652f(uv2).r
+```
+
+The disc's values: tint (0.511, 0.366, 0.220), rates 0.05 and 0.02 along `u`, 0.06 along `v`.
+`0x981fc3f4` is authored and read by no block. Confidence **95**: with ours at the `time` the
+capture recorded (141.86 s) the cloud shapes coincide and the measured box is (219, 226, 176)
+against (218, 226, 177); with `time` off by 8 to 24 s it differs. The generic path drew one
+picture, unscrolled and untinted: the white block under the glass floor.
+
+**2048: checked, applies, not wired.** The Fury pack ships the family with the same inputs
+(`Constant1`, `Constant2`, `U_offest_per_second`, three textures, `time`) and its loader draws it
+by the generic reading (40 submeshes). **Omega: checked, applies, not wired**, the same (18
+submeshes). Neither program was read.
+
+## Tech De Ra's heat haze (2026-12-27)
+
+`emissive_alpha_heathaze_noalpha` (block `0x1420`; slots 341, 342, the far cliffs; forward and
+reverse byte-identical) and `emissive_alpha_heathaze_test` (block `0x1d50`; slots 414, 421, 424,
+425 forward):
+
+```text
+n     = 0xc39746d2(uv (4, 1) 0x5b71c54f + t 0x7eec5275).r
+out   = fog(0xfd669142(uv + 0.01 n 0x737084b2) * EmissiveMult 0x464ac094) / 2
+alpha = 1 (noalpha), the shifted picture's own (test)
+```
+
+No lightmap, no sun, no ambient. Confidence **90**: read, and the box on the reverse lap's cliffs
+goes from (233, 229, 214) to (67, 56, 48) against the original's (67, 55, 48). The generic path
+took the noise for a glow map and added it: the white sky patch.
+
+**2048: checked, applies, not wired.** The Fury pack ships `_test` only, declaring `Noise`,
+`Frequency`, `DistortionAmplitude`, `DistortionSpeed` and `EmissiveMult`; drawn generic (70
+submeshes). **Omega: checked, applies, not wired**: both families, the same inputs, drawn generic
+(110 and 10 submeshes).
+
+## Tech De Ra's `lambert_spec` family (2026-12-27)
+
+Three programs with one shape: `lambert_spec_mult` (lightmapped block `0x2b50`),
+`lambert_spec_reflect_mult` (`0x35a0`) and `lambert_spec_reflect_mult_emissive` (`0x6540`; its
+block `0x7510`, for a chunk without a lightmap, has no specular):
+
+```text
+spec  = pow(N.H, 0x7611a2d8) sat(8 N.L) lightmap.a pic.a SpecMult 0x8ed32c39
+refl  = probeTint(sky(reflect)) pic.a ReflectMult 0xd5814b74          (reflect_mult*)
+glow  = 0xfa79b1cd(uv) EmissiveMult 0x464ac094                        (_emissive)
+out   = fog(light pic ColourMult 0x6d0178af + spec + refl + glow) / 2
+```
+
+`pic` is `0x3bdc0403`. `SpecMult` is 0.12074 with exponent 100 on the pipes' slot 19; the
+reflecting pistons (11, 16, 269) author 0.5 with exponents 60, 60 and 50; the towers are slots 79,
+81, 328 and 329. A slot whose `SpecMult` is 1 and that has neither reflection nor glow keeps the
+earlier readings: the law gives it the same picture. Confidence **90**: read, and the boxes below
+agree. The generic path left `SpecMult` at 1 and the exponent at 32, and
+drew no reflection.
+
+**2048: checked, applies, not wired.** The Fury pack ships `lambert_spec_mult` with the same
+inputs (`ColourMult`, `SpecMult`, `Constant1`), drawn generic (18 submeshes), and neither
+reflecting family. **Omega: checked, applies, not wired**: all three (382, 24 and 24 submeshes),
+drawn generic. Both titles also ship `lambert_spec_mult_scroll` and `_emissive_scroll`, which are
+not these laws.
+
+**Result of the three laws** on the HD comparison tour, a box at each place (sRGB 0 to 255) and
+the place's mean grey difference:
+
+| Place | Surface | Original | Before | After | Whole picture |
+|---|---|---|---|---|---|
+| lap 67 % | clouds under the glass | (218, 226, 177) | (236, 245, 213) | (219, 226, 176) | 13.99 to 12.60 |
+| Reverse 83 % | sky patch | (67, 55, 48) | (233, 229, 214) | (67, 56, 48) | 11.35 to 3.35 |
+| Reverse 83 % | tower's black side | (117, 115, 111) | (19, 17, 14) | (118, 114, 111) | |
+| Reverse 33 % | tower | (140, 134, 120) | (223, 222, 219) | (145, 140, 126) | 9.89 to 9.16 |
+| lap 33 % | behind the pipes | (50, 56, 62) | (205, 197, 164) | (49, 55, 61) | 5.83 to 4.49 |
+
+All three families ship on Tech De Ra only (every HD/Fury archive listed); no picture of another
+circuit moves, and none of the 144 places gets worse. Pinned by `hd_rock_blend_ground_truth` and
+three pixel tests in `hd_shadowed_track_redraw`.

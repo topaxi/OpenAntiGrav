@@ -25,6 +25,7 @@ struct Header {
     space: Space,
     hash: u32,
     render_flags: u16,
+    spot_lights: [Option<u8>; super::SPOTS_PER_CHUNK],
 }
 
 /// Which space a chunk's dequantised positions are in, out of its
@@ -125,6 +126,7 @@ impl Mesh {
             space,
             hash,
             render_flags: render_block::flags(data, at)?,
+            spot_lights: render_block::spot_lights(data, at),
         };
         let mut mesh = Self::parse_surface(data, at + SURFACE_BASE, header)?;
 
@@ -157,6 +159,7 @@ impl Mesh {
             space,
             hash,
             render_flags,
+            spot_lights,
         } = header;
         let end = at + SURFACE_LEN;
         if end > data.len() {
@@ -227,6 +230,7 @@ impl Mesh {
             layout,
             space,
             render_flags,
+            spot_lights,
             submeshes,
             decl,
             extra_surfaces: Vec::new(),

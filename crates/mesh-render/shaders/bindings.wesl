@@ -1,6 +1,6 @@
 // The mesh shader's bind groups 0-3: per-draw, per-material, scene and animation resources.
 
-import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
+import package::types::{Emissives, NodeAnims, Scene, SpotTable, TexAnims, Uniforms};
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 
@@ -140,6 +140,9 @@ import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
 // light bound (`mesh_render::light_select`). Read by the vertex stage; all zero (every light kept)
 // where there is none.
 @group(2) @binding(19) var<uniform> light_select_table: array<vec4<u32>, 1024>;
+
+// Wipeout HD's spot lights of the circuit (`spot_light.wesl`), a count of zero where there are none.
+@group(2) @binding(20) var<uniform> spot_table: SpotTable;
 
 @group(3) @binding(0) var<uniform> anims: TexAnims;
 
