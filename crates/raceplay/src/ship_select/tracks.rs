@@ -92,7 +92,7 @@ impl<'a> TrackPage<'a> {
                 id: track.id.clone(),
                 label: label.clone(),
                 details: Details::Track {
-                    info: self.info(track),
+                    info: self.info(&track.entry_name()),
                     emblem: catalogue::track_emblem(self.title, track),
                     icon: catalogue::track_icon(self.title, track),
                     reversed: track.reversed,
@@ -117,7 +117,8 @@ impl<'a> TrackPage<'a> {
     /// off this build's own store, keyed the way the RECORDS page keys them, and an unset one
     /// draws the title's own empty value (`oag_title::FrontEnd::track_record_empty`). The
     /// distance is the host's to read, so the row holds a dash until then.
-    fn info(&self, track: &Track) -> [String; 3] {
+    #[must_use]
+    pub fn info(&self, entry_name: &str) -> [String; 3] {
         // HD's screen has no record rows in this slot: its two info rows are the length and
         // the race distance, both filled once the circuit is measured.
         if self.layout.hd_track.is_some() {
@@ -125,13 +126,12 @@ impl<'a> TrackPage<'a> {
         }
         let front_end = self.title.front_end;
         if self.mode == Mode::Zone && front_end.is_some_and(|f| !f.track_zone_labels.is_empty()) {
-            let [zones, score] =
-                zone_panel_rows(self.title.name, &track.entry_name(), self.records);
+            let [zones, score] = zone_panel_rows(self.title.name, entry_name, self.records);
             return ["-".to_string(), zones, score];
         }
         let key = oag_records::Key::new(
             self.title.name,
-            Some(&track.entry_name()),
+            Some(entry_name),
             self.mode.name(),
             self.class.trim(),
         );

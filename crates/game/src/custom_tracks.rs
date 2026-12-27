@@ -212,6 +212,18 @@ impl Scan {
             .collect()
     }
 
+    /// What the scan has read so far: nothing until it has finished.
+    #[must_use]
+    pub(crate) fn listed(&self) -> &[Listing] {
+        &self.listings
+    }
+
+    /// The listing a records key (`foreign:<id>`) stands for, once the scan has finished.
+    #[must_use]
+    pub(crate) fn by_key(&self, id: &str) -> Option<&Listing> {
+        self.listings.iter().find(|l| l.id == id)
+    }
+
     /// The listing a TRACK value stands for, once the scan has finished.
     pub fn listing(&self, value_: &str) -> Option<&Listing> {
         self.listings.iter().find(|l| value(&l.path) == value_)

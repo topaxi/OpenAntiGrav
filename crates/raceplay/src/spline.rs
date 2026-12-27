@@ -652,7 +652,17 @@ pub fn circuit_length(blob: &[u8]) -> anyhow::Result<f32> {
         .get(node.payload())
         .context("the WO Track payload runs past the end of the file")?;
     let ai = oag_vex::track::parse(payload).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let course = oag_race::course::Course::from_track(&ai, None)
+    course_length(&ai)
+}
+
+/// [`circuit_length`] of a spline already read.
+///
+/// # Errors
+///
+/// The paths do not close into a lap.
+pub fn course_length(ai: &oag_vex::track::AiTrack) -> anyhow::Result<f32> {
+    use anyhow::Context;
+    let course = oag_race::course::Course::from_track(ai, None)
         .context("the authored paths do not close into a lap")?;
     Ok(course.length())
 }

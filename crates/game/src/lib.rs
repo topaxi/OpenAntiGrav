@@ -53,6 +53,7 @@ pub mod icon;
 pub mod idle;
 pub mod music_pad;
 pub mod notice;
+pub mod own_circuits;
 pub mod pause;
 pub mod pending_race;
 pub mod photo;

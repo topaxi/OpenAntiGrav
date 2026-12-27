@@ -239,6 +239,9 @@ pub(super) fn body(
         if name == "honey" && picker.is_locked() {
             alpha *= DIM_ALPHA;
         }
+        if name.starts_with("Info Track ") && picker.unavailable().is_some() {
+            alpha *= UNAVAILABLE_ALPHA;
+        }
         out.push(fade(text_draw(text, &content, layout), alpha));
         if matches!(name, "skin" | "skin fixed")
             && let Some(draw) = picker
@@ -315,6 +318,9 @@ pub(super) fn body(
 /// counter of a confirmed half of the shared page (`docs/ui/selection-screens.md`, "A confirmed
 /// half").
 const DIM_ALPHA: f32 = 0x1f as f32 / 255.0;
+
+/// How bright the name of an entry that cannot be confirmed stays. Chosen.
+const UNAVAILABLE_ALPHA: f32 = 0.4;
 
 /// The loyalty bar's drawn width in pixels, `FEScreen_SetStatBar`'s own
 /// `(scale * min(value, max)) / max` in integer arithmetic with `scale` 150

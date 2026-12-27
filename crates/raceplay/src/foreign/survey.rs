@@ -53,6 +53,9 @@ pub struct Listing {
     pub titles: Vec<String>,
     /// Which format it is.
     pub kind: Kind,
+    /// The track's own stills (`[preview] pictures`), resolved against its folder; empty for a
+    /// Workshop track and for a track that supplies none.
+    pub previews: Vec<PathBuf>,
     /// The Workshop tags, in file order (empty for the own format).
     pub tags: Vec<String>,
     /// Why a race could not load it, in a few words, or `None` when it can.
@@ -84,6 +87,7 @@ pub fn listing(path: &Path) -> Listing {
         host: None,
         titles: Vec::new(),
         kind,
+        previews: Vec::new(),
         tags: Vec::new(),
         problem: None,
     };
@@ -125,11 +129,27 @@ pub fn listing(path: &Path) -> Listing {
             }
             out.host.clone_from(&track.host);
             out.titles.clone_from(&track.titles);
+            let folder = path.parent().unwrap_or_else(|| Path::new(""));
+            out.previews = track
+                .previews
+                .iter()
+                .map(|file| folder.join(file))
+                .collect();
             if kind == Kind::Own && !track.title.trim().is_empty() {
                 out.title = track.title.trim().to_string();
             }
         }
-        Err(e) => out.problem = Some(short(&root_cause(&e), "does not load")),
+        Err(e) => {
+            out.problem = Some(short(&root_cause(&e), "does not load"));
+            // A broken glb still has a manifest to say whose circuit it is.
+            if kind == Kind::Own
+                && let Ok(heading) = oag_trackfile::read_heading(path)
+            {
+                out.title = heading.title;
+                out.host = heading.host;
+                out.titles = heading.titles;
+            }
+        }
     }
     out
 }

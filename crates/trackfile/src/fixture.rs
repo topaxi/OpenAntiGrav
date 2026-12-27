@@ -251,6 +251,7 @@ pub fn oval() -> Track {
         triggers: Vec::new(),
         art: None,
         loading: None,
+        previews: Vec::new(),
         notes: vec![
             "authored by this project: a rounded octagon, 40 units wide (chosen, not measured)"
                 .to_string(),

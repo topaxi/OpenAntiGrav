@@ -329,3 +329,40 @@ fn a_step_cross_fades_the_cards_it_adds_and_drops() {
     let a = alphas(&show.draws_fading(8.0 + half, STEP_FADE_SECONDS, &flat));
     assert_eq!(a.len(), 3, "the first card and the two leaving: {a:?}");
 }
+
+/// Names of the states walked from the start, one lap of the chain.
+fn walk_of(show: &Slideshow) -> Vec<String> {
+    let mut out = vec![show.at(0.0).name.clone()];
+    let mut t = 0.0;
+    while out.len() < 12 {
+        t += show.at(t).delay.max(1.0);
+        let name = show.at(t).name.clone();
+        if name == out[0] {
+            break;
+        }
+        out.push(name);
+    }
+    out
+}
+
+#[test]
+fn a_source_with_fewer_pictures_stacks_fewer_cards() {
+    let mut two = show();
+    two.limit_cards(2);
+    assert_eq!(walk_of(&two), ["Info", "Info2"]);
+    assert!(two.states().iter().any(|s| s.name == "Info2"));
+    assert!(two.at(2.5).images.len() <= 3, "{:?}", two.at(2.5));
+
+    let mut one = show();
+    one.limit_cards(1);
+    assert_eq!(walk_of(&one), ["Info"]);
+    assert_eq!(one.at(99.0).images.len(), 1);
+
+    let mut all = show();
+    all.limit_cards(4);
+    assert_eq!(walk_of(&all), walk_of(&show()));
+
+    let mut none = show();
+    none.limit_cards(0);
+    assert!(none.at(5.0).images.is_empty());
+}

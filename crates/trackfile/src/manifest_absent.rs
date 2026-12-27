@@ -9,6 +9,9 @@ pub(crate) const REFUSAL: &str = "this build reads no track files";
 pub(crate) struct Parsed {
     pub(crate) glb: String,
     pub(crate) loading: Option<Loading>,
+    pub(crate) title: String,
+    pub(crate) host: Option<String>,
+    pub(crate) titles: Vec<String>,
 }
 
 pub(crate) fn write(_track: &Track, _glb_name: &str) -> Result<String, Error> {

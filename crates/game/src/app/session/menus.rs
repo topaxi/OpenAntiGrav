@@ -833,23 +833,33 @@ impl Session {
                 network && mode == oag_race::Mode::Eliminator,
             )
         });
-        let chosen = self.shell.as_ref().and_then(|shell| {
-            shell
-                .track(race_options.mode, &self.settings.race.track)
-                .or_else(|| {
-                    warn!(
-                        "this source does not offer {:?}; racing the first \
+        let own_file = lead.is_none().then(|| self.own_circuit_file()).flatten();
+        let chosen = self
+            .shell
+            .as_ref()
+            .filter(|_| own_file.is_none())
+            .and_then(|shell| {
+                shell
+                    .track(race_options.mode, &self.settings.race.track)
+                    .or_else(|| {
+                        warn!(
+                            "this source does not offer {:?}; racing the first \
                                  circuit it does offer, which is what the menu shows",
-                        self.settings.race.track
-                    );
-                    shell
-                        .tracks_for(race_options.mode)
-                        .first()
-                        .map(|(track, _)| track)
-                })
-                .map(catalogue::Track::entry_name)
-        });
+                            self.settings.race.track
+                        );
+                        shell
+                            .tracks_for(race_options.mode)
+                            .first()
+                            .map(|(track, _)| track)
+                    })
+                    .map(catalogue::Track::entry_name)
+            });
         match chosen {
+            _ if own_file.is_some() => {
+                if let Some(file) = &own_file {
+                    crate::custom_tracks::apply(&mut race_options, file);
+                }
+            }
             Some(entry) => race_options.track = Some(entry),
             None => warn!(
                 "this source offers no circuit at all; racing whatever was \

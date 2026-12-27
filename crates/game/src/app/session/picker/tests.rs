@@ -53,7 +53,7 @@ fn a_zone_ship_source_carries_the_teams_own_livery() {
         |mode| match super::ship_source(oag_hd::TITLE, Some(&team), "Qirex", mode, Vec::new(), &[])
         {
             crate::app::picker_stage::PreviewSource::Ship { own_livery, .. } => own_livery,
-            crate::app::picker_stage::PreviewSource::Track { .. } => unreachable!("a ship source"),
+            _ => unreachable!("a ship source"),
         };
     let zone = own_livery(Mode::Zone).expect("Qirex's Zone livery");
     assert_eq!(

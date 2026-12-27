@@ -81,6 +81,9 @@ pub struct Track {
     /// The track's own loading screen (`[loading]`): what it supplies of it, the rest being
     /// the running title's. `None` is the title's screen as it is.
     pub loading: Option<Loading>,
+    /// Stills of the circuit (`[preview] pictures`), PNG files inside the track's own folder, in
+    /// the order a track screen shows them. Empty when the track supplies none.
+    pub previews: Vec<String>,
     /// Free text the producer recorded: what it chose, ignored or could not map.
     /// Carried through a round trip so a loader report can print it.
     pub notes: Vec<String>,
@@ -111,6 +114,16 @@ pub struct Loading {
     pub feature_text: Option<String>,
 }
 
+/// Whether `file` names a file inside the track's own folder: relative, with no `..`.
+pub(crate) fn is_own_file(file: &str) -> bool {
+    let path = std::path::Path::new(file);
+    !file.is_empty()
+        && path.is_relative()
+        && path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+}
+
 impl Loading {
     /// Whether any of the three feature texts or the picture is given: the track then **is** the
     /// feature, and the title's random draw is not run.
@@ -134,13 +147,7 @@ impl Loading {
             ("feature_image", &self.feature_image),
         ] {
             let Some(file) = file else { continue };
-            let path = std::path::Path::new(file);
-            let own = !file.is_empty()
-                && path.is_relative()
-                && path
-                    .components()
-                    .all(|part| matches!(part, std::path::Component::Normal(_)));
-            if !own {
+            if !is_own_file(file) {
                 return Err(crate::Error::Manifest(format!(
                     "loading.{key} {file:?} is not a file inside the track's own folder"
                 )));

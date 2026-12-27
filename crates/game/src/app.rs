@@ -28,7 +28,7 @@ mod launcher_stage;
 mod loading_stage;
 mod menu_stage;
 mod overlay;
-mod picker_stage;
+pub(crate) mod picker_stage;
 #[cfg_attr(target_arch = "wasm32", path = "app/pipelines_ahead/web.rs")]
 mod pipelines_ahead;
 mod pointer;

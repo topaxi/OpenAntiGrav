@@ -73,6 +73,7 @@ impl Session {
         {
             return false;
         }
+        self.custom_tracks.begin();
         // Before the rest: it may wait for the menus' source.
         let gate = self.unlock_gate();
         let Some(screen) = self.track_screen(&gate) else {
@@ -90,8 +91,12 @@ impl Session {
         // what a confirm without moving launches. The RACE page's own TRACK
         // row used to settle this; it is not on the page any more on a title
         // with these screens (`menu::Definition::drop_rows_picked_on_screen`).
+        // An own circuit is not listed until its scan has finished, so its stored pick is kept.
+        let unread =
+            !self.custom_tracks.is_settled() && self.settings.race.track.starts_with("foreign:");
         if let Some(entry) = model.selected()
             && entry.id != self.settings.race.track
+            && !unread
         {
             self.settings.race.track = entry.id.clone();
         }
@@ -109,6 +114,18 @@ impl Session {
             order.rotate_left(selected);
         }
         let distances = self.spawn_distance_worker(order);
+        if let Some(distances) = &distances {
+            let files = model
+                .entries()
+                .iter()
+                .zip(&sources)
+                .filter_map(|(entry, source)| match source {
+                    PreviewSource::TrackFile { file, .. } => Some((entry.id.clone(), file.clone())),
+                    _ => None,
+                })
+                .collect();
+            super::own_circuits::measure(distances, files);
+        }
         self.open_picker(model, layout, LiveryAxis::Variant, sources, distances, None)
     }
 
@@ -140,9 +157,9 @@ impl Session {
             class: &class,
         };
         let (listed, columns) = page.listed(shell.tracks_for(mode));
-        let model = page.picker(&listed, columns, &self.settings.race.track);
+        let mut model = page.picker(&listed, columns, &self.settings.race.track);
         let zone = mode == oag_race::Mode::Zone;
-        let sources = listed
+        let mut sources: Vec<PreviewSource> = listed
             .iter()
             .map(|(track, _)| PreviewSource::Track {
                 location: track.location.clone(),
@@ -150,6 +167,15 @@ impl Session {
                 zone,
             })
             .collect();
+        if let Some(donor) = listed.first().map(|(track, _)| track.location.as_str()) {
+            let rows = self.own_circuit_rows(&layout, donor, &|key| page.info(key));
+            let (rows, own): (Vec<_>, Vec<_>) = rows
+                .into_iter()
+                .map(|row| ((row.entry, row.reason), row.source))
+                .unzip();
+            model.append(rows, Some(&self.settings.race.track));
+            sources.extend(own);
+        }
         Some(TrackScreen {
             listed,
             model,

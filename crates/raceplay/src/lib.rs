@@ -564,7 +564,7 @@ pub use scene::{Scene, SceneBuild};
 pub use sim::RaceSim;
 pub use sim_race::SimRace;
 pub use speed_plan::{PlanSteps, RouteProbe};
-pub use spline::{Spline, circuit_length};
+pub use spline::{Spline, circuit_length, course_length};
 pub use telemetry::{Telemetry, describe};
 #[cfg(feature = "view")]
 pub use texture_sink::TextureSink;

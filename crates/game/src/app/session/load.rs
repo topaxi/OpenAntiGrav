@@ -475,6 +475,10 @@ impl Session {
     /// (`oag_raceplay::Prefetch`).
     pub(crate) fn start_read_ahead(&mut self) {
         self.read_ahead = None;
+        // A track file is read by its own loader, which holds nothing ahead.
+        if self.own_circuit_file().is_some() {
+            return;
+        }
         let (Some(shell), Some(mut options)) = (self.shell.as_ref(), self.race_options.clone())
         else {
             return;

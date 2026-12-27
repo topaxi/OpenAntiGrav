@@ -33,6 +33,9 @@ pub(crate) struct Manifest {
     /// The track's own loading screen; written only when it supplies one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loading: Option<LoadingTable>,
+    /// The track's stills; written only when it has some.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<PreviewTable>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
 }
@@ -54,6 +57,28 @@ pub(crate) struct LoadingTable {
     pub feature_text: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
+}
+
+/// `[preview]`: what a track screen shows of the circuit.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct PreviewTable {
+    #[serde(default)]
+    pub pictures: Vec<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, toml::Value>,
+}
+
+/// Refuses a picture outside the track's own folder, naming it.
+fn check_pictures(pictures: &[String]) -> Result<(), Error> {
+    match pictures
+        .iter()
+        .find(|file| !crate::model::is_own_file(file))
+    {
+        Some(file) => Err(Error::Manifest(format!(
+            "preview.pictures {file:?} is not a file inside the track's own folder"
+        ))),
+        None => Ok(()),
+    }
 }
 
 impl LoadingTable {
@@ -177,6 +202,7 @@ pub(crate) struct Parsed {
     pub props: crate::props::Props,
     pub channels: Vec<String>,
     pub loading: Option<crate::Loading>,
+    pub previews: Vec<String>,
     pub unread: Vec<String>,
 }
 
@@ -248,6 +274,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
     track.pads.check().map_err(Error::Unwritable)?;
     let air = track.air_seconds.map(f64::from);
     air_seconds(air).map_err(Error::Unwritable)?;
+    check_pictures(&track.previews)?;
     if let Some(loading) = &track.loading {
         loading
             .validate()
@@ -305,6 +332,10 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
             publishes: track.channels.clone(),
         }),
         loading: track.loading.as_ref().map(LoadingTable::of),
+        preview: (!track.previews.is_empty()).then(|| PreviewTable {
+            pictures: track.previews.clone(),
+            extra: BTreeMap::new(),
+        }),
         extra: BTreeMap::new(),
     };
     toml::to_string(&manifest).map_err(|e| Error::Unwritable(e.to_string()))
@@ -347,6 +378,19 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
             Some(loading)
         }
         None => None,
+    };
+    let previews = match m.preview {
+        Some(table) => {
+            unread.extend(
+                table
+                    .extra
+                    .keys()
+                    .map(|k| format!("manifest key preview.{k}")),
+            );
+            check_pictures(&table.pictures)?;
+            table.pictures
+        }
+        None => Vec::new(),
     };
     let pads = crate::pads::from_tables(m.pads, &mut unread)?;
     let n = m.spline.path.len();
@@ -409,6 +453,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         props: crate::props::from_toml(m.props)?,
         channels: m.channels.map(|c| c.publishes).unwrap_or_default(),
         loading,
+        previews,
         unread,
     })
 }

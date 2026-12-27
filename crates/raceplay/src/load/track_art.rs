@@ -140,6 +140,7 @@ pub(super) fn export(
         triggers: Vec::new(),
         art,
         loading: None,
+        previews: Vec::new(),
         notes,
     })
 }
