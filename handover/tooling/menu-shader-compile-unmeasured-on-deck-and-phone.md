@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-27
-summary: "Deck measured; HD recording misses Talon's pipelines, water/depth uncovered, phone unmeasured"
+summary: "Deck measured; three settings uncovered, HD pass needs 50 s, phone unmeasured"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -17,12 +17,12 @@ menus".
 The Deck is measured: `docs/architecture/load-time.md`, "A first race on a Steam Deck, with the menus
 compiling ahead".
 
-- **HD's `race_pipelines.tsv` misses 32 to 35 pipelines on Talon's Junction** (33 reversed; Vineta K,
-  Metropia and `03_Track` miss 0). Cause not established; the file was last written before the lamp
-  commits. Re-record with `scripts/record-race-pipelines.py`, check Talon's builds 0, and have
-  `ahead_pipelines_ground_truth` race it too.
-- **`water = "enhanced"` (40 pipelines) and `scenery_sort = "depth"` (8) are not covered** for Pulse;
-  the player's Pure load also builds 56, cause not bisected.
+- **Three settings are uncovered** (Pulse / Pure pipelines built in the load): `water = "enhanced"`
+  40 / 29, `scenery_sort = "depth"` 8 / 17, `own_shield = true` 7 / 7.
+- **HD's pass takes 50 s for 110 pipelines**, so after 20 s of menus a first HD race is still 12 to
+  14 s (2.8 s after 60 s).
+- **The HD ground truth races `03_Track`** and passed while Talon's Junction missed 32 pipelines. Add
+  Talon's Junction.
 - **`scene attachments` compiles outside the pass** (4.2 s of a cold Pure race, 1.6 s of Pulse).
 - **HD's main menu has one second of p99 33 ms while the pass runs** (9 to 10 ms without).
 - **2048's warm load is 3 to 7 % slower than 2026-12-02** on the Deck; not investigated.
@@ -31,6 +31,6 @@ compiling ahead".
 
 ## Next Steps
 
-1. Re-record HD and add Talon's Junction to the ground truth.
-2. Cover the water and scenery-sort settings in the recording or in `recorded::Settings::apply`.
+1. Cover the three settings in the recording or in `recorded::Settings::apply`.
+2. Have the HD ground truth race Talon's Junction, and order HD's list by what a race needs first.
 3. The phone, once the lead hands it over.

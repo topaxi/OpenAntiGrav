@@ -3217,24 +3217,50 @@ Pulse (63), 37 s on 2048 (81), 38 s on Pure (94) and 48 s on HD (107). After 20 
 
 **Verdict.** On default settings a first race starts 4.4 to 6.7 times sooner on Pulse, Pure and 2048,
 well under 27 s. The bar written down before the runs was 13.5 s with 20 s of menus on Pulse and HD:
-Pulse passes (3.3 s), **HD misses it (14.2 s)** because its recording misses pipelines on Talon's Junction
+Pulse passes (3.3 s), **HD misses it (14.2 s)** (see "HD again" below)
 (below). After 60 s of menus 2048 is slower than after 20 s in both profiles (3.7 against 2.9 s, 5.0
 against 3.9 s), unexplained. With the player's settings Pulse and Pure keep about 16 s.
 
-**Two holes in the recording.**
-- **`water = "enhanced"` and `scenery_sort = "depth"`** are not among what `recorded::Settings::apply`
-  puts back. Run on the workstation with the pass done (63 of 63), each alone leaves the Pulse load
-  building 40 and 8 pipelines; every other key of the player's profile leaves 0, and the default profile
-  leaves 0. (`scenery_sort` was already listed as uncovered; the water setting was not.)
-- **HD's recording misses 32 to 35 pipelines on Talon's Junction** (33 reversed). On the Deck the race
-  builds them after the pass has compiled 107 of 107; on the workstation, default settings, `01_Vineta_K`,
-  `02_Track` (Metropia) and `03_Track` build 0. **Cause not established**: `hd/race_pipelines.tsv` was last
-  written (2026-12-26, `0ec1f4c9b9`) before the lamp light and lamp shadow commits, which makes a stale
-  recording likely, but no re-record was run. `ahead_pipelines_ground_truth` races Vineta K and so does
-  not see it.
+**Holes in the recording on `5ed67b08a3`.** `water = "enhanced"`, `scenery_sort = "depth"` and
+`own_shield = true` are not put back by `recorded::Settings::apply` (table below). HD also missed 32 to
+35 pipelines on Talon's Junction, the circuit of every HD cell above, which the next part closes.
 
-Water and scenery depth were not run together, and 40 + 8 does not reach the 59 the player's profile
-left on the workstation or the 63 on the Deck.
+**HD again, on the lists re-recorded later the same day** (`a0aa30b0e1`, build `795289c`, same method,
+player's and default profile):
+
+| Menu time, pass | Default, ms | Player's, ms | Pipelines the load built |
+| --- | ---: | ---: | ---: |
+| 20 s, off (one launch) | 30,224 | not run | 60 |
+| 20 s, on (three each) | **13,607** (13,266-14,387) | **12,187** (12,070-12,708) | 29 to 33, all on the list and not yet begun |
+| 60 s, on (three default, one player's) | **2,757** (2,675-2,836) | 2,816 | 0 |
+
+So the 12 s after a full pass was the stale list: with it renewed the race builds nothing and starts in
+2.8 s. After 20 s it is still 12 to 14 s for a second reason: HD's list is now 110 pipelines, which two
+threads take 50 s to compile, and 20 s reaches 58 of them (two passes, 52 on the RACE page and 6 after
+the circuit is picked). Which of the commits between the two recordings staled it was not isolated.
+
+On the workstation (no window, the pass waited out, default settings) `795289c` builds **0** on all 12 HD
+circuits tried: Vineta K, `03_Track`, Talon's Junction, Modesto Heights, Sol 2 and Tech De Ra (the last
+five in both directions).
+`ahead_pipelines_ground_truth` races `03_Track`, which built 0 on the stale list too. **Racing Talon's
+Junction there (`Data\Environments\Talons_Junction\track.vex`) would have caught it.**
+
+**Uncovered settings, pipelines the load builds after a finished pass** (workstation, `795289c`, one
+setting added to an otherwise default profile):
+
+| Setting | Pulse PSP | Pure |
+| --- | ---: | ---: |
+| render profile `water = "enhanced"` | 40 | 29 |
+| render profile `scenery_sort = "depth"` | 8 | 17 |
+| both | 52 | 49 |
+| `[graphics] own_shield = true` | 7 | 7 |
+| a player's whole profile | 59 | 56 |
+
+The last row is the sum of "both" and `own_shield`, so these three settings are all of it. A player's
+HD and 2048 profiles build 0. Pulse PS2 and Omega were not counted. At the Deck's 2.2 pipelines a second
+59 more list rows would be about 27 s of extra background compile (an estimate); rewriting the recorded
+keys in `apply()` would not lengthen the list where a setting replaces a pipeline rather than adding one.
+Neither was tried, so their menu `p99` is unmeasured.
 
 **The bug found on the way.** The first cold pairs, on the branch before `5ed67b08a3`, gave 26.5 s with
 the pass off and 26.8 s with it on (one launch each): `spot_lamps = 0` (`33d0d9d357`) was on every
@@ -3270,15 +3296,16 @@ so a stage's length is an upper bound on what cutting it brings):
 | --- | --- | --- |
 | Pulse PSP | `scene attachments` 1.6 s (0.27 s warm, so probably driver compile) | `fetch the race music` 0.43 s, `livery and grid` 0.2 s |
 | Pure | `scene attachments` **4.2 s of 5.6** (0.17 s warm) | `fetch the race music` 0.26 s, `livery and grid` 0.13 s |
-| HD | `scene: pipeline compiles` 11.3 s (the uncovered pipelines) | `circuit staging` 1.1 s, `pad models: read` 1.0 s |
+| HD (`5ed67b08a3`) | `scene: pipeline compiles` 11.3 s (stale list, and a pass 20 s cannot finish) | `circuit staging` 1.1 s, `pad models: read` 1.0 s |
 | 2048 | `sound banks: read` 1.0 s, `circuit staging` 0.9, `livery and grid` 0.85 | `sound banks: read` 1.6 s, `livery and grid` 1.3 |
 | Pulse PS2 | not run cold | `livery and grid` 0.4 s, `fetch the race music` 0.3 s |
 | Omega | not run cold | `sound banks: read` 2.9 s, `circuit staging` 2.4 |
 
 **Omega** was not run cold, so neither its menu-time compile nor its recording is checked on the Deck.
 
-Ranked cuts: cover HD's Talon's Junction pipelines (up to about 11 s of a first HD race); record water
-enhanced and scenery depth (part of the 10 to 13 s a player with them pays); put `scene attachments`' pipelines in the pass (4 s on Pure,
+Ranked cuts: order HD's list so a race's own pipelines come first, or compile it faster (about 10 s of a first
+HD race after 20 s of menus); cover water enhanced, scenery depth and own shield (10 to 13 s on Pulse and
+Pure for a player with them); put `scene attachments`' pipelines in the pass (4 s on Pure,
 1.5 s on Pulse).
 
 **HD in a race on the Deck, Metropia and Talon's Junction** (`--race --autopilot`, 30 s, first three race
