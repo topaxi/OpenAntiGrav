@@ -3214,10 +3214,10 @@ below 6, so read differences under about 1 % as nothing.
 | HD `gpu_us` | 822.8 / 827.3 | 791.6 / 803.1 | 788.8 / 800.9 |
 
 2048 is the one row still above "before" (1.5 to 1.7 % here). Over 39 paired rounds of "before"
-and "now" its median difference is +1.1 % with quartiles -5 and +3 %, so the session's figure is
-not resolved. Its large pipelines also carry the Tech De Ra branches of program 40 (about 70 and
-130 more instructions than "before"), but builds without them and without the blended sort did not
-time measurably faster.
+and "now" its median difference is +1.1 % with quartiles -5 and +3 %, so the figure is not
+resolved. Its pipelines also carry the Tech De Ra branches of program 40 (without them the shader
+statistics match "before" within a few instructions), but a build without them did not time
+measurably faster, nor did one without the blended sort.
 
 ## Reproducing
 
