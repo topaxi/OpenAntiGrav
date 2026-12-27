@@ -130,6 +130,19 @@ fn the_hud_gate_is_the_same_split_or_not() {
     assert!(race.hud_shown());
 }
 
+/// One player of a split looking back leaves the other views their HUD: the gate is the whole
+/// screen's, and only that view's readout turns into the look-back frame.
+#[test]
+fn one_player_looking_back_leaves_the_other_views_their_hud() {
+    let mut race = race_with_a_grid();
+    race.view.look_back_hides_hud = true;
+    race.set_viewport_count(2);
+    race.set_look_back(true);
+    assert!(race.hud_shown());
+    assert!(race.readout_for(0).looking_back);
+    assert!(!race.readout_for(1).looking_back);
+}
+
 /// The cut is one answer for the scene and the HUD: two views beside each other when it is
 /// vertical, rows for any other count whatever was asked, and no state the hash holds.
 #[test]

@@ -1061,6 +1061,15 @@ string_id = "OAG_DISPLAY_MULTIPLAYER_TAGS"
 setting = "display.multiplayer_tags"
 values = ["on", "off"]
 
+# Ours: a box over each rival behind while looking back against the computer. Offered where the
+# title's look back takes the HUD off (Pulse, Pure); the others draw their own. Applies live.
+[[page.entry]]
+kind = "choice"
+label = "REAR MARKERS"
+string_id = "OAG_DISPLAY_REAR_MARKERS"
+setting = "display.rear_markers"
+values = ["on", "off"]
+
 # `off` never waits and tears; `on` is classic vsync, which never tears and
 # halves the rate when a frame misses a refresh; `smooth` is that miss handled
 # properly - the newest finished frame is presented and the rest discarded.

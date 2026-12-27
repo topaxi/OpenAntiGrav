@@ -233,7 +233,28 @@ impl MusicFetchWorker {
         pick: RacePick,
         label: &str,
     ) -> Self {
-        let task = oag_thread::Task::spawn(label, move || {
+        let fetch = Self::fetch(discs, choice, cache_dir, pick);
+        let task = oag_thread::Task::spawn(label, fetch);
+        Self { task, pick }
+    }
+
+    /// [`Self::spawn`] for a fetch made while a race is drawn (the song ahead, and a boundary the
+    /// prefetch did not cover): on the background worker, so the frame that asks for it starts no
+    /// thread (`docs/architecture/music-threads.md`, "A song change starts no thread").
+    fn in_race(discs: MusicDiscs, choice: MusicSource, cache_dir: PathBuf, pick: RacePick) -> Self {
+        let fetch = Self::fetch(discs, choice, cache_dir, pick);
+        let task = oag_thread::background().run(fetch);
+        Self { task, pick }
+    }
+
+    /// The job either constructor runs.
+    fn fetch(
+        discs: MusicDiscs,
+        choice: MusicSource,
+        cache_dir: PathBuf,
+        pick: RacePick,
+    ) -> impl FnOnce() -> Landed + Send + 'static {
+        move || {
             let _trace = oag_assets::load_trace::join_concurrent();
             oag_assets::load_trace::phase("fetch the race music");
             discs.wait_surveyed();
@@ -245,8 +266,7 @@ impl MusicFetchWorker {
                 resolved,
                 len,
             }
-        });
-        Self { task, pick }
+        }
     }
 
     /// Whether the fetch has returned; `true` if the thread failed to spawn (as
@@ -528,6 +548,9 @@ impl Audio {
     pub fn start_race_music(&mut self, discs: &MusicDiscs, choice: MusicSource, cache_dir: &Path) {
         self.stop_music_voices();
         self.race_context = Some((discs.clone(), choice, cache_dir.to_path_buf()));
+        // The worker the next song's fetch and the last song's free go to starts with the race, so
+        // the song change finds it running.
+        let _ = oag_thread::background();
         if !self.soundtrack {
             return;
         }
@@ -840,13 +863,7 @@ impl Audio {
             return;
         };
         let pick = self.peek_next_race_pick(&discs, index);
-        self.race_prefetch = Some(MusicFetchWorker::spawn(
-            discs,
-            choice,
-            cache_dir,
-            pick,
-            "race-music",
-        ));
+        self.race_prefetch = Some(MusicFetchWorker::in_race(discs, choice, cache_dir, pick));
     }
 
     /// Moves the race playlist on once the current track has finished: tracks
@@ -874,7 +891,7 @@ impl Audio {
         let wanted = self.take_next_race_pick(&discs, index);
         self.race_job = Some(match self.race_prefetch.take() {
             Some(prefetch) if prefetch.pick == wanted => prefetch,
-            _ => MusicFetchWorker::spawn(discs, choice, cache_dir, wanted, "race-music"),
+            _ => MusicFetchWorker::in_race(discs, choice, cache_dir, wanted),
         });
         self.poll_race_job();
         self.settle_if_dumping();

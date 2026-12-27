@@ -12,10 +12,12 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, conform_to_floor_with, fade, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
-use oag_physics::collide::{Aabb, Ray, RaycastHit, Raycaster, Region, Surface};
+use oag_physics::collide::{Aabb, Ray, RaycastHit, Raycaster, Surface};
 use oag_vex::shadow_occluder::Occluder;
 
 use crate::RaceSim;
+
+mod floor;
 
 /// How many hits one downward cast may return.
 ///
@@ -32,6 +34,18 @@ const THROW_PAST: f32 = 10.0;
 
 /// How far from a point the cast of [`RaceSim::floor_above`] can reach.
 const FLOOR_SPAN: f32 = 2.0;
+
+/// What [`RaceSim::cast_hull`] works in, kept from hull to hull and tick to tick.
+#[derive(Debug, Default)]
+pub struct CastScratch {
+    hull: HullScratch,
+    floor: floor::FloorPatch,
+}
+
+/// The cast that asks how far the road stands above `at` along the unit `normal`.
+fn floor_ray(at: Vec3, normal: Vec3) -> Ray {
+    Ray::new(at + normal, -normal, 3.0)
+}
 
 impl RaceSim {
     /// The `blob` tier's placements. `Race::shadow_placements` with the craft's body read through `body`
@@ -171,26 +185,8 @@ impl RaceSim {
     /// anything positive is the road in front of it.
     #[must_use]
     pub fn floor_above(&self, at: Vec3, normal: Vec3) -> Option<f32> {
-        self.floor_above_in(None, at, normal)
-    }
-
-    /// [`Self::floor_above`], with the collision walk already taken for a `region` the cast
-    /// lies in.
-    fn floor_above_in(&self, region: Option<&Region>, at: Vec3, normal: Vec3) -> Option<f32> {
         let n = normal.normalize_or_zero();
-        let ray = Ray::new(at + n, -n, 3.0);
-        let mut hits = [None; MAX_HITS];
-        let found = match region {
-            Some(region) => self
-                .collision
-                .raycast_all_in(region, ray, None, false, &mut hits),
-            None => self.collision.raycast_all(ray, None, false, &mut hits),
-        };
-        hits.iter()
-            .flatten()
-            .take(found)
-            .filter(|hit| hit.surface.is_hoverable())
-            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+        self.nearest_floor(floor_ray(at, n))
             .map(|hit| (hit.point - at).dot(n))
     }
 
@@ -203,8 +199,12 @@ impl RaceSim {
         axis: Vec3,
         placement: &Placement,
         out: &mut Vec<GpuVertex>,
-        scratch: &mut HullScratch,
+        scratch: &mut CastScratch,
     ) {
+        let CastScratch {
+            hull: scratch,
+            floor,
+        } = scratch;
         let first = out.len();
         hull_triangles_with(
             &Cast {
@@ -225,11 +225,15 @@ impl RaceSim {
             bounds.expand(at - Vec3::splat(FLOOR_SPAN));
             bounds.expand(at + Vec3::splat(FLOOR_SPAN));
         }
-        let region = self.collision.region(&bounds);
+        floor.gather(&self.collision, &bounds);
         conform_to_floor_with(
             out,
             first,
-            |at, normal| self.floor_above_in(Some(&region), at, normal),
+            |at, normal| {
+                let n = normal.normalize_or_zero();
+                let met = floor.nearest_floor(floor_ray(at, n))?;
+                Some((met - at).dot(n))
+            },
             scratch,
         );
     }

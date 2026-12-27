@@ -50,7 +50,8 @@
 ///
 /// Pulse's `Settings` screen authors `Ghost Ship Visible` (a ghost ship is drawn or not) and,
 /// on the PSP discs, `Auto Load Ghost` (the stored ghost is loaded when a race starts) and
-/// `Multiplayer Tags` (a player's name over each other person's craft). A
+/// `Multiplayer Tags` (a player's name over each other person's craft). Pure's list has no
+/// such row, its tags always on; ours offers the switch there too. A
 /// title whose list is unread or lacks a row offers none of it and behaves as the row's
 /// default, which is today's behaviour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -174,9 +174,7 @@ const RELEASE_FRAMES: u32 = 256;
 /// ([`oag_formats::sblk::decode_adpcm`]) and the PS2 PCM archives already
 /// produce, so nothing is converted on the way in.
 ///
-/// No longer `Eq`: [`Sound::pan_volume_gain`] made the struct carry an `f32`,
-/// and nothing in the tree compared a `Sound` for equality by way of `Eq`
-/// rather than `PartialEq` (checked before this change landed).
+/// Not `Eq`: [`Sound::pan_volume_gain`] is an `f32`. A song's samples are freed on the background worker.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sound {
     samples: Arc<Vec<i16>>,
@@ -237,10 +235,9 @@ impl Sound {
     /// If `sample_rate` is zero.
     pub fn adpcm(adpcm: Arc<Adpcm>, sample_rate: u32) -> anyhow::Result<Self> {
         anyhow::ensure!(sample_rate > 0, "a sound needs a non-zero sample rate");
-        Ok(Self {
-            adpcm: Some(adpcm),
-            ..Self::shared(Arc::default(), 1, sample_rate)?
-        })
+        let mut sound = Self::shared(Arc::default(), 1, sample_rate)?;
+        sound.adpcm = Some(adpcm);
+        Ok(sound)
     }
 
     /// The compressed bytes of a sound built with [`Self::adpcm`].
@@ -1201,6 +1198,7 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 pub const REAR_GAIN: f32 = 0.8;
 
 mod copies;
+mod free;
 mod gate;
 mod group;
 mod hold;

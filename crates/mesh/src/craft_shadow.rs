@@ -3,6 +3,7 @@
 //! it, and so does a port with its own renderer (`docs/rendering/shadows.md`).
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use oag_core::math::{Mat4, Vec3};
 use oag_vex::shadow_occluder::Occluder;
@@ -171,7 +172,45 @@ pub struct HullScratch {
     ears: Vec<[usize; 3]>,
     remaining: Vec<usize>,
     coarse: Vec<GpuVertex>,
-    asked: HashMap<[u32; 6], Option<f32>>,
+    /// Which of [`Self::placed`] each distinct corner of the hull is.
+    corners: HashMap<[u32; 3], usize, BuildHasherDefault<BitsHasher>>,
+    /// Which of [`Self::placed`] each vertex of [`Self::coarse`] is.
+    ids: Vec<usize>,
+    /// The distinct corners, on the road.
+    placed: Vec<[f32; 3]>,
+    /// The middle of the edge between two of them, on the road once asked for.
+    middles: Vec<Option<[f32; 3]>>,
+}
+
+/// Mixes the words of a point's bits, for a table that a hull's few hundred points look
+/// themselves up in on every tick: the default hasher cost as much as the casts it saves.
+/// The keys are our own geometry, so nothing needs its protection against chosen ones.
+#[derive(Debug, Default)]
+struct BitsHasher(u64);
+
+impl BitsHasher {
+    fn mix(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for BitsHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.mix(u64::from_le_bytes(word));
+        }
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.mix(value as u64);
+    }
+
+    fn finish(&self) -> u64 {
+        // The product's high bits are the mixed ones and the table indexes by the low.
+        self.0 ^ (self.0 >> 32)
+    }
 }
 
 /// [`hull_triangles`], working in `scratch`.
@@ -302,56 +341,81 @@ pub fn conform_to_floor(
 }
 
 /// [`conform_to_floor`], working in `scratch`.
+///
+/// The triangles from `first` on are one hull's, cast onto one plane: they share its normal, so
+/// a point is known by its position alone.
 pub fn conform_to_floor_with(
     vertices: &mut Vec<GpuVertex>,
     first: usize,
     mut floor: impl FnMut(Vec3, Vec3) -> Option<f32>,
     scratch: &mut HullScratch,
 ) {
-    let HullScratch { coarse, asked, .. } = scratch;
+    let HullScratch {
+        coarse,
+        corners,
+        ids,
+        placed,
+        middles,
+        ..
+    } = scratch;
     coarse.clear();
     coarse.extend(vertices.drain(first..));
-    // One ray per distinct point: a triangle's corner and midpoints recur in
-    // the three or four small triangles it splits into, and the ear-clipped
-    // fan of a ring shares its corners and diagonals across neighbours.
-    // `floor` is asked about the exact bits of a position and a normal, so
-    // the answer for a repeat is the answer already had, bit for bit; the
-    // table is looked up, never walked, and lives for this one hull.
-    asked.clear();
-    asked.reserve(coarse.len() * 2);
-    let mut place = |vertex: GpuVertex| {
-        let at = Vec3::from_array(vertex.position);
-        let normal = Vec3::from_array(vertex.normal);
-        let key = [
-            vertex.position[0].to_bits(),
-            vertex.position[1].to_bits(),
-            vertex.position[2].to_bits(),
-            vertex.normal[0].to_bits(),
-            vertex.normal[1].to_bits(),
-            vertex.normal[2].to_bits(),
-        ];
-        let height = *asked.entry(key).or_insert_with(|| floor(at, normal));
-        match height {
-            Some(above) => GpuVertex {
-                position: (at + normal * (above + LIFT)).to_array(),
-                ..vertex
-            },
-            None => vertex,
-        }
+    let Some(normal) = coarse.first().map(|vertex| vertex.normal) else {
+        return;
     };
-    let middle = |a: &GpuVertex, b: &GpuVertex| GpuVertex {
-        position: (Vec3::from_array(a.position).midpoint(Vec3::from_array(b.position))).to_array(),
-        ..*a
+    debug_assert!(coarse.iter().all(|vertex| vertex.normal == normal));
+    let normal = Vec3::from_array(normal);
+    let mut place = |at: Vec3| match floor(at, normal) {
+        Some(above) => (at + normal * (above + LIFT)).to_array(),
+        None => at.to_array(),
     };
-    for [a, b, c] in coarse
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|t| [&t[0], &t[1], &t[2]])
-    {
-        let (ab, bc, ca) = (middle(a, b), middle(b, c), middle(c, a));
-        for corners in [[*a, ab, ca], [ab, *b, bc], [ca, bc, *c], [ab, bc, ca]] {
-            vertices.extend(corners.map(&mut place));
+    // One ray per distinct point: a ring's corners and diagonals recur in the ear-clipped
+    // triangles beside them. A corner is known by the exact bits of its position and an edge's
+    // middle by its two corners, so the answer for a repeat is the answer already had, bit for
+    // bit; the map is looked up, never walked, and both live for this one hull.
+    corners.clear();
+    placed.clear();
+    ids.clear();
+    ids.extend(coarse.iter().map(|vertex| {
+        *corners
+            .entry(vertex.position.map(f32::to_bits))
+            .or_insert_with(|| {
+                placed.push(place(Vec3::from_array(vertex.position)));
+                placed.len() - 1
+            })
+    }));
+    let distinct = placed.len();
+    middles.clear();
+    middles.resize(distinct * distinct, None);
+    vertices.reserve(coarse.len() * 4);
+    for (triangle, of) in coarse.as_chunks::<3>().0.iter().zip(ids.as_chunks::<3>().0) {
+        let mut middle = |from: usize, to: usize| {
+            let (low, high) = (of[from].min(of[to]), of[from].max(of[to]));
+            *middles[low * distinct + high].get_or_insert_with(|| {
+                let [a, b] = [from, to].map(|at| Vec3::from_array(triangle[at].position));
+                place(a.midpoint(b))
+            })
+        };
+        let [ab, bc, ca] = [middle(0, 1), middle(1, 2), middle(2, 0)];
+        let [a, b, c] = of.map(|id| placed[id]);
+        for (like, position) in [
+            (0, a),
+            (0, ab),
+            (2, ca),
+            (0, ab),
+            (1, b),
+            (1, bc),
+            (2, ca),
+            (1, bc),
+            (2, c),
+            (0, ab),
+            (1, bc),
+            (2, ca),
+        ] {
+            vertices.push(GpuVertex {
+                position,
+                ..triangle[like]
+            });
         }
     }
 }

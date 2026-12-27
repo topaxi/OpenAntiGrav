@@ -291,6 +291,7 @@ OAG_SKIN_BY = { text = "Variante de %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "VAISSEAUX FANTÔMES VISIBLES", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "CHARGEMENT AUTO DU FANTÔME", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "ÉTIQUETTES MULTIJOUEUR", human = false }
+OAG_DISPLAY_REAR_MARKERS = { text = "REPÈRES ARRIÈRE", human = false }
 
 # GRAPHICS's own rows. The PC-rendering jargon block (`RENDERER`,
 # `RENDER_SCALE`, `TARGET_FPS`, `RECONSTRUCTION`, `UPSCALER_SHARPNESS`,

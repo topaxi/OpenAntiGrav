@@ -252,6 +252,7 @@ OAG_SKIN_BY = { text = "Variante von %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GEISTERSCHIFFE SICHTBAR", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "GEISTER AUTOMATISCH LADEN", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "SPIELERNAMEN", human = false }
+OAG_DISPLAY_REAR_MARKERS = { text = "RÜCKSPIEGEL-MARKEN", human = false }
 OAG_DISPLAY_VSYNC = { text = "VSYNC", human = false }
 OAG_HUD_TRACK_N = { text = "Titel {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSE BEI FOKUSVERLUST", human = false }

@@ -769,7 +769,7 @@ lists them, and default to on, so no title's behaviour moved.
 
 **MULTIPLAYER TAGS is wired** (`docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`, confidence 80): a white name 2 units
 above each other person's craft, fading in at 1.2 per second, fully opaque to 20 units and gone by 60, forced to 0 by the
-option. The row is `Title` data (`GameOptions::multiplayer_tags`, Pulse only; the type was `GhostOptions` and covers the three
+option. The row is `Title` data (`GameOptions::multiplayer_tags`, Pulse, and Pure where the switch is ours; the type was `GhostOptions` and covers the three
 Pulse rows), default on, seeded and shown only where the title lists it, and not hidden under `--original-menu` (that flag
 only drops our extra tiles). The text comes off the disc's `MPTag_HUD.xml` (`PlrTag0`: `HUD` face, scale 0.5, centred, white,
 border alpha 0.25; the eight labels share it, a ground-truth test pins that) and is placed where the lock-on reticle is,

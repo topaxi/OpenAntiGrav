@@ -22,7 +22,15 @@ fn the_ghost_rows_are_seeded_where_listed_default_on_and_round_trip() {
         "display.multiplayer_tags",
     ] {
         assert!(seeded(oag_pulse::TITLE, key), "{key}");
-        assert!(!seeded(oag_pure::TITLE, key), "{key}");
+        // Pure has no such list; MULTIPLAYER TAGS is ours there.
+        assert!(seeded(oag_pulse::TITLE, "display.rear_markers"));
+        assert!(seeded(oag_pure::TITLE, "display.rear_markers"));
+        assert!(!seeded(oag_hd::TITLE, "display.rear_markers"));
+        assert_eq!(
+            seeded(oag_pure::TITLE, key),
+            key == "display.multiplayer_tags",
+            "{key}"
+        );
         // HD's own GAME OPTIONS lists the ghost ship's visibility and nothing else of the three.
         assert_eq!(
             seeded(oag_hd::TITLE, key),
@@ -40,7 +48,7 @@ fn the_ghost_rows_are_seeded_where_listed_default_on_and_round_trip() {
     settings.display.multiplayer_tags = false;
     assert!(!settings.display.multiplayer_tags_shown(oag_pulse::TITLE));
     settings.display.multiplayer_tags = true;
-    assert!(!settings.display.multiplayer_tags_shown(oag_pure::TITLE));
+    assert!(settings.display.multiplayer_tags_shown(oag_pure::TITLE));
     assert!(!settings.display.ghost_ship_shown(oag_pulse::TITLE));
     assert!(!settings.display.ghost_auto_loads(oag_pulse::TITLE));
     assert!(settings.display.ghost_ship_shown(oag_pure::TITLE));

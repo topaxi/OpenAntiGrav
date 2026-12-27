@@ -250,3 +250,45 @@ fn a_race_launch_on_a_decoded_track_spawns_no_fetch() {
     let fetch = audio.race_music_fetch(&discs(), MusicSource::Auto, Path::new("unused"));
     assert!(fetch.is_some(), "an empty cache still fetches");
 }
+
+/// The frame a song changes in starts no thread: the fetch of the song after it and the free of
+/// the one that ended go to the worker the race's start already ran
+/// (`docs/architecture/music-threads.md`, "A song change starts no thread").
+#[test]
+fn a_song_change_in_a_race_starts_no_thread() {
+    let (mut audio, _menu, race) = psp_boot_fixture();
+    audio.start_race_music(&discs(), MusicSource::Auto, Path::new("unused"));
+    let first = audio.race_voice.expect("the race's song");
+    let started = oag_thread::threads_started();
+
+    // The tick after a song starts fetches the next one ahead.
+    audio.tick();
+    assert!(
+        audio.race_prefetch.is_some(),
+        "the next song is fetched ahead"
+    );
+    assert_eq!(oag_thread::threads_started(), started, "the fetch ahead");
+
+    // The song ends, and the boundary takes the next one in.
+    audio.output.with_mixer(|mixer| mixer.stop(first));
+    audio.tick();
+    assert_eq!(oag_thread::threads_started(), started, "the boundary");
+
+    // The next song starts: the cache lets go of the last one, the only owner left.
+    drop(race);
+    audio.race_job = None;
+    let index = audio.race_index.expect("a song is playing");
+    let next = silence(180.0, 2, 44_100);
+    let loaded = Loaded {
+        from: Some(Platform::Psp),
+        sound: next,
+        what: "the next song".into(),
+        song: None,
+    };
+    audio.start_race_voice(index, loaded, None);
+    assert_eq!(
+        oag_thread::threads_started(),
+        started,
+        "the free of the last song"
+    );
+}
