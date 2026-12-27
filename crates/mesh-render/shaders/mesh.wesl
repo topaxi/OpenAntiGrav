@@ -10,6 +10,7 @@ import package::bindings::{anims, emissive_scale, emissive_tint, material_row, n
 import package::depth_bias::{biased_clip};
 import package::fog::{fogged, plus_after_fog};
 import package::glow::{stamp_discards, stamp_value, stamped_alpha};
+import package::modes::{MODE_CHEVRON, MODE_LAYER_OPACITY, MODE_LIGHTMAPPED_KEYED};
 import package::quake::{quake_lifted};
 import package::refraction::{opaque_colour};
 import package::shade::{lit_texel};
@@ -149,7 +150,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // 2048's and Omega's centre lane takes the entry without `LIT_ALPHA` (`program[1]` 2).
     if ((in.slots & 2147483648u) != 0u || emissive_scale(chevron_entry).w > 1.5)
         && chevron_entry != 0u
-        && program_in(emissive_scale(chevron_entry).z, 3u, 3u) {
+        && program_in(emissive_scale(chevron_entry).z, MODE_CHEVRON, MODE_CHEVRON) {
         let row = u32(emissive_tint(chevron_entry).w + 0.5);
         let offset = anims.transform[min(row, 63u)].z;
         out.lightmap_texcoord = vec4<f32>(
@@ -161,7 +162,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // curve plays, from the animation-table row the entry's second lane names, in the second
     // pair's first lane.
     let key_entry = material_row(in.slots);
-    if key_entry != 0u && program_in(emissive_scale(key_entry).z, 33u, 33u) {
+    if key_entry != 0u && program_in(emissive_scale(key_entry).z, MODE_LIGHTMAPPED_KEYED, MODE_LIGHTMAPPED_KEYED) {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.lightmap_texcoord = vec4<f32>(in.lightmap_texcoord, anims.transform[min(row, 63u)].z, 0.0);
     }
@@ -169,7 +170,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // `oag_mesh::mesh::rcs::layer_opacity`): the program ends `MUL H0.w, H0, Constant1`, and
     // `Constant1` plays the material's curve, on the animation-table row the entry's second
     // lane names. The alpha it scales is the texel's times this colour's.
-    if key_entry != 0u && program_in(emissive_scale(key_entry).z, 35u, 35u) {
+    if key_entry != 0u && program_in(emissive_scale(key_entry).z, MODE_LAYER_OPACITY, MODE_LAYER_OPACITY) {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.colour.a *= anims.transform[min(row, 63u)].z;
     }
