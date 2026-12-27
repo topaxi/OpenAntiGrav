@@ -521,7 +521,7 @@ and drops HD's `WO_QUAKE` `FIRE_STREAKS` and the LeachBeam hit spark's `vandergr
 simulated); best area fit and left-most-first fail on Omega. `psys::Library::repack_if_unplaced`
 therefore leaves a sheet that fits alone, and on a miss packs every sprite again largest first,
 before any rectangle is read. A race on each forward circuit Omega's catalogue lists then loads with
-no miss, 25 of 26 (`Zone_3` decodes no triangles and does not load);
+no miss, 25 of 26 (`Zone_3` did not load at the time of the count);
 [particle_sheet_ground_truth.rs](../../crates/raceplay/tests/particle_sheet_ground_truth.rs) holds
 the default and one 2048-era circuit.
 
