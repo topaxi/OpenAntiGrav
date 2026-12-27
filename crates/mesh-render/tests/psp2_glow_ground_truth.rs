@@ -453,9 +453,24 @@ fn omegas_anulpha_pass_inherits_hds_clock_and_vertex_scroll() {
 /// `TimeScaler`; HD's identical records author no `time`. The rule that read the
 /// authored `time` as the rate gave `{0.0, 1.0, 1.0144, 1.1448}`; HD's engine
 /// clock gives `{1.0}`.
+///
+/// A reflective window's two rows carry no clock (a reflection code and a static glow colour)
+/// and are left out.
 fn distinct_rates(model: &Model) -> Vec<f32> {
-    let mut rates: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+    let window = |m: &oag_mesh::mesh::material::Material| {
+        matches!(
+            m.reflection,
+            oag_mesh::mesh::material::Reflection::Window { .. }
+        )
+    };
+    let rows = oag_mesh_render::mesh_render::encode::rows(&model.materials);
+    let mut rates: Vec<f32> = rows
         .iter()
+        .enumerate()
+        .filter(|(i, _)| {
+            !window(&model.materials[*i]) && !(*i > 0 && window(&model.materials[*i - 1]))
+        })
+        .map(|(_, e)| e)
         .filter(|e| e.program[0] == 0.0)
         .map(|e| e.rate)
         .collect();

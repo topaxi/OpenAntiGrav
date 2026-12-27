@@ -138,6 +138,7 @@ fn model(
             Surface::Tarmac {
                 emissive_picture: false,
                 dirt_weight: 1.0,
+                specular_power: 0.0,
             }
         } else {
             Surface::Constants {
@@ -208,12 +209,14 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     no_dirt.materials[0].surface = Surface::Tarmac {
         emissive_picture: false,
         dirt_weight: 0.0,
+        specular_power: 0.0,
     };
     assert_eq!(at(&no_dirt), asphalt, "a dirt weight of 0 draws no dirt");
     let mut marks_only = model(true, &[blue], &[red], 0.5, 0.5);
     marks_only.materials[0].surface = Surface::Tarmac {
         emissive_picture: false,
         dirt_weight: 0.0,
+        specular_power: 0.0,
     };
     let kept = at(&marks_only);
     assert!(
@@ -226,6 +229,7 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     glowing.materials[0].surface = Surface::Tarmac {
         emissive_picture: true,
         dirt_weight: 1.0,
+        specular_power: 0.0,
     };
     let glow = at(&glowing);
     assert!(
@@ -426,4 +430,39 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
     // Dead centre of the triangle.
     let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
     [mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]
+}
+
+/// 2048's decal road adds `sun_specular * (D.a + Decal.a) * sat(R.L)^SpecPower` where its row
+/// carries a `SpecPower`: head on, the lobe is at its peak.
+#[test]
+fn a_decal_road_row_with_a_spec_power_adds_the_suns_highlight() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("tarmac road", &adapter)),
+    )
+    .expect("requesting the device");
+    let lit = |specular_power: f32| {
+        let mut road = model(true, &[[0, 0, 0, 0]], &[[0, 0, 0, 0]], 0.5, 0.5);
+        road.materials[0].surface = Surface::Tarmac {
+            emissive_picture: false,
+            dirt_weight: 0.0,
+            specular_power,
+        };
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.2, 0.2, 0.2];
+        scene.light.sun_specular = [0.0, 0.0, 0.8, 0.0];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        draw(&device, &queue, &road, scene)
+    };
+    let (matte, glint) = (lit(0.0), lit(50.0));
+    assert!(
+        glint[2] > matte[2] + 24 && glint[0] <= matte[0] + 2,
+        "the blue sun highlight is added: {glint:?} against {matte:?}"
+    );
 }

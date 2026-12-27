@@ -1072,8 +1072,8 @@ sheets, the mag floors, the pipe family, the ice) read it with their own program
 Pinned by `hd_sky_reflection_ground_truth` (ten texels of the original's map rebuilt from Moa's `sky.gtf` within 8 bytes; Moa's glass slots tagged with weight 0.8).
 
 **Cross-title (2048, Omega).** 2048 authors `skyParaboloid.gxt` per circuit at **699,072 bytes, which is exactly a 512x256 `A8R8G8B8` map with a full mip chain**
-(`512*256*4*4/3 = 699,051` plus a header): the same map HD builds at load, shipped baked. **Checked, applies, not wired**: whether 2048's glass samples it is
-unread (its fragment programs are declared-interface only) and its layout and `z` sign were not compared (its sky is a dome mesh, not a cube).
+(`512*256*4*4/3 = 699,051` plus a header): the same map HD builds at load, shipped baked. **Ported for 2048's own window materials** (2026-12-27): their programs sample it
+as `paraboloidReflectionTex` ([2048-material-params.md](../formats/2048-material-params.md), "The reflective windows").
 Omega: **not checkable** (no capture path; its HD-lineage circuits ship the cube, so the map would build from it, but its materials were not read).
 
 **Open**: the shadows under the craft (the original's is harder), the teal advert wall at the top right (ours 28 grey brighter in its cell, a material not found by slot
