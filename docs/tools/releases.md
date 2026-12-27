@@ -117,6 +117,7 @@ the race programs of 2026-12-27 by searching their `.rodata` for each file's con
 | Left out | Bytes in each program | Switch |
 | --- | ---: | --- |
 | the five titles' recorded render pipelines (`race_pipelines.tsv`, a wgpu list) | 420,000 | `oag_title::recorded_pipelines` |
+| the HD and 2048 disc translations (PortugueseBR, German) | 362,000 | `oag_ui::strings` |
 
 The desktop, web, Android and Vita builds are unchanged.
 
