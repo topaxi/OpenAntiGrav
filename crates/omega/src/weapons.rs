@@ -58,7 +58,10 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         shockwaves: r"Data\Weapons\hd_bomb_shockwaves.vex",
         halo: r"Data\Weapons\HD_bomb_halo.vex",
     }),
-    missile_blast_hd: Some(r"Data\Weapons\HD_missile_explosion.vex"),
+    // The one body whose constructor names `Data/Weapons2048/%s` alone: `Data/Weapons` holds its rays
+    // and rings without the sphere and the bloom disc (`docs/ghidra/functions/ps4-omega-eu/
+    // weapons.md`, "The Missile explosion's folder").
+    missile_blast_hd: Some(r"Data\Weapons2048\HD_missile_explosion.vex"),
     // Ships; not wired (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "2048 and Omega").
     mine_halo: None,
     missile_head: Some(r"Data\Weapons\HD_missile_ball_bloomring.vex"),

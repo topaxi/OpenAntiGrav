@@ -118,6 +118,20 @@ fn the_glowing_bodies_load_with_their_own_programs() {
             "{name} draws generically"
         );
     }
+    // The core (10), the rays with the bloom disc (11) and the rings (12) of the `Data/Weapons2048`
+    // model. `Data/Weapons`' model has no core.
+    let missile = blast[5].as_ref().expect("the missile blast");
+    let programs: std::collections::BTreeSet<u32> =
+        oag_mesh_render::mesh_render::encode::rows(&missile.materials)
+            .iter()
+            .filter(|e| e.program[0] == Program::WeaponGlow.lane())
+            .map(|e| e.program[1] as u32)
+            .collect();
+    assert_eq!(
+        programs,
+        [10, 11, 12].into(),
+        "the missile blast's programs"
+    );
 }
 
 /// The Rocket's smoke and the Missile's ribbons load from Omega's own files, on the

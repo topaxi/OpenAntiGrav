@@ -2293,7 +2293,8 @@ none is reported absent.
 `DAT_01f999e4 < 0x17` and `Data/Weapons2048/%s` otherwise (decompiled again this
 lane; the mode, not the circuit, decides). Every mode the port launches is below
 `0x17`, so `Data\Weapons\` serves every race, an `environments2048` circuit
-included. The two roots ship 22 body names in common, none byte-equal (the
+included, for every body but the Missile's explosion, which comes from `Data\Weapons2048\`
+([weapons.md](../ghidra/functions/ps4-omega-eu/weapons.md#the-missile-explosions-folder)). The two roots ship 22 body names in common, none byte-equal (the
 rocket's `.rcsmodel` is 12,265 bytes under `Data/weapons`, 5,033 under
 `Data/weapons2048`), so a 2048-lineage mode would need a per-mode root.
 
@@ -2304,8 +2305,8 @@ position at tick 304 on both titles (`(11.9, -51.5, -195.8)`; speed Omega 23.94,
 23.98), and the rocket volley is the same mesh with the same decals, darker because
 Omega's `Looks` carry none of HD's lit-output or weapon-light laws. The mine and
 bomb bodies match; the mine's green rays are thinner. The Plasma blast is the same
-dome in a darker violet. The Missile blast draws its structure without HD's
-white-out. The cannon's flash sits at the left `cannon_flash` locator, as HD's does.
+dome in a darker violet. The Missile blast drew its structure without HD's
+white-out, from the model that holds neither the sphere nor the bloom disc. The cannon's flash sits at the left `cannon_flash` locator, as HD's does.
 
 **The glowing bodies draw through Omega's own programs** since 2026-12-17: the Plasma bolt's
 head, the Bomb's blast set and halo, the LeachBeam's ball and the Missile's heads, which this
