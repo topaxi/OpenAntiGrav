@@ -441,6 +441,8 @@ fn build_or_request(
         constants.push(("program_codes", f64::from(programs as u32)));
         constants.push(("program_codes_hi", f64::from((programs >> 32) as u32)));
         constants.push(("rate_codes", f64::from(rates)));
+    } else if let Some(high) = specialise::late_codes_off_circuit(model, present) {
+        constants.push(("program_codes_hi", f64::from(high)));
     }
     constants.extend(specialise::scope_constants_for(model, prepass));
     if pipeline_cache::scope_craft() {

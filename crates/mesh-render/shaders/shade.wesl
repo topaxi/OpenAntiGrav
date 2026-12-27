@@ -1032,9 +1032,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // **Tech De Ra's clouds** (mode 62, `mesh::rcs::layered_ground`): two pictures scrolled at
     // their own rates along `u` and one shared rate along `v`, the mask as the cloud plate's.
     let cloud_overlay = material_row(in.slots) != 0u && program_in(row_scale.z, 62u, 62u);
-    let overlay_drift = select(vec2<f32>(0.0), vec2<f32>(row_scale.x, row_tint.w), cloud_overlay);
     // `y` is the engine's `time`, which this program declares.
-    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0) + overlay_drift * scene.time.y;
+    var base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
+    if cloud_overlay {
+        base_uv += vec2<f32>(row_scale.x, row_tint.w) * scene.time.y;
+    }
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
