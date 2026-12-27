@@ -284,10 +284,6 @@ pub const LANGUAGE_MANIFESTS: &[oag_title::LanguageManifest] = &[
     },
 ];
 
-/// The releases whose executable stores a region mode other than zero, which hides the base
-/// MANUAL tile on `2048extras` (`docs/formats/2048-frontend.md`, "The EXTRAS row").
-pub const MANUAL_HIDDEN_SERIALS: &[&str] = &["PCSA-00015"];
-
 /// 2048's boot sequence, as far as this pass read and watched it.
 ///
 /// **`Declared`, not `Measured` - one boot is not [ADR-0025]'s bar.** Wipeout
@@ -637,6 +633,8 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("2048"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    // The releases whose executable stores a region mode other than zero.
+    manual_hidden_serials: &["PCSA-00015"],
     menu: None,
     menu_ps2: None,
     back_button_ps2: None,

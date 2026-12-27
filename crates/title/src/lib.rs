@@ -609,6 +609,9 @@ pub struct FrontEnd {
     /// the EU base-plus-patch pair is the only one this project holds). **Chosen,
     /// not measured.**
     pub assumed_release: Option<&'static str>,
+    /// The releases, by disc serial, whose executable hides the base MANUAL tile on the
+    /// EXTRAS screen (`docs/formats/2048-frontend.md`, "The EXTRAS row").
+    pub manual_hidden_serials: &'static [&'static str],
     /// The namespace under `assets/ui/strings/disc/` holding this project's
     /// translations of this title's disc text, keyed by its idstrings. `None` for
     /// a title nobody has translated: Pure, HD and Omega reuse id spellings, so a

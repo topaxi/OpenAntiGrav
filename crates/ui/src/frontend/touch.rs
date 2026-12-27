@@ -260,7 +260,7 @@ pub struct TouchState {
     /// moves or clicks. The original's touch grids draw no focus at all (see
     /// the module docs).
     pub pad_cursor: bool,
-    /// `2048extras` has no base manual, see [`Frontend::set_extras_manual_hidden`].
+    /// `2048extras` has no base manual, see [`Frontend::set_release_serial`].
     pub(super) extras_manual_hidden: bool,
     /// Keep the original's own set of controls, for a frame compared against it: no pad focus
     /// and none of this build's additions, see [`Frontend::use_original_controls`].
@@ -513,7 +513,7 @@ impl Frontend {
                 })
             })
             .collect();
-        self.lay_out_extras(name, &mut tiles);
+        self.lay_out_extras(&mut tiles);
         self.follow_the_row(
             &mut tiles,
             extra.iter().filter(|tile| tile.screen.is_some()).copied(),

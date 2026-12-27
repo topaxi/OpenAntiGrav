@@ -21,7 +21,7 @@ fn row(serial: Option<&str>, packs: bool) -> Vec<(String, f32, f32)> {
         1,
     );
     let mut frontend = boot_on(&xml, 0);
-    frontend.set_release_serial(serial);
+    frontend.set_release_serial(serial, oag_2048::frontend::FRONT_END.manual_hidden_serials);
     if packs {
         frontend.set_tiers(vec![Tier {
             tile: "FE_RC_HD".into(),
