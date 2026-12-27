@@ -3878,6 +3878,7 @@ dependencies = [
  "oag-texture",
  "oag-title",
  "oag-weapons",
+ "thiserror 2.0.24",
  "zip",
 ]
 

@@ -12,6 +12,11 @@ use oag_vex::vex;
 
 use super::{Bounds, DrawCall, Flap, GpuVertex, LodGroups, Model};
 
+// The console targets link no glTF reader.
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "own_hull/read_absent.rs"
+)]
 mod read;
 pub use read::{ReadError, parse};
 
