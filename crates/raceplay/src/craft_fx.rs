@@ -72,30 +72,42 @@ pub fn spark_art(
     art_of(archives, title, library)
 }
 
-/// [`spark_art`] for a program that draws the craft's weapon effects and no scenery or weather,
-/// from a sheet it cuts itself: the decoded sprites are let go once placed.
-pub fn weapon_art(
+/// What a console loads of a race's particles: the collision spark, and with `weapons` every
+/// effect the craft can throw, no scenery and no weather. The sprites are placed on a sheet
+/// `side` texels square and then let go.
+pub fn console_art(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     track: &str,
-    mode: Mode,
+    (mode, weapons): (Mode, bool),
+    side: u32,
     report: &mut Vec<String>,
 ) -> SparkArt {
-    let mut library = psys::Library::new();
-    crate::load::effect_library::load(
-        crate::load::effect_library::Sources {
+    let mut library = psys::Library::with_sheet_side(side);
+    if weapons {
+        crate::load::effect_library::load(
+            crate::load::effect_library::Sources {
+                archives,
+                craft: &mut None,
+                title,
+                craft_title: title,
+                track,
+                vex_geometry: false,
+                mode,
+                scenery: false,
+            },
+            &mut library,
+            report,
+        );
+    } else {
+        crate::load::effect_library::load_collision_spark(
             archives,
-            craft: &mut None,
             title,
-            craft_title: title,
             track,
-            vex_geometry: false,
-            mode,
-            scenery: false,
-        },
-        &mut library,
-        report,
-    );
+            &mut library,
+            report,
+        );
+    }
     library.repack_if_unplaced();
     library.release_sprites();
     art_of(archives, title, library)

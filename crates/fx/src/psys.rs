@@ -59,7 +59,6 @@ mod path;
 pub mod playback;
 mod pool;
 mod pre_age;
-pub mod small_sheet;
 pub mod spawn;
 pub mod sprite;
 pub use near::{Cull, NearEye, NearLaw, ViewCone};

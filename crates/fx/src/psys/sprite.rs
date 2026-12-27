@@ -49,7 +49,7 @@
 //! the sheet holds lower levels too ([`chain`]).
 
 mod chain;
-pub(crate) mod packing;
+mod packing;
 
 pub use chain::{ATLAS_LEVELS, GUTTER};
 
@@ -220,6 +220,8 @@ pub struct Atlas {
     /// Each particle takes a random cell at spawn -
     /// [`oag_pob::flags::RANDOM_ATLAS_FRAME`]; otherwise cell 0.
     pub random_frame: bool,
+    /// The sides of the sheet the sprite is placed on, in texels ([`Sheet::side`]).
+    pub sheet_side: u16,
 }
 
 impl Atlas {
@@ -228,6 +230,7 @@ impl Atlas {
         columns: 1,
         rows: 1,
         random_frame: false,
+        sheet_side: SHEET_SIZE as u16,
     };
 
     /// `record`'s own grid and frame choice.
@@ -237,6 +240,7 @@ impl Atlas {
             columns: record.atlas_grid.0.max(1),
             rows: record.atlas_grid.1.max(1),
             random_frame: record.flags & pob::flags::RANDOM_ATLAS_FRAME != 0,
+            sheet_side: SHEET_SIZE as u16,
         }
     }
 
@@ -257,7 +261,7 @@ impl Atlas {
         let height = (rect[3] - rect[1]) / f32::from(self.rows);
         let u0 = rect[0] + width * f32::from(column);
         let v0 = rect[1] + height * f32::from(row);
-        let inset = 0.5 / SHEET_SIZE as f32;
+        let inset = 0.5 / f32::from(self.sheet_side);
         [
             u0 + inset,
             v0 + inset,
@@ -311,7 +315,8 @@ pub fn map_to_cell(corners: &mut [oag_mesh::mesh::GpuVertex], cell: [f32; 4]) {
     }
 }
 
-/// Every placed sprite's texels on one [`SHEET_SIZE`]-square RGBA8 image.
+/// Every placed sprite's texels on one square RGBA8 image, [`SHEET_SIZE`] a side unless
+/// [`Sheet::sized`].
 #[derive(Debug, Clone, Default)]
 pub struct Sheet {
     /// The rows placed so far, `SHEET_SIZE * 4` bytes each, top row first:
@@ -328,6 +333,8 @@ pub struct Sheet {
     lower: chain::Lower,
     /// [`Self::chain_every_sprite`].
     chain_every: bool,
+    /// The sides of a sheet of the caller's choosing, `0` for [`SHEET_SIZE`] ([`Self::sized`]).
+    side: u32,
     /// Bumped on every change to [`Self::pixels`], so an uploader can tell
     /// its copy is stale.
     generation: u64,
@@ -342,11 +349,37 @@ impl Sheet {
         self.chain_every = true;
     }
 
+    /// A sheet `side` texels square, for a renderer that cannot bind [`SHEET_SIZE`]. Its
+    /// sprites carry no lower levels.
+    #[must_use]
+    pub fn sized(side: u32) -> Self {
+        Self {
+            free: packing::Free::square(side),
+            side,
+            ..Self::default()
+        }
+    }
+
+    /// The sheet's sides in texels.
+    #[must_use]
+    pub fn side(&self) -> u32 {
+        if self.side == 0 {
+            SHEET_SIZE
+        } else {
+            self.side
+        }
+    }
+
     /// A sheet with nothing on it that places the way this one does, one generation on.
     pub(super) fn emptied(&self) -> Self {
         Self {
             chain_every: self.chain_every,
             generation: self.generation + 1,
+            side: self.side,
+            free: match self.side {
+                0 => packing::Free::default(),
+                side => packing::Free::square(side),
+            },
             ..Self::default()
         }
     }
@@ -362,7 +395,11 @@ impl Sheet {
             return Some(*rect);
         }
         let (w, h) = (u32::from(sprite.width), u32::from(sprite.height));
-        let chain = sprite.chain.as_deref().or(self.chain_every.then_some(&[]));
+        let chain = sprite
+            .chain
+            .as_deref()
+            .or(self.chain_every.then_some(&[]))
+            .filter(|_| self.side() == SHEET_SIZE);
         // A chained sprite sits `GUTTER` inside a cell on the `GUTTER` grid.
         let gutter = if chain.is_some() { GUTTER } else { 0 };
         let (x, y) = if gutter == 0 {
@@ -372,12 +409,13 @@ impl Sheet {
             let (x, y) = self.free.take_aligned(cell(w), cell(h), gutter)?;
             (x + gutter, y + gutter)
         };
+        let side = self.side();
         let pixels = Arc::make_mut(self.pixels.get_or_insert_with(Arc::default));
-        chain::blit(pixels, SHEET_SIZE, &sprite.rgba, (w, h), (x, y), gutter);
+        chain::blit(pixels, side, &sprite.rgba, (w, h), (x, y), gutter);
         if let Some(levels) = chain {
             self.lower.write(sprite, levels, (x, y));
         }
-        let size = SHEET_SIZE as f32;
+        let size = self.side() as f32;
         let rect = [
             x as f32 / size,
             y as f32 / size,
@@ -413,7 +451,7 @@ impl Sheet {
     #[must_use]
     pub fn rows(&self) -> u32 {
         self.pixels.as_ref().map_or(0, |pixels| {
-            (pixels.len() / (SHEET_SIZE as usize * 4)) as u32
+            (pixels.len() / (self.side() as usize * 4)) as u32
         })
     }
 

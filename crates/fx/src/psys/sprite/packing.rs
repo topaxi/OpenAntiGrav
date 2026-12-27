@@ -18,7 +18,7 @@ type Rect = [u32; 4];
 /// sheet that much larger, so two sprites are always [`PAD`] apart and one may
 /// still end exactly on the sheet's right or bottom edge.
 #[derive(Debug, Clone)]
-pub(crate) struct Free(Vec<Rect>);
+pub(super) struct Free(Vec<Rect>);
 
 impl Default for Free {
     fn default() -> Self {
@@ -28,13 +28,13 @@ impl Default for Free {
 
 impl Free {
     /// The empty space of a square sheet `side` texels across.
-    pub(crate) fn square(side: u32) -> Self {
+    pub(super) fn square(side: u32) -> Self {
         Self(vec![[0, 0, side + PAD, side + PAD]])
     }
 
     /// Takes room for a `width` by `height` sprite and returns its top-left
     /// corner, or `None` when no empty rectangle holds it.
-    pub(crate) fn take(&mut self, width: u32, height: u32) -> Option<(u32, u32)> {
+    pub(super) fn take(&mut self, width: u32, height: u32) -> Option<(u32, u32)> {
         self.take_aligned(width, height, 1)
     }
 

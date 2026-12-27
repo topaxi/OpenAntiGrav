@@ -37,6 +37,15 @@ impl Library {
         Self::default()
     }
 
+    /// An empty library whose sheet is `side` texels square ([`Sheet::sized`]).
+    #[must_use]
+    pub fn with_sheet_side(side: u32) -> Self {
+        Self {
+            sheet: Sheet::sized(side),
+            ..Self::default()
+        }
+    }
+
     /// [`Sheet::chain_every_sprite`] on this library's sheet, before the first insert.
     pub fn chain_every_sprite(&mut self) {
         self.sheet.chain_every_sprite();
@@ -50,6 +59,7 @@ impl Library {
         for spec in &mut effect.emitters {
             if let (true, Some(sprite)) = (spec.samples_sprite(), &spec.sprite) {
                 spec.sheet_rect = self.sheet.place(sprite);
+                spec.atlas.sheet_side = self.sheet.side() as u16;
             }
         }
         let effect = std::sync::Arc::new(effect);

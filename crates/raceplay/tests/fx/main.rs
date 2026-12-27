@@ -791,11 +791,12 @@ fn stage_shape(race: &Race) -> String {
         .collect()
 }
 
-/// A console draws a race's effects from a sheet of its own, cut from what it alone loads.
+/// A console draws a race's effects from a sheet of its own size, loading only what the craft
+/// can throw.
 #[cfg(not(feature = "view"))]
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
-fn a_pulse_races_weapon_art_fits_a_console_sheet_and_plays_as_the_full_load() {
+fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() {
     let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
     };
@@ -804,43 +805,49 @@ fn a_pulse_races_weapon_art_fits_a_console_sheet_and_plays_as_the_full_load() {
     let mut disc =
         oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
     let track = options.track.clone().expect("a track");
-    let art = craft_fx::weapon_art(
+    let art = craft_fx::console_art(
         &mut disc.archives,
         disc.title,
         &track,
+        (options.mode, true),
+        512,
+        &mut Vec::new(),
+    );
+    let full = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
         options.mode,
         &mut Vec::new(),
     );
     assert!(art.spark.is_some() && art.psp_strips);
+    let pixels = art.library.sheet().pixels().expect("a sheet");
+    let wide = full.library.sheet().pixels().expect("a sheet");
+    let at = |u: f32, v: f32, side: usize| {
+        let (x, y) = ((u * side as f32) as usize, (v * side as f32) as usize);
+        (y * side + x) * 4
+    };
     for name in art.library.names() {
         assert!(!name.contains("RAIN") && !name.contains("SNOW"), "{name}");
-        for spec in &art.library.get(name).expect("named").emitters {
+        let there = full.library.get(name).expect("the full load has it");
+        for (spec, other) in art
+            .library
+            .get(name)
+            .expect("named")
+            .emitters
+            .iter()
+            .zip(&there.emitters)
+        {
             assert!(spec.sprite.is_none(), "{name} {}", spec.name);
-            assert!(spec.sheet_rect.is_some(), "{name} {}", spec.name);
-        }
-    }
-    let (sheet, texels) =
-        oag_fx::psys::small_sheet::SmallSheet::cut(&art.library, 512).expect("fits 512");
-    let side = oag_fx::psys::sprite::SHEET_SIZE as usize;
-    let pixels = art.library.sheet().pixels().expect("a sheet");
-    for name in art.library.names() {
-        for spec in &art.library.get(name).expect("named").emitters {
-            let [u, v, ..] = spec.sheet_rect.expect("placed");
-            let mut quad = [bytemuck::Zeroable::zeroed(); 6];
-            let inside = |vertex: &mut oag_mesh::mesh::GpuVertex| {
-                vertex.texcoord = [u + 0.5 / side as f32, v + 0.5 / side as f32];
-            };
-            quad.iter_mut().for_each(inside);
-            assert!(sheet.move_quad(&mut quad), "{name} {}", spec.name);
-            let at = |uv: [f32; 2], side: usize| {
-                let [x, y] = uv.map(|c| (c * side as f32) as usize);
-                (y * side + x) * 4
-            };
-            let there = at(quad[0].texcoord, 512);
-            let here = at([u + 0.5 / side as f32, v + 0.5 / side as f32], side);
+            let [u0, v0, u1, v1] = spec.sheet_rect.expect("placed");
+            let [a0, b0, ..] = other.sheet_rect.expect("placed");
+            assert!(u1 <= 1.0 && v1 <= 1.0 && u0 >= 0.0 && v0 >= 0.0);
+            let here = at(u0, v0, 512);
+            let want = at(a0, b0, oag_fx::psys::sprite::SHEET_SIZE as usize);
             assert_eq!(
-                texels[there..there + 4],
                 pixels[here..here + 4],
+                wide[want..want + 4],
                 "{name} {}",
                 spec.name
             );
@@ -850,12 +857,12 @@ fn a_pulse_races_weapon_art_fits_a_console_sheet_and_plays_as_the_full_load() {
     let mut played = 0;
     let (mut race, _) = started(&options);
     race.set_weapon_effects(disc.title, &art.library);
-    let mut full = armed(&options);
+    let mut desktop = armed(&options);
     for tick in 0..3600 {
         race.tick(&PlayerInputs::none());
-        full.tick(&PlayerInputs::none());
+        desktop.tick(&PlayerInputs::none());
         let shape = stage_shape(&race);
-        assert_eq!(shape, stage_shape(&full), "tick {tick}");
+        assert_eq!(shape, stage_shape(&desktop), "tick {tick}");
         played += usize::from(!shape.is_empty());
     }
     assert!(played > 100, "{played} ticks with particles");
