@@ -251,7 +251,9 @@ unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, num: usize) -> *mut u8
     dst
 }
 
+// Out of line: every string comparison in the program otherwise carries its own copy.
 #[no_mangle]
+#[inline(never)]
 #[cfg(not(feature = "stub-only"))]
 unsafe extern "C" fn memcmp(ptr1: *const u8, ptr2: *const u8, num: usize) -> i32 {
     mem::compare(ptr1, ptr2, num)

@@ -54,11 +54,46 @@ const LEVELS: [MipmapLevel; 8] = [
     MipmapLevel::Level7,
 ];
 
+/// Words of one GE list. The fullest measured, a race, takes a quarter of it.
+const WORDS: usize = 0x2_0000;
+/// Room [`memory`] leaves for the commands that follow the vertices.
+const SPARE: usize = 64 * 1024;
+
 #[repr(C, align(16))]
-struct List([u32; 0x4_0000]);
-static mut LIST: List = List([0; 0x4_0000]);
-/// The two lists of the two-list laps: one is built while the GE runs the other.
-static mut PAIR: [List; 2] = [List([0; 0x4_0000]), List([0; 0x4_0000])];
+struct List([u32; WORDS]);
+/// The two lists of the two-list laps: one is built while the GE runs the other. A one-list
+/// picture is built in the first, with the GE idle.
+static mut PAIR: [List; 2] = [List([0; WORDS]), List([0; WORDS])];
+
+/// The fullest a closed list has been, in bytes, and the draws [`memory`] refused.
+static PEAK: AtomicU32 = AtomicU32::new(0);
+static REFUSED: AtomicU32 = AtomicU32::new(0);
+
+/// `bytes` of the open list for a draw's vertices, or `None`, and the draw counted, when the
+/// list has no room for them.
+///
+/// # Safety
+///
+/// A list is open.
+pub unsafe fn memory(bytes: usize) -> Option<*mut c_void> {
+    // SAFETY: the caller's.
+    unsafe {
+        if sys::sceGuCheckList() as usize + bytes + SPARE > size_of::<List>() {
+            REFUSED.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
+        Some(sys::sceGuGetMemory(bytes as i32))
+    }
+}
+
+/// The fullest list so far and a list's size, in bytes, and the draws refused.
+pub fn list_use() -> (u32, usize, u32) {
+    (
+        PEAK.load(Ordering::Relaxed),
+        size_of::<List>(),
+        REFUSED.load(Ordering::Relaxed),
+    )
+}
 
 /// A texture as the GE is told of it.
 pub struct Texture {
@@ -313,7 +348,8 @@ impl Gpu {
         if self.deferred {
             return self.begin_deferred_with(colour, projection, view, first);
         }
-        // SAFETY: state calls inside the list opened here.
+        self.drain();
+        // SAFETY: the GE is idle; state calls inside the list opened here.
         unsafe {
             self.started = sys::sceKernelGetSystemTimeLow();
             sys::sceGuStart(GuContextType::Direct, list());
@@ -382,6 +418,7 @@ impl Gpu {
         // SAFETY: closes the list `begin_deferred` opened; after the wait the GE is idle.
         unsafe {
             let list_bytes = sys::sceGuFinish() as u32;
+            PEAK.fetch_max(list_bytes, Ordering::Relaxed);
             let closed = sys::sceKernelGetSystemTimeLow();
             self.drain_over(over);
             let done = sys::sceKernelGetSystemTimeLow();
@@ -418,6 +455,7 @@ impl Gpu {
         // SAFETY: closes the list `begin_deferred` opened; after the wait the GE is idle.
         unsafe {
             let list_bytes = sys::sceGuFinish() as u32;
+            PEAK.fetch_max(list_bytes, Ordering::Relaxed);
             let closed = sys::sceKernelGetSystemTimeLow();
             let (mut wait, mut shown) = (0, 0);
             if self.queued {
@@ -660,7 +698,10 @@ impl Gpu {
         // SAFETY: the block comes from the open list, which outlives the draw, and takes
         // `count` points.
         unsafe {
-            let block = sys::sceGuGetMemory((count * size_of::<Point>()) as i32).cast::<Point>();
+            let Some(block) = memory(count * size_of::<Point>()) else {
+                return;
+            };
+            let block = block.cast::<Point>();
             for (i, (colour, at)) in points.take(count).enumerate() {
                 block.add(i).write(Point { colour, at });
             }
@@ -908,6 +949,7 @@ impl Gpu {
         // SAFETY: closes the list `begin_frame` opened.
         unsafe {
             let list_bytes = sys::sceGuFinish() as u32;
+            PEAK.fetch_max(list_bytes, Ordering::Relaxed);
             let closed = sys::sceKernelGetSystemTimeLow();
             sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
             let done = sys::sceKernelGetSystemTimeLow();
@@ -940,8 +982,9 @@ fn pair(at: usize) -> *mut c_void {
     unsafe { (&raw mut PAIR).cast::<List>().add(at).cast() }
 }
 
+/// The list of a one-list picture and of the state calls between pictures.
 fn list() -> *mut c_void {
-    (&raw mut LIST).cast()
+    pair(0)
 }
 
 pub fn matrix(m: Mat4) -> ScePspFMatrix4 {

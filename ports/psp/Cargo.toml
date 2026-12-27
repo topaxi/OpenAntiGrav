@@ -15,10 +15,25 @@ debug = false
 [profile.release.package.oag-hud]
 opt-level = "s"
 
-# Program size comes out of a race's free memory. The records file is read and written a
-# handful of times a run, and TOML is otherwise only read at loads.
+# Program size comes out of a race's free memory. These only run while something loads, or
+# a handful of times a run (the records file).
 [profile.release.package.oag-records]
 opt-level = "z"
 
+[profile.release.package.oag-tables]
+opt-level = "z"
+
+[profile.release.package.oag-mod]
+opt-level = "z"
+
 [profile.release.package.toml]
+opt-level = "z"
+
+[profile.release.package.toml_edit]
+opt-level = "z"
+
+[profile.release.package.toml_parser]
+opt-level = "z"
+
+[profile.release.package.png]
 opt-level = "z"

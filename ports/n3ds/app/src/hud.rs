@@ -73,7 +73,10 @@ impl Hud {
             fonts,
             buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
             indices: gpu::Linear::copy_of(&indices)?,
-            glow: [gpu::Linear::copy_of(&indices)?, gpu::Linear::copy_of(&indices)?],
+            glow: [
+                gpu::Linear::copy_of(&indices)?,
+                gpu::Linear::copy_of(&indices)?,
+            ],
             next: 0,
             painter: Painter::default(),
         })
@@ -121,7 +124,10 @@ impl Hud {
                 Page::Band(_) => continue,
                 Page::Sheet => screen.texture(Some(&mut self.sheet)),
                 Page::Glyphs(face, border) => {
-                    screen.glyphs(&mut self.pages[self.fonts[face]], u32::from_le_bytes(border));
+                    screen.glyphs(
+                        &mut self.pages[self.fonts[face]],
+                        u32::from_le_bytes(border),
+                    );
                 }
             }
             let (first, indices) = match run.page {

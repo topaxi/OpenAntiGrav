@@ -1047,7 +1047,10 @@ impl Circuit {
             // SAFETY: inside a frame; the block is the open list's own, as long as the batch.
             unsafe {
                 sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(place * model));
-                let block = sys::sceGuGetMemory(len as i32).cast::<u8>();
+                let Some(block) = gu::memory(len) else {
+                    continue;
+                };
+                let block = block.cast::<u8>();
                 block.copy_from_nonoverlapping(self.file.at(piece.at), len);
                 if let Some((colour, format)) = layout.colour {
                     for vertex in 0..piece.count {
