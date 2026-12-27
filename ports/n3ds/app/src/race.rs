@@ -981,11 +981,14 @@ fn naming(player: &Player, rows: Option<Rows>) -> Naming {
     })
 }
 
-/// The menu's presses: A takes and B goes back, where in a race B thrusts.
+/// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
+/// top and left buttons, the original's Triangle and Square.
 fn menu_held(keys: KeyPad) -> u32 {
     [
         (KeyPad::A, Button::Cross),
         (KeyPad::B, Button::Circle),
+        (KeyPad::X, Button::Triangle),
+        (KeyPad::Y, Button::Square),
         (KeyPad::L, Button::L),
         (KeyPad::R, Button::R),
         (KeyPad::DPAD_UP, Button::Up),
@@ -1333,10 +1336,6 @@ fn run(
             // A prompt takes START as the desktop's does; on the menu it leaves the program.
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
-            }
-            // And the delete the prompt names.
-            if naming && hid.keys_held().contains(KeyPad::Y) {
-                held |= Button::Square.bit();
             }
             menu_input.begin_frame(held);
             let face = disc

@@ -649,7 +649,9 @@ impl Front {
                     .map(|(_, placed)| *placed)
             };
             let mut list = match &pages.team {
-                Some(team) => team.list(&look, &placed, rows, self.pens),
+                Some(team) => {
+                    team.list(&look, &placed, rows, self.atlases[TITLE].as_ref(), self.pens)
+                }
                 None => {
                     let footer = pages.campaign.footer();
                     pages.campaign.draw(&look, &placed, (rows, None), &footer)

@@ -297,7 +297,16 @@ impl Screens {
             list.extend(
                 team.for_cell
                     .page()
-                    .draw(&look, &placed, &measure, (rows, None)),
+                    .draw(
+                        &look,
+                        &placed,
+                        &measure,
+                        (
+                            rows,
+                            shell.atlases[n3ds_drive::shell::TITLE].as_ref(),
+                            shell.pens,
+                        ),
+                    ),
             );
         } else {
             let footer = self.campaign.footer();

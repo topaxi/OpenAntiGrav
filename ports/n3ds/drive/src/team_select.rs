@@ -112,7 +112,11 @@ impl TeamSelect {
             &mut archives,
             title,
             strings,
-            layout.faces,
+            // The desktop's: `default` text in the `Default` face, which the menu loads.
+            oag_ui_screens::picker::FaceScales {
+                native_default: true,
+                ..layout.faces
+            },
             layout.grid,
             &base,
             &globals,
@@ -282,7 +286,8 @@ impl TeamSelect {
     }
 
     /// The page as it stands. `placed` finds a picture on [`Self::sheet`], `measure` is the
-    /// text's ink width and `help` the faces `Ship Help`'s overlay is set in.
+    /// text's ink width and `help` what `Ship Help`'s overlay is set in: the rows' face, the
+    /// third slot's (the `small` face, as the desktop sets it) and the pen.
     #[must_use]
     pub fn draw(
         &self,
@@ -291,7 +296,8 @@ impl TeamSelect {
         measure: &dyn Fn(&str) -> f32,
         help: (
             &oag_ui::font::Atlas,
-            Option<oag_ui_screens::campaign::HelpFace<'_>>,
+            Option<&oag_ui::font::Atlas>,
+            oag_ui::font::Pens,
         ),
     ) -> Vec<Draw> {
         let mut layers = draw_list(
@@ -307,9 +313,15 @@ impl TeamSelect {
         if self.picker.help_open()
             && let Some(layout) = &self.layout.help
         {
+            let small = self.layout.faces.small_role.zip(help.1);
+            let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
+                role,
+                atlas,
+                pens: help.2,
+            });
             layers
                 .body
-                .extend(layout.draw(placed, help.0, help.1, self.picker.help_text()));
+                .extend(layout.draw(placed, help.0, small, self.picker.help_text()));
         }
         let mut list = layers.flatten();
         if let Some(legend) = &self.nav_legend {

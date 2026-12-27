@@ -35,12 +35,13 @@ impl TeamPages {
         look: &Look<'_>,
         placed: &dyn Fn(&str) -> Option<Placed>,
         rows: &Atlas,
+        small: Option<&Atlas>,
         pens: oag_ui::font::Pens,
     ) -> Vec<Draw> {
         let measure = oag_ui_screens::shell::fonts::text_ink(rows, pens);
         self.for_cell
             .page()
-            .draw(look, placed, &measure, (rows, None))
+            .draw(look, placed, &measure, (rows, small, pens))
     }
 }
 
