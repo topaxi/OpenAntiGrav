@@ -907,6 +907,68 @@ fn omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe() {
     assert!(glint > 0.05, "the third entry's lobe: {glint}");
 }
 
+/// 2048's grandstand glass (`docs/formats/2048-material-params.md`, "The grandstands' glass"): the
+/// sky comes through times the next entry's colour, the second picture's square and the picture's
+/// alpha, and the pane covers by its alpha times the facing ramp's square. Dropping the
+/// `stand_glass` branch of `shade.wesl` leaves a white reflection; dropping the ramp, a pane as
+/// opaque as its picture's alpha.
+#[test]
+fn the_grandstands_glass_tints_the_sky_and_thins_by_its_ramp() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let (width, height) = oag_mesh::mesh::sky_paraboloid::SIZE;
+    let grey = vec![160u8; (width * height * 4) as usize];
+    let sky = mesh_render::upload_sky_probe(&device, &queue, &grey);
+    let pane = |mult: u8, ramp: u8, blended: bool| {
+        let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
+        let grey = |label, v: u8| Some(texture(label, [v, v, v, 255]));
+        model.textures = vec![Some(texture("black glass", [0, 0, 0, 200]))];
+        model.pad_masks = vec![grey("mult", mult)];
+        model.wave_maps = vec![grey("ramp", ramp)];
+        model.materials = vec![
+            Material::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
+                weight: 1.0,
+                mode: [0.0, 4.0],
+            }),
+            Material::of(Surface::Constants {
+                tint: [1.0, 0.25, 0.0],
+                offset: 0.0,
+                scale: 0.0,
+            }),
+        ];
+        if blended {
+            model.transparent_draws = std::mem::take(&mut model.draws);
+        }
+        draw_with_sky(&device, &queue, &model, rig([0.0; 3]), None, Some(&sky))
+    };
+    let linear = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+    let full = pane(255, 255, false);
+    assert!(full[0] > 100, "the glass must reflect the sky: {full:?}");
+    let tinted = linear(full[1]) / linear(full[0]);
+    assert!((tinted - 0.25).abs() < 0.03, "the colour's green: {full:?}");
+    assert!(full[2] < 8, "the colour has no blue: {full:?}");
+    let dimmed = linear(pane(128, 255, false)[0]) / linear(full[0]);
+    let square = linear(128);
+    assert!(
+        (dimmed - square).abs() < 0.04,
+        "the second picture's square: {dimmed} against {square}"
+    );
+    // Blending works on encoded values, so the raw byte is proportional to the coverage.
+    let thick = f32::from(pane(255, 255, true)[0]);
+    let thin = f32::from(pane(255, 180, true)[0]) / thick;
+    let expected = (180.0f32 / 255.0).powi(2);
+    assert!(
+        thick > 50.0 && (thin - expected).abs() < 0.04,
+        "the ramp's square: {thin} against {expected}"
+    );
+}
+
 fn texture_pair(label: &str, left: [u8; 4], right: [u8; 4]) -> Arc<ModelTexture> {
     Arc::new(ModelTexture {
         label: label.into(),

@@ -21,19 +21,24 @@ worktree of this repository; a test in none of them counts as `UNKNOWN_SECONDS`.
 from __future__ import annotations
 
 import argparse
+import io
 import math
 import os
 import re
 import subprocess
 import sys
 from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
 from pathlib import Path
+from unittest import mock
 
 import affected
 import gpu_vram_cap
 
 BUDGET_SECONDS = 180.0
+# `--run` with nothing to run.
+NOTHING_RAN = 3
 UNKNOWN_SECONDS = 20.0
 # Tests outside the `gpu-vram` group that run beside each other, for the
 # estimate: well under the thread count, as the log's times are under load.
@@ -48,6 +53,12 @@ TITLES = {
 }
 # Titles that share assets, so a change for one is checked against the others.
 LINEAGE = {"hd", "2048", "omega"}
+
+# Sources whose change moves what a model build hands the renderer, and the call a test
+# that pins those bytes makes.
+DRAW_SOURCES = ("crates/mesh/src/", "crates/mesh-render/src/")
+SHADER_SUFFIXES = (".wesl", ".wgsl")
+DIGEST_CALL = "model_digest::"
 
 STOP_WORDS = set(
     "crates src lib mod tests test rs oag main load ground truth the and for with from "
@@ -94,6 +105,8 @@ class Unit:
     tests: int = 0
     unknown: int = 0
     score: float = 0.0
+    # Taken whatever the budget says.
+    required: bool = False
     why: list[str] = field(default_factory=list)
 
     @property
@@ -103,6 +116,10 @@ class Unit:
 
 def is_code(path: str) -> bool:
     return path.startswith(("crates/", "assets/")) and "/tests/" not in path
+
+
+def moves_digests(path: str) -> bool:
+    return is_code(path) and (path.startswith(DRAW_SOURCES) or path.endswith(SHADER_SUFFIXES))
 
 
 def fragments(source: str) -> set[str]:
@@ -291,6 +308,10 @@ def score(units: list[Unit], diff: Diff) -> None:
         if value and re.search(r"assert_eq!\([^;]*?,\s*\d{2,}|\d+ of \d+|\.tsv\b", unit.text):
             value *= 1.25
             unit.why.append("pins a count")
+        if DIGEST_CALL in unit.text and any(moves_digests(f) for f in diff.files):
+            unit.required = True
+            value += 2000
+            unit.why.insert(0, "pins the model digests")
         if unit.path in diff.files:
             value += 1000
             unit.why.insert(0, "changed by this branch")
@@ -311,7 +332,8 @@ def pick(units: list[Unit], cap: int, budget: float) -> tuple[list[Unit], list[U
     for unit in sorted(units, key=lambda u: (-u.score, u.seconds, u.path)):
         if unit.score <= 0:
             break
-        (taken if estimate([*taken, unit], cap) <= budget else left).append(unit)
+        fits = unit.required or estimate([*taken, unit], cap) <= budget
+        (taken if fits else left).append(unit)
     return taken, left
 
 
@@ -380,6 +402,13 @@ def report(taken: list[Unit], left: list[Unit], units: list[Unit], cap: int) -> 
     print(f"disc-picks: filter: {filterset(taken, units)}")
 
 
+def nothing_reason(base: str) -> str:
+    _, files = affected.changed_files(base)
+    if not files:
+        return f"nothing differs from {base}; pass --base (or OAG_AFFECTED_BASE) with the branch point"
+    return f"no disc test matches the {len(files)} file(s) changed since {base}"
+
+
 def nextest_command(taken: list[Unit], units: list[Unit]) -> list[str]:
     command = ["cargo", "nextest", "run", "--run-ignored", "all"]
     for package in sorted({u.package for u in taken}):
@@ -410,17 +439,19 @@ def build_then_lock(
 def run_locked(root: Path, taken: list[Unit], units: list[Unit]) -> int:
     command = [*nextest_command(taken, units), "--no-fail-fast", *gpu_vram_cap.nextest_args()]
     env = dict(os.environ, OAG_REQUIRE_GAME_DATA="1")
+    # At the default thread count the picks outgrow a 20 GiB memory scope.
+    env.setdefault("NEXTEST_TEST_THREADS", str(PARALLEL))
     return subprocess.run(command, cwd=root, env=env).returncode
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", nargs="?", choices=["selftest"])
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--run-locked", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--budget", type=float, default=BUDGET_SECONDS)
     parser.add_argument("--base", default=os.environ.get("OAG_AFFECTED_BASE", "main"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
     root = Path(os.environ.get("OAG_PICKS_ROOT", affected.ROOT)).resolve()
@@ -431,7 +462,10 @@ def main() -> int:
     taken, left, units = choose(root, args.base, times, cap, args.budget)
     report(taken, left, units, cap)
     if not taken:
-        return 0
+        if not (args.run or args.run_locked):
+            return 0
+        print(f"disc-picks: ran no test: {nothing_reason(args.base)}", file=sys.stderr)
+        return NOTHING_RAN
     if args.run_locked:
         return run_locked(root, taken, units)
     options = [f"--base={args.base}", f"--budget={args.budget}"]
@@ -503,11 +537,44 @@ def selftest() -> int:
     line = "        PASS [  12.345s] (  7/100) oag-a::it m::one"
     expect("a log line", LINE.match(line).groups(), ("12.345", "oag-a", "it", "m::one"))
 
+    mesh = "crates/mesh/src/mesh/material.rs"
+    shader = "crates/mesh-render/src/mesh_render/shaders/road.wesl"
+    expect("mesh, shader, other", [moves_digests(f) for f in (mesh, shader, "crates/ai/src/a.rs")], [True, True, False])
+    digests = unit("crates/mesh-render/tests/hd_water_ground_truth.rs", "#[test] crate::model_digest::check", 1000.0)
+    score([digests], Diff([shader]))
+    taken, _ = pick([digests], cap=4, budget=100.0)
+    expect("a digest walk is taken over budget", [u.module for u in taken], [digests.module])
+    calm = unit(digests.path, digests.text)
+    score([calm], Diff(["crates/ai/src/a.rs"]))
+    expect("and not for a change that draws nothing", calm.required, False)
+
+    expect("running nothing is no success", run_with_nothing(["--run"]), NOTHING_RAN)
+    expect("listing nothing still is", run_with_nothing([]), 0)
+    expect("the picks run at a capped thread count", run_locked_threads({}), str(PARALLEL))
+    expect("and an explicit count wins", run_locked_threads({"NEXTEST_TEST_THREADS": "2"}), "2")
+
     for line in failures:
         print(f"disc-picks selftest: {line}", file=sys.stderr)
     if not failures:
         print("disc-picks selftest: ok")
     return 1 if failures else 0
+
+
+def run_with_nothing(argv: list[str]) -> int:
+    """`main(argv)` where no disc test matches the diff, its messages discarded."""
+    with mock.patch(f"{__name__}.choose", return_value=([], [], [])), mock.patch(
+        f"{__name__}.nothing_reason", return_value="nothing"
+    ), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        return main(argv)
+
+
+def run_locked_threads(environ: dict[str, str]) -> str | None:
+    """The `NEXTEST_TEST_THREADS` `run_locked` hands nextest from `environ`."""
+    with mock.patch.dict(os.environ, environ, clear=True), mock.patch.object(
+        subprocess, "run"
+    ) as run, mock.patch.object(gpu_vram_cap, "nextest_args", return_value=[]):
+        run_locked(Path("."), [], [])
+        return run.call_args.kwargs["env"].get("NEXTEST_TEST_THREADS")
 
 
 if __name__ == "__main__":

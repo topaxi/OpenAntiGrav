@@ -301,6 +301,9 @@ pub struct Report {
     /// Snow-capped rock materials left as the generic reading drew them: a picture did not
     /// decode, a value is missing, the slot names a glow entry, or the table is full.
     pub snow_rock_unread: usize,
+    /// `super::ice_tunnel`: materials bound, and left as the generic reading.
+    pub ice_tunnel_bound: usize,
+    pub ice_tunnel_unread: usize,
     /// Tech de Ra's rock materials drawn through their own programs - see `super::rock_blend`.
     pub rock_blend_bound: usize,
     /// Rock materials left as the generic reading drew them: a picture or value did not read.
@@ -718,6 +721,12 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} chevron-pulse material(s) whose emask or wave could not be read (drawn without)"
+            ),
+        } + &match self.ice_tunnel_bound + self.ice_tunnel_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} ice tunnel material(s) bound, {} left as the generic reading",
+                self.ice_tunnel_bound, self.ice_tunnel_unread
             ),
         } + &match self.snow_rock_bound {
             0 => String::new(),

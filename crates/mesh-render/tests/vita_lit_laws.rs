@@ -20,11 +20,17 @@ type Phong = (
     &'static str,
     &'static str,
 );
+/// The second lane of the one program that covers by its normal map's alpha.
+const COVERS: f32 = 6.0;
+/// What the second lane adds for a program without the `s.w` terms.
+const NO_SHADOW_LOBE: f32 = 8.0;
 #[rustfmt::skip]
-const PHONG: [Phong; 9] = [
+const PHONG: [Phong; 11] = [
     ("fc16_phong_alpha_normal_specpow", "DiffuseMap", "NormalMap", "", 0.0, "SpecPower", ""),
     ("fc16_phong_alphaspec_normal_emissive", "DiffuseMap", "NormalMap", "EmissiveMap", 1.0, "SpecPower", ""),
     ("fc18_phong_alpha_tintspec_normal_specpow", "DiffuseMap", "NormalMap", "", 0.0, "SpecPower", "SpecTint"),
+    ("fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow", "DiffuseMap", "NormalMap", "", COVERS, "SpecPower", "SpecTint"),
+    ("fc16_effects_cg_reflection", "DiffuseTexture", "", "REFECT_TEXTURE", 7.0 + NO_SHADOW_LOBE, "", ""),
     ("diffuse_normal_specular", "Texture1", "Texture2", "", 0.0, "Constant1", ""),
     ("track_surface", "DiffuseTexture", "NormalTexture", "EmissiveTexture", 1.0, "SpecularPower", "SpecularColour"),
     ("track_surface_no_emissive", "DiffuseTexture", "NormalTexture", "", 0.0, "SpecularPower", "SpecularColour"),
@@ -104,9 +110,13 @@ fn authored(material: &Material) -> Option<(&'static str, Reading)> {
         PHONG.iter().find(|f| f.0 == stem)
     {
         // Amphiseum's `track_wall` is another program under the name, with other samplers.
-        material.sampler(name_hash(normal))?;
+        material.sampler(name_hash(if normal.is_empty() { colour } else { normal }))?;
         let fourth = picture(fourth);
-        let lane = if fourth.is_empty() { 0.0 } else { lane };
+        let lane = if fourth.is_empty() && lane != COVERS {
+            0.0
+        } else {
+            lane
+        };
         let exponent = material
             .param(name_hash(power))
             .and_then(|v| v.first().copied())

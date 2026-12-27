@@ -32,7 +32,7 @@ fn pane(weight: [f32; 3]) -> Model {
         weight,
         picture: false,
         diffuse_colour: Some(1.0),
-        picture_scale: 1.0,
+        grab_scale: 2.0,
         bent: false,
     })];
     pane
@@ -108,6 +108,9 @@ fn only_2048s_glass_squares_the_texel_it_grabs() {
         (TWO, SceneStore::Squared, 1.0),
         (HALF, SceneStore::SrgbTexels, 0.5),
         (HALF, SceneStore::Computed, 0.5),
+        // HD takes the stored, encoded value as it is, and its own target encodes the sum:
+        // the sRGB code of 0.5. Decoded first, the pane reads 0.5.
+        (HALF, SceneStore::Encoded, 0.735),
     ] {
         let got = at(value, store);
         assert!(

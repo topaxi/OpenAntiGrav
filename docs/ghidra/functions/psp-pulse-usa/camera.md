@@ -397,7 +397,7 @@ They matched the live object to the digit on all ten nodes (eye `468.3436, -22.8
 documents the payload for Wipeout HD flyers (zero there) is not wrong; Pulse's circuits
 use the field.
 
-**The rule, per frame** (after the craft has moved), as `oag_render::camera::destroy`:
+**The rule, per frame** (after the craft has moved), as `oag_mesh::camera::destroy`:
 
 ```text
 pick:    argmin |aim - craft|
@@ -416,7 +416,7 @@ twenty-ninth, converging on `fov_target` 4.101826 (`framing(35, 488.6)`). At the
 179th frame the view node's columns were right `(0.320020, 0, -0.947411)`, up
 `(-0.051120, 0.998543, -0.017267)` and back `(0.946031, 0.053957, 0.319554)` with
 translation `-eye`, which the formula reproduces to `2e-4`
-(`oag_render::camera::destroy::tests`). The focus rate `0.4` was read only on Venom;
+(`oag_mesh::camera::destroy::tests`). The focus rate `0.4` was read only on Venom;
 Flash `0.5`, Rapier and Phantom `0.6` are read in the constructor (`FUN_0887f9bc`).
 
 **The pick is by aim, not by eye.** The craft placed at `(-450, -40, -100)` was given
@@ -896,7 +896,7 @@ Tripod_LookAt_q(tripod, &eye, &look, up);
 tripod[0x50] = craft[0x850] /* close */ or craft[0x84c] /* far */;
 ```
 
-Four things fall out, and they score `oag_render::camera::chase`'s four undeclared
+Four things fall out, and they score `oag_mesh::camera::chase`'s four undeclared
 choices:
 
 1. **The two springs split along and across the craft's own up axis** - `up` at
@@ -924,7 +924,7 @@ below, which raises all three from a reading to a measurement.
 
 `data/traces/pad0-boost.csv` is the only capture carrying the original's craft
 pose **and** its camera pose on the same tick, 150 consecutive ticks of a
-speed-pad crossing at 40-154 units/s. Driving `oag_render::camera::chase` with
+speed-pad crossing at 40-154 units/s. Driving `oag_mesh::camera::chase` with
 that capture's pose and its own `dt`, seeded from its tick 0, and comparing
 against the recorded `cam_pos_*`:
 
@@ -1035,7 +1035,7 @@ the drawn camera does not feed.
 
 `[graphics] chase_camera`, the GRAPHICS page's CHASE CAMERA row under CAMERA VIEW:
 OPENANTIGRAV (default) keeps the lift on the craft's up, ORIGINAL scales it by
-`up.y` as above (`oag_render::camera::chase::Chase::eye_with`). Decided 2026-12-26:
+`up.y` as above (`oag_mesh::camera::chase::Chase::eye_with`). Decided 2026-12-26:
 the far view differs, so it is the player's choice and ours stays the default.
 Offered where this law was read (PSP and PS2 Pulse, Pure:
 `oag_title::Looks::sinking_chase_camera`); HD, 2048 and Omega lift differently and
@@ -1093,7 +1093,7 @@ So:
   the manoeuvre, not a standalone camera effect - see
   [input-bindings.md](input-bindings.md#the-roll-is-drawn-0x87c-eases-into-0x880-which-rolls-the-ship-about-its-nose).
 
-**Applied 2026-08-08** as `oag_render::camera::internal`, with `pitch` implemented
+**Applied 2026-08-08** as `oag_mesh::camera::internal`, with `pitch` implemented
 as the rise it is. `headtilt` was carried and unapplied until 2026-10-02, when the
 steering lean it multiplies was ported and measured - see "`craft+0x844` is a
 smoothed steering lean" below. The original discards `<BackwardCamera headtilt>`
@@ -1288,7 +1288,7 @@ here. The sign rests on two firmer things: the instruction-level minus in
 `FUN_088455ec`, and the measured `left-up-forward` reading of the body's row 0.
 Confidence **70** for the sign and scale
 of the roll, **90** for the lean it multiplies. Ours is
-`oag_render::camera::internal::view`'s `tilted_up`, with `HEADTILT_SIDE_SIGN = -1`.
+`oag_mesh::camera::internal::view`'s `tilted_up`, with `HEADTILT_SIDE_SIGN = -1`.
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive
@@ -1769,7 +1769,7 @@ function is a callee of the view and neither is renamed here.
 **Measured**: for every frame in mode 2 and 3 the rotation of the written matrix equalled the
 prediction exactly and the eye to `5.7e-5` units (a throwaway script, not kept,
 407 frames, 199 in mode 2 and 208 in mode 3), with the craft matrices read live, including banked and
-pitched ones (`up.y` down to 0.86). `oag_render::camera::craft_view` carries the two most banked
+pitched ones (`up.y` down to 0.86). `oag_mesh::camera::craft_view` carries the two most banked
 frames as tests. Frames (not kept in the repository): mode 2 on top, mode 3
 below).
 

@@ -64,14 +64,14 @@ fn the_static_draws_in_the_internal_view_alone() {
     race.force_weapon_hit(0);
     race.tick(&PlayerInputs::none());
     assert!(race.cockpit_hit_running_for_tests());
-    assert_eq!(race.view.camera_view, CameraView::Close);
+    assert_eq!(race.view.rig.view, CameraView::Close);
     assert!(
         race.cockpit_hit_strips().is_none(),
         "the chase view drew the cockpit static"
     );
-    race.view.camera_view = CameraView::Internal;
+    race.view.rig.view = CameraView::Internal;
     assert!(race.cockpit_hit_strips().is_some());
-    race.view.camera_view = CameraView::Far;
+    race.view.rig.view = CameraView::Far;
     assert!(race.cockpit_hit_strips().is_none());
 }
 
@@ -80,7 +80,7 @@ fn the_static_draws_in_the_internal_view_alone() {
 #[test]
 fn a_run_lasts_thirty_six_ticks_and_a_second_hit_inside_it_changes_nothing() {
     let mut race = race_with_noise(true);
-    race.view.camera_view = CameraView::Internal;
+    race.view.rig.view = CameraView::Internal;
     race.force_weapon_hit(0);
     let mut drawn = 0;
     for tick in 0..60 {
@@ -99,7 +99,7 @@ fn a_run_lasts_thirty_six_ticks_and_a_second_hit_inside_it_changes_nothing() {
 #[test]
 fn a_quake_that_reaches_the_player_throws_the_static() {
     let mut race = race_with_noise(true);
-    race.view.camera_view = CameraView::Internal;
+    race.view.rig.view = CameraView::Internal;
     assert!(race.cockpit_hit_strips().is_none());
     assert!(race.core.force_quake(1));
     let mut seen = false;
@@ -116,7 +116,7 @@ fn another_seats_view_wears_none() {
     let mut race = race_with_noise(true);
     race.core.sim.world.controllers[1] = oag_gameplay::Controller::Local;
     assert_eq!(race.set_viewport_count(2), 2);
-    race.view.camera_view = CameraView::Internal;
+    race.view.rig.view = CameraView::Internal;
     race.force_weapon_hit(0);
     race.tick(&PlayerInputs::none());
     assert!(race.cockpit_hit_strips().is_some());

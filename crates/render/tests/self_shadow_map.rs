@@ -93,7 +93,7 @@ const BIAS: f32 = 0.001;
 
 /// `shadow.wesl`'s `CIRCUIT_SHADE_BIAS`, restated: the circuit-shade compare
 /// is `ndc.z - bias <= depth`.
-const CIRCUIT_SHADE_BIAS: f32 = 0.0002;
+const CIRCUIT_SHADE_BIAS: f32 = 0.0001;
 
 #[test]
 fn a_wing_shadows_the_fuselage_under_it_and_the_rest_of_the_hull_is_lit() {
@@ -351,8 +351,8 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
     };
 
     // The circuit, every piece a single-sided quad facing the sun, which a
-    // front-face cull would drop. A deck 150 units up - past the 70 of
-    // `CRAFT_REACH` - over one half of the craft; a cutout piece over its
+    // front-face cull would drop. A deck 520 units up, where Metro
+    // Park's tower stands over the grid, over one half of the craft; a cutout piece over its
     // front; a transparent one over its other half, which does not cast; and
     // a deck far to the side, outside the light's column through the craft.
     // The positions are world positions: each piece is built at the inverse
@@ -363,7 +363,7 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
     let deck = piece(
         &mut vertices,
         &mut indices,
-        Vec3::new(-3.0, 150.0, 0.0) - circuit_offset,
+        Vec3::new(-3.0, 520.0, 0.0) - circuit_offset,
         2.0,
     );
     let far = piece(
@@ -400,7 +400,7 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
     };
 
     let fit = Fit::craft(Vec3::new(0.0, 2.0, 0.0), Vec3::Y);
-    let reach = 377.0;
+    let reach = 755.0;
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     let drawn = maps.render_circuit_shade(&mut encoder, 2, &fit, reach, &track, &caster);
     maps.write_uniforms(&queue);
@@ -432,7 +432,7 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
         ndc.z - CIRCUIT_SHADE_BIAS > depth[texel]
     };
 
-    holds(Vec3::new(-3.0, 150.0, 0.0), "the deck");
+    holds(Vec3::new(-3.0, 520.0, 0.0), "the deck");
     assert!(
         shaded(Vec3::new(-3.0, 2.0, 0.0)),
         "the craft's top under the deck"

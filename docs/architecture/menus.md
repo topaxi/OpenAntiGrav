@@ -355,7 +355,8 @@ physics, exactly as `--ballisticng-track` flies it on `--craft-source`; RACEBOX 
 - **A row** is `NAME (WORKSHOP)` or `NAME (TRACK FILE)`, upper case and cut with `..` to the value
   column's width on Pulse and Pure (28 characters; HD's value boxes are about 20 wide, so a long name there runs past its box's right edge over nothing). An author is printed `BY AUTHOR` when a file
   names one; **neither format carries one today** (a `.wtrk` holds the Workshop title, tags and
-  description, the author is a Steam account), so none is shown. There is no preview yet.
+  description, the author is a Steam account), so none is shown. This row has no preview; Pulse's own
+  Track Creation does ([below](#own-circuits-in-pulses-track-creation)).
 - **The survey is lazy and cached.** Finding the files is a directory read at start-up (it decides
   whether CUSTOM is offered). Reading them (`custom_tracks::Scan::begin`) starts only once a page on screen
   has a `titles_available` row on CUSTOM, never while a race runs or is suspended behind its pause menu, and keeps
@@ -382,6 +383,44 @@ physics, exactly as `--ballisticng-track` flies it on `--craft-source`; RACEBOX 
 - **MODE Zone** with CUSTOM races the file's loop as the Zone circuit (2026-10-29): the title's Zone craft, speed ramp, HUD and sound, and the report names what a file has no Zone variant of ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)).
 - `mod.oag.remix.track` stores the file's path (known before the file is read, unique, survives a restart);
   moved or deleted, the row falls back to the first track.
+
+## Own circuits in Pulse's Track Creation
+
+A `*.track.toml` whose `track.host` is `wipeout-pulse` is a circuit in Pulse's own Track Creation
+(RACEBOX), listed after the disc's circuits and raced from there. RACE REMIX's CUSTOM row stays.
+
+- **Which files**: the CUSTOM survey's own-format files (`oag_game::own_circuits::rows`), with the
+  same search path and mods. A mod that is off adds none. A file with `track.titles` leaving out Pulse, or
+  one that does not load, is listed dimmed with its reason and cannot be confirmed. A file with no
+  `host` is not listed, and neither is a second file with an id already listed (the debug log names it).
+  A disc circuit costs no more than before.
+- **Which screens**: a track screen that draws an outline mesh over its stills
+  (`FrontEnd::preview_meshes` with no `circuit_models`): Pulse, PSP and PS2 alike.
+- **Which modes**: every race-box mode Pulse offers (time trial, speed lap, Zone, single race,
+  eliminator, head to head). The split screen's shared page races the same file. A room being hosted
+  or joined lists none: the other people do not have the files.
+- **Outline**: built from the track's spline, every path and a join at each fork
+  (`oag_game::own_circuits::outline`), with the screen's first circuit's ribbon camera and material.
+  Not mirrored: each Pulse disc spline built this way lies on its own `FE\forward.vex` best in the
+  unflipped orientation
+  (`own_circuits::outline::tests::a_disc_circuits_spline_lies_on_its_outline_the_way_round_it_is_built`).
+- **Stills**: the `[preview] pictures`, cut into the disc's own card (`Data\FE\Images\track_sel_shadow.mip`,
+  the hexagon mask and the white border) read at run time. A disc without that card draws them plain and
+  the load report says so. No pictures: the outline alone, never a stand-in.
+- **Panel**: the lap length is the shortest way round, measured off the file
+  (`oag_race::course::Course::shortest_length`). The disc's screen prints the authored length from
+  `stats.xml`, which on a forked circuit is longer than the primary ring (4488 against 4454 on
+  `05_Track`, 5108 against 4692 on `07_Track`); an own file authors no number. Records are keyed
+  `foreign:<id>`, so two files with one `id` share them and a disc circuit never does.
+- **Launch**: `custom_tracks::apply`, as CUSTOM does. A circuit file holds nothing ahead for the read-ahead.
+- **Rows appear when the survey finishes**, without reopening the screen; the survey starts on the
+  RACE page. A stored pick of an own circuit is kept until then.
+- **Consoles never link this path.** It lives in `oag-game`, which no console program links, and reads
+  track files through `oag-trackfile`, whose `psp` and `horizon` builds are stand-ins that refuse
+  ([console targets](console-targets.md)).
+- **Other titles** are not wired. Pure's screen draws stills alone and no outline, HD and Omega draw an
+  authored model per circuit plus their own fly-by widgets, and 2048's tiles are a different screen:
+  each needs its own row source and art for a file with none of those.
 
 ## The format
 
@@ -2167,7 +2206,7 @@ as much across the screen at every starting angle, where scaling the angle would
 mean less and less the wider the field already was.
 
 The setting is applied *before*
-[`fit_vertical_fov`](../../crates/render/src/camera/mod.rs), so the two compose
+[`fit_vertical_fov`](../../crates/mesh/src/camera/mod.rs), so the two compose
 in the order a reader expects: the player widens the field the disc asked for,
 and the result is then fitted to whatever shape the window is. At 100 % - the
 default - nothing is applied at all and the value comes back bit-identical, so

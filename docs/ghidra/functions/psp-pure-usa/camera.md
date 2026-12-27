@@ -118,7 +118,7 @@ re-orthonormalises it), which is what located the cause in the matrix and not in
 **Ported** as `oag_title::craft_laws::CraftLaws::chase_view_sheared` (Pure `measured(true)`,
 HD, Omega and 2048 `inherited(false, "Pulse")`: unread there),
 `oag_race::chase_rig::ChaseParams::view_sheared` and
-`oag_render::camera::chase::sheared_look_at`. Both external views take it (one function builds
+`oag_mesh::camera::chase::sheared_look_at`. Both external views take it (one function builds
 the Close and Far tripods; Far was not read live). The cockpit view is untouched (not read).
 Because the matrix is not a rotation, drawing between ticks blends it shear and all
 ([between ticks](../../../rendering/between-ticks.md#a-view-that-is-not-a-rotation)).

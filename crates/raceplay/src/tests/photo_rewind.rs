@@ -938,7 +938,18 @@ fn a_blurred_shot_leaves_the_particles_as_they_stood_at_the_shot() {
 
 /// Every field of the view, as the pretty `Debug` text names it.
 fn view_fields(race: &Race) -> Vec<(String, String)> {
-    let text = format!("{:#?}", race.view);
+    let mut fields = fields_of(&format!("{:#?}", race.view));
+    let rig = fields.iter().position(|(name, _)| name == "rig");
+    let rig = rig.expect("the follow camera is a field of the view");
+    let inner = fields_of(&format!("{:#?}", race.view.rig))
+        .into_iter()
+        .map(|(name, body)| (format!("rig.{name}"), body));
+    fields.splice(rig..=rig, inner);
+    fields
+}
+
+/// The top-level fields of a `{:#?}` struct, each with its whole body.
+fn fields_of(text: &str) -> Vec<(String, String)> {
     let mut fields: Vec<(String, String)> = Vec::new();
     for line in text.lines().skip(1) {
         let name = line
@@ -961,7 +972,7 @@ fn view_fields(race: &Race) -> Vec<(String, String)> {
 /// The fields a blurred shot may leave other than it found them: the camera side, which the shot
 /// repositions on the race it ends at (`Race::photo_repose`), and the reticle that follows it.
 /// Every other field of the view is a particle, effect or configuration, and holds.
-const MOVED_BY_THE_SHOT: [&str; 4] = ["camera", "poses", "destroy_camera", "sight"];
+const MOVED_BY_THE_SHOT: [&str; 4] = ["rig.chase", "poses", "destroy_camera", "sight"];
 
 /// Fails if a blurred shot leaves any field of the view but the camera's other than it found it,
 /// with a handle into the stage held in `projectile_flare` as the case that crosses the ticks the

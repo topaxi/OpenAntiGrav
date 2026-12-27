@@ -85,7 +85,7 @@ fn a_local_seats_wall_hit_throws_its_sparks_and_shakes_its_own_view() {
                 "seat {seat}'s sparks are not drawn"
             );
             assert_eq!(race.spark_ignitions(), 0, "the player's sparks lit");
-            assert!(!race.view.contact.shake.active(), "the player shook");
+            assert!(!race.view.rig.shake.active(), "the player shook");
             for other in 0..views {
                 assert_eq!(
                     view_is_shaken(&race, other),
@@ -180,7 +180,7 @@ fn a_local_seats_boost_kicks_its_own_field_of_view() {
     for views in VIEWS {
         for seat in 1..views {
             let mut race = local_people(views, false);
-            race.view.boost_fov_kick = BoostFovKick::DEFAULT;
+            race.view.rig.boost_fov_kick = BoostFovKick::DEFAULT;
             race.core.sim.world.ships[seat].physics.pad_timer = 1.0;
             race.tick(&PlayerInputs::none());
             let fov = |view| {

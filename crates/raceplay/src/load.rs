@@ -6,7 +6,7 @@ use super::*;
 pub(crate) mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub(crate) mod cameras;
 #[cfg(feature = "view")]
 pub mod campaign;
@@ -77,7 +77,7 @@ mod trail_hits;
 #[cfg(feature = "view")]
 mod view;
 mod zone_battle;
-pub use track_stats::{authored_length, circuit_stats};
+pub use track_stats::{authored_length, circuit_stats, stats_entry};
 #[cfg(feature = "view")]
 pub use view::load_view;
 mod variant;

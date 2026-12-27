@@ -84,13 +84,13 @@ fn a_screen_fill_beside_a_flash_adds_to_it_and_without_one_the_flash_is_untouche
 fn a_zero_fov_offset_is_bit_identical_and_an_offset_widens() {
     let aspect = 16.0 / 9.0;
     let authored = 1.2_f32;
-    let plain = crate::camera::finish_vertical_fov(authored, 0.0, 0.0, 0.0, aspect);
+    let plain = crate::race_camera::finish_vertical_fov(authored, 0.0, 0.0, 0.0, aspect);
     assert_eq!(
         plain,
-        oag_render::camera::fit_vertical_fov(authored, crate::AUTHORED_ASPECT, aspect)
+        oag_mesh::camera::fit_vertical_fov(authored, crate::AUTHORED_ASPECT, aspect)
     );
-    let wide = crate::camera::finish_vertical_fov(authored, 10.0, 0.0, 0.0, aspect);
-    let narrow = crate::camera::finish_vertical_fov(authored, -10.0, 0.0, 0.0, aspect);
+    let wide = crate::race_camera::finish_vertical_fov(authored, 10.0, 0.0, 0.0, aspect);
+    let narrow = crate::race_camera::finish_vertical_fov(authored, -10.0, 0.0, 0.0, aspect);
     assert!(narrow < plain && plain < wide, "{narrow} {plain} {wide}");
 }
 

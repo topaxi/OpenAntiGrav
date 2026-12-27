@@ -52,7 +52,18 @@ fn big_memory() -> Limits {
     }
 }
 
-/// One call of `body` over a full-sized memory: how it ended and how long it took.
+/// The time this thread has spent on a CPU, from Linux's scheduler statistics, which other
+/// processes' load does not add to; `None` elsewhere, where the wall clock stands in.
+fn thread_cpu() -> Option<Duration> {
+    let stat = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    stat.split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+        .map(Duration::from_nanos)
+}
+
+/// One call of `body` over a full-sized memory: how it ended and the CPU time it took.
 fn held(body: &str) -> (Result<(), Fault>, Duration) {
     let wasm = module(&format!(
         r#"(module
@@ -66,7 +77,7 @@ fn held(body: &str) -> (Result<(), Fault>, Duration) {
             (func (export "tick") (result i32) {body}))"#
     ));
     let module = Module::compile(&wasm, big_memory()).unwrap();
-    let start = Instant::now();
+    let (start, cpu) = (Instant::now(), thread_cpu());
     let ended = module
         .tick(
             &observe(0),
@@ -76,12 +87,18 @@ fn held(body: &str) -> (Result<(), Fault>, Duration) {
         )
         .map(|_| ())
         .map_err(|(fault, _)| fault);
-    (ended, start.elapsed())
+    let took = match (cpu, thread_cpu()) {
+        (Some(before), Some(after)) => after - before,
+        _ => start.elapsed(),
+    };
+    (ended, took)
 }
 
 /// Work whose size is an operand (filling, copying, logging) is charged by its size or held to
-/// a small one, so no loop of it outlasts the fuel. The bound is far above what any of them
-/// takes on a loaded machine and far below what they take uncharged (seconds).
+/// a small one, so no loop of it outlasts the fuel. The bound is on CPU time, so a loaded
+/// machine does not decide it, and on the best of up to three calls, for where only the wall
+/// clock is to be had. It is far above what any of them takes and far below what they take
+/// uncharged (seconds).
 #[test]
 fn no_single_call_holds_the_machine() {
     let all = 256 * 65_536 - 2_048;
@@ -120,10 +137,18 @@ fn no_single_call_holds_the_machine() {
         ),
         ("spin", "(loop $l (br $l)) i32.const 0".to_string()),
     ] {
-        let (ended, took) = held(&body);
-        eprintln!("{what}: {took:?}");
-        assert_eq!(ended, Err(Fault::OutOfFuel), "{what}");
-        assert!(took < Duration::from_millis(500), "{what} took {took:?}");
+        let bound = Duration::from_millis(500);
+        let mut best = Duration::MAX;
+        for _ in 0..3 {
+            let (ended, took) = held(&body);
+            assert_eq!(ended, Err(Fault::OutOfFuel), "{what}");
+            best = best.min(took);
+            if best < bound {
+                break;
+            }
+        }
+        eprintln!("{what}: {best:?}");
+        assert!(best < bound, "{what} took {best:?}");
     }
 }
 

@@ -18,7 +18,7 @@ import package::bindings::{uniforms};
 // depth and `w` rows, so the shift follows whatever projection is bound (the race's near 1.0,
 // the asset viewer's 0.01). An orthographic matrix has no `w` to shift and is left alone.
 //
-// **A portal view's oblique near plane** (`oag_render::camera::portal::oblique_near`) rewrites
+// **A portal view's oblique near plane** (`oag_mesh::camera::portal::oblique_near`) rewrites
 // the depth row alone, so depth is no longer a function of `w`: along one pixel's ray it is
 // still `c + beta / w`, with `c` varying per pixel but `beta` the same everywhere, and `beta`
 // is the depth row evaluated at the eye (where `w` is zero). The `x`, `y` and `w` rows are

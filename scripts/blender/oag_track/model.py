@@ -145,6 +145,8 @@ class Track:
     pad_rules: dict = field(default_factory=dict)
     # `[track] air_seconds`: seconds in the air before a craft is put back, None for the game's own.
     air_seconds: float = None
+    # `[preview] pictures`: the stills a track screen shows, names relative to the manifest.
+    previews: list = field(default_factory=list)
     # What the scene says that an author should look at; never written.
     warnings: list = field(default_factory=list)
 

@@ -20,6 +20,7 @@ use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use crate::lowered::psp2;
+use oag_mesh::mesh::material::Reflection;
 use oag_mesh::mesh::{Model, slots};
 
 const VITA: [&str; 3] = [
@@ -259,8 +260,9 @@ fn vertices_of(
 /// diffuse map's alpha lane on every vertex its builder leaves to the generic path, Vita only on
 /// the alpha-lit ones (their programs are read to take `T.www`), on the alpha tests whose own
 /// programs `kill` on that alpha (`gxp::alpha_kill`), on the blends whose programs output it
-/// (`gxp::output_alpha`) and on the ship materials, whose programs take it as the gloss (Sol 2's
-/// taxis and one moving part of Chenghou carry one).
+/// (`gxp::output_alpha`), on the ship materials, whose programs take it as the gloss (Sol 2's
+/// taxis and one moving part of Chenghou carry one), and on the reflective windows, whose programs
+/// weigh the sky by it (`docs/formats/2048-material-params.md`, "The reflective windows").
 fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     let lane = slots::alpha_channel(3);
     let on = |v: &oag_mesh::mesh::GpuVertex| v.slots & lane == lane;
@@ -283,6 +285,16 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
                 .abs()
                     < 0.1
         };
+        let window = |v: &oag_mesh::mesh::GpuVertex| {
+            (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|row| {
+                    matches!(
+                        model.materials[row].reflection,
+                        Reflection::Window { .. } | Reflection::FresnelWindow { .. }
+                    )
+                })
+        };
         let lit = model
             .vertices
             .iter()
@@ -295,8 +307,9 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
                     || tested.contains(&(i as u32))
                     || blended.contains(&(i as u32))
                     || ship(v)
+                    || window(v)
             }),
-            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit, tested, blended nor a ship material"
+            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit, tested, blended, a ship material nor a window"
         );
         assert!(
             model

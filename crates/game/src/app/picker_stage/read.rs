@@ -276,6 +276,8 @@ struct Stills {
     ship: bool,
     show: Slideshow,
     blobs: Vec<oag_raceplay::ship_select::show::Still>,
+    /// An own circuit's cards, already cut.
+    cards: Vec<oag_hud::sprite::DecodedImage>,
     hull: Option<(String, oag_mesh::mesh::Model)>,
 }
 
@@ -314,7 +316,9 @@ fn read_slideshow(
 ) -> Option<Stills> {
     let (location, zone) = match source {
         PreviewSource::Track { location, zone, .. } => (location.clone(), *zone),
+        PreviewSource::TrackFile { donor, zone, .. } => (donor.clone(), *zone),
         PreviewSource::Ship { location, .. } => (location.clone(), false),
+        PreviewSource::Nothing => return None,
     };
     let mut report = Vec::new();
     let globals: Vec<(&str, &str)> = previews
@@ -330,9 +334,6 @@ fn read_slideshow(
         &previews.strings,
         &mut report,
     );
-    for line in report {
-        warn!("{line}");
-    }
     match loaded {
         Ok((show, blobs)) => {
             let hull = painted.and_then(|painted| {
@@ -340,7 +341,23 @@ fn read_slideshow(
                     .map_err(|error| warn!("{location}: the player's paint - {error:#}"))
                     .ok()
             });
+            let mut show = show;
+            let mut blobs = blobs;
+            let cards = match source {
+                PreviewSource::TrackFile { pictures, .. } => crate::own_circuits::stills::take(
+                    &mut show,
+                    &mut blobs,
+                    &location,
+                    pictures,
+                    &mut report,
+                ),
+                _ => Vec::new(),
+            };
+            for line in report {
+                warn!("{line}");
+            }
             Some(Stills {
+                cards,
                 ship: matches!(source, PreviewSource::Ship { .. }),
                 location,
                 show,
@@ -349,6 +366,9 @@ fn read_slideshow(
             })
         }
         Err(error) => {
+            for line in report {
+                warn!("{line}");
+            }
             warn!("{error:#} - the hexagonal window draws nothing");
             None
         }
@@ -364,6 +384,7 @@ impl Stills {
             ship,
             mut show,
             mut blobs,
+            cards,
             hull,
         } = self;
         let drawn = hull.and_then(|(name, hull)| {
@@ -374,10 +395,11 @@ impl Stills {
                 .map_err(|error| warn!("{location}: the player's paint - {error:#}"))
                 .ok()
         });
-        let drawn = drawn.unwrap_or_default();
+        let mut drawn = drawn.unwrap_or_default();
         let srcs: Vec<&str> = drawn.iter().map(|image| image.src.as_str()).collect();
         show.untint(&srcs);
         blobs.retain(|(src, _)| drawn.iter().all(|image| image.src != *src));
+        drawn.extend(cards);
         let mut report = Vec::new();
         let sheet = if ship {
             base.extended_replaced_with(&blobs, drawn, &mut report)

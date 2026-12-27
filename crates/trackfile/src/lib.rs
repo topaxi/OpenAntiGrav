@@ -125,6 +125,30 @@ pub fn read_loading(manifest: &Path) -> Result<Option<Loading>, Error> {
     Ok(manifest::read(&text)?.loading)
 }
 
+/// What the manifest at `manifest` says of the track without its glb: the title, the host and
+/// the titles it is offered on. For a list that must name a file whose geometry will not read.
+///
+/// # Errors
+///
+/// As [`read_loading`].
+pub fn read_heading(manifest: &Path) -> Result<Heading, Error> {
+    let text = std::fs::read_to_string(manifest).map_err(|e| Error::io(manifest, &e))?;
+    let parsed = manifest::read(&text)?;
+    Ok(Heading {
+        title: parsed.title,
+        host: parsed.host,
+        titles: parsed.titles,
+    })
+}
+
+/// [`read_heading`]'s answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heading {
+    pub title: String,
+    pub host: Option<String>,
+    pub titles: Vec<String>,
+}
+
 fn glb_path_beside(manifest: &Path) -> PathBuf {
     let stem = manifest
         .file_name()

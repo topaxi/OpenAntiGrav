@@ -52,7 +52,7 @@ use crate::craft_edges::CraftEdges;
 use crate::craft_edges::Edges;
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::MAX_SHIPS;
-use oag_render::camera::shake::Side;
+use oag_mesh::camera::shake::Side;
 
 /// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
 /// (magnitude, duration in seconds, side).
@@ -87,10 +87,10 @@ impl RaceView {
             } = self.craft_flashes.edges.step(&core.sim, slot);
             let blast_at = core.sim.destroyed.blast_at;
             if wrecked {
-                if let Some(fx) = self.seat_contact_mut(core, slot) {
+                if let Some((shake, _)) = self.seat_shake_mut(core, slot) {
                     // `Ship_SetState` case 4, the local player's half: it zeroes
                     // the camera's shake duration, cancelling a running one.
-                    fx.shake.cancel();
+                    shake.cancel();
                 }
                 if blast_at == oag_title::destroyed::BlastAt::Explosion {
                     // `Ship_PlayDestroyExplosion`, on the entry to state 4.
@@ -143,9 +143,8 @@ impl RaceView {
         slot: usize,
         (magnitude, duration, side): (f32, f32, Side),
     ) {
-        if let Some(fx) = self.seat_contact_mut(core, slot) {
-            fx.shake
-                .arm_with(magnitude, duration, side, &mut fx.shake_rng);
+        if let Some((shake, rng)) = self.seat_shake_mut(core, slot) {
+            shake.arm_with(magnitude, duration, side, rng);
         }
     }
 

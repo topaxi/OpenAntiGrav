@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 /// Bump when the importer's verdicts change, so a cached "cannot load" or a
 /// cached title is not trusted across the change.
-const REVISION: u32 = 3;
+const REVISION: u32 = 4;
 
 const FILE_NAME: &str = "survey.toml";
 
@@ -48,6 +48,8 @@ struct Entry {
     #[serde(default)]
     titles: Vec<String>,
     tags: Vec<String>,
+    #[serde(default)]
+    previews: Vec<String>,
     problem: Option<String>,
 }
 
@@ -86,6 +88,7 @@ fn from_entry(entry: Entry) -> Listing {
         host: entry.host,
         titles: entry.titles,
         kind: if entry.own { Kind::Own } else { Kind::Workshop },
+        previews: entry.previews.into_iter().map(PathBuf::from).collect(),
         tags: entry.tags,
         problem: entry.problem,
     }
@@ -102,6 +105,9 @@ fn to_entry(listing: &Listing, (secs, nanos): (u64, u32)) -> Entry {
         author: listing.author.clone(),
         host: listing.host.clone(),
         titles: listing.titles.clone(),
+        previews: (listing.previews.iter())
+            .map(|p| p.display().to_string())
+            .collect(),
         tags: listing.tags.clone(),
         problem: listing.problem.clone(),
     }

@@ -55,7 +55,7 @@ on HD the race box's row sets it. A column is about 0.9 as wide as it is tall at
 camera needs nothing else.
 
 **Field of view needs no new code.** The aspect comes from the view's rectangle and
-`oag_render::camera::fit_vertical_fov` already keeps the authored vertical field at
+`oag_mesh::camera::fit_vertical_fov` already keeps the authored vertical field at
 or above the PSP's 16:9-ish shape and widens it below, so a wide strip sees more to
 the sides and a quadrant keeps the full-screen shape.
 

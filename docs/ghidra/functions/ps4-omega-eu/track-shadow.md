@@ -149,6 +149,8 @@ slot 8 with eight craft.
 
 - **The map is orthographic and looks along the sun.** The view direction is the sun direction
   times `-1`, to four digits.
+- **Corrected 2026-12-27: the map reaches 755 units, not 377** ("How far the map reaches", below): the projection's
+  clip depth runs -1 to 1, so its third scale is `2 / span`. The bullet as first written:
 - **The far plane is at the craft and the map reaches 377 units toward the sun.** The near plane
   is at 1 and the far plane at 378 (`-1 / 377` and `-378 / 377`). On slot 8 the far-plane point is
   within 6 units of ours' spawn on that slot, `(-290.5, 196.7, -291.7)`.
@@ -162,6 +164,36 @@ slot 8 with eight craft.
 - **The mask is `0x2000` on Modesto.** The byte at `*0x01ed4950` read 1. The two floats of the
   compare read `-50.0` (`0x01eb2a64`) and `200.69` (`0x01eb2da4`). The second is equal to
   `shadowCoeffs`' `c0` in the same frame.
+
+### How far the map reaches, and which craft gets which map (2026-12-27)
+
+`FUN_015f2d30` (1.07) fits the box at `0x015fabb0` to `0x015fac59`. It is a law with a table (confidence 92 for the values, 85 for
+the order):
+
+```
+near = 5.0 + reach[k]     0x018632cc (5.0) + 0x018a3d60[k], k the byte at the record's +0x10c
+far  = 1.0                0x018631ec
+m    = 2 / (far - near)   VRCPPS and one Newton step at 0x015fac35, doubled at 0x015fac59
+```
+
+| k | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `reach` (f32 at `0x018a3d60`) | 750 | 300 | 200 | 200 | 150 | 150 | 150 | 150 | 750 |
+| map size (u16 pairs at `0x018a3d90`) | 512 | 256 | 128 | 128 | 64 | 64 | 64 | 64 | 512 |
+
+- **It explains the live block exactly.** `2 / 754 = 1 / 377` and `-(755 + 1) / 754 = -378 / 377`, the two numbers of the dump, in a
+  clip space of -1 to 1. The node query's entry, 755 units up the sun, is the same `5 + 750`.
+- **`k` is a rank by distance.** The loop at `0x015f3df0` stores each craft's squared distance to the point at `0x01eb2da0` (the
+  view's eye) and `0x01628bc0` sorts by it. The first craft of the sorted list takes the map 8 (`0x015f4063` to `0x015f40bc`), and
+  the rest take 0, 1, 2 and so on as they come (`0x015f4090`). A craft keeps its map until the mode word at `0x0203ece8` changes.
+  Which code path a one-player race takes to its first frame was not run live.
+- **Metro Park's grid is where it shows.** A tower (`fc06_lambert_simple`, submeshes 3745 and 3748) stands 499 to 521 units up the
+  sun from the player's slot. The edge of its shadow runs across the craft, so the hull is orange and dark with a lit yellow nose. At
+  377 units ours lit the whole hull. `metro-park-2048`: rmse 0.1715 to 0.1517.
+
+**Wired** as `reach: 755.0` for every craft. The original gives that to the two nearest craft and 305, 205, 205, 155, 155 and 155 to the
+others, whose maps are also smaller; ours has no rank here, so a far opponent can take shade the original leaves out. The receiver's bias
+is halved to 0.0001 of the depth, which keeps it at 0.08 of a unit.
 
 **The hull's lookup, read off its program (confidence 70).** `gcn_dump` of
 `data/materials/ships/diffuse_with_specular_from_alpha_n_vcol.rcsmaterial` in `data08.psarc`, the
@@ -201,13 +233,13 @@ loader has the two tags was not checked: no 2048 executable was on the machine t
 ## Wired: Omega's hull takes the shade of the circuit (2026-11-27, lane `hull-shadow-wire`)
 
 Ours now draws the per-craft map that the section above reads. The hull compares against it with nine taps. The
-work is in `Title::hull_shade`, `HullShade::CircuitAndSelf { reach: 377.0 }` on Omega, and in `oag_render::shadow`.
+work is in `Title::hull_shade`, `HullShade::CircuitAndSelf { reach: 755.0 }` on Omega (377 when it was first wired), and in `oag_render::shadow`.
 
 **What the lane built.**
 
 - The map is orthographic along `Lighting.Sun direction`. `Fit::matrix_spanning` gives it a depth that runs unequally
-  either side of the craft. The map reaches 377 units toward the sun from the craft. Ours' far plane is 7 units past
-  the craft, so the depth is 384 units. That is chosen, not measured. The original's far plane is at the craft, and its
+  either side of the craft. The map reaches 755 units toward the sun from the craft. Ours' far plane is 7 units past
+  the craft, so the depth is 762 units. That is chosen, not measured. The original's far plane is at the craft, and its
   exact offset is unread.
 - The box is `CIRCUIT_SHADE_HALF_EXTENT = 7.0` units each way across the sun. This is chosen, not measured. The
   original's box has half-extents of 5.29 by 4.64 on the pole slot and 5.03 by 4.78 on slot 8. The fit rule is unread.
@@ -218,7 +250,7 @@ work is in `Title::hull_shade`, `HullShade::CircuitAndSelf { reach: 377.0 }` on 
 - Transparent circuit draws do not cast. This stands in for the refractive-material rule. It is chosen, not measured.
   Cutouts cast as solid. That is also chosen, not measured.
 - The hull reads the depth map alone, with no road mask. It takes nine compared taps, three by three, a texel apart.
-  `CIRCUIT_SHADE_BIAS = 0.0002` of the map's depth is the bias. It is chosen, not measured. The original's bias terms are
+  `CIRCUIT_SHADE_BIAS = 0.0001` of the map's depth is the bias. It is chosen, not measured. The original's bias terms are
   in `shadowCoeffs`, and those values are not read.
 - It applies under `--shadows original` only. The `mapped` tier keeps the road mask and the craft. Every other title
   keeps the earlier path.
@@ -269,7 +301,7 @@ map. The ratio is `A / (A + B)` as in [hull-tone.md](hull-tone.md), as (R, G, B)
 - **Slot 8 housing on the doc's box.** Ours reads 0.21 to 0.23 (R, G) against the original's 0.10 to
   0.12. That is over the 0.2 limit by a few hundredths. On a tighter box, `(620, 470, 660, 530)`, ours reads 0.11 to 0.13.
   There is no reading of the original on that tighter box.
-- **Bias.** `CIRCUIT_SHADE_BIAS` stays at 0.0002. The nose and the left wing show no acne, because their B is 0. The
+- **Bias.** `CIRCUIT_SHADE_BIAS` stayed at 0.0002 of a depth of 384 units (now 0.0001 of 762). The nose and the left wing show no acne, because their B is 0. The
   spine's B is 0.065. The bay reads as shaded.
 - **Control.** The track panel reads 0.48 on ours and 0.49 on the original. So A and B are almost equal on that box on
   both sides. From this we infer that the two states have the same exposure. That is an inference, not a measurement.

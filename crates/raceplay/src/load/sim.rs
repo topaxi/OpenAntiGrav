@@ -591,6 +591,29 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         }
     };
 
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    let camera_setup = {
+        let (far, close, internal, backward) = super::cameras::resolve(
+            craft_title,
+            &stats,
+            &stats_name,
+            options,
+            &handling,
+            &team,
+            zone_handling.is_some(),
+            &mut report,
+        );
+        crate::race_camera::CameraSetup {
+            rigs: crate::race_camera::Rigs {
+                far,
+                close,
+                internal,
+                backward,
+            },
+            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
+        }
+    };
+
     stages::checkpoint()?;
     oag_assets::load_trace::phase("roster and opponent tuning");
     // The grid's roster - see `roster::available`.
@@ -873,6 +896,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         armament: oag_weapons::armament::CraftArmament::from_stats(&stats),
         opponent_armament,
         chase,
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        camera: camera_setup,
         cannon_flash: muzzle::cannon_flash(
             craft_of(&mut craft, &mut archives),
             craft_title,

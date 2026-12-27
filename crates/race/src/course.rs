@@ -324,6 +324,52 @@ impl Course {
         self.length
     }
 
+    /// The shortest way round, taking at each fork whichever arm is shorter: [`Self::length`]
+    /// where no arm is shorter than the ring it stands in for.
+    #[must_use]
+    pub fn shortest_length(&self) -> f32 {
+        let span = |route: &Route| self.route_ring_span(route);
+        let inside = |at: usize| {
+            self.routes.iter().any(|route| {
+                let along = self.within_a_lap(self.distance[at] - self.distance[route.split]);
+                along > 0.0 && along < span(route)
+            })
+        };
+        // Measure from a fork no other arm passes over.
+        let Some(cut) = self.routes.iter().map(|r| r.split).find(|&at| !inside(at)) else {
+            return self.length;
+        };
+        let from_cut = |at: usize| self.within_a_lap(self.distance[at] - self.distance[cut]);
+        let arms: Vec<(f32, f32, f32)> = self
+            .routes
+            .iter()
+            .map(|route| {
+                let split = from_cut(route.split);
+                let merge = from_cut(route.merge);
+                let merge = if merge <= split { self.length } else { merge };
+                (split, merge, route.length)
+            })
+            .collect();
+        let mut stops: Vec<f32> = arms.iter().flat_map(|&(a, b, _)| [a, b]).collect();
+        stops.extend([0.0, self.length]);
+        stops.sort_by(f32::total_cmp);
+        stops.dedup();
+        let mut best: Vec<f32> = vec![0.0];
+        for (i, &stop) in stops.iter().enumerate().skip(1) {
+            let along = best[i - 1] + (stop - stops[i - 1]);
+            let shortcut = arms
+                .iter()
+                .filter(|&&(_, merge, _)| merge == stop)
+                .filter_map(|&(split, _, length)| {
+                    let at = stops.iter().position(|&s| s == split)?;
+                    Some(best.get(at)? + length)
+                })
+                .fold(along, f32::min);
+            best.push(shortcut);
+        }
+        best.last().copied().unwrap_or(self.length)
+    }
+
     /// The ring point distance is measured from.
     #[must_use]
     pub fn start_index(&self) -> usize {

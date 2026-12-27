@@ -112,7 +112,7 @@ is `GameMode_IsHdLineage`. Results and per-box numbers: `docs/ghidra/functions/p
      refractive material (`track-shadow.md`, "The circuit's pieces cast onto craft"). Live, with those bits cleared the
      spine's `shadow` on the pole slot goes from `0.01` to `0.27`. The pass is found: for each model instance,
      `Scene_PrepareFrame` queues the marked nodes near it and the instance's own model (1.07 `0x015fb15e`). Its map
-     is read live: orthographic along the sun, 512 by 512, about 10 by 9.5 units fitted to the craft, 377 units deep
+     is read live: orthographic along the sun, 512 by 512, about 10 by 9.5 units fitted to the craft, 755 units deep
      with the far plane at the craft. The wiring has its own thread,
      [omega-hull-receives-the-shade-of-the-circuit.md](omega-hull-receives-the-shade-of-the-circuit.md).
      **Wired 2026-11-27 (lane `hull-shadow-wire`), under `--shadows original`.** The census redone on ours

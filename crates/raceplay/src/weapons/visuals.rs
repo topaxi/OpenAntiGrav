@@ -15,7 +15,7 @@ mod quake;
 pub(crate) use cannon::{CannonAssets, CannonDraw};
 pub(crate) use flash::flash_for;
 #[cfg(feature = "view")]
-pub(crate) use quake::{QuakeFx, ridden_view};
+pub(crate) use quake::QuakeFx;
 
 use super::*;
 use crate::weapon_fx::blast::{blast_for, craft_blast_velocity};

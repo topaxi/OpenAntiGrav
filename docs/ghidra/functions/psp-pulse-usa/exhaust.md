@@ -307,7 +307,7 @@ flicker is in the original; it is not a stylistic addition.
 
 Both lag filters in this class integrate as `n = (int)(dt / 0.0166666680)`
 substeps of `v += (target - v) * rate`, with no transcendental. That is the same
-first-order lag at the same 60 Hz that `crates/render/src/camera/chase.rs:35-41`
+first-order lag at the same 60 Hz that `crates/mesh/src/camera/chase.rs:35-41`
 already uses and defends, and the rising-edge behaviour below is `Chase::snapped`.
 
 ## `Exhaust_UpdateEngineSound`
