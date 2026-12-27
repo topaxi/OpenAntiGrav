@@ -200,6 +200,7 @@ mod rock_blend;
 pub mod shared_pictures;
 mod shield_scroll;
 mod snow_rock;
+mod spec_mult;
 mod static_hologram;
 mod twin_blend;
 mod uv_overlay;

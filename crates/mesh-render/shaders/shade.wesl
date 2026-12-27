@@ -8,7 +8,7 @@ import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bom
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
 import package::gantry::{gantry_hologram};
-import package::holo::{holo_billboard};
+import package::holo::{holo_billboard, overlay};
 import package::hull_normal::{ag_normal, hull_frame, hull_normal};
 import package::omega_rock::{OmegaRock, omega_rock};
 import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
@@ -1025,7 +1025,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // **HD's traffic** (mode 60): every picture scrolls along `u` by the second lane.
     let traffic = material_row(in.slots) != 0u && program_in(row_scale.z, 60u, 60u);
     let drift = select(0.0, row_tint.w, cloud_plate) + select(0.0, row_scale.w, traffic);
-    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
+    // **Tech De Ra's clouds** (mode 62, `mesh::rcs::layered_ground`): two pictures scrolled at
+    // their own rates along `u` and one shared rate along `v`, the mask as the cloud plate's.
+    let cloud_overlay = material_row(in.slots) != 0u && program_in(row_scale.z, 62u, 62u);
+    let overlay_drift = select(vec2<f32>(0.0), vec2<f32>(row_scale.x, row_tint.w), cloud_overlay);
+    // `y` is the engine's `time`, which this program declares.
+    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0) + overlay_drift * scene.time.y;
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -1062,7 +1067,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         second = material_sample(
             MATERIAL_LIGHTMAP,
             select(
-                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate),
+                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate || cloud_overlay),
                 vec2<f32>(overlay_facing),
                 overlay_hull,
             ),
@@ -1277,6 +1282,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             picture = vec4<f32>(first.rgb, first.a * second.a);
         }
     }
+    // **HD's heat-haze backdrops** (mode 59, `mesh::rcs::layered_ground`): the noise's red shifts
+    // the picture's coordinate along the diagonal; the program declares no light.
+    if overlay_entry != 0u && program_in(row_scale.z, 59u, 59u) {
+        let noise_uv = in.texcoord * vec2<f32>(4.0, 1.0) * row_scale.x + vec2<f32>(row_scale.w * scene.time.y);
+        let noise = decode(material_sample(MATERIAL_PAD_MASK, noise_uv).rgb).r;
+        let hazed = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.01 * row_tint.w * noise));
+        picture = vec4<f32>(encode(decode(hazed.rgb) * row_tint.rgb), hazed.a);
+    }
     // **HD's `and_waterfall`** (`Emissive::program` mode 54, `oag_mesh::mesh::rcs::falls`):
     // one picture at `uv + t tint.xy` times itself at `uv + t (0, tint.z)` is the lit diffuse,
     // its alpha at `row_scale.x` times the first coordinate is added after the light, and the
@@ -1377,8 +1390,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     var coverage = select(first, second, (in.slots & 4u) != 0u);
     // The plate's mask is decoded, as its colour taps are. The grass is opaque, and its picture
     // is `G (S + tint)`.
-    if cloud_plate {
+    if cloud_plate || cloud_overlay {
         coverage = vec4<f32>(decode(coverage.rgb), coverage.a);
+    }
+    if cloud_overlay {
+        let blend_uv = in.texcoord + vec2<f32>(row_scale.w, row_tint.w) * scene.time.y;
+        let blend = decode(material_sample(MATERIAL_PAD_MASK, blend_uv).rgb);
+        picture = vec4<f32>(encode(overlay(row_tint.rgb, overlay(decode(first.rgb), blend))), picture.a);
     }
     if grass {
         let smoke = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w);
@@ -1652,6 +1670,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     }
     if bubble_alpha >= 0.0 {
         emissive_add = vec3<f32>(bubble_add);
+    }
+    // `lambert_spec_reflect_mult_emissive`'s map (mode 63, `mesh::rcs::spec_mult`), ungated.
+    if program_in(glow_program, 63u, 63u) && glow_scale.x > 0.0 {
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb)
+            * (glow_scale.x * (1.0 - zone_program));
     }
     if traffic {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, base_uv).rgb) * row_tint.rgb;
@@ -1964,6 +1987,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, base_uv).rgb);
             specular_exponent = row_tint.w;
         }
+        // **`lambert_spec_mult`'s specular** is the picture's alpha times the material's colour.
+        let spec_mult = program_in(row_scale.z, 63u, 63u) && zone_program == 0.0;
+        if spec_mult {
+            specular_tint = row_tint.rgb;
+        }
         // **The cloud plate's specular** is coloured by the material's own colour times its
         // picture, with no gloss mask.
         if cloud_plate {
@@ -2263,6 +2291,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             if row_tint.w > 0.5 {
                 sky_reflection += emissive_tint(sky_entry + 1u).xyz * (1.0 - glow_mask.a);
             }
+        }
+
+        // `lambert_spec_reflect_mult*` adds the sky at the vertex normal's reflection, weighted by
+        // the picture's alpha and the entry's offset (`mesh::rcs::spec_mult`).
+        if spec_mult && row_tint.w > 0.0 {
+            let r = reflect(-to_eye, n);
+            let sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
+            sky_reflection = probe_tint(sky) * (texel.a * row_tint.w);
         }
 
         // **The tapped water's sky reflection** (`mesh::rcs::water`), at the mapped normal:

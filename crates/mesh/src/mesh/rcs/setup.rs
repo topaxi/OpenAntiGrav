@@ -534,8 +534,20 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
-    // The cloud plate, the grass and the traffic under the glass floors.
+    // The cloud plate, the cloud overlay, the grass and the traffic under the glass floors.
     let (under_thirds, under_fourths) = super::layered_ground::layered_ground(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        (&mut material_slots, &mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, under_thirds);
+    super::mag_wave::merge(&mut wave_maps, under_fourths);
+    // The specular colour, sky reflection and emissive of `lambert_spec_mult` and its siblings.
+    let spec_emissives = super::spec_mult::spec_mult(
         model,
         &material_variants,
         textures,
@@ -544,8 +556,7 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    super::mag_wave::merge(&mut mag_emissive, under_thirds);
-    super::mag_wave::merge(&mut wave_maps, under_fourths);
+    super::mag_wave::merge(&mut mag_emissive, spec_emissives);
     // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
     let falls = super::falls::falls(
         model,
