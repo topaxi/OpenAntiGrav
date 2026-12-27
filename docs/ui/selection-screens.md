@@ -417,7 +417,7 @@ does. A team that declares no skin - every HD and 2048 team - gets the
 title's *variant* axis on the same row instead, the RACE page's VARIANT.
 A skin is offered only when its `<Unlock>` rows pass (`oag_raceplay::campaign::unlock::loyalty_unlocked`, own-team OR any-team; absent when locked, as the original's list builder does), so a fresh profile's row holds `Classic` alone and its arrows are dimmed.
 Track Select, by contrast, hides circuits whose `<Unlock Grid>` is not met
-(`oag_game::unlock`).
+(`oag_raceplay::campaign::unlock`).
 
 **The Loyalty block is drawn on Pulse** (2026-10-02): the title, the dim
 backing, the selected team's own running total beside it and the bar,

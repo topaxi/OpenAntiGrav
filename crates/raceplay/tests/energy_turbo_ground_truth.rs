@@ -492,7 +492,7 @@ fn a_modded_race_records_its_module_and_its_shot_resimulates_only_with_it() {
     assert_eq!(used.version, source.version);
     assert_eq!(
         used.sha256,
-        oag_disc::ps4_pkg::crypto::sha256(&wasm)
+        oag_disc::sha256::sha256(&wasm)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>(),

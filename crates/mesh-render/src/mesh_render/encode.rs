@@ -835,8 +835,13 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::Tarmac {
             emissive_picture,
             dirt_weight,
+            specular_power,
         } => program(
-            [if emissive_picture { 1.0 } else { 0.0 }, dirt_weight, 0.0],
+            [
+                if emissive_picture { 1.0 } else { 0.0 },
+                dirt_weight,
+                specular_power,
+            ],
             0.0,
             0.0,
             [PROGRAM_TARMAC, 0.0],

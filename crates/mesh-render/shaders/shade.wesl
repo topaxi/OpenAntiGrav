@@ -1191,11 +1191,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     //
     // over the albedo, dirt first. The vertex colour carries the dirt pair here, so the tint
     // below is white on this mode. The taps are mixed in the domain `picture` is sampled in.
+    var tarmac_decal_alpha = 0.0;
     if tarmac {
         let dirt = material_sample(MATERIAL_SIXTH_MAP, in.colour.xy);
         let markings = material_sample(MATERIAL_FIFTH_MAP, in.lightmap_texcoord.zw);
         let laid = mix(mix(picture.rgb, dirt.rgb, dirt.a * row_tint.y), markings.rgb, markings.a);
         picture = vec4<f32>(laid, picture.a);
+        tarmac_decal_alpha = markings.a;
     }
     // **HD's `uvdistortion_*plusoverlay*` banner** (`Emissive::program` mode 13,
     // `oag_mesh::mesh::rcs::uv_overlay`): the grille is the lit albedo and the program adds,
@@ -2319,6 +2321,15 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             }
             specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss
                 * (mask * pow(rdl, in.specular_exponent) * rig_on);
+        }
+
+        // 2048's decal road (`fc17_blend_tracksurface_decal_lerp`, `psp2::decal_lerp`):
+        // `liveLighting0specular * (D.a + Decal.a) * sunVis * sat(R.L)^SpecPower`, `SpecPower`
+        // the tarmac row's `tint.z`.
+        if tarmac && row_tint.z > 0.0 && !emissive {
+            let rdl = clamp(dot(reflect(-to_eye, n_lit), scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb
+                * ((first.a + tarmac_decal_alpha) * mask * pow(rdl, row_tint.z) * rig_on);
         }
 
         // The authored path shades in linear light, as the RSX does: the samples

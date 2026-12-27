@@ -95,6 +95,7 @@ mod vertex_lit;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
+mod window_glass;
 mod zone_lights;
 pub mod zone_tags;
 
@@ -571,6 +572,34 @@ fn build_scanned(
             &mut report,
         )
     };
+    // 2048's reflective windows with a lit-pane glow (`psp2::window_glass`).
+    let panes = {
+        let taken: Vec<bool> = (0..decoded.materials.len())
+            .map(|m| {
+                let m = Some(m);
+                glow.role(m) != 0
+                    || twin.of(m).is_some()
+                    || emissive_add.of(m).is_some()
+                    || tarmac.of(m).is_some()
+                    || chevron.of(m).is_some()
+                    || clocked.role(m) != 0
+                    || (crowd.role(m) | glass.role(m) | sea.role(m) | window.role(m)) != 0
+            })
+            .collect();
+        window_glass::plan(
+            &decoded,
+            ps4,
+            &taken,
+            &mut glow.emissive,
+            &mut pictures,
+            &mut *textures,
+            &mut report,
+        )
+    };
+    // The windows' sky reflection, where the circuit ships it (`psp2::sky_reflection`).
+    if panes.any() {
+        model.sky_reflection = sky_reflection::baked(label, &mut *textures);
+    }
     // The lightmapped Phong law's exponent, tint and fourth picture (`psp2::nova_phong`).
     let phong = nova_phong::plan(
         &decoded,
@@ -946,6 +975,9 @@ fn build_scanned(
             };
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
+            let texcoord2 = panes
+                .texcoord2(submesh.material, submesh, i)
+                .unwrap_or(texcoord2);
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (
@@ -1076,6 +1108,7 @@ fn build_scanned(
                     | clocked.role(submesh.material)
                     | glass.role(submesh.material)
                     | window.role(submesh.material)
+                    | panes.role(submesh.material)
                     | sea.role(submesh.material)
                     | blend.role(submesh.material)
                     | snow.role(submesh.material)
@@ -1214,6 +1247,7 @@ fn build_scanned(
             &sea,
             &holo,
             &cones,
+            &panes,
         ),
         pictures,
         &mut model,

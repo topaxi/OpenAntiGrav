@@ -743,13 +743,13 @@ Feisar, in hex-column order:
 
 | Model | Races | Opens when |
 | --- | --- | --- |
-| `chrome_c1` | `Feisar_c1` in `livery4` | gold on all 80 `Fury` campaign cells (`MedalCountFURY="80"`) |
+| `chrome_c1` | `Feisar_c1` in `livery4` | a medal of any colour on all 80 `Fury` campaign cells (`MedalCountFURY="80"`) |
 | `nitro` | `Feisar_n1` | `grid8`'s own points met (`grid="grid8"`) |
 | `concept1` | `Feisar_c1` | always |
 | `normal` | `Feisar` | always |
 | `SKIN1` | `Feisar` in `livery2` | Feisar loyalty 4000 |
 | `SKIN2` | `Feisar` in `livery3` | Feisar loyalty 8000 |
-| `chrome` | `Feisar` in `livery4` | gold on all 87 `HD` campaign cells (`MedalCountHD="87"`) |
+| `chrome` | `Feisar` in `livery4` | a medal of any colour on all 87 `HD` campaign cells (`MedalCountHD="87"`) |
 
 **Status 2026-11-14 (implemented, HD and Omega).** `oag_raceplay::catalogue::ModelUnlock` reads the
 rows; `oag_raceplay::campaign::unlock::model_gate::ModelGate` evaluates them against the records and the title's campaign grids

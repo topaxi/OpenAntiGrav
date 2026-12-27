@@ -85,7 +85,7 @@ reader are the desktop's screens. `just gen-licences` writes all three files.
 - The crates come from `cargo tree` in the port's workspace, for its triple. A port whose
   dependencies are not fetched is reported as `skipped:` by `just check-licences`, and a
   list that is stale with them there fails. The port's `Cargo.lock` is left as it was.
-- `zstd`, `zstd-safe` and `zstd-sys` are not on the PSP list: its `zip` patch removes them.
+- Neither list names `zip` or zstd: the consoles read no zip (`docs/architecture/console-targets.md`).
 - What `cargo` does not know about is `CONSOLE_BUNDLED` in the script: PSP, LLVM's
   `libunwind` (prebuilt in the `psp` crate); 3DS, `libctru`, `citro3d`, `newlib`, the
   devkitARM start-up code and GCC's runtime. The 3DS set was read from the program's link

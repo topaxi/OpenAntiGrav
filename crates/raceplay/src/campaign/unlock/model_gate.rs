@@ -6,13 +6,14 @@
 //!
 //! - `loyalty="N"`: the named team's own running total ([`Store::loyalty_total`], shared across
 //!   titles by team identity) reaches `N`; `team="any"` is the best single team, Pulse's rule.
-//! - `MedalCountHD="N"` / `MedalCountFURY="N"`: gold medals over the grids whose `Campaign` is
-//!   `HD` / `Fury` reach `N`. The two thresholds the disc authors, 87 and 80, are exactly those
-//!   campaigns' cell counts (every gold), the `GOLD MEDALS` denominators `Campaign Selection`
-//!   prints; a plain `MedalCount` counts every grid. Gold rather than any medal is **chosen**:
-//!   the evaluator is not traced, and the denominator the screen prints counts golds.
+//! - `MedalCountHD="N"` / `MedalCountFURY="N"`: cells holding a medal of **any colour**, over the
+//!   grids whose `Campaign` is `HD` / `Fury`, reach `N`; a plain `MedalCount` counts every grid.
+//!   The two thresholds the disc authors, 87 and 80, are exactly those campaigns' cell counts.
 //! - `grid="gridN"`: that grid's own medal points reach its `RequiredPoints`, Pulse's
-//!   `Unlock_GridPointsMet`, **inherited from Pulse, not traced on HD**.
+//!   `Unlock_GridPointsMet`, which HD's evaluator runs too.
+//!
+//! The evaluator is `Definition_IsUnlocked` (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`,
+//! "The evaluator").
 //!
 //! A model passes when every row passes; a row naming nothing this build reads never passes.
 //! `--unlock-all` ([`super::unlock_all`]) opens every model.
@@ -115,21 +116,17 @@ impl ModelGate {
             total >= needed
         });
         let medals = row.medals.as_ref().is_none_or(|count| {
-            let golds: u32 = grids
+            let held: usize = grids
                 .iter()
                 .filter(|grid| match (&count.campaign, &grid.campaign) {
                     (None, _) => true,
                     (Some(wanted), Some(own)) => own.eq_ignore_ascii_case(wanted),
                     (Some(_), None) => false,
                 })
-                .map(|grid| {
-                    oag_ui_screens::campaign::GridSummary::from_grid_with_medals(
-                        grid, tiers, &medal_of,
-                    )
-                    .gold_medals
-                })
-                .sum();
-            golds >= count.at_least
+                .flat_map(|grid| &grid.cells)
+                .filter(|cell| medal_of(&cell.name).is_some())
+                .count();
+            u32::try_from(held).unwrap_or(u32::MAX) >= count.at_least
         });
         let grid = row
             .grid

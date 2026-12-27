@@ -437,10 +437,12 @@ pub enum Surface {
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
     VertexBlend,
     /// 2048's and Omega's tarmac and decal-lerp programs (`mesh::rcs::psp2::tarmac`): whether an
-    /// emissive picture is bound, and the dirt weight.
+    /// emissive picture is bound, the dirt weight, and `SpecPower` of the decal road's sun
+    /// highlight, `0` for none.
     Tarmac {
         emissive_picture: bool,
         dirt_weight: f32,
+        specular_power: f32,
     },
     /// Omega's snow: the Fresnel tint (strength times colour), its minimum and scale, and the
     /// diffuse wrap. Its two specular and detail rows follow as [`Self::Constants`].
