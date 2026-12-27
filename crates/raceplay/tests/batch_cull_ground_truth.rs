@@ -138,3 +138,44 @@ fn a_circuit_culls_per_batch_where_its_titles_rule_says_so() {
         );
     }
 }
+
+/// The same rule on the craft: every livery's hull and wreck asks for its batches' bit where
+/// the title's rule says so, in an ordinary race and in Zone (whose hull is another file).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_craft_culls_per_batch_where_its_titles_rule_says_so() {
+    for (name, mode, expected) in [
+        ("data/images/pulse-psp-usa.chd", None, true),
+        (
+            "data/images/pulse-psp-usa.chd",
+            Some(oag_race::Mode::Zone),
+            true,
+        ),
+        ("data/images/pulse-ps2-eu.chd", None, true),
+        ("data/images/pure-psp-usa.chd", None, false),
+    ] {
+        let Some(path) = image(name) else { continue };
+        let options = race::Options {
+            source: path.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: mode.unwrap_or_default(),
+            no_effects: true,
+            ..race::Options::default()
+        };
+        let loaded = race::load(&options).unwrap_or_else(|e| panic!("loading {name}: {e:#}"));
+        assert!(!loaded.liveries.is_empty(), "{name}");
+        for livery in &loaded.liveries {
+            assert_eq!(livery.hull.per_batch_cull, expected, "{name} {mode:?} hull");
+            if let Some(wreck) = &livery.wreck {
+                assert_eq!(
+                    wreck.model.per_batch_cull, expected,
+                    "{name} {mode:?} wreck"
+                );
+            }
+        }
+        assert!(
+            loaded.liveries[0].hull.draws.iter().any(|d| d.culled),
+            "{name}: the hull authors no single-sided batch"
+        );
+    }
+}

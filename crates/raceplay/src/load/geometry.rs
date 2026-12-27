@@ -67,6 +67,23 @@ pub(super) fn with_batch_cull(
     model
 }
 
+/// The same rule on every craft a race draws whole: each livery's hull (own craft, opponents,
+/// Concept and Zone hulls; the ghost borrows one) and its wreck
+/// (`docs/rendering/batch-cull.md`, "Hulls").
+pub(super) fn cull_hulls(
+    liveries: &mut [oag_livery::Livery],
+    looks: &oag_title::Looks,
+    platform: oag_title::Platform,
+) {
+    let rule = looks.culls_batch_back_faces(platform);
+    for livery in liveries {
+        livery.hull.per_batch_cull |= rule;
+        if let Some(wreck) = &mut livery.wreck {
+            wreck.model.per_batch_cull |= rule;
+        }
+    }
+}
+
 /// Which of the circuit's own pads a race leaves out: both where it draws its own pad model in
 /// their place, the weapon pads where weapons are off for the mode or the event
 /// (`oag_race::Mode::weapons_enabled`), the sets the race's weapon pad mask leaves off
