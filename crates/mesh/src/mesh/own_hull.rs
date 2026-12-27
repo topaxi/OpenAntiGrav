@@ -455,6 +455,7 @@ impl Model {
             pad_bars: Vec::new(),
             airbrakes: [None, None],
             stray_looks: Vec::new(),
+            clamp_textures: false,
             ..self.clone()
         };
         model.caustic.draws.clear();

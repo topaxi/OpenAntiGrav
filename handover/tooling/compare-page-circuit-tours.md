@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
-updated: 2026-12-26
+updated: 2026-12-27
 summary: "Compare page circuit tours: 2048, both Pulses, HD/Fury and Pure have pairs; Omega next, Zone circuits open"
 ---
 
@@ -44,8 +44,12 @@ further round the lap, such as 2048's flat water, shows up in play first.
   Zone craft have none.
 - Omega: no tool that moves the craft was found.
 - Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
-  67 %); no shadow band across Sol 2's road at 33 %; thin lines in Sol 2's sky at 17 and 67 %; a dark rectangle on Vineta K's
-  road at 50 % missing in ours.
+  67 %); a dark rectangle on Vineta K's road at 50 % missing in ours; no shadow band across Sol 2's road at 33 % (Pure
+  authors no shadow occluder; in the original's GE list at that place the road under the band is one opaque prim
+  (`0x199C00` texture, one vertex colour, `222,244,255`, on all 301 vertices) with no overlay seen, so next is a per-prim replay of the dump,
+  or a comparison of that prim's texture with ours). The thin lines in Sol 2's sky are
+  fixed. Its missing clouds are fixed too
+  (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about

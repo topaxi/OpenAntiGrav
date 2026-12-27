@@ -1160,10 +1160,15 @@ fn build_or_request(
         queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&model.indices));
     }
 
+    let address = if model.clamp_textures {
+        wgpu::AddressMode::ClampToEdge
+    } else {
+        wgpu::AddressMode::Repeat
+    };
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("albedo"),
-        address_mode_u: wgpu::AddressMode::Repeat,
-        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_u: address,
+        address_mode_v: address,
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,

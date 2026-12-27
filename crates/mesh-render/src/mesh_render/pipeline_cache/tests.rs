@@ -60,6 +60,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 pub(in crate::mesh_render) fn triangle_model() -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

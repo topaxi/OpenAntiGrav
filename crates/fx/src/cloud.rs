@@ -74,8 +74,8 @@ use oag_mesh::mesh::GpuVertex;
 /// read directly off `CloudGroup_BuildDisplayList` (`0xbb03126f`/`0x3b03126f`).
 ///
 /// Added to the sprite's phase **once per draw call, with no `dt` scaling** -
-/// `CloudGroup_Draw` does exactly `phase += rate`, and this project draws once
-/// per simulation tick, so [`Sprite::advance`] reproduces that literally.
+/// `CloudGroup_Draw` does exactly `phase += rate`, and [`Sprite::advance`] runs once per
+/// simulation tick, with [`CloudLook::draws_per_tick`] scaling the rate at load.
 pub const ROTATION_RATE_MAX: f32 = 0.002;
 
 /// The seeds a group with no authored `Seed` builds from, by group order on
@@ -233,7 +233,11 @@ impl Layer {
             sprites.extend(
                 field::build(group, seed, &look.cells)
                     .iter()
-                    .map(Sprite::from_baked),
+                    .map(Sprite::from_baked)
+                    .map(|sprite| Sprite {
+                        rate: sprite.rate * look.draws_per_tick,
+                        ..sprite
+                    }),
             );
             groups.push(Span {
                 section: governing.get(group.node).copied().flatten(),
