@@ -1,5 +1,9 @@
 //! The static a weapon hit throws over the cockpit view (`oag_fx::cockpit_hit`), drawn as two
 //! textured strips at the screen's plane. The run and the view it shows in are the shared camera's.
+//!
+//! A copy per console: the draw calls are citro3d, which neither the other console nor wgpu
+//! has. What is drawn and when is shared code (`docs/architecture/console-targets.md`,
+//! "Draw code per console").
 
 use oag_console_pack as pack;
 use oag_fx::cockpit_hit::VERTICES;

@@ -144,3 +144,13 @@ CI does not run it yet. A job needs that nightly with the `rust-src` component
 (`dtolnay/rust-toolchain` with `components: rust-src`, as `pages.yml` does) and
 `just check-consoles`. A job without the toolchain would be green having checked
 nothing, so it should also fail on the word `SKIPPED`.
+
+## Draw code per console
+
+The track panel over the flight and the cockpit static have one draw file per
+console (`ports/psp/race/src/{panel,cockpit_static}.rs`,
+`ports/n3ds/app/src/{panel,cockpit_static}.rs`). The limit is the GPU interface:
+the PSP takes GE command lists (`sceGu`), the 3DS takes `citro3d` state and
+buffers, and neither runs the desktop's `wgpu`. Layout, timing, wipe and the
+view the static shows in are shared code.
+

@@ -1,5 +1,9 @@
 //! The track panel over the flight, drawn by the menu's own painter in the panel's two faces.
 //! The layout, the wipe and the fade are `n3ds_drive`'s and the desktop's.
+//!
+//! A copy per console: the draw calls are citro3d, which neither the other console nor wgpu
+//! has. What is drawn and when is shared code (`docs/architecture/console-targets.md`,
+//! "Draw code per console").
 
 use n3ds_drive::field::Field;
 use oag_raceplay::track_panel::Assets;
