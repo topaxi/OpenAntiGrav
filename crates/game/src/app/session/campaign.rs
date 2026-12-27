@@ -617,8 +617,8 @@ impl Session {
         let ai_skill_scale = difficulty
             .filter(|_| !ours && other_disc.is_none() && track_file.is_none())
             .and_then(|rung| {
-                let location = shell.track(mode, &first_track)?.location.clone();
-                self.resolve_campaign_ai_skill_scale(&cell, rung, &location)
+                let track = shell.track(mode, &first_track)?;
+                self.resolve_campaign_ai_skill_scale(&cell, rung, track)
             });
         // A mod event flown by the original driver races the load's ambient skill when its cell
         // resolves none (it authors no `skill`, or its circuit is on another disc), and that
@@ -746,10 +746,9 @@ impl Session {
 
     /// `AI_ResolveSkillScale`'s campaign-cell branch
     /// (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`,
-    /// `0x08834df4`, confidence 85): `cell`'s own position on `location`'s
-    /// track carries a `stats.xml` in `FEData.wad` reads as, at `rung`.
+    /// `0x08834df4`, confidence 85): `cell`'s own position on `track`'s
+    /// stats file reads as, at `rung`.
     ///
-    /// `None` on any failure to open or read that file - a title with no
     /// The records are the campaign screen's read (`session::campaign_read`). A source with no
     /// `stats.xml` at all, a track missing its own record, or `cell` carrying no
     /// [`oag_tables::race_campaign::Cell::skill`] (a solo-mode cell has no AI to scale) falls
@@ -760,9 +759,9 @@ impl Session {
         &self,
         cell: &oag_tables::race_campaign::Cell,
         rung: oag_tables::race_campaign::Difficulty,
-        location: &str,
+        track: &oag_raceplay::catalogue::Track,
     ) -> Option<f32> {
-        let stats = self.preps.campaign_stats.as_ref()?.get(location);
+        let stats = super::campaign_read::times_of(self.preps.campaign_stats.as_ref()?, track);
         oag_raceplay::campaign::cell::skill_scale(cell, Some(rung), stats)
     }
 }

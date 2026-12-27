@@ -51,7 +51,7 @@ pub(super) fn read(
     in_fedata: bool,
     report: &mut Vec<String>,
 ) -> Option<TrackStats> {
-    let entry = entry_for(track)?;
+    let entry = stats_entry(track)?;
     let blob = if in_fedata {
         open_fedata(source)
             .and_then(|mut archive| archive.read_name(&entry))
@@ -86,7 +86,7 @@ fn open_fedata(source: &str) -> oag_assets::Result<oag_assets::Archive> {
 
 /// The `stats.xml` entry beside `track` (a `.vex` entry name): `stats_reversed.xml` for a
 /// reversed circuit, as `TrackStats_Load` opens it.
-fn entry_for(track: &str) -> Option<String> {
+pub fn stats_entry(track: &str) -> Option<String> {
     let track = track.replace('/', "\\");
     let (directory, file) = track.trim_start_matches('\\').rsplit_once('\\')?;
     let name = if file.to_ascii_lowercase().contains("reversed") {
@@ -115,7 +115,7 @@ pub(super) fn own_median_curves(
     let documents = crate::catalogue::documents(archives, &names);
     let entries: Vec<String> = crate::catalogue::all_tracks(&documents)
         .iter()
-        .filter_map(|track| entry_for(&track.entry_name()))
+        .filter_map(|track| stats_entry(&track.entry_name()))
         .collect();
     let mut fedata = in_fedata.then(|| open_fedata(source).ok()).flatten();
     let files: Vec<TrackStats> = entries
