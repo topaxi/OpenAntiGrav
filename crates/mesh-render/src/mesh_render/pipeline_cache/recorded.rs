@@ -48,9 +48,40 @@ pub struct Description {
     constants: Vec<(&'static str, f64)>,
 }
 
+/// The settings that change which pipelines a race asks for, not only how one is made: each
+/// recorded line says under which combinations a race asked for it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Variant {
+    /// WATER, a law lent by another title counting as `original`.
+    pub water: oag_display::display::Water,
+    /// The circuit's blended foliage writes its own depth (SCENERY SORT `depth`, or 3D).
+    pub foliage_depth: bool,
+    /// `[graphics] own_shield`.
+    pub own_shield: bool,
+}
+
+impl Variant {
+    /// How many combinations [`Self::index`] tells apart.
+    pub const COUNT: u32 = 12;
+
+    /// This combination's bit in a line's set, as `scripts/record-race-pipelines.py` counts it.
+    #[must_use]
+    pub fn index(self) -> u32 {
+        use oag_display::display::Water;
+        let water = match self.water {
+            Water::Off => 1,
+            Water::Enhanced => 2,
+            _ => 0,
+        };
+        water + 3 * u32::from(self.foliage_depth) + 6 * u32::from(self.own_shield)
+    }
+}
+
 /// The player's settings a race's pipelines depend on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
+    /// Which of a recording's lines these settings ask for.
+    pub variant: Variant,
     /// The format of the target the race is presented into.
     pub format: wgpu::TextureFormat,
     pub samples: u32,
@@ -246,7 +277,9 @@ impl Settings {
 /// A file starts with a `circuits` line naming each circuit, tab-separated, then a `state` line for
 /// every distinct [`Description`] without its overrides and an `override` line for every distinct
 /// `name=value`. Every other line that is not a `#` comment is a pipeline: the hexadecimal set of
-/// circuits (bit `n` for the `n`th name), and which state and overrides it has, by position.
+/// circuits (bit `n` for the `n`th name), the hexadecimal set of [`Variant`]s under which they
+/// ask for it (bit [`Variant::index`]), and which state and overrides it has, by position. A
+/// pipeline takes several lines where circuits ask for it under different variants.
 ///
 /// A race of another kind on the same circuit (a Zone race, a PS2 pressing's) is recorded under its
 /// own name, the circuit's with a mark such as `#zone` behind it: its pipelines differ. The marks
@@ -254,7 +287,7 @@ impl Settings {
 #[derive(Debug, Default)]
 pub struct Recording {
     circuits: Vec<String>,
-    pipelines: Vec<(u128, Description)>,
+    pipelines: Vec<(u128, u16, Description)>,
     /// Lines this build's shader cannot be asked for: the recording is older than the shader.
     pub stale: usize,
 }
@@ -296,7 +329,8 @@ impl Recording {
         pipeline: &str,
         states: &[&str],
         overrides: &[&str],
-    ) -> Option<(u128, Description)> {
+    ) -> Option<(u128, u16, Description)> {
+        let (variants, pipeline) = pipeline.split_once('\t')?;
         let (state, chosen) = pipeline.split_once('\t')?;
         let state = states.get(state.parse::<usize>().ok()?)?;
         let chosen: Vec<&str> = chosen
@@ -304,7 +338,11 @@ impl Recording {
             .map(|at| overrides.get(at.parse::<usize>().ok()?).copied())
             .collect::<Option<_>>()?;
         let description = Description::parse(&format!("{state}\t{}", chosen.join(" ")))?;
-        Some((u128::from_str_radix(circuits, 16).ok()?, description))
+        Some((
+            u128::from_str_radix(circuits, 16).ok()?,
+            u16::from_str_radix(variants, 16).ok()?,
+            description,
+        ))
     }
 
     /// The circuits recorded.
@@ -313,10 +351,26 @@ impl Recording {
         &self.circuits
     }
 
-    /// The pipelines at least half of the recorded races of `kind` ask for: worth compiling
-    /// before a circuit is chosen.
+    /// Every pipeline `variant` asks for, once each, with the circuits that ask for it.
+    fn asked_under(&self, variant: Variant) -> Vec<(u128, &Description)> {
+        let bit = variant.index();
+        let mut all: Vec<(u128, &Description)> = Vec::new();
+        for (set, variants, description) in &self.pipelines {
+            if variants >> bit & 1 == 0 {
+                continue;
+            }
+            match all.iter_mut().find(|(_, held)| *held == description) {
+                Some((circuits, _)) => *circuits |= set,
+                None => all.push((*set, description)),
+            }
+        }
+        all
+    }
+
+    /// The pipelines at least half of the recorded races of `kind` ask for under `variant`: worth
+    /// compiling before a circuit is chosen.
     #[must_use]
-    pub fn common(&self, kind: &str) -> Vec<Description> {
+    pub fn common(&self, kind: &str, variant: Variant) -> Vec<Description> {
         let of_kind = self.circuits.iter().enumerate().fold(0, |set, (at, name)| {
             if !name.starts_with(Self::CRAFT)
                 && name.find('#').map_or("", |mark| &name[mark..]) == kind
@@ -326,8 +380,8 @@ impl Recording {
                 set
             }
         });
-        self.pipelines
-            .iter()
+        self.asked_under(variant)
+            .into_iter()
             .filter(|(set, _)| {
                 let asked = (set & of_kind).count_ones();
                 asked > 0 && asked * 2 >= of_kind.count_ones()
@@ -336,12 +390,18 @@ impl Recording {
             .collect()
     }
 
-    /// The lines of `asked` ([`finish`]) a race of `kind` on `circuit` would find unprepared: a
-    /// recording that is out of date. The binding-array variant and the groups count as one, since
-    /// a scene asks for the same set of either.
+    /// The lines of `asked` ([`finish`]) a race of `kind` on `circuit` under `variant` would find
+    /// unprepared: a recording that is out of date. The binding-array variant and the groups count
+    /// as one, since a scene asks for the same set of either.
     #[must_use]
-    pub fn missing<'a>(&self, kind: &str, circuit: &str, asked: &'a [String]) -> Vec<&'a str> {
-        let held = self.for_race(kind, Some(circuit), None);
+    pub fn missing<'a>(
+        &self,
+        kind: &str,
+        circuit: &str,
+        variant: Variant,
+        asked: &'a [String],
+    ) -> Vec<&'a str> {
+        let held = self.for_race(kind, Some(circuit), None, variant);
         let is_held = |line: &str| {
             Description::parse(line).is_some_and(|asked| held.iter().any(|held| held.is_as(&asked)))
         };
@@ -352,23 +412,25 @@ impl Recording {
             .collect()
     }
 
-    /// What to compile for the next race of `kind`, first things first: a confirmed `circuit`'s
-    /// own, the common set, the circuit it is likely to be on (`guess`) while none is confirmed,
-    /// and what one craft asks for and another does not.
+    /// What to compile for the next race of `kind` under `variant`, first things first: a confirmed
+    /// `circuit`'s own, the common set, the circuit it is likely to be on (`guess`) while none is
+    /// confirmed, and what one craft asks for and another does not.
     #[must_use]
     pub fn for_race(
         &self,
         kind: &str,
         circuit: Option<&str>,
         guess: Option<&str>,
+        variant: Variant,
     ) -> Vec<Description> {
-        let own = |name: Option<&str>| name.map_or_else(Vec::new, |name| self.of_circuit(name));
+        let own =
+            |name: Option<&str>| name.map_or_else(Vec::new, |name| self.of_circuit(name, variant));
         let guess = guess.filter(|_| circuit.is_none());
         let craft = format!("{}{kind}", Self::CRAFT);
         let mut list: Vec<Description> = Vec::new();
         for next in own(circuit)
             .into_iter()
-            .chain(self.common(kind))
+            .chain(self.common(kind, variant))
             .chain(own(guess))
             .chain(own(Some(&craft)))
         {
@@ -379,15 +441,15 @@ impl Recording {
         list
     }
 
-    /// Every pipeline a race on `circuit` ([`circuit_name`]) asks for; empty for one never
-    /// recorded.
+    /// Every pipeline a race on `circuit` ([`circuit_name`]) asks for under `variant`; empty for
+    /// one never recorded.
     #[must_use]
-    pub fn of_circuit(&self, circuit: &str) -> Vec<Description> {
+    pub fn of_circuit(&self, circuit: &str, variant: Variant) -> Vec<Description> {
         let Some(at) = self.circuits.iter().position(|name| name == circuit) else {
             return Vec::new();
         };
-        self.pipelines
-            .iter()
+        self.asked_under(variant)
+            .into_iter()
             .filter(|(set, _)| set >> at & 1 == 1)
             .map(|(_, description)| description.clone())
             .collect()

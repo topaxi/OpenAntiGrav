@@ -16,7 +16,8 @@
 use std::path::Path;
 use std::process::Command;
 
-use oag_mesh_render::mesh_render::recorded::{Recording, circuit_name};
+use oag_display::display::Water;
+use oag_mesh_render::mesh_render::recorded::{Recording, Variant, circuit_name};
 
 fn game(source: &Path, scratch: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_oag-game"));
@@ -33,12 +34,37 @@ fn game(source: &Path, scratch: &Path) -> Command {
     command
 }
 
+/// The settings file a race of `variant` reads, `profile` the title's render-profile table.
+fn write_settings(scratch: &Path, profile: &str, variant: Variant) {
+    let folder = scratch.join("config").join("oag");
+    std::fs::create_dir_all(&folder).expect("a config folder");
+    let settings = format!(
+        "[render_profiles.\"{profile}\"]\nwater = \"{}\"\n[graphics]\nown_shield = {}\n",
+        variant.water.name(),
+        variant.own_shield,
+    );
+    std::fs::write(folder.join("settings.toml"), settings).expect("writing the settings");
+}
+
+const BASE: Variant = Variant {
+    water: Water::Original,
+    foliage_depth: false,
+    own_shield: false,
+};
+
+const EVERY: Variant = Variant {
+    water: Water::Enhanced,
+    foliage_depth: true,
+    own_shield: true,
+};
+
 /// Races one circuit in `mode` as `scripts/record-race-pipelines.py` does, and holds what it
 /// asks for against the title's recording of races of `kind`.
 fn the_recording_holds_what_a_race_asks_for(
     title: &oag_title::Title,
     source: &str,
     (circuit, mode, kind): (&str, &str, &str),
+    (profile, variant): (&str, Variant),
     label: &str,
 ) {
     let Some(source) = oag_testdata::image(source) else {
@@ -46,10 +72,16 @@ fn the_recording_holds_what_a_race_asks_for(
     };
     let scratch = oag_testdata::scratch::dir(label);
     let asked = scratch.join("asked");
+    write_settings(&scratch, profile, variant);
+    let sort = if variant.foliage_depth {
+        "depth"
+    } else {
+        "original"
+    };
     let output = game(&source, &scratch)
         .args(["--race", "--ticks", "1", "--track", circuit])
         .args(["--mode", mode, "--msaa", "4x"])
-        .args(["--circuit-lighting", "simplified"])
+        .args(["--circuit-lighting", "simplified", "--scenery-sort", sort])
         .arg("--screenshot")
         .arg(scratch.join("frame.png"))
         .env("OAG_RECORD_PIPELINES", &asked)
@@ -70,7 +102,7 @@ fn the_recording_holds_what_a_race_asks_for(
         "{circuit}: the race's pipelines compile the lamps out exactly where none can reach"
     );
     let recording = Recording::parse(title.race_pipelines.expect("a recorded title"));
-    let missing = recording.missing(kind, &circuit_name(circuit, kind), &asked);
+    let missing = recording.missing(kind, &circuit_name(circuit, kind), variant, &asked);
     assert!(
         missing.is_empty(),
         "{} of the {} pipelines a race on {circuit} asks for are not in the recording, so no menu \
@@ -89,6 +121,7 @@ fn pulse_psp_race() {
         oag_pulse::TITLE,
         "data/images/pulse-psp-eu.chd",
         (r"Data\Environments\16_Track\track.vex", "single_race", ""),
+        ("Wipeout Pulse (PSP)", BASE),
         "ahead-pulse",
     );
 }
@@ -104,6 +137,7 @@ fn pulse_ps2_race() {
             "single_race",
             "#ps2",
         ),
+        ("Wipeout Pulse (PS2)", BASE),
         "ahead-pulse-ps2",
     );
 }
@@ -119,6 +153,7 @@ fn pure_race() {
             "single_race",
             "",
         ),
+        ("Wipeout Pure (PSP)", BASE),
         "ahead-pure",
     );
 }
@@ -130,6 +165,7 @@ fn hd_fury_race() {
         oag_hd::TITLE,
         "data/images/hdfury-ps3-eu-dec.iso",
         (r"Data\Environments\03_Track\track.vex", "single_race", ""),
+        ("Wipeout HD (PS3)", BASE),
         "ahead-hd",
     );
 }
@@ -146,6 +182,7 @@ fn hd_fury_race_on_a_circuit_with_spot_lamps() {
             "single_race",
             "",
         ),
+        ("Wipeout HD (PS3)", BASE),
         "ahead-hd-talons",
     );
 }
@@ -157,6 +194,7 @@ fn hd_fury_zone_race() {
         oag_hd::TITLE,
         "data/images/hdfury-ps3-eu-dec.iso",
         (r"Data\Environments\03_Track\track.vex", "zone", "#zone"),
+        ("Wipeout HD (PS3)", BASE),
         "ahead-hd-zone",
     );
 }
@@ -172,6 +210,7 @@ fn omega_race() {
             "single_race",
             "",
         ),
+        ("Wipeout Omega Collection (PS4)", BASE),
         "ahead-omega",
     );
 }
@@ -187,21 +226,114 @@ fn wo2048_race() {
             "single_race",
             "",
         ),
+        ("Wipeout 2048 (Vita)", BASE),
         "ahead-2048",
     );
 }
 
-/// The player's path at the default settings: once the menus have compiled what they planned, the
-/// race the menus launch compiles nothing and waits for nothing.
+/// Every setting that changes which pipelines a race asks for, each alone and all together.
+fn a_pulse_race_under(variant: Variant, label: &str) {
+    the_recording_holds_what_a_race_asks_for(
+        oag_pulse::TITLE,
+        "data/images/pulse-psp-eu.chd",
+        (r"Data\Environments\16_Track\track.vex", "single_race", ""),
+        ("Wipeout Pulse (PSP)", variant),
+        label,
+    );
+}
+
+fn a_pure_race_under(variant: Variant, label: &str) {
+    the_recording_holds_what_a_race_asks_for(
+        oag_pure::TITLE,
+        "data/images/pure-psp-eu.chd",
+        (
+            r"Data\Environments\01_Vineta_K\track.vex",
+            "single_race",
+            "",
+        ),
+        ("Wipeout Pure (PSP)", variant),
+        label,
+    );
+}
+
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
-fn a_race_after_the_menus_compiles_nothing() {
+fn pulse_race_with_enhanced_water() {
+    let water = Water::Enhanced;
+    a_pulse_race_under(Variant { water, ..BASE }, "ahead-pulse-water");
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn pulse_race_with_foliage_depth() {
+    let foliage_depth = true;
+    a_pulse_race_under(
+        Variant {
+            foliage_depth,
+            ..BASE
+        },
+        "ahead-pulse-depth",
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn pulse_race_with_our_shield() {
+    let own_shield = true;
+    a_pulse_race_under(Variant { own_shield, ..BASE }, "ahead-pulse-shield");
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn pulse_race_with_every_setting_on() {
+    a_pulse_race_under(EVERY, "ahead-pulse-every");
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and a GPU adapter"]
+fn pure_race_with_every_setting_on() {
+    a_pure_race_under(EVERY, "ahead-pure-every");
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and a GPU adapter"]
+fn pure_race_with_the_water_held_still() {
+    let water = Water::Off;
+    a_pure_race_under(Variant { water, ..BASE }, "ahead-pure-water-off");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn wo2048_race_with_the_water_held_still() {
+    let water = Water::Off;
+    the_recording_holds_what_a_race_asks_for(
+        oag_2048::TITLE,
+        "data/extracted/vita/PCSF00007",
+        (
+            r"Data\art\published\environments\altima\track.vex",
+            "single_race",
+            "",
+        ),
+        ("Wipeout 2048 (Vita)", Variant { water, ..BASE }),
+        "ahead-2048-water-off",
+    );
+}
+
+/// The player's path: once the menus have compiled what they planned, the race the menus launch
+/// compiles nothing and waits for nothing.
+fn the_race_the_menus_launch_compiles_nothing(variant: Variant, label: &str) {
     let Some(source) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
     };
-    let scratch = oag_testdata::scratch::dir("ahead-drive");
+    let scratch = oag_testdata::scratch::dir(label);
+    let sort = if variant.foliage_depth {
+        "depth"
+    } else {
+        "original"
+    };
+    write_settings(&scratch, "Wipeout Pulse (PSP)", variant);
     let output = game(&source, &scratch)
-        .args(["--no-intro", "--drive"])
+        .args(["--no-intro", "--scenery-sort", sort, "--drive"])
         .arg(
             "boot; until pipelines_ahead=busy within 600; until pipelines_ahead=idle within 20000; \
              select racebox; press cross; until page=race; select launch_race; press cross; \
@@ -221,4 +353,17 @@ fn a_race_after_the_menus_compiles_nothing() {
     ] {
         assert!(log.contains(expected), "no `{expected}` in:\n{log}");
     }
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn a_race_after_the_menus_compiles_nothing() {
+    the_race_the_menus_launch_compiles_nothing(BASE, "ahead-drive");
+}
+
+/// The menus compile the set the settings in force ask for.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn a_race_after_the_menus_with_every_setting_on_compiles_nothing() {
+    the_race_the_menus_launch_compiles_nothing(EVERY, "ahead-drive-every");
 }

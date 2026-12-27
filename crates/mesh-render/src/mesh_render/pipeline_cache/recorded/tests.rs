@@ -9,6 +9,11 @@ pub(in crate::mesh_render::pipeline_cache) const PLAYED: Settings = Settings {
     anisotropy: Anisotropy::X2,
     eight_bit_scene: true,
     simplified_lighting: false,
+    variant: Variant {
+        water: oag_display::display::Water::Original,
+        foliage_depth: false,
+        own_shield: false,
+    },
 };
 
 /// One model's build as a race scene makes it, with `settings`.
@@ -54,6 +59,7 @@ pub(in crate::mesh_render::pipeline_cache) fn recorded_scene(
             anisotropy: Anisotropy::X16,
             eight_bit_scene: true,
             simplified_lighting: true,
+            variant: Variant::default(),
         },
         0,
     );
@@ -92,6 +98,12 @@ fn a_recording_replays_as_what_a_scene_of_other_settings_asks_for() {
     assert_eq!(planned, super::super::Planned::default(), "nor waits");
 }
 
+const BASE: Variant = Variant {
+    water: oag_display::display::Water::Original,
+    foliage_depth: false,
+    own_shield: false,
+};
+
 const FILE: &str = r#"# a comment
 circuits	one	two	three	one#zone	*craft
 state	{ bindless = false, culled = true, depth = [true, "less"], fragment = "fs_main", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
@@ -99,47 +111,51 @@ state	{ bindless = false, culled = true, depth = [true, "less"], fragment = "fs_
 state	{ bindless = false, culled = false, depth = [true, "less"], fragment = "fs_main", multisampled = true, streamed = false, targets = [{ format = "rgba8unorm", writeMask = 15 }, { format = "rg16float", writeMask = 0 }], vertex = "vs_main" }
 override	zone_race=0
 override	gone=0
-7	0	0
-1	0	
-8	0	
-10	2	
-7	1	0
-7	0	1
-7	9	0
+7	1	0	0
+1	1	0	
+8	1	0	
+10	1	2	
+7	1	1	0
+7	1	0	1
+7	1	9	0
+1	8	2	
 "#;
 
 #[test]
 fn a_file_gives_the_common_set_of_a_kind_and_a_circuits_own() {
     let recording = Recording::parse(FILE);
     assert_eq!(recording.circuits().len(), 5);
-    let common = recording.common("");
+    let common = recording.common("", BASE);
     assert_eq!(common.len(), 1, "one of three circuits is not half");
     assert_eq!(common[0].constants, [("zone_race", 0.0)]);
-    assert_eq!(recording.of_circuit("one").len(), 2);
-    assert_eq!(recording.of_circuit("two").len(), 1);
-    assert_eq!(recording.common("#zone"), recording.of_circuit("one#zone"));
-    assert!(recording.common("#detonator").is_empty());
-    assert!(recording.of_circuit("four").is_empty());
+    assert_eq!(recording.of_circuit("one", BASE).len(), 2);
+    assert_eq!(recording.of_circuit("two", BASE).len(), 1);
+    assert_eq!(
+        recording.common("#zone", BASE),
+        recording.of_circuit("one#zone", BASE)
+    );
+    assert!(recording.common("#detonator", BASE).is_empty());
+    assert!(recording.of_circuit("four", BASE).is_empty());
 }
 
 /// A confirmed circuit's own come first and the guess is dropped; a craft's come last.
 #[test]
 fn a_race_compiles_its_circuits_own_then_the_common_set_then_the_crafts() {
     let recording = Recording::parse(FILE);
-    let common = recording.common("");
-    let craft = recording.of_circuit("*craft");
-    let one = recording.of_circuit("one");
+    let common = recording.common("", BASE);
+    let craft = recording.of_circuit("*craft", BASE);
+    let one = recording.of_circuit("one", BASE);
     let own = one.iter().find(|own| **own != common[0]).unwrap().clone();
     assert_eq!(
-        recording.for_race("", None, None),
+        recording.for_race("", None, None, BASE),
         [&common[..], &craft].concat()
     );
     assert_eq!(
-        recording.for_race("", None, Some("one")),
+        recording.for_race("", None, Some("one"), BASE),
         [&common[..], &[own], &craft].concat()
     );
     assert_eq!(
-        recording.for_race("", Some("one"), Some("two")),
+        recording.for_race("", Some("one"), Some("two"), BASE),
         [&one[..], &craft].concat()
     );
 }
@@ -163,11 +179,25 @@ fn a_circuit_is_named_by_its_directory_either_way_round() {
 #[test]
 fn a_line_no_recorded_race_asked_for_is_missing_whichever_the_variant() {
     let recording = Recording::parse(FILE);
-    let line = recording.common("")[0].text().unwrap();
+    let line = recording.common("", BASE)[0].text().unwrap();
     let asked = [
         line.clone(),
         line.replace("bindless = false", "bindless = true"),
         line.replace("streamed = false", "streamed = true"),
     ];
-    assert_eq!(recording.missing("", "two", &asked), [&asked[2]]);
+    assert_eq!(recording.missing("", "two", BASE, &asked), [&asked[2]]);
+}
+
+/// A line asked only with foliage depth on is compiled with it on and not otherwise.
+#[test]
+fn a_setting_adds_its_own_lines_and_only_while_it_is_in_force() {
+    let recording = Recording::parse(FILE);
+    let depth = Variant {
+        foliage_depth: true,
+        ..BASE
+    };
+    assert_eq!(depth.index(), 3);
+    assert_eq!(recording.of_circuit("one", depth).len(), 1);
+    assert_eq!(recording.of_circuit("one", depth)[0].constants, []);
+    assert_eq!(recording.of_circuit("one", BASE).len(), 2);
 }
