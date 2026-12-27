@@ -284,9 +284,10 @@ fn mask_src(src: &str) -> String {
 /// picture (Pure's) cannot be tinted white.
 #[must_use]
 pub fn white_mask(src: &str, width: u32, height: u32, rgba: &[u8]) -> DecodedImage {
-    let peak = u32::from(rgba.chunks_exact(4).map(|p| p[3]).max().unwrap_or(0).max(1));
-    let rgba = rgba
-        .chunks_exact(4)
+    let texels = rgba.as_chunks::<4>().0;
+    let peak = u32::from(texels.iter().map(|p| p[3]).max().unwrap_or(0).max(1));
+    let rgba = texels
+        .iter()
         .flat_map(|p| {
             let alpha = u32::from(p[3]) * 255 / peak;
             [255, 255, 255, u8::try_from(alpha).unwrap_or(u8::MAX)]
