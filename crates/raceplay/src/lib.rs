@@ -222,8 +222,10 @@ pub mod weapon_poses;
 pub const VIEW: bool = cfg!(feature = "view");
 #[cfg(feature = "view")]
 mod ammo_gauge;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod cockpit_hit;
+#[cfg(feature = "camera")]
+pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]

@@ -44,6 +44,7 @@ mod camera;
 #[path = "camera_math.rs"]
 mod math;
 mod cards;
+mod cockpit_static;
 mod campaign;
 mod racebox;
 mod turning;
@@ -1663,6 +1664,7 @@ fn run(
         world
             .flame
             .lay(&session.field.race, &session.picture().view, &seen.craft);
+        world.hit_static.lay(&session.field.race);
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

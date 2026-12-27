@@ -39,9 +39,11 @@ macro_rules! sort_fields {
             $(let $restored = view.$restored.clone();)*
             // The camera is live, but its impact shake is an effect a tick advances.
             let shake = view.rig.shake;
+            let cockpit_hit = view.rig.cockpit_hit.clone();
             let shake_rng = view.rig.shake_rng.clone();
             EffectsMemory(Box::new(move |view: &mut RaceView| {
                 view.rig.shake = shake;
+                view.rig.cockpit_hit = cockpit_hit;
                 view.rig.shake_rng = shake_rng;
                 $(view.$restored = $restored;)*
             }))
@@ -51,7 +53,7 @@ macro_rules! sort_fields {
 
 sort_fields! {
     restored: [
-        shield, cockpit_hit, stage, stage_rng, surfaces, scenery_fx,
+        shield, stage, stage_rng, surfaces, scenery_fx,
         contact, pair_contacts, field_sparks, floor_sparks, hit_sparks, damage_fx,
         exhaust, wakes, hd_trail, hd_trail_red, hd_flame, hd_sprite,
         trail_inside, trail_hit_rest, engine_light_jitter, engine_light_rng,

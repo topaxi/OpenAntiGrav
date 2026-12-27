@@ -137,6 +137,9 @@ pub struct RaceCamera {
     pub(crate) look_back_cuts: [u32; oag_gameplay::MAX_SHIPS],
     /// The impact shake of the player's own camera; a split seat keeps its own.
     pub(crate) shake: Shake,
+    /// The static a weapon hit throws over the cockpit view, `None` where the title draws
+    /// none ([`crate::cockpit_hit`]).
+    pub(crate) cockpit_hit: Option<Box<crate::cockpit_hit::CockpitHit>>,
     /// The shake's phase draw, not `world.rng`: a camera changes no race.
     #[cfg_attr(not(feature = "view"), allow(dead_code))]
     pub(crate) shake_rng: Rng,
@@ -178,6 +181,7 @@ impl RaceCamera {
             intro: None,
             #[cfg(not(feature = "view"))]
             intro_pose: None,
+            cockpit_hit: None,
             hud_waits_for_go: false,
             look_back_hides_hud: false,
         }
@@ -645,6 +649,11 @@ mod port {
         #[inline(never)]
         pub(crate) fn shake_on_hits(&mut self, hits: &[WeaponHit]) {
             let slot = self.core.player_slot();
+            if hits.get(slot).is_some_and(|hit| hit.landed)
+                && let Some(static_) = &mut self.camera.cockpit_hit
+            {
+                static_.arm();
+            }
             if let Some(hit) = hits.get(slot).filter(|hit| hit.landed)
                 && let Some(HitShake { amount, seconds }) = self
                     .core
@@ -671,6 +680,9 @@ mod port {
                 .advance(target, self.core.sim.jumps[slot], self.core.sim.dt);
             let boosting = self.core.ship().physics.pad_timer > 0.0;
             self.camera.step_boost_kick(boosting, self.core.sim.dt);
+            if let Some(hit) = &mut self.camera.cockpit_hit {
+                hit.advance(self.core.sim.dt);
+            }
             self.fx.advance_flaps(&self.core);
         }
 

@@ -11,7 +11,7 @@ use oag_raceplay::race_camera::Picture;
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    camera, cards, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene, shadow, ship,
+    camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene, shadow, ship,
     weapons,
 };
 
@@ -42,6 +42,7 @@ pub(crate) struct World {
     /// The benchmark's change to the order of the solid draws.
     pub(crate) variant: Variant,
     pub(crate) flame: flame::Flame,
+    pub(crate) hit_static: cockpit_static::Static,
     pub(crate) weapons: weapons::Weapons,
 }
 
@@ -122,6 +123,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         twice: false,
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
+            hit_static: cockpit_static::Static::default(),
         weapons: weapons::Weapons::load()?,
     })
 }
@@ -318,6 +320,7 @@ impl World {
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
+                self.hit_static.draw(screen);
                 let mut count = self.countdown.as_mut().filter(|_| counting);
                 if let Some(countdown) = count.take_if(|countdown| countdown.under_hud()) {
                     countdown.draw(screen);

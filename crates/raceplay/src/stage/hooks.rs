@@ -84,7 +84,9 @@ impl RaceView {
         if let Some(flash) = &mut self.screen_flash {
             flash.advance(core.sim.dt, eye);
         }
-        self.advance_cockpit_hit(core);
+        if let Some(hit) = &mut self.rig.cockpit_hit {
+            hit.advance(core.sim.dt);
+        }
     }
 
     /// Each craft's drawn state after this tick's camera: the hull shake, the exhaust, the trail

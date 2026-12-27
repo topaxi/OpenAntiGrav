@@ -328,6 +328,11 @@ impl Field {
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
         let mut report = loaded.report;
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
+        race.set_cockpit_hit(oag_raceplay::load_cockpit_hit_noise(
+            &mut disc.archives,
+            disc.title,
+            &mut report,
+        ));
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
         }

@@ -2,6 +2,7 @@
 
 use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field::Field;
+use oag_display::display::CameraView;
 use oag_gameplay::InputSnapshot;
 use oag_raceplay::race_camera::Picture;
 
@@ -157,4 +158,31 @@ fn a_consoles_camera_shakes_as_its_craft_blows_up() {
         field.race.shaking_for_tests()
     });
     assert!(shook, "the explosion left it still");
+}
+
+/// Red if a weapon hit throws no static, or the static shows outside the cockpit view.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_weapon_hit_throws_the_cockpit_static() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    assert!(field.race.cockpit_hit_noise().is_some(), "the noise did not load");
+    field.race.core.sim.set_autopilot(true);
+    for _ in 0..(8.0 / TICK_SECONDS as f32) as u32 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    field.race.force_weapon_hit(slot);
+    field.tick(InputSnapshot::EMPTY);
+    assert!(field.race.cockpit_hit_running_for_tests(), "the hit armed nothing");
+    assert!(field.race.cockpit_hit_strips().is_none(), "drawn from behind");
+    field.race.set_camera_view(CameraView::Internal);
+    assert!(field.race.cockpit_hit_strips().is_some(), "not drawn in the cockpit");
+    for _ in 0..(1.0 / TICK_SECONDS as f32) as u32 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.cockpit_hit_running_for_tests(), "it never ended");
 }

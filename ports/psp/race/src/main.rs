@@ -35,6 +35,7 @@ use settings::Settings;
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
+mod cockpit_static;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
@@ -1156,6 +1157,7 @@ fn race(
         flame.loaded(),
         free().1
     ));
+    let mut hit_static = cockpit_static::Static::default();
     let pictures_ms = now().wrapping_sub(entered) / 1000 - session_ms;
     report.say(format!(
         "load ms: session {session_ms}, HUD and exhaust {pictures_ms}"
@@ -1379,6 +1381,7 @@ fn race(
         let mut from = now();
         if !nofx {
             exhaust(&mut screen, &mut flame, &session, &mut weight);
+            hit_static.draw(&session.field.race, &mut weight);
         }
         here[8] = lap_of(&mut from);
         let mut from = now();

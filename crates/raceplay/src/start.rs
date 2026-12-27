@@ -763,6 +763,8 @@ impl Race {
                     });
             follow_camera.hud_waits_for_go = hud_waits_for_go;
             follow_camera.look_back_hides_hud = look_back_hides_hud;
+            follow_camera.cockpit_hit =
+                cockpit_hit_noise.map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise)));
         }
 
         #[cfg(all(feature = "camera", not(feature = "view")))]
@@ -1278,8 +1280,6 @@ impl Race {
                 absorb: crate::weapon_fx::absorb::AbsorbBursts::new(absorb_burst, absorb_anchors),
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
                     .with_weapon_anchors(weapon_spark_anchors),
-                cockpit_hit: cockpit_hit_noise
-                    .map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise))),
                 damage_fx: Default::default(),
                 absorb_overlay: Default::default(),
                 absorb_shell: Default::default(),
