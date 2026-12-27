@@ -3201,8 +3201,8 @@ instructions more than reverted on all three (3202 against 3200).
 
 Whole-race p50 at 1280x720, 3000 ticks, RX 7800 XT, 2026-12-27, nine rounds alternating three
 binaries, lowest / median in microseconds. "Before" is `d1b2bce39c`, "branches" is `64490bb86c`
-and "now" adds the cleared bits. The load average at the run starts was LOADS, never held
-below 6, so read differences under about 1 % as nothing.
+and "now" adds the cleared bits. The load average at the run starts was 6 to 21 (median 11),
+so read differences under about 1 % as nothing.
 
 | Title, metric | Before | Branches | Now |
 | --- | --- | --- | --- |
