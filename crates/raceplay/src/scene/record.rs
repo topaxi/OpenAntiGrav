@@ -308,13 +308,17 @@ impl<'a> Recorder<'a> {
         // the target at the end of this one pass; everything else draws
         // straight into it, exactly as before this setting existed. See
         // `Scene::msaa_color`.
-        let (attachment_view, resolve_target) = match self.attachments.msaa.as_ref() {
-            Some(msaa_view) => (msaa_view, Some(handles.target)),
-            None => (handles.target, None),
-        };
         // A split-screen view after the first keeps what the earlier ones drew - see
         // `Scene::render_viewports`.
         let later = pass.layer == Layer::Next;
+        // The multisampled samples are resolved into the target and then dropped:
+        // nothing reads them but a later view of a split.
+        let split = matches!(pass.layer, Layer::First | Layer::Next);
+        let (attachment_view, resolve_target, colour_store) = match self.attachments.msaa_for(split)
+        {
+            Some((msaa_view, store)) => (msaa_view, Some(handles.target), store),
+            None => (handles.target, None, wgpu::StoreOp::Store),
+        };
         let mut render = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("race"),
             color_attachments: &[
@@ -343,7 +347,7 @@ impl<'a> Recorder<'a> {
                                 a: 0.0,
                             })
                         },
-                        store: wgpu::StoreOp::Store,
+                        store: colour_store,
                     },
                 }),
                 // The velocity target, cleared to zero - nothing moved where

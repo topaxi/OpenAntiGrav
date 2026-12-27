@@ -300,6 +300,11 @@ pub(super) struct Attachments {
     pub(super) velocity: wgpu::TextureView,
     /// `None` at sample count 1, matching [`Scene::msaa_color`].
     pub(super) msaa: Option<wgpu::TextureView>,
+    /// The stored twin of a transient [`Self::msaa`], for a split screen, whose
+    /// later views load what the earlier ones drew. Made on the first split.
+    kept: std::sync::OnceLock<wgpu::TextureView>,
+    /// What [`Self::msaa`] was made from, when it is transient.
+    transient: Option<wgpu::Texture>,
 }
 
 impl Attachments {
@@ -312,7 +317,44 @@ impl Attachments {
             depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
             velocity: velocity.create_view(&wgpu::TextureViewDescriptor::default()),
             msaa: msaa.map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default())),
+            kept: std::sync::OnceLock::new(),
+            transient: msaa
+                .filter(|texture| {
+                    texture
+                        .usage()
+                        .contains(wgpu::TextureUsages::TRANSIENT_ATTACHMENT)
+                })
+                .cloned(),
         }
+    }
+
+    /// Makes the stored twin of a transient MSAA target, before a split records.
+    pub(super) fn keep_msaa(&self, device: &wgpu::Device) {
+        let Some(texture) = &self.transient else {
+            return;
+        };
+        self.kept.get_or_init(|| {
+            super::frame::msaa_color_texture(
+                device,
+                texture.format(),
+                (texture.width(), texture.height()),
+                texture.sample_count(),
+                false,
+            )
+            .expect("a transient target is multisampled")
+            .create_view(&wgpu::TextureViewDescriptor::default())
+        });
+    }
+
+    /// The multisampled view a scene pass draws into and what it does with it at
+    /// the end: stored only where a later view of a split loads it.
+    pub(super) fn msaa_for(&self, split: bool) -> Option<(&wgpu::TextureView, wgpu::StoreOp)> {
+        let msaa = self.msaa.as_ref()?;
+        Some(match (split, self.kept.get(), &self.transient) {
+            (true, Some(kept), _) => (kept, wgpu::StoreOp::Store),
+            (true, None, None) => (msaa, wgpu::StoreOp::Store),
+            _ => (msaa, wgpu::StoreOp::Discard),
+        })
     }
 }
 

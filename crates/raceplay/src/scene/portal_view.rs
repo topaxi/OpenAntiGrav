@@ -77,7 +77,13 @@ impl Target {
         });
         let depth = frame::depth_texture(device, SIZE, sample_count);
         let velocity = motion::velocity_texture(device, SIZE, sample_count);
-        let msaa = frame::msaa_color_texture(device, format, SIZE, sample_count);
+        let msaa = frame::msaa_color_texture(
+            device,
+            format,
+            SIZE,
+            sample_count,
+            frame::transient_saves_memory(device),
+        );
         Self {
             colour: colour.create_view(&wgpu::TextureViewDescriptor::default()),
             attachments: motion::Attachments::new(&depth, &velocity, msaa.as_ref()),

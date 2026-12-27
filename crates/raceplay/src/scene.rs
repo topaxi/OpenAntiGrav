@@ -63,7 +63,7 @@ mod zone_end;
 
 pub use closing::{CallerPass, Closing};
 pub use frame::ViewSettings;
-use frame::{depth_texture, msaa_color_texture};
+use frame::{depth_texture, msaa_color_texture, transient_saves_memory};
 use motion::Attachments;
 pub(super) use scratch::Scratch;
 pub use viewports::{Encoding, Gpu, Placement, WindowEffects};
@@ -1299,7 +1299,17 @@ impl Scene {
         crate::stages::checkpoint()?;
         let depth = depth_texture(device, size, sample_count);
         let velocity = motion::velocity_texture(device, size, sample_count);
-        let msaa_color = msaa_color_texture(device, format, size, sample_count);
+        let msaa_color = msaa_color_texture(
+            device,
+            format,
+            size,
+            sample_count,
+            transient_saves_memory(device),
+        );
+        debug!(
+            "msaa colour target: transient saves memory on this adapter: {:?}",
+            device.adapter_info().transient_saves_memory
+        );
         let attachment_views = Attachments::new(&depth, &velocity, msaa_color.as_ref());
         oag_assets::load_trace::phase("scene: pipeline compiles");
         let (on_workers, waited) = cache_scope.finish_compiles();

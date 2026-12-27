@@ -1222,6 +1222,6 @@ mod particles;
 mod prepare;
 mod road;
 mod shadow;
-pub(super) use attachments::{depth_texture, msaa_color_texture};
+pub(super) use attachments::{depth_texture, msaa_color_texture, transient_saves_memory};
 pub(super) use hull_cache::HullCache;
 pub(super) use shadow::{ShadowGathered, ShadowRank};

@@ -375,6 +375,9 @@ impl Scene {
             area,
             shared,
         } = place;
+        if slots.len() > 1 {
+            self.attachment_views.keep_msaa(device);
+        }
         let view_timers = std::mem::take(&mut effects.view_timers);
         let mut hd_bloom_timestamps = effects.hd_bloom_timestamps.take();
         let mut stats = SceneStats::default();
