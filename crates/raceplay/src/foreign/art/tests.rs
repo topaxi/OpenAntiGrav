@@ -22,7 +22,7 @@ fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
             alpha_ref: None,
             glow: None,
             shine: None,
-            water: false,
+            water: None,
         },
         shadow: ShadowRole::Both,
         layer: 0,

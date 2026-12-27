@@ -171,7 +171,7 @@ fn plate(pad: PadPlate, index: u32) -> ArtMesh {
             alpha_ref: None,
             glow: None,
             shine: None,
-            water: false,
+            water: None,
         },
         shadow: ShadowRole::Both,
         layer: 0,

@@ -56,8 +56,12 @@ pub(super) fn write(
         if let Some(t) = m.material.shine {
             extras["oag_shine"] = json!(t);
         }
-        if m.material.water {
-            extras["oag_water"] = json!(true);
+        if let Some(waves) = m.material.water {
+            extras["oag_water"] = if waves == ArtMaterial::WAVES {
+                json!(true)
+            } else {
+                json!(waves)
+            };
         }
         if let Some(rate) = m.scroll {
             extras["oag_scroll"] = json!(rate);
@@ -208,6 +212,18 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
                 .ok_or_else(|| Error::accessor(&record, "oag_scroll", "not two finite numbers"))
         })
         .transpose()?;
+    let water = match extras.get("oag_water") {
+        None | Some(Value::Bool(false)) => None,
+        Some(Value::Bool(true)) => Some(ArtMaterial::WAVES),
+        Some(v) => Some(
+            v.as_f64()
+                .map(|v| v as f32)
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .ok_or_else(|| {
+                    Error::accessor(&record, "oag_water", "neither true nor a size above zero")
+                })?,
+        ),
+    };
     let layer = extras
         .get("oag_layer")
         .map(|v| {
@@ -234,7 +250,7 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
             alpha_ref,
             glow,
             shine,
-            water: flag("oag_water", false),
+            water,
         },
         shadow,
         layer,

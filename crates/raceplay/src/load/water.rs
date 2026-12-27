@@ -73,23 +73,27 @@ pub(super) fn apply_own(
     law: Water,
     report: &mut Vec<String>,
 ) {
-    if own_law(law) == Water::Off || !art.meshes.iter().any(|m| m.material.water) {
+    if own_law(law) == Water::Off || !art.meshes.iter().any(|m| m.material.water.is_some()) {
         return;
     }
-    let mut wanted = vec![false; model.textures.len()];
+    let mut wanted = vec![None; model.textures.len()];
     let first = wanted.len().saturating_sub(art.textures.len());
-    for mesh in art.meshes.iter().filter(|m| m.material.water) {
+    for mesh in art.meshes.iter().filter(|m| m.material.water.is_some()) {
         if let Some(slot) = mesh
             .material
             .texture
             .and_then(|t| wanted.get_mut(first + t))
         {
-            *slot = true;
+            *slot = mesh.material.water;
         }
     }
     let tagged = mesh::vex_water::enhanced_slots(model, &wanted);
     report.push(line("art", "the track's own water", &tagged));
 }
+
+/// How far from its water a track file's mirror still draws the circuit, in units. The mirror
+/// draws everything a second time, and a circuit of rooms hides what is farther behind walls.
+const OWN_REACH: f32 = 400.0;
 
 /// The planar reflection `enhanced` water samples, where `track_model` has water: the
 /// circuit above the water mirrored into HD's reflection target (`scene::behind_glass`,
@@ -99,13 +103,14 @@ fn reflection(
     law: Water,
     track: &str,
     resolution: oag_display::display::ReflectionResolution,
+    reach: Option<f32>,
     report: &mut Vec<String>,
 ) -> Option<crate::BehindGlassModels> {
     if law != Water::Enhanced {
         return None;
     }
     let height = mesh::vex_water::height(track_model)?;
-    let reflected = mesh::vex_water::reflected(track_model, height);
+    let reflected = mesh::vex_water::reflected(track_model, height, reach);
     report.push(format!(
         "{track}: enhanced water reflects the circuit about y = {height:.2}, {} draw(s)",
         reflected.draws.len()
@@ -132,6 +137,7 @@ pub(super) fn attach_reflection(loaded: &mut super::Loaded, options: &super::Opt
         law_of(options),
         track,
         options.reflection_resolution,
+        options.foreign_track.as_ref().map(|_| OWN_REACH),
         &mut loaded.report,
     );
     if let Some(mirrored) = mirrored {
@@ -202,7 +208,7 @@ mod tests {
                 alpha_ref: None,
                 glow: None,
                 shine: None,
-                water,
+                water: water.then_some(ArtMaterial::WAVES),
             },
             shadow: ShadowRole::None,
             layer: 0,

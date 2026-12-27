@@ -28,7 +28,7 @@ fn quad(name: &str, texture: Option<usize>) -> ArtMesh {
             alpha_ref: None,
             glow: None,
             shine: None,
-            water: false,
+            water: None,
         },
         shadow: ShadowRole::Cast,
         layer: 0,
@@ -293,4 +293,14 @@ fn draw_collision_is_a_switch_absent_meaning_off() {
     );
     oag_schema::validate::accepts("track", 1, &on.manifest).expect("schema-valid");
     assert_eq!(round(&track), track);
+}
+
+#[test]
+fn a_water_surface_keeps_the_size_of_its_waves() {
+    for waves in [ArtMaterial::WAVES, 80.0] {
+        let mut a = art();
+        a.meshes[0].material.water = Some(waves);
+        let track = with_art(a);
+        assert_eq!(round(&track), track);
+    }
 }

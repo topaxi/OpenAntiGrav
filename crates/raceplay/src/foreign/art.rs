@@ -1225,7 +1225,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
                     .find(|s| s.range == draw.range)
                     .and_then(|s| s.texture)
                     .filter(|&t| names.get(t).is_some_and(Option::is_some)),
-                water: false,
+                water: None,
             },
             shadow: ShadowRole::Both,
             layer: draw.layer,

@@ -116,7 +116,7 @@ impl PadPlate {
 }
 
 /// A mesh's material.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArtMaterial {
     /// An index into [`Art::textures`], or none for untextured.
     pub texture: Option<usize>,
@@ -140,8 +140,15 @@ pub struct ArtMaterial {
     pub shine: Option<usize>,
     /// A water surface: drawn as this engine's own water where the player's water
     /// setting is not `off`, and as its texture where it is. Goes by the texture, so
-    /// every mesh with the same one is water too. `oag_water`.
-    pub water: bool,
+    /// every mesh with the same one is water too. The value is how many units one tile of
+    /// the wave picture spans, [`Self::WAVES`] where the file asks for no size.
+    /// `oag_water`: true, or the size.
+    pub water: Option<f32>,
+}
+
+impl ArtMaterial {
+    /// The wave size of open water, in units a tile. A pool the size of a room wants less.
+    pub const WAVES: f32 = 240.0;
 }
 
 /// The blend classes `oag_vex::vex::BlendClass` and the alpha-test pass name.

@@ -151,7 +151,7 @@ def write_nodes(b, art, push):
         if m.shine is not None:
             extras["oag_shine"] = m.shine
         if m.water:
-            extras["oag_water"] = True
+            extras["oag_water"] = m.water
         if m.scroll is not None:
             extras["oag_scroll"] = list(m.scroll)
         if m.layer:
@@ -314,7 +314,7 @@ def read_node(g, node, float_kind):
         pad_index=_pad_index(name, e),
         glow=e.get("oag_glow"),
         shine=e.get("oag_shine"),
-        water=bool(e.get("oag_water", False)),
+        water=e.get("oag_water", False),
         scroll=None if e.get("oag_scroll") is None else tuple(float(r) for r in e["oag_scroll"]),
     )
 

@@ -179,7 +179,7 @@ class ArtMesh:
     pad_index: int = None  # which pad of that kind the plate shows, its position in the list
     glow: int = None  # 0..=255, what the surface stamps into the bloom's glow mask
     shine: int = None  # a texture drawn over it a second time as an environment map
-    water: bool = False  # drawn as the engine's own water, which goes by the texture
+    water: bool | float = False  # the engine's own water, by texture: True, or units per wave tile
     scroll: tuple = None  # (u, v) texture widths a second the texture slides by
 
 
