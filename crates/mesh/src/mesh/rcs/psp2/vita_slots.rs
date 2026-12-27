@@ -175,6 +175,7 @@ pub(super) fn unlit_emissive(
                     .is_some_and(|file| super::vertex_lit::reads_only_fog(&file))
             } else {
                 is_vita_unlit_emissive(material)
+                    || super::flat_constant::is_vita_unlit(material)
                     || is_emissive_alpha_board(
                         material,
                         super::emissive_add::program_of(material, textures),

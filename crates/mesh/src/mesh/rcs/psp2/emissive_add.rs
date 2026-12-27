@@ -397,6 +397,16 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: true,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc05_simplecolouremissive") {
+        // Its picture is its own constant (`flat_constant`), which the lit programs add once more.
+        Some(Kind {
+            mask: None,
+            kind: AddKind::OwnPicture,
+            colour: None,
+            tint: None,
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha")
         || stem.eq_ignore_ascii_case("cf_alpha4glow")
         || stem.eq_ignore_ascii_case("fc06_lambert_alphaemis_multiply")
@@ -679,6 +689,7 @@ mod tests {
                 AddKind::PictureAlpha,
             ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),
+            ("fc05_simplecolouremissive", None, None, AddKind::OwnPicture),
             (
                 "fc06_phong_alphaemis_alpha",
                 None,

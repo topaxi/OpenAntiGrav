@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::Reflection;
+use oag_mesh::mesh::material::{Lighting, Reflection};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{Model, ModelTexture};
 
@@ -66,6 +66,37 @@ fn windows(model: &Model) -> Vec<(&ModelTexture, Option<&ModelTexture>)> {
             })
         })
         .collect()
+}
+
+/// Metropia's shop signs name no picture: each is its `Colour` uniform, unlit
+/// (`docs/formats/rcsmaterial.md`, "2048's signs without a picture").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn metropias_signs_draw_their_colour_unlit() {
+    let Some(mut archive) = open() else {
+        return;
+    };
+    let blob = archive.read_path(TRACK).expect("ships");
+    let (model, _) =
+        psp2::build(TRACK, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    let mut colours = std::collections::BTreeSet::new();
+    for draw in model.draws.iter().filter(|d| !d.range.is_empty()) {
+        let Some(picture) = draw.texture.and_then(|at| model.textures[at].as_deref()) else {
+            continue;
+        };
+        if picture.label != "constant diffuse 02ab9f07" {
+            continue;
+        }
+        let texels = picture.to_rgba().expect("rgba");
+        colours.insert([texels[0], texels[1], texels[2]]);
+        let look = usize::from(draw.look.index).checked_sub(1).expect("a look");
+        assert_eq!(model.looks[look].lighting, Lighting::UNLIT);
+    }
+    assert!(
+        colours.contains(&[255, 0, 0]),
+        "the red letters: {colours:?}"
+    );
+    assert!(colours.len() > 5, "{colours:?}");
 }
 
 #[test]

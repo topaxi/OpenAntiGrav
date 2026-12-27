@@ -14,8 +14,10 @@ categories: [rendering]
   (`docs/formats/2048-material-params.md`, "The reflective windows").
 - Vineta K's liner slats come out darker than the original's.
 - `pb_glass_2nduv_reflect_specular1_glow`'s mapped specular and every window's normal map are not drawn.
-- Metropia lap 17 %: walls less gold than the original, and the red sign letters draw cream
-  (material not identified).
+- Metropia lap 17 %: the hexagon mesh over the road's pit is purple in ours, brown in the original. Start grid: the countdown boards
+  are dim and the green neon sign over the road is missing. Materials not identified.
+- Colour-only materials left: `dc_metallic_noref`'s specular, `fc05_colour_phong`, `temp_glass`
+  (`docs/formats/rcsmaterial.md`, "2048's signs without a picture").
 - `fc17_..._lerp_alpha`, `fc18_blend_tracksurface_decal_lerp` and `fc20_blend_tracksurface_decal`
   draw no sun highlight (same page, "The decal road's sun highlight").
 - Places where the original's craft drifted off the pose during the grab sit several pixels off

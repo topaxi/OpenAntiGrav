@@ -5492,6 +5492,32 @@ above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 ci
 `fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
 and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
 
+## 2048's signs without a picture (2026-12-27, `2048-obvious`)
+
+Metropia's red shop letters, its giant blue-white start sign and the ship lights around them drew cream. Their material names no
+picture and no lightmap, only a colour, and ours left it unbound: the white texel under the scene's light.
+`vita-usse.py disasm <package>:<file> <n>` of each family that names no picture and authors a colour, over the 26 circuits' models
+(confidence 92, instruction words; every colour permutation of the unlit three is the same three instructions):
+
+| File | Colour | Drawn on | `rgb`, before the fog |
+| --- | --- | --- | --- |
+| `fc01_colour_emissive` | `Colour` (`0x02ab9f07`) | Metropia, Moa Therma, Amphiseum, Unity Square | `C` |
+| `cf_constantcolourglow` | `Constant1` | Vineta K | `C` (alpha 1) |
+| `dc_constantglow` | `ColourConstant` | Ubermall | `C` |
+| `fc05_simplecolouremissive` | `Constant1` | `cathedral`, `bridge`, `tower`, `mall`, Sol | `light * C + C` |
+| `dc_metallic_noref` | `DiffuseColour` | Moa Therma | `light * C + SpecularColour * sunSpecular * max(0, R.L)^SpecularPower` |
+
+`C` is used unsquared, as on `fc05_colour_lambert` above.
+
+**Wired:** `psp2::flat_constant` binds `sqrt(C)` for all five and draws the first three unlit; `psp2::emissive_add` adds
+`fc05_simplecolouremissive`'s second `C`. **Not wired:** `dc_metallic_noref`'s specular; `fc05_colour_phong` (Altima, 190 triangles)
+and Tech De Ra's `temp_glass` name no picture either and were not read.
+
+`psp2_window_glass_ground_truth::metropias_signs_draw_their_colour_unlit` pins the red letters.
+
+**Omega: checked, applies, not wired.** Its 2048 circuits ship `fc05_SimpleColourEmissive` and `fc05_Colour_lambert`; the GCN programs
+are unread. **HD: checked, differs:** its `cf_constantcolourglow` and `dc_constantglow` are drawn by `mesh::rcs::skin`'s own table.
+
 ## 2048's `sign_emissive_glow`: the gantry and hoarding quad reads its picture alone (2026-12-13)
 
 **Confidence 90** (read off every variant's GXP on Chenghou Project; other circuits share the inputs).
