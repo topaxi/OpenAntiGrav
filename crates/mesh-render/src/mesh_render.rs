@@ -444,8 +444,11 @@ fn build_or_request(
     }
     constants.extend(specialise::scope_constants_for(model, prepass));
     if pipeline_cache::scope_craft() {
-        constants.retain(|(name, _)| *name != "zone_race");
-        constants.push(("zone_race", 0.0));
+        // Added only where the scope has not: moving it to the end would key every craft
+        // pipeline apart from the circuit's, the cache reading constants in order.
+        if !constants.iter().any(|(name, _)| *name == "zone_race") {
+            constants.push(("zone_race", 0.0));
+        }
         if pipeline_cache::scope_rig_is_on() && specialise::every_vertex_lit(model) {
             constants.push(("lit_by_rig", 1.0));
         }

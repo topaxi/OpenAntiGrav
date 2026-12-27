@@ -408,6 +408,26 @@ fn spot_lamps_compiles_the_lamps_out_only_where_none_can_reach() {
     );
 }
 
+/// A craft's build keys its pipelines as any other's where the scope already compiles Zone out,
+/// whatever constants the scope added after that one.
+#[test]
+fn a_craft_shares_the_pipelines_of_a_scope_with_later_constants() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+
+    let scope = Scope::open();
+    scope.zoned(false);
+    scope.spot_lamps(false);
+    build_once(&device, &queue, &model);
+    let (_, _, distinct) = scope.pipeline_counts();
+    scope.craft(true);
+    build_once(&device, &queue, &model);
+    assert_eq!(scope.pipeline_counts().2, distinct, "a second copy");
+}
+
 /// A PS3 model whose draw carries `culled` gets the culling twin of the opaque,
 /// prepass and cutout pipelines, and so does a `.vex` model whose loader said to
 /// honour its batches' own bit (`Model::per_batch_cull`); a `.vex` model left at
