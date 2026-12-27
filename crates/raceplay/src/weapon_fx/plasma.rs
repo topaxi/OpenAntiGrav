@@ -303,46 +303,59 @@ impl PlasmaBlasts {
     /// own `cur` - read, confidence 90, see plasma.md.
     #[must_use]
     pub(crate) fn draws(&self, camera: Mat4) -> [Option<PlasmaBlastDraw>; PLASMA_BLAST_SLOTS] {
-        let (hd, law) = (self.hd, self.law);
         std::array::from_fn(|slot| {
-            self.slots[slot].map(|blast| {
-                if hd {
-                    let matrix =
-                        facing_away(billboard_matrix(blast.position, camera.w_axis.truncate()));
-                    let visible = blast.age < HD_BLAST_HIDE_AT_SECONDS;
-                    PlasmaBlastDraw {
-                        matrices: blast.ease.map(|ease| {
-                            matrix * Mat4::from_scale(Vec3::splat(if visible { ease } else { 0.0 }))
-                        }),
-                        tints: [1.0; 3],
-                        clock: blast.age,
-                        hd: true,
-                    }
-                } else {
-                    // [`PlasmaBlasts::spawn`] makes no blast without a law.
-                    let law = law.expect("a Pulse-mechanism blast has its title's law");
-                    let drop = blast.frame[1] * -law.hemisphere_drop;
-                    let hemispheres = pulse_frame(blast.position + drop, blast.frame);
-                    let halo = pulse_halo_frame(blast.position, camera);
-                    let halo_scale = if law.halo_hide_at.is_none_or(|hide| blast.age < hide) {
-                        blast.ease[0]
-                    } else {
-                        0.0
-                    };
-                    let unit = |ease: f32| Mat4::from_scale(Vec3::splat(ease * PULSE_MODEL_UNIT));
-                    PlasmaBlastDraw {
-                        matrices: [
-                            halo * unit(halo_scale),
-                            hemispheres * unit(blast.ease[1]),
-                            hemispheres * unit(blast.ease[2]),
-                        ],
-                        tints: plasma_tints(&law, blast.age),
-                        clock: blast.age,
-                        hd: false,
-                    }
-                }
-            })
+            self.slots[slot]
+                .as_ref()
+                .map(|blast| self.draw_of(blast, camera))
         })
+    }
+
+    /// The live blasts of [`Self::draws`], in slot order.
+    fn live(&self, camera: Mat4) -> impl Iterator<Item = PlasmaBlastDraw> + '_ {
+        self.slots
+            .iter()
+            .flatten()
+            .map(move |blast| self.draw_of(blast, camera))
+    }
+
+    /// How `blast` stands this tick, seen by `camera`.
+    fn draw_of(&self, blast: &PlasmaBlast, camera: Mat4) -> PlasmaBlastDraw {
+        if self.hd {
+            let matrix = facing_away(billboard_matrix(blast.position, camera.w_axis.truncate()));
+            let visible = blast.age < HD_BLAST_HIDE_AT_SECONDS;
+            PlasmaBlastDraw {
+                matrices: blast.ease.map(|ease| {
+                    matrix * Mat4::from_scale(Vec3::splat(if visible { ease } else { 0.0 }))
+                }),
+                tints: [1.0; 3],
+                clock: blast.age,
+                hd: true,
+            }
+        } else {
+            // [`PlasmaBlasts::spawn`] makes no blast without a law.
+            let law = self
+                .law
+                .expect("a Pulse-mechanism blast has its title's law");
+            let drop = blast.frame[1] * -law.hemisphere_drop;
+            let hemispheres = pulse_frame(blast.position + drop, blast.frame);
+            let halo = pulse_halo_frame(blast.position, camera);
+            let halo_scale = if law.halo_hide_at.is_none_or(|hide| blast.age < hide) {
+                blast.ease[0]
+            } else {
+                0.0
+            };
+            let unit = |ease: f32| Mat4::from_scale(Vec3::splat(ease * PULSE_MODEL_UNIT));
+            PlasmaBlastDraw {
+                matrices: [
+                    halo * unit(halo_scale),
+                    hemispheres * unit(blast.ease[1]),
+                    hemispheres * unit(blast.ease[2]),
+                ],
+                tints: plasma_tints(&law, blast.age),
+                clock: blast.age,
+                hd: false,
+            }
+        }
     }
 }
 
@@ -443,6 +456,14 @@ impl Race {
         return self.view.plasma.draws(camera);
         #[cfg(not(feature = "view"))]
         return self.fx.weapons.plasma.draws(camera);
+    }
+
+    /// [`Self::plasma_blast_draws`]'s live ones alone ([`Self::live_bomb_blasts`] says why).
+    pub fn live_plasma_blasts(&self, camera: Mat4) -> impl Iterator<Item = PlasmaBlastDraw> + '_ {
+        #[cfg(feature = "view")]
+        return self.view.plasma.live(camera);
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.plasma.live(camera);
     }
 
     /// A Pulse Plasma craft hit detonates twice in the same tick: the bolt's own blast, and
