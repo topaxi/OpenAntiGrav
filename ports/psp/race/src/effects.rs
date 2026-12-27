@@ -379,11 +379,16 @@ unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut We
     unsafe {
         add_with(mix, quads * 6, |block| {
             let mut at = block;
+            // A billboard's corners share one colour, so it is packed once, not six times.
+            let mut last = ([0.0; 4], colour([0.0; 4]));
             let mut write = |quad: &[GpuVertex]| {
                 for vertex in quad {
+                    if vertex.colour != last.0 {
+                        last = (vertex.colour, colour(vertex.colour));
+                    }
                     at.write(Point {
                         uv: vertex.texcoord,
-                        colour: colour(vertex.colour),
+                        colour: last.1,
                         at: vertex.position,
                     });
                     at = at.add(1);
