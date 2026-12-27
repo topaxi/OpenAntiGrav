@@ -37,8 +37,8 @@ use read::{Pending, Read, ReadFacts, ReadJob, ShowRead};
 /// past it the picture arrives late. Chosen.
 const OPENING_WAIT: Duration = Duration::from_millis(8);
 
-/// How many ticks a craft's old picture stays up under a new selection while its own is read,
-/// so a read of a few milliseconds swaps without a blink. Chosen.
+/// How many ticks the old picture stays up under a new craft or own circuit while its own is
+/// read, so a read of a few milliseconds swaps without a blink. Chosen.
 const STALE_TICKS: u32 = 3;
 
 /// Where an entry's preview mesh is on the disc.
@@ -96,6 +96,15 @@ pub(crate) enum PreviewSource {
 }
 
 impl PreviewSource {
+    /// Whether the last picture goes while this one is read. A disc circuit's stays until the
+    /// next lands; an own circuit's file can take far longer to read.
+    fn hides_the_last(&self) -> bool {
+        match self {
+            Self::Track { .. } => false,
+            Self::TrackFile { .. } | Self::Nothing | Self::Ship { .. } => true,
+        }
+    }
+
     /// The archive entry this preview's mesh is in.
     ///
     /// **Pulse's names, and only Pulse's.** Pure's `Track Selection` and
@@ -430,12 +439,16 @@ impl PickerStage {
         };
     }
 
-    /// Whether what is built is another selection's craft that has had its [`STALE_TICKS`]:
-    /// it is not drawn under this one's name. A circuit's picture stays until the next lands.
+    /// Whether what is built is another selection's picture that has had its [`STALE_TICKS`]:
+    /// it is not drawn under this one's name.
     fn outdated(&self) -> bool {
-        self.model.kind() == picker::Kind::Ship
-            && self.built_for != self.requested
+        let source = self
+            .requested
+            .as_ref()
+            .and_then(|(index, _)| self.sources.get(*index));
+        self.built_for != self.requested
             && self.stale > STALE_TICKS
+            && source.is_some_and(PreviewSource::hides_the_last)
             && !self.holds_last_picture()
     }
 

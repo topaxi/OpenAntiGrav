@@ -98,6 +98,21 @@ fn listed(run: &super::Run) -> Vec<String> {
         .collect()
 }
 
+/// How many ticks `own` was selected while another circuit's map or stills were drawn.
+fn ticks_under_anothers_picture(run: &super::Run, own: &str) -> u64 {
+    let tick = |state: &serde_json::Value| state["tick"].as_u64().expect("a state has its tick");
+    let anothers = |state: &serde_json::Value| {
+        let screen = &state["screen"];
+        let drawn = screen["preview"].as_str().unwrap_or("none");
+        screen["focus"]["id"].as_str() == Some(own) && drawn != "none" && drawn != own
+    };
+    run.states
+        .windows(2)
+        .filter(|pair| anothers(&pair[0]))
+        .map(|pair| tick(&pair[1]) - tick(&pair[0]))
+        .sum()
+}
+
 #[test]
 #[ignore = "needs a disc image"]
 fn an_own_circuit_is_listed_drawn_and_raced_and_a_mod_turned_off_adds_none() {
@@ -113,6 +128,11 @@ fn an_own_circuit_is_listed_drawn_and_raced_and_a_mod_turned_off_adds_none() {
         .as_str()
         .unwrap_or_default();
     assert!(track.ends_with("oval.track.toml"), "raced {track:?}");
+    let borrowed = ticks_under_anothers_picture(&run, MODDED);
+    assert!(
+        borrowed <= 5,
+        "the circuit stood under another one's picture for {borrowed} ticks"
+    );
 
     let script = format!(
         "{TO_THE_TRACKS}; select {CONTROL} within 3000000; until screen.preview={CONTROL} within 3000000"
