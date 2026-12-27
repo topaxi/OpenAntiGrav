@@ -787,8 +787,9 @@ fn placement_score(record: &Record, position: Vec3) -> f32 {
     outside * 10.0 + height
 }
 
-/// How far off a road's surface a craft put on it can stand: over the reset's lift and every
-/// hull's spawn height, under the 26 units the closest two decks of a circuit are apart. Ours.
+/// How far off a road's surface a craft put on it can stand: over the reset's lift and the
+/// hulls' spawn heights, under the 26 units by which Outpost 7's lower road runs under the
+/// ring. Ours.
 const PUT_DOWN_HEIGHT: f32 = 16.0;
 
 /// How far along the road from a sample a position still belongs to it, past the spacing

@@ -9610,29 +9610,34 @@ Callers: both put-backs (the `Reset` state and our rescues) and `move_to` (jumps
 driver and the original's alike, since both fly `line_of`. A network correction does not come
 through here: it adopts the server's whole driver state, route included.
 
-Measured 2026-12-27, Phantom, slot 0 put back with a 200 units/s latch at every tenth sample of
-each arm that is 24 units or more from the ring, then watched for 300 ticks. Ticks moving
-against the lap, wall contact ticks and further put-backs, before and after:
+Measured 2026-12-27, Venom, slot 0 put back with a 200 units/s latch at every tenth sample of
+each arm that is 30 units or more from the ring, then watched for 300 ticks. "Against" counts
+ticks moving against the spline's nearest tangent. Before and after:
 
-| Circuit | Places | Against | Wall | Put-backs |
+| Circuit | Places | Against | Wall | Further put-backs |
 | --- | ---: | --- | --- | --- |
-| A track file of ours with four forks on two levels (not in this repository) | 229 | 14453 to 0 | 19669 to 0 | 13 to 0 |
-| 2048 `mall` | 642 | 63 to 12 | 382 to 1 | 39 to 0 |
-| HD Anulpha Pass | 85 | 142 to 16 | 57 to 5 | 26 to 0 |
-| Pulse `05_Track` | 67 | 0 to 0 | 36 to 0 | 3 to 0 |
-| Pulse `07_Track` | 50 | 0 to 0 | 2310 to 1394 | 1 to 0 |
-| Pulse `14_Track` | 44 | 0 to 0 | 22 to 0 | 0 to 0 |
+| 2048 `mall` | 629 | 99 to 27 | 553 to 4 | 34 to 0 |
+| HD Anulpha Pass | 82 | 63 to 50 | 4 to 3 | 0 to 0 |
+| Pulse `05_Track` | 64 | 0 to 0 | 14 to 0 | 3 to 0 |
+| Pulse `07_Track` | 42 | 0 to 0 | 1546 to 1322 | 1 to 0 |
+| Pulse `14_Track` | 42 | 0 to 0 | 62 to 0 | 0 to 0 |
 
-The disc rows read "against" through the lap tracker's road, which after a teleport can still
-match the place the craft left, so their small remainders are upper bounds. The first row
-reads it off the spline's nearest tangent, and its ring put-backs (124 places) show 0 against
-and no wall contact both before and after. `07_Track`'s arm has no verified plan, so our driver
-flies it on the corner model and still touches its walls.
+```sh
+OAG_SWEEP=1 cargo nextest run -p oag-raceplay -E 'test(put_back_road_sweep)' --run-ignored all --no-capture
+```
+
+"Before" is the same command with `reseat` reading the ring alone. `07_Track`'s arm has no
+verified plan, so our driver flies it on the corner model and still touches its walls.
+
+The fault is much larger on a circuit whose roads run over each other. On a track file of ours
+with four forks on two levels (not in this repository, so not reproducible from it), Phantom,
+229 places on the arms: 14453 ticks against to 0, 19669 wall ticks to 0, 13 further put-backs
+to 0, and 124 ring places at 0 against and no wall contact both before and after.
 
 Pinned by `tests::put_back_road` (Pulse `05_Track`, `07_Track`, `14_Track`, HD Anulpha Pass,
-2048 `mall` and a forked copy of our own oval). On the disc circuits the fix shows in the seat;
-their three tested places each did not drive backwards without it. 2048 is checked here; Omega
-runs the same code on the same circuit layouts and was not run.
+2048 `mall` and a forked copy of our own oval). On the disc circuits the test turns on the seat:
+at its three places per arm the craft did not drive backwards without the fix either. 2048 is
+checked here; Omega runs the same code on the same circuit layouts and was not run.
 
 ### A route's plan learned on its driven stretch only: built, measured, not adopted (2026-10-31)
 
