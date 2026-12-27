@@ -3,7 +3,6 @@
 use oag_race::Mode;
 
 use super::PendingRace;
-use crate::preview;
 use oag_raceplay::ship_select::livery_row;
 
 const TITLES: [&oag_title::Title; 5] = [
@@ -54,7 +53,7 @@ fn ship_screen(
             pending.mode,
             &crate::player_pictures::listed(title, "Feisar", (pending.mode, None)),
         ),
-        preview::own_hull_file(title, pending.mode),
+        oag_raceplay::ship_select::hull::own_hull_file(title, pending.mode),
         livery.variants.len(),
     )
 }

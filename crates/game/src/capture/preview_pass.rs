@@ -26,8 +26,8 @@ pub(super) struct PreviewRequest {
     /// ([`crate::preview::variant::own_craft_folders`]).
     pub livery: Option<crate::preview::variant::Folders>,
     /// The race hull a front-end hull's flaps are seated from - see
-    /// [`crate::preview::race_hull_entry`].
-    pub race_hull: Option<crate::preview::RaceHull>,
+    /// [`oag_raceplay::ship_select::hull::race_hull_entry`].
+    pub race_hull: Option<oag_raceplay::ship_select::hull::RaceHull>,
     /// Where it goes, in the screen's grid - [`oag_ui_screens::picker::Layout::preview`].
     pub rect: [f32; 4],
     pub kind: oag_ui_screens::picker::Kind,

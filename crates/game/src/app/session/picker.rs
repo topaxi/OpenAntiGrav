@@ -410,8 +410,12 @@ impl Session {
                     &Offered {
                         keeps: &keeps,
                         bare: oag_net::wire::can_fly(&flies, &craft("")),
-                        own_craft: crate::preview::own_craft_entry(title, &choice.value, mode)
-                            .is_some(),
+                        own_craft: oag_raceplay::ship_select::hull::own_craft_entry(
+                            title,
+                            &choice.value,
+                            mode,
+                        )
+                        .is_some(),
                     },
                 )?;
                 let details = shell
@@ -943,10 +947,11 @@ pub(super) fn ship_source(
         ),
         skins,
         join,
-        hull_file: crate::preview::own_hull_file(title, mode),
-        own_entry: crate::preview::own_craft_entry(title, team, mode).map(|entry| (entry, mode)),
+        hull_file: oag_raceplay::ship_select::hull::own_hull_file(title, mode),
+        own_entry: oag_raceplay::ship_select::hull::own_craft_entry(title, team, mode)
+            .map(|entry| (entry, mode)),
         own_livery: details
             .and_then(|details| crate::preview::variant::own_craft_folders(title, details, mode)),
-        race_hull: crate::preview::race_hull_entry(title, team, mode),
+        race_hull: oag_raceplay::ship_select::hull::race_hull_entry(title, team, mode),
     }
 }
