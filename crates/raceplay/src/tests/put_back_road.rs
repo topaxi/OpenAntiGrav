@@ -41,7 +41,11 @@ fn arm_places(sim: &RaceSim) -> Vec<(u16, Vec3)> {
 
 /// Puts slot 0 back from a crumb at `crumb`, as a `Reset` contact would.
 fn put_back_from(race: &mut Race, crumb: Vec3) {
-    race.core.sim.breadcrumbs[0] = Breadcrumbs::seeded(crumb);
+    let mut crumbs = Breadcrumbs::seeded(crumb);
+    // Latched at racing pace, as a fall's is: with none the craft is launched too slowly for
+    // a gap just ahead.
+    crumbs.lay(crumb, 200.0, 1.0, 0);
+    race.core.sim.breadcrumbs[0] = crumbs;
     race.reset(0, None);
 }
 
