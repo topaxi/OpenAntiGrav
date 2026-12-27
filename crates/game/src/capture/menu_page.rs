@@ -5,6 +5,7 @@
 use super::preview_pass::PreviewRequest;
 use anyhow::{Context, Result};
 use oag_mesh_render::mesh_render::Anisotropy;
+use oag_raceplay::ship_select::livery_row;
 
 /// A draw's clip: its index in the flattened list, plus `(left, right)` in
 /// screen space - what [`menu_page`] returns for the footer ticker and
@@ -1135,25 +1136,21 @@ pub(super) fn picker_page(
                 .iter()
                 .map(|team| {
                     // The live screen's own rule: `session::picker::open_ship_picker`.
-                    let variants = oag_raceplay::ship_select::livery_row::ship_livery(
+                    let variants = livery_row::ship_livery(
                         title,
                         &team.id,
                         Some(team),
                         strings,
                         &saved,
                         model_gate,
-                        oag_raceplay::ship_select::livery_row::RaceOn {
+                        livery_row::RaceOn {
                             mode,
                             pictures: &crate::player_pictures::listed(
                                 title,
                                 &team.id,
                                 (
                                     mode,
-                                    oag_raceplay::ship_select::livery_row::circuit_hull(
-                                        title,
-                                        tracks,
-                                        &settings.race.track,
-                                    ),
+                                    livery_row::circuit_hull(title, tracks, &settings.race.track),
                                 ),
                             ),
                         },
@@ -1165,11 +1162,9 @@ pub(super) fn picker_page(
                     // The live screen's rule, `session::picker`.
                     let own_entry = crate::preview::own_craft_entry(title, &team.id, mode);
                     let models = if own_entry.is_some() {
-                        oag_raceplay::ship_select::livery_row::own_craft_model_cells()
+                        livery_row::own_craft_model_cells()
                     } else {
-                        oag_raceplay::ship_select::livery_row::model_cells(
-                            title, team, &variants, mode,
-                        )
+                        livery_row::model_cells(title, team, &variants, mode)
                     };
                     (
                         Entry {
@@ -1178,11 +1173,7 @@ pub(super) fn picker_page(
                             details: Details::Ship {
                                 loyalty: shows_loyalty
                                     .then(|| saved.loyalty_total(title, &team.id)),
-                                rating: oag_raceplay::ship_select::livery_row::ship_rating(
-                                    title,
-                                    Some(team),
-                                    mode,
-                                ),
+                                rating: livery_row::ship_rating(title, Some(team), mode),
                                 variants,
                                 stats,
                                 models,
@@ -1197,10 +1188,7 @@ pub(super) fn picker_page(
                 .unzip()
         }
     };
-    let skinned = oag_raceplay::ship_select::livery_row::skin_row(
-        title,
-        teams.iter().find(|t| t.id == settings.race.team),
-    );
+    let skinned = livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (
@@ -1215,7 +1203,7 @@ pub(super) fn picker_page(
     let mut picker =
         Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
             kind == Kind::Ship
-                && oag_raceplay::ship_select::livery_row::fixed_row(
+                && livery_row::fixed_row(
                     title,
                     team,
                     mode,
