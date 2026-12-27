@@ -169,12 +169,13 @@ pub(crate) fn menu(report: &mut Report) {
 fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
-    // The chip draws one picture while the next is laid out.
-    screen.deferred = true;
+    // The chip draws one picture while the next is laid out, unless `quick.txt` asks otherwise.
+    screen.deferred = !has_word("onelist");
     screen.flush();
     let mut input = Input::default();
     let mut held = pad().buttons;
     let mut frame = 0_u32;
+    let began = now();
     // Presses made before the page was up were not made at it.
     tapped();
     let picked = loop {
@@ -211,6 +212,9 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
             music::play_menu(front.options().audio.music_volume);
         }
         present(&mut screen, front);
+        if frame == MEASURED {
+            say_rate(report, now().wrapping_sub(began));
+        }
         if front.opening() {
             // The load that follows draws nothing, so this picture must be up first.
             screen.drain();
@@ -226,6 +230,20 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
     picked
 }
 
+/// The pictures of a menu visit that are timed: ten seconds at the screen's rate.
+const MEASURED: u32 = 600;
+
+fn say_rate(report: &mut Report, microseconds: u32) {
+    let tenths = u64::from(MEASURED) * 10_000_000 / u64::from(microseconds.max(1));
+    report.say(format!(
+        "menu: {MEASURED} pictures in {} ms, {}.{} a second",
+        microseconds / 1000,
+        tenths / 10,
+        tenths % 10
+    ));
+    report.save();
+}
+
 /// The buttons pressed since this was last asked, held or not.
 fn tapped() -> CtrlButtons {
     let mut latch = SceCtrlLatch::default();
@@ -237,7 +255,12 @@ fn tapped() -> CtrlButtons {
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
-    screen.submit_paced(1);
+    if screen.deferred {
+        screen.submit_paced(1);
+    } else {
+        screen.end_frame();
+        screen.show(true);
+    }
 }
 
 /// The largest free block a race started again needs to keep its pictures: a circuit's file,

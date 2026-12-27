@@ -56,6 +56,25 @@ restart there may reload its pictures.
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
+### The menu
+
+Measured on a PSP-3000 at 333 MHz. The result file says `menu loaded in` with the time.
+
+| | before | now |
+| --- | --- | --- |
+| the menu is up | 6,871 ms | about 2,500 ms |
+| a change of language | about 7 s | about 0.7 s |
+
+One change of language, in ms: opening the disc 65 to 68, strings 200 (Spanish) to 296
+(English), footer 7, menu tree 248, results screens 44, the race page's documents 17, circuits
+and teams 14, setup, classes and modes 53, offer 10, the rest 11. It keeps the sheet and the
+faces where the new language draws in the same ones, and loads the whole front end otherwise.
+
+The menu draws with two lists, the chip a picture behind, and reads the console's latch of
+presses, so one made while something loads is not lost. After 600 pictures of a visit it writes
+`menu: 600 pictures in N ms, P a second`; `onelist` in `quick.txt` draws with one list, for
+comparison.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and
