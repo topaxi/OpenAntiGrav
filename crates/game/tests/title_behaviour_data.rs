@@ -294,3 +294,12 @@ fn only_pulse_ps2_sets_its_text_on_the_raster_in_one_pass() {
         );
     }
 }
+
+/// Only a console build drops the list (`oag_title::recorded_pipelines`).
+#[test]
+fn every_title_carries_its_recorded_pipelines_off_the_consoles() {
+    for title in ALL {
+        let list = title.race_pipelines.unwrap_or_default();
+        assert!(list.lines().count() > 1, "{}: no pipelines", title.name);
+    }
+}

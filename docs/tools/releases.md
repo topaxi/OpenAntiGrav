@@ -108,6 +108,18 @@ needs 1.101 yet. They move together once Arch has it.
 - Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
   are committed anew (`just rebuild-guests`).
 
+## What a console build leaves out
+
+The PSP and 3DS programs take their size out of a race's memory, so a build for
+`target_os = "psp"` or `"horizon"` does not link what it can never use. Measured on
+the race programs of 2026-12-27 by searching their `.rodata` for each file's content:
+
+| Left out | Bytes in each program | Switch |
+| --- | ---: | --- |
+| the five titles' recorded render pipelines (`race_pipelines.tsv`, a wgpu list) | 420,000 | `oag_title::recorded_pipelines` |
+
+The desktop, web, Android and Vita builds are unchanged.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow
