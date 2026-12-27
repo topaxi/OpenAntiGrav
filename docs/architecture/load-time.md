@@ -3186,14 +3186,14 @@ while it runs, and what is left?
 which carries the recording re-recorded after the `spot_lamps` override. LCD Deck, SteamOS Game Mode,
 AC, headless `gamescope --backend headless` on the Deck's GPU (RADV VANGOGH), `ENABLE_GAMESCOPE_WSI=0`,
 `vsync = "off"`, `frame_limit = "unlimited"`, `--no-audio`, `--unlock-all`, render scale 100, mods and
-texture packs left out, load average 1.2 to 4.4. A launch is a **cold** one: new `XDG_CACHE_HOME`, new
+texture packs left out, load average 1.2 to 5.0. A launch is a **cold** one: new `XDG_CACHE_HOME`, new
 `MESA_SHADER_CACHE_DIR`, `OAG_PIPELINE_CACHE=0`, a new settings file. The menus are walked by
 `--script` (wall-clock taps): main menu, RACEBOX, START, Track Select and Ship Select (2048's RACE page
 has no pickers). **"Menu time"** is from the main menu appearing (about 7 s after launch on Pulse and HD,
 13 s on 2048, 17 s on Pure; the front end before it also compiles) to the final confirm. The dwell is on
 the RACE page. Circuits: Pulse `16_Track`, HD Talon's Junction, 2048 Altima, Pure Vineta K. Two
 settings profiles: **default** (a first launch: only the method's keys, `mode = "single_race"`, the
-language, the circuit) and **the player's** (the maintainer's `settings.toml`, which has `water =
+language, the circuit) and **a player's** (a `settings.toml` in use on the Deck, which has `water =
 "enhanced"` and `scenery_sort = "depth"` on Pulse and Pure). `OAG_PIPELINES_AHEAD=0` against unset,
 three launches per cell, alternating order. The 60 s cell is run only with the pass on, since a cold
 launch without it compiles nothing in the menus however long they last.
@@ -3217,18 +3217,24 @@ Pulse (63), 37 s on 2048 (81), 38 s on Pure (94) and 48 s on HD (107). After 20 
 
 **Verdict.** On default settings a first race starts 4.4 to 6.7 times sooner on Pulse, Pure and 2048,
 well under 27 s. The bar written down before the runs was 13.5 s with 20 s of menus on Pulse and HD:
-Pulse passes (3.3 s), **HD misses it (14.2 s)** because its recording is stale on lamp-lit circuits
-(below). With the player's settings Pulse and Pure keep about 16 s.
+Pulse passes (3.3 s), **HD misses it (14.2 s)** because its recording misses pipelines on Talon's Junction
+(below). After 60 s of menus 2048 is slower than after 20 s in both profiles (3.7 against 2.9 s, 5.0
+against 3.9 s), unexplained. With the player's settings Pulse and Pure keep about 16 s.
 
 **Two holes in the recording.**
 - **`water = "enhanced"` and `scenery_sort = "depth"`** are not among what `recorded::Settings::apply`
   puts back. Run on the workstation with the pass done (63 of 63), each alone leaves the Pulse load
   building 40 and 8 pipelines; every other key of the player's profile leaves 0, and the default profile
   leaves 0. (`scenery_sort` was already listed as uncovered; the water setting was not.)
-- **HD's recording was last written before the lamp light and shadow landed** (2026-12-26). On the
-  workstation, default settings: Vineta K, Moa Therma, Metropia and `01_Track` build 0, Talon's Junction
-  (both directions) and Modesto Heights reversed build 32 to 37. `ahead_pipelines_ground_truth` races
-  Vineta K and so does not see it.
+- **HD's recording misses 32 to 35 pipelines on Talon's Junction** (33 reversed). On the Deck the race
+  builds them after the pass has compiled 107 of 107; on the workstation, default settings, `01_Vineta_K`,
+  `02_Track` (Metropia) and `03_Track` build 0. **Cause not established**: `hd/race_pipelines.tsv` was last
+  written (2026-12-26, `0ec1f4c9b9`) before the lamp light and lamp shadow commits, which makes a stale
+  recording likely, but no re-record was run. `ahead_pipelines_ground_truth` races Vineta K and so does
+  not see it.
+
+Water and scenery depth were not run together, and 40 + 8 does not reach the 59 the player's profile
+left on the workstation or the 63 on the Deck.
 
 **The bug found on the way.** The first cold pairs, on the branch before `5ed67b08a3`, gave 26.5 s with
 the pass off and 26.8 s with it on (one launch each): `spot_lamps = 0` (`33d0d9d357`) was on every
@@ -3253,25 +3259,26 @@ launch, then three; the player's profile with the walks' circuits, so December's
 | Omega Tech De Ra | 6,541 | 6,598 | 6,378 | 7,592 / 6,862 / 7,062 |
 
 The December figures are another binary and another settings file (the player's profile has changed
-since, and texture packs and mods are out here), so read differences as a whole. **2048 is 3 to 7 % slower
-than December at all three sizes**; the cause is not investigated.
+since, and texture packs and mods are out here), and these runs had a load average up to 5.0 against
+December's 0.5 to 1.2, so read differences as a whole. **2048 is 3 to 7 % slower than December at all
+three sizes**; the load may be all of it, and it is not investigated.
 
 **What is left, per title**, from the `load_trace` table (stages on worker threads can run beside others,
 so a stage's length is an upper bound on what cutting it brings):
 
 | Title | Cold, default, after the pass | Warm |
 | --- | --- | --- |
-| Pulse PSP | `scene attachments` 1.6 s (0.27 s warm, so driver compile outside the mesh cache) | `livery and grid` 0.2 s |
-| Pure | `scene attachments` **4.2 s of 5.6** (0.17 s warm) | `livery and grid` 0.13 s |
-| HD | `scene: pipeline compiles` 11.3 s (the stale recording) | `circuit staging` 1.1 s, `pad models: read` 1.0 s |
+| Pulse PSP | `scene attachments` 1.6 s (0.27 s warm, so probably driver compile) | `fetch the race music` 0.43 s, `livery and grid` 0.2 s |
+| Pure | `scene attachments` **4.2 s of 5.6** (0.17 s warm) | `fetch the race music` 0.26 s, `livery and grid` 0.13 s |
+| HD | `scene: pipeline compiles` 11.3 s (the uncovered pipelines) | `circuit staging` 1.1 s, `pad models: read` 1.0 s |
 | 2048 | `sound banks: read` 1.0 s, `circuit staging` 0.9, `livery and grid` 0.85 | `sound banks: read` 1.6 s, `livery and grid` 1.3 |
-| Pulse PS2 | not run cold | `livery and grid` 0.4 s |
+| Pulse PS2 | not run cold | `livery and grid` 0.4 s, `fetch the race music` 0.3 s |
 | Omega | not run cold | `sound banks: read` 2.9 s, `circuit staging` 2.4 |
 
 **Omega** was not run cold, so neither its menu-time compile nor its recording is checked on the Deck.
 
-Ranked cuts: re-record HD (about 11 s of a first HD race); record water enhanced and scenery depth
-(10 to 13 s for a player who sets them); put `scene attachments`' pipelines in the pass (4 s on Pure,
+Ranked cuts: cover HD's Talon's Junction pipelines (up to about 11 s of a first HD race); record water
+enhanced and scenery depth (part of the 10 to 13 s a player with them pays); put `scene attachments`' pipelines in the pass (4 s on Pure,
 1.5 s on Pulse).
 
 **HD in a race on the Deck, Metropia and Talon's Junction** (`--race --autopilot`, 30 s, first three race
