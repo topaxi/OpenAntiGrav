@@ -609,6 +609,15 @@ down all stay in the left frame clear of the stat panel (read in a six-frame she
 and `craft_frame::tests`.
 HD and Omega are unchanged (their laws have a non-zero `zoom_scale`).
 
+**A turned craft is drawn at float depth and floored in grey** (2026-12-27). The rest pose is drawn
+in the original's 480 depth steps, ties and glints included, because the original shows them there;
+from below the same steps tie the two faces of a thin wing
+([batch-cull.md](../rendering/batch-cull.md), "Hulls"). Pulse's Ship Select hull (`ship_FE.vex`) has an
+all but black underside, so on a black screen a turned craft vanished. While turned, an opaque surface
+facing the viewer never reads darker than a grey that grows from nothing at rest to 0.28 at a quarter
+turn (`oag_mesh::turned_craft`, chosen). No livery can be shown there: the underside authors none,
+unlike the race hull's.
+
 ### The row a fresh profile opens on (2026-11-23)
 
 A profile that has never picked a team opens Team Selection on the list's **first row** on both PSP titles, which is

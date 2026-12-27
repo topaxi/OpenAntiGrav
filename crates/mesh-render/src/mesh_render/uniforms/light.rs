@@ -99,6 +99,10 @@ pub struct Light {
     /// rgb is the probe gain, and the probe is taken as its luma. Zero on every other
     /// frame, where each hull's own tint stands. See [`Light::with_hull_probe_tint`].
     pub hull_probe_tint: [f32; 4],
+    /// The floor under a selection screen's turned craft: the direction towards the viewer in
+    /// `xyz`, in `w` the grey an opaque surface facing the viewer never reads darker than.
+    /// Zero everywhere else (`oag_mesh::turned_craft`).
+    pub viewer_fill: [f32; 4],
 }
 
 impl Light {
@@ -134,6 +138,7 @@ impl Light {
             prelit_bias: 0.0,
             sun_specular: [0.0; 4],
             hull_probe_tint: [0.0; 4],
+            viewer_fill: [0.0; 4],
             shadow_light: [0.0; 4],
             shadow_light_specular: [0.0; 4],
             hull: crate::mesh_render::HullLights::OFF,
@@ -178,6 +183,7 @@ impl Light {
             prelit_bias: 0.0,
             sun_specular: [0.0; 4],
             hull_probe_tint: [0.0; 4],
+            viewer_fill: [0.0; 4],
             shadow_light: [0.0; 4],
             shadow_light_specular: [0.0; 4],
             hull: crate::mesh_render::HullLights::OFF,

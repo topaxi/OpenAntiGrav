@@ -187,6 +187,10 @@ override program_codes: u32 = 4294967295u;
 override program_codes_hi: u32 = 4294967295u;
 override rate_codes: u32 = 4294967295u;
 
+// On only for a selection screen's craft (`Model::viewer_floor`), so that `fs_main`'s floor
+// (`Light::viewer_fill`) is compiled out of every other pipeline.
+override viewer_floor: f32 = 0.0;
+
 // The bits `lo` to `hi` of a code mask.
 // Codes from 31 up share bit 31 (`specialise::code_bit`), so `lo` and `hi` clamp to it.
 fn code_bits(lo: u32, hi: u32) -> u32 {

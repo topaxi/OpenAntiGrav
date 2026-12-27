@@ -114,13 +114,17 @@ impl HullShine {
         pass.set_bind_group(3, &self.built.anim_bind, &[]);
         let mut cursor = self.built.geometry.cursor(pass);
         pass.set_index_buffer(self.built.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.built.pipeline);
-        for draw in &self.model.draws {
-            let slot = draw.texture.map_or(0, |t| t + 1);
-            let binds = &self.built.texture_binds;
-            pass.set_bind_group(1, &binds[if slot < binds.len() { slot } else { 0 }], &[]);
-            cursor.draw(pass, &draw.range);
-        }
+        let binds = &self.built.texture_binds;
+        oag_mesh_render::mesh_render::draw_model(
+            pass,
+            &mut cursor,
+            &self.model,
+            self.built.pipelines(),
+            |draw| {
+                let slot = draw.texture.map_or(0, |t| t + 1);
+                &binds[if slot < binds.len() { slot } else { 0 }]
+            },
+        );
     }
 }
 

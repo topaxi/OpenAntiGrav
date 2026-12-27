@@ -216,6 +216,9 @@ pub struct Model {
     /// `own_shield.wesl`, with the vertex colour carrying the shield's animated colour as
     /// `shield_shell`'s does. Set only on the models `oag_livery::own_shield` builds for it.
     pub own_shield: bool,
+    /// A selection screen's craft the player can turn: its pipelines compile the floor
+    /// `Light::viewer_fill` sets ([`crate::turned_craft`]).
+    pub viewer_floor: bool,
     /// The sampler clamps both texture axes instead of repeating them: a `.vex` sky, whose
     /// six faces would otherwise bleed their opposite edge into each seam
     /// (`docs/ghidra/functions/psp-pure-usa/clouds.md`, "The sky cube clamps"). `false` on
@@ -413,6 +416,7 @@ impl Model {
             material_lod_bias: 0.0,
             material_state: Vec::new(),
             per_batch_cull: false,
+            viewer_floor: false,
             sky_reflection: None,
             alpha_test_ref: None,
             centre,
@@ -1211,6 +1215,7 @@ fn build_class(
         material_lod_bias: 0.0,
         material_state: Vec::new(),
         per_batch_cull: false,
+        viewer_floor: false,
         sky_reflection: None,
         alpha_test_ref: None,
         centre,

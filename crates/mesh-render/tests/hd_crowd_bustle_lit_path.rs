@@ -125,6 +125,7 @@ fn model(program: bool, third_alpha: u8) -> Model {
         material_lod_bias: 0.0,
         material_state: Vec::new(),
         per_batch_cull: false,
+        viewer_floor: false,
         sky_reflection: None,
         // HD's crowd cuts out at `GL_GREATER` 0.5 (`docs/formats/rcsmodel.md`).
         alpha_test_ref: Some(0.5),

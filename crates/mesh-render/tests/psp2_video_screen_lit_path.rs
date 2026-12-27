@@ -125,6 +125,7 @@ fn model(program: bool, scale: f32) -> Model {
         material_lod_bias: 0.0,
         material_state: Vec::new(),
         per_batch_cull: false,
+        viewer_floor: false,
         sky_reflection: None,
         alpha_test_ref: None,
         centre: [0.0, 0.0, 0.5],

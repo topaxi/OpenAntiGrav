@@ -320,6 +320,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         title.looks.material_lod_levels(),
     );
     let platform = archives.layout.platform;
+    geometry::cull_hulls(&mut liveries, title.looks, platform);
     let craft_pipelines = (!title.looks.hull_lights.applies(platform)
         && !title.looks.psp_glow_mask.applies(platform)
         && !pulse_ps2::is_pulse_ps2(title, &archives))
