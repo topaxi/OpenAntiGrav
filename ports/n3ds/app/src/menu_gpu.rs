@@ -19,6 +19,10 @@ use oag_ui_screens::player::Player;
 
 use crate::gpu;
 use crate::hud::picture;
+use crate::ship::Ship;
+
+/// What a page leaves of the screen.
+const BLACK: u32 = 0x0000_00ff;
 
 /// Vertices a page may take.
 const MOST: usize = 6 * 2500;
@@ -185,6 +189,15 @@ impl Pages {
         });
     }
 
+    /// How many draw calls the picture laid out last takes.
+    pub fn draws(&self) -> usize {
+        self.slots[self.next]
+            .1
+            .iter()
+            .filter(|run| run.count > 0)
+            .count()
+    }
+
     /// Over everything an eye has drawn.
     pub fn draw(&mut self, screen: &mut gpu::Gpu) {
         self.draw_slot(self.next, screen);
@@ -254,6 +267,32 @@ pub fn disc_front(
         Err(error) => {
             report.push(format!("no disc menu: {error}"));
             None
+        }
+    }
+}
+
+/// Whether the menu is drawn over a loaded race: without the disc's pages it is that race's
+/// HUD.
+pub fn needs_race(shell: Option<&Shell>) -> bool {
+    shell.is_none_or(|shell| shell.atlases[shell::ROWS].is_none())
+}
+
+/// A picture of the menu with no race loaded: its page, and `Team Selection`'s ship.
+pub fn draw_alone(
+    screen: &mut gpu::Gpu,
+    mut pages: Option<&mut Pages>,
+    mut ship: Option<&mut Ship>,
+    slider: f32,
+) {
+    let eyes: &[usize] = if slider > 0.0 { &[0, 1] } else { &[0] };
+    for &eye in eyes {
+        // The page and the ship set their own matrices.
+        screen.eye(eye, BLACK, [[0.0; 4]; 4]);
+        if let Some(pages) = &mut pages {
+            pages.draw(screen);
+        }
+        if let Some(ship) = &mut ship {
+            ship.draw(screen);
         }
     }
 }

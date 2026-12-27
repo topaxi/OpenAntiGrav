@@ -133,6 +133,7 @@ pub struct Front {
     /// Every language of the source, which a change of language is worded from.
     plugins: Vec<Language>,
     support: String,
+    pause_trees: shell::PauseTrees,
     /// Where each picture sits on the sheet, for the widgets that name one.
     placed: Vec<(String, Placed)>,
     /// The end-of-race screens, where the disc's read.
@@ -302,6 +303,7 @@ impl Front {
             language,
             plugins,
             support: support.into(),
+            pause_trees: Default::default(),
             placed,
             pause_screens,
             board: end_race,
@@ -427,6 +429,18 @@ impl Front {
         }
     }
 
+    /// Builds the pause pages' tree of a race in `mode` as the race loads, so that no pause
+    /// has to; a failure is told at the pause.
+    pub fn ready_pause(&mut self, mode: &str) {
+        let _ = self.pause_trees.ready(
+            &self.support,
+            &self.strings,
+            self.offer.title(),
+            mode,
+            &self.language,
+        );
+    }
+
     /// The disc's pause pages for a race in `mode`, on the options as kept, the view the race
     /// is on `now` taken over first ([`Pause::open`]).
     pub fn pause_menu(
@@ -435,7 +449,13 @@ impl Front {
         view: &mut ViewPick,
         now: oag_display::display::CameraView,
     ) -> Result<Pause, String> {
-        let menu = shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)?;
+        let menu = self.pause_trees.menu(
+            &self.support,
+            &self.strings,
+            self.offer.title(),
+            mode,
+            &self.language,
+        )?;
         let screens = self
             .offer
             .title()

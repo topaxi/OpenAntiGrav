@@ -62,6 +62,26 @@ pub fn used_heap() -> usize {
     unsafe { mallinfo() }.0[7]
 }
 
+/// The largest single block the linear heap can still give, by asking for it.
+pub fn largest_linear() -> u32 {
+    let (mut fits, mut over) = (0_u32, 33_554_432_u32);
+    while over - fits > 4096 {
+        let size = (fits + over) / 2;
+        // SAFETY: a block given is freed at once, untouched; `linearFree` takes what
+        // `linearAlloc` gave.
+        unsafe {
+            let at = ctru_sys::linearAlloc(size as usize);
+            if at.is_null() {
+                over = size;
+            } else {
+                ctru_sys::linearFree(at);
+                fits = size;
+            }
+        }
+    }
+    fits
+}
+
 /// The memory the program was given and what is still free of it.
 pub fn memory() -> Vec<String> {
     let mb = |bytes: u32| f64::from(bytes) / 1_048_576.0;
@@ -88,11 +108,12 @@ pub fn memory() -> Vec<String> {
             mb(free)
         ),
         format!(
-            "# heap {:.1} MB ({:.2} used), linear {:.1} MB ({:.1} free), VRAM free {:.1} MB",
+            "# heap {:.1} MB ({:.2} used), linear {:.1} MB ({:.1} free, largest block {:.1}), VRAM free {:.1} MB",
             mb(heap),
             used as f64 / 1_048_576.0,
             mb(linear),
             mb(linear_free),
+            mb(largest_linear()),
             mb(vram_free)
         ),
     ]

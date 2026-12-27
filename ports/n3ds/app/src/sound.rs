@@ -11,7 +11,8 @@ use n3ds_drive::sound::{RATE, Sound, Tape, pcm16};
 use oag_audio::MixerHandle;
 
 use crate::music::Music;
-use crate::{Pad, Session, machine};
+use crate::session::Session;
+use crate::{Pad, machine};
 
 /// Frames a buffer, and how many are queued: 62 ms in all, as the desktop keeps 60 ms
 /// rendered ahead.
@@ -238,8 +239,8 @@ impl Audio {
     }
 
     /// Holds the voices of a paused race and stops them behind the menu.
-    pub fn follow(&mut self, paused: bool, menu: bool, session: &Session) {
-        self.follow_music(paused, menu, session);
+    pub fn follow(&mut self, paused: bool, menu: bool, race: Option<&Session>) {
+        self.follow_music(paused, menu, race);
         let Some(sound) = &mut self.sound else {
             return;
         };
@@ -259,7 +260,7 @@ impl Audio {
 
     /// The menu's song behind the menu; the soundtrack's in a race, held through a pause and
     /// until GO where the title's original waits for it.
-    fn follow_music(&mut self, paused: bool, menu: bool, session: &Session) {
+    fn follow_music(&mut self, paused: bool, menu: bool, race: Option<&Session>) {
         let Some(music) = &self.music else {
             return;
         };
@@ -270,13 +271,15 @@ impl Audio {
         };
         music.want(want);
         self.music_racing = want == Want::Race;
-        let tick = session.field.race.core.sim.world.tick;
-        let waits = session
-            .field
-            .title
-            .music
-            .is_some_and(oag_title::Music::song_waits_for_go);
-        let early = waits && tick < oag_raceplay::countdown::GO_TICK;
+        let early = race.is_some_and(|session| {
+            let tick = session.field.race.core.sim.world.tick;
+            let waits = session
+                .field
+                .title
+                .music
+                .is_some_and(oag_title::Music::song_waits_for_go);
+            waits && tick < oag_raceplay::countdown::GO_TICK
+        });
         self.hold_music(want == Want::Race && (paused || early));
     }
 
