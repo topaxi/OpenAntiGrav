@@ -225,7 +225,7 @@ impl Language {
 }
 
 /// A language's string table: ids to strings.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StringTable {
     entries: HashMap<String, String>,
 }

@@ -56,6 +56,44 @@ restart there may reload its pictures.
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
+### The menu
+
+Measured on a PSP-3000 at 333 MHz. The result file says `menu loaded in` with the time.
+
+| | before | now |
+| --- | --- | --- |
+| the menu is up | 6,871 ms | about 2,500 ms |
+| a change of language | about 7 s | about 0.7 s |
+
+One change of language, in ms: opening the disc 65 to 68, strings 200 (Spanish) to 296
+(English), footer 7, menu tree 248, results screens 44, the race page's documents 17, circuits
+and teams 14, setup, classes and modes 53, offer 10, the rest 11. It keeps the sheet and the
+faces where the new language draws in the same ones, and loads the whole front end otherwise.
+
+The menu draws with two lists, the chip a picture behind, as the launcher and the race do. In
+pictures a second, two lists against one:
+
+| page | two lists | one list |
+| --- | --- | --- |
+| main menu | 59.9 | 59.8 |
+| options | 59.9 | 59.9 |
+| campaign grid | 59.9 | 59.9 |
+| campaign cells | 59.7 | 29.9 |
+| Ship Select | 59.7 | 56.3 |
+
+On the cells page building takes 6.1 ms and the chip 15.9 ms of the 16.7 ms a picture has, so
+little more on cells or Ship Select halves the rate. Those pages fill about one and a half
+screens, blended from 32-bit textures: the full-screen backdrop, about a fifth of a screen of
+other sheet quads and a third to a half of text (counted in PPSSPP; the chip's time was not
+split between them). The load before a page takes 0.66 s for the campaign grid and 0.53 s for
+Ship Select, either way.
+
+Whatever owns memory the chip reads holds `gu::Waits` as its first field, which waits for the
+chip before the rest is let go. The console's latch of presses is read with the buttons, so a
+press made while something loads is not lost. After 600 pictures of a visit the menu writes
+`menu: 600 pictures in N ms, P a second`; `front onelist` in `quick.txt` draws with one list,
+for comparison.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and

@@ -10,6 +10,27 @@
 use oag_ui::language::Language;
 use oag_ui::language::load::{role_border, role_font};
 
+/// Whether a front end in `skin` draws `a` and `b` in the same faces: the file and halo of every
+/// role [`load_font`] and [`load_role_fonts`] read.
+#[must_use]
+pub fn same_faces(
+    languages: &[Language],
+    a: Option<&Language>,
+    b: Option<&Language>,
+    skin: &oag_title::MenuSkin,
+) -> bool {
+    let roles = [
+        Some(oag_ui::language::roles::DEFAULT),
+        skin.menu_font,
+        skin.title_font,
+        Some(skin.stats_font.unwrap_or(oag_ui::language::roles::BUTTONS)),
+    ];
+    roles.into_iter().flatten().all(|role| {
+        role_font(languages, a, role) == role_font(languages, b, role)
+            && role_border(languages, a, role) == role_border(languages, b, role)
+    })
+}
+
 /// A text's measured width for a footer legend's flow ([`oag_ui_screens::campaign::footer::flow::Ink`]):
 /// the `buttons` face's atlas for a `font="buttons"` widget, the body face's for every other.
 pub fn legend_ink<'a>(
