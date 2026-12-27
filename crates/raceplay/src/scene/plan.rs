@@ -122,6 +122,9 @@ pub(super) fn plan_draws(facts: &ViewFacts<'_>) -> DrawList {
     // sits is ours**: the original's own draw-order key has no layer for a blob, because no
     // title in the lineage draws one. See `docs/rendering/draw-order.md`.
     draws.push(Draw::Shadow);
+    // A track file's shaded surfaces lie on the circuit's own, so they go with it, before
+    // anything that could stand in front.
+    draws.push(Draw::ModSurfaces);
     // A mod's backdrop: over the circuit and before the hulls, so the view's own craft is
     // drawn in front of it. Nothing with no such fill.
     draws.push(Draw::Backdrop);

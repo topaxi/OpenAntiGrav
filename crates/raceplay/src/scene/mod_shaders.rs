@@ -15,10 +15,11 @@ impl Scene {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         shaders: &[Option<oag_fx_render::mod_shader::Shader>],
+        surfaces: &[(usize, crate::foreign::art::surfaces::Surface)],
     ) {
         *self.portal.borrow_mut() = None;
         *self.mod_shaders.borrow_mut() = (!shaders.is_empty()).then(|| {
-            let stage = oag_fx_render::mod_shader::Stage::new(
+            let mut stage = oag_fx_render::mod_shader::Stage::new(
                 device,
                 queue,
                 self.pass_format,
@@ -26,6 +27,18 @@ impl Scene {
                 self.sample_count(),
                 mesh_render::Velocity::Write,
                 shaders,
+            );
+            stage.set_surfaces(
+                device,
+                queue,
+                &surfaces
+                    .iter()
+                    .map(|(shader, s)| oag_fx_render::mod_shader::TrackSurface {
+                        shader: *shader,
+                        vertices: &s.vertices,
+                        texture: s.texture.as_ref().map(|(w, h, rgba)| (*w, *h, &rgba[..])),
+                    })
+                    .collect::<Vec<_>>(),
             );
             for failure in stage.failures() {
                 log::warn!("mod {failure}");
@@ -72,7 +85,43 @@ impl Scene {
                 fill: race.mod_fill(),
                 surfaces: &race.mod_surfaces(right, up, eye),
                 params: &race.mod_shader_params(),
+                fog: self.surface_fog(eye),
             },
         );
+    }
+
+    /// The distance fog at `eye` as the circuit takes it: the fog volume the eye is in, else
+    /// the circuit's authored fog, a Zone stage's over either.
+    pub(super) fn fog_at(&self, eye: Vec3) -> mesh_render::Fog {
+        let authored = self
+            .zone_grade
+            .as_ref()
+            .map_or(self.authored_fog, |grade| grade.fog(self.authored_fog));
+        let mut eye_fog = authored.unwrap_or_else(mesh_render::Fog::off);
+        // The specular term reads the eye out of the fog block - it is the one
+        // slot in bind group 2 that carries a position - so it is kept current
+        // even when the fog itself is static or off.
+        eye_fog.camera = eye.to_array();
+        oag_vex::fog::sample(&self.fog_volumes, eye.to_array())
+            .map_or(eye_fog, |p| mesh_render::Fog::new(&p, eye.to_array()))
+    }
+
+    /// [`Self::fog_at`] as a track surface's shader takes it.
+    fn surface_fog(&self, eye: Vec3) -> oag_fx_render::mod_shader::Fog {
+        let fog = self.fog_at(eye);
+        let light = self
+            .zone_grade
+            .as_ref()
+            .map_or(self.light, |grade| grade.light(self.light));
+        oag_fx_render::mod_shader::Fog {
+            colour: fog.colour,
+            enabled: fog.enabled,
+            near: fog.near,
+            far: fog.far,
+            density: fog.density,
+            curve: fog.curve,
+            eye: fog.camera,
+            output_scale: light.for_track().output_scale,
+        }
     }
 }

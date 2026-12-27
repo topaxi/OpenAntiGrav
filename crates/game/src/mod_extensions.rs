@@ -22,6 +22,7 @@ pub fn attach(
     picks: &ModSettings,
     vanilla: bool,
 ) {
+    options.mods_off = switches.disabled.clone();
     options.find_extensions = (!vanilla).then(|| {
         let switches = switches.clone();
         let picks = picks.clone();

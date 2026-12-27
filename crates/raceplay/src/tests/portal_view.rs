@@ -178,7 +178,7 @@ fn bare_scene(gpu: &Gpu, race: &Race) -> Scene {
 
 fn scene_for(gpu: &Gpu, race: &Race) -> Scene {
     let scene = bare_scene(gpu, race);
-    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders());
+    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     scene
 }
 
@@ -665,7 +665,7 @@ fn chunked_scene(gpu: &Gpu, race: &Race, track: Model, sees: &[usize]) -> Scene 
         None,
         None,
     );
-    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders());
+    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     let cell = race.core.sim.world.ships[0]
         .physics
         .body

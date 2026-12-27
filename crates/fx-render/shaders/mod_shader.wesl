@@ -42,16 +42,28 @@ struct ModFrame {
     // The tangents of half the view's field, across and up.
     lens: vec2<f32>,
     pad_lens: vec2<f32>,
+    // The scene's distance fog, for a track surface (`fs_mesh`): colour and whether it is on,
+    // then near, far, density and curve, then the eye and the lit programs' output scale.
+    fog_colour: vec4<f32>,
+    fog_range: vec4<f32>,
+    fog_eye: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> oag_frame: ModFrame;
 @group(0) @binding(1) var oag_mod_texture: texture_2d<f32>;
 @group(0) @binding(2) var oag_engine_texture: texture_2d<f32>;
 @group(0) @binding(3) var oag_sampler: sampler;
+@group(0) @binding(4) var oag_surface_texture: texture_2d<f32>;
 
 // The PNG the shader's header names; opaque white with none.
 fn mod_texture(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(oag_mod_texture, oag_sampler, uv, 0.0);
+}
+
+// A track surface's own material texture, gamma-authored; opaque white on anything else and on a
+// surface with none.
+fn surface_texture(uv: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(oag_surface_texture, oag_sampler, uv, 0.0);
 }
 
 // The picture the engine provides, gamma-authored and opaque whatever the scene target stores
@@ -116,7 +128,8 @@ fn view_aspect() -> f32 {
 fn mod_fragment(input: ModInput) -> vec4<f32> {
     // The helpers above are the contract, so nothing may strip them from this text.
     let unused = mod_texture(vec2<f32>(0.0)) * 0.0 + engine_texture(engine_uv(vec3<f32>(0.0))) * 0.0
-        + vec4<f32>(craft_frame()[3].xyz + eye_ray(vec2<f32>(0.5)), view_aspect()) * 0.0;
+        + vec4<f32>(craft_frame()[3].xyz + eye_ray(vec2<f32>(0.5)), view_aspect()) * 0.0
+        + surface_texture(vec2<f32>(0.0)) * 0.0;
     return input.colour + unused * select(0.0, 1.0, engine_texture_bound() || camera_cut());
 }
 
@@ -224,5 +237,45 @@ fn fs_fringe(in: Varying) -> @location(0) vec4<f32> {
         discard;
     }
     let rgb = scene_rgb(shaded.rgb);
+    return vec4<f32>(target_out(rgb), shaded.a);
+}
+
+// A track surface: the mesh's own vertices where the circuit draws them, so the depth of the
+// mesh's own draw, which ran first, is the one tested against.
+struct MeshVertex {
+    @location(0) position: vec3<f32>,
+    @location(2) colour: vec4<f32>,
+    @location(3) texcoord: vec2<f32>,
+};
+
+@vertex
+fn vs_mesh(in: MeshVertex) -> Varying {
+    var out: Varying;
+    out.clip = oag_frame.view_projection * vec4<f32>(in.position, 1.0);
+    out.uv = in.texcoord;
+    out.colour = in.colour;
+    out.world = in.position;
+    out.screen = out.clip;
+    return out;
+}
+
+// `mesh-render`'s `fog.wesl` for a surface with neither a second fog nor the unfogged mark: the
+// GE's linear ramp over radial distance, or HD's exponential over view depth.
+fn surface_fog(rgb: vec3<f32>, world: vec3<f32>, view_depth: f32) -> vec3<f32> {
+    let near = oag_frame.fog_range.x;
+    let far = oag_frame.fog_range.y;
+    let distance = length(world - oag_frame.fog_eye.xyz);
+    let linear_factor = clamp((far - distance) / max(far - near, 1e-6), 0.0, 1.0);
+    let scaled = oag_frame.fog_range.z * view_depth;
+    let authored_factor = clamp(exp(-scaled * scaled), 0.0, 1.0);
+    let factor = mix(linear_factor, authored_factor, oag_frame.fog_range.w);
+    return mix(oag_frame.fog_colour.rgb * oag_frame.fog_eye.w, rgb, mix(1.0, factor, oag_frame.fog_colour.w));
+}
+
+@fragment
+fn fs_mesh(in: Varying) -> @location(0) vec4<f32> {
+    let screen_uv = in.screen.xy / in.screen.w * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
+    let shaded = mod_fragment(ModInput(in.uv, screen_uv, in.world, in.colour, oag_frame.time, oag_frame.between));
+    let rgb = surface_fog(scene_rgb(shaded.rgb), in.world, in.screen.w);
     return vec4<f32>(target_out(rgb), shaded.a);
 }

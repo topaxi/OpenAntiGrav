@@ -712,7 +712,12 @@ impl Stage {
         );
         let wakes = view.wakes.contains(&true);
         scene.attach_wakes(gpu.device(), gpu.format(), wakes);
-        scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
+        scene.attach_mod_shaders(
+            gpu.device(),
+            gpu.queue(),
+            view.handles.shaders().list(),
+            view.handles.shaders().surfaces(),
+        );
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.
         scene.prepare_ghost(
             gpu.device(),

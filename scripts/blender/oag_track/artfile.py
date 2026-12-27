@@ -146,6 +146,8 @@ def write_nodes(b, art, push):
             extras["oag_pad"] = m.pad
         if m.pad_index is not None:
             extras["oag_pad_index"] = m.pad_index
+        if m.shader:
+            extras["oag_shader"] = m.shader
         out.append(push(f"{PREFIX}{n}", [{"attributes": attrs, "indices": indices, "mode": 4}], extras))
     return out
 
@@ -298,6 +300,7 @@ def read_node(g, node, float_kind):
         transform=transform,
         pad=_pad_tag(name, e.get("oag_pad")),
         pad_index=_pad_index(name, e),
+        shader=e.get("oag_shader"),
     )
 
 

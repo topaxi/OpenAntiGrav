@@ -847,7 +847,7 @@ pub fn capture(
     scene.attach_lens_flare(&device, &queue, format, lens_flare, sun_flare);
     scene.attach_wakes(&device, format, race.lays_wakes());
     scene.attach_shockwaves(&device, race.raises_shockwaves());
-    scene.attach_mod_shaders(&device, &queue, race.mod_shaders());
+    scene.attach_mod_shaders(&device, &queue, race.mod_shaders(), race.track_surfaces());
     scene.prepare_ghost(
         &device,
         &queue,

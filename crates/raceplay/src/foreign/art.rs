@@ -29,6 +29,7 @@ use crate::load::PadsArmed;
 pub mod colour;
 pub mod host_export;
 pub mod motion;
+pub mod surfaces;
 
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
@@ -59,6 +60,8 @@ pub struct Extras {
     pub weapon_pads: Option<Model>,
     /// Whether these come from a track file's art section (default: not).
     pub from_art: bool,
+    /// The meshes a mod's shader is drawn over ([`surfaces`]).
+    pub surfaces: Vec<surfaces::Surface>,
 }
 
 /// A host circuit's texture table: one name and one decoded slot per
@@ -960,6 +963,7 @@ pub fn extras(
     );
     report_plates(art, armed, report);
     Extras {
+        surfaces: Vec::new(),
         from_art: true,
         pads,
         weapon_pads,
@@ -1171,6 +1175,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
             transform: None,
             pad: None,
             pad_index: None,
+            shader: None,
         });
     }
     let textures = (0..model.textures.len())

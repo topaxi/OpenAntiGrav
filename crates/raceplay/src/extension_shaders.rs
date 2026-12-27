@@ -21,6 +21,8 @@ const _: () = assert!(MAX_PARAMS == oag_ext_abi::MAX_SHADER_PARAMS as usize);
 pub struct ModShaders {
     places: Vec<(String, Vec<usize>)>,
     list: Vec<Option<Shader>>,
+    /// The track file's surfaces and the place of the shader each one names.
+    surfaces: Vec<(usize, crate::foreign::art::surfaces::Surface)>,
 }
 
 impl ModShaders {
@@ -28,6 +30,96 @@ impl ModShaders {
     #[must_use]
     pub fn list(&self) -> &[Option<Shader>] {
         &self.list
+    }
+
+    /// The track file's surfaces and the place of the shader each one names.
+    #[must_use]
+    pub fn surfaces(&self) -> &[(usize, crate::foreign::art::surfaces::Surface)] {
+        &self.surfaces
+    }
+
+    /// Adds the shaders the surfaces of the track file at `track_file` name, read from the mod
+    /// that holds it: the nearest directory above the file with an `oag-mod.toml`. A surface
+    /// whose shader is missing, refused or in a mod the player switched off is left out, so its
+    /// material draws alone, and `report` says why.
+    pub fn add_track(
+        &mut self,
+        surfaces: Vec<crate::foreign::art::surfaces::Surface>,
+        track_file: Option<&std::path::Path>,
+        disabled: &std::collections::BTreeSet<String>,
+        report: &mut Vec<String>,
+    ) {
+        let (false, Some(track_file)) = (surfaces.is_empty(), track_file) else {
+            return;
+        };
+        let mut leave = |why: &str| {
+            let line = format!("track shaders left out: {why}; the materials draw alone");
+            log::warn!("{line}");
+            report.push(line);
+        };
+        let Some(dir) = track_file
+            .ancestors()
+            .skip(1)
+            .find(|dir| dir.join(oag_mod::MANIFEST).is_file())
+        else {
+            return leave("the track file is in no mod");
+        };
+        let module = match oag_mod::Mod::open(dir) {
+            Ok(module) => module,
+            Err(e) => return leave(&e.to_string()),
+        };
+        let id = module.manifest.id.clone();
+        if disabled.contains(&id) {
+            return leave(&format!("mod {id} is switched off"));
+        }
+        let mut places: std::collections::BTreeMap<String, Option<usize>> = Default::default();
+        for surface in surfaces {
+            let name = surface.shader.clone();
+            let place = *places.entry(name.clone()).or_insert_with(|| {
+                let label = format!("mod {id}: track shader {name}");
+                let read = module
+                    .manifest
+                    .shaders
+                    .get(&name)
+                    .ok_or_else(|| "the mod's [shaders] has no such name".to_string())
+                    .and_then(|path| {
+                        read_file(path, &|file| {
+                            module
+                                .read(file)
+                                .map_err(|e| e.to_string())?
+                                .ok_or_else(|| format!("{file}: not in the mod"))
+                        })
+                        .map(|shader| (path, shader))
+                    });
+                match read {
+                    Ok((path, shader)) => {
+                        report.push(format!("{label}: {path} loaded"));
+                        self.keep_flat_first();
+                        self.list.push(Some(shader));
+                        Some(self.list.len() - 1)
+                    }
+                    Err(why) => {
+                        let line = format!("{label} left out: {why}; the material draws alone");
+                        log::warn!("{line}");
+                        report.push(line);
+                        None
+                    }
+                }
+            });
+            if let Some(place) = place {
+                self.surfaces.push((place, surface));
+            }
+        }
+    }
+
+    /// The flat shader holds [`FLAT`] in any list that is not empty.
+    fn keep_flat_first(&mut self) {
+        if self.list.is_empty() {
+            self.list.push(Some(Shader {
+                compiled: mod_shader::flat(),
+                texture: None,
+            }));
+        }
     }
 
     /// The place of shader `index` of mod `mod_id`.
@@ -72,12 +164,7 @@ pub fn load(
         let mut out = ModShaders::default();
         let mut seen = std::collections::BTreeSet::new();
         for source in crate::extensions::for_race(sources, title, foreign_track) {
-            if out.list.is_empty() {
-                out.list.push(Some(Shader {
-                    compiled: mod_shader::flat(),
-                    texture: None,
-                }));
-            }
+            out.keep_flat_first();
             if !seen.insert(source.mod_id.clone()) {
                 continue;
             }
@@ -104,13 +191,21 @@ pub fn load(
 
 #[cfg(feature = "extensions")]
 fn read(source: &Source, path: &str) -> Result<Shader, String> {
-    let bytes = (source.files)(path)?;
+    read_file(path, &|file| (source.files)(file))
+}
+
+/// The shader at `path` in a mod whose files `files` reads.
+fn read_file(
+    path: &str,
+    files: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<Shader, String> {
+    let bytes = files(path)?;
     let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
     let compiled = mod_shader::compile(path, &text)?;
     let texture = match &compiled.texture {
         None => None,
         Some(png) => {
-            let (width, height, rgba) = crate::extensions::decode_png(&(source.files)(png)?)
+            let (width, height, rgba) = crate::extensions::decode_png(&files(png)?)
                 .map_err(|why| format!("{png}: {why}"))?;
             Some((width, height, rgba))
         }
@@ -123,6 +218,12 @@ impl Race {
     #[must_use]
     pub fn mod_shaders(&self) -> &[Option<Shader>] {
         self.view.handles.shaders().list()
+    }
+
+    /// The track file's surfaces a shader draws, for [`crate::Scene::attach_mod_shaders`].
+    #[must_use]
+    pub fn track_surfaces(&self) -> &[(usize, crate::foreign::art::surfaces::Surface)] {
+        self.view.handles.shaders().surfaces()
     }
 
     /// The view being drawn's triangles per shader: the particles of the effects a shader
