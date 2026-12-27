@@ -3176,6 +3176,29 @@ binary (32 KB compressed).
 Not covered: a race with SCENERY SORT `depth` asks for 8 more on Pulse, compiled in its load as
 before; Omega's `Zone_3` does not race yet and is not recorded.
 
+### A circuit-only program compiles out of the other pipelines
+
+A circuit's pipelines are told which programs its table carries (`program_codes`, `rate_codes`),
+so a program no row names costs them nothing. Craft, sky and weapon pipelines keep every bit so
+that models share them, and Tech De Ra's heat haze (program 59), cloud overlay (62) and
+`lambert_spec` (63) branches therefore sat in them on 2048, Pulse and Pure. Those three bits are
+now cleared where the model's table has no such row (`specialise::late_codes_off_circuit`), for
+every non-circuit model with program rows; the rest stay set, so the value is the same for almost
+every model. Pipelines whose rows fold anyway (`emissive_rows` or `programs_present` 0) take no
+new constant.
+
+RADV shader statistics (`RADV_DEBUG=shaderstats MESA_SHADER_CACHE_DISABLE=true`, a 120-tick
+race, RX 7800 XT, 2026-12-27), the craft pipelines that kept the branches, instructions /
+VGPRs, with the change to `shade.wesl` reverted, at the change and now:
+
+| Title | Reverted | With the branches | Now |
+| --- | --- | --- | --- |
+| Pulse | 4533 / 84 | 4701 / 96 | 4538 / 84 |
+| Pure | 4568 / 84 | 4736 / 96 | 4573 / 84 |
+
+2048's large craft pipelines are within 3 instructions of reverted. The circuit pipelines keep 2
+instructions more than reverted on all three (3202 against 3200).
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory

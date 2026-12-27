@@ -35,11 +35,6 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
 
 ### Worth a lane now
 
-- **Tech De Ra's `shade.wesl` change costs 2048, Pulse and Pure 0.8 to 3 % of `gpu_us`.** Fold its
-  cloud, heat haze and `lambert_spec` branches out of pipelines that cannot take them, as
-  `spot_lamps` does for HD's lamps. Numbers: `docs/rendering/hd-spot-lights.md`, "A race no lamp
-  can reach compiles the lamps out".
-
 3. ~~**Every HUD and menu fragment fetches four textures and keeps one.**~~ **Closed, flat; not landed**
    (`ui.wesl`, `fs_main`). A flat-`mode` branch (with the derivative diagnostic off) moved the HUD frame pass by
    -7 to +10 us on the Intel iGPU and by under 1 us on NVIDIA at 800p, 1080p and 4K, Pulse and HD. The whole HUD pass is
