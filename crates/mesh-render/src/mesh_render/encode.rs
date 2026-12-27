@@ -827,20 +827,27 @@ fn surface_row(surface: &Surface) -> Emissive {
             constant,
             [PROGRAM_WEAPON_GLOW, weapon_glow_number(glow)],
         ),
-        Surface::VitaPhongSpecPow { tint, picture } => program(
+        Surface::VitaPhongSpecPow {
             tint,
-            0.0,
-            0.0,
-            [
-                PROGRAM_VITA_PHONG_SPEC_POW,
-                match picture {
-                    PhongPicture::None => 0.0,
-                    PhongPicture::Glow => 1.0,
-                    PhongPicture::Specular => 2.0,
-                    PhongPicture::SpecularAlphaGlow => 3.0,
-                },
-            ],
-        ),
+            picture,
+            shadow_lobe,
+        } => {
+            let (kind, rate, stretch) = match picture {
+                PhongPicture::None => (0.0, 0.0, 0.0),
+                PhongPicture::Glow => (1.0, 0.0, 0.0),
+                PhongPicture::Specular => (2.0, 0.0, 0.0),
+                PhongPicture::SpecularAlphaGlow => (3.0, 0.0, 0.0),
+                PhongPicture::SelfGlow => (4.0, 0.0, 0.0),
+                PhongPicture::ScrolledGlow { stretch, rate } => (5.0, rate, stretch),
+            };
+            let plain = if shadow_lobe { 0.0 } else { 8.0 };
+            program(
+                tint,
+                rate,
+                stretch,
+                [PROGRAM_VITA_PHONG_SPEC_POW, kind + plain],
+            )
+        }
         Surface::VitaShipPaint {
             shiny,
             exponent,

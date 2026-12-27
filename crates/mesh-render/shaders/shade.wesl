@@ -910,7 +910,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
         // 2048's own water compiles the same light (`docs/rendering/water.md`, "The Altima light").
         if (program_in(row_scale.z, 40u, 40u) || (vita_water && !omega_sea)) && !emissive {
-            let baked_light = nova_vertex || (in.slots & 1u) != 0u;
+            // A program without the `s.w` terms carries 8 in its second lane.
+            let baked_light = (nova_vertex || (in.slots & 1u) != 0u)
+                && !(program_in(row_scale.z, 40u, 40u) && row_scale.w > 7.5);
             let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
@@ -1693,11 +1695,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             emissive_add *= first.a;
         }
     }
-    // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.
+    // Program 40's own add: the fourth binding's `EmissiveMap`, still or scrolled along `u`, or the
+    // picture, by its own alpha or whole.
+    let phong_kind = select(row_scale.w, row_scale.w - 8.0, row_scale.w > 7.5);
     if program_in(glow_program, 40u, 40u) {
-        if row_scale.w > 2.5 {
+        if phong_kind > 4.5 {
+            let glow_at = in.texcoord * vec2<f32>(row_scale.x, 1.0)
+                + vec2<f32>(row_tint.w * scene.time.y, 0.0);
+            emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, glow_at).rgb);
+        } else if phong_kind > 3.5 {
+            emissive_add = decode(picture.rgb);
+        } else if phong_kind > 2.5 {
             emissive_add = decode(picture.rgb) * first.a;
-        } else if row_scale.w > 0.5 && row_scale.w < 1.5 {
+        } else if phong_kind > 0.5 && phong_kind < 1.5 {
             emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
         }
     }
@@ -2377,7 +2387,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             let r = reflect(-to_eye, n_lit);
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
             var gloss = vec3<f32>(first.a);
-            if row_scale.w > 1.5 {
+            if phong_kind > 3.5 && phong_kind < 4.5 {
+                gloss = decode(picture.rgb);
+            } else if phong_kind > 1.5 && phong_kind < 3.5 {
                 gloss = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
             }
             specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss
