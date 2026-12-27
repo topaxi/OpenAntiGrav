@@ -314,9 +314,9 @@ impl Attachments {
         msaa: Option<&wgpu::Texture>,
     ) -> Self {
         Self {
-            depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
-            velocity: velocity.create_view(&wgpu::TextureViewDescriptor::default()),
-            msaa: msaa.map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default())),
+            depth: depth.create_view(&Default::default()),
+            velocity: velocity.create_view(&Default::default()),
+            msaa: msaa.map(|texture| texture.create_view(&Default::default())),
             kept: std::sync::OnceLock::new(),
             transient: msaa
                 .filter(|texture| {
@@ -342,18 +342,18 @@ impl Attachments {
                 false,
             )
             .expect("a transient target is multisampled")
-            .create_view(&wgpu::TextureViewDescriptor::default())
+            .create_view(&Default::default())
         });
     }
 
-    /// The multisampled view a scene pass draws into and what it does with it at
-    /// the end: stored only where a later view of a split loads it.
-    pub(super) fn msaa_for(&self, split: bool) -> Option<(&wgpu::TextureView, wgpu::StoreOp)> {
+    /// The multisampled view a scene pass draws into, and whether to store its
+    /// samples: only where a later view of a split loads them.
+    pub(super) fn msaa_for(&self, split: bool) -> Option<(&wgpu::TextureView, bool)> {
         let msaa = self.msaa.as_ref()?;
         Some(match (split, self.kept.get(), &self.transient) {
-            (true, Some(kept), _) => (kept, wgpu::StoreOp::Store),
-            (true, None, None) => (msaa, wgpu::StoreOp::Store),
-            _ => (msaa, wgpu::StoreOp::Discard),
+            (true, Some(kept), _) => (kept, true),
+            (true, None, None) => (msaa, true),
+            _ => (msaa, false),
         })
     }
 }

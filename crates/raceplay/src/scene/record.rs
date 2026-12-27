@@ -315,10 +315,9 @@ impl<'a> Recorder<'a> {
         // nothing reads them but a later view of a split. Storing them also draws
         // a black scene on a Mali-G78 (`docs/rendering/msaa-store.md`).
         let split = matches!(pass.layer, Layer::First | Layer::Next);
-        let (attachment_view, resolve_target, colour_store) = match self.attachments.msaa_for(split)
-        {
-            Some((msaa_view, store)) => (msaa_view, Some(handles.target), store),
-            None => (handles.target, None, wgpu::StoreOp::Store),
+        let (attachment_view, resolve_target, stored) = match self.attachments.msaa_for(split) {
+            Some((msaa_view, stored)) => (msaa_view, Some(handles.target), stored),
+            None => (handles.target, None, true),
         };
         let mut render = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("race"),
@@ -348,7 +347,11 @@ impl<'a> Recorder<'a> {
                                 a: 0.0,
                             })
                         },
-                        store: colour_store,
+                        store: if stored {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
                     },
                 }),
                 // The velocity target, cleared to zero - nothing moved where

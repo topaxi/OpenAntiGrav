@@ -85,7 +85,7 @@ impl Target {
             frame::transient_saves_memory(device),
         );
         Self {
-            colour: colour.create_view(&wgpu::TextureViewDescriptor::default()),
+            colour: colour.create_view(&Default::default()),
             attachments: motion::Attachments::new(&depth, &velocity, msaa.as_ref()),
             snapshot: None,
         }

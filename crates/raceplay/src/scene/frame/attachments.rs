@@ -48,11 +48,10 @@ pub(crate) fn msaa_color_texture(
     sample_count: u32,
     transient: bool,
 ) -> Option<wgpu::Texture> {
-    let usage = if transient {
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TRANSIENT_ATTACHMENT
-    } else {
-        wgpu::TextureUsages::RENDER_ATTACHMENT
-    };
+    let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+    if transient {
+        usage |= wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
+    }
     (sample_count > 1).then(|| {
         texture_2d(
             device,

@@ -21,12 +21,12 @@ fn a_split_over_a_transient_msaa_target_draws_into_a_stored_one() {
         msaa.as_ref(),
     );
 
-    let (_, single) = attachments.msaa_for(false).expect("multisampled");
-    assert_eq!(single, wgpu::StoreOp::Discard);
+    let (_, stored) = attachments.msaa_for(false).expect("multisampled");
+    assert!(!stored);
 
     attachments.keep_msaa(&device);
-    let (kept, store) = attachments.msaa_for(true).expect("multisampled");
-    assert_eq!(store, wgpu::StoreOp::Store);
+    let (kept, stored) = attachments.msaa_for(true).expect("multisampled");
+    assert!(stored);
 
     // A later view's pass: wgpu refuses `Load` on a transient target.
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -39,7 +39,7 @@ fn a_split_over_a_transient_msaa_target_draws_into_a_stored_one() {
             resolve_target: None,
             ops: wgpu::Operations {
                 load: wgpu::LoadOp::Load,
-                store,
+                store: wgpu::StoreOp::Store,
             },
         })],
         depth_stencil_attachment: None,
@@ -67,6 +67,6 @@ fn a_single_view_discards_the_samples_of_an_ordinary_msaa_target() {
         msaa.as_ref(),
     );
 
-    let (_, store) = attachments.msaa_for(false).expect("multisampled");
-    assert_eq!(store, wgpu::StoreOp::Discard);
+    let (_, stored) = attachments.msaa_for(false).expect("multisampled");
+    assert!(!stored);
 }
