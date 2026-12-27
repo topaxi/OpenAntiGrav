@@ -779,6 +779,29 @@ impl Gpu {
         }
     }
 
+    /// While `Some`, what is drawn is multiplied by `colour`, its alpha with it, over
+    /// whatever [`Self::texture`] combines.
+    pub fn times(&mut self, colour: Option<[f32; 4]>) {
+        // SAFETY: state calls inside a frame, on the second stage, which nothing else sets.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(1);
+            c3d::C3D_TexEnvInit(env);
+            let Some(colour) = colour else {
+                return;
+            };
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_Both,
+                ctru_sys::GPU_PREVIOUS,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_CONSTANT,
+            );
+            c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_MODULATE);
+            let [r, g, b, a] = colour.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+            c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, a]));
+        }
+    }
+
     /// The texture times `colour` in place of the vertex colour, whose alpha stays.
     pub fn texture_tinted(&mut self, texture: Option<&mut Texture>, colour: [f32; 3]) {
         let [r, g, b] = colour.map(|c| (c * 255.0 + 0.5) as u8);

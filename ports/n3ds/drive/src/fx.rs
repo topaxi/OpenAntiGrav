@@ -7,7 +7,7 @@ use std::sync::Arc;
 use oag_assets::Archives;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::psys;
-use oag_raceplay::port_arming::{PortArming, PortWeaponArming};
+use oag_raceplay::port_arming::{EffectModel, PortArming, PortWeaponArming};
 use oag_raceplay::{Race, craft_fx};
 
 /// The effects' sprite sheet as the 3DS's GPU takes it.
@@ -179,4 +179,23 @@ pub fn load(
         beam,
         psp_strips: art.psp_strips,
     }
+}
+
+/// The archive entry `model` is loaded from; the cockpit's shell is Pulse's where the title
+/// names none.
+pub fn effect_entry(model: EffectModel, title: &oag_title::Title) -> Option<&'static str> {
+    model.entry(title).or_else(|| {
+        (model == EffectModel::CockpitShield).then_some(oag_pulse::race::COCKPIT_SHIELD)
+    })
+}
+
+/// The archive entries `team`'s shield shell is looked for under, the first that exists, when
+/// the person's hull file is `own`.
+pub fn shield_entries(
+    title: &oag_title::Title,
+    platform: oag_assets::Platform,
+    team: &str,
+    own: Option<&str>,
+) -> [String; 2] {
+    oag_pulse::race::shield_entry_names(title.race.ships_for(team).dir, team, platform, own)
 }

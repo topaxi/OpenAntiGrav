@@ -13,66 +13,67 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
-use oag_title::prompts::{MenuButtons, Prompt};
-use oag_ui_screens::player::Player;
-use oag_ui_screens::tag_entry::Rows;
-use n3ds_drive::buttons;
-use n3ds_drive::variants::Variants;
-use n3ds_drive::naming::Naming;
-use n3ds_drive::pause::{Pause, ViewPick};
+use campaign::Asked;
 use ctru::prelude::*;
 use finished::Finished;
+use n3ds_drive::buttons;
 use n3ds_drive::field;
 use n3ds_drive::folders;
-use oag_raceplay::front::options::Options;
-use oag_raceplay::front::tuning::{self, Tuning};
-use campaign::Asked;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::luck::Dealer;
 use n3ds_drive::menu::{Front, cell_choice, choice};
-use oag_raceplay::front::{Offer, Pick};
+use n3ds_drive::naming::Naming;
+use n3ds_drive::pause::{Pause, ViewPick};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::report;
-use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
+use n3ds_drive::shell::{self, Shell};
+use n3ds_drive::variants::Variants;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
+use oag_raceplay::front::options::Options;
+use oag_raceplay::front::tuning::{self, Tuning};
+use oag_raceplay::front::{Offer, Pick};
+use oag_title::prompts::{MenuButtons, Prompt};
+use oag_ui_screens::player::Player;
+use oag_ui_screens::tag_entry::Rows;
 
+mod blasts;
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
-#[path = "camera_math.rs"]
-mod math;
-mod cards;
 mod campaign;
-mod racebox;
-mod turning;
+mod cards;
 mod countdown;
 mod craft;
 mod figures;
 mod finished;
-mod home;
-mod launcher;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
+mod home;
 mod hud;
+mod launcher;
 mod light;
 mod link;
 mod loaded;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
+#[path = "camera_math.rs"]
+mod math;
 mod menu_gpu;
 mod meter;
 mod moving;
 mod music;
 mod picks;
+mod racebox;
 mod records;
 mod scene;
 mod session;
-mod ship;
 mod shadow;
+mod ship;
 mod sound;
+mod turning;
 mod variant;
 mod weapons;
 mod world;
@@ -390,14 +391,11 @@ fn offer(root: &str, language: Option<&str>) -> Result<Offer, String> {
             );
         }
     }
-    let worded = language.and_then(|name| {
-        std::fs::read_to_string(n3ds_drive::disc_offer::choices_file(name)).ok()
-    });
+    let worded = language
+        .and_then(|name| std::fs::read_to_string(n3ds_drive::disc_offer::choices_file(name)).ok());
     let text = match worded {
         Some(text) => text,
-        None => {
-            std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?
-        }
+        None => std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?,
     };
     let mut offer = Offer::parse(&text)?;
     offer.language = language.map(str::to_string);
@@ -519,7 +517,9 @@ fn turned<'a>(
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
     options.apply(&mut session.field.race.core.sim);
-    session.field.set_screen_size(options.graphics.hud_safe_area);
+    session
+        .field
+        .set_screen_size(options.graphics.hud_safe_area);
     session.field.load_camera(&options.graphics);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
@@ -666,8 +666,7 @@ fn run(
         || ["romfs:/fly", "romfs:/still"]
             .iter()
             .any(|file| std::fs::metadata(file).is_ok());
-    let mut disc =
-        menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
+    let mut disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
     let mut player = if testing {
         Player::default()
     } else {
@@ -690,6 +689,9 @@ fn run(
             session.took.0, session.took.1
         ));
         loaded::load(&mut screen, &mut race, session)?;
+        if let Some(Loaded { world, .. }) = &race {
+            report.extend(world.notes.iter().cloned());
+        }
     }
     // The picks of the race last started, the menu's once that race is gone.
     let mut last_pick = opening;
@@ -1167,25 +1169,25 @@ fn run(
                         offer.language.as_deref().unwrap_or_default(),
                     )
                     .ok()
-                .map(|mut menu| {
-                    buttons::relabel(&mut menu);
-                    let naming = naming(&player, shell.names.clone(), pad_buttons);
-                    let screens = shell
-                        .title
-                        .pause_menu
-                        .and_then(|table| shell.pause_screens.for_mode(table, mode));
-                    let (pause, taken) = Pause::open(
-                        menu,
-                        &mut options,
-                        &mut view_pick,
-                        session.field.race.camera_view(),
-                        shell.title,
-                    );
-                    if taken && !testing {
-                        picks::keep(&last_pick, &options);
-                    }
-                    (pause.with_screens(screens), naming)
-                });
+                    .map(|mut menu| {
+                        buttons::relabel(&mut menu);
+                        let naming = naming(&player, shell.names.clone(), pad_buttons);
+                        let screens = shell
+                            .title
+                            .pause_menu
+                            .and_then(|table| shell.pause_screens.for_mode(table, mode));
+                        let (pause, taken) = Pause::open(
+                            menu,
+                            &mut options,
+                            &mut view_pick,
+                            session.field.race.camera_view(),
+                            shell.title,
+                        );
+                        if taken && !testing {
+                            picks::keep(&last_pick, &options);
+                        }
+                        (pause.with_screens(screens), naming)
+                    });
                 // What is held as START is pressed is not a press on the page.
                 menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             }
@@ -1210,7 +1212,9 @@ fn run(
             if asked.changed {
                 audio.set_mix(&options.audio);
                 if let Some(Loaded { session, .. }) = &mut race {
-                    session.field.set_screen_size(options.graphics.hud_safe_area);
+                    session
+                        .field
+                        .set_screen_size(options.graphics.hud_safe_area);
                     session.field.follow_camera(&options.graphics);
                 }
                 let mix = &options.audio;
@@ -1315,8 +1319,7 @@ fn run(
             disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut lines);
             if let Some(shell) = &mut disc {
                 menu_gpu::tag(shell, &player, offer.title());
-                menu_pages =
-                    Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
+                menu_pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
             }
             for line in &lines {
                 link.line(line);
@@ -1425,7 +1428,9 @@ fn run(
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
-                let mut choice = cell_race.take().unwrap_or_else(|| self::choice(&pick, &offer));
+                let mut choice = cell_race
+                    .take()
+                    .unwrap_or_else(|| self::choice(&pick, &offer));
                 choice.hud_style.clone_from(&options.display.hud_style);
                 if choice.later_leg() {
                     dealer.again(&mut choice, now());
@@ -1484,7 +1489,10 @@ fn run(
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
-        if fresh && let Some(Loaded { session, .. }) = &mut race {
+        if fresh && let Some(Loaded { session, world }) = &mut race {
+            for note in &world.notes {
+                link.line(note);
+            }
             link.line(&format!(
                 "race {} seed {} roster {}",
                 session.choice.track,
@@ -1501,7 +1509,10 @@ fn run(
             let off = testing && hid.keys_held().contains(KeyPad::ZL);
             audio.begin(off, session);
         }
-        if fresh && autopilot && let Some(Loaded { session, .. }) = &mut race {
+        if fresh
+            && autopilot
+            && let Some(Loaded { session, .. }) = &mut race
+        {
             if !test_records {
                 session.field.leave_no_record();
             }
@@ -1615,7 +1626,10 @@ fn run(
             ran += 1;
             // What `check`'s `hash` prints for the same race, for comparing the two.
             if autopilot && session.field.race.core.sim.world.tick == 1800 {
-                link.line(&format!("tick 1800 state hash {:016x}", session.field.hash()));
+                link.line(&format!(
+                    "tick 1800 state hash {:016x}",
+                    session.field.hash()
+                ));
                 if let Some(figures) = audio.figures() {
                     link.line(&figures);
                     report.push(figures);
@@ -1695,13 +1709,11 @@ fn run(
         };
         frame.shadow = shadowed as f32;
         let laying = now();
-        world
-            .hud
-            .lay(
-                &session.field,
-                overlay.as_ref(),
-                menu.is_some() || learning || board.is_some(),
-            );
+        world.hud.lay(
+            &session.field,
+            overlay.as_ref(),
+            menu.is_some() || learning || board.is_some(),
+        );
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
             pages.lay(shell, list, options.screen_scale(offer.title()));

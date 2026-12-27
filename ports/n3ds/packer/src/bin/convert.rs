@@ -7,6 +7,8 @@
 //! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
 //! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>-<mode>-<weapons>.bin`.
 
+use n3ds_drive::fx::{effect_entry, shield_entries};
+use oag_raceplay::port_arming::{EffectModel, shield_file};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -569,7 +571,7 @@ fn main() -> Result<()> {
     let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
-    for team in dealt {
+    for team in &dealt {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             // Zone's craft is the mode's, on whatever circuit.
             let circuits = circuit_hulls
@@ -653,6 +655,46 @@ fn main() -> Result<()> {
         let entry = entry.with_context(|| format!("the title names no {name} model"))?;
         let to = PathBuf::from(format!("weapon-{name}.pack"));
         pack(out, image, entry, to, &["--weapon"])?;
+    }
+
+    // The blasts' and the shields' models, each left out where the disc has none.
+    for model in EffectModel::ALL {
+        let Some(entry) = effect_entry(model, title).filter(|e| kept.locate(e).is_some()) else {
+            println!("  no {} model", model.name());
+            continue;
+        };
+        let to = PathBuf::from(format!("effect-{}.pack", model.name()));
+        pack(out, image, entry, to, &["--weapon"])?;
+    }
+    let own_hulls = std::iter::once(None).chain(
+        title
+            .race
+            .hull_variants
+            .into_iter()
+            .flatten()
+            .map(|variant| Some(variant.stem)),
+    );
+    let mut shells = std::collections::BTreeSet::new();
+    for (team, own) in dealt
+        .iter()
+        .flat_map(|team| own_hulls.clone().map(move |o| (team, o)))
+    {
+        let file = shield_file(team, own);
+        if !shells.insert(file.clone()) {
+            continue;
+        }
+        let names = shield_entries(title, kept.layout.platform, team, own);
+        let Some(entry) = names.iter().find(|name| kept.locate(name).is_some()) else {
+            println!("  no shield shell for {team}");
+            continue;
+        };
+        pack(
+            out,
+            image,
+            entry,
+            PathBuf::from(format!("{file}.pack")),
+            &["--weapon"],
+        )?;
     }
 
     std::fs::write(out.join("choices.txt"), choices_text(&lists, title))?;

@@ -7,12 +7,13 @@ use oag_console_pack as pack;
 use oag_core::math::{Vec3, Vec4};
 use oag_raceplay::hull_pose::model_matrix_of;
 use oag_raceplay::race_camera::Picture;
+use oag_raceplay::weapon_fx::placed::models::Standing;
 
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    camera, cards, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene, shadow, ship,
-    weapons,
+    blasts, camera, cards, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene,
+    shadow, ship, weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
@@ -43,6 +44,9 @@ pub(crate) struct World {
     pub(crate) variant: Variant,
     pub(crate) flame: flame::Flame,
     pub(crate) weapons: weapons::Weapons,
+    pub(crate) blasts: blasts::Blasts,
+    /// What the load has to say, for the console's log.
+    pub(crate) notes: Vec<String>,
 }
 
 /// What [`World::draw`] puts over the race: the disc's pages, and `Team Selection`'s ship,
@@ -56,6 +60,7 @@ pub(crate) struct Seen {
     pub(crate) circuit: Vec<usize>,
     pub(crate) craft: Vec<usize>,
     pub(crate) weapons: Vec<weapons::Standing>,
+    pub(crate) blasts: Vec<Standing>,
 }
 
 /// Everything of the pictures a race takes from the files: dropped whole for another.
@@ -102,6 +107,14 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         false => countdown::Countdown::load(session.title, &session.field)?,
     };
 
+    let mut notes = session.notes.clone();
+    let own = session
+        .field
+        .slot_hulls
+        .get(session.field.race.core.player_slot())
+        .and_then(Option::as_deref);
+    let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
+
     Ok(World {
         points: circuit.path.clone(),
         circuit: road,
@@ -123,6 +136,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
         weapons: weapons::Weapons::load()?,
+        blasts,
+        notes,
     })
 }
 
@@ -160,10 +175,12 @@ impl World {
             })
             .collect();
         let weapons = self.weapons.seen(&session.field.race, &view, fov);
+        let blasts = self.blasts.seen(&session.field.race, &view, fov);
         Seen {
             circuit,
             craft,
             weapons,
+            blasts,
         }
     }
 
@@ -178,10 +195,12 @@ impl World {
         // The cards', drawn once a frame.
         let cards = self.cards.draws();
         let weapons = seen.weapons.iter().flat_map(|w| self.weapons.draws(w));
+        let blasts = seen.blasts.iter().flat_map(|b| self.blasts.draws(b));
         circuit
             .chain(cards)
             .chain(craft)
             .chain(weapons)
+            .chain(blasts)
             .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
                 (calls + 1, triangles + draw.indices as usize / 3)
@@ -310,6 +329,8 @@ impl World {
                     .draw_moving(screen, &blended, &|model| rows(view * model), &mut cards);
                 self.weapons
                     .draw(screen, &seen.weapons, true, &|model| rows(view * model));
+                self.blasts
+                    .draw(screen, &seen.blasts, &|model| rows(view * model));
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));

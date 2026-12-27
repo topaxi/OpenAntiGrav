@@ -88,3 +88,71 @@ impl Race {
         }
     }
 }
+
+/// The models a port loads for the weapon effects, beside each team's shield shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectModel {
+    Repulsor,
+    BombHemisphere,
+    BombShockwave,
+    PlasmaHalo,
+    PlasmaOuter,
+    PlasmaInner,
+    /// The shell seen from inside the craft.
+    CockpitShield,
+}
+
+impl EffectModel {
+    /// Every model, so that `ALL[model as usize] == model`.
+    pub const ALL: [Self; 7] = [
+        Self::Repulsor,
+        Self::BombHemisphere,
+        Self::BombShockwave,
+        Self::PlasmaHalo,
+        Self::PlasmaOuter,
+        Self::PlasmaInner,
+        Self::CockpitShield,
+    ];
+
+    /// The name a converted data folder files it under.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Repulsor => "repulsor",
+            Self::BombHemisphere => "bomb-hemisphere",
+            Self::BombShockwave => "bomb-shockwave",
+            Self::PlasmaHalo => "plasma-halo",
+            Self::PlasmaOuter => "plasma-outer",
+            Self::PlasmaInner => "plasma-inner",
+            Self::CockpitShield => "shield-cockpit",
+        }
+    }
+
+    /// The archive entry `title` names it by, `None` where it names none.
+    #[must_use]
+    pub fn entry(self, title: &oag_title::Title) -> Option<&'static str> {
+        let models = &title.weapon_models;
+        match self {
+            Self::Repulsor => models.repulser_field,
+            Self::BombHemisphere => models.bomb_blast_pulse.map(|m| m.hemisphere),
+            Self::BombShockwave => models.bomb_blast_pulse.map(|m| m.shockwave),
+            Self::PlasmaHalo => models.plasma_blast_pulse.map(|m| m.halo),
+            Self::PlasmaOuter => models.plasma_blast_pulse.map(|m| m.hemisphere2),
+            Self::PlasmaInner => models.plasma_blast_pulse.map(|m| m.hemisphere1),
+            Self::CockpitShield => models.cockpit_shield,
+        }
+    }
+}
+
+/// The name a converted data folder files `team`'s shield shell under, when the person's hull
+/// file is `own` (`None` for the team's own).
+#[must_use]
+pub fn shield_file(team: &str, own: Option<&str>) -> String {
+    let team = team.to_ascii_lowercase();
+    match own {
+        Some(own) if !own.eq_ignore_ascii_case("ship") => {
+            format!("shield-{team}-{}", own.to_ascii_lowercase())
+        }
+        _ => format!("shield-{team}"),
+    }
+}

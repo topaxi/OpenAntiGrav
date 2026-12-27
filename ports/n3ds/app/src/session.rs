@@ -55,6 +55,8 @@ pub(crate) struct Session {
     /// Where each craft stood before the first tick (`light::located`).
     pub(crate) before: [Option<usize>; MAX_SHIPS],
     pub(crate) effects: n3ds_drive::fx::Effects,
+    /// What the effects' loader said.
+    pub(crate) notes: Vec<String>,
     /// Whether the race hands weapons out, which is when its pads are drawn.
     pub(crate) weapons: bool,
     /// Milliseconds the load and the speed plans took.
@@ -77,7 +79,14 @@ impl Session {
         // loader.
         let loading = now();
         let mut field = Field::load("disc", &choice)?;
+        let said = field.report.len();
         let effects = field.load_effects("disc", &choice)?;
+        // What did not load; the loader's counts of what did stay out of the report.
+        let notes = field.report[said..]
+            .iter()
+            .filter(|line| !line.contains(" emitter(s)") && !line.ends_with(" bpp"))
+            .cloned()
+            .collect();
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
@@ -88,6 +97,7 @@ impl Session {
             title,
             before: light::located(&field.race),
             effects,
+            notes,
             weapons: choice.weapons,
             pick: pick.clone(),
             flown,

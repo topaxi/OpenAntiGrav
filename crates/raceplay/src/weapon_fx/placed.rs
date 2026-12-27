@@ -1,6 +1,8 @@
 //! What a port's picture is built from, seen by a camera of its own: the race's particles
 //! as quads. A port gives the lists its own blends and hands them to its GPU.
 
+pub mod models;
+
 use oag_core::math::{Mat4, Vec3};
 use oag_fx::psys::guard::GuardBand;
 use oag_fx::psys::{self, Cull, NearEye, ViewCone};

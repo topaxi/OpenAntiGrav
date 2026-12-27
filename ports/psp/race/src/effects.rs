@@ -7,10 +7,12 @@ use alloc::vec::Vec;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
+use n3ds_drive::fx::{effect_entry, shield_entries};
 use oag_fx::psys::{self, ViewCone};
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::port_arming::EffectModel;
+use oag_raceplay::weapon_fx::placed::models::{self, Which};
 use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
-use oag_raceplay::weapon_fx::shield::Shell;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{self, GuPrimitive};
 
@@ -27,16 +29,10 @@ const MOST_QUADS: usize = 1024;
 /// and 2.2 MB (`ports/psp/README.md`, "Memory"). A race without one stays under it.
 const LIST_QUADS: usize = 384;
 
-/// The models a Bomb's and a Plasma's blast and the Repulsor's ring stand as, out of the title's
-/// own entries.
+/// The models the blasts, the Repulsor's ring and the cockpit's shield stand as
+/// ([`EffectModel`]), out of the title's own entries.
 pub struct Blasts {
-    /// The Repulsor's field model, placed by `Race::repulsor_field_draws`.
-    repulsor: Option<disc::Circuit>,
-    hemisphere: Option<disc::Circuit>,
-    shockwave: Option<disc::Circuit>,
-    /// The Plasma's halo and two hemispheres, in the order `Race::plasma_blast_draws` places
-    /// them.
-    plasma: [Option<disc::Circuit>; 3],
+    models: [Option<disc::Circuit>; EffectModel::ALL.len()],
 }
 
 impl Blasts {
@@ -46,75 +42,9 @@ impl Blasts {
         title: &oag_title::Title,
         report: &mut Vec<String>,
     ) -> Self {
-        let named_entry = title.weapon_models.bomb_blast_pulse;
-        let mut named = |entry: Option<&str>| model(archives, entry?, report);
-        let hemisphere = named(named_entry.map(|entries| entries.hemisphere));
-        let shockwave = named(named_entry.map(|entries| entries.shockwave));
-        let plasma = title.weapon_models.plasma_blast_pulse;
         Self {
-            repulsor: named(title.weapon_models.repulser_field),
-            hemisphere,
-            shockwave,
-            plasma: [
-                named(plasma.map(|entries| entries.halo)),
-                named(plasma.map(|entries| entries.hemisphere2)),
-                named(plasma.map(|entries| entries.hemisphere1)),
-            ],
-        }
-    }
-
-    /// Each live blast in sight of `cone`, its textures at its own age.
-    fn draw(
-        &mut self,
-        screen: &mut gu::Gpu,
-        race: &Race,
-        camera: Mat4,
-        cone: &ViewCone,
-        weight: &mut Weight,
-    ) {
-        let eye = camera.w_axis.truncate();
-        // A model scaled to nothing is one its blast hides.
-        let shown = |model: &disc::Circuit, place: Mat4| {
-            let stretch = [place.x_axis, place.y_axis, place.z_axis]
-                .map(|axis| axis.truncate().length())
-                .into_iter()
-                .fold(0.0, f32::max);
-            stretch > 0.0 && cone.sees(place.w_axis.truncate(), model.reach() * stretch)
-        };
-        for (place, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
-            if let Some(model) = &mut self.repulsor
-                && shown(model, place)
-            {
-                model.animate(age, disc::EVERYWHERE);
-                model.draw_faded(screen, place, alpha, weight);
-            }
-        }
-        for draw in race.live_plasma_blasts(camera) {
-            for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
-            {
-                if let Some(model) = model
-                    && shown(model, place)
-                {
-                    model.animate(draw.clock, disc::EVERYWHERE);
-                    model.draw_tinted(screen, place, [tint, tint, tint, 1.0], weight);
-                }
-            }
-        }
-        for draw in race.live_bomb_blasts(eye) {
-            if draw.hemisphere_visible
-                && let Some(model) = &mut self.hemisphere
-                && shown(model, draw.hemisphere_matrix)
-            {
-                model.animate(draw.age, disc::EVERYWHERE);
-                model.draw_moving_at(screen, draw.hemisphere_matrix, weight);
-            }
-            if draw.shockwave_visible
-                && let Some(model) = &mut self.shockwave
-                && shown(model, draw.shockwave_matrix)
-            {
-                model.animate(draw.age, disc::EVERYWHERE);
-                model.draw_faded(screen, draw.shockwave_matrix, draw.shockwave_alpha, weight);
-            }
+            models: EffectModel::ALL
+                .map(|model| load_model(archives, effect_entry(model, title)?, report)),
         }
     }
 }
@@ -124,7 +54,6 @@ pub struct Shields {
     models: Vec<disc::Circuit>,
     /// Each grid slot's model.
     slots: Vec<Option<usize>>,
-    cockpit: Option<disc::Circuit>,
 }
 
 impl Shields {
@@ -146,11 +75,10 @@ impl Shields {
                 if let Some((_, at)) = loaded.iter().find(|(named, _)| named == team) {
                     return *at;
                 }
-                let dir = title.race.ships_for(team).dir;
-                let names = oag_pulse::race::shield_entry_names(dir, team, platform, team_model);
+                let names = shield_entries(title, platform, team, team_model);
                 let at = names
                     .iter()
-                    .find_map(|name| model(archives, name, report))
+                    .find_map(|name| load_model(archives, name, report))
                     .map(|model| {
                         models.push(model);
                         models.len() - 1
@@ -159,58 +87,50 @@ impl Shields {
                 at
             })
             .collect();
-        let cockpit = title
-            .weapon_models
-            .cockpit_shield
-            .unwrap_or(oag_pulse::race::COCKPIT_SHIELD);
-        Self {
-            models,
-            slots,
-            cockpit: model(archives, cockpit, report),
-        }
+        Self { models, slots }
     }
 
-    /// The shell of every craft that wears one (`Race::shield_worn`) and is in sight.
-    fn draw(&mut self, screen: &mut gu::Gpu, race: &Race, cone: &ViewCone, weight: &mut Weight) {
-        let world = &race.core.sim.world;
-        let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
-        for slot in 0..usize::from(world.ship_count) {
-            let Some(worn) = race.shield_worn(slot) else {
-                continue;
-            };
-            let shield = race.shield_of(slot);
-            let (model, scale, colour) = match worn {
-                Shell::Hull => (
-                    self.slots
-                        .get(slot)
-                        .copied()
-                        .flatten()
-                        .and_then(|at| self.models.get_mut(at)),
-                    shield.scale(),
-                    shield.shell_colour(),
-                ),
-                Shell::Cockpit => (
-                    self.cockpit.as_mut(),
-                    shield.cockpit_scale(),
-                    shield.colour(),
-                ),
-            };
-            let Some(model) = model else {
-                continue;
-            };
-            let place = oag_raceplay::hull_pose::model_matrix_of(&world.ships[slot]);
-            if !cone.sees(place.w_axis.truncate(), model.reach() * scale) {
-                continue;
-            }
-            model.animate(seconds, disc::EVERYWHERE);
-            let place = place * Mat4::from_scale(Vec3::splat(scale));
-            model.draw_tinted(screen, place, colour, weight);
+    fn of(&mut self, slot: usize) -> Option<&mut disc::Circuit> {
+        let at = self.slots.get(slot).copied().flatten()?;
+        self.models.get_mut(at)
+    }
+}
+
+/// Every model of the race's blasts and shields in sight of `cone`, its textures at its own
+/// clock.
+fn draw_models(
+    mut blasts: Option<&mut Blasts>,
+    mut shields: Option<&mut Shields>,
+    screen: &mut gu::Gpu,
+    race: &Race,
+    camera: Mat4,
+    cone: &ViewCone,
+    weight: &mut Weight,
+) {
+    for stood in models::standing(race, camera) {
+        let model = match stood.which {
+            Which::Effect(model) => blasts
+                .as_deref_mut()
+                .and_then(|blasts| blasts.models[model as usize].as_mut()),
+            Which::Shell(slot) => shields.as_deref_mut().and_then(|shields| shields.of(slot)),
+        };
+        let Some(model) = model else {
+            continue;
+        };
+        let reach = model.reach() * models::stretch(stood.place);
+        if !cone.sees(stood.place.w_axis.truncate(), reach) {
+            continue;
+        }
+        model.animate(stood.clock, disc::EVERYWHERE);
+        match stood.colour {
+            Some(colour) => model.draw_tinted(screen, stood.place, colour, weight),
+            None => model.draw_moving_at(screen, stood.place, weight),
         }
     }
 }
 
 /// The model at `entry`, or `None` with why in `report`.
-fn model(
+fn load_model(
     archives: &mut oag_assets::Archives,
     entry: &str,
     report: &mut Vec<String>,
@@ -315,18 +235,21 @@ impl Effects {
     ) {
         let (right, up, forward) = (camera.right(), camera.up(), camera.forward());
         let cone = camera.cone();
-        if let Some(blasts) = &mut self.blasts {
-            let world = Mat4::from_cols(
-                right.extend(0.0),
-                up.extend(0.0),
-                (-forward).extend(0.0),
-                camera.eye.extend(1.0),
-            );
-            blasts.draw(screen, race, world, &cone, weight);
-        }
-        if let Some(shields) = &mut self.shields {
-            shields.draw(screen, race, &cone, weight);
-        }
+        let world = Mat4::from_cols(
+            right.extend(0.0),
+            up.extend(0.0),
+            (-forward).extend(0.0),
+            camera.eye.extend(1.0),
+        );
+        draw_models(
+            self.blasts.as_mut(),
+            self.shields.as_mut(),
+            screen,
+            race,
+            world,
+            &cone,
+            weight,
+        );
         let from = crate::micros();
         self.quads.lay(
             race,
