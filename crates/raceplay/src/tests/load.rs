@@ -6,7 +6,8 @@
 
 use super::*;
 use crate::hud::{HudRoots, hud_roots};
-use oag_livery::entry::{boost_entry_name, shield_entry_names};
+use oag_livery::entry::boost_entry_name;
+use oag_pulse::race::shield_entry_names;
 
 /// The hull and its plume must come from the same family, which is the
 /// regression this guards: the plume load hardcoded `shipboost.vex` while
