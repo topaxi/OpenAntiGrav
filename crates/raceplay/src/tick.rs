@@ -548,6 +548,10 @@ impl Race {
         if self.draws() {
             self.view.advance_repulser_visual(&self.core);
         }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if self.draws() {
+            self.fx.weapons.advance_repulsors(&self.core);
+        }
 
         // After the last damage phase of the tick (weapons, contacts, craft pairs, the
         // Quake, the LeachBeam, the Repulser), so a hit that left an opponent under the

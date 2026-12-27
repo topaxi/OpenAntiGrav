@@ -1083,3 +1083,67 @@ fn a_pulse_weapon_hit_throws_the_same_sparks_with_and_without_the_view() {
 }
 
 const SPARKS_DIGEST: &str = "2288275d344ad33d60ec77047818540a944cffd5aaa7f5c8563c9e1f895aab77";
+
+const REPULSOR_DIGEST: &str = "af2e2adbb4359fc2def60c0de2b2fbc9ea8b84b982ae33bebd1ad135119e8c20";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut rings = 0;
+    let mut instances = 0;
+    for tick in 0..1800 {
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Repulser);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for (matrix, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
+            rings += 1;
+            for value in matrix.to_cols_array().into_iter().chain([alpha, age]) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        let stage = race.stage();
+        for playing in race
+            .repulsor_handles_for_tests()
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) {
+                instances += 1;
+                for value in at.to_array().into_iter().chain(up.to_array()) {
+                    digest.update(value.to_bits().to_le_bytes());
+                }
+            }
+        }
+    }
+    assert!(
+        rings > 0 && instances > 0,
+        "{rings} rings, {instances} instances"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        REPULSOR_DIGEST,
+        "{rings} ring ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}

@@ -390,7 +390,7 @@ mod readout;
 mod rear_markers;
 mod reconcile;
 pub mod replay;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod repulser_field;
 mod respawn;
 mod results;

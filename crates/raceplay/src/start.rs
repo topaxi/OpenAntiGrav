@@ -1189,8 +1189,7 @@ impl Race {
                 emp_effect: None,
                 emp_fork_effect: None,
                 emp_repulsor: None,
-                repulser_effects: [[None; 4]; oag_weapons::projectile::repulser::POOL_SIZE],
-                repulser_fields: [None; oag_weapons::projectile::repulser::POOL_SIZE],
+                repulsors: Default::default(),
                 mag_floor_fx: Default::default(),
                 magstrip_wake: magstrip_wake.map(|anchors| {
                     if magstrip_pob {

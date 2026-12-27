@@ -2,7 +2,7 @@
 //! calls into [`super::WeaponStage`].
 
 use oag_core::Rng;
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 use oag_fx::psys;
 use oag_fx::shield::ShipShield;
 use oag_gameplay::MAX_SHIPS;
@@ -15,6 +15,7 @@ use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
 use super::plasma::PlasmaBlasts;
+use super::repulsor::Repulsors;
 use super::sparks::{HIT_SPARK_SEVERITY, Sparks, spark_severity};
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
 use crate::contact_gates::Fired;
@@ -45,6 +46,7 @@ pub(crate) struct PortWeaponFx {
     pub(super) plasma: PlasmaBlasts,
     absorb: AbsorbBursts,
     hit_sparks: Sparks,
+    repulsors: Repulsors,
     quake: [Option<psys::Playing>; 2],
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
@@ -77,6 +79,7 @@ impl Default for PortWeaponFx {
             plasma: PlasmaBlasts::default(),
             absorb: AbsorbBursts::default(),
             hit_sparks: Sparks::new(Vec::new()),
+            repulsors: Repulsors::default(),
             quake: [None; 2],
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
@@ -95,6 +98,19 @@ impl PortWeaponFx {
         &[Option<psys::Playing>; MAX_PROJECTILES],
     ) {
         (&self.head, &self.orbit)
+    }
+
+    pub(super) fn repulsor_draws(
+        &self,
+        core: &SimRace,
+    ) -> [Option<(Mat4, f32, f32)>; oag_weapons::projectile::repulser::POOL_SIZE] {
+        self.repulsors.draws(core)
+    }
+
+    pub(super) fn repulsor_handles(
+        &self,
+    ) -> [[Option<psys::Playing>; 4]; oag_weapons::projectile::repulser::POOL_SIZE] {
+        self.repulsors.effects
     }
 
     pub(super) fn quake_handles(&self) -> [Option<psys::Playing>; 2] {
@@ -275,6 +291,15 @@ impl PortWeaponFx {
             trigger,
             spark_severity(damaged, impulse),
         );
+    }
+
+    /// The Repulsors' particles and field models, after the simulation has moved the waves.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn advance_repulsors(&mut self, core: &SimRace) {
+        if self.armed {
+            self.repulsors.advance(core, &mut self.stage, &self.handles);
+        }
     }
 
     pub(crate) fn advance_shields(&mut self, core: &SimRace) {

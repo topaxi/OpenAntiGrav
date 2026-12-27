@@ -385,15 +385,8 @@ pub struct RaceView {
     pub(super) emp_effect: Option<psys::Playing>,
     /// The same effect on the wave's second front, once it has forked.
     pub(super) emp_fork_effect: Option<psys::Playing>,
-    /// Per [`oag_gameplay::World::repulsers`] slot, the four instances a live
-    /// Repulser carries: its blast, its forward and backward wave, then its
-    /// fork wave. See `RaceView::advance_repulser_visual`.
-    pub(super) repulser_effects:
-        [[Option<psys::Playing>; 4]; oag_weapons::projectile::repulser::POOL_SIZE],
-    /// Per [`oag_gameplay::World::repulsers`] slot, its field model's eases -
-    /// see [`repulser_field`].
-    pub(super) repulser_fields:
-        [Option<repulser_field::Field>; oag_weapons::projectile::repulser::POOL_SIZE],
+    /// The Repulsors' instances and field models ([`crate::weapon_fx::repulsor`]).
+    pub(super) repulsors: crate::weapon_fx::repulsor::Repulsors,
     /// Per ship slot, whether its magstrip effect is showing - see
     /// [`mag_floor_fx`].
     pub(super) mag_floor_fx: [mag_floor_fx::Shown; MAX_SHIPS],

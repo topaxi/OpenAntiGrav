@@ -27,8 +27,11 @@ const MOST_QUADS: usize = 1024;
 /// and 2.2 MB (`ports/psp/README.md`, "Memory"). A race without one stays under it.
 const LIST_QUADS: usize = 384;
 
-/// The two models a Bomb's blast stands as, out of the title's own entries.
+/// The models a Bomb's and a Plasma's blast and the Repulsor's ring stand as, out of the title's
+/// own entries.
 pub struct Blasts {
+    /// The Repulsor's field model, placed by `Race::repulsor_field_draws`.
+    repulsor: Option<disc::Circuit>,
     hemisphere: Option<disc::Circuit>,
     shockwave: Option<disc::Circuit>,
     /// The Plasma's halo and two hemispheres, in the order `Race::plasma_blast_draws` places
@@ -49,6 +52,7 @@ impl Blasts {
         let shockwave = named(named_entry.map(|entries| entries.shockwave));
         let plasma = title.weapon_models.plasma_blast_pulse;
         Self {
+            repulsor: named(title.weapon_models.repulser_field),
             hemisphere,
             shockwave,
             plasma: [
@@ -77,6 +81,14 @@ impl Blasts {
                 .fold(0.0, f32::max);
             stretch > 0.0 && cone.sees(place.w_axis.truncate(), model.reach() * stretch)
         };
+        for (place, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
+            if let Some(model) = &mut self.repulsor
+                && shown(model, place)
+            {
+                model.animate(age, disc::EVERYWHERE);
+                model.draw_faded(screen, place, alpha, weight);
+            }
+        }
         for draw in race.plasma_blast_draws(camera).iter().flatten() {
             for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
             {

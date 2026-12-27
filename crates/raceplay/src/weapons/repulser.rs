@@ -126,127 +126,13 @@ impl Race {
 
 #[cfg(feature = "view")]
 impl RaceView {
-    /// Keeps each live Repulser's three particle instances where the original
-    /// keeps them, and releases them when it retires.
-    ///
-    /// - [`Trigger::RepulserBlast`] starts on the Repulser's first tick
-    ///   (`Repulser_Init`) at the firer and follows the firer from then on,
-    ///   because the matrix it is anchored to (`+0x1a0`) is rebuilt from the
-    ///   firer's node every tick.
-    /// - Two [`Trigger::Repulser`]s start on the tick the waves start
-    ///   (`Repulser_SpawnWaves`) and follow the two wave centres.
-    /// - A third [`Trigger::Repulser`] starts on the update a wave forks at a
-    ///   split. All four are released when the slot empties (`Repulser_Reset`).
-    ///
-    /// The field model `Data\Weapons\pulse_repulsorwave.vex` steps here too
-    /// ([`crate::RaceView::advance_repulser_fields`]), and the blast takes the field's
-    /// unscaled basis turned by its spin, the matrix `+0x1a0` it is anchored
-    /// to (`Repulser_UpdateFieldModel`, `0x08876168`).
+    /// Moves the Repulsors' effects and field models ([`weapon_fx::repulsor`]) and starts the
+    /// screen flash at a firer whose waves start this tick.
     pub(crate) fn advance_repulser_visual(&mut self, core: &SimRace) {
-        let dt = core.sim.dt;
-        self.advance_repulser_fields(core);
-        for index in 0..core.sim.world.repulsers.len() {
-            let handles = self.repulser_effects[index];
-            let Some(repulser) = core.sim.world.repulsers[index] else {
-                for playing in handles.into_iter().flatten() {
-                    self.stage.release(playing);
-                }
-                self.repulser_effects[index] = [None; 4];
-                continue;
-            };
-            let firer = core.sim.world.ships[repulser.owner as usize]
-                .physics
-                .body
-                .position;
-            // The first tick, and only the first: a refused attach is not
-            // retried later, so the blast cannot appear late.
-            if handles[0].is_none() && repulser.age <= dt * 1.5 {
-                if let Some(effect) = self.handles.get(Trigger::RepulserBlast).cloned() {
-                    let playing = self.stage.attach(&effect, firer, 1.0);
-                    // `Repulser_SpawnBlastEffect` hands `Psys_Spawn_q` its `+0x1a0` by
-                    // pointer (`param_5 = 1`), so the beads (flag `0x2`) ride it.
-                    if let Some(playing) = playing {
-                        self.stage.set_rides_frame(playing, true);
-                    }
-                    self.repulser_effects[index][0] = playing;
-                }
-            } else if let Some(playing) = handles[0] {
-                self.stage.follow(playing, firer);
-            }
-            if let (Some(playing), Some(field), Some((_, sample, _))) = (
-                self.repulser_effects[index][0],
-                self.repulser_fields[index],
-                core.sim.spline.nearest(firer),
-            ) {
-                let (side, up, _) = crate::repulser_field::field_basis(
-                    Vec3::from_array(sample.lateral),
-                    Vec3::from_array(sample.down),
-                );
-                self.stage.orient(playing, up);
-                let spun = oag_core::math::Quat::from_axis_angle(up, field.spin) * side;
-                self.stage.stretch(playing, 1.0, spun);
-            }
-            let Some(fronts) = repulser.fronts else {
-                continue;
-            };
-            // The spawn tick is the one where the fronts have not moved. It is
-            // also when `Repulser_SpawnWaves` starts screen flash kind 2 at the
-            // firer (`FUN_088f00c0(.., 2, ..)`, `0x088765ac`).
-            let spawning = fronts[0].previous == fronts[0].point && handles[1].is_none();
-            if spawning && let Some(flash) = &mut self.screen_flash {
+        let spawned = self.repulsors.advance(core, &mut self.stage, &self.handles);
+        for firer in spawned.into_iter().flatten() {
+            if let Some(flash) = &mut self.screen_flash {
                 flash.start(oag_fx::flash::REPULSER, firer);
-            }
-            // The fork's own `WO_REPULSER` (`REP2`, `0x32504552`), started on the
-            // update it forks (`Repulser_AdvanceWave`, `0x08876914`) and anchored
-            // at `+0xe0`, its matrix.
-            let fork = repulser
-                .fork
-                .map(|fork| (fork.front, fork.front.previous == fork.front.point));
-            let waves = [
-                Some((fronts[0], spawning)),
-                Some((fronts[1], spawning)),
-                fork,
-            ];
-            for (slot, (front, starts)) in waves
-                .into_iter()
-                .enumerate()
-                .filter_map(|(slot, wave)| Some((slot, wave?)))
-            {
-                let playing = match handles[1 + slot] {
-                    Some(playing) => {
-                        self.stage.follow(playing, front.point);
-                        Some(playing)
-                    }
-                    None if starts => {
-                        let effect = self.handles.get(Trigger::Repulser).cloned();
-                        let attached = effect.and_then(|e| self.stage.attach(&e, front.point, 1.0));
-                        self.repulser_effects[index][1 + slot] = attached;
-                        attached
-                    }
-                    None => None,
-                };
-                // `Repulser_AdvanceWave` builds the wave's matrix at unit scale
-                // with `Y` the point's negated `down` and `Z` `across x up`
-                // negated for direction 0, so `X` (`Y x Z`) is `-across` for the
-                // forward wave and its fork and `across` for the backward one:
-                // either way `Z` is the wave's travel, and shape 8's half ring
-                // bows ahead of it. It then sets the instance's extent co-factor
-                // (`+0x2c`) to the distance between the track's two edges over
-                // `100` (`0x08876fc0..0x08877020`), so the root's `50` is half
-                // the track's width. The same frame and width here, from the
-                // nearest spline sample to the wave's centre.
-                if let Some(playing) = playing
-                    && let Some((_, sample, _)) = core.sim.spline.nearest(front.point)
-                {
-                    let lateral = Vec3::from_array(sample.lateral);
-                    let backward = slot == 1;
-                    let across = if backward { lateral } else { -lateral };
-                    let up = -Vec3::from_array(sample.down);
-                    let width =
-                        (lateral * (sample.half_width_left + sample.half_width_right)).length();
-                    self.stage.orient(playing, up);
-                    self.stage.stretch(playing, width / 100.0, across);
-                }
             }
         }
     }

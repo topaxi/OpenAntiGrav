@@ -8,7 +8,7 @@
 //! stage that a port does not.
 
 use oag_core::Rng;
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
 use oag_weapons::projectile::MAX_PROJECTILES;
@@ -25,6 +25,7 @@ pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
 pub(crate) mod quake;
+pub(crate) mod repulsor;
 mod riding;
 pub mod shield;
 pub(crate) mod sparks;
@@ -188,5 +189,28 @@ impl Race {
         return self.view.quake_effect;
         #[cfg(not(feature = "view"))]
         return self.fx.weapons.quake_handles();
+    }
+
+    /// Each Repulsor's field model this tick: matrix, alpha and age.
+    #[must_use]
+    pub fn repulsor_field_draws(
+        &self,
+    ) -> [Option<(Mat4, f32, f32)>; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.repulser_field_draws();
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_draws(&self.core);
+    }
+
+    /// Each Repulsor pool slot's effect instances, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn repulsor_handles_for_tests(
+        &self,
+    ) -> [[Option<psys::Playing>; 4]; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.view.repulsors.effects;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_handles();
     }
 }

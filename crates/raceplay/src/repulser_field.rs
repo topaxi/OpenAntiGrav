@@ -33,8 +33,12 @@
 //! where the original steps `(int)(dt / (1/60))` times (the same choice
 //! `bomb_blast` makes; see `ship-shockwave.md`).
 
-use super::*;
+use oag_core::math::{Mat4, Vec3};
+#[cfg(feature = "view")]
 use oag_weapons::projectile::repulser::POOL_SIZE;
+
+#[cfg(feature = "view")]
+use crate::Race;
 
 /// One `(target, rate)` ease, stepped `current += (target - current) * rate`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -196,51 +200,19 @@ pub(super) fn field_basis(lateral: Vec3, down: Vec3) -> (Vec3, Vec3, Vec3) {
     (side, up, forward)
 }
 
+#[cfg(feature = "view")]
 impl Race {
-    /// This tick's model matrix, alpha and the Repulser's age (the texture
-    /// track's time: `Repulser_Init` seeds the model with
-    /// `Node_SetAnimTimeTree(0.0)`) for every pool slot with a live field and
-    /// a spline sample under its firer.
+    /// The field models of [`crate::weapon_fx::repulsor::Repulsors::draws`], with a borrowed
+    /// Detonator ring in the first slot when no Repulsor holds it.
     #[must_use]
     pub(crate) fn repulser_field_draws(&self) -> [Option<(Mat4, f32, f32)>; POOL_SIZE] {
-        std::array::from_fn(|index| {
-            if index == 0 && self.core.sim.world.repulsers[0].is_none() {
-                return self.emp_repulsor_draw();
-            }
-            let field = self.view.repulser_fields[index]?;
-            let repulser = self.core.sim.world.repulsers[index]?;
-            let firer = self.core.sim.world.ships[repulser.owner as usize]
-                .physics
-                .body
-                .position;
-            let (_, sample, _) = self.core.sim.spline.nearest(firer)?;
-            let matrix = field_matrix(
-                firer,
-                Vec3::from_array(sample.lateral),
-                Vec3::from_array(sample.down),
-                field.scale(),
-            );
-            Some((matrix, field.drawn_alpha(), repulser.age))
-        })
+        let mut draws = self.view.repulsors.draws(&self.core);
+        if self.core.sim.world.repulsers[0].is_none() {
+            draws[0] = self.emp_repulsor_draw();
+        }
+        draws
     }
 }
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(feature = "view")]
-impl RaceView {
-    /// Steps every live Repulser's field model one tick, starting one on the
-    /// tick its slot fills and dropping it when the slot empties. Called from
-    /// [`crate::RaceView::advance_repulser_visual`].
-    pub(crate) fn advance_repulser_fields(&mut self, core: &SimRace) {
-        for index in 0..POOL_SIZE {
-            let Some(repulser) = core.sim.world.repulsers[index] else {
-                self.repulser_fields[index] = None;
-                continue;
-            };
-            let field = self.repulser_fields[index].get_or_insert_with(Field::new);
-            field.step(repulser.age, repulser.fronts.is_some());
-        }
-    }
-}
