@@ -357,6 +357,18 @@ fn main() -> Result<()> {
                 Default::default(),
             )
             .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
+            // And the Team Selection a cell of it opens.
+            n3ds_drive::team_select::TeamSelect::open(&n3ds_drive::team_select::Opening {
+                source: image,
+                title,
+                layout: &worded.layout,
+                strings: &worded.strings,
+                records: &Default::default(),
+                teams: &lists.teams,
+                mode: oag_race::Mode::SingleRace,
+                selected: &lists.teams[0].id,
+            })
+            .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {

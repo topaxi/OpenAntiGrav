@@ -1,12 +1,13 @@
-//! `RACE CAMPAIGN`'s screens on the 3DS: `n3ds_drive::campaign` over its own textures, laid as
-//! the menu's pages are.
+//! `RACE CAMPAIGN`'s screens on the 3DS: `n3ds_drive::campaign` and the `Team Selection` a cell
+//! opens (`n3ds_drive::team_select`), each over its own textures, laid as the menu's pages are.
 
 use n3ds_drive::Input;
 use n3ds_drive::campaign::{Campaign, Look, Outcome};
 use n3ds_drive::menu::cell_choice;
 use n3ds_drive::shell::{self, Shell};
+use n3ds_drive::team_select::{CellOutcome, ForCell, Opening, TeamSelect};
 use oag_raceplay::front::{Offer, Pick};
-use oag_tables::race_campaign::Difficulty;
+use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui::frontend::{Draw, Placed};
 
 use crate::menu_gpu::Pages;
@@ -17,6 +18,38 @@ pub struct Screens {
     placed: Vec<(String, Placed)>,
     /// The menu's pages, set aside while these are up.
     menu_pages: Option<Pages>,
+    /// `Team Selection`, while a confirmed cell waits on its team.
+    team: Option<Box<Team>>,
+}
+
+struct Team {
+    for_cell: ForCell,
+    placed: Vec<(String, Placed)>,
+    /// The campaign's pages, set aside while the team's are up.
+    campaign_pages: Option<Pages>,
+}
+
+/// What a frame's presses asked of the host.
+pub enum Asked {
+    Stay,
+    /// Back off `Grid Selection`: the menu again.
+    Closed,
+    /// Back off a cell's `Team Selection`, with the team the cursor was on.
+    Browsed(String),
+    Race {
+        cell: Box<Cell>,
+        difficulty: Difficulty,
+        /// What `Team Selection` picked; `None` where it did not open.
+        team: Option<String>,
+    },
+}
+
+/// What a frame's presses are read against.
+pub struct Host<'a> {
+    pub shell: &'a Shell,
+    pub offer: &'a Offer,
+    pub pick: &'a Pick,
+    pub keeper: &'a Keeper,
 }
 
 impl Screens {
@@ -56,17 +89,106 @@ impl Screens {
                 campaign,
                 placed,
                 menu_pages,
+                team: None,
             },
             lines,
         ))
     }
 
-    pub fn update(&mut self, input: &mut Input) -> Outcome {
-        self.campaign.update(input)
+    /// One frame's presses, and the loader's lines.
+    pub fn update(
+        &mut self,
+        input: &mut Input,
+        host: &Host<'_>,
+        pages: &mut Option<Pages>,
+    ) -> (Asked, Vec<String>) {
+        if let Some(team) = &mut self.team {
+            return (
+                match team.for_cell.update(input) {
+                    CellOutcome::Stay => Asked::Stay,
+                    CellOutcome::Back(browsed) => {
+                        self.leave_team(pages);
+                        self.campaign.back_to_grids();
+                        Asked::Browsed(browsed)
+                    }
+                    CellOutcome::Race {
+                        cell,
+                        difficulty,
+                        team,
+                    } => {
+                        self.leave_team(pages);
+                        Asked::Race {
+                            cell,
+                            difficulty,
+                            team: Some(team),
+                        }
+                    }
+                },
+                Vec::new(),
+            );
+        }
+        match self.campaign.update(input) {
+            Outcome::Stay => (Asked::Stay, Vec::new()),
+            Outcome::Closed => (Asked::Closed, Vec::new()),
+            Outcome::Race { cell, difficulty } => {
+                match self.open_team(host, &cell, difficulty, pages) {
+                    Ok(lines) => (Asked::Stay, lines),
+                    // A data folder made before the page was recorded flies the RACE page's team.
+                    Err(error) => (
+                        Asked::Race {
+                            cell,
+                            difficulty,
+                            team: None,
+                        },
+                        vec![error],
+                    ),
+                }
+            }
+        }
+    }
+
+    fn open_team(
+        &mut self,
+        host: &Host<'_>,
+        cell: &Cell,
+        difficulty: Difficulty,
+        pages: &mut Option<Pages>,
+    ) -> Result<Vec<String>, String> {
+        let shell = host.shell;
+        let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
+        let records = host.keeper.store();
+        let (page, lines) = TeamSelect::open(&Opening {
+            source: "disc",
+            title: shell.title,
+            layout: &shell.layout,
+            strings: &shell.strings,
+            records: &records,
+            teams: &host.offer.teams,
+            mode,
+            selected: &host.pick.team,
+        })?;
+        let faces =
+            [shell::ROWS, shell::BODY, shell::TITLE].map(|slot| shell.atlases[slot].as_ref());
+        let own = Pages::of(page.sheet(), faces, 2).ok_or("out of memory for Team Selection")?;
+        let placed = page.sheet().entries().to_vec();
+        let campaign_pages = pages.replace(own);
+        self.team = Some(Box::new(Team {
+            for_cell: ForCell::new(page, Box::new(cell.clone()), difficulty),
+            placed,
+            campaign_pages,
+        }));
+        Ok(lines)
+    }
+
+    fn leave_team(&mut self, pages: &mut Option<Pages>) {
+        if let Some(team) = self.team.take() {
+            *pages = team.campaign_pages;
+        }
     }
 
     /// Writes the rung and cursor left, and gives `pages` the menu's back.
     pub fn close(mut self, keeper: &mut Keeper, pages: &mut Option<Pages>) -> Vec<String> {
+        self.leave_team(pages);
         let campaign = &mut self.campaign;
         let lines = keeper.change(|store| campaign.keep(store));
         *pages = self.menu_pages.take();
@@ -82,19 +204,29 @@ impl Screens {
             frame: &shell.frame,
             strings: &shell.strings,
         };
+        let pictures = self.team.as_ref().map_or(&self.placed, |team| &team.placed);
         let placed = |src: &str| {
-            self.placed
+            pictures
                 .iter()
                 .find(|(name, _)| name == src)
                 .map(|(_, placed)| *placed)
         };
-        let footer = self.campaign.footer();
         // The grid is not the screen's shape: what it leaves is black.
         let mut list = vec![Draw::Fill {
             rect: [-wide / 4.0, -high / 4.0, wide * 1.5, high * 1.5],
             color: [0.0, 0.0, 0.0, 1.0],
         }];
-        list.extend(self.campaign.draw(&look, &placed, (rows, None), &footer));
+        if let Some(team) = &self.team {
+            let measure = oag_ui_screens::shell::fonts::text_ink(rows, shell.pens);
+            list.extend(
+                team.for_cell
+                    .page()
+                    .draw(&look, &placed, &measure, (rows, None)),
+            );
+        } else {
+            let footer = self.campaign.footer();
+            list.extend(self.campaign.draw(&look, &placed, (rows, None), &footer));
+        }
         Some(list)
     }
 }

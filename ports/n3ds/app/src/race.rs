@@ -24,7 +24,7 @@ use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::folders;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
-use n3ds_drive::campaign::Outcome as Campaigned;
+use campaign::Asked;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::luck::Dealer;
 use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
@@ -1250,15 +1250,43 @@ fn run(
             if !hid.keys_held().is_empty() {
                 touched = at;
             }
-            let outcome = screens.update(&mut menu_input);
-            if !matches!(outcome, Campaigned::Stay)
+            let outcome = match (&menu, &disc) {
+                (Some(shown_menu), Some(shell)) => {
+                    let host = campaign::Host {
+                        shell,
+                        offer: &offer,
+                        pick: shown_menu.pick(),
+                        keeper: &keeper,
+                    };
+                    let (asked, lines) = screens.update(&mut menu_input, &host, &mut world.pages);
+                    for line in lines {
+                        link.line(&line);
+                    }
+                    asked
+                }
+                _ => Asked::Closed,
+            };
+            if let Asked::Browsed(team) = &outcome
+                && let Some(shown_menu) = &mut menu
+            {
+                shown_menu.pick_team(team);
+            }
+            if !matches!(outcome, Asked::Stay | Asked::Browsed(_))
                 && let Some(screens) = campaign.take()
             {
                 for line in screens.close(&mut keeper, &mut world.pages) {
                     link.line(&line);
                 }
             }
-            if let Campaigned::Race { cell, difficulty } = outcome {
+            if let Asked::Race {
+                cell,
+                difficulty,
+                team,
+            } = outcome
+            {
+                if let (Some(team), Some(shown_menu)) = (team, &mut menu) {
+                    shown_menu.pick_team(&team);
+                }
                 let pick = menu.as_ref().map_or(&session.pick, Front::pick);
                 match cell_choice(pick, &offer, &cell, difficulty) {
                     Ok(race) => {
