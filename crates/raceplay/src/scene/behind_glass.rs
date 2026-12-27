@@ -495,7 +495,8 @@ impl Target {
         let matrix = surface.map_or(matrix, |height| clip_below(matrix, height));
         for drawable in [&self.alternate, &self.primary].into_iter().flatten() {
             drawable.write(queue, matrix, Mat4::IDENTITY, matrix);
-            drawable.write_anims(queue, seconds);
+            // The materials' clock, which a capture imposes (`write_scenery_anims`).
+            drawable.write_anims(queue, scene.time[0]);
             drawable.write_node_anims(queue, seconds);
         }
     }

@@ -526,6 +526,14 @@ under `NO_COLOR` or a pipe (`FORCE_COLOR=1` forces it). It does not re-run
 the pair scripts' checks on ours (pose read back from our trace, settings read back): a change that moves our pose
 shows up only in the picture and the scores.
 
+### What got worse (2026-12-27)
+
+`just compare-rerender-ours --regressions [--only <substring>] [DIR]` closes the run with a list per title (a tour's is
+`tours/<title>`): how many places moved either way by more than 0.05 mean grey, the four best, and every place worse by
+more than 0.05 than the picture it replaced (`previous_ours`, so the comparison is against what was on disk before this
+run; a second run compares with the first). It exits 2 when one place is worse by more than 1.0, and 1 as usual when a
+pair did not render. `--no-build` and `--no-page` combine with it; `compare-publish` does not pass it.
+
 ### The Safe Area Setting a pair's original ran at (2026-10-27, `pair-safe-area`)
 
 HD draws its HUD and front end at the player's `Safe Area Setting` ([hd-hud](../formats/hd-hud.md), "The whole HUD is drawn
@@ -3072,6 +3080,11 @@ checked against the release's own digest), extracted under `data/tools/rpcs3-205
 line the emulator logged and the AppImage's sha256. On it the published Talon's grid reproduces: mean luminance of the
 original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boot; confidence 70).
 
+- **Pairs are written to `<work>/staging` first** (`data/scratch/<lane>/tour/staging`, 2026-12-27), and a circuit moves into
+  `--tours` only once every place of it is a pair (a `--places` retake: only once all the named ones are), its folder
+  swapped whole, with the paths in its `pair.json` rewritten. A tour that dies half way leaves the tours as they were; the
+  next run takes what is missing from both and moves the circuit (`scripts/tour_places.py`, `commit`). So a circuit with a
+  place that is always refused (below) never moves by itself: its pairs stay in staging.
 - **`OAG_COMPARE_PLATFORM` must be set at boot.** The video settings are written into the private config when RPCS3
   starts: without it the emulator's own overlays are on and a "hold START to resume" popup is in the frame.
 - **A cold boot per layout** (a restored save state paints garbage on the glass). `OAG_HD_MENU_WAIT` holds the walk's first
@@ -3101,7 +3114,7 @@ ours was rendered again with its scenery clock shifted; no shift tried rules out
 | --- | --- |
 | Moa Therma, both directions, the glass floor and side windows | ours bright cyan and pulsing once a second; the original is dark blue at each place. Sweeping Reverse 50 % in 0.1 s steps, ours' floor green stays at 69 to 137 of 255 against the original's 38 |
 | Metropia 50 % (both directions) and 83 % | floor and side panels pulse orange or teal in ours, dark blue in the original at 0.7, 1.9 and 3.3 s shifts too; the 83 % right wall black against reflective, floor paint dark against light grey |
-| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing |
+| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing (drawn since; what is left at reverse 67 % is each puff's roll, which the pair does not record: [clouds.md](../ghidra/functions/psp-pulse-usa/clouds.md)) |
 | Sol 2 83 %, Ubermall Reverse 83 % | advert banners show a white hex pattern, or plain magenta, instead of the advert |
 | Anulpha Pass 33 % and 50 %, Reverse 17 % | a phase offset: both sides pulse green, at different times. Forward, ours is green where the original is dark and matches 1.9 s later; Reverse, the original is green where ours is dark |
 | Tech de Ra Reverse 83 % | the orange lettering on the gantry banner is missing in ours at four scenery clocks |

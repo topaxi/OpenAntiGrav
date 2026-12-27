@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, omega, 2048]
-updated: 2026-12-23
-summary: "Named HD families wired; Omega and_waterfall and glowtint open; captures use world clock"
+updated: 2026-12-27
+summary: "Named HD families wired; Omega and_waterfall and glowtint open"
 difficulty: medium (30)
 ---
 
@@ -29,11 +29,6 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   vertices may not share the pose's frame). Needs a camera that lands on one.
 - **The crowd (`nr_crowd_bustle`) is wired** (2026-12-01, rcsmaterial.md "The crowd"). Open:
   no original frame of the wired Omega and 2048 crowds (`fc08_Effects_Crowd`, `NR_crowd_bustle`).
-- **A capture feeds our shader `time` the world clock, the original uses its frame context clock**
-  (`flame_clock_s - 0.06`, `c[463]`). Feeding the HD pairs' recorded clock as the `time` of every
-  scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five
-  circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
-  rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
 - **A 2048 race does not show `and_waterfall`**. Not seen on the original either at four held poses,
   but whether it ever draws it is open (the off-road poses leave out other scenery too;

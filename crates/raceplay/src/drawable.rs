@@ -854,6 +854,14 @@ impl Drawable {
         );
     }
 
+    /// The clock [`Self::write_anims`] last wrote the material tables at.
+    #[cfg(test)]
+    pub(super) fn material_clock_for_tests(&self) -> Option<f32> {
+        let bits = self.anims_at.load(std::sync::atomic::Ordering::Relaxed);
+        let bits = u32::try_from(bits.checked_sub(1)?).ok()?;
+        Some(f32::from_bits(bits))
+    }
+
     /// Samples every `Anim Transform` this model carries at `seconds` and
     /// uploads the matrix table the vertex shader indexes.
     ///
