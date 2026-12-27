@@ -112,7 +112,9 @@ The same code gives the consoles:
 
 - the impact shake on a wall, craft or weapon hit and on the two explosions of the player's craft;
 - the static a weapon hit throws over the cockpit view;
-- the flight over the grid before the start, skipped by Cross as on the desktop;
+- the flight over the grid before the start, skipped by Cross as on the desktop, with the track
+  panel over it (`oag_raceplay::track_panel`, placed by `DrawLists::anchored`; its pictures go
+  once it has faded);
 - the circuit's own camera on the player's wreck, and the spectator behind the end-race panels.
 
 While the camera stands away from the craft (the last three) a port masks its draws by that
@@ -120,8 +122,8 @@ camera's own section (`Race::off_craft_section`), not by the craft's. Each conso
 static's two strips itself; the node, its offsets and its noise are the camera's.
 
 Not shared with the consoles: the flights a transit seat or the demo camera flies, the lift a
-Quake wave gives the camera, the d-pad on the race-end photo screen, the track panel over the
-flight and the flight's voice-over.
+Quake wave gives the camera, the d-pad on the race-end photo screen and the flight's
+voice-over.
 
 The PSP draws the flaps of the ISO's hulls only. The converted-folder race behind the `quick.txt`
 measuring words, which a player's card has no files for, keeps them shut.

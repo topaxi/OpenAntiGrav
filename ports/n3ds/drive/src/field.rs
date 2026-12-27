@@ -215,6 +215,9 @@ pub struct Field {
     hulls: Vec<Option<Occluder>>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
+    /// The track panel over the flight; `None` once it has faded, and where the title and
+    /// disc have none.
+    pub panel: Option<Box<oag_raceplay::track_panel::Assets>>,
     /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
     screen_scale: f32,
     /// The FIELD OF VIEW row, which a draw composes into the camera.
@@ -335,6 +338,14 @@ impl Field {
             &choice.class,
             &mut report,
         );
+        let panel = oag_raceplay::load_track_panel(
+            &mut disc.archives,
+            disc.title,
+            &choice.track,
+            choice.language.as_deref(),
+            &mut report,
+        )
+        .map(Box::new);
         race.set_cockpit_hit(oag_raceplay::load_cockpit_hit_noise(
             &mut disc.archives,
             disc.title,
@@ -346,6 +357,7 @@ impl Field {
         Ok(Self {
             title: disc.title,
             circuit_hull,
+            panel,
             record,
             stats,
             filing,
@@ -639,7 +651,23 @@ impl Field {
         self.tick(InputSnapshot::EMPTY);
     }
 
+    /// The track panel over the flight as this tick leaves it, placed on a screen of
+    /// `viewport` pixels.
+    #[must_use]
+    pub fn panel_lists(
+        &self,
+        viewport: (f32, f32, f32, f32),
+    ) -> Option<oag_ui_screens::track_panel::Anchored> {
+        let progress = self.race.track_panel_progress()?;
+        let panel = self.panel.as_ref()?;
+        Some(panel.draw_lists(progress).anchored(viewport))
+    }
+
     pub fn tick(&mut self, player: InputSnapshot) {
+        // The panel's pictures go once it has faded and the world has started.
+        if self.race.core.sim.world.tick > 0 && self.race.track_panel_progress().is_none() {
+            self.panel = None;
+        }
         let slot = self.race.core.player_slot();
         self.race
             .set_look_back(player.buttons.is_held(crate::Button::Triangle));

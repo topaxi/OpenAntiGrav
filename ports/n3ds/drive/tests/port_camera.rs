@@ -271,3 +271,26 @@ fn raced_field() -> Option<Box<Field>> {
     }
     Some(Box::new(field))
 }
+
+/// Red if a port's flight has no track panel over it, or keeps its pictures after the fade.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_flight_shows_the_track_panel_and_lets_it_go() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    field.play_flyby();
+    for _ in 0..seconds(1.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let lists = field
+        .panel_lists((0.0, 0.0, 400.0, 240.0))
+        .expect("the flight's panel");
+    assert!(!lists.top.is_empty() && !lists.body.is_empty());
+    for _ in 0..seconds(60.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(field.panel.is_none(), "the panel's pictures were kept");
+}

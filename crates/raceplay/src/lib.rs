@@ -226,6 +226,8 @@ mod ammo_gauge;
 mod cockpit_hit;
 #[cfg(feature = "camera")]
 pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
+pub use load::load_panel as load_track_panel;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]
@@ -453,7 +455,7 @@ mod texture_sink;
 mod tick;
 pub mod timeline;
 pub mod tournament;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub mod track_panel;
 pub mod track_race;
 pub mod transit;

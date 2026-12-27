@@ -45,6 +45,7 @@ mod camera;
 mod math;
 mod cards;
 mod cockpit_static;
+mod panel;
 mod campaign;
 mod racebox;
 mod turning;
@@ -1665,6 +1666,7 @@ fn run(
             .flame
             .lay(&session.field.race, &session.picture().view, &seen.craft);
         world.hit_static.lay(&session.field.race);
+        panel::Panel::lay(&mut world.panel, &session.field);
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

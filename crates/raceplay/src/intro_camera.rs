@@ -469,7 +469,7 @@ impl Race {
     /// fading out as the chase view returns. `None` before the flyby, with none, and once it has
     /// faded. The panel's own timing is [`oag_ui_screens::track_panel`]; the clock is the 60 Hz tick.
     #[must_use]
-    #[cfg(feature = "view")]
+    #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
     pub fn track_panel_progress(&self) -> Option<oag_ui_screens::track_panel::Progress> {
         let intro = self.rig().intro.as_ref()?;
         let tick = 1.0 / 60.0;

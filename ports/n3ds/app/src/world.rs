@@ -11,8 +11,8 @@ use oag_raceplay::race_camera::Picture;
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene, shadow, ship,
-    weapons,
+    camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving, panel,
+    scene::Scene, shadow, ship, weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
@@ -43,6 +43,8 @@ pub(crate) struct World {
     pub(crate) variant: Variant,
     pub(crate) flame: flame::Flame,
     pub(crate) hit_static: cockpit_static::Static,
+    /// The track panel over the flight, while the race has one up.
+    pub(crate) panel: Option<Box<panel::Panel>>,
     pub(crate) weapons: weapons::Weapons,
 }
 
@@ -123,7 +125,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         twice: false,
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
-            hit_static: cockpit_static::Static::default(),
+        hit_static: cockpit_static::Static::default(),
+        panel: None,
         weapons: weapons::Weapons::load()?,
     })
 }
@@ -326,6 +329,9 @@ impl World {
                     countdown.draw(screen);
                 }
                 self.hud.draw(screen);
+                if let Some(panel) = &mut self.panel {
+                    panel.draw(screen);
+                }
                 if let Some(countdown) = count {
                     countdown.draw(screen);
                 }

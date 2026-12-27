@@ -36,6 +36,7 @@ use settings::Settings;
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
 mod cockpit_static;
+mod panel;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
@@ -1158,6 +1159,7 @@ fn race(
         free().1
     ));
     let mut hit_static = cockpit_static::Static::default();
+    let mut panel = None;
     let pictures_ms = now().wrapping_sub(entered) / 1000 - session_ms;
     report.say(format!(
         "load ms: session {session_ms}, HUD and exhaust {pictures_ms}"
@@ -1403,6 +1405,7 @@ fn race(
             counted.draw(&mut screen, &session.field.race);
         }
         weight.vertices += painter.draw(&session.field, !board, overlay);
+        panel::Panel::draw(&mut panel, &session.field);
         pausing.draw();
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.

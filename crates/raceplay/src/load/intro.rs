@@ -107,7 +107,7 @@ fn track_id(
     ids.next().map(|t| t.id)
 }
 
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 /// The track-description panel for the circuit `track`, or `None` off Pulse's PSP disc and when
 /// anything it needs will not read. Says which in `report`.
 pub(super) fn read_panel(
@@ -142,7 +142,7 @@ pub(super) fn read_panel(
     crate::track_panel::read(archives, &id, &strings, (menu, default), report)
 }
 
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 /// The title's languages and the chosen one's string table, for a screen the race draws.
 pub(super) fn language(
     archives: &mut oag_assets::source::Archives,
@@ -198,4 +198,18 @@ pub(super) fn read_demo_screen(
         report,
     );
     crate::demo_overlay::read(archives, &screen, strings, font, hud.space, report)
+}
+
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
+/// The panel of the circuit `track`, for a port that loads its own race; the desktop's load
+/// reads it with the rest of the view.
+pub fn load_panel(
+    archives: &mut oag_assets::source::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    language: Option<&str>,
+    report: &mut Vec<String>,
+) -> Option<crate::track_panel::Assets> {
+    let rule = rule(title, archives);
+    read_panel(archives, title, track, rule, language, report)
 }
