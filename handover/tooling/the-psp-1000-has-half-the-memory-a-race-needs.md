@@ -25,8 +25,8 @@ simpler. If the model needs a build of its own, it is deferred or dropped from t
 | missing on a PSP-1000 | 7.6 to 8.6 |
 
 Measured in PPSSPP on 2026-12-27: what is free at the program's start less the lowest free in the
-race. A real PSP-3000 gives the same sum within 0.4 MB, in runs over USB (no sound there, and larger
-menu pages). `ports/psp/check-memory.py` prints this distance after a test race
+race. The same build on a real PSP-3000, over USB and so without sound, is 5.8 to 6.7 MB
+over; the missing sound and music are the likely reason (about 1.9 MB). `ports/psp/check-memory.py` prints this distance after a test race
 ([README](../../ports/psp/README.md), "The memory ratchet"). An earlier figure of 28 MB took the
 wrong total for the later models. Loading a race stays 2.8 to 3.7 MB
 below its highest point. The larger circuits and Pure's are not measured against this limit. The original's data is laid out for the graphics chip on the disc. Ours unpacks the data into
