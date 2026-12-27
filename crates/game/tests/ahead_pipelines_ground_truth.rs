@@ -101,6 +101,12 @@ fn the_recording_holds_what_a_race_asks_for(
         !title.looks.spot_lamps.applies_everywhere(),
         "{circuit}: the race's pipelines compile the lamps out exactly where none can reach"
     );
+    // The countdown's models draw into the window, where the title has them.
+    assert_eq!(
+        asked.iter().any(|line| line.contains("window = true")),
+        title.hud_art.start_countdown.is_some(),
+        "{circuit}: the countdown's pipelines are asked for exactly where the title draws one"
+    );
     let recording = Recording::parse(title.race_pipelines.expect("a recorded title"));
     let missing = recording.missing(kind, &circuit_name(circuit, kind), variant, &asked);
     assert!(

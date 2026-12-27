@@ -3366,9 +3366,10 @@ asks for 89 pipelines, 53 of them in every race, so the order alone gains about 
 pipelines are not a tier of their own: the recording cannot tell them apart and every race with weapons
 needs them.
 
-**The hitch as the main menu opens** is not fixed. The frame that opens the menu takes 26 to 44 ms with the
-pass off too; the second in which the pass starts has a p99 over 30 ms in some launches and about 10 ms in
-others. What the second slow frame is has not been found.
+**The hitch as the main menu opens** is not fixed, and it comes with the pass: with it off the menu's p99
+stays flat. The frame that opens the menu takes 26 to 44 ms either way, and with the pass on that second has
+a p99 over 30 ms in some launches and about 10 ms in others. What the pass adds in that second has not been
+found.
 
 **Not re-timed on a Deck** with the settings variants and the countdown in the lists: the other titles'
 tables above predate them.
