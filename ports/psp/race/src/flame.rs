@@ -371,6 +371,17 @@ impl Flame {
                             .collect(),
                     );
                     race.set_effect_anchors(disc.title, anchors);
+                    let wrecks = (0..teams.len())
+                        .map(|slot| {
+                            let entry =
+                                n3ds_drive::field::wreck_entry(disc.title, mode, &teams[slot]);
+                            disc.archives
+                                .read_name(&entry)
+                                .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
+                                .unwrap_or_default()
+                        })
+                        .collect();
+                    race.set_wreck_locators(disc.title, wrecks);
                     let platform = disc.archives.layout.platform;
                     let palette = disc.title.looks.shield_palette.on(platform);
                     race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);

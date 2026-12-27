@@ -305,6 +305,17 @@ fn armed(options: &Options) -> Race {
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
         set_anchors(&mut disc, &mut race, &teams);
         race.set_screen_flash(disc.title, disc.archives.layout.platform);
+        let wrecks = teams
+            .iter()
+            .map(|team| {
+                let blob = disc
+                    .archives
+                    .read_name(&format!(r"Data\Ships\{team}\shipwreck.vex"))
+                    .expect("wreck");
+                oag_mesh::locators::collision_fx_locators(&blob)
+            })
+            .collect();
+        race.set_wreck_locators(disc.title, wrecks);
     }
     race
 }
@@ -504,6 +515,72 @@ fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
         "state hash {:?}, {seen:?}",
         race.core.sim.state_hash()
     );
+}
+
+const WRECK_DIGEST: &str = "eb2bf9af66093244a418d2ab800521090ae8d907d13ac24f7bd9f719186c44a0";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_wrecks_throw_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let others: Vec<usize> = (0..usize::from(race.core.sim.world.ship_count))
+        .filter(|&slot| slot != player)
+        .collect();
+    let mut digest = Sha256::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut seen = std::collections::BTreeMap::new();
+    for tick in 0..800 {
+        match tick {
+            300 => race.core.sim.force_destroy(others[0]),
+            360 => race.core.sim.force_destroy(others[1]),
+            _ => {}
+        }
+        race.tick(&PlayerInputs::none());
+        let (now, claimed) = race.stage().claimed_after(claims);
+        claims = now;
+        for (name, at, up) in claimed {
+            if !name.starts_with("WO_SHIP_") || name.contains("COLL_SPARK") {
+                continue;
+            }
+            *seen.entry(name.to_string()).or_insert(0_usize) += 1;
+            digest.update(name.as_bytes());
+            for value in at.to_array().into_iter().chain(up.to_array()) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        for draw in race
+            .bomb_blast_draws_seen_from(Vec3::ZERO)
+            .into_iter()
+            .flatten()
+            .filter(|draw| draw.shockwave_visible)
+        {
+            *seen.entry("shockwave".to_string()).or_insert(0) += 1;
+            for value in draw.shockwave_matrix.to_cols_array() {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    for kind in [
+        "WO_SHIP_FXNODE_EXPLO",
+        "WO_SHIP_DEATH_SPARKS",
+        "WO_SHIP_EXPLOSION",
+        "shockwave",
+    ] {
+        assert!(seen.contains_key(kind), "no {kind}: {seen:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, WRECK_DIGEST, "{seen:?}");
 }
 
 const BOUNCE_DIGEST: &str = "3140a736a02d063afc73d9684246a275d34e4840185d6afcb6f97780e796ffba";

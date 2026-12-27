@@ -473,7 +473,7 @@ mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
 pub mod wingtip;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod wreck_fx;
 mod wrong_way_kill;
 pub use wrong_way_kill::WRONG_WAY_DOT;
@@ -604,8 +604,10 @@ use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "fx")]
+use hull_pose::model_matrix_of;
 #[cfg(feature = "view")]
-use hull_pose::{model_matrix_of, shaken_model_matrix_of};
+use hull_pose::shaken_model_matrix_of;
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]

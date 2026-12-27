@@ -13,6 +13,7 @@ use oag_weapons::projectile::{MAX_PROJECTILES, WeaponHit};
 
 use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
+use super::bomb::spawn_ship_shockwave;
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
 use super::flash::{blown_kind, flash_for};
 use super::leach::Leeches;
@@ -23,9 +24,11 @@ use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, cha
 use crate::contact_gates::Fired;
 use crate::craft_edges::{CraftEdges, Edges};
 use crate::handles::EffectHandles;
+use crate::hull_pose::model_matrix_of;
 use crate::leach_pulses::{LeachPulse, POOL as LEACH_POOL};
 use crate::quake_road::nearest_flash;
 use crate::quake_road::wave_sections;
+use crate::wreck_fx::WreckFx;
 use crate::{Race, STAGE_SEED, SimRace};
 use oag_fx::flash::{self, ScreenFlash};
 use oag_title::destroyed::BlastAt;
@@ -63,7 +66,8 @@ pub(crate) struct PortWeaponFx {
     flash_eye: Vec3,
     craft_edges: CraftEdges,
     /// Where each craft was wrecked, for the big blast a moment later.
-    wrecked_at: [Option<Vec3>; MAX_SHIPS],
+    wrecked_at: [Option<(Vec3, Mat4)>; MAX_SHIPS],
+    wreck: WreckFx,
 }
 
 impl Default for PortWeaponFx {
@@ -102,6 +106,7 @@ impl Default for PortWeaponFx {
             flash_eye: Vec3::ZERO,
             craft_edges: CraftEdges::default(),
             wrecked_at: [None; MAX_SHIPS],
+            wreck: WreckFx::new(Vec::new()),
         }
     }
 }
@@ -399,19 +404,38 @@ impl PortWeaponFx {
         for slot in 0..usize::from(core.sim.world.ship_count) {
             let position = core.sim.world.ships[slot].physics.body.position;
             let Edges {
+                wrecked,
                 out_of_race,
                 blew_up,
                 ..
             } = self.craft_edges.step(&core.sim, slot);
+            let model = model_matrix_of(&core.sim.world.ships[slot]);
+            if wrecked && core.sim.destroyed.blast_at == BlastAt::Explosion {
+                self.explode(core, slot, model);
+            }
             if out_of_race {
                 self.flash(flash::BLAST, position);
                 if core.sim.destroyed.blast_at == BlastAt::DwellEnd {
-                    self.wrecked_at[slot] = Some(position);
+                    self.wrecked_at[slot] = Some((position, model));
                 }
+                self.wreck
+                    .throw_nodes(&mut self.stage, &self.handles, core, slot);
             }
-            if blew_up && let Some(at) = self.wrecked_at[slot].take() {
+            if blew_up && let Some((at, model)) = self.wrecked_at[slot].take() {
                 self.flash(blown_kind(slot, player), at);
+                self.explode(core, slot, model);
             }
+        }
+    }
+
+    fn explode(&mut self, core: &SimRace, slot: usize, model: Mat4) {
+        let started = self
+            .wreck
+            .explode(&mut self.stage, &self.handles, core, slot, model);
+        if let Some((position, up)) = started
+            && spawn_ship_shockwave(&mut self.bomb_blasts, position, up)
+        {
+            self.bomb_blasting = true;
         }
     }
 
@@ -448,6 +472,7 @@ impl PortWeaponFx {
     #[inline(never)]
     pub(crate) fn advance_stage(&mut self, core: &SimRace) {
         self.hit_sparks.advance(&mut self.stage, core);
+        self.wreck.advance(&mut self.stage, core);
         let effect = self.handles.get(Trigger::ShieldAbsorb).cloned();
         self.absorb
             .advance(core, &mut self.stage, effect.as_ref(), |_, _, _| {});
@@ -522,6 +547,16 @@ impl Race {
                 .flash
                 .then(|| ScreenFlash::only(flash::QUAKE))
         };
+    }
+
+    /// The wreck's `Ship Collision Fx` locators per slot (`shipwreck.vex`), which the
+    /// destruction effects ride. A slot with none throws no node effect.
+    pub fn set_wreck_locators(
+        &mut self,
+        title: &oag_title::Title,
+        locators: Vec<Vec<oag_mesh::locators::SparkAnchor>>,
+    ) {
+        self.fx.weapons.wreck = WreckFx::for_title(title, locators);
     }
 
     /// The port camera's eye, which a flash's falloff is measured from.

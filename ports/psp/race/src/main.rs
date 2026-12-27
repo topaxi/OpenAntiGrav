@@ -1376,6 +1376,9 @@ fn race(
         let mut particles = 0;
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
+            if script.wrecks(world_tick(&session)) {
+                session.field.wreck_ahead();
+            }
             if let Some(since) = script.heavy_since(world_tick(&session)) {
                 session.field.heavy(since);
             }
