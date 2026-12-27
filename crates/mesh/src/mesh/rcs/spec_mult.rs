@@ -35,21 +35,6 @@ const EMISSIVE: u32 = 0xfa79_b1cd;
 const SPEC_MULT: u32 = 0x8ed3_2c39;
 const REFLECT_MULT: u32 = 0xd581_4b74;
 const EMISSIVE_MULT: u32 = 0x464a_c094;
-/// `Constant1`.
-const EXPONENT: u32 = 0x7611_a2d8;
-
-/// The specular exponent of a material whose lit programs were read: `Constant1` patches the
-/// `MUL` between their `LG2` and `EX2`.
-pub(super) fn exponent(material: &rcsmodel::Material) -> Option<f32> {
-    FAMILIES
-        .contains(&super::emissive::family(material))
-        .then_some(())?;
-    material
-        .parameters
-        .iter()
-        .find(|p| p.hash == EXPONENT)
-        .map(|p| p.value[0])
-}
 
 /// Writes each admitted slot's entry and binds its picture, and returns the third bindings: the
 /// emissive maps. A slot whose values are the generic path's own (specular white, no reflection,

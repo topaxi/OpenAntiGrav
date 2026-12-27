@@ -641,6 +641,10 @@ fn pow_chain(reg_index: u8, exponent: f32, mask: u8) -> Vec<Instruction> {
     ex2.mask = mask;
     ex2.sources = [reg(reg_index, false), Source::Input, Source::Input];
 
+    // The scalar ops read the lane the chain writes, as the microcode's swizzles do.
+    let lane = [mask.trailing_zeros() as u8; 4];
+    lg2.swizzles[0] = lane;
+    ex2.swizzles[0] = lane;
     vec![dot, lg2, mul, ex2]
 }
 
@@ -666,6 +670,104 @@ fn a_pow_chain_that_reaches_the_output_returns_its_exponent() {
     assert_eq!(program.specular_exponent(), Some(40.0));
     // `pow_chain`'s `DP3` is instruction index 0 - see its own doc comment.
     assert_eq!(program.specular_exponent_dp3(), Some(0));
+}
+
+/// `jd_simplespecular`'s shape: `N.H` of an unnormalised `H` is divided by `|H|` (a saturated
+/// `DIVSQ`), and the `LG2`, a scalar op, reads lane x of its swizzle whatever lane it writes.
+#[test]
+fn a_normalised_half_vector_dot_feeds_the_power() {
+    let mut dot = insn(0x05); // DP3 R1.x, N, H
+    dot.dst = 1;
+    dot.mask = 0b0001;
+    dot.sources = [Source::Input, Source::Input, Source::Input];
+    let mut len = insn(0x05); // DP3 R1.y, H, H
+    len.dst = 1;
+    len.mask = 0b0010;
+    len.sources = [Source::Input, Source::Input, Source::Input];
+    let mut divsq = insn(0x3b); // DIVSQ R1.x sat, R1, R1.y
+    divsq.dst = 1;
+    divsq.mask = 0b0001;
+    divsq.saturate = true;
+    divsq.sources = [reg(1, false), reg(1, false), Source::Input];
+    divsq.swizzles[1] = [1; 4];
+    let mut chain = pow_chain(1, 40.0, 0b0010); // LG2 R1.y reads R1.x
+    chain[1].swizzles[0] = [0; 4];
+    let mut instructions = vec![dot, len, divsq];
+    instructions.extend(chain.into_iter().skip(1));
+    let mut mad = insn(0x04);
+    mad.dst = 0;
+    mad.dst_half = true;
+    mad.mask = 0b0111;
+    mad.sources = [reg(1, false), Source::Input, Source::Input];
+    mad.end = true;
+    instructions.push(mad);
+
+    let program = |instructions: Vec<Instruction>| Program {
+        declared: Declared::default(),
+        parameter_patches: Vec::new(),
+        instructions,
+    };
+    let found = program(instructions.clone());
+    assert_eq!(found.specular_exponent(), Some(40.0));
+    assert_eq!(found.specular_exponent_dp3(), Some(0));
+    // A numerator no dot product wrote is not a half-vector term.
+    instructions[0].opcode = 0x01; // MOV
+    assert_eq!(program(instructions).specular_exponent(), None);
+}
+
+/// A `MOV` of a register onto itself leaves the value as it was, so the dot product before it
+/// still feeds the power (`lambert_spec_reflect_mult`).
+#[test]
+fn a_move_onto_itself_does_not_hide_the_dot_behind_it() {
+    let mut chain = pow_chain(1, 40.0, 0xf);
+    let mut mov = insn(0x01);
+    mov.dst = 1;
+    mov.mask = 0b0001;
+    mov.sources = [reg(1, false), Source::Input, Source::Input];
+    mov.swizzles[0] = [0, 1, 2, 3];
+    chain.insert(1, mov);
+    let mut mad = insn(0x04);
+    mad.dst = 0;
+    mad.dst_half = true;
+    mad.mask = 0b0111;
+    mad.sources = [reg(1, false), Source::Input, Source::Input];
+    mad.end = true;
+    chain.push(mad);
+    let program = Program {
+        declared: Declared::default(),
+        parameter_patches: Vec::new(),
+        instructions: chain,
+    };
+    assert_eq!(program.specular_exponent(), Some(40.0));
+}
+
+/// `dc_whiteplastic`: a `MUL` reading another lane of the `LG2`'s register sits before the
+/// exponent's own, and is not part of the chain.
+#[test]
+fn a_multiply_of_another_lane_is_not_the_exponents() {
+    let mut chain = pow_chain(1, 40.0, 0b0010);
+    chain[1].sources[0] = reg(1, false);
+    let mut decoy = insn(0x02); // MUL H2.xyz, R1.wwww, {..}
+    decoy.dst = 2;
+    decoy.dst_half = true;
+    decoy.mask = 0b0111;
+    decoy.sources = [reg(1, false), Source::Constant, Source::Input];
+    decoy.swizzles[0] = [3; 4];
+    decoy.constant = Some([9.0, 0.0, 0.0, 0.0]);
+    chain.insert(2, decoy);
+    let mut mad = insn(0x04);
+    mad.dst = 0;
+    mad.dst_half = true;
+    mad.mask = 0b0111;
+    mad.sources = [reg(1, false), Source::Input, Source::Input];
+    mad.end = true;
+    chain.push(mad);
+    let program = Program {
+        declared: Declared::default(),
+        parameter_patches: Vec::new(),
+        instructions: chain,
+    };
+    assert_eq!(program.specular_exponent(), Some(40.0));
 }
 
 /// A half register and a full register of the same number are two files (`has_dot_power` reads them
