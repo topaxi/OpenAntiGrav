@@ -370,10 +370,9 @@ impl RaceView {
         use oag_mesh::camera::shake::Side;
         if let Some(HitShake { amount, seconds }) =
             core.sim.hit_shake.shake(core.sim.weapon_stats(), weapon)
-            && let Some(fx) = self.seat_contact_mut(core, slot)
+            && let Some((shake, rng)) = self.seat_shake_mut(core, slot)
         {
-            fx.shake
-                .arm_with(amount, seconds, Side::Elsewhere, &mut fx.shake_rng);
+            shake.arm_with(amount, seconds, Side::Elsewhere, rng);
         }
         self.arm_cockpit_hit(core, slot);
     }

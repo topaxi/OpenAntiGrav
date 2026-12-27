@@ -49,7 +49,7 @@ impl Race {
     ) -> Option<[oag_fx::cockpit_hit::Vertex; oag_fx::cockpit_hit::VERTICES]> {
         if self.view.extra_viewpoint().is_some()
             || self.view.viewpoints.through_portal()
-            || self.view.camera_view != oag_display::display::CameraView::Internal
+            || self.view.rig.view != oag_display::display::CameraView::Internal
         {
             return None;
         }

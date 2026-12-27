@@ -652,7 +652,7 @@ impl RaceView {
     fn camera_key(&self, core: &SimRace) -> CameraKey {
         CameraKey {
             cuts: self.camera_cuts(core),
-            view: self.camera_view,
+            view: self.rig.view,
             overridden: self.camera_override.is_some(),
         }
     }
@@ -745,7 +745,7 @@ impl RaceView {
                 view: self.tick_view(core),
                 unshaken: self.tick_view_unshaken(core),
                 forward_speed: core.tick_forward_speed(),
-                boost_kick: self.boost_kick,
+                boost_kick: self.rig.boost_kick,
                 fov_offset: core.sim.extension_fov_offset(core.player_slot()),
                 key: self.camera_key(core),
             },

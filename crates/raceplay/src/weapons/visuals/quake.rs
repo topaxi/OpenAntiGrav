@@ -72,16 +72,6 @@ impl QuakeFx {
     }
 }
 
-/// `view` with the eye and its aim both moved by `ride`.
-#[cfg(feature = "view")]
-pub(crate) fn ridden_view(view: Mat4, ride: Vec3) -> Mat4 {
-    if ride == Vec3::ZERO {
-        view
-    } else {
-        view * Mat4::from_translation(-ride)
-    }
-}
-
 #[cfg(feature = "view")]
 impl RaceView {
     /// Moves QUAKE LIFTS SHIPS's drawn lift one tick, when the race has it. Run on every tick,

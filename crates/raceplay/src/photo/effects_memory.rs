@@ -8,7 +8,7 @@
 //! no `..`: a field added to the view does not compile until it is sorted into one list. Restored
 //! is any state a tick advances that is drawn as an effect, or holds a handle into one that is.
 //! Live is configuration, the camera and everything the shot or the session manages itself,
-//! and `hull_shake` and `boost_kick` ride the camera.
+//! and `hull_shake` rides the camera. The camera's impact shake alone is restored.
 
 use super::*;
 
@@ -37,7 +37,12 @@ macro_rules! sort_fields {
                 $($live: _,)*
             } = view;
             $(let $restored = view.$restored.clone();)*
+            // The camera is live, but its impact shake is an effect a tick advances.
+            let shake = view.rig.shake;
+            let shake_rng = view.rig.shake_rng.clone();
             EffectsMemory(Box::new(move |view: &mut RaceView| {
+                view.rig.shake = shake;
+                view.rig.shake_rng = shake_rng;
                 $(view.$restored = $restored;)*
             }))
         }
@@ -60,13 +65,13 @@ sort_fields! {
         wreck_fx, light_flashes, shockwaves, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, quake_fx,
     ],
     live: [
-        camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,
+        rig, transit_seats, poses, correction, correction_smoothing,
         hull_shake, hull_shake_law, hull_draw_factor, hull_shake_on, camera_shake_on,
         lap_voices_on, end_session_asked,
         score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
-        hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
-        viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
+        hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores,
+        viewpoints, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, craft_blast_carry, plasma_head_unscaled, plasma_launch_carried, cannon_ports, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
         trail_sparks, campaign_event, score_pass, zone_target, medal_targets, medal_rung, huds, pair_spoil,
         split_gap, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
@@ -76,7 +81,7 @@ sort_fields! {
         detonator_mine_spin, detonator_bomb_spin, detonator_mine_reach,
         detonator_ammo_gauge, ammo_gauge_shown, ammo_gauge_speed, detonator_hull_charge,
         hull_charge_shown, sounds, track_emitters, announcer,
-        class_announcer, rumble, boost_kick, boost_fov_kick, flaps, grid_flaps, flap_phase,
+        class_announcer, rumble, flaps, grid_flaps, flap_phase,
         flap_graphics, sight, sight_screens, sight_state, sight_aim, sight_fov, model_detail,
         texture_detail, trail_order, scenery_sort, weather, mine_poses, mine_pins, bomb_poses, bomb_pins,
     ],

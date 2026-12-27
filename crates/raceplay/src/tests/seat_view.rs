@@ -72,7 +72,7 @@ fn a_seated_client_gets_its_own_wall_sparks_shake_and_sound() {
             "the fixture never put slot {seat} on the wall"
         );
         assert_eq!(race.spark_ignitions(), 1, "seat {seat}: no sparks");
-        assert!(race.view.contact.shake.active(), "seat {seat}: no shake");
+        assert!(race.view.rig.shake.active(), "seat {seat}: no shake");
         assert_eq!(collisions(&race), vec![seat]);
     }
 }
@@ -91,7 +91,7 @@ fn a_seated_client_is_not_shaken_by_another_slots_wall() {
                 "slot {other}'s wall threw seat {seat}'s sparks"
             );
             assert!(
-                !race.view.contact.shake.active(),
+                !race.view.rig.shake.active(),
                 "slot {other}'s wall shook seat {seat}"
             );
         }
@@ -105,7 +105,7 @@ fn a_seat_zero_client_is_not_shaken_by_another_slots_wall() {
         push_toward_wall(&mut race, other);
         race.tick(&PlayerInputs::none());
         assert_eq!(race.spark_ignitions(), 0);
-        assert!(!race.view.contact.shake.active());
+        assert!(!race.view.rig.shake.active());
     }
 }
 
@@ -166,11 +166,11 @@ fn a_seated_reticle_is_drawn_for_the_seats_weapon() {
 fn the_boost_kick_and_the_flaps_follow_the_seats_craft() {
     for seat in SEATS {
         let mut race = four_people_against_a_wall(Some(seat));
-        race.view.boost_fov_kick = oag_display::display::BoostFovKick::DEFAULT;
+        race.view.rig.boost_fov_kick = oag_display::display::BoostFovKick::DEFAULT;
         race.core.sim.world.ships[seat].physics.pad_timer = 1.0;
         race.core.sim.world.ships[seat].physics.airbrake_left = 100.0;
         race.tick(&PlayerInputs::none());
-        assert!(race.view.boost_kick > 0.0, "seat {seat}: no boost kick");
+        assert!(race.view.rig.boost_kick > 0.0, "seat {seat}: no boost kick");
         assert!(race.airbrake_flaps()[0] > 0.0, "seat {seat}: no flap");
     }
 }

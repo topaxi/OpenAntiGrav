@@ -284,12 +284,12 @@ fn zone_race_at(destroyed: DestroyedCraft, speed: f32) -> Race {
         length: 13.0,
         ..Default::default()
     };
-    race.view.chase_params.pos_length = 8.6;
-    race.view.chase_params.pos_height = 1.3;
+    race.view.rig.params.pos_length = 8.6;
+    race.view.rig.params.pos_height = 1.3;
     race.core.sim.world.ships[0].physics.body.linear_velocity = Vec3::NEG_Z * speed;
-    race.view.camera = oag_mesh::camera::chase::Chase::snapped(
+    race.view.rig.chase = oag_mesh::camera::chase::Chase::snapped(
         race.view.camera_target(&race.core),
-        &race.view.chase_params,
+        &race.view.rig.params,
     );
     race
 }
@@ -384,12 +384,12 @@ fn hd_zone_end_orbit_never_puts_the_eye_inside_the_hull() {
 #[test]
 fn a_zone_death_in_the_cockpit_view_takes_the_same_orbit() {
     let mut race = hd_zone_race_at(0.0);
-    race.view.internal_params.length = 3.0;
-    race.view.internal_params.height = 0.0;
+    race.view.rig.rigs.internal.length = 3.0;
+    race.view.rig.rigs.internal.height = 0.0;
     race.set_camera_view(oag_display::display::CameraView::Internal);
-    race.view.camera = oag_mesh::camera::chase::Chase::snapped(
+    race.view.rig.chase = oag_mesh::camera::chase::Chase::snapped(
         race.view.camera_target(&race.core),
-        &race.view.chase_params,
+        &race.view.rig.params,
     );
     set_player(&mut race, CraftState::Destroyed);
     let craft = race.core.sim.world.ships[0].physics.body.position;

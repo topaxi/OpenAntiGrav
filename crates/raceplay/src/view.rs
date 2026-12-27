@@ -39,17 +39,9 @@ use super::*;
 /// picture and cannot move a race.
 #[derive(Debug)]
 pub struct RaceView {
-    /// Which of the three perspectives is live. **Render-only state**, on `Race`
-    /// rather than in `World` for the same reason [`Self::exhaust`] is - and here
-    /// it is load-bearing rather than tidy: cycling the view mid-race must not
-    /// move a determinism hash or a replay by a single bit. See
-    /// [`oag_display::display::CameraView`] and
-    /// `tests::cycling_the_camera_changes_no_simulation_state`.
-    pub(super) camera_view: oag_display::display::CameraView,
-    pub(super) camera: Chase,
-    /// The followed craft's moves along the circuit ([`Race::move_to`]) as of the camera's
-    /// last step: a change seats the camera behind the craft where it came out.
-    pub(super) camera_jumps: u32,
+    /// The follow camera: view choice, chase spring, look back, shake and field of view.
+    /// Render-only; see [`super::race_camera`].
+    pub(super) rig: super::race_camera::RaceCamera,
     /// Where each craft in a transit is followed from. See [`super::transit_camera`].
     pub(super) transit_seats: [Option<super::transit_camera::Seat>; oag_gameplay::MAX_SHIPS],
     /// The previous tick's draw poses and the alpha a draw blends them by.
@@ -130,33 +122,9 @@ pub struct RaceView {
     /// ([`Race::restore_for_viewing`]): each is a cut, so the motion blur and a temporal
     /// upscaler do not read the jump as motion ([`crate::RaceView::camera_cuts`]).
     pub(super) restores: u32,
-    /// The external block the chase camera is currently flying, which is
-    /// whichever of [`Self::chase_far`] / [`Self::chase_close`]
-    /// [`Self::camera_view`] names. Kept as its own field rather than looked up
-    /// per use, so every consumer reads one thing and cannot pick the wrong
-    /// block.
-    pub(super) chase_params: ChaseParams,
-    /// `<ExternalCameraFar>`, kept so a view change can swap it back in.
-    pub(super) chase_far: ChaseParams,
-    /// `<ExternalCameraClose>`.
-    pub(super) chase_close: ChaseParams,
     /// The extra views of a split-screen race; empty and inert with one view.
     /// See [`super::viewpoint`].
     pub(super) viewpoints: super::viewpoint::Viewpoints,
-    /// `<InternalCamera>`: the cockpit view, which has no spring and so no state
-    /// of its own beside these five numbers.
-    pub(super) internal_params: InternalParams,
-    /// `<BackwardCamera>`: the look-back view, rigid like the cockpit.
-    pub(super) backward_params: oag_mesh::camera::backward::BackwardParams,
-    /// Whether each seat, by slot, is holding the look-back button this frame. Render-only,
-    /// like [`Self::camera_view`]: the original's simulation never reads the button
-    /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`). The player's own view reads its
-    /// slot, a split screen's extra views theirs, as the HD family selects each seat's own
-    /// `local player%d backward tripod`. See [`Self::looking_back`].
-    pub(super) look_back: [bool; MAX_SHIPS],
-    /// Each press and release of [`Self::look_back`], by slot: a cut, like a respawn. See
-    /// [`Self::camera_cuts`].
-    pub(super) look_back_cuts: [u32; MAX_SHIPS],
     /// Each craft's exhaust animation state, advanced on the simulation tick.
     ///
     /// **One per racer, slot 0 the player's**, because the original runs
@@ -541,15 +509,6 @@ pub struct RaceView {
     pub(super) class_announcer: oag_sound::sfx::ClassAnnouncer,
     /// [`ViewSetup::rumble`].
     pub(super) rumble: oag_tables::rumble::Library,
-    /// How far the boost's field-of-view kick has opened, `0.0` to `1.0`.
-    ///
-    /// Render-only state, on `Race` rather than in `World` for the same reason
-    /// [`Self::exhaust`] is. See [`oag_display::display::BoostFovKick`], which is
-    /// where the "authored, not recovered" argument for the whole effect
-    /// lives.
-    pub(super) boost_kick: f32,
-    /// How strong the kick is, `0` off. `[graphics] boost_fov_kick`.
-    pub(super) boost_fov_kick: oag_display::display::BoostFovKick,
     /// How far each airbrake flap has swung, left then right, on `0..=100`.
     ///
     /// The airbrake's own scale rather than an angle, because that is the
@@ -557,7 +516,7 @@ pub struct RaceView {
     /// [`Race::airbrake_flaps_of`] is what turns it into radians.
     ///
     /// **Render-only state**, on `Race` rather than in `World` for the same
-    /// reason [`Self::boost_kick`] is - and here the separation is the
+    /// reason [`Self::exhaust`] is - and here the separation is the
     /// original's own, not this crate's convenience. `<AirbrakeGraphics>`
     /// carries `up_speed` and `down_speed` *beside* `<Airbrake>`'s `gain` and
     /// `falloff`, which is the game saying outright that the flap the pilot

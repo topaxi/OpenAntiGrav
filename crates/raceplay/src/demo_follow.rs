@@ -119,7 +119,7 @@ impl crate::RaceView {
         follow.previous = Some(follow.slot);
         follow.slot = next;
         follow.cuts = follow.cuts.wrapping_add(1);
-        self.camera = crate::Chase::snapped(self.followed(core, next), &self.chase_params);
+        self.rig.chase = crate::Chase::snapped(self.followed(core, next), &self.rig.params);
     }
 
     /// The craft each further window's seat holds (window 1 is the player's own view).

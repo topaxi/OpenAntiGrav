@@ -190,11 +190,11 @@ mod tests {
             crate::extensions::Prepared::default(),
         );
         race.force_shake(1.0);
-        assert!(race.view.contact.shake.active());
+        assert!(race.view.rig.shake.active());
         race.fly_as_demo(&oag_title::demo::Demo::PULSE);
         race.force_shake(1.0);
         race.tick(&oag_gameplay::PlayerInputs::default());
-        assert!(!race.view.contact.shake.active());
+        assert!(!race.view.rig.shake.active());
     }
 
     #[test]
