@@ -26,7 +26,7 @@ use oag_mesh::orbit::Orbit;
 use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Emissives, Light, NodeAnims, Scene,
-    ShadowReceiver, UNIFORMS_SIZE, build, write_uniforms, write_uniforms_raw,
+    ShadowReceiver, UNIFORMS_SIZE, build, draw_model, write_uniforms, write_uniforms_raw,
 };
 
 use crate::render::letterbox_in;
@@ -629,7 +629,12 @@ impl Preview {
 
     /// Writes the turned craft's viewer-side light into the scene block, towards the eye of
     /// `view_projection` from the craft's origin.
-    fn write_viewer_fill(&self, queue: &wgpu::Queue, view_projection: Mat4, model_matrix: Mat4) {
+    fn write_viewer_fill(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        view_projection: Mat4,
+        model_matrix: Mat4,
+    ) {
         // The eye is the point the projection sends to clip `x = y = w = 0`.
         let eye = view_projection.inverse().z_axis;
         let strength = oag_mesh::turned_craft::turned_floor(self.turn, self.floor);
@@ -1006,8 +1011,13 @@ impl Preview {
                 0
             }]
         };
-        self.built
-            .draw_model(&mut pass, &mut cursor, &self.model, bind);
+        draw_model(
+            &mut pass,
+            &mut cursor,
+            &self.model,
+            self.built.pipelines(),
+            bind,
+        );
         if let (true, Some(shine)) = (self.shine_posed, &self.shine) {
             shine.draw(&mut pass);
         }
