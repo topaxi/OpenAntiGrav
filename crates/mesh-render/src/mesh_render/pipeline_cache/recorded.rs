@@ -371,6 +371,17 @@ impl Recording {
     /// compiling before a circuit is chosen.
     #[must_use]
     pub fn common(&self, kind: &str, variant: Variant) -> Vec<Description> {
+        self.shared(kind, variant, |asked, races| asked * 2 >= races)
+    }
+
+    /// The pipelines of `kind` whose number of recorded races asking, of how many there are,
+    /// passes `enough`.
+    fn shared(
+        &self,
+        kind: &str,
+        variant: Variant,
+        enough: impl Fn(u32, u32) -> bool,
+    ) -> Vec<Description> {
         let of_kind = self.circuits.iter().enumerate().fold(0, |set, (at, name)| {
             if !name.starts_with(Self::CRAFT)
                 && name.find('#').map_or("", |mark| &name[mark..]) == kind
@@ -384,7 +395,7 @@ impl Recording {
             .into_iter()
             .filter(|(set, _)| {
                 let asked = (set & of_kind).count_ones();
-                asked > 0 && asked * 2 >= of_kind.count_ones()
+                asked > 0 && enough(asked, of_kind.count_ones())
             })
             .map(|(_, description)| description.clone())
             .collect()
@@ -413,8 +424,9 @@ impl Recording {
     }
 
     /// What to compile for the next race of `kind` under `variant`, first things first: a confirmed
-    /// `circuit`'s own, the common set, the circuit it is likely to be on (`guess`) while none is
-    /// confirmed, and what one craft asks for and another does not.
+    /// `circuit`'s own, what every recorded race asks for, the circuit it is likely to be on
+    /// (`guess`) while none is confirmed, the rest of the common set, and what one craft asks for
+    /// and another does not.
     #[must_use]
     pub fn for_race(
         &self,
@@ -430,8 +442,9 @@ impl Recording {
         let mut list: Vec<Description> = Vec::new();
         for next in own(circuit)
             .into_iter()
-            .chain(self.common(kind, variant))
+            .chain(self.shared(kind, variant, |asked, races| asked == races))
             .chain(own(guess))
+            .chain(self.common(kind, variant))
             .chain(own(Some(&craft)))
         {
             if !list.contains(&next) {

@@ -201,3 +201,24 @@ fn a_setting_adds_its_own_lines_and_only_while_it_is_in_force() {
     assert_eq!(recording.of_circuit("one", depth)[0].constants, []);
     assert_eq!(recording.of_circuit("one", BASE).len(), 2);
 }
+
+/// With no circuit confirmed, the guessed circuit's own come before a line only most circuits
+/// ask for.
+#[test]
+fn the_guessed_circuit_comes_before_what_only_most_circuits_ask_for() {
+    let file = FILE.replace("7\t1\t0\t0\n", "7\t1\t0\t0\n3\t1\t2\t\n4\t1\t0\t\n");
+    let recording = Recording::parse(&file);
+    let every = recording.common("", BASE)[0].clone();
+    let list = recording.for_race("", None, Some("three"), BASE);
+    let three = recording.of_circuit("three", BASE);
+    let most = recording
+        .common("", BASE)
+        .into_iter()
+        .find(|line| *line != every && !three.contains(line))
+        .expect("a line two of three circuits ask for, not the third");
+    let at = |wanted: &Description| list.iter().position(|line| line == wanted).unwrap();
+    assert_eq!(at(&every), 0);
+    for own in &three {
+        assert!(at(own) < at(&most));
+    }
+}
