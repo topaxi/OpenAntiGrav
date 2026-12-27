@@ -2508,8 +2508,8 @@ circuit without a window material does not load it, so no other surface samples 
 map second, which on 2048 is the lightmap), and the tangent-space normal map on `N` (as on HD). The
 `c15.y` output factor is read as 1.
 
-**Omega: checked, applies, not wired.** It ships the three names on Metropia; its programs are GCN
-and were not read, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
+**Omega: names checked, not wired.** It ships the three names on Metropia; its programs are GCN
+and were not read, so whether this law applies there is unknown, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
 the `/2`; HD already draws all three (`mesh::rcs::window_glass`).
 
 ## The decal road's sun highlight (2026-12-27, `vita-worst`)
@@ -2530,6 +2530,6 @@ binds the normal map third; `shade.wesl` adds the term. Capital Reach lap 83 % R
 
 **Not wired**: `_alpha` of this file (one gloss alpha), `fc18_blend_tracksurface_decal_lerp` and
 `fc20_blend_tracksurface_decal` (both take a `SpecTint` and mix the alphas differently).
-**Omega: checked, applies, not wired.** It ships the four files re-cooked; its GCN programs were
-not read, and `psp2::decal_lerp` skips PS4. **HD: not checkable here**: the law is read off the
+**Omega: names checked, not wired.** It ships the four files re-cooked; its GCN programs were
+not read, so whether this law applies there is unknown, and `psp2::decal_lerp` skips PS4. **HD: not checkable here**: the law is read off the
 Vita programs and HD draws these roads through its own materials.

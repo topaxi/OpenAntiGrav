@@ -2,11 +2,11 @@
 status: re-first
 titles: [2048]
 updated: 2026-12-27
-summary: "2048 window and decal-road leftovers: streaked Chenghou towers, road variants, banked-pose camera offset"
+summary: "2048 window and decal-road leftovers: streaked Chenghou towers, road variants, sparks, drifted captures"
 categories: [rendering]
 ---
 
-# 2048 windows, decal roads and banked-pose pictures: what is left
+# 2048 windows, decal roads and drifted captures: what is left
 
 ## Open
 
@@ -18,16 +18,15 @@ categories: [rendering]
   (material not identified).
 - `fc17_..._lerp_alpha`, `fc18_blend_tracksurface_decal_lerp` and `fc20_blend_tracksurface_decal`
   draw no sun highlight (same page, "The decal road's sun highlight").
-- Places on banked road sit several pixels off the original's (`docs/tools/compare-page.md`,
-  "2048 tour places on banked road").
+- Places where the original's craft drifted off the pose during the grab sit several pixels off
+  (`docs/tools/compare-page.md`, "2048 tour places whose craft drifted during the grab").
 - Subway and Sol lap 33 %: blue sparks and dark wisps beside the craft in the original, none in
-  ours. Both are magstrip floor, so the likely effect is `WO_MAGSTRIP_SPARKS`, triggered by the
-  craft being over a magstrip and already wired (`oag_raceplay::magstrip_wake`); not confirmed.
-  Ours' compare shots are taken at tick 0; one Sol render at 120 ticks showed none either.
+  ours. Effect and trigger not identified; `WO_MAGSTRIP_SPARKS` (wired,
+  `oag_raceplay::magstrip_wake`) is a guess and the floor type there is unchecked.
 - Omega ships the window and decal-road names; its programs are unread.
 
 ## Next Steps
 
 1. Chenghou: find which coordinate pair the tower draw samples against the vertex program's inputs.
-2. Banked pose: read both cameras at one banked place (Moa Therma lap 33 %) and compare pitch and height.
+2. Drifted captures: re-take Moa Therma lap 33 % with a tighter pose write and see if the shift goes.
 3. Road variants: read `SpecTint` and the alpha mix from their programs, then extend `psp2::decal_lerp`.
