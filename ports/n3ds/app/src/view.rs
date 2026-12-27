@@ -144,12 +144,7 @@ impl Views {
             );
             return (view, fov, internal::eye(target, &self.cockpit, 0.0));
         }
-        // Only the far rig differs between the two chase cameras.
-        let flown = if self.view == CameraView::Far {
-            lens.chase_camera()
-        } else {
-            oag_display::display::ChaseCamera::OpenAntiGrav
-        };
+        let flown = lens.chase_camera().for_view(self.view);
         let eye = camera.eye_with(target, self.chase(), flown);
         (camera.view_with(target, self.chase(), flown), fov, eye)
     }
