@@ -829,6 +829,14 @@ impl Session {
                     return;
                 }
             },
+            "display.rear_markers" => match text.as_str() {
+                "on" => self.settings.display.rear_markers = true,
+                "off" => self.settings.display.rear_markers = false,
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: expected on or off");
+                    return;
+                }
+            },
             "display.pause_on_focus_loss" => match text.as_str() {
                 // Read at the next focus event; nothing to apply now.
                 "on" => self.settings.display.pause_on_focus_loss = true,

@@ -1301,6 +1301,8 @@ mod radar_tests;
 #[cfg(test)]
 mod readout_tests;
 #[cfg(test)]
+mod rear_marker_tests;
+#[cfg(test)]
 mod reticle_tests;
 #[cfg(test)]
 mod shield_tests;

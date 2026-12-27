@@ -68,6 +68,7 @@ pub mod pause_menu;
 pub mod photo;
 pub mod pickup_roster;
 pub mod player_skin;
+pub mod player_tags;
 pub mod pre_race;
 pub mod pressing;
 pub mod profile;

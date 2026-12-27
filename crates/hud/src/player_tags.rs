@@ -26,7 +26,7 @@
 
 use crate::draw::{Context, Frame};
 use crate::{Readout, VertAlign};
-use oag_title::hud::TagLaw;
+use oag_title::player_tags::TagLaw;
 use oag_ui::frontend::Draw;
 
 /// Whether a craft in track section `section` is tagged in a view whose visible-section row is

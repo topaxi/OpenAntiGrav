@@ -24,8 +24,11 @@ impl Race {
         if !self.looks_back_from(viewer) {
             return Vec::new();
         }
-        // A title with name tags keeps them in a race of several people.
-        if self.view.huds[viewer].tag_law.is_some() && !self.core.single_player() {
+        // Where looking back takes the HUD off the original draws no marker: ours are the
+        // player's switch, against the computer alone. Several people keep the name tags.
+        if self.view.look_back_hides_hud
+            && (!self.core.single_player() || !self.view.huds[viewer].rear_markers_on)
+        {
             return Vec::new();
         }
         let screen = self.sight_screen_of(viewer);
@@ -55,8 +58,7 @@ impl Race {
                     slot: target,
                     screen: projected.screen,
                     distance: projected.distance,
-                    weapon: world.ships[target].pickup.weapon,
-                    name: None,
+                    armed: world.ships[target].pickup.weapon.is_some(),
                 })
             })
             .collect();

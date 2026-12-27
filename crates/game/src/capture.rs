@@ -563,8 +563,7 @@ pub fn run(
                 dynamic_hud: options.settings.display.dynamic_hud,
                 // The front-end capture path races nothing.
                 ghost_visible: true,
-                player_tags: false,
-                player_tag_law: None,
+                tags: Default::default(),
                 player: oag_ui_screens::player::Player::default(),
                 shadows: render_profile.shadows,
                 model_detail: render_profile.model_detail,

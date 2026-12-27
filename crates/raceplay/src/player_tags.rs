@@ -12,11 +12,36 @@ use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_hud::PlayerTag;
 use oag_hud::player_tags::{alpha, anchor, in_view_row, printed, scale, step_fade};
-use oag_title::hud::TagLaw;
+use oag_title::player_tags::TagLaw;
 
 use crate::Race;
 
+/// What a race writes over other craft: the name tags and the look-back markers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TagSettings {
+    /// [`Race::set_player_tags`].
+    pub multiplayer: bool,
+    /// [`Race::set_player_tag_law`].
+    pub law: Option<TagLaw>,
+    /// [`Race::set_rear_markers`].
+    pub rear_markers: bool,
+}
+
 impl Race {
+    pub fn set_tags(&mut self, tags: TagSettings) {
+        self.set_player_tags(tags.multiplayer);
+        self.set_player_tag_law(tags.law);
+        self.set_rear_markers(tags.rear_markers);
+    }
+
+    /// Whether the player wants look-back markers (`REAR MARKERS`). Read only on a title
+    /// whose look back takes the HUD off; the others always draw their own.
+    pub fn set_rear_markers(&mut self, on: bool) {
+        for hud in &mut self.view.huds {
+            hud.rear_markers_on = on;
+        }
+    }
+
     /// Whether multiplayer tags are drawn (Pulse's `Multiplayer Tags`). Off, every view's
     /// readout carries none. Display state, so the frame loop may set it every frame.
     pub fn set_player_tags(&mut self, on: bool) {

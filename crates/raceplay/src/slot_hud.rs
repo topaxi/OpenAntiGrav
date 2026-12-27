@@ -20,7 +20,9 @@ pub(super) struct SlotHud {
     pub(super) tag_fade: [f32; oag_gameplay::MAX_SHIPS],
     /// The title's multiplayer-tag law, set with the tags' switch; `None` for a title with
     /// none.
-    pub(super) tag_law: Option<oag_title::hud::TagLaw>,
+    pub(super) tag_law: Option<oag_title::player_tags::TagLaw>,
+    /// [`crate::Race::set_rear_markers`].
+    pub(super) rear_markers_on: bool,
     /// The shield bar's post-hit flash and blink timers.
     pub(super) flash: oag_hud::shield_flash::ShieldFlash,
     /// The running Shield's seconds left last tick, and what it started with: a rise of the

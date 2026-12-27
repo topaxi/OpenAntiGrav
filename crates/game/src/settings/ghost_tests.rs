@@ -23,6 +23,9 @@ fn the_ghost_rows_are_seeded_where_listed_default_on_and_round_trip() {
     ] {
         assert!(seeded(oag_pulse::TITLE, key), "{key}");
         // Pure has no such list; MULTIPLAYER TAGS is ours there.
+        assert!(seeded(oag_pulse::TITLE, "display.rear_markers"));
+        assert!(seeded(oag_pure::TITLE, "display.rear_markers"));
+        assert!(!seeded(oag_hd::TITLE, "display.rear_markers"));
         assert_eq!(
             seeded(oag_pure::TITLE, key),
             key == "display.multiplayer_tags",
