@@ -847,6 +847,8 @@ fn surface_row(surface: &Surface) -> Emissive {
                 PhongPicture::SpecularAlphaGlow => (3.0, 0.0, 0.0),
                 PhongPicture::SelfGlow => (4.0, 0.0, 0.0),
                 PhongPicture::ScrolledGlow { stretch, rate } => (5.0, rate, stretch),
+                PhongPicture::NormalAlphaCovers => (6.0, 0.0, 0.0),
+                PhongPicture::Mirror => (7.0, 0.0, 0.0),
             };
             let plain = if shadow_lobe { 0.0 } else { 8.0 };
             program(

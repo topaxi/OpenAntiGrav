@@ -1487,6 +1487,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if magnetic_squares {
         coverage *= coverage;
     }
+    // Program 40's run-off strip writes its normal map's alpha, the picture's own being its gloss
+    // (`docs/formats/2048-material-params.md`, "The run-off strip covers by its normal map").
+    if program_in(row_scale.z, 40u, 40u) && row_scale.w > 5.5 && row_scale.w < 6.5 {
+        coverage = vec4<f32>(material_sample(MATERIAL_PAD_MASK, in.texcoord).a);
+    }
     let texel = vec4<f32>(picture.rgb, coverage[(in.slots >> 3u) & 3u]);
 
     // **The glass sheen's combine**, block #7 of `etched_glass_tech`
@@ -1705,16 +1710,20 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         }
     }
     // Program 40's own add: the fourth binding's `EmissiveMap`, still or scrolled along `u`, or the
-    // picture, by its own alpha or whole.
+    // picture, by its own alpha or whole, or the fourth read at the mirrored view's own x and y.
     let phong_kind = select(row_scale.w, row_scale.w - 8.0, row_scale.w > 7.5);
     if program_in(glow_program, 40u, 40u) {
-        if phong_kind > 4.5 {
+        if phong_kind > 6.5 {
+            let mirrored = reflect(normalize(in.world - scene.fog.camera), n_lit);
+            let seen = material_sample(MATERIAL_WAVE_MAP, mirrored.xy * 0.5 + 0.5).rgb;
+            emissive_add = decode(seen) * first.a * (1.0 - zone_program);
+        } else if phong_kind > 4.5 && phong_kind < 5.5 {
             let glow_at = in.texcoord * vec2<f32>(row_scale.x, 1.0)
                 + vec2<f32>(row_tint.w * scene.time.y, 0.0);
             emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, glow_at).rgb);
-        } else if phong_kind > 3.5 {
+        } else if phong_kind > 3.5 && phong_kind < 4.5 {
             emissive_add = decode(picture.rgb);
-        } else if phong_kind > 2.5 {
+        } else if phong_kind > 2.5 && phong_kind < 3.5 {
             emissive_add = decode(picture.rgb) * first.a;
         } else if phong_kind > 0.5 && phong_kind < 1.5 {
             emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);

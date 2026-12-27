@@ -1207,7 +1207,7 @@ same way (its ambient GCN program read; **ported**).
 
 ## The files that compile the program-40 law (2026-12-22, `2048-scenery-light`)
 
-Nine lit material files of the 2048 circuits run one lightmapped fragment program, apart from register allocation and what each
+Eleven lit material files of the 2048 circuits run one lightmapped fragment program, apart from register allocation and what each
 line of the table changes. Read off `scripts/vita-usse.py disasm <archive>:<file> 16` of each (confidence 88: the listing is
 complete and three circuits' pictures agree with it; no register was read out live):
 
@@ -1222,6 +1222,8 @@ rgb   = fog(light * D^2 + E + liveLighting0specular * T * G * L.a * max(0, R.Ldi
 | `fc16_phong_alpha_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | - |
 | `fc16_phong_alphaspec_normal_emissive` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | `EmissiveMap^2` |
 | `fc18_phong_alpha_tintspec_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | `SpecTint` | `D.a` | - |
+| `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | `SpecTint` | `D.a` | - |
+| `fc16_effects_cg_reflection` | base | `DiffuseTexture`, none | 32 | 1 | `D.a` | `D.a E(R)^2` |
 | `diffuse_normal_specular` | DLC1 | `Texture1`, `Texture2` | `Constant1` or 32 | 1 | `D.a` | - |
 | `track_surface` (Modesto, Tech De Ra) | DLC2 | `DiffuseTexture`, `NormalTexture` | `SpecularPower` | `SpecularColour` | `D.a` | - |
 | `track_surface` (Amphiseum) | DLC2 | the same | `SpecularPower` | `SpecularColour` | `D.a` | `EmissiveTexture^2` |
@@ -1274,6 +1276,47 @@ on `2048` `chenghou-project/lap-67` the left road (box x 0-250, y 230-330 of 960
 displacement copies) in `data02.psarc` and the `fc` files in `data00.psarc`; the lightmapped pixel programs of `Track_Surface` (`0x9d64`) and
 `Track_Coloured_Specular` (`0x9c24`) name the same samplers and the same `SpecularColour`, `SpecularPower`, `novaScaleBiasPower` and
 `shadowLightSpecularDiffuse` (`gcn_dump --summary`). Their instructions were not read, and Omega's lightmap takes a power 2048's does not.
+
+## The run-off strip covers by its normal map (2026-12-27, `2048-obvious`)
+
+Sol's start straight is bordered by a deck that ours did not show: open sky to the right of the road. The geometry loads
+(`tracksurface:wohdtrack_drivable204Shape` and its neighbours). Its material, `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow`
+(ten materials on Sol, state word 61, blended), was drawn with the coverage of the picture's red lane and without its light.
+
+The colour permutations (`vita-usse.py disasm data.psarc:<file> 14` and `16`, confidence 92) are the program-40 law with `SpecTint`
+and `SpecPower`, as `fc18_phong_alpha_tintspec_normal_specpow` is, and end with
+
+```text
+pck.f16.f16 pa0.---w, pa6.---w        pa6 = the texel of sampler 1, NormalMap
+```
+
+so the surface covers by its **normal map's alpha**; the picture's own alpha is the gloss. `oag_rcs::gxp::output_alpha` reads sampler 0
+alone, which is why the census above lists the file under "output alpha not the sampler-0 copy".
+
+**Wired:** `nova_phong`'s family table and `PhongPicture::NormalAlphaCovers` (second lane 6). **Omega: checked, applies, not wired.**
+It ships the file in `data00.psarc`; its GCN programs are unread.
+
+## The balloon mirrors its own picture (2026-12-27, `2048-obvious`)
+
+The pale tower behind Sol's start gantry is a floating platform's balloon (`fc16_effects_cg_reflection`, state 124, no lightmap, no
+vertex colour), tan in ours and a glossy white in the original. Its lit permutation without a baked light (#3, confidence 92):
+
+```text
+N, V normalised;  R = 2 (N.V) N - V
+E   = REFECT_TEXTURE(R.xy * 0.5 + 0.5)            the file's own spelling; level 0
+rgb = fog((ambient + sunDiffuse * max(0, N.L)) * D^2 + D.a * E^2 + sunSpecular * D.a * max(0, R.L)^32)
+```
+
+32, 0.5 and 2 are the program's literal words 6, 8 and 9. #12 (`NOVAColor`) and #16 (lightmapped) differ in the light alone and have no
+`s.w` term. The Zone permutations (#33, #34) declare neither picture, so a Zone frame drops the term. It is the program-40 law without
+a normal map plus one picture: `PhongPicture::Mirror` (second lane 7).
+
+It is drawn on seven circuits: Altima, Rockway Stadium (`arena`), `bridge`, `cathedral`, `mall`, `park` and Sol.
+**Omega: checked, applies, not wired.** It ships the file in `data00.psarc` (`mall` and `shared`); its GCN programs are unread.
+
+**The balloon's place is its clock.** It drifts on a scenery clip. On `sol/grid` ours stands as the original does at a scenery clock of
+about 10 s, not at the pair's fitted 17.58 s: the recorded clock was read after the grab and dated back. The pair's box therefore holds a
+displaced balloon whatever its material does.
 
 ## The lit walls' own emissive (2026-12-22, `2048-scenery-light`)
 

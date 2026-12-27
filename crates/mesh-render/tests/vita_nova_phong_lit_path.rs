@@ -215,3 +215,56 @@ fn a_wall_without_the_shadow_lobe_keeps_its_sun() {
     let (cut, whole) = (at(true), at(false));
     assert!(whole > cut + 60, "{whole} against {cut}");
 }
+
+/// The run-off strip covers by its normal map's alpha: its own picture's is the gloss.
+#[test]
+fn the_run_off_strip_covers_by_its_normal_map() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |picture, normal_alpha| {
+        let mut strip = lit(phong([1.0; 3], picture), [255, 255, 255, 0], BLACK);
+        strip.pad_masks = vec![texture("normal", [128, 128, 255, normal_alpha])];
+        draw(&strip, scene(0.0))
+    };
+    let (solid, clear) = (
+        at(PhongPicture::NormalAlphaCovers, 255),
+        at(PhongPicture::NormalAlphaCovers, 0),
+    );
+    assert_ne!(solid, clear, "the normal map's alpha is the coverage");
+    let plain = |alpha| at(PhongPicture::None, alpha);
+    assert_eq!(plain(255), plain(0), "no other program reads it");
+}
+
+/// The balloon's picture is read at the mirrored view's x and y, by the diffuse alpha.
+#[test]
+fn the_balloon_mirrors_its_own_picture() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |normal: [f32; 3], alpha| {
+        let mut balloon = lit(
+            phong([1.0; 3], PhongPicture::Mirror),
+            [0, 0, 0, alpha],
+            BLACK,
+        );
+        balloon.wave_maps = vec![Some(Arc::new(ModelTexture {
+            label: "halves".into(),
+            width: 2,
+            height: 1,
+            texels: Texels::Rgba8([BLACK, RED].concat()),
+            mip_count: None,
+            lod_code: 0.0,
+        }))];
+        for v in &mut balloon.vertices {
+            v.normal = normal;
+        }
+        draw(&balloon, scene(0.0))[0]
+    };
+    // The eye looks along -z: a normal leaning 15 degrees to +x mirrors it to
+    // x = 0.5, the middle of the picture's right half.
+    let (right, left) = ([0.2588, 0.0, 0.9659], [-0.2588, 0.0, 0.9659]);
+    assert!(at(right, 255) > 200, "the red half");
+    assert!(at(left, 255) < 8, "the black half");
+    assert!(at(right, 0) < 8, "the diffuse alpha gates it");
+}

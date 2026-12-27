@@ -769,6 +769,8 @@ fn the_2048_circuits_bind_no_more_lookups_than_the_known_gap() {
             "fc16_phong_alpha_normal_specpow",
             "fc16_phong_alphaspec_normal_emissive",
             "fc18_phong_alpha_tintspec_normal_specpow",
+            "fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow",
+            "fc16_effects_cg_reflection",
             "fc07_lambert_emmisive",
             "fc06_lambert_emmissive_alpha",
             "fc06_effects_vscroll_emissive_alpha",

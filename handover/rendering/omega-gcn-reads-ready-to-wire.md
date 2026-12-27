@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega]
-updated: 2026-11-04
+updated: 2026-12-27
 summary: "Omega 1.07 composite: vignette, ColorScale, tint and bloom wired; open: bloom's m_Alpha mask, LowResAdditive, tint and ColorScale triggers"
 difficulty: medium (40)
 ---
@@ -32,6 +32,11 @@ difficulty: medium (40)
    the bright pass's mask (per-material `m_Alpha`, recipe on that page; `AlphaScale` runs to 6, so a lit material blooms too little until it lands),
    `LowResAdditive`, what selects the Zone and detonator `.envsettings` bloom blocks, what triggers `ScreenTint` above zero (the `s^5` flash writers)
    and the `ColorScale` fade ([colorscale.md](../../docs/ghidra/functions/ps4-omega-eu/colorscale.md)).
+
+4. **Two 2048 laws Omega also ships, unread.** `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` (Sol's run-off deck, dark on
+   Omega) and `fc16_effects_cg_reflection` (the balloon's mirror picture), both in `data00.psarc` under
+   `Data/environments2048/`. The Vita laws are in `docs/formats/2048-material-params.md` ("The run-off strip covers by its
+   normal map", "The balloon mirrors its own picture"); read Omega's programs before wiring.
 
 ## Later
 

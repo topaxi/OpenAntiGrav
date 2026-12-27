@@ -578,6 +578,12 @@ pub enum PhongPicture {
     SelfGlow,
     /// [`Self::Glow`], read at `(stretch u + rate time, v)`.
     ScrolledGlow { stretch: f32, rate: f32 },
+    /// Not bound: the gloss is the diffuse alpha, and the normal map's alpha is the surface's
+    /// coverage.
+    NormalAlphaCovers,
+    /// The view's mirror image, `E(R.xy / 2 + 1/2)^2 D.a`, added after the light; the gloss is the
+    /// diffuse alpha.
+    Mirror,
 }
 
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.
