@@ -20,7 +20,10 @@ fn manifest(id: &str) -> String {
     std::fs::read_to_string(fixture("oval.track.toml"))
         .expect("the fixture")
         .replace("fixture-octagon", id)
-        .replace("glb = \"oval.glb\"", "host = \"wipeout-pulse\"\nglb = \"oval.glb\"")
+        .replace(
+            "glb = \"oval.glb\"",
+            "host = \"wipeout-pulse\"\nglb = \"oval.glb\"",
+        )
 }
 
 /// A profile with `test.own`, a mod carrying the fixture track, `off` or not, and one circuit
@@ -63,7 +66,12 @@ license = "MIT OR Apache-2.0"
     scratch
 }
 
-fn drive(scratch: oag_testdata::scratch::TempDir, image: &Path, script: &str) -> super::Run {
+fn drive(
+    scratch: oag_testdata::scratch::TempDir,
+    image: &Path,
+    script: &str,
+    args: &[&str],
+) -> super::Run {
     let mods = scratch.join("mods").to_string_lossy().into_owned();
     let tracks = scratch.join("tracks");
     let run = super::drive_in(
@@ -73,7 +81,7 @@ fn drive(scratch: oag_testdata::scratch::TempDir, image: &Path, script: &str) ->
         script,
         Some(&tracks),
         &[("OAG_MODS", mods.as_str())],
-        &[],
+        args,
         &["--no-audio", "--no-effects", "--no-intro"],
         false,
     );
@@ -100,7 +108,7 @@ fn an_own_circuit_is_listed_drawn_and_raced_and_a_mod_turned_off_adds_none() {
         "{TO_THE_TRACKS}; select {MODDED} within 3000000; until screen.preview={MODDED} within 3000000; \
          press cross; until screen.id=ship-select; press cross; until stage=race within 100000"
     );
-    let run = drive(profile("own-circuit", false), &image, &script);
+    let run = drive(profile("own-circuit", false), &image, &script, &[]);
     let track = run.last()["race"]["track_file"]
         .as_str()
         .unwrap_or_default();
@@ -109,6 +117,33 @@ fn an_own_circuit_is_listed_drawn_and_raced_and_a_mod_turned_off_adds_none() {
     let script = format!(
         "{TO_THE_TRACKS}; select {CONTROL} within 3000000; until screen.preview={CONTROL} within 3000000"
     );
-    let run = drive(profile("own-circuit-off", true), &image, &script);
+    let run = drive(profile("own-circuit-off", true), &image, &script, &[]);
     assert_eq!(listed(&run), [CONTROL]);
+}
+
+/// The split screen's shared Ship Select launches through its own seat path.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_split_screen_race_on_an_own_circuit_races_it() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let script = format!(
+        "{}; press start; until page=race; ticks 30; select launch_race; press cross; \
+         until screen=picker; until opening_reads=landed within 100000; \
+         select {MODDED} within 3000000; until screen.preview={MODDED} within 3000000; \
+         press cross; until screen.id=ship-select; ticks 200; press cross; ticks 10; \
+         press cross@1; until stage=race within 100000",
+        super::screens::TO_THE_SEATS
+    );
+    let run = drive(
+        profile("own-circuit-split", false),
+        &image,
+        &script,
+        &["--players", "2", "--preseat"],
+    );
+    let track = run.last()["race"]["track_file"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(track.ends_with("oval.track.toml"), "raced {track:?}");
 }

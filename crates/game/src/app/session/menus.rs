@@ -833,7 +833,7 @@ impl Session {
                 network && mode == oag_race::Mode::Eliminator,
             )
         });
-        let own_file = lead.is_none().then(|| self.own_circuit_file()).flatten();
+        let own_file = self.own_circuit_file();
         let chosen = self
             .shell
             .as_ref()
