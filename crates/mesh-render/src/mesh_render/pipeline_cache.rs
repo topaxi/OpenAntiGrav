@@ -148,6 +148,8 @@ struct Cache {
     /// Whether [`Kept::build`] installed this cache: a [`Scope`] opened inside it builds on the
     /// kept shader and pipelines and hands them back when it drops.
     kept_outer: bool,
+    /// [`Scope::draws_to_window`].
+    window: bool,
     /// Pipelines this cache's scope compiled itself.
     built: u32,
     /// Their keys, in the order they were asked for, for [`Scope::detach`].
@@ -302,6 +304,16 @@ impl Scope {
             pool: cache.pool,
             built: cache.built_keys,
         }
+    }
+
+    /// What this scope builds draws into the window itself, not an offscreen target, so a
+    /// recording of it takes the window's format where it is replayed.
+    pub fn draws_to_window(&self) {
+        CACHE.with(|cell| {
+            if let Some(cache) = cell.borrow_mut().as_mut() {
+                cache.window = true;
+            }
+        });
     }
 
     /// `(pipelines the early pass this scope opened on compiled, of those asked for here)`; the
@@ -860,7 +872,11 @@ pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
         None => Pipeline::ready(request.create()),
         Some(cache) => {
             let key = Key::of(request);
-            recorded::note(request, cache.shader[1].as_ref() == Some(request.shader));
+            recorded::note(
+                request,
+                cache.shader[1].as_ref() == Some(request.shader),
+                cache.window,
+            );
             cache.pipeline_calls += 1;
             let generation = cache.generation;
             // One a worker gave up on is asked for afresh, so its error is reported here.

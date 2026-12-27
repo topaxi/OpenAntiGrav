@@ -37,6 +37,10 @@ struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     depth: Option<(bool, wgpu::CompareFunction)>,
     multisampled: bool,
+    /// Draws straight into the window ([`super::Scope::draws_to_window`]), so it takes the
+    /// window's format.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    window: bool,
 }
 
 /// One recorded pipeline.
@@ -124,7 +128,7 @@ impl Description {
     }
 
     /// `request` with the settings taken out, or `None` for one this form cannot hold.
-    fn of(request: &Request<'_>, bindless: bool) -> Option<Self> {
+    fn of(request: &Request<'_>, bindless: bool, window: bool) -> Option<Self> {
         let depth = match &request.depth_stencil {
             Some(depth) => Some((depth.depth_write_enabled?, depth.depth_compare?)),
             None => None,
@@ -143,6 +147,7 @@ impl Description {
                     .any(|(name, value)| *name == "encoded_out" && *value != 0.0),
                 depth,
                 multisampled: request.multisample.count == RECORDED_SAMPLES,
+                window,
             },
             vertex_entry: request.vertex_entry,
             fragment_entry: request.fragment_entry,
@@ -212,7 +217,7 @@ impl Settings {
                     oag_display::scene_store::SceneStore::Encoded,
                     self.eight_bit_scene,
                 )
-            } else if format == recorded && state.multisampled {
+            } else if format == recorded && (state.multisampled || state.window) {
                 self.format
             } else {
                 format
@@ -504,11 +509,12 @@ pub fn finish() -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub(super) fn note(request: &Request<'_>, bindless: bool) {
+pub(super) fn note(request: &Request<'_>, bindless: bool, window: bool) {
     if !ON.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
-    let Some(line) = Description::of(request, bindless).and_then(|asked| asked.text()) else {
+    let Some(line) = Description::of(request, bindless, window).and_then(|asked| asked.text())
+    else {
         log::warn!(
             "pipeline recording: {} cannot be written down, so no menu compiles it",
             request.label
