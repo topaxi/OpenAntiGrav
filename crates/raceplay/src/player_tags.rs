@@ -32,17 +32,12 @@ impl Race {
 }
 
 impl RaceSim {
-    /// Whether one person flies this race: the rear tags' case.
-    fn single_player(&self) -> bool {
-        self.people <= 1
-    }
-
-    /// Whether `target` can be tagged in `viewer`'s view: another person's craft, or in a
-    /// single player race any other craft.
+    /// Whether `target` is tagged in `viewer`'s view: another person's craft on the grid.
+    /// **Chosen, not measured:** an AI craft is not tagged.
     fn tagged_for(&self, viewer: usize, target: usize) -> bool {
         target != viewer
             && target < MAX_SHIPS
-            && (self.single_player() || self.world.person_flown(target))
+            && self.world.person_flown(target)
             && self.world.ships[target].active
     }
 }
@@ -50,17 +45,7 @@ impl RaceSim {
 impl SimRace {
     /// Whether this is one person's race against the computer, here and not over a network.
     pub(crate) fn single_player(&self) -> bool {
-        self.sim.single_player() && self.outcome.seat.is_none()
-    }
-
-    /// The name the results call the craft nobody flew: its team's.
-    pub(crate) fn craft_name(&self, slot: usize) -> String {
-        self.outcome
-            .craft_names
-            .get(slot)
-            .filter(|name| !name.is_empty())
-            .cloned()
-            .unwrap_or_else(|| self.tag_name(slot))
+        self.sim.people <= 1 && self.outcome.seat.is_none()
     }
 
     /// The name over `slot`'s craft: the one [`Self::set_person_names`] gave it (the lobby's in a
@@ -88,21 +73,10 @@ impl Race {
     /// ([`RaceView::tag_gate`]). The anchor is raised along the world's Y, as the original adds the
     /// raise to the second float of the craft's translation row.
     pub(super) fn player_tags_for(&self, viewer: usize) -> Vec<PlayerTag> {
-        if viewer >= MAX_SHIPS {
+        if !self.view.player_tags_on || viewer >= MAX_SHIPS {
             return Vec::new();
         }
-        let Some(own_law) = self.view.huds[viewer].tag_law else {
-            return Vec::new();
-        };
-        // One person: rivals are tagged only while this view looks back, by the rear law.
-        // More: the other people, by the title's own law, under its setting.
-        let single = false;
-        if self.core.single_player() {
-            return Vec::new();
-        }
-        let law = if self.view.player_tags_on {
-            own_law
-        } else {
+        let Some(law) = self.view.huds[viewer].tag_law else {
             return Vec::new();
         };
         let primary = viewer == self.core.player_slot();
@@ -126,22 +100,12 @@ impl Race {
                 let anchor = Vec3::from_array(anchor(body.position.to_array(), fade));
                 let projected = self.view.project_for_sight(&self.core, anchor, screen)?;
                 let alpha = alpha(law, fade, projected.distance, true);
-                let name = if single {
-                    self.core.craft_name(target)
-                } else {
-                    self.core.tag_name(target)
-                };
-                log::debug!(
-                    "tag {target} in view {viewer}: distance {}, alpha {alpha}, at {:?}",
-                    projected.distance,
-                    projected.screen
-                );
                 (alpha > 0.0).then(|| PlayerTag {
                     screen: self
                         .view
                         .hud_point(&self.core, anchor, screen, projected.screen),
                     alpha,
-                    name: printed(law, &name),
+                    name: printed(law, &self.core.tag_name(target)),
                     scale: scale(law, projected.distance),
                 })
             })
@@ -182,7 +146,7 @@ impl RaceView {
     /// the gate and holds where it was while it does not (the original leaves the fade alone
     /// then); a craft that is not tagged at all is held at zero.
     pub(super) fn advance_tag_fades(&mut self, core: &SimRace) {
-        if !self.player_tags_on && !core.single_player() {
+        if !self.player_tags_on {
             return;
         }
         let dt = core.sim.dt;
