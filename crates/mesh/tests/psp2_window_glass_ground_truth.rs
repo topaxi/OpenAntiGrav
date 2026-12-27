@@ -114,3 +114,17 @@ fn sol_2s_own_compile_of_the_window_reflects_nothing() {
     assert!(!weights.is_empty());
     assert!(weights.iter().all(|&w| w == 0.0), "{weights:?}");
 }
+
+/// Sebenco Climb's `glass_2nduvfor_glow` is the same program under its own parameter names.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn sebenco_climbs_twin_of_the_window_binds_too() {
+    let Some(mut archive) = open() else {
+        return;
+    };
+    let entry = "data/art/published/dlc1/environments/sebenco_climb/track.rcsmodel";
+    let blob = archive.read_path(entry).expect("ships");
+    let (_, report) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    assert_eq!(report.windows_unread, 0, "{}", report.describe());
+}

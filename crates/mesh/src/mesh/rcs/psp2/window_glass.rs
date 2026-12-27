@@ -30,6 +30,7 @@ use crate::mesh::material::{Material as Described, Reflection, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::window_glass::Mode;
 use crate::mesh::slots;
+use oag_rcs::rcsmaterial::name_hash;
 
 /// `~crc32("texture1_alpha_for_reflect")`: the window picture.
 const SKY_SAMPLER: &str = "paraboloidReflectionTex";
@@ -98,9 +99,9 @@ fn mode(material: &Material) -> Option<Mode> {
     let stem = material.name.rsplit(['/', '\\']).next()?;
     let stem = stem.trim_suffix(".rcsmaterial").to_ascii_lowercase();
     match stem.as_str() {
-        "glass_2nduv_reflect_glow" | "pb_glass_2nduv_reflect_specular1_glow" => {
-            Some(Mode::Reflective)
-        }
+        "glass_2nduv_reflect_glow"
+        | "glass_2nduvfor_glow"
+        | "pb_glass_2nduv_reflect_specular1_glow" => Some(Mode::Reflective),
         "glass_2uv_rgb_reflect_glow" => Some(Mode::ReflectiveByMask),
         _ => None,
     }
@@ -138,12 +139,19 @@ pub(super) fn plan(
         let Some(mode) = mode(material) else {
             continue;
         };
-        let named = |hash| material.sampler(hash).filter(|p| !p.is_empty());
+        // `glass_2nduvfor_glow` compiles to the same program under its own parameter names.
+        let named = |hash: u32, other: &str| {
+            material
+                .sampler(hash)
+                .or_else(|| material.sampler(name_hash(other)))
+                .filter(|p| !p.is_empty())
+        };
         let glow = material
             .param(GLOW_COLOUR)
+            .or_else(|| material.param(name_hash("Glow_colour_strength1")))
             .and_then(|v| Some([*v.first()?, *v.get(1)?, *v.get(2)?]));
-        let bound = named(PICTURE)
-            .zip(named(MASK))
+        let bound = named(PICTURE, "texture1")
+            .zip(named(MASK, "Texture2_alpha"))
             .zip(glow)
             .filter(|_| !taken.get(index).copied().unwrap_or(false))
             .and_then(|((picture, mask), glow)| {
