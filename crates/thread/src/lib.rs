@@ -16,7 +16,12 @@
 //! the short-lived case: a few independent items at once, waited for, and
 //! [`prepared::Prepared`] the prepare-ahead one: start, poll, take or fall back.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{Arc, Condvar};
 use std::sync::{LockResult, Mutex, MutexGuard};
+
+pub use worker::{Worker, background};
 
 pub mod counter;
 pub mod frame;
@@ -26,6 +31,7 @@ pub mod poller;
 pub mod prepared;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+pub mod worker;
 
 /// Locks `mutex`, without ever waiting on the page's thread in the browser.
 ///
@@ -42,6 +48,21 @@ pub fn lock<T>(mutex: &Mutex<T>) -> LockResult<MutexGuard<'_, T>> {
         return web::try_lock_spinning(mutex);
     }
     mutex.lock()
+}
+
+/// How many threads this crate has started in the process.
+static THREADS_STARTED: AtomicUsize = AtomicUsize::new(0);
+
+/// Records one thread started here.
+fn note_thread_start() {
+    THREADS_STARTED.fetch_add(1, Ordering::Relaxed);
+}
+
+/// How many threads [`Task`], [`par_map`], [`on_big_stack`] and [`Worker`] have started so far.
+/// A claim that a stretch of play starts no thread is the same count before and after it.
+#[must_use]
+pub fn threads_started() -> usize {
+    THREADS_STARTED.load(Ordering::Relaxed)
 }
 
 /// The stack of a thread that runs stack-hungry work: 16 MiB, twice the page's and the desktop
@@ -95,6 +116,7 @@ pub fn on_big_stack<R: Send>(
     {
         let guard = gpu_workers::Guard::enter(name);
         let mark = frame::Mark::current();
+        note_thread_start();
         std::thread::scope(|scope| {
             let worker = std::thread::Builder::new()
                 .name(name.to_string())
@@ -132,6 +154,9 @@ pub fn par_map<T: Sync, R: Send>(
     {
         let f = &f;
         let mark = frame::Mark::current();
+        for _ in items {
+            note_thread_start();
+        }
         std::thread::scope(|scope| {
             let jobs: Vec<_> = items
                 .iter()
@@ -161,9 +186,80 @@ pub fn par_map<T: Sync, R: Send>(
 #[derive(Debug)]
 pub struct Task<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    handle: Option<std::thread::JoinHandle<T>>,
+    backing: Backing<T>,
     #[cfg(target_arch = "wasm32")]
     slot: Option<std::sync::Arc<web::Slot<T>>>,
+}
+
+/// What a native [`Task`] waits on.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+enum Backing<T> {
+    /// A thread of its own that ends with the job.
+    Thread(std::thread::JoinHandle<T>),
+    /// A job on a [`Worker`], whose result lands in the parcel.
+    Queued(Arc<Parcel<T>>),
+    /// No thread was started, or the result was taken.
+    Nothing,
+}
+
+/// The result of a job on a [`Worker`], and whether it is in.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+struct Parcel<T> {
+    result: Mutex<Option<Result<T, Panicked>>>,
+    landed: Condvar,
+    done: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<T> Parcel<T> {
+    /// Puts the result in and wakes whoever waits for it.
+    fn fill(&self, result: Result<T, Panicked>) {
+        *self
+            .result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(result);
+        self.done.store(true, Ordering::Release);
+        self.landed.notify_all();
+    }
+
+    fn take(&self) -> Option<Result<T, Panicked>> {
+        let mut held = self
+            .result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while held.is_none() {
+            held = self
+                .landed
+                .wait(held)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        held.take()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<T> Task<T> {
+    /// A task whose job a [`Worker`] runs, and the parcel the job fills.
+    fn queued() -> (Self, Arc<Parcel<T>>) {
+        let parcel = Arc::new(Parcel {
+            result: Mutex::new(None),
+            landed: Condvar::new(),
+            done: std::sync::atomic::AtomicBool::new(false),
+        });
+        let task = Self {
+            backing: Backing::Queued(Arc::clone(&parcel)),
+        };
+        (task, parcel)
+    }
+
+    /// The task of a job nothing could start: finished, with no result.
+    fn never_started() -> Self {
+        Self {
+            backing: Backing::Nothing,
+        }
+    }
 }
 
 impl<T: Send + 'static> Task<T> {
@@ -193,15 +289,22 @@ impl<T: Send + 'static> Task<T> {
             if let Some(stack) = stack {
                 builder = builder.stack_size(stack);
             }
-            let handle = builder
-                .spawn(job)
-                .map_err(|why| log::error!("{name}: could not start a thread: {why}"))
-                .ok();
-            Self { handle }
+            let backing = match builder.spawn(job) {
+                Ok(handle) => {
+                    note_thread_start();
+                    Backing::Thread(handle)
+                }
+                Err(why) => {
+                    log::error!("{name}: could not start a thread: {why}");
+                    Backing::Nothing
+                }
+            };
+            Self { backing }
         }
         #[cfg(target_arch = "wasm32")]
         {
             let _ = stack;
+            note_thread_start();
             let slot = std::sync::Arc::new(web::Slot::default());
             let spawned = web::spawn({
                 let slot = std::sync::Arc::clone(&slot);
@@ -222,10 +325,11 @@ impl<T> Task<T> {
     #[must_use]
     pub fn is_finished(&self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        return self
-            .handle
-            .as_ref()
-            .is_none_or(std::thread::JoinHandle::is_finished);
+        return match &self.backing {
+            Backing::Thread(handle) => handle.is_finished(),
+            Backing::Queued(parcel) => parcel.done.load(Ordering::Acquire),
+            Backing::Nothing => true,
+        };
         #[cfg(target_arch = "wasm32")]
         self.slot.as_ref().is_none_or(|slot| slot.is_done())
     }
@@ -238,10 +342,11 @@ impl<T> Task<T> {
     /// `None` on a second call and for a task that never started.
     pub fn join(&mut self) -> Option<Result<T, Panicked>> {
         #[cfg(not(target_arch = "wasm32"))]
-        return self
-            .handle
-            .take()
-            .map(|handle| handle.join().map_err(|_| Panicked));
+        return match std::mem::replace(&mut self.backing, Backing::Nothing) {
+            Backing::Thread(handle) => Some(handle.join().map_err(|_| Panicked)),
+            Backing::Queued(parcel) => parcel.take(),
+            Backing::Nothing => None,
+        };
         #[cfg(target_arch = "wasm32")]
         {
             if !self.is_finished() {
