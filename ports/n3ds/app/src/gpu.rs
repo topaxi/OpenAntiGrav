@@ -94,6 +94,8 @@ pub enum Texels {
     Rgba8,
     /// Two: alpha, then luminance.
     La8,
+    /// Two: red in the top four bits, alpha in the bottom.
+    Rgba4,
 }
 
 impl Texture {
@@ -103,6 +105,7 @@ impl Texture {
         let format = match texels {
             Texels::Rgba8 => ctru_sys::GPU_RGBA8,
             Texels::La8 => ctru_sys::GPU_LA8,
+            Texels::Rgba4 => ctru_sys::GPU_RGBA4,
         };
         // SAFETY: `tex` is zeroed, then initialised by citro3d; `tiled` is one level of it.
         unsafe {
@@ -773,6 +776,29 @@ impl Gpu {
                 );
                 c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_REPLACE);
             }
+        }
+    }
+
+    /// While `Some`, what is drawn is multiplied by `colour`, its alpha with it, over
+    /// whatever [`Self::texture`] combines.
+    pub fn times(&mut self, colour: Option<[f32; 4]>) {
+        // SAFETY: state calls inside a frame, on the second stage, which nothing else sets.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(1);
+            c3d::C3D_TexEnvInit(env);
+            let Some(colour) = colour else {
+                return;
+            };
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_Both,
+                ctru_sys::GPU_PREVIOUS,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_CONSTANT,
+            );
+            c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_MODULATE);
+            let [r, g, b, a] = colour.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+            c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, a]));
         }
     }
 

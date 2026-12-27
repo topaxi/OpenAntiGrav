@@ -5,14 +5,16 @@ use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field;
 use oag_console_pack as pack;
 use oag_core::math::{Vec3, Vec4};
+use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::hull_pose::model_matrix_of;
 use oag_raceplay::race_camera::Picture;
+use oag_raceplay::weapon_fx::placed::models::Standing;
 
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving, panel,
-    scene::Scene, shadow, ship, weapons,
+    blasts, camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving,
+    panel, scene::Scene, shadow, ship, weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
@@ -29,9 +31,11 @@ pub(crate) struct World {
     /// The HUD's own countdown, where the circuit stands no gantry.
     pub(crate) countdown: Option<countdown::Countdown>,
     pub(crate) points: Vec<pack::PathPoint>,
-    /// One per team, and each grid slot's among them.
+    /// One per team, and each grid slot's among them; the wrecks after the hulls.
     pub(crate) hulls: Vec<Scene>,
     pub(crate) slots: Vec<usize>,
+    /// Each grid slot's wreck among `hulls`, `None` where the folder holds none.
+    pub(crate) wrecks: Vec<Option<usize>>,
     pub(crate) shadows: shadow::Shadows,
     pub(crate) hud: hud::Hud,
     /// Whether this picture has one of the disc's menu pages over it.
@@ -46,6 +50,9 @@ pub(crate) struct World {
     /// The track panel over the flight, while the race has one up.
     pub(crate) panel: Option<Box<panel::Panel>>,
     pub(crate) weapons: weapons::Weapons,
+    pub(crate) blasts: blasts::Blasts,
+    /// What the load has to say, for the console's log.
+    pub(crate) notes: Vec<String>,
 }
 
 /// What [`World::draw`] puts over the race: the disc's pages, and `Team Selection`'s ship,
@@ -59,6 +66,19 @@ pub(crate) struct Seen {
     pub(crate) circuit: Vec<usize>,
     pub(crate) craft: Vec<usize>,
     pub(crate) weapons: Vec<weapons::Standing>,
+    pub(crate) blasts: Vec<Standing>,
+}
+
+/// A packed hull or wreck with its sidecar.
+fn load_hull(file: &str) -> Result<Scene, String> {
+    let name = format!("{file}.pack");
+    let bytes = std::fs::read(&name).map_err(|e| format!("{name}: {e}"))?;
+    let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
+    let mut hull = Scene::load(&ship)?;
+    if let Ok(bytes) = std::fs::read(format!("{file}.craft")) {
+        hull.set_craft(&bytes)?;
+    }
+    Ok(hull)
 }
 
 /// Everything of the pictures a race takes from the files: dropped whole for another.
@@ -74,24 +94,38 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let mut files: Vec<String> = Vec::new();
     let mut hulls = Vec::new();
     let mut slots = Vec::new();
+    let mut wrecks = Vec::new();
+    let mut missing = 0;
+    let mut notes = session.notes.clone();
     for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
         let file = field::hull_file(session.choice.mode, team, own.as_deref());
         let at = match files.iter().position(|f| *f == file) {
             Some(at) => at,
             None => {
-                let bytes = read(&format!("{file}.pack"))?;
-                let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
-                let mut hull = Scene::load(&ship)?;
-                let sidecar = format!("{file}.craft");
-                if let Ok(bytes) = std::fs::read(sidecar) {
-                    hull.set_craft(&bytes)?;
-                }
-                hulls.push(hull);
+                hulls.push(load_hull(&file)?);
                 files.push(file);
                 files.len() - 1
             }
         };
         slots.push(at);
+        let file = field::wreck_file(session.choice.mode, team);
+        wrecks.push(match files.iter().position(|f| *f == file) {
+            Some(at) => Some(at),
+            None if std::fs::metadata(format!("{file}.pack")).is_ok() => {
+                hulls.push(load_hull(&file)?);
+                files.push(file);
+                Some(files.len() - 1)
+            }
+            None => {
+                missing += 1;
+                None
+            }
+        });
+    }
+    if missing > 0 {
+        notes.push(format!(
+            "no wreck pack for {missing} craft, which keep their hulls: convert the disc again"
+        ));
     }
     let mut road = Scene::load(&circuit)?;
     // Without one the circuit stands still.
@@ -104,6 +138,13 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         true => None,
         false => countdown::Countdown::load(session.title, &session.field)?,
     };
+
+    let own = session
+        .field
+        .slot_hulls
+        .get(session.field.race.core.player_slot())
+        .and_then(Option::as_deref);
+    let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
 
     Ok(World {
         points: circuit.path.clone(),
@@ -119,6 +160,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         },
         hulls,
         slots,
+        wrecks,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
         page_up: false,
@@ -128,6 +170,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         hit_static: cockpit_static::Static::default(),
         panel: None,
         weapons: weapons::Weapons::load()?,
+        blasts,
+        notes,
     })
 }
 
@@ -170,28 +214,43 @@ impl World {
             })
             .collect();
         let weapons = self.weapons.seen(&session.field.race, &view, fov);
+        let blasts = self.blasts.seen(&session.field.race, &view, fov);
         Seen {
             circuit,
             craft,
             weapons,
+            blasts,
+        }
+    }
+
+    /// The entry of `hulls` `slot` draws; `None` for a wreck that is gone.
+    fn model_of(&self, session: &Session, slot: usize) -> Option<usize> {
+        let wreck = self.wrecks.get(slot).copied().flatten();
+        match (session.field.race.craft_model(slot, wreck.is_some()), wreck) {
+            (CraftModel::Gone, _) => None,
+            (CraftModel::Wreck, Some(at)) => Some(at),
+            _ => Some(self.slots[slot]),
         }
     }
 
     /// Draw calls and triangles of one eye's picture.
-    pub(crate) fn weigh(&self, seen: &Seen) -> (usize, usize) {
+    pub(crate) fn weigh(&self, session: &Session, seen: &Seen) -> (usize, usize) {
         let circuit = seen.circuit.iter().map(|&i| &self.circuit.draws[i]);
         let craft = seen
             .craft
             .iter()
-            .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
+            .filter_map(|&slot| self.model_of(session, slot))
+            .flat_map(|at| &self.hulls[at].draws);
         let sky = self.sky.iter().flat_map(|sky| &sky.draws);
         // The cards', drawn once a frame.
         let cards = self.cards.draws();
         let weapons = seen.weapons.iter().flat_map(|w| self.weapons.draws(w));
+        let blasts = seen.blasts.iter().flat_map(|b| self.blasts.draws(b));
         circuit
             .chain(cards)
             .chain(craft)
             .chain(weapons)
+            .chain(blasts)
             .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
                 (calls + 1, triangles + draw.indices as usize / 3)
@@ -290,16 +349,23 @@ impl World {
                 // in front of one is drawn over it.
                 let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
+                    let has_wreck = self.wrecks.get(slot).is_some_and(Option::is_some);
+                    let Some(at) = self.model_of(session, slot) else {
+                        continue;
+                    };
                     let craft = craft::Craft {
                         rig: rig.as_ref(),
                         race: &session.field.race,
                         slot,
                         before: session.before[slot],
                         model: model_matrix_of(&world.ships[slot]),
-                        levels: session.field.race.flap_levels(slot),
+                        levels: match session.field.race.craft_dressing(slot, has_wreck).flaps {
+                            true => session.field.race.flap_levels(slot),
+                            false => [0.0; 2],
+                        },
                         amount: session.field.race.flap_amount(),
                     };
-                    let hull = &mut self.hulls[self.slots[slot]];
+                    let hull = &mut self.hulls[at];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
                 }
                 self.weapons
@@ -320,6 +386,8 @@ impl World {
                     .draw_moving(screen, &blended, &|model| rows(view * model), &mut cards);
                 self.weapons
                     .draw(screen, &seen.weapons, true, &|model| rows(view * model));
+                self.blasts
+                    .draw(screen, &seen.blasts, &|model| rows(view * model));
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
