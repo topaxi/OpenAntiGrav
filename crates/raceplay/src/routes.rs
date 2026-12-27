@@ -461,7 +461,7 @@ impl RaceSim {
     /// road holds it where the ring's does not (another arm, or another level of the lap).
     /// `None` on the ring's own road, shared mouths included, and off every road.
     pub(super) fn route_under(&self, position: Vec3) -> Option<(u16, usize)> {
-        // Nearest first: a craft where nothing forks reads the ring and stops here.
+        // The nearest sample of `order`, from `from` on, whose road holds the position.
         let holds = |order: &[u32], from: usize| {
             (from..order.len())
                 .filter_map(|i| Some((i, self.spline.sample(order[i] as usize)?)))
