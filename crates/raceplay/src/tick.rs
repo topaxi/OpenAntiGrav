@@ -509,7 +509,7 @@ impl Race {
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_stage(self.core.sim.dt);
+            self.fx.weapons.advance_stage(&self.core);
         }
 
         for (slot, step) in steps.iter().enumerate() {

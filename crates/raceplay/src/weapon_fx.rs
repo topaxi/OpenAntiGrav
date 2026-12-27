@@ -16,6 +16,7 @@ use oag_weapons::projectile::MAX_PROJECTILES;
 use crate::handles::EffectHandles;
 use crate::{Race, SimRace};
 
+pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
 mod flares;

@@ -230,16 +230,9 @@ pub struct RaceView {
     /// The camera the player is cut to when their craft goes out - see
     /// `race::destroy_camera`.
     pub(super) destroy_camera: super::destroy_camera::DestroyCamera,
-    /// See `ViewSetup::absorb_burst`.
-    pub(super) absorb_burst: Option<oag_title::Burst>,
-    /// See `ViewSetup::absorb_anchors`.
-    pub(super) absorb_anchors: Vec<Vec<Vec3>>,
-    /// Every absorb burst scheduled or still playing - see
-    /// `RaceView::advance_absorb_bursts`.
-    pub(super) absorb_bursts: Vec<super::absorb::PendingAbsorb>,
-    /// How many of them have started, ever - a count the tests read, since
-    /// the stage's own is shared with every other effect in the race.
-    pub(super) absorb_started: u32,
+    /// The absorb bursts: the title's shape, each hull's locators
+    /// (`ViewSetup::absorb_burst`, `absorb_anchors`) and the instances playing.
+    pub(super) absorb: crate::weapon_fx::absorb::AbsorbBursts,
     /// The hit sparks a landed weapon hit throws - see `race::hit_sparks`.
     pub(super) hit_sparks: super::hit_sparks::HitSparks,
     /// The static a weapon hit throws over the cockpit view, on a title that

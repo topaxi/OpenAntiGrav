@@ -705,6 +705,10 @@ impl Race {
                 #[cfg(feature = "view")]
                 self.view.play_absorb_feedback(slot, true);
                 #[cfg(all(feature = "fx", not(feature = "view")))]
+                if !self.quiet {
+                    self.fx.weapons.schedule_absorb(slot);
+                }
+                #[cfg(all(feature = "fx", not(feature = "view")))]
                 if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
                     window.start();
                 }

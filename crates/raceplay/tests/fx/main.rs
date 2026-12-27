@@ -291,9 +291,9 @@ fn armed(options: &Options) -> Race {
         options.mode,
         &mut Vec::new(),
     );
-    let (mut race, _) = started(options);
+    let (mut race, teams) = started(options);
     #[cfg(feature = "view")]
-    let _ = (art, &mut race);
+    let _ = (art, teams, &mut race);
     #[cfg(not(feature = "view"))]
     {
         race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
@@ -303,6 +303,20 @@ fn armed(options: &Options) -> Race {
             .shield_palette
             .on(disc.archives.layout.platform);
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+        let anchors = teams
+            .iter()
+            .map(|team| {
+                let blob = disc
+                    .archives
+                    .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                    .expect("hull");
+                oag_mesh::locators::collision_fx_locators(&blob)
+                    .iter()
+                    .map(|locator| locator.position)
+                    .collect()
+            })
+            .collect();
+        race.set_absorb_anchors(anchors);
     }
     race
 }
@@ -692,6 +706,59 @@ fn a_pulse_plasma_blast_stands_where_it_does_with_and_without_the_view() {
         digest,
         PLASMA_DIGEST,
         "{blasts} draws, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const ABSORB_DIGEST: &str = "efbe539bc06cb7aa3fcef29358f660cfe313556e1199b0a926efde1672f47de0";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_absorb_bursts_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut bursts = 0;
+    for tick in 0..TICKS {
+        let press = tick % 300 == 250;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Rocket);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Circle.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let (now, claimed) = race.stage().claimed_after(claims);
+        claims = now;
+        for (name, at, _) in claimed {
+            if !name.contains("WEAPON_ABSORB") {
+                continue;
+            }
+            bursts += 1;
+            digest.update(tick.to_le_bytes());
+            for value in at.to_array() {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(bursts > 0, "no absorb burst");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        ABSORB_DIGEST,
+        "{bursts} instances, state hash {:?}",
         race.core.sim.state_hash()
     );
 }

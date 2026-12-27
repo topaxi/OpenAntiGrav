@@ -7,8 +7,10 @@ use oag_fx::psys;
 use oag_fx::shield::ShipShield;
 use oag_gameplay::MAX_SHIPS;
 use oag_tables::weapons::Weapon;
+use oag_title::Trigger;
 use oag_weapons::projectile::MAX_PROJECTILES;
 
+use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
 use super::plasma::PlasmaBlasts;
@@ -37,6 +39,7 @@ pub(crate) struct PortWeaponFx {
     /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
     hd_bomb_blast: bool,
     pub(super) plasma: PlasmaBlasts,
+    absorb: AbsorbBursts,
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
 
@@ -66,6 +69,7 @@ impl Default for PortWeaponFx {
             shockwave_fades: false,
             hd_bomb_blast: false,
             plasma: PlasmaBlasts::default(),
+            absorb: AbsorbBursts::default(),
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
     }
@@ -178,13 +182,29 @@ impl PortWeaponFx {
         self.shields[slot].hit();
     }
 
-    pub(crate) fn advance_stage(&mut self, dt: f32) {
+    /// Schedules the burst of `slot`'s absorb.
+    pub(crate) fn schedule_absorb(&mut self, slot: usize) {
+        if self.armed {
+            self.absorb.schedule(slot);
+        }
+    }
+
+    pub(crate) fn advance_stage(&mut self, core: &SimRace) {
+        let effect = self.handles.get(Trigger::ShieldAbsorb).cloned();
+        self.absorb
+            .advance(core, &mut self.stage, effect.as_ref(), |_, _, _| {});
         let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Particles);
-        self.stage.advance(dt, &mut self.rng);
+        self.stage.advance(core.sim.dt, &mut self.rng);
     }
 }
 
 impl Race {
+    /// Each slot's hull locators an absorb bursts at, model space
+    /// (`oag_mesh::locators::collision_fx_locators` for a title whose burst is sequential).
+    pub fn set_absorb_anchors(&mut self, anchors: Vec<Vec<oag_core::math::Vec3>>) {
+        self.fx.weapons.absorb.anchors = anchors;
+    }
+
     /// Arms the weapons' effects of a race with no view: `library` is the effects of the race
     /// (`craft_fx::spark_art` loads every one), `title` the title they are, `instances` the
     /// effects the port can hold at once (`psys::MAX_INSTANCES` on a desktop).
@@ -197,6 +217,7 @@ impl Race {
         let fx = &mut self.fx.weapons;
         fx.stage = psys::Stage::with_instances(instances);
         fx.armed = true;
+        fx.absorb.burst = absorb_burst_for(title);
         fx.plasma = PlasmaBlasts {
             hd: title.weapon_models.plasma_blast_hd.is_some(),
             law: title

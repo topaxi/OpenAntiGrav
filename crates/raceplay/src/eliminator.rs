@@ -342,6 +342,10 @@ impl Race {
         ));
         #[cfg(feature = "view")]
         self.view.play_absorb_feedback(slot, false);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.schedule_absorb(slot);
+        }
     }
 
     /// An absorb in the Eliminator: the held weapon is spent on a Shield, and

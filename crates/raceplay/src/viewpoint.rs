@@ -480,11 +480,8 @@ impl RaceView {
         if !self.backward_params.hides_absorb {
             return Vec::new();
         }
-        self.absorb_bursts
-            .iter()
-            .filter(|burst| self.looks_back_at_own(core, burst.slot()))
-            .filter_map(crate::absorb::PendingAbsorb::playing)
-            .collect()
+        self.absorb
+            .playing_on(|slot| self.looks_back_at_own(core, slot))
     }
 
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and

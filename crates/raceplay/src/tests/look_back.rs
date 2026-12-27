@@ -320,9 +320,9 @@ fn absorbing(title: &oag_title::Title, slot: usize) -> Race {
     race.view
         .handles
         .insert(oag_title::Trigger::ShieldAbsorb, effect);
-    race.view.absorb_burst = crate::absorb::absorb_burst_for(title);
+    race.view.absorb.burst = crate::weapon_fx::absorb::absorb_burst_for(title);
     let pair = [Vec3::new(1.0, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0)];
-    race.view.absorb_anchors = vec![pair.repeat(3), pair.repeat(3)];
+    race.view.absorb.anchors = vec![pair.repeat(3), pair.repeat(3)];
     race.view.play_absorb_feedback(slot, true);
     for _ in 0..5 {
         race.tick(&PlayerInputs::default());

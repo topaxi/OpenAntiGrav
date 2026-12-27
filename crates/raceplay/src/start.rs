@@ -1268,10 +1268,7 @@ impl Race {
                     destroy_stations,
                     destroy_focus_rate,
                 ),
-                absorb_burst,
-                absorb_anchors,
-                absorb_bursts: Vec::new(),
-                absorb_started: 0,
+                absorb: crate::weapon_fx::absorb::AbsorbBursts::new(absorb_burst, absorb_anchors),
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
                     .with_weapon_anchors(weapon_spark_anchors),
                 cockpit_hit: cockpit_hit_noise
