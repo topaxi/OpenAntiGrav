@@ -774,7 +774,7 @@ impl Controls {
     }
 
     /// Binds the pad's analog triggers. See [`Pad::set_trigger_mode`].
-    pub fn set_trigger_mode(&mut self, mode: pad::TriggerMode) {
+    pub fn set_trigger_mode(&mut self, mode: oag_gameplay::triggers::TriggerMode) {
         self.pad.set_trigger_mode(mode);
     }
 
@@ -1025,7 +1025,7 @@ impl Controls {
         );
         let digital_y = axis(buttons.is_held(Button::Up), buttons.is_held(Button::Down));
         // Off the *keyboard's* bits, not the merged mask. A pad trigger under
-        // `pad::TriggerMode::Airbrakes` contributes its shoulder's bit as well
+        // `TriggerMode::Airbrakes` contributes its shoulder's bit as well
         // as an analog value, so reading the merge here would answer `1.0` for
         // a trigger at `0.4` and `.max` would quantise the pull away - the same
         // trap `pad::resolve` documents, one layer up. The taps are folded in

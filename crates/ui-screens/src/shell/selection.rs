@@ -1,5 +1,5 @@
-//! `Team Selection` off the disc ([`crate::picker`] draws it): the screen's layout and the
-//! sheet it draws from.
+//! The race box's `Track Creation` and `Team Selection` off the disc ([`crate::picker`] draws
+//! them): each screen's layout and the sheet it draws from.
 
 use anyhow::{Context, Result};
 use oag_hud::sprite::Sheet;
@@ -12,7 +12,7 @@ use crate::picker::{FaceScales, Kind, Layout};
 
 /// The screen and its pictures.
 #[derive(Debug)]
-pub struct ShipSelect {
+pub struct Selection {
     pub layout: Layout,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub nav_legend: Option<crate::campaign::footer::NavigationLegend>,
@@ -22,14 +22,15 @@ pub struct ShipSelect {
     pub report: Vec<String>,
 }
 
-/// `Team Selection` as `race_box`, the bytes of `title`'s race box definition
+/// The `kind` screen as `race_box`, the bytes of `title`'s race box definition
 /// ([`oag_title::FrontEnd::race_box`]), lays it out. `globals` are the front-end root's, which
 /// the file's own `FEGlobals->` references need.
 ///
 /// # Errors
 ///
-/// The file does not expand, or it authors no `Team Selection`.
-pub fn ship_select_layout(
+/// The file does not expand, or it authors no such screen.
+pub fn selection_layout(
+    kind: Kind,
     race_box: &[u8],
     title: &oag_title::Title,
     strings: &StringTable,
@@ -39,26 +40,38 @@ pub fn ship_select_layout(
 ) -> Result<Layout> {
     let xml = oag_tables::fexml::text(race_box).context("expanding the race box")?;
     let screens = Screens::from_xml_with_fallback_globals(&xml, globals);
-    let mut layout = Layout::read(&screens, Kind::Ship, strings, faces, grid)
-        .context("Team Selection is not on this screen")?;
+    let mut layout = Layout::read(&screens, kind, strings, faces, grid)
+        .with_context(|| format!("{} is not on this screen", screen_name(kind)))?;
+    if kind == Kind::Track {
+        let labels = title.front_end.map_or(&[][..], |f| f.track_label_overrides);
+        layout.override_labels(labels, strings);
+    }
     // Pure's own row pitch; no other title sets one.
     layout.entry_pitch = title.campaign.flow.map(|flow| f32::from(flow.row_pitch));
     Ok(layout)
 }
 
-/// The pictures and the footer of `layout`, [`ship_select_layout`]'s.
+/// The screen's own name in the race box.
+fn screen_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Track => "Track Creation",
+        Kind::Ship => "Team Selection",
+    }
+}
+
+/// The pictures and the footer of `layout`, [`selection_layout`]'s.
 ///
 /// # Errors
 ///
 /// The title has no front end.
-pub fn read_ship_select(
+pub fn read_selection(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
     layout: Layout,
     strings: &StringTable,
     base: &Sheet,
     globals: &[(&str, &str)],
-) -> Result<ShipSelect> {
+) -> Result<Selection> {
     let front_end = title.front_end.context("the title has no front end")?;
     let mut blobs: Vec<(String, Vec<u8>)> = Vec::new();
     for image in &layout.screen.images {
@@ -67,13 +80,13 @@ pub fn read_ship_select(
         }
         match read_front_end_texture(archives, &image.src) {
             Ok((_, blob)) => blobs.push((image.src.clone(), blob)),
-            Err(error) => log::warn!("{}: {error:#} - Team Selection draws without it", image.src),
+            Err(error) => log::warn!("{}: {error:#} - the screen draws without it", image.src),
         }
     }
     let (nav_legend, _) = read_footer(archives, front_end.root, strings, globals);
     let mut report = Vec::new();
     let sprites = base.extended(&blobs, &mut report);
-    Ok(ShipSelect {
+    Ok(Selection {
         layout,
         nav_legend,
         sprites,

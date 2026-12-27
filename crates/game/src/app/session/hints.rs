@@ -27,7 +27,8 @@ use oag_ui::pointer::Pointer;
 use super::pointer::in_grid;
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
-use crate::render::{from_grid, inset::inset_point};
+use crate::render::from_grid;
+use oag_hud::safe_area::inset_point;
 
 /// The hints on screen, with what a pointer needs to land on them.
 struct OnScreen<'a> {

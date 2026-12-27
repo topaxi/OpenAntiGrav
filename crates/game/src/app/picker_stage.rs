@@ -106,7 +106,7 @@ impl PreviewSource {
     /// wrong picture survives review.
     ///
     /// `None` for a circuit its title draws no model for - see
-    /// [`crate::preview::track_entry`].
+    /// [`oag_raceplay::ship_select::show::track_entry`].
     fn entry_name(
         &self,
         ship_hull: Option<&str>,
@@ -115,7 +115,7 @@ impl PreviewSource {
         match self {
             Self::Track {
                 location, reversed, ..
-            } => crate::preview::track_entry(front_end?, location, *reversed),
+            } => oag_raceplay::ship_select::show::track_entry(front_end?, location, *reversed),
             Self::Ship {
                 own_entry: Some((entry, _)),
                 ..
@@ -350,20 +350,21 @@ impl PickerStage {
 
     /// The stills on screen this tick, timed from the last selection change
     /// (see [`oag_ui_screens::picker::slideshow::Slideshow::at`]), faded in over
-    /// [`crate::preview::CARD_FADE_SECONDS`] - see that constant's own doc
+    /// [`oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS`] - see that constant's own doc
     /// for why this reads it rather than an attribute of its own.
     pub(crate) fn slideshow_draws(&self) -> Vec<Draw> {
         let show = self.slideshow.as_ref().filter(|_| !self.outdated());
         show.map_or_else(Vec::new, |show| {
             let seconds = self.model.since_selection();
-            let alpha = (seconds / crate::preview::CARD_FADE_SECONDS).clamp(0.0, 1.0);
+            let alpha =
+                (seconds / oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS).clamp(0.0, 1.0);
             show.draws_fading(
                 seconds,
                 oag_ui_screens::picker::slideshow::STEP_FADE_SECONDS,
                 &|src| self.placed(src),
             )
             .into_iter()
-            .map(|draw| crate::preview::fade_draw(draw, alpha))
+            .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
             .collect()
         })
     }

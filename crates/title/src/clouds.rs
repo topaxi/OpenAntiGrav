@@ -27,6 +27,9 @@ pub struct CloudLook {
     /// Whether the clouds also draw in the Zone modes
     /// (`Mode::on_zone_mask`).
     pub draws_in_zone: bool,
+    /// How many times the original draws the clouds per 60 Hz tick of ours. The draw adds each
+    /// sprite's rotation rate to its phase, so a 30 per second original is `0.5`.
+    pub draws_per_tick: f32,
 }
 
 /// Alpha is scaled by `clamp((depth - near) / span, 0, 1)`, `depth` being the

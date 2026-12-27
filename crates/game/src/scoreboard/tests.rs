@@ -472,23 +472,3 @@ fn a_name_longer_than_its_column_is_set_smaller_and_a_short_one_is_not() {
         );
     }
 }
-
-/// The track screen's Zone rows: the bests the file holds, `--` before one is set.
-#[test]
-fn the_track_screens_zone_rows_are_the_files_bests() {
-    const TRACK: &str = r"data\environments\16_track\track.vex";
-    let (store, _) = oag_records::parse(
-        "[[records]]\ntitle = \"wipeout pulse\"\ntrack = 'data\\environments\\16_track\\track.vex'\n\
-         mode = \"zone\"\nclass = \"venom\"\nbest_lap_ticks = 1500\nbest_zone = 26\n\
-         best_score = 24014\n",
-    )
-    .expect("parses");
-    assert_eq!(
-        zone_panel_rows(oag_pulse::TITLE.name, TRACK, &store),
-        ["26", "24014"]
-    );
-    assert_eq!(
-        zone_panel_rows(oag_pulse::TITLE.name, TRACK, &oag_records::Store::default()),
-        ["--", "--"]
-    );
-}

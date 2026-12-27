@@ -88,6 +88,7 @@ pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
     // `PartRender`'s blend 3, alpha `(ZERO, ONE_MINUS_SRC_ALPHA)`.
     erases_glow_mask: true,
     draws_in_zone: false,
+    draws_per_tick: 1.0,
 };
 
 /// Wipeout HD / Fury, as the asset layer needs to know it.
@@ -106,7 +107,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: true,
     mounts_pure_dlc: false,
-    race_pipelines: Some(include_str!("race_pipelines.tsv")),
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     // **A watched order since 2026-09-05.** See `frontend::BOOT`'s provenance
     // and ADR-0025. This field held `None` until the type could carry the

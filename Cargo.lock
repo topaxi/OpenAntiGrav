@@ -3114,6 +3114,7 @@ dependencies = [
  "oag-mesh",
  "oag-pob",
  "oag-pulse",
+ "oag-pure",
  "oag-schema",
  "oag-testdata",
  "oag-texture",
@@ -3877,6 +3878,7 @@ dependencies = [
  "oag-texture",
  "oag-title",
  "oag-weapons",
+ "thiserror 2.0.24",
  "zip",
 ]
 

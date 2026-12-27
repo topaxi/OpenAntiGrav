@@ -110,24 +110,6 @@ pub fn speed_class_choices(title: &'static oag_title::Title) -> Vec<oag_ui::menu
     oag_ui_screens::records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title))
 }
 
-/// The track screen's Zone rows: the best zone and score, `--` before one is set
-/// (`TrackSelection_SetIntRow`, `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`).
-#[must_use]
-pub fn zone_panel_rows(
-    title_name: &str,
-    entry_name: &str,
-    store: &oag_records::Store,
-) -> [String; 2] {
-    let best = store.zone_best(title_name, Some(entry_name));
-    [best.zones, best.score].map(|value| {
-        if value == 0 {
-            "--".to_string()
-        } else {
-            value.to_string()
-        }
-    })
-}
-
 /// How many extra footer lines [`draw_list`] owes [`PersonalBest`] - zero,
 /// one or two, depending on which of its two rows have anything to show.
 /// Read before the panel height is fixed, so a race with no stored lap yet

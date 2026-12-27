@@ -10,16 +10,20 @@ rust-version.workspace = true
 autotests = false
 
 [dependencies]
-aes.workspace = true
-chd.workspace = true
 dirs = "7"
 flate2.workspace = true
 libz-rs-sys.workspace = true
-num-bigint.workspace = true
 # The locks a browser's page and Web Workers share (the mount table, the package
 # readers' caches) go through `oag_thread::lock`, `Mutex::lock` natively.
 oag-thread.workspace = true
 thiserror.workspace = true
+
+# The console targets are given raw ISO images (`src/chd_source_absent.rs`,
+# `src/ps4_pkg_absent.rs`).
+[target.'cfg(not(any(target_os = "psp", target_os = "horizon")))'.dependencies]
+aes.workspace = true
+chd.workspace = true
+num-bigint.workspace = true
 
 [lints]
 workspace = true

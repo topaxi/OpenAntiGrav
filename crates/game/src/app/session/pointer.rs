@@ -50,7 +50,7 @@ pub(super) fn in_grid(
     rect: (f32, f32, f32, f32),
     inset: f32,
 ) -> Pointer {
-    let out = |at| crate::render::inset::uninset(to_grid(space, rect, at), inset, space);
+    let out = |at| oag_hud::safe_area::uninset(to_grid(space, rect, at), inset, space);
     // A drag is a distance, so it is the difference of two mapped points
     // rather than a point: the letterbox offset cancels.
     let origin = to_grid(space, rect, (0.0, 0.0));

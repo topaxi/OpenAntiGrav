@@ -27,17 +27,30 @@
 //! # Ok::<(), oag_disc::Error>(())
 //! ```
 
+// The console targets link no CHD reader (`chd_source_absent.rs`).
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "chd_source_absent.rs"
+)]
 pub mod chd_source;
 pub mod error;
 pub mod image;
 pub mod iso9660;
+// Only the CHD reader's pool asks which registration a blob came from.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), allow(dead_code))]
 pub mod mount;
 pub mod package;
 pub mod platform;
 pub mod ps3_regions;
+// The console targets link no PS4 package reader (`ps4_pkg_absent.rs`).
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "ps4_pkg_absent.rs"
+)]
 pub mod ps4_pkg;
 pub mod raw_source;
 pub mod sfo;
+pub mod sha256;
 pub mod source;
 pub mod vpk;
 

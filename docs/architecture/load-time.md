@@ -3295,6 +3295,50 @@ renders 1920x1080 inside the 3840x2160 window):
 | Talon's Junction 3840x2160 | 5.08 | 10.14 | 11.37 |
 
 The `frame-log` reports a per-second mean frame time, not a p50.
+||||||| 5ed67b08a3
+
+### A circuit-only program compiles out of the other pipelines
+
+A circuit's pipelines are told which programs its table carries (`program_codes`, `rate_codes`),
+so a program no row names costs them nothing. Craft, sky and weapon pipelines keep every bit so
+that models share them, and Tech De Ra's heat haze (program 59), cloud overlay (62) and
+`lambert_spec` (63) branches therefore sat in them on 2048, Pulse and Pure. Those three bits are
+now cleared where the model's table has no such row (`specialise::late_codes_off_circuit`), for
+every non-circuit model with program rows; the rest stay set, so the value is the same for almost
+every model. Pipelines whose rows fold anyway (`emissive_rows` or `programs_present` 0) take no
+new constant.
+
+RADV shader statistics (`RADV_DEBUG=shaderstats MESA_SHADER_CACHE_DISABLE=true`, a 120-tick
+race, RX 7800 XT, 2026-12-27), the craft pipelines that kept the branches, instructions /
+VGPRs, with the change to `shade.wesl` reverted, at the change and now:
+
+| Title | Reverted | With the branches | Now |
+| --- | --- | --- | --- |
+| Pulse | 4533 / 84 | 4701 / 96 | 4538 / 84 |
+| Pure | 4568 / 84 | 4736 / 96 | 4573 / 84 |
+
+2048's large craft pipelines are within 3 instructions of reverted. The circuit pipelines keep 2
+instructions more than reverted on all three (3202 against 3200).
+
+Whole-race p50 at 1280x720, 3000 ticks, RX 7800 XT, 2026-12-27, nine rounds alternating three
+binaries, lowest / median in microseconds. "Before" is `d1b2bce39c`, "branches" is `64490bb86c`
+and "now" adds the cleared bits. The load average at the run starts was 6 to 21 (median 11),
+so read differences under about 1 % as nothing.
+
+| Title, metric | Before | Branches | Now |
+| --- | --- | --- | --- |
+| 2048 `gpu_us` | 511.4 / 524.2 | 527.4 / 543.4 | 519.2 / 533.2 |
+| 2048 `frame_us` | 1336.1 / 1380.6 | 1357.3 / 1413.9 | 1347.2 / 1387.7 |
+| Pulse `gpu_us` | 238.1 / 239.4 | 236.6 / 241.3 | 239.3 / 239.6 |
+| Pure `gpu_us` | 162.8 / 163.2 | 164.9 / 165.3 | 162.9 / 163.2 |
+| Omega `gpu_us` | 431.1 / 435.7 | 432.9 / 440.5 | 432.1 / 437.1 |
+| HD `gpu_us` | 822.8 / 827.3 | 791.6 / 803.1 | 788.8 / 800.9 |
+
+2048 is the one row still above "before" (1.5 to 1.7 % here). Over 39 paired rounds of "before"
+and "now" its median difference is +1.1 % with quartiles -5 and +3 %, so the figure is not
+resolved. Its pipelines also carry the Tech De Ra branches of program 40 (without them the shader
+statistics match "before" within a few instructions), but a build without them did not time
+measurably faster, nor did one without the blended sort.
 
 ## Reproducing
 

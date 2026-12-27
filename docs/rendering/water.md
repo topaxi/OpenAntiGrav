@@ -16,7 +16,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | Title | What water is | Animation | Reflection | Confidence |
 | --- | --- | --- | --- | ---: |
 | Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one: surveyed per `enhanced` surface in "Enhanced: the water flows" | none | 85 |
-| Pulse, Vostok Reef (PS2 disc, PSP download) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
+| Pulse, Vostok Reef (PSP download; PS2 disc data, never drawn) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
 | Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 90 (picture, GE list) |
 | Pure open sea (Vineta K, Blue Ridge) | a `sea` class node, drawn in four passes from three `blob` textures, **drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none; the fourth pass is a glint about the eye | 90 (which node), 80 (passes, from GE lists on both circuits) |
 | HD/Fury sea (`reflectplane_dc_seawater`) | flat colour, two wave-normal taps, sun diffuse and specular, **planar reflection** | taps scroll `u + 0.05 t` and `-u + 0.05 t` | `screenSpaceReflectionTex` through `reflectProject`, fed by chunks with render flag bit 3: a 960 x 540 R5G6B5 target drawn under the main camera mirrored about y = -25 (Moa Therma, read live) | 85 (program), 88 (which chunks), 90 (target, camera, constants), 85 (the reflect job and its doubled lights, read in the executable) |
@@ -162,14 +162,14 @@ world` (one tile per 71.4 units, projected from above), ambient tint
 `(0.2, 1.0, 0.8)` times a per-mesh byte, depth equal. Functions, constants and
 confidence: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md).
 
-**Drawn** on the PS2 disc's Vostok Reef under `original` (`mesh::caustic_pass`; test
+**Drawn** on the PSP download's Vostok Reef under `original` (`mesh::caustic_pass`; test
 `caustic_pass_ground_truth` in `oag-vex` and `oag-game`): the floor and walls of the halls show
-the moving ripple web, `off` draws the plain surface. The PS2 frames are `save.NN.pct`; the
-PSP disc has no flagged batch, but the PSP download's Vostok Reef has them and draws the pass too
-(six of its twelve tour places come closer to the original with the vertex colour). The PCSX2 frames of the circuit's tours show no web where ours does
-(2026-12-26, unread: [caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md), "What this
-engine draws"). Lineage: Pulse-only, not applicable to 2048/Omega; HD's
-`data/tex/caustics/` consumer is not looked for.
+the moving ripple web, `off` draws the plain surface. The PSP disc has no flagged batch; the PSP
+download's Vostok Reef has them (six of its twelve tour places come closer to the original with the
+vertex colour). **The PS2 draws none** although its disc carries the bit and the frames
+(`save.NN.pct`): its switch for the pass is off ([caustic-pass.md](../ghidra/functions/psp-pulse-usa/caustic-pass.md),
+"The PS2 never draws it", confidence 90), and so does this engine. Lineage: Pulse-only, not
+applicable to 2048/Omega; HD's `data/tex/caustics/` consumer is not looked for.
 
 ### Pure: Vineta K's caustic pass
 
@@ -1202,7 +1202,7 @@ the place to start.
 | --- | --- | --- |
 | Pure open sea (`sea` nodes) | under every value but `off` and `enhanced`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
 | Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures, the waves carried along the original's own offset track ("Enhanced: the water flows"), with a planar reflection of the circuit ("Enhanced: the planar reflection") | nothing known |
-| Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), coloured by the vertex colours (inherited from PSP), frame by the world clock; under `off`, nothing | why the PCSX2 frames show no web; the mesh fog |
+| Pulse Vostok Reef caustics (PSP download) | under `original`: the flagged batches not under an animated node, coloured by the vertex colours, frame by the world clock; under `off`, nothing. The PS2 draws none | the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
 | HD `sebenco_ice` | the three-colour lerp (`mesh::rcs::ice`) | bump-perturbed facing, own specular |
 | HD `reflectplane_dc_seawater` | under `original`: `light * ColourConstant + sun * SpecularColour * sat(N.H)^SpecularPower * sat(8 N.L) + Reflectivity * R` over the two scrolled taps, through the chunk's frame (`mesh::rcs::water`), `R` the planar reflection target ("The planar reflection, drawn"); under `off`, the generic reading, where the non-lightmapped slots (Ubermall, Chenghou, Modesto's plain slot) add `DiffuseTexture1`, a normal map, as a glow | nothing known on Moa Therma; Ubermall's pool and the shore strip are not compared |

@@ -19,6 +19,7 @@ mod campaign_tiers;
 mod campaign_wave;
 mod drawing;
 mod event_card;
+mod extras_row;
 mod focus;
 mod hosted_map;
 mod intro;

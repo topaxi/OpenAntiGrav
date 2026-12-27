@@ -3,7 +3,7 @@
 016c9cfb4f36c062	generic
 01fe267bca03c08c	generic
 03f0090e3fdced2e	generic
-046122a437321c2d	generic
+046122a437321c2d	matcher:nova_phong
 04771682ef00430f	generic
 04b8f0455b93a0af	generic
 05d4e0309a2cb96e	generic
@@ -14,14 +14,14 @@
 0794b798c8f2002e	generic
 07f6c4cfaaebc213	matcher:glow_layer
 0a34b81398a3aef4	generic
-0aba9141f9714ee3	generic
+0aba9141f9714ee3	matcher:picture_tint
 0acf102d8610b28c	matcher:sea
 0b20155f322bc77d	generic
 0b6ff61f9c599235	generic
 0c353d64f3bc9262	generic
 0d4be60b8ec5f026	matcher:nova_phong
 106491dc298cb7db	generic
-110765d9056fca1e	generic
+110765d9056fca1e	matcher:fragment_clock
 121af47862c9d8b8	generic
 1439abedc09b098a	generic
 144168c8ee42fb08	generic
@@ -50,7 +50,7 @@
 20b38a8568cae4fb	generic
 20c6c76dd2b41d59	generic
 21a791c2905d4787	generic
-21ace3f0a76dc3b7	generic
+21ace3f0a76dc3b7	matcher:rock_floor
 21cab577eb938579	matcher:lit_alpha
 21e2a4f26aae899b	generic
 22fff80ca2f26493	generic
@@ -121,7 +121,7 @@
 5405905e76798757	matcher:fragment_clock
 54771d2b04f50b0a	generic
 553fc02e76dd500a	generic
-5624d381d06ed3c0	generic
+5624d381d06ed3c0	matcher:picture_tint
 57e6106513b2ef58	generic
 581a79f61dba7a6e	generic
 592693311fd94918	matcher:sea
@@ -130,7 +130,7 @@
 59dfa8d6b3c3560e	matcher:glow_layer
 59f8c739cf39dbbc	matcher:sea
 5b41818b033b05bf	generic
-5caa5021b609c0ab	generic
+5caa5021b609c0ab	matcher:nova_phong
 5d4dd762b0da8419	generic
 5dc58dfb67fca3c2	generic
 5f6021f5405ad30d	generic
@@ -189,7 +189,7 @@
 7ae80f34bf7b5d79	generic
 7aff57b92c537dcf	generic
 7b70fa9b777cc421	matcher:emissive_add
-7c29623186701a1a	generic
+7c29623186701a1a	matcher:nova_phong
 7ccf042bf00784ef	generic
 7d14106974aa95bb	generic
 7db7d710a6f2735d	generic
@@ -234,7 +234,7 @@
 91a004d1ab7393dc	matcher:vita_window_glass
 934c3099d6ea80ad	generic
 95d700670f169c53	matcher:fragment_clock
-972cefb0e4e42801	generic
+972cefb0e4e42801	matcher:fragment_clock
 9884032bd7321f1a	matcher:fragment_clock
 99aba4c7f5858d47	generic
 9a26c5d25cc0f449	generic
