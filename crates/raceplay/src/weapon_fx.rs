@@ -27,6 +27,7 @@ pub(crate) mod port;
 pub(crate) mod quake;
 mod riding;
 pub mod shield;
+pub(crate) mod sparks;
 
 pub(crate) use flares::*;
 pub(crate) use glow::up_of;

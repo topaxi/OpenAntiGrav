@@ -513,7 +513,7 @@ pub use handles::EffectHandles;
 pub use held_buttons::HeldButtons;
 pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
-pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
+pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, splice_assist_indicator};
 pub use load::authored_length;
@@ -571,6 +571,8 @@ pub use view::RaceView;
 pub use viewpoint::WindowViews;
 #[cfg(feature = "view")]
 pub use visibility::TrackVisibility;
+#[cfg(feature = "view")]
+pub use weapon_fx::sparks::HIT_SPARK_SEVERITY;
 #[cfg(feature = "view")]
 pub use worker::{LoadProgress, LoadWorker, PlansAhead};
 

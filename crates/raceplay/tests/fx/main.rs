@@ -303,22 +303,32 @@ fn armed(options: &Options) -> Race {
             .shield_palette
             .on(disc.archives.layout.platform);
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
-        let anchors = teams
-            .iter()
-            .map(|team| {
-                let blob = disc
-                    .archives
-                    .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
-                    .expect("hull");
-                oag_mesh::locators::collision_fx_locators(&blob)
-                    .iter()
-                    .map(|locator| locator.position)
-                    .collect()
-            })
-            .collect();
-        race.set_absorb_anchors(anchors);
+        set_anchors(&mut disc, &mut race, &teams);
     }
     race
+}
+
+/// The hulls' `Ship Collision Fx` locators, as a port hands them over.
+#[cfg(not(feature = "view"))]
+fn set_anchors(disc: &mut oag_source::title::Opened, race: &mut Race, teams: &[String]) {
+    let anchors: Vec<_> = teams
+        .iter()
+        .map(|team| {
+            let blob = disc
+                .archives
+                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                .expect("hull");
+            oag_mesh::locators::collision_fx_locators(&blob)
+        })
+        .collect();
+    race.set_hull_locators(
+        disc.title,
+        anchors
+            .iter()
+            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+            .collect(),
+    );
+    race.set_effect_anchors(disc.title, anchors);
 }
 
 /// Every flare instance riding a projectile this tick: which effect, where, its frame and its
@@ -899,7 +909,6 @@ fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
 }
 
 /// Where a race's stage stands this tick, without the places of its sprites on the sheet.
-#[cfg(not(feature = "view"))]
 fn stage_shape(race: &Race) -> String {
     let (mut additive, mut alpha_over) = (Vec::new(), Vec::new());
     race.stage()
@@ -975,8 +984,9 @@ fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() 
     }
 
     let mut played = 0;
-    let (mut race, _) = started(&options);
+    let (mut race, teams) = started(&options);
     race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
+    set_anchors(&mut disc, &mut race, &teams);
     let mut desktop = armed(&options);
     for tick in 0..3600 {
         race.tick(&PlayerInputs::none());
@@ -1037,3 +1047,39 @@ fn a_pulse_quake_fire_rides_the_road_where_it_does_with_and_without_the_view() {
         race.core.sim.state_hash()
     );
 }
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_weapon_hit_throws_the_same_sparks_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    let player = race.core.player_slot();
+    let mut digest = Sha256::new();
+    let mut hits = 0;
+    for tick in 0..600 {
+        if tick % 120 == 100 {
+            race.force_weapon_hit(player);
+            hits += 1;
+        }
+        race.tick(&PlayerInputs::none());
+        digest.update(stage_shape(&race).as_bytes());
+    }
+    assert_eq!(hits, 5);
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        SPARKS_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const SPARKS_DIGEST: &str = "2288275d344ad33d60ec77047818540a944cffd5aaa7f5c8563c9e1f895aab77";

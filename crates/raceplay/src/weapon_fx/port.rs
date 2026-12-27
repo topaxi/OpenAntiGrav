@@ -6,15 +6,18 @@ use oag_core::math::{Quat, Vec3};
 use oag_fx::psys;
 use oag_fx::shield::ShipShield;
 use oag_gameplay::MAX_SHIPS;
+use oag_mesh::locators::SparkAnchor;
 use oag_tables::weapons::Weapon;
 use oag_title::Trigger;
-use oag_weapons::projectile::MAX_PROJECTILES;
+use oag_weapons::projectile::{MAX_PROJECTILES, WeaponHit};
 
 use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
 use super::plasma::PlasmaBlasts;
+use super::sparks::{HIT_SPARK_SEVERITY, Sparks, spark_severity};
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
+use crate::contact_gates::Fired;
 use crate::handles::EffectHandles;
 use crate::quake_road::wave_sections;
 use crate::{Race, STAGE_SEED, SimRace};
@@ -41,6 +44,7 @@ pub(crate) struct PortWeaponFx {
     hd_bomb_blast: bool,
     pub(super) plasma: PlasmaBlasts,
     absorb: AbsorbBursts,
+    hit_sparks: Sparks,
     quake: [Option<psys::Playing>; 2],
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
@@ -72,6 +76,7 @@ impl Default for PortWeaponFx {
             hd_bomb_blast: false,
             plasma: PlasmaBlasts::default(),
             absorb: AbsorbBursts::default(),
+            hit_sparks: Sparks::new(Vec::new()),
             quake: [None; 2],
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
@@ -209,6 +214,69 @@ impl PortWeaponFx {
         }
     }
 
+    /// The sparks of every slot `hits` says a hit landed on, at the locators `fired` by the race.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn throw_hit_sparks(
+        &mut self,
+        core: &SimRace,
+        hits: &[WeaponHit],
+        fired: &[Fired],
+        leach: bool,
+    ) {
+        if !self.armed {
+            return;
+        }
+        let trigger = if leach {
+            Trigger::LeachHitSpark
+        } else {
+            Trigger::HitSpark
+        };
+        for (slot, (hit, nodes)) in hits.iter().zip(fired).enumerate() {
+            if !hit.landed {
+                continue;
+            }
+            for &node in nodes.iter().flatten() {
+                self.hit_sparks.draw(
+                    &mut self.stage,
+                    &self.handles,
+                    core,
+                    (slot, node),
+                    trigger,
+                    HIT_SPARK_SEVERITY,
+                );
+            }
+        }
+    }
+
+    /// The spark of a craft-to-craft or cage contact ([`Race::contact_spark`]).
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn throw_contact_spark(
+        &mut self,
+        core: &SimRace,
+        at: (usize, usize),
+        impulse: f32,
+        damaged: bool,
+    ) {
+        if !self.armed {
+            return;
+        }
+        let trigger = if damaged {
+            Trigger::HitSpark
+        } else {
+            Trigger::CollisionSparkNoDamage
+        };
+        self.hit_sparks.draw(
+            &mut self.stage,
+            &self.handles,
+            core,
+            at,
+            trigger,
+            spark_severity(damaged, impulse),
+        );
+    }
+
     pub(crate) fn advance_shields(&mut self, core: &SimRace) {
         super::shield::advance(&mut self.shields, core);
     }
@@ -229,6 +297,7 @@ impl PortWeaponFx {
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(crate) fn advance_stage(&mut self, core: &SimRace) {
+        self.hit_sparks.advance(&mut self.stage, core);
         let effect = self.handles.get(Trigger::ShieldAbsorb).cloned();
         self.absorb
             .advance(core, &mut self.stage, effect.as_ref(), |_, _, _| {});
@@ -238,10 +307,19 @@ impl PortWeaponFx {
 }
 
 impl Race {
-    /// Each slot's hull locators an absorb bursts at, model space
-    /// (`oag_mesh::locators::collision_fx_locators` for a title whose burst is sequential).
-    pub fn set_absorb_anchors(&mut self, anchors: Vec<Vec<oag_core::math::Vec3>>) {
-        self.fx.weapons.absorb.anchors = anchors;
+    /// Each slot's `Ship Collision Fx` locators, model space
+    /// (`oag_mesh::locators::collision_fx_locators`): where an absorb bursts and where hit and
+    /// contact sparks are thrown, on a title whose path is read.
+    pub fn set_effect_anchors(&mut self, title: &oag_title::Title, anchors: Vec<Vec<SparkAnchor>>) {
+        let fx = &mut self.fx.weapons;
+        fx.absorb.anchors = anchors
+            .iter()
+            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+            .collect();
+        fx.hit_sparks = Sparks::new(match title.effect_on(Trigger::HitSpark) {
+            Some(_) => anchors,
+            None => Vec::new(),
+        });
     }
 
     /// Arms the weapons' effects of a race with no view: `library` is the effects of the race

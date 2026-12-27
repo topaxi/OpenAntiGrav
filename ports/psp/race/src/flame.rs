@@ -332,20 +332,23 @@ impl Flame {
                 race.set_collision_sparks(art.spark.clone(), locators);
                 if weapons {
                     race.set_weapon_effects(disc.title, &art.library, INSTANCES);
-                    let anchors = (0..teams.len())
+                    let anchors: Vec<_> = (0..teams.len())
                         .map(|slot| {
                             entry(disc.title, slot)
                                 .and_then(|entry| disc.archives.read_name(&entry).ok())
-                                .map(|hull| {
-                                    oag_mesh::locators::collision_fx_locators(&hull)
-                                        .iter()
-                                        .map(|locator| locator.position)
-                                        .collect()
-                                })
+                                .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
                                 .unwrap_or_default()
                         })
                         .collect();
-                    race.set_absorb_anchors(anchors);
+                    // The hit and contact sparks' gates, and the cue each raises.
+                    race.set_hull_locators(
+                        disc.title,
+                        anchors
+                            .iter()
+                            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+                            .collect(),
+                    );
+                    race.set_effect_anchors(disc.title, anchors);
                     let platform = disc.archives.layout.platform;
                     let palette = disc.title.looks.shield_palette.on(platform);
                     race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);

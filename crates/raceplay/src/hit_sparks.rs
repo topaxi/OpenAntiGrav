@@ -74,12 +74,10 @@
 use super::*;
 use crate::contact_gates::{Fired, MAX_NODES};
 use crate::stage::Stage;
+#[cfg(feature = "view")]
+use crate::weapon_fx::sparks::{HIT_SPARK_SEVERITY, Sparks, spark_severity};
 use oag_mesh::locators::SparkAnchor;
 use oag_tables::weapons::{HitShake, Weapon};
-
-/// The severity every hit spark plays at: `ShipCollisionFx_Trigger`'s
-/// `intensity * 2.0 + 0.4` at the hardcoded intensity `1.0`.
-pub const HIT_SPARK_SEVERITY: f32 = oag_fx::sparks::SEVERITY_SLOPE + oag_fx::sparks::SEVERITY_FLOOR;
 
 /// One contact spark a posed capture recorded off the original: the locator whose gate stamp
 /// (`instance + 100`) says it fired `age` seconds before the frame.
@@ -96,17 +94,6 @@ pub struct ContactSeed {
     /// The effect fired: [`Trigger::HitSpark`], or [`Trigger::CollisionSparkNoDamage`] for a contact
     /// whose `ShipCollisionFx_Trigger` call carried no damage.
     pub trigger: Trigger,
-}
-
-/// The scale `ShipCollisionFx_Trigger` spawns a contact spark at: `intensity * 2 + 0.4` for the damaged
-/// variant only; the no-damage spark spawns without it, at the file's own scale `1.0`
-/// (`docs/ghidra/functions/psp-pulse-usa/contact-response.md`, "`ShipCollisionFx_Trigger`", point 3).
-pub(super) fn spark_severity(damaged: bool, impulse: f32) -> f32 {
-    if damaged {
-        oag_fx::sparks::severity(impulse)
-    } else {
-        1.0
-    }
 }
 
 /// Each slot's `Ship Collision Fx` locators for the hit sparks, or none at all
@@ -174,45 +161,32 @@ pub(super) fn nearest_locator(anchors: &[SparkAnchor], model: Mat4, contact: Vec
         })
 }
 
-/// One hit spark riding its locator.
-#[derive(Debug, Clone, Copy)]
-struct Riding {
-    slot: usize,
-    node: usize,
-    playing: psys::Playing,
-}
-
 /// The drawn half of the hit sparks: the instances riding the hull.
 #[derive(Debug, Clone)]
 pub(super) struct HitSparks {
-    /// Model-space locators per slot - see [`anchors`].
-    anchors: Vec<Vec<SparkAnchor>>,
+    /// The sparks riding the hulls; its locators per slot are [`anchors`].
+    sparks: Sparks,
     /// `Ship_DispatchCollisionFx`'s locators per slot - see [`weapon_anchors`]: HD's Cannon-hit
     /// spark and a frictionless record's one-shot ([`crate::floor_sparks`]) pick from them.
     /// Empty on every other title.
     weapon_anchors: Vec<Vec<SparkAnchor>>,
-    riding: Vec<Riding>,
-    /// How many have started, ever - for tests.
-    started: u32,
     /// How many Cannon-hit bursts have started, ever - for tests.
     weapon_started: u32,
-    /// How many of [`Self::started`] were a collision cage's contact, ever - for tests.
+    /// How many of [`Sparks::started`] were a collision cage's contact, ever - for tests.
     cage_started: u32,
     /// How many frictionless records reached the throw, gated or not, ever - for tests.
     floor_records: u32,
     /// The slot of the latest frictionless record - for tests.
     floor_slot: Option<usize>,
-    /// How many of [`Self::started`] were a frictionless record's, ever - for tests.
+    /// How many of [`Sparks::started`] were a frictionless record's, ever - for tests.
     floor_started: u32,
 }
 
 impl HitSparks {
     pub(super) fn new(anchors: Vec<Vec<SparkAnchor>>) -> Self {
         Self {
-            anchors,
+            sparks: Sparks::new(anchors),
             weapon_anchors: Vec::new(),
-            riding: Vec::new(),
-            started: 0,
             weapon_started: 0,
             cage_started: 0,
             floor_records: 0,
@@ -236,34 +210,11 @@ impl HitSparks {
     /// How many sparks are still riding their locator.
     #[cfg(test)]
     pub(super) fn riding_len(&self) -> usize {
-        self.riding.len()
+        self.sparks.riding_len()
     }
 }
 
 impl Race {
-    /// Lands a weapon hit on `slot` without a weapon, for `--force-hit`: the
-    /// same calls a real one makes, on the shield the craft has now. A running
-    /// Shield swallows it, so the shell flashes and no sparks are thrown. A
-    /// verification aid and nothing else.
-    pub fn force_weapon_hit(&mut self, slot: usize) {
-        let shielded = self
-            .core
-            .sim
-            .world
-            .ships
-            .get(slot)
-            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0);
-        if shielded {
-            self.shield_hit(slot);
-            return;
-        }
-        let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
-        if let Some(hit) = hits.get_mut(slot) {
-            hit.landed = true;
-        }
-        self.hit_sparks(&hits, false, true);
-    }
-
     /// A posed capture's recorded contact sparks: each seed's locator fired `age` seconds before
     /// the frame and the stage run on to it, the hull flying on a straight path at its captured
     /// velocity (`velocities`, slot order) that ends on the pose it holds now - the way
@@ -348,7 +299,7 @@ impl Race {
     #[doc(hidden)]
     #[must_use]
     pub fn hit_sparks_started_for_tests(&self) -> u32 {
-        self.view.hit_sparks.started
+        self.view.hit_sparks.sparks.started
     }
 }
 
@@ -409,27 +360,9 @@ impl RaceView {
         }
     }
 
-    /// Keeps every emitting spark on its locator, letting go once it stops emitting. Before
-    /// `Stage::advance`, like the absorb bursts.
+    /// Keeps every emitting spark on its locator; before `Stage::advance`.
     pub(super) fn advance_hit_sparks(&mut self, core: &SimRace) {
-        let mut riding = std::mem::take(&mut self.hit_sparks.riding);
-        riding.retain(|spark| {
-            let ship = &core.sim.world.ships[spark.slot];
-            if !ship.in_world() || !self.stage.is_emitting(spark.playing) {
-                self.stage.detach(spark.playing);
-                return false;
-            }
-            let anchor = self.hit_sparks.anchors[spark.slot][spark.node];
-            let model = model_matrix_of(ship);
-            self.stage
-                .follow(spark.playing, model.transform_point3(anchor.position));
-            self.stage.orient(
-                spark.playing,
-                model.transform_vector3(anchor.up).normalize_or(Vec3::Y),
-            );
-            true
-        });
-        self.hit_sparks.riding = riding;
+        self.hit_sparks.sparks.advance(&mut self.stage, core);
     }
 }
 
@@ -457,7 +390,7 @@ impl Stage<'_> {
                 }
                 if !leach {
                     self.view.throw_damage_smoke(core, slot);
-                } else if self.view.hit_sparks.anchors.is_empty() {
+                } else if self.view.hit_sparks.sparks.anchors.is_empty() {
                     self.view.throw_attached_leach_spark(core, slot);
                 }
             }
@@ -502,43 +435,25 @@ impl Stage<'_> {
         trigger: Trigger,
         severity: f32,
     ) {
-        let Some(effect) = self.view.handles.get(trigger).cloned() else {
-            return;
-        };
-        let Some(&anchor) = self
-            .view
-            .hit_sparks
-            .anchors
-            .get(slot)
-            .and_then(|nodes| nodes.get(node))
-        else {
-            return;
-        };
-        let model = model_matrix_of(&core.sim.world.ships[slot]);
-        let at = model.transform_point3(anchor.position);
-        let up = model.transform_vector3(anchor.up).normalize_or(Vec3::Y);
-        let Some(playing) = self.view.stage.play_riding(&effect, at, severity) else {
-            return;
-        };
-        self.view.stage.orient(playing, up);
-        let sparks = &mut self.view.hit_sparks;
-        sparks.riding.push(Riding {
-            slot,
-            node,
-            playing,
-        });
-        sparks.started += 1;
+        self.view.hit_sparks.sparks.draw(
+            &mut self.view.stage,
+            &self.view.handles,
+            core,
+            (slot, node),
+            trigger,
+            severity,
+        );
     }
 }
 
 #[cfg(feature = "view")]
 impl RaceView {
     pub(super) fn hit_sparks_started(&self) -> u32 {
-        self.hit_sparks.started
+        self.hit_sparks.sparks.started
     }
 
     pub(super) fn note_cage_sparks(&mut self, before: u32) {
-        self.hit_sparks.cage_started += self.hit_sparks.started - before;
+        self.hit_sparks.cage_started += self.hit_sparks.sparks.started - before;
     }
 
     pub(super) fn note_floor_record(&mut self, slot: usize) {
@@ -547,7 +462,7 @@ impl RaceView {
     }
 
     pub(super) fn note_floor_sparks(&mut self, before: u32) {
-        self.hit_sparks.floor_started += self.hit_sparks.started - before;
+        self.hit_sparks.floor_started += self.hit_sparks.sparks.started - before;
     }
 }
 
