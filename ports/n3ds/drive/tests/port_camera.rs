@@ -59,3 +59,38 @@ fn a_consoles_camera_follows_its_craft_and_its_air_brakes_open() {
     assert!(field.race.flap_amount() > 0.0);
     assert!(left > right && left > 10.0, "levels {left} and {right}");
 }
+
+/// Red if a weapon hit or a wall leaves a console's camera still.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.set_autopilot(true);
+    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.shaking_for_tests(), "shaking before anything hit");
+    field.race.force_weapon_hit(slot);
+    field.tick(InputSnapshot::EMPTY);
+    assert!(field.race.shaking_for_tests(), "a weapon hit left it still");
+
+    for _ in 0..seconds(3.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.shaking_for_tests(), "the hit's shake never ended");
+    // Sideways every second: the circuit has a wall on that side only in places.
+    let shook = (0..seconds(20.0)).any(|tick| {
+        if tick % 60 == 0 {
+            field.race.core.sim.force_wall_slide(slot);
+        }
+        field.tick(InputSnapshot::EMPTY);
+        field.race.shaking_for_tests()
+    });
+    assert!(shook, "a wall left it still");
+}

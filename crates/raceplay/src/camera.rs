@@ -461,7 +461,6 @@ impl Race {
     }
 }
 
-#[cfg(feature = "view")]
 impl RaceSim {
     /// Puts the craft in `slot` into the destroyed sequence, for
     /// `--force-wreck`: state 4 with its explosion timer, which is what

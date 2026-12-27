@@ -10,12 +10,10 @@ use oag_mesh::camera::backward::{self, BackwardParams};
 use oag_mesh::camera::chase::Chase;
 use oag_mesh::camera::internal::{self, InternalParams};
 use oag_mesh::camera::shake::Shake;
-#[cfg(feature = "view")]
 use oag_mesh::camera::shake::Side;
 use oag_race::chase_rig::{ChaseParams, Target};
 
 use crate::Race;
-#[cfg(feature = "view")]
 use crate::wall_sparks::Struck;
 use crate::{FOV_GUARD_DEG, SHAKE_SEED};
 
@@ -258,7 +256,6 @@ impl RaceCamera {
         self.shake.apply(base)
     }
 
-    #[cfg(feature = "view")]
     /// Arms the shake with a wall or craft hit's struck contact.
     pub(crate) fn arm_struck(&mut self, struck: Struck) {
         arm_struck(&mut self.shake, &mut self.shake_rng, struck);
@@ -383,7 +380,6 @@ pub(crate) fn ridden_view(view: Mat4, ride: Vec3) -> Mat4 {
     }
 }
 
-#[cfg(feature = "view")]
 /// Arms `shake` with a struck contact: `mode = 3` (ahead) against `mode = 1` (elsewhere) is a dot
 /// product of the contact point with the craft's forward
 /// (`docs/ghidra/functions/ps2-pulse-eu/collision-shake.md`).
@@ -472,6 +468,8 @@ impl Race {
 mod port {
     use crate::Race;
     use oag_display::display::{BoostFovKick, CameraView, ChaseCamera};
+    use oag_tables::weapons::HitShake;
+    use oag_weapons::projectile::WeaponHit;
 
     impl Race {
         /// The view in force.
@@ -505,6 +503,52 @@ mod port {
         /// Holds or releases the player's look back.
         pub fn set_look_back(&mut self, held: bool) {
             self.camera.set_look_back(self.core.player_slot(), held);
+        }
+
+        /// Whether a shake is running, for tests.
+        #[doc(hidden)]
+        #[must_use]
+        pub fn shaking_for_tests(&self) -> bool {
+            self.camera.shake.active()
+        }
+
+        /// One tick of the player's shake, before anything this tick can arm it: the
+        /// desktop's order (`Race::tick`).
+        #[inline(never)]
+        pub(crate) fn step_port_shake(&mut self) {
+            let slot = self.core.player_slot();
+            let scale = self.core.sim.hit_shake.craft_scale[slot];
+            self.camera.shake.set_craft_scale(scale);
+            self.camera.shake.advance(self.core.sim.dt);
+        }
+
+        /// Arms the shake with `slot`'s wall or craft contact, the player's alone.
+        #[inline(never)]
+        pub(crate) fn shake_on_contact(&mut self, slot: usize, struck: super::Struck) {
+            if slot == self.core.player_slot() {
+                self.camera.arm_struck(struck);
+            }
+        }
+
+        /// Arms the shake with a weapon hit that landed on the player.
+        #[inline(never)]
+        pub(crate) fn shake_on_hits(&mut self, hits: &[WeaponHit]) {
+            let slot = self.core.player_slot();
+            if let Some(hit) = hits.get(slot).filter(|hit| hit.landed)
+                && let Some(HitShake { amount, seconds }) = self
+                    .core
+                    .sim
+                    .hit_shake
+                    .shake(self.core.sim.weapon_stats(), hit.weapon)
+            {
+                let camera = &mut self.camera;
+                camera.shake.arm_with(
+                    amount,
+                    seconds,
+                    super::Side::Elsewhere,
+                    &mut camera.shake_rng,
+                );
+            }
         }
 
         /// One tick of the camera and the flaps, after the step.

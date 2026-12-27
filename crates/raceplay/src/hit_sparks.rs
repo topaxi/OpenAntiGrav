@@ -241,29 +241,6 @@ impl HitSparks {
 }
 
 impl Race {
-    /// Lands a weapon hit on `slot` without a weapon, for `--force-hit`: the
-    /// same calls a real one makes, on the shield the craft has now. A running
-    /// Shield swallows it, so the shell flashes and no sparks are thrown. A
-    /// verification aid and nothing else.
-    pub fn force_weapon_hit(&mut self, slot: usize) {
-        let shielded = self
-            .core
-            .sim
-            .world
-            .ships
-            .get(slot)
-            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0);
-        if shielded {
-            self.shield_hit(slot);
-            return;
-        }
-        let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
-        if let Some(hit) = hits.get_mut(slot) {
-            hit.landed = true;
-        }
-        self.hit_sparks(&hits, false, true);
-    }
-
     /// A posed capture's recorded contact sparks: each seed's locator fired `age` seconds before
     /// the frame and the stage run on to it, the hull flying on a straight path at its captured
     /// velocity (`velocities`, slot order) that ends on the pose it holds now - the way
