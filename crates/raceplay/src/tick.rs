@@ -525,7 +525,9 @@ impl Race {
         #[cfg(feature = "fx")]
         let pulses = (!self.quiet).then(|| self.advance_leach_pulses());
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        let _ = pulses;
+        if let Some(pulses) = pulses {
+            self.fx.weapons.advance_leeches(&self.core, &pulses);
+        }
         #[cfg(feature = "view")]
         if let Some(pulses) = pulses {
             self.view.advance_leach_beam_visual(&self.core);

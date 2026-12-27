@@ -310,6 +310,15 @@ pub fn exhaust_art(
     }
 }
 
+/// The LeachBeam ribbon's texture out of `archives` (Pulse's), with what was read or missing
+/// added to `report`.
+pub fn leach_beam_art(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> Option<FlareTexture> {
+    crate::assets::leach_beam_texture(archives, false, true, report)
+}
+
 impl Race {
     fn wall(&self) -> &WallSpark {
         #[cfg(feature = "view")]

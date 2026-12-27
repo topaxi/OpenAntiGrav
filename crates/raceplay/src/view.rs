@@ -404,37 +404,14 @@ pub struct RaceView {
     /// The road's lift under that wave, for the surfaces the title's
     /// materials mark - see [`Race::quake_wave`]. `None` with no wave.
     pub(super) quake_surface: [Option<oag_mesh_render::mesh_render::QuakeWave>; 2],
-    /// The [`Trigger::LeachbeamEnergy`] instance riding the craft a beam is
-    /// fastened to, or `None` when no link is connected: one per entry of
-    /// [`oag_gameplay::World::leach_beams`], which it follows by index.
-    pub(super) leach_beam_effect:
-        [Option<psys::Playing>; oag_weapons::projectile::leach_beam::POOL_SIZE],
-    /// Per craft slot, the [`Trigger::LeachbeamCharging`]
-    /// instance riding that craft while it is *holding* a LeachBeam, or `None`.
-    ///
-    /// **Not the fired weapon - the carried one.** `FUN_0883f540` spawns this
-    /// on any craft whose held-weapon id is the LeachBeam's `10`, and despawns
-    /// it the moment that stops being true, so a player sees the pickup
-    /// charging before they ever press fire, and so does every opponent holding
-    /// one; see [`crate::RaceView::advance_leach_beam_visual`].
-    pub(super) leach_charge_effect: [Option<psys::Playing>; MAX_SHIPS],
-    /// The LeachBeam ribbon's own render-side state - the amplitude table and
-    /// scroll phase [`oag_weapons::projectile::leach_beam::Beam`]
-    /// deliberately does not carry, see `oag_fx::beam`'s module doc
-    /// comment. Per entry of [`oag_gameplay::World::leach_beams`], `Some` for exactly
-    /// as long as that entry is `Some(Kind::Locked)`, rebuilt fresh each time a new
-    /// beam locks on.
-    pub(super) leach_beam_ribbon:
-        [Option<oag_fx::beam::Ribbon>; oag_weapons::projectile::leach_beam::POOL_SIZE],
-    /// The LeachBeam ribbon's own generator, deliberately **not** `world.rng` -
-    /// see [`Self::exhaust`]'s generators.
-    pub(super) leach_beam_rng: Rng,
+    /// The LeachBeam's charge, energy effect and ribbon - see [`weapon_fx::leach`].
+    pub(super) leeches: crate::weapon_fx::leach::Leeches,
     /// The HD LeachBall's place in its trip, seconds, for
     /// [`oag_fx::beam::hd_ball`]. On a per-trip beam it is a copy of the
     /// simulation's own clock (`oag_weapons::projectile::leach_beam::Beam::trip`),
     /// which the burst's timing reads; on a per-tick title the view keeps it
     /// on the same law. Reset to `0.0` whenever no beam is locked, the same way
-    /// [`Self::leach_beam_ribbon`] is torn down - see
+    /// [`Self::leeches`] drops its ribbon - see
     /// [`weapons::visuals::advance_leach_beam_ribbon`]. Per pool entry.
     pub(super) leach_ball_elapsed: [f32; oag_weapons::projectile::leach_beam::POOL_SIZE],
     /// The LeachBeam ball effects - see [`crate::leach_balls`].

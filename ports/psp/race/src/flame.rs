@@ -32,7 +32,7 @@ pub(crate) struct Picture {
 }
 
 impl Picture {
-    fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
+    pub(crate) fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
         let mut texels = vec![0_u128; rgba.len().div_ceil(16)];
         // SAFETY: the blocks hold at least `rgba.len()` bytes.
         unsafe {
@@ -139,6 +139,21 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
 ///
 /// As [`add`]; `fill` writes every one of the `count` points it is handed.
 pub(crate) unsafe fn add_with(mix: Mix, count: usize, fill: impl FnOnce(*mut Point)) {
+    // SAFETY: the caller's.
+    unsafe { add_as(GuPrimitive::Triangles, mix, count, fill) }
+}
+
+/// [`add_with`] for another primitive.
+///
+/// # Safety
+///
+/// As [`add_with`].
+pub(crate) unsafe fn add_as(
+    primitive: GuPrimitive,
+    mix: Mix,
+    count: usize,
+    fill: impl FnOnce(*mut Point),
+) {
     if count == 0 {
         return;
     }
@@ -148,7 +163,7 @@ pub(crate) unsafe fn add_with(mix: Mix, count: usize, fill: impl FnOnce(*mut Poi
         fill(block);
         blend(mix);
         sys::sceGuDrawArray(
-            GuPrimitive::Triangles,
+            primitive,
             POINT,
             count as i32,
             core::ptr::null(),
@@ -327,6 +342,12 @@ impl Flame {
                 effects::Shields::load(&mut disc.archives, disc.title, teams, own, &mut said)
             });
             flame.effects = effects::Effects::new(&art, blasts, shields);
+            if weapons
+                && let Some(effects) = &mut flame.effects
+                && let Some(texture) = craft_fx::leach_beam_art(&mut disc.archives, &mut said)
+            {
+                effects.set_beam(texture);
+            }
             if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);

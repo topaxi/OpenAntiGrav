@@ -14,12 +14,14 @@ use oag_weapons::projectile::{MAX_PROJECTILES, WeaponHit};
 use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
+use super::leach::Leeches;
 use super::plasma::PlasmaBlasts;
 use super::repulsor::Repulsors;
 use super::sparks::{HIT_SPARK_SEVERITY, Sparks, spark_severity};
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
 use crate::contact_gates::Fired;
 use crate::handles::EffectHandles;
+use crate::leach_pulses::{LeachPulse, POOL as LEACH_POOL};
 use crate::quake_road::wave_sections;
 use crate::{Race, STAGE_SEED, SimRace};
 
@@ -47,6 +49,7 @@ pub(crate) struct PortWeaponFx {
     absorb: AbsorbBursts,
     hit_sparks: Sparks,
     repulsors: Repulsors,
+    leeches: Leeches,
     quake: [Option<psys::Playing>; 2],
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
@@ -80,6 +83,7 @@ impl Default for PortWeaponFx {
             absorb: AbsorbBursts::default(),
             hit_sparks: Sparks::new(Vec::new()),
             repulsors: Repulsors::default(),
+            leeches: Leeches::default(),
             quake: [None; 2],
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
@@ -291,6 +295,42 @@ impl PortWeaponFx {
             trigger,
             spark_severity(damaged, impulse),
         );
+    }
+
+    /// The LeachBeams' charge, energy effect and ribbon, on this tick's pulses.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn advance_leeches(
+        &mut self,
+        core: &SimRace,
+        pulses: &[Option<LeachPulse>; LEACH_POOL],
+    ) {
+        if !self.armed {
+            return;
+        }
+        self.leeches
+            .advance_charge(core, &mut self.stage, &self.handles);
+        for (at, pulse) in pulses.iter().enumerate() {
+            self.leeches
+                .advance_beam(core, &mut self.stage, &self.handles, *pulse, at);
+        }
+    }
+
+    pub(crate) fn armed(&self) -> bool {
+        self.armed
+    }
+
+    pub(super) fn leeches(&self) -> &Leeches {
+        &self.leeches
+    }
+
+    pub(super) fn leach_vertices(
+        &self,
+        core: &SimRace,
+        right: Vec3,
+        up: Vec3,
+    ) -> Vec<oag_mesh::mesh::GpuVertex> {
+        self.leeches.ribbon_vertices(core, right, up)
     }
 
     /// The Repulsors' particles and field models, after the simulation has moved the waves.

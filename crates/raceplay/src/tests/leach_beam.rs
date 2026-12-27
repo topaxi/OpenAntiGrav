@@ -262,18 +262,18 @@ fn an_opponent_holding_a_leach_beam_charges_and_the_player_who_is_not_does_not()
     race.core.sim.world.ships[1].pickup.weapon = Some(oag_tables::weapons::Weapon::LeachBeam);
     race.tick(&PlayerInputs::none());
     assert!(
-        race.view.leach_charge_effect[1].is_some(),
+        race.view.leeches.charge[1].is_some(),
         "the opponent holding a LeachBeam must charge"
     );
     assert!(
-        race.view.leach_charge_effect[0].is_none(),
+        race.view.leeches.charge[0].is_none(),
         "the player holds nothing, so carries no charge"
     );
 
     race.core.sim.world.ships[1].pickup.weapon = None;
     race.tick(&PlayerInputs::none());
     assert!(
-        race.view.leach_charge_effect[1].is_none(),
+        race.view.leeches.charge[1].is_none(),
         "the charge goes the moment the pickup does"
     );
 }

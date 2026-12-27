@@ -1147,3 +1147,65 @@ fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
         race.core.sim.state_hash()
     );
 }
+
+const LEECH_DIGEST: &str = "edf416704d9c70a9da53798b623b3e3eac3cb99ee70451a20bd15b8dc777f44c";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_leech_beam_looks_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut ribbons = 0;
+    for tick in 0..3600 {
+        let press = tick % 600 == 500;
+        if tick % 600 == 400 {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::LeachBeam);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let right = oag_core::math::Vec3::X;
+        let up = oag_core::math::Vec3::Y;
+        let ribbon = race.leach_ribbon_vertices(right, up);
+        ribbons += usize::from(!ribbon.is_empty());
+        for vertex in ribbon {
+            for value in vertex
+                .position
+                .into_iter()
+                .chain(vertex.colour)
+                .chain(vertex.texcoord)
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        let stage = race.stage();
+        for playing in race.leach_handles_for_tests().into_iter().flatten() {
+            if let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) {
+                for value in at.to_array().into_iter().chain(up.to_array()) {
+                    digest.update(value.to_bits().to_le_bytes());
+                }
+            }
+        }
+    }
+    assert!(ribbons > 0, "no beam locked");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        LEECH_DIGEST,
+        "{ribbons} ribbon ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}

@@ -52,7 +52,7 @@ sort_fields! {
         trail_inside, trail_hit_rest, engine_light_jitter, engine_light_rng,
         engine_flare, projectile_flare, projectile_flare_orbit, mine_glow_faded, plasma_launch,
         quake_effect, emp_effect, emp_fork_effect, quake_point, quake_surface, repulsors, emp_repulsor,
-        leach_beam_effect, leach_charge_effect, leach_beam_ribbon, leach_beam_rng,
+        leeches,
         leach_ball_elapsed, leach_balls, leach_bursts, leach_strip, magstrip_wake, water_tails, mag_floor_fx,
         rocket_smoke, missile_smoke, wingtip,
         plasma, bomb_blasts, hd_bomb_blasts, hd_missile_blasts, hd_missile_streaks,

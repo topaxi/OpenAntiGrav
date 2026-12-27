@@ -14,7 +14,7 @@ impl Race {
             .handles
             .get(Trigger::LeachbeamEnergy)
             .map_or(0, |effect| self.view.stage.alive_of_effect(effect));
-        (self.view.leach_beam_effect[0], alive)
+        (self.view.leeches.energy[0], alive)
     }
 }
 

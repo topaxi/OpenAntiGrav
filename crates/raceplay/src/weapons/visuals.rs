@@ -105,82 +105,19 @@ impl Race {
             .iter()
             .enumerate()
             .find(|(_, beam)| beam.is_some_and(|beam| usize::from(beam.owner) == slot))?;
-        self.view.leach_beam_ribbon[at].as_ref()?.pulse_strength()
+        self.view.leeches.ribbons[at].as_ref()?.pulse_strength()
     }
 
-    /// The ribbon's geometry for this frame, or empty when there is no
-    /// locked beam to draw - see [`oag_fx::beam::build`].
-    ///
-    /// `camera_right`/`camera_up` are the view's own world-space axes, which
-    /// the two strips are widened along. `alpha` is the link's own coverage:
-    /// `1.0` while connected, and while disconnected a linear fade to `0.0`
-    /// over [`oag_weapons::projectile::leach_beam::DISCONNECT_LINGER_SECONDS`] -
-    /// `LeachBeam_BuildStrip`'s own recovered alpha write.
+    /// [`weapon_fx::leach::Leeches::ribbon_vertices`] for this view's beams.
     #[must_use]
     pub(crate) fn leach_beam_ribbon_vertices(
         &self,
         camera_right: oag_core::math::Vec3,
         camera_up: oag_core::math::Vec3,
     ) -> Vec<oag_mesh::mesh::GpuVertex> {
-        let mut out: Vec<oag_mesh::mesh::GpuVertex> = Vec::new();
-        for at in 0..LEACH_POOL {
-            let one = self.leach_beam_ribbon_vertices_at(at, camera_right, camera_up);
-            // One triangle strip for the whole pool: a degenerate pair (the last
-            // vertex so far, then the next ribbon's first) bridges two ribbons,
-            // as `oag_fx::beam::build` bridges its own two strips. Each ribbon is
-            // an even count, so the strip's winding parity survives.
-            if let (Some(&last), Some(&first)) = (out.last(), one.first()) {
-                out.extend([last, first]);
-            }
-            out.extend(one);
-        }
-        out
-    }
-
-    /// One pool entry's ribbon, empty when it holds no locked beam.
-    fn leach_beam_ribbon_vertices_at(
-        &self,
-        at: usize,
-        camera_right: oag_core::math::Vec3,
-        camera_up: oag_core::math::Vec3,
-    ) -> Vec<oag_mesh::mesh::GpuVertex> {
-        use oag_weapons::projectile::leach_beam::{DISCONNECT_LINGER_SECONDS, Kind};
-
-        let (Some(beam), Some(ribbon)) = (
-            self.core.sim.world.leach_beams[at],
-            &self.view.leach_beam_ribbon[at],
-        ) else {
-            return Vec::new();
-        };
-        if beam.kind != Kind::Locked {
-            return Vec::new();
-        }
-        let alpha = match beam.disconnected_at {
-            None => 1.0,
-            Some(disconnected_at) => {
-                (1.0 - (beam.age - disconnected_at) / DISCONNECT_LINGER_SECONDS).clamp(0.0, 1.0)
-            }
-        };
-        let shooter = &self.core.sim.world.ships[beam.owner as usize];
-        // The shooter's node basis: the drawn hull's own rotation, the body's
-        // orientation with its visual roll - `hull_pose::model_matrix_of`
-        // without the model-space yaw and scale.
-        let rotation = crate::hull_pose::display_orientation(shooter);
-        let frame = oag_fx::beam::Frame {
-            owner: shooter.physics.body.position,
-            target: self.core.sim.world.ships[beam.target as usize]
-                .physics
-                .body
-                .position,
-            owner_right: rotation * oag_core::math::Vec3::X,
-            owner_up: rotation * oag_core::math::Vec3::Y,
-            camera_right,
-            camera_up,
-            range: beam.range,
-            alpha,
-        };
-        let spline = &self.core.sim.spline;
-        oag_fx::beam::build(ribbon, &frame, &|p| spline.tube_frame(p))
+        self.view
+            .leeches
+            .ribbon_vertices(&self.core, camera_right, camera_up)
     }
 
     /// This frame's fallback projectile sprites, in the engine flare's shape.
@@ -687,117 +624,27 @@ impl RaceView {
 
 #[cfg(feature = "view")]
 impl RaceView {
-    /// Keeps [`Trigger::LeachbeamCharging`] on every craft that is holding a
-    /// LeachBeam - the disc's own `Data\Psys\*.POB`, played through the same
-    /// [`psys::Stage`] every other weapon's are, with its trigger read out of
-    /// the executable (see [`Trigger::LeachbeamCharging`]).
-    ///
-    /// The beam's other effect, [`Trigger::LeachbeamEnergy`], rides the ribbon
-    /// rather than a craft, so it is driven from
-    /// [`Self::advance_leach_beam_ribbon`].
+    /// [`weapon_fx::leach::Leeches::advance_charge`] on this view's stage.
     pub(crate) fn advance_leach_beam_visual(&mut self, core: &SimRace) {
-        let effect = self.handles.get(Trigger::LeachbeamCharging).cloned();
-        for slot in 0..MAX_SHIPS {
-            // The charge: up exactly while the craft holds a LeachBeam and is
-            // in state 1, which is the whole of `FUN_0883f540`'s own gate, run
-            // for every craft. Nothing chosen here.
-            let ship = &core.sim.world.ships[slot];
-            let holding =
-                ship.pickup.weapon == Some(oag_tables::weapons::Weapon::LeachBeam) && ship.active;
-            let holder = ship.physics.body.position;
-            match (holding.then_some(&effect), self.leach_charge_effect[slot]) {
-                (Some(Some(effect)), None) => {
-                    self.leach_charge_effect[slot] = self.stage.attach(effect, holder, 1.0);
-                }
-                (Some(Some(_)), Some(playing)) => self.stage.follow(playing, holder),
-                // Not holding one any more (or the file never loaded): tear
-                // the instance down, the same way the original despawns it the
-                // moment its own two-part gate stops holding.
-                (None, Some(playing)) | (Some(None), Some(playing)) => {
-                    self.stage.detach(playing);
-                    self.leach_charge_effect[slot] = None;
-                }
-                (None, None) | (Some(None), None) => {}
-            }
-        }
+        self.leeches
+            .advance_charge(core, &mut self.stage, &self.handles);
     }
 
-    /// One tick of `LeachBeam_Advance`'s presentation half for as long as a
-    /// *locked* beam exists - through its disconnect linger too, which the
-    /// original also advances (measured: the ribbon's cursor steps and the
-    /// firing craft's pulse strength is written on every frame of the linger).
-    /// An [`oag_weapons::projectile::leach_beam::Kind::Unlocked`] beam draws
-    /// nothing.
-    ///
-    /// Advances [`RaceView::leach_beam_ribbon`] (see [`oag_fx::beam`]) and
-    /// keeps [`Trigger::LeachbeamEnergy`] on it: **re-spawned every time the
-    /// ribbon's cursor wraps** - the pulse block that also plays
-    /// `LEACHENERGY` - one segment short of the target, then walked back
-    /// toward the shooter one chain point a tick, which is where
-    /// `LeachBeam_Advance` writes the effect's own matrix. The previous
-    /// instance is **killed** at each re-spawn and when the beam retires:
-    /// the original hands its handle to `Psys_ReleaseHandle` (`0x088f3298`)
-    /// with `now == 0` at both (`LeachBeam_Advance`, and `FUN_08872e64`, the
-    /// teardown `LeachBeam_UpdatePool` calls on retire), which sets the dead
-    /// bit, and the manager frees the instance and its live particles on its
-    /// next tick (see `particle-system.md`).
+    /// Every beam's ribbon and energy effect, then HD's LeachBall trip.
     pub(crate) fn advance_leach_beam_ribbon(
         &mut self,
         core: &SimRace,
         pulses: &[Option<LeachPulse>; LEACH_POOL],
     ) {
         for (at, pulse) in pulses.iter().enumerate() {
-            self.advance_leach_beam_ribbon_at(core, *pulse, at);
-        }
-    }
-
-    /// [`Self::advance_leach_beam_ribbon`] for the beam in pool entry `at`: the
-    /// ribbon, effect and ball clock of an entry follow its beam, and are torn
-    /// down when the entry holds none (or an unlocked one).
-    fn advance_leach_beam_ribbon_at(
-        &mut self,
-        core: &SimRace,
-        pulse: Option<LeachPulse>,
-        at: usize,
-    ) {
-        let (Some(beam), Some(pulse)) = (core.sim.world.leach_beams[at], pulse) else {
-            self.leach_beam_ribbon[at] = None;
-            self.leach_ball_elapsed[at] = 0.0;
-            if let Some(playing) = self.leach_beam_effect[at].take() {
-                self.stage.kill(playing);
+            let live = self
+                .leeches
+                .advance_beam(core, &mut self.stage, &self.handles, *pulse, at);
+            match core.sim.world.leach_beams[at] {
+                Some(beam) if live => self.advance_leach_ball_hd(core, at, beam, core.sim.dt),
+                _ => self.leach_ball_elapsed[at] = 0.0,
             }
-            return;
-        };
-        let owner = core.sim.world.ships[beam.owner as usize]
-            .physics
-            .body
-            .position;
-        let target = core.sim.world.ships[beam.target as usize]
-            .physics
-            .body
-            .position;
-        let dt = core.sim.dt;
-        // Split the two fields rather than borrowing `(*self)` twice at
-        // once - the same idiom `RaceView::force_trail_sparks`'s own
-        // `(player, rng)` pair uses.
-        let (ribbon, rng) = (&mut self.leach_beam_ribbon[at], &mut self.leach_beam_rng);
-        let ribbon = ribbon.get_or_insert_with(|| oag_fx::beam::Ribbon::new(rng));
-        ribbon.follow(pulse.chain, dt, (target - owner).length(), beam.range, rng);
-        let LeachPulse { pulsed, point, .. } = pulse;
-
-        let effect = self.handles.get(Trigger::LeachbeamEnergy).cloned();
-        match (effect, self.leach_beam_effect[at], point) {
-            (Some(effect), playing, Some(point)) if pulsed || playing.is_none() => {
-                if let Some(playing) = playing {
-                    self.stage.kill(playing);
-                }
-                self.leach_beam_effect[at] = self.stage.attach(&effect, point, 1.0);
-            }
-            (_, Some(playing), Some(point)) => self.stage.follow(playing, point),
-            _ => {}
         }
-
-        self.advance_leach_ball_hd(core, at, beam, dt);
     }
 
     /// Wipeout HD's own LeachBall drain trip - `LeachBall_Advance`'s

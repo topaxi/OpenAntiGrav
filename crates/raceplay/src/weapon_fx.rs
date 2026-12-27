@@ -21,6 +21,7 @@ pub(crate) mod blast;
 pub mod bomb;
 mod flares;
 mod glow;
+pub(crate) mod leach;
 pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
@@ -212,5 +213,31 @@ impl Race {
         return self.view.repulsors.effects;
         #[cfg(not(feature = "view"))]
         return self.fx.weapons.repulsor_handles();
+    }
+
+    /// Every locked LeachBeam's ribbon for this picture, one triangle strip, widened along the
+    /// camera's `right` and `up` - see [`oag_fx::beam::build`].
+    #[must_use]
+    pub fn leach_ribbon_vertices(&self, right: Vec3, up: Vec3) -> Vec<oag_mesh::mesh::GpuVertex> {
+        #[cfg(feature = "view")]
+        return self.leach_beam_ribbon_vertices(right, up);
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.leach_vertices(&self.core, right, up);
+    }
+
+    /// Each grid slot's charge effect, then each beam's energy effect, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn leach_handles_for_tests(&self) -> Vec<Option<psys::Playing>> {
+        #[cfg(feature = "view")]
+        let leeches = &self.view.leeches;
+        #[cfg(not(feature = "view"))]
+        let leeches = self.fx.weapons.leeches();
+        leeches
+            .charge
+            .iter()
+            .chain(&leeches.energy)
+            .copied()
+            .collect()
     }
 }
