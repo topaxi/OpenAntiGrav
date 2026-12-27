@@ -73,6 +73,16 @@ fn pures_two_people_are_tagged_with_three_letters_of_their_name() {
         "{seen:?}"
     );
 
+    // With no name given, three letters of `Player N` would say the same for everyone.
+    race.core.set_person_names(Vec::new());
+    let unnamed = tags_seen(&mut race);
+    assert!(
+        unnamed
+            .iter()
+            .any(|(viewer, name, _)| *viewer == 0 && name == "P2"),
+        "{unnamed:?}"
+    );
+
     let mut archives = oag_pure::open(&image.display().to_string()).expect("open");
     let entry = oag_pure::TITLE.hud.player_tags.expect("Pure's tags").layout;
     let composed = oag_hud::compose(entry, |path| archives.read_name(path).ok())

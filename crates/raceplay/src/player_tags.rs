@@ -53,12 +53,25 @@ impl SimRace {
     /// gap; the original's own fallback string is one shared `PLAYER`).
     #[must_use]
     pub fn tag_name(&self, slot: usize) -> String {
+        self.given_name(slot)
+            .unwrap_or_else(|| format!("Player {}", slot + 1))
+    }
+
+    fn given_name(&self, slot: usize) -> Option<String> {
         self.outcome
             .person_names
             .get(slot)
             .filter(|name| !name.is_empty())
             .cloned()
-            .unwrap_or_else(|| format!("Player {}", slot + 1))
+    }
+
+    /// [`Self::tag_name`] as `law` prints it. A law that cuts names short would cut every
+    /// `Player N` to the same letters, so the stop gap is `PN` there.
+    fn printed_tag_name(&self, law: TagLaw, slot: usize) -> String {
+        match self.given_name(slot) {
+            None if law.name_chars.is_some() => format!("P{}", slot + 1),
+            _ => printed(law, &self.tag_name(slot)),
+        }
     }
 }
 
@@ -105,7 +118,7 @@ impl Race {
                         .view
                         .hud_point(&self.core, anchor, screen, projected.screen),
                     alpha,
-                    name: printed(law, &self.core.tag_name(target)),
+                    name: self.core.printed_tag_name(law, target),
                     scale: scale(law, projected.distance),
                 })
             })
