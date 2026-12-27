@@ -1012,6 +1012,7 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::PULSE);
+        assert!(!fire.value.cannon_held_by_decision);
     }
 
     /// The deny-list rules out, never in - the same asymmetry `oag_pulse`'s has.

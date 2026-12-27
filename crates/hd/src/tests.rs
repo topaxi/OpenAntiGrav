@@ -255,3 +255,10 @@ fn hull_shade_is_the_road_mask_times_the_craft() {
         oag_title::shadow::HullShade::RoadMaskTimesSelf
     );
 }
+
+/// HD's weapon AI holds its use byte too (`weapon-ai-fire.md`, `+0x1a`), which is read and not
+/// wired: its opponents keep the Cannon's heap share.
+#[test]
+fn hds_opponent_cannon_trigger_is_not_yet_the_decisions() {
+    assert!(!TITLE.weapons.opponent_fire.value.cannon_held_by_decision);
+}

@@ -44,6 +44,17 @@ fn holding(
     race
 }
 
+/// A craft on [`SLOT`]'s nose, so an aimed weapon has a target in its path.
+fn put_a_target_on_the_nose(race: &mut Race) {
+    let ships = &mut race.core.sim.world.ships;
+    let body = &ships[SLOT].physics.body;
+    let (position, forward) = (body.position, body.forward());
+    let target = &mut ships[0].physics;
+    target.body.position = position + forward * 100.0;
+    target.body.linear_velocity = forward * 150.0;
+    target.craft_state = oag_physics::CraftState::Racing;
+}
+
 fn decide(race: &mut Race) {
     race.spend_opponent_pickup(
         SLOT,
@@ -101,6 +112,97 @@ fn a_cannon_fires_off_the_held_trigger_and_not_off_the_decision() {
             "an unheld trigger keeps the Cannon, a held one empties it"
         );
     }
+}
+
+/// Omega's weapon AI holds the use button itself after a passed fire, and the Cannon fires off
+/// it: the seed's share of held triggers is not asked
+/// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+#[test]
+fn where_the_weapon_ai_writes_the_held_byte_a_cannon_fires_off_the_decision_alone() {
+    let rounds = |race: &Race| {
+        race.core
+            .sim
+            .world
+            .projectiles
+            .slots
+            .iter()
+            .filter(|p| p.kind == Some(Weapon::Cannon) && p.owner == SLOT as u8)
+            .count()
+    };
+    let seed = |held: bool| {
+        (0..)
+            .find(|&seed| oag_ai::weapon_ai::cannon_trigger_held(seed) == held)
+            .expect("both draws exist")
+    };
+    for share in [true, false] {
+        // The decision passes every time: every craft fires, whatever its seed's share.
+        let mut passes = holding(wall_fixture_weapons_table(), Weapon::Cannon, 1.0e6, 0.0);
+        put_a_target_on_the_nose(&mut passes);
+        passes.core.sim.fire_terms.cannon_held_by_decision = true;
+        passes.core.sim.world.ships[SLOT].driver.seed = seed(share);
+        for _ in 0..30 {
+            decide(&mut passes);
+            passes.advance_cannons(&oag_gameplay::PlayerInputs::none());
+        }
+        assert!(
+            rounds(&passes) > 0,
+            "share {share}: the passed roll fired nothing"
+        );
+
+        // The decision never passes: no craft fires, whatever its seed's share.
+        let mut fails = holding(wall_fixture_weapons_table(), Weapon::Cannon, 1.0e-9, 0.0);
+        put_a_target_on_the_nose(&mut fails);
+        fails.core.sim.fire_terms.cannon_held_by_decision = true;
+        fails.core.sim.world.ships[SLOT].driver.seed = seed(share);
+        for _ in 0..60 {
+            decide(&mut fails);
+            fails.advance_cannons(&oag_gameplay::PlayerInputs::none());
+        }
+        assert_eq!(
+            rounds(&fails),
+            0,
+            "share {share}: fired off the heap's byte"
+        );
+        assert_eq!(
+            fails.core.sim.world.ships[SLOT].pickup.weapon,
+            Some(Weapon::Cannon)
+        );
+    }
+}
+
+/// One passed fire holds the button for [`oag_ai::weapon_ai::TRIGGER_TICKS`], the passes in
+/// between decide nothing, and the next pass that passes holds it again.
+#[test]
+fn a_passed_fire_holds_a_cannons_trigger_for_its_time_and_the_next_one_holds_it_again() {
+    let mut race = holding(wall_fixture_weapons_table(), Weapon::Cannon, 1.0e6, 0.0);
+    put_a_target_on_the_nose(&mut race);
+    race.core.sim.fire_terms.cannon_held_by_decision = true;
+    let held = |race: &Race| race.core.sim.world.ships[SLOT].weapon_ai.trigger_held();
+    let time = usize::from(oag_ai::weapon_ai::TRIGGER_TICKS);
+    assert!(!held(&race));
+    for pass in 1..=time {
+        decide(&mut race);
+        assert!(held(&race), "pass {pass}");
+        assert_eq!(race.core.sim.cannon_trigger_held(SLOT), Some(true));
+    }
+    decide(&mut race);
+    assert!(!held(&race), "let go on the pass after the time");
+    assert_eq!(race.core.sim.cannon_trigger_held(SLOT), Some(false));
+    decide(&mut race);
+    assert!(held(&race), "the next passed fire holds it again");
+}
+
+/// A Cannon that is gone lets the button go, whatever is left of its time.
+#[test]
+fn a_cannon_that_is_gone_lets_the_trigger_go() {
+    let mut race = holding(wall_fixture_weapons_table(), Weapon::Cannon, 1.0e6, 0.0);
+    put_a_target_on_the_nose(&mut race);
+    race.core.sim.fire_terms.cannon_held_by_decision = true;
+    decide(&mut race);
+    assert!(race.core.sim.world.ships[SLOT].weapon_ai.trigger_held());
+    race.core.sim.world.ships[SLOT].pickup.weapon = None;
+    decide(&mut race);
+    assert!(!race.core.sim.world.ships[SLOT].weapon_ai.trigger_held());
 }
 
 #[test]

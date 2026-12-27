@@ -242,6 +242,13 @@ fn each_circuit_family_reads_its_own_weapon_tables() {
     );
 }
 
+/// Omega's weapon AI holds the use button itself after a fire
+/// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+#[test]
+fn an_omega_opponents_cannon_trigger_is_the_decisions() {
+    assert!(TITLE.weapons.opponent_fire.value.cannon_held_by_decision);
+}
+
 /// Two ship classes, two damage-off recoveries: the HD ship's 4 a second and the 2048 ship's 10.
 #[test]
 fn each_circuit_family_recovers_as_its_own_ship_does() {

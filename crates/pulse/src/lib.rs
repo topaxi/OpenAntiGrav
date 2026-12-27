@@ -1032,6 +1032,15 @@ pub const LANGUAGE_MANIFESTS: &[oag_title::LanguageManifest] = &[
 mod tests {
     use super::*;
 
+    /// Nothing writes the Cannon's held byte for a Pulse opponent, so its trigger stays the
+    /// heap's share (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`).
+    #[test]
+    fn pulses_opponent_cannon_trigger_is_not_the_decisions() {
+        let fire = TITLE.weapons.opponent_fire.value;
+        assert_eq!(fire, oag_title::weapons::OpponentFire::PULSE);
+        assert!(!fire.cannon_held_by_decision);
+    }
+
     #[test]
     fn the_language_plugins_are_distinct() {
         let mut sorted = LANGUAGE_PLUGINS.to_vec();
