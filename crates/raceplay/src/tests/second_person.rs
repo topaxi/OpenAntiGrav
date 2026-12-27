@@ -348,10 +348,10 @@ fn a_second_person_draws_from_the_human_column_of_a_weapon_pad() {
 /// detonates once; HD's single explosion is not doubled.
 #[test]
 fn a_plasma_craft_hit_spawns_two_blasts_at_the_bolt_and_the_craft() {
-    let live = |race: &Race| race.view.plasma_blasts.iter().flatten().count();
+    let live = |race: &Race| race.view.plasma.slots.iter().flatten().count();
     let aimed_at_slot_1 = |hd: bool| {
         let mut race = second_person_holding(Weapon::Plasma, one_plasma_table());
-        race.view.hd_plasma_blast = hd;
+        race.view.plasma.hd = hd;
         let craft = race.core.sim.world.ships[1].physics.body.position;
         // Slot 1 is not the firer, and the bolt starts 3 units short of it.
         let speed = Vec3::Z * 60.0;
@@ -369,7 +369,8 @@ fn a_plasma_craft_hit_spawns_two_blasts_at_the_bolt_and_the_craft() {
     race.tick(&PlayerInputs::none());
     let at: Vec<Vec3> = race
         .view
-        .plasma_blasts
+        .plasma
+        .slots
         .iter()
         .flatten()
         .map(|blast| blast.position)

@@ -20,6 +20,7 @@ pub(crate) mod blast;
 pub mod bomb;
 mod flares;
 mod glow;
+pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
 mod riding;

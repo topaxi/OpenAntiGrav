@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::tests::race_with_a_grid;
+use crate::weapon_fx::bomb::billboard_matrix;
+use crate::weapon_fx::plasma::{PULSE_MODEL_UNIT, PlasmaBlastDraw, facing_away, plasma_tints};
 
 /// A blast spawns in the first free slot, ages every tick, and is gone
 /// exactly at its law's life - the same hardcoded retire
@@ -12,7 +14,7 @@ use crate::tests::race_with_a_grid;
 fn a_blast_ages_and_retires_at_the_hardcoded_lifetime() {
     let mut race = race_with_a_grid();
     let at = Vec3::new(1.0, 2.0, 3.0);
-    race.view.spawn_plasma_blast_model(&race.core, at);
+    race.view.plasma.spawn(&race.core, at);
 
     let draws = race.plasma_blast_draws(Mat4::IDENTITY);
     assert!(
@@ -24,7 +26,7 @@ fn a_blast_ages_and_retires_at_the_hardcoded_lifetime() {
     // repeated `age += dt` cannot leave this short of the threshold by a
     // fraction of a tick.
     let dt = 1.0 / 60.0;
-    let life = race.view.plasma_blast_law.expect("Pulse's law").life;
+    let life = race.view.plasma.law.expect("Pulse's law").life;
     let ticks = (life / dt).ceil() as u32 + 2;
     for _ in 0..ticks {
         race.view.advance_plasma_blast_models(&race.core, dt);
@@ -47,8 +49,7 @@ fn a_blast_ages_and_retires_at_the_hardcoded_lifetime() {
 fn a_full_pool_drops_a_new_spawn_rather_than_evicting_one() {
     let mut race = race_with_a_grid();
     for slot in 0..PLASMA_BLAST_SLOTS {
-        race.view
-            .spawn_plasma_blast_model(&race.core, Vec3::splat(slot as f32));
+        race.view.plasma.spawn(&race.core, Vec3::splat(slot as f32));
     }
     assert_eq!(
         race.plasma_blast_draws(Mat4::IDENTITY)
@@ -61,7 +62,7 @@ fn a_full_pool_drops_a_new_spawn_rather_than_evicting_one() {
     // One more spawn, with the pool already full - well outside the
     // `0..PLASMA_BLAST_SLOTS` fill above so it cannot alias one of those.
     let dropped = Vec3::splat(PLASMA_BLAST_SLOTS as f32 + 1000.0);
-    race.view.spawn_plasma_blast_model(&race.core, dropped);
+    race.view.plasma.spawn(&race.core, dropped);
     let draws = race.plasma_blast_draws(Mat4::IDENTITY);
     assert_eq!(
         draws.iter().flatten().count(),
@@ -135,8 +136,8 @@ fn an_hd_blast_draws_with_its_age_as_the_model_clock_and_pulse_with_none() {
     let dt = 1.0 / 60.0;
     for hd in [true, false] {
         let mut race = race_with_a_grid();
-        race.view.hd_plasma_blast = hd;
-        race.view.spawn_plasma_blast_model(&race.core, Vec3::ZERO);
+        race.view.plasma.hd = hd;
+        race.view.plasma.spawn(&race.core, Vec3::ZERO);
         for _ in 0..30 {
             race.view.advance_plasma_blast_models(&race.core, dt);
         }
@@ -167,9 +168,10 @@ fn pulse_law() -> oag_title::weapons::PlasmaBlastLaw {
 
 fn pulse_blast_after(ticks: u32) -> (Race, PlasmaBlastDraw) {
     let mut race = race_with_a_grid();
-    race.view.hd_plasma_blast = false;
+    race.view.plasma.hd = false;
     race.view
-        .spawn_plasma_blast_model(&race.core, Vec3::new(292.1, -42.7, -194.4));
+        .plasma
+        .spawn(&race.core, Vec3::new(292.1, -42.7, -194.4));
     for _ in 0..ticks {
         race.view.advance_plasma_blast_models(&race.core, DT);
     }
@@ -319,7 +321,8 @@ fn pulses_hemispheres_sit_three_and_a_half_below_the_halo_along_the_up() {
     let (race, draw) = pulse_blast_after(3);
     let up = race
         .view
-        .plasma_blasts
+        .plasma
+        .slots
         .iter()
         .flatten()
         .next()
@@ -362,9 +365,9 @@ fn pures_tints_are_its_own_key_tables() {
 #[test]
 fn a_pure_blast_lives_two_seconds_with_dropped_hemispheres() {
     let mut race = race_with_a_grid();
-    race.view.plasma_blast_law = Some(pure_law());
+    race.view.plasma.law = Some(pure_law());
     let at = Vec3::new(1.0, 2.0, 3.0);
-    race.view.spawn_plasma_blast_model(&race.core, at);
+    race.view.plasma.spawn(&race.core, at);
     for _ in 0..90 {
         race.view.advance_plasma_blast_models(&race.core, DT);
     }
@@ -381,7 +384,8 @@ fn a_pure_blast_lives_two_seconds_with_dropped_hemispheres() {
     assert_eq!(draw.matrices[0].w_axis.truncate(), at);
     let up = race
         .view
-        .plasma_blasts
+        .plasma
+        .slots
         .iter()
         .flatten()
         .next()
@@ -456,7 +460,7 @@ fn a_disruptor_halo_eases_fades_and_retires_at_one_second() {
 fn a_title_with_neither_shell_set_ends_a_bolt_in_the_lightning_alone() {
     use oag_tables::weapons::Weapon;
     let mut race = race_with_a_grid();
-    (race.view.hd_plasma_blast, race.view.plasma_blast_law) = (false, None);
+    (race.view.plasma.hd, race.view.plasma.law) = (false, None);
     let at = Vec3::new(1.0, 2.0, 3.0);
     assert_eq!(
         race.view.blast_for(&race.core, Weapon::Plasma, at, Some(1)),
@@ -467,7 +471,7 @@ fn a_title_with_neither_shell_set_ends_a_bolt_in_the_lightning_alone() {
             .plasma_craft_hit_blast_point(&race.core, Weapon::Plasma, Some(1)),
         None
     );
-    race.view.spawn_plasma_blast_model(&race.core, at);
+    race.view.plasma.spawn(&race.core, at);
     assert_eq!(
         race.plasma_blast_draws(Mat4::IDENTITY)
             .iter()

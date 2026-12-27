@@ -606,7 +606,7 @@ impl RaceView {
         // comment for why that pool lives on `(*self)` and is advanced
         // independently of this effect stage.
         if kind == oag_tables::weapons::Weapon::Plasma {
-            self.spawn_plasma_blast_model(core, at);
+            self.plasma.spawn(core, at);
         }
         if kind == oag_tables::weapons::Weapon::Disruptor {
             self.spawn_disruptor_halo(at);

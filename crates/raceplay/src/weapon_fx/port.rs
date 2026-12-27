@@ -11,6 +11,7 @@ use oag_weapons::projectile::MAX_PROJECTILES;
 
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
+use super::plasma::PlasmaBlasts;
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
 use crate::handles::EffectHandles;
 use crate::{Race, STAGE_SEED, SimRace};
@@ -35,6 +36,7 @@ pub(crate) struct PortWeaponFx {
     shockwave_fades: bool,
     /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
     hd_bomb_blast: bool,
+    pub(super) plasma: PlasmaBlasts,
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
 
@@ -63,6 +65,7 @@ impl Default for PortWeaponFx {
             bomb_blasting: false,
             shockwave_fades: false,
             hd_bomb_blast: false,
+            plasma: PlasmaBlasts::default(),
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
     }
@@ -131,6 +134,9 @@ impl PortWeaponFx {
         else {
             return;
         };
+        if kind == Weapon::Plasma {
+            self.plasma.spawn(core, at);
+        }
         if kind == Weapon::Bomb {
             if !self.hd_bomb_blast {
                 bomb::spawn(&mut self.bomb_blasts, at, orientation);
@@ -154,6 +160,8 @@ impl PortWeaponFx {
             bomb::advance(&mut self.bomb_blasts, self.shockwave_fades, core.sim.dt);
             self.bomb_blasting = self.bomb_blasts.iter().any(Option::is_some);
         }
+        // HD's collapse effect is not played here: no port runs an HD title.
+        self.plasma.advance(core.sim.dt);
         for slot in before.flying.slots() {
             let projectile = &core.sim.world.projectiles.slots[slot];
             if bounced_this_tick(projectile.kind, before.bounces[slot], projectile.bounces) {
@@ -189,6 +197,14 @@ impl Race {
         let fx = &mut self.fx.weapons;
         fx.stage = psys::Stage::with_instances(instances);
         fx.armed = true;
+        fx.plasma = PlasmaBlasts {
+            hd: title.weapon_models.plasma_blast_hd.is_some(),
+            law: title
+                .weapon_models
+                .plasma_blast_pulse
+                .map(|blast| blast.law),
+            ..PlasmaBlasts::default()
+        };
         fx.handles = EffectHandles::resolve(title, library);
         fx.facts = WeaponFacts {
             plasma_head_unscaled: title.effects.plasma_head_unscaled.is_some(),

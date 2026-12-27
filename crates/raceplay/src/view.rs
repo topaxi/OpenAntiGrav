@@ -189,17 +189,11 @@ pub struct RaceView {
     pub(super) hd_trail_red: [f32; MAX_SHIPS],
     /// The PSP-preset ribbon draws by the PS2's law; see [`crate::RaceView::trail_law`].
     pub(super) ps2_trail: bool,
-    /// Whether a Plasma detonation plays Wipeout HD's own three-model scale
-    /// ease rather than Pulse's baked anim-time scrub. See
-    /// `options::ViewSetup::hd_plasma_blast`.
-    pub(super) hd_plasma_blast: bool,
-    /// See `options::ViewSetup::plasma_blast_law`.
-    pub(super) plasma_blast_law: Option<oag_title::weapons::PlasmaBlastLaw>,
     /// See `options::ViewSetup::disruptor_halo_law`.
     pub(super) disruptor_halo_law: Option<oag_title::weapons::DisruptorHalo>,
-    /// Live Disruptor explosion halos, one per [`blast_models::PLASMA_BLAST_SLOTS`].
+    /// Live Disruptor explosion halos, one per [`crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS`].
     pub(super) disruptor_halos:
-        [Option<blast_models::DisruptorHaloBlast>; blast_models::PLASMA_BLAST_SLOTS],
+        [Option<blast_models::DisruptorHaloBlast>; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS],
     /// See `options::ViewSetup::disruptor_craft_law`.
     pub(super) disruptor_craft_law: Option<oag_title::weapons::DisruptorCraftFx>,
     /// Each craft's live on-craft Disruptor effect, by slot.
@@ -468,11 +462,9 @@ pub struct RaceView {
     pub(super) missile_smoke: Option<crate::missile_smoke::Smoke>,
     /// The wingtip contrails, `None` where the race draws none - see [`crate::wingtip`].
     pub(super) wingtip: Option<crate::wingtip::Contrails>,
-    /// The Plasma's own render-side detonation instances, one per
-    /// [`blast_models::PLASMA_BLAST_SLOTS`] - see that module's own doc
-    /// comment for why this lives here rather than in `World`, and
-    /// [`crate::RaceView::spawn_plasma_blast_model`] for what fills a slot.
-    pub(super) plasma_blasts: [Option<blast_models::PlasmaBlast>; blast_models::PLASMA_BLAST_SLOTS],
+    /// The Plasma's detonations, their law and the title's mechanism
+    /// ([`crate::weapon_fx::plasma`]).
+    pub(super) plasma: crate::weapon_fx::plasma::PlasmaBlasts,
     /// The Bomb's own render-side detonation instances, one per
     /// [`crate::weapon_fx::bomb::BOMB_BLAST_SLOTS`] - see that module's own doc comment,
     /// and [`crate::RaceView::spawn_bomb_blast_model`] for what fills a slot.
