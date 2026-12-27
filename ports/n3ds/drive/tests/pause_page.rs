@@ -9,6 +9,17 @@ const SUPPORT: &str = include_str!("../menu-support.txt");
 /// The words drawn by the pause page of a single race on the disc in `image`, after a change to
 /// `language` where one is named.
 fn drawn(image: &str, title: &'static oag_title::Title, language: Option<&str>) -> Vec<String> {
+    let lit = drawn_at(image, title, language, 0);
+    lit.into_iter().map(|(word, _)| word).collect()
+}
+
+/// [`drawn`] with the cursor on `row`, and how opaque each word is.
+fn drawn_at(
+    image: &str,
+    title: &'static oag_title::Title,
+    language: Option<&str>,
+    row: usize,
+) -> Vec<(String, f32)> {
     let image = oag_testdata::image(image).expect("the image");
     let mut report = Vec::new();
     let mut shell = shell::load(&image.to_string_lossy(), SUPPORT, title, None, &mut report)
@@ -34,6 +45,7 @@ fn drawn(image: &str, title: &'static oag_title::Title, language: Option<&str>) 
     }
     let mut menu = shell::pause_menu(SUPPORT, &shell.strings, title, "single_race")
         .expect("the pause tree builds");
+    menu.move_to_row(row);
     let screens = title
         .pause_menu
         .and_then(|table| shell.pause_screens.for_mode(table, "single_race"));
@@ -53,7 +65,9 @@ fn drawn(image: &str, title: &'static oag_title::Title, language: Option<&str>) 
     )
     .into_iter()
     .filter_map(|draw| match draw {
-        Draw::Text { text, .. } | Draw::FacedText { text, .. } => Some(text),
+        Draw::Text { text, color, .. } | Draw::FacedText { text, color, .. } => {
+            Some((text, color[3]))
+        }
         _ => None,
     })
     .collect()
@@ -68,6 +82,30 @@ fn pures_pause_page_is_the_discs_own_screen() {
         words.iter().any(|word| word.ends_with("to Confirm")),
         "{words:?}"
     );
+}
+
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn the_row_picked_is_the_one_lit_on_pures_pause_page() {
+    for row in 0..4 {
+        let words = drawn_at("pure-psp-eu.chd", oag_pure::TITLE, None, row);
+        let rows: Vec<&(String, f32)> = ["Continue", "Options", "Restart", "Quit"]
+            .iter()
+            .filter_map(|name| {
+                words
+                    .iter()
+                    .find(|(word, _)| word.eq_ignore_ascii_case(name))
+            })
+            .collect();
+        assert_eq!(rows.len(), 4, "{words:?}");
+        for (n, (word, alpha)) in rows.into_iter().enumerate() {
+            assert_eq!(
+                *alpha > 0.99,
+                n == row,
+                "{word} at {alpha}, the cursor on row {row}"
+            );
+        }
+    }
 }
 
 #[test]
