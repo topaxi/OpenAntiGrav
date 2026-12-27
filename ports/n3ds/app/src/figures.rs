@@ -3,7 +3,8 @@
 
 use std::io::Write as _;
 
-use crate::{Session, VERSION, machine, meter, sound};
+use crate::session::Session;
+use crate::{VERSION, machine, meter, sound};
 
 const FILE: &str = "sdmc:/oag-n3ds/races.txt";
 /// The most pictures a race's figures hold: eleven minutes at 60 a second.

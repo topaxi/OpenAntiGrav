@@ -21,28 +21,21 @@ use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Pause, ViewPick};
 use ctru::prelude::*;
 use finished::Finished;
-use n3ds_drive::field::{self, Choice, Field};
+use n3ds_drive::field;
 use n3ds_drive::folders;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use campaign::Asked;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::luck::Dealer;
-use n3ds_drive::menu::{Front, cell_choice, choice, flown, plans_file, plans_parts};
-use oag_raceplay::front::{Kept, Offer, Pick};
-use n3ds_drive::plans;
+use n3ds_drive::menu::{Front, cell_choice, choice};
+use oag_raceplay::front::Offer;
 use n3ds_drive::replay::Pad;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
-use oag_core::math::{Mat4, Vec3, Vec4};
-use oag_display::display::CameraView;
-use oag_gameplay::MAX_SHIPS;
-use oag_raceplay::airbrake_flaps;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
-use oag_tables::handling;
-use std::path::{Path, PathBuf};
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
@@ -71,12 +64,14 @@ mod music;
 mod picks;
 mod records;
 mod scene;
+mod session;
 mod ship;
 mod shadow;
 mod sound;
 mod variant;
 mod view;
 mod weapons;
+mod world;
 // The chase camera the desktop draws with, the file itself.
 #[path = "../../../../crates/render/src/camera/backward.rs"]
 #[allow(dead_code)]
@@ -88,22 +83,17 @@ mod chase;
 #[allow(dead_code)]
 mod internal;
 
-use scene::Scene;
+use session::Session;
 use variant::{Plan, Variant};
+use world::load_world;
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
 /// A `trace` test file's figures.
 const TRACE: &str = "sdmc:/oag-n3ds/trace.tsv";
 /// The speed plans learned on this console (`n3ds_drive::plans`).
 const LEARNED: &str = "sdmc:/oag-n3ds/learned";
-const SKY: u32 = 0x3048_70ff;
 /// The most ticks a late frame catches up with.
 const MOST_TICKS: u32 = 2;
-/// Around a craft, for the view test.
-const CRAFT_RADIUS: f32 = 8.0;
-/// Another craft's shadow is laid on the road only this close to the camera; farther ones
-/// stay flat on their plane. **Ours**: the desktop fits every one.
-const FITTED_WITHIN: f32 = 35.0;
 /// Seconds a test build waits on the untouched menu before it flies itself.
 const IDLE_SECONDS: f64 = 20.0;
 /// The build's commit, set by `build.sh`.
@@ -113,401 +103,6 @@ const VERSION: &str = match option_env!("OAG_VERSION") {
 };
 /// A figures pass ends after one lap of the person's craft, or here.
 const PASS_TICKS: u32 = 4000;
-
-struct World {
-    circuit: Scene,
-    sky: Option<Scene>,
-    cards: cards::Cards,
-    /// The HUD's own countdown, where the circuit stands no gantry.
-    countdown: Option<countdown::Countdown>,
-    points: Vec<pack::PathPoint>,
-    /// One per team, and each grid slot's among them.
-    hulls: Vec<Scene>,
-    slots: Vec<usize>,
-    shadows: shadow::Shadows,
-    hud: hud::Hud,
-    /// The disc's menu pages, and whether this picture has one.
-    pages: Option<menu_gpu::Pages>,
-    page_up: bool,
-    /// A test file or a benchmark pass: each eye is recorded by itself, not the second
-    /// copied.
-    twice: bool,
-    /// The benchmark's change to the order of the solid draws.
-    variant: Variant,
-    flame: flame::Flame,
-    weapons: weapons::Weapons,
-}
-
-struct Seen {
-    circuit: Vec<usize>,
-    craft: Vec<usize>,
-    weapons: Vec<weapons::Standing>,
-}
-
-/// Takes the race's plans from the converter's file or from the one saved earlier. Where there
-/// is neither, gives where to save what is learned.
-fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathBuf, u64)> {
-    if field.race.core.speed_plans_built() {
-        return None;
-    }
-    // The converter's: missing or stale ones are learned.
-    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick, choice.mode)))
-        && field.take_plans(&baked).is_ok()
-    {
-        return None;
-    }
-    let path = plans::path(Path::new(LEARNED), plans_parts(pick, choice.mode));
-    // Without a key nothing is saved, and the race goes on.
-    let key = field.plans_key("disc", choice).ok()?;
-    (!field.take_saved(&path, key)).then_some((path, key))
-}
-
-struct Session {
-    /// What the race was loaded with; a campaign cell's differs from the RACE page's picks.
-    choice: Choice,
-    /// Whose disc the data folder was made from.
-    title: &'static oag_title::Title,
-    pick: Pick,
-    /// The picks as the race flies them: what its pictures are read by, with [`Self::choice`]'s
-    /// mode.
-    flown: Pick,
-    field: Field,
-    views: view::Views,
-    camera: chase::Chase,
-    buttons: Input,
-    look_back: bool,
-    /// Each craft's airbrake flaps, `0..=100`, and the player's team's authored angle and
-    /// rates, which the desktop gives the whole field.
-    flaps: [[f32; 2]; MAX_SHIPS],
-    airbrakes: oag_gameplay::AirbrakeGraphics,
-    /// Where each craft stood before the first tick (`light::located`).
-    before: [Option<usize>; MAX_SHIPS],
-    effects: n3ds_drive::fx::Effects,
-    /// Whether the race hands weapons out, which is when its pads are drawn.
-    weapons: bool,
-    /// Milliseconds the load and the speed plans took.
-    took: (f64, f64),
-    /// Where the plans still to be learned are saved, and under which key.
-    unsaved: Option<(std::path::PathBuf, u64)>,
-    /// The LANGUAGE the race's strings were read in.
-    language: Option<String>,
-}
-
-impl Session {
-    fn new(offer: &Offer, pick: &Pick) -> Result<Self, String> {
-        Self::of(offer, pick, choice(pick, offer))
-    }
-
-    /// The race `choice` asks for, the RACE page left on `pick`.
-    fn of(offer: &Offer, pick: &Pick, choice: Choice) -> Result<Self, String> {
-        let file = format!("handling/{}.xml", pick.team);
-        let camera = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
-        let stats = handling::from_blob(&camera).map_err(|e| format!("{file}: {e}"))?;
-        let title = offer.title();
-        // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
-        // loader.
-        let loading = now();
-        let mut field = Field::load("disc", &choice)?;
-        let (effects, points) = field.load_effects("disc", &choice)?;
-        for (slot, nozzle) in points.nozzles.into_iter().enumerate() {
-            field.race.set_nozzle(slot, nozzle);
-        }
-        if let Some(spark) = &effects.spark {
-            field
-                .race
-                .set_collision_sparks(Some(spark.effect.clone()), points.spark);
-        }
-        let loaded = ms((now() - loading) as f64);
-        println!("loaded in {loaded:.0} ms");
-        let learning = now();
-        let flown = flown(pick, offer, &choice);
-        let unsaved = saved_plans(&mut field, &flown, &choice);
-        let learned = ms((now() - learning) as f64);
-        let views = view::Views::new(&stats, title.race.look_back_rig);
-        let slot = field.race.core.player_slot();
-        let ship = &field.race.core.sim.world.ships[slot].physics;
-        let camera = chase::Chase::snapped(view::target_of(ship), views.chase());
-        Ok(Self {
-            title,
-            before: light::located(&field.race),
-            effects,
-            weapons: choice.weapons,
-            pick: pick.clone(),
-            flown,
-            language: choice.language.clone(),
-            choice,
-            flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
-            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
-            took: (loaded, learned),
-            unsaved,
-            field,
-            views,
-            camera,
-            buttons: Input::default(),
-            look_back: false,
-        })
-    }
-
-    /// Whether the race can start: its plans are learned, or it reads none.
-    fn ready(&self) -> bool {
-        self.field.race.core.speed_plans_built()
-    }
-
-    /// Learns the plans and saves them; says why where they were not saved.
-    fn learn(&mut self) -> Option<String> {
-        let began = now();
-        let unsaved = match self.unsaved.take() {
-            Some((path, key)) => self.field.learn_and_save(&path, key).err(),
-            None => {
-                self.field.learn();
-                None
-            }
-        };
-        self.took.1 += ms((now() - began) as f64);
-        unsaved
-    }
-
-    fn tick(&mut self, pad: Pad) {
-        let snapshot = pad.snapshot(&mut self.buttons);
-        let slot = self.field.race.core.player_slot();
-        self.look_back = snapshot.buttons.is_held(Button::Triangle)
-            && !self.field.race.core.sim.world.race[slot].finished;
-        let before = self.field.race.core.sim.world.ships[slot]
-            .physics
-            .body
-            .position;
-        self.field.tick(snapshot);
-        let core = &self.field.race.core;
-        let phase = airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
-        airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
-        let ship = &self.field.race.core.sim.world.ships[slot].physics;
-        let target = view::target_of(ship);
-        // Farther than a craft flies in a tick: it was put back on the track.
-        if ship.body.position.distance_squared(before) > 100.0 {
-            self.camera = chase::Chase::snapped(target, self.views.chase());
-        } else {
-            self.camera.advance(target, self.views.chase(), TICK_SECONDS);
-        }
-    }
-
-    fn view(&self) -> (Mat4, f32, Vec3) {
-        let slot = self.field.race.core.player_slot();
-        self.views.of(
-            &self.field.race.core.sim.world.ships[slot].physics,
-            &self.camera,
-            self.look_back,
-        )
-    }
-
-    /// Takes a view and snaps the chase eye to it, as the desktop's `set_camera_view`.
-    fn look_from(&mut self, view: CameraView) {
-        if view == self.views.picked() {
-            return;
-        }
-        self.views.pick(view);
-        let slot = self.field.race.core.player_slot();
-        let ship = &self.field.race.core.sim.world.ships[slot].physics;
-        self.camera = chase::Chase::snapped(view::target_of(ship), self.views.chase());
-    }
-}
-
-impl World {
-    fn visible(&self, session: &Session) -> Seen {
-        let (view, fov, eye_at) = session.view();
-        let world = &session.field.race.core.sim.world;
-        let slot = session.field.race.core.player_slot();
-        let visible_from = |p: Vec3| {
-            self.points
-                .iter()
-                .min_by(|a, b| {
-                    let d = |q: &pack::PathPoint| Vec3::from_array(q.position).distance_squared(p);
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or(u64::MAX, |point| point.visible)
-        };
-        let in_sight = visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position);
-        let circuit = (0..self.circuit.draws.len())
-            .filter(|&i| {
-                let draw = &self.circuit.draws[i];
-                draw.sections & in_sight != 0
-                    && camera::sees_at(&view, draw.centre, draw.radius, fov)
-            })
-            .collect();
-        let craft = (0..usize::from(world.ship_count))
-            .filter(|&i| i != slot || session.views.draws_own_ship(session.look_back))
-            .filter(|&i| {
-                let at = world.ships[i].physics.body.position.to_array();
-                camera::sees_at(&view, at, CRAFT_RADIUS, fov)
-            })
-            .collect();
-        let weapons = self.weapons.seen(&session.field.race, &view, fov);
-        Seen {
-            circuit,
-            craft,
-            weapons,
-        }
-    }
-
-    /// Draw calls and triangles of one eye's picture.
-    fn weigh(&self, seen: &Seen) -> (usize, usize) {
-        let circuit = seen.circuit.iter().map(|&i| &self.circuit.draws[i]);
-        let craft = seen
-            .craft
-            .iter()
-            .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
-        let sky = self.sky.iter().flat_map(|sky| &sky.draws);
-        // The cards', drawn once a frame.
-        let cards = self.cards.draws();
-        let weapons = seen.weapons.iter().flat_map(|w| self.weapons.draws(w));
-        circuit
-            .chain(cards)
-            .chain(craft)
-            .chain(weapons)
-            .chain(sky)
-            .fold((0, 0), |(calls, triangles), draw| {
-                (calls + 1, triangles + draw.indices as usize / 3)
-            })
-    }
-
-    /// Casts the shadows of the craft in sight; once a frame, before [`Self::draw`].
-    fn cast_shadows(&mut self, session: &Session, seen: &Seen) {
-        let world = &session.field.race.core.sim.world;
-        let me = session.field.race.core.player_slot();
-        // The desktop casts the person's own where the hull is hidden too (rear view,
-        // cockpit).
-        let mut craft = seen.craft.clone();
-        if !session.views.draws_own_ship(session.look_back) {
-            craft.push(me);
-        }
-        let (.., eye_at) = session.view();
-        self.shadows.cast(
-            &session.field,
-            &craft,
-            |slot| {
-                let at = world.ships[slot].physics.body.position;
-                slot == me || at.distance_squared(eye_at) < FITTED_WITHIN * FITTED_WITHIN
-            },
-            |slot| view::model(&world.ships[slot].physics),
-        );
-    }
-
-    /// `ship` is `Team Selection`'s, drawn over its page in place of the race behind it.
-    fn draw(
-        &mut self,
-        screen: &mut gpu::Gpu,
-        session: &Session,
-        seen: &Seen,
-        slider: f32,
-        ship: Option<&mut ship::Ship>,
-    ) {
-        let (view, fov, eye_at) = session.view();
-        let world = &session.field.race.core.sim.world;
-        let eyes: &[(usize, f32)] = if slider > 0.0 {
-            &[(0, 1.0), (1, -1.0)]
-        } else {
-            &[(0, 0.0)]
-        };
-        if let (Some(ship), true) = (ship, self.page_up) {
-            let rows = camera::eye_rows_at(view, 0.0, slider, fov);
-            for &(eye, _) in eyes {
-                screen.eye(eye, SKY, rows);
-                if let Some(pages) = &mut self.pages {
-                    pages.draw(screen);
-                }
-                ship.draw(screen);
-            }
-            return;
-        }
-        let (mut solid, mut blended): (Vec<usize>, Vec<usize>) = seen
-            .circuit
-            .iter()
-            .partition(|&&i| self.circuit.draws[i].list != pack::List::Transparent);
-        self.circuit.order_blended(&mut blended, &view);
-        self.variant.order(&mut solid, &self.circuit.draws, eye_at);
-        let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
-        let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
-        self.cards.draw(
-            screen,
-            &session.field.race,
-            &self.circuit,
-            &seen.circuit,
-            clock,
-        );
-        // Not under the results or a pause page.
-        let counting = !self.page_up && session.field.race.core.results().is_none();
-        if let Some(countdown) = &mut self.countdown {
-            countdown.prepare(session.field.race.core.sim.world.tick);
-        }
-        // The second eye is the first's words again: recording them is most of a frame.
-        let mut recorded = None;
-        for &(eye, side) in eyes {
-            screen.eye(eye, SKY, rows(view));
-            let (per_w, plain) = camera::eye_shift(side, slider, fov);
-            screen.shift(per_w, plain);
-            if let Some(span) = recorded {
-                screen.again(span);
-                continue;
-            }
-            let span = screen.record(|screen| {
-                screen.matrix(rows(view));
-                let mut cards = self.cards.textures();
-                self.circuit
-                    .draw_moving(screen, &solid, &|model| rows(view * model), &mut cards);
-                // Before the sky and the blended circuit: the hulls are solid, and glass
-                // in front of one is drawn over it.
-                let rig = self.circuit.moving().and_then(|m| m.rig);
-                for &slot in &seen.craft {
-                    let craft = craft::Craft {
-                        rig: rig.as_ref(),
-                        race: &session.field.race,
-                        slot,
-                        before: session.before[slot],
-                        model: view::model(&world.ships[slot].physics),
-                        levels: session.flaps[slot],
-                        amount: session.airbrakes.amount,
-                    };
-                    let hull = &mut self.hulls[self.slots[slot]];
-                    craft::draw(screen, hull, &craft, &|model| rows(view * model));
-                }
-                self.weapons
-                    .draw(screen, &seen.weapons, false, &|model| rows(view * model));
-                screen.unlit();
-                screen.matrix(rows(view));
-                if let Some(sky) = &mut self.sky {
-                    // About the eye: the view's turning, none of its place.
-                    let mut turned = view;
-                    turned.w_axis = Vec4::W;
-                    screen.matrix(rows(turned));
-                    sky.draw_sky(screen);
-                    screen.matrix(rows(view));
-                }
-                self.shadows.draw(screen);
-                let mut cards = self.cards.textures();
-                self.circuit
-                    .draw_moving(screen, &blended, &|model| rows(view * model), &mut cards);
-                self.weapons
-                    .draw(screen, &seen.weapons, true, &|model| rows(view * model));
-                screen.unlit();
-                screen.matrix(rows(view));
-                self.flame.draw(screen, rows(view));
-                let mut count = self.countdown.as_mut().filter(|_| counting);
-                if let Some(countdown) = count.take_if(|countdown| countdown.under_hud()) {
-                    countdown.draw(screen);
-                }
-                self.hud.draw(screen);
-                if let Some(countdown) = count {
-                    countdown.draw(screen);
-                }
-                if self.page_up
-                    && let Some(pages) = &mut self.pages
-                {
-                    pages.draw(screen);
-                }
-            });
-            recorded = (!self.twice).then_some(span);
-        }
-    }
-}
 
 fn now() -> u64 {
     // SAFETY: reads the system tick counter.
@@ -776,75 +371,6 @@ fn fly_test(session: &mut Session, asked: &str) {
             y: 0,
         });
     }
-}
-
-/// Everything of the pictures a race takes from the files: dropped whole for another.
-fn load_world(session: &Session) -> Result<World, String> {
-    let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
-    let mut at = format!("circuits/{}", session.flown.circuit);
-    if session.choice.mode == oag_race::Mode::Zone {
-        at = format!("{at}/{}", pack::ZONE_FOLDER);
-    }
-    let bytes = read(&format!("{at}/circuit.pack"))
-        .map_err(|e| format!("{e}\nConvert your disc again."))?;
-    let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
-    let mut files: Vec<String> = Vec::new();
-    let mut hulls = Vec::new();
-    let mut slots = Vec::new();
-    for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
-        let file = field::hull_file(session.choice.mode, team, own.as_deref());
-        let at = match files.iter().position(|f| *f == file) {
-            Some(at) => at,
-            None => {
-                let bytes = read(&format!("{file}.pack"))?;
-                let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
-                let mut hull = Scene::load(&ship)?;
-                let sidecar = format!("{file}.craft");
-                if let Ok(bytes) = std::fs::read(sidecar) {
-                    hull.set_craft(&bytes)?;
-                }
-                hulls.push(hull);
-                files.push(file);
-                files.len() - 1
-            }
-        };
-        slots.push(at);
-    }
-    let mut road = Scene::load(&circuit)?;
-    // Without one the circuit stands still.
-    if let Ok(bytes) = std::fs::read(format!("{at}/circuit.move")) {
-        road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
-    }
-
-    let cards = cards::Cards::load(&at, &road)?;
-    let countdown = match cards.has_gantry() {
-        true => None,
-        false => countdown::Countdown::load(session.title, &session.field)?,
-    };
-
-    Ok(World {
-        points: circuit.path.clone(),
-        circuit: road,
-        cards,
-        countdown,
-        // Without one the clear colour stands where the sky would.
-        sky: match std::fs::read(format!("{at}/sky.pack")) {
-            Ok(bytes) => Some(Scene::load(
-                &pack::read(&bytes).map_err(|e| e.to_string())?,
-            )?),
-            Err(_) => None,
-        },
-        hulls,
-        slots,
-        shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
-        hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
-        pages: None,
-        page_up: false,
-        twice: false,
-        variant: Variant::Now,
-        flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
-        weapons: weapons::Weapons::load()?,
-    })
 }
 
 /// The data folder's choices, when it is one this program reads, worded in `language` where

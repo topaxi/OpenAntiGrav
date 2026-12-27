@@ -11,7 +11,8 @@ use n3ds_drive::sound::{RATE, Sound, Tape, pcm16};
 use oag_audio::MixerHandle;
 
 use crate::music::Music;
-use crate::{Pad, Session, machine};
+use crate::session::Session;
+use crate::{Pad, machine};
 
 /// Frames a buffer, and how many are queued: 62 ms in all, as the desktop keeps 60 ms
 /// rendered ahead.
