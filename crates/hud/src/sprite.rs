@@ -11,6 +11,8 @@
 //! three images. When a screen needs enough of them for the waste to show, the
 //! lookup below is already in pixels, so only this file has to change.
 
+mod packed;
+
 use oag_texture::box_average::box_average;
 use oag_texture::decode::{Container, decode_as, decode_sniffed};
 use oag_vex::vex;
