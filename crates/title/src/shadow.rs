@@ -11,12 +11,12 @@
 /// Where a title's `original` shadow tier stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OriginalShadows {
-    /// Built, and it draws in a race: Pulse's authored occluder hulls, HD's
+    /// Built, and it draws in a race: Pulse's and Pure's authored occluder hulls, HD's
     /// coverage map, 2048's road sun-occlusion atlas on the hull. The shadow
     /// setting defaults to `original`.
     Built,
     /// The title has a mechanism this project has not built (Omega's road
-    /// `S`, Pure's craft hulls). `original` does not draw it yet, so the default is `off`.
+    /// `S`). `original` does not draw it yet, so the default is `off`.
     Unbuilt,
 }
 

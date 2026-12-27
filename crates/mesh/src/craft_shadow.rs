@@ -95,8 +95,16 @@ pub struct Placement {
 /// then draws one clip-space quad (`Shadow_DrawWipe`) that blends black over the marked
 /// pixels by a fixed factor: the float `0.38` times 255, truncated to `96`, so a marked
 /// pixel keeps `159/255` of its colour. Read in both Pulse builds and seen in a GE dump of
-/// a live frame (`docs/ghidra/functions/psp-pulse-usa/shadow-wipe.md`, "The law").
+/// a live frame (`docs/ghidra/functions/psp-pulse-usa/shadow-wipe.md`, "The law"). A circuit's
+/// `shadow` locator puts its own number in place of the `0.38` ([`Occluder::darkness`]).
 pub const HULL_DARKNESS: f32 = 1.0 - 159.0 / 255.0;
+
+/// What the quad takes from a pixel for a shadow `darkness` dark: truncated to a byte, as
+/// [`HULL_DARKNESS`] is from `0.38`.
+#[must_use]
+pub fn quad_darkness(darkness: f32) -> f32 {
+    1.0 - (255.0 - (darkness.clamp(0.0, 1.0) * 255.0).trunc()) / 255.0
+}
 
 /// One craft's authored hull, and where its shadow lands.
 ///
@@ -127,7 +135,7 @@ impl Cast<'_> {
     /// How much of the light under it the shadow takes, `0..=1`.
     #[must_use]
     pub fn darkness(&self) -> f32 {
-        self.strength * HULL_DARKNESS
+        self.strength * quad_darkness(self.hull.darkness)
     }
 }
 

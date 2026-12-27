@@ -69,13 +69,27 @@ the USA disc and 133 on the EU disc, 4 locators on each.
 | Vineta K | 4 | 0 | 0.38, no locator | default |
 
 The fourth locator (`00610` of the USA `Data.wad`, darkness 0.38, straight down) stands on a circuit with
-no hull, so only the craft's own shadow could read it. The other hulls are craft and pickups. **20 craft hulls on the USA disc (23 on the EU one) store a
-12-byte vertex**, the position without the leading `w`: each is short of `0x50 + 32n + 16m` by exactly
-`4m`. `Occluder::parse` refuses those. No circuit has one. Asserted by
+no hull, so only the craft's own shadow reads it. The other hulls are craft and pickups. Asserted by
 `crates/vex/tests/shadow_occluder_ground_truth.rs`.
 
 An earlier sweep searched Pure for Pulse's ids (`0x3c3`, `0x3cb`) and read zero of both. Pure's numbers
 follow its own table ([`pure-status.md`](../../../formats/pure-status.md)).
+
+## The craft's hull
+
+- **Vertex format.** `ShadowOccluder_Read` tests bit 4 of the word at `+0x24`. Clear, the vertices are 12 bytes,
+  a position alone, and are expanded with `w = 1` on load; such a payload is short of `0x50 + 32n + 16m` by
+  exactly `4m`. 20 craft hulls on the USA disc and 23 on the EU one are stored so, and no circuit's.
+- **Which hulls.** `ShadowOccluder_Submit` queues every hull while shadows are enabled, with no test of whose craft
+  it is. The flag at `+0x130` moves a hull to the second, half as dark quad.
+- **Direction.** The world's: the transposed node matrix carries it into the hull's own space.
+- **Reach.** `(parent height at +0x2b0 + 10) / -direction.y`. There is **no fade with height**; the darkness is
+  the quad's alone.
+- **Over a gap** the volume ends 10 units below the craft's height, so a lower road past that is not marked.
+
+Confidence **86**, from the decompile, and the pictures of the craft's shadow on the tour's originals agree. What
+`+0x2b0` holds for a craft in the air is not read. The 29 craft files author two hulls each, near and far; which
+distance swaps them is not read either, and ours draws the near one. The largest is 116 faces over 112 vertices.
 
 ## Against Pulse
 

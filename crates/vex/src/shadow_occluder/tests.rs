@@ -37,6 +37,8 @@ fn tetrahedron() -> Vec<u8> {
         out[0x18 + axis * 4..0x1c + axis * 4].copy_from_slice(&value.to_le_bytes());
     }
 
+    out[0x24..0x28].copy_from_slice(&5u32.to_le_bytes());
+
     for (normal, index, neighbour) in faces {
         let mut record = vec![0u8; FACE_LEN];
         for axis in 0..3 {
@@ -77,6 +79,23 @@ fn a_payload_that_does_not_close_is_refused() {
     longer.push(0);
     assert!(Occluder::parse(&longer, ByteOrder::Little).is_none());
     assert!(Occluder::parse(&payload[..8], ByteOrder::Little).is_none());
+}
+
+/// A hull whose flags leave out bit 4 stores each position without its `w`, and reads the same.
+#[test]
+fn a_hull_without_the_w_flag_has_twelve_byte_vertices() {
+    let long = tetrahedron();
+    let vertices = long.len() - 4 * VERTEX_LEN;
+    let mut short = long[..vertices].to_vec();
+    for record in long[vertices..].chunks_exact(VERTEX_LEN) {
+        short.extend_from_slice(&record[4..]);
+    }
+    assert!(Occluder::parse(&short, ByteOrder::Little).is_none());
+    short[0x24] = 1;
+    assert_eq!(
+        Occluder::parse(&short, ByteOrder::Little),
+        Occluder::parse(&long, ByteOrder::Little)
+    );
 }
 
 #[test]

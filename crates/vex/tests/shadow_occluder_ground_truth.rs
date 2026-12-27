@@ -495,18 +495,31 @@ fn the_three_classes_that_sound_like_shadow_are_authored_zero_times() {
 /// Pure's `Dynamic Shadow Occluder` nodes across the disc.
 const PURE_OCCLUDERS: usize = 133;
 
-/// A vertex of [`PURE_SHORT_OCCLUDERS`]: the position alone, without the leading `w`.
-const PURE_SHORT_VERTEX: usize = 12;
-
-/// How many of [`PURE_OCCLUDERS`] store [`PURE_SHORT_VERTEX`]. All are craft; no circuit has one,
-/// and `Occluder::parse` refuses them.
+/// How many of [`PURE_OCCLUDERS`] store a vertex without its `w`. All are craft; no circuit has
+/// one.
 const PURE_SHORT_OCCLUDERS: usize = 23;
+
+/// Pure's craft models (a `Ship Muzzle` or an `EngineFlare` node in the file), each with a hull
+/// for near and one for far, and the most faces and vertices one of those has.
+const PURE_CRAFT: usize = 29;
+const PURE_LARGEST_CRAFT_HULL: (usize, usize) = (116, 112);
+
+/// Hulls standing still, hulls that move and the darkness, per circuit in file order: Sol 2,
+/// Sebenco Climb, Citta Nuova, Chenghou Project, Modesto Heights and Vineta K.
+const PURE_CIRCUITS: [(usize, usize, f32); 6] = [
+    (9, 0, 0.34),
+    (5, 0, 0.30),
+    (10, 0, 0.38),
+    (19, 1, 0.40),
+    (1, 1, 0.38),
+    (4, 0, 0.38),
+];
 
 /// Pure's `shadow` locators: one a circuit that says which way its shadow falls.
 const PURE_LOCATORS: usize = 4;
 
-/// Pure authors both classes, under its own class ids, and every hull closes: 110 by Pulse's
-/// formula and [`PURE_SHORT_OCCLUDERS`] with a shorter vertex.
+/// Pure authors both classes, under its own class ids, and every hull decodes, craft and circuit.
+/// **A zero here is a search for another title's ids**, not a disc without shadows.
 ///
 /// `TrackShadow` is read on Sol 2, whose nine free-standing hulls throw the band across the road.
 #[test]
@@ -520,6 +533,7 @@ fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
     assert_eq!(files.len(), PURE_VEX_FILES, "Pure .vex files walked");
 
     let (mut hulls, mut locators, mut short) = (0, 0, 0);
+    let (mut craft, mut largest) = (0, (0, 0));
     let mut circuits = Vec::new();
     for file in &files {
         let classes = vex::classes_of(&file.bytes).expect("a known version");
@@ -529,17 +543,21 @@ fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
         locators += of(classes.shadow);
         for node in vex::nodes_by_class(&file.tree, classes.shadow_occluder.unwrap_or(u32::MAX)) {
             let payload = &file.bytes[node.payload()];
-            let (n, m) = (
-                usize::from(u16_at(payload, 0)),
-                usize::from(u16_at(payload, 2)),
+            short += usize::from(u16_at(payload, 0x24) & 4 == 0);
+            assert!(
+                oag_vex::shadow_occluder::Occluder::parse(payload, oag_bytes::ByteOrder::Little)
+                    .is_some(),
+                "{} {:?}",
+                file.label,
+                node.name
             );
-            let vertices = payload.len() - HEADER_LEN - RECORD_A_STRIDE * n;
-            match vertices / m {
-                RECORD_B_STRIDE => {}
-                PURE_SHORT_VERTEX => short += 1,
-                other => panic!("{} {:?}: {other} bytes a vertex", file.label, node.name),
-            }
-            assert_eq!(vertices % m, 0, "{} {:?}", file.label, node.name);
+        }
+        if of(classes.ship_muzzle) + of(classes.engine_flare) > 0 {
+            let (hull, count, _) = oag_vex::shadow_occluder::Occluder::of_model(&file.bytes)
+                .unwrap_or_else(|| panic!("{}: a craft with no hull", file.label));
+            assert_eq!(count, 2, "{}", file.label);
+            craft += 1;
+            largest = largest.max((hull.faces.len(), hull.vertices.len()));
         }
         if vex::nodes_by_class(&file.tree, classes.wo_track.unwrap_or(u32::MAX))
             .next()
@@ -552,25 +570,26 @@ fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
     }
     let table: Vec<_> = circuits
         .iter()
-        .map(|(label, s)| (label.as_str(), s.hulls.len(), s.moving, s.darkness))
+        .map(|(_, s)| (s.hulls.len(), s.moving, s.light.darkness))
         .collect();
     assert_eq!(
         (hulls, locators, short),
         (PURE_OCCLUDERS, PURE_LOCATORS, PURE_SHORT_OCCLUDERS),
-        "{table:?}"
     );
+    assert_eq!((craft, largest), (PURE_CRAFT, PURE_LARGEST_CRAFT_HULL));
+    assert_eq!(table, PURE_CIRCUITS);
 
     // Sol 2 is the one circuit with nine hulls standing still.
     let (label, sol) = circuits
         .iter()
         .find(|(_, s)| s.hulls.len() == 9)
         .expect("Sol 2");
-    assert_eq!(sol.darkness, 0.34, "{label}");
+    assert_eq!(sol.light.darkness, 0.34, "{label}");
     for (axis, want) in [0.3118_f32, -0.9059, 0.2865].into_iter().enumerate() {
         assert!(
-            (sol.direction[axis] - want).abs() < 1e-4,
+            (sol.light.direction[axis] - want).abs() < 1e-4,
             "{:?}",
-            sol.direction
+            sol.light.direction
         );
     }
 }

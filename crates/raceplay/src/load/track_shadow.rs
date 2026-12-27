@@ -23,7 +23,7 @@ pub(super) fn apply(
         "circuit shadows: {} hull(s) at {:.2} dark over {} triangle(s) in {} draw(s), cut into \
          {}; {} moving hull(s) not drawn, {} unread",
         shadow.hulls.len(),
-        shadow.darkness,
+        shadow.light.darkness,
         done.shadowed,
         done.draws,
         done.cut_into,

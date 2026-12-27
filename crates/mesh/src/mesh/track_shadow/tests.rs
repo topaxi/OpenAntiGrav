@@ -16,8 +16,10 @@ fn slab(x: f32, y: f32, half: f32) -> Occluder {
 
 fn shadow(hulls: Vec<Occluder>) -> TrackShadow {
     TrackShadow {
-        direction: DOWN,
-        darkness: 0.34,
+        light: oag_vex::track_shadow::ShadowLight {
+            direction: DOWN,
+            darkness: 0.34,
+        },
         hulls,
         moving: 0,
         unread: 0,

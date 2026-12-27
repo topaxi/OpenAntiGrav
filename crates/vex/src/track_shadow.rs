@@ -8,7 +8,7 @@
 
 use oag_bytes::ByteOrder;
 
-use crate::shadow_occluder::Occluder;
+use crate::shadow_occluder::{DEFAULT_DARKNESS, Occluder};
 use crate::vex;
 
 /// `(1, -10, 2)` normalised: the direction the class registration writes.
@@ -18,9 +18,6 @@ pub const DEFAULT_DIRECTION: [f32; 3] = [
     f32::from_bits(0x3e47_dd06),
 ];
 
-/// The darkness of a circuit that authors none.
-pub const DEFAULT_DARKNESS: f32 = 0.38;
-
 /// How far a volume starts from its hull along the direction, in units.
 pub const NEAR_BIAS: f32 = 0.2;
 
@@ -28,13 +25,47 @@ pub const NEAR_BIAS: f32 = 0.2;
 /// every surface in view is inside its reach up to this cap.
 pub const REACH: f32 = 1000.0;
 
-/// What a circuit authors.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TrackShadow {
+/// Which way every shadow on a circuit falls and how dark it is, a craft's among them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShadowLight {
     /// The unit direction every shadow falls along.
     pub direction: [f32; 3],
     /// The share of a shadowed pixel's light taken away, `0..=1`.
     pub darkness: f32,
+}
+
+impl Default for ShadowLight {
+    fn default() -> Self {
+        Self {
+            direction: DEFAULT_DIRECTION,
+            darkness: DEFAULT_DARKNESS,
+        }
+    }
+}
+
+impl ShadowLight {
+    /// What `model`'s `shadow` locator says, or `None` for a circuit with none, which takes the
+    /// default.
+    #[must_use]
+    pub fn of_model(model: &[u8]) -> Option<Self> {
+        let class = vex::classes_of(model).ok()?.shadow?;
+        let nodes = vex::nodes(model).ok()?;
+        let at = nodes.iter().rposition(|n| n.class_id == class)?;
+        let world = vex::world_transforms(model, &nodes);
+        let payload = &model[nodes[at].payload()];
+        (payload.len() >= 4).then_some(())?;
+        Some(Self {
+            direction: falls_along(&world[at])?,
+            darkness: ByteOrder::Little.f32(payload, 0),
+        })
+    }
+}
+
+/// What a circuit authors.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrackShadow {
+    /// Which way its hulls' shadows fall and how dark they are.
+    pub light: ShadowLight,
     /// The hulls placed in the world, under no `Anim Transform`.
     pub hulls: Vec<Occluder>,
     /// How many hulls an `Anim Transform` moves; they are not in [`Self::hulls`].
@@ -55,8 +86,7 @@ impl TrackShadow {
         }
         let placed = vex::anim_anchors(model, &nodes);
         let mut out = Self {
-            direction: DEFAULT_DIRECTION,
-            darkness: DEFAULT_DARKNESS,
+            light: ShadowLight::of_model(model).unwrap_or_default(),
             hulls: Vec::new(),
             moving: 0,
             unread: 0,
@@ -64,12 +94,7 @@ impl TrackShadow {
         let world = vex::world_transforms(model, &nodes);
         for ((node, at), world) in nodes.iter().zip(&placed).zip(&world) {
             let payload = &model[node.payload()];
-            if Some(node.class_id) == classes.shadow {
-                if let (Some(direction), true) = (falls_along(world), payload.len() >= 4) {
-                    out.direction = direction;
-                    out.darkness = ByteOrder::Little.f32(payload, 0);
-                }
-            } else if node.class_id == hull_class {
+            if node.class_id == hull_class {
                 if at.anchor.is_some() {
                     out.moving += 1;
                 } else if let Some(hull) = Occluder::parse(payload, ByteOrder::Little) {
@@ -85,7 +110,7 @@ impl TrackShadow {
     /// What a shadowed pixel keeps: one less the darkness, which the original truncates to a byte.
     #[must_use]
     pub fn kept(&self) -> f32 {
-        1.0 - (self.darkness.clamp(0.0, 1.0) * 255.0).trunc() / 255.0
+        1.0 - (self.light.darkness.clamp(0.0, 1.0) * 255.0).trunc() / 255.0
     }
 }
 
@@ -114,8 +139,10 @@ mod tests {
     #[test]
     fn the_darkness_is_truncated_to_a_byte() {
         let shadow = TrackShadow {
-            direction: DEFAULT_DIRECTION,
-            darkness: 0.34,
+            light: ShadowLight {
+                darkness: 0.34,
+                ..ShadowLight::default()
+            },
             hulls: Vec::new(),
             moving: 0,
             unread: 0,

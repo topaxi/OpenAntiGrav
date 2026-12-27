@@ -152,9 +152,11 @@ fn chenghous_sky_cube_draws_unlit_and_its_circuit_shades_itself() {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         track: Some(r"Data\Environments\04_Chenghou_Project\track.vex".to_string()),
+        opponents: true,
         ..race::Options::default()
     })
     .expect("loading the race");
+    its_field_casts_its_own_hulls_as_the_circuit_says(&loaded.shadows);
     assert!(
         loaded
             .report
@@ -190,4 +192,21 @@ fn its_hulls_shade_it_and_its_blended_batches_reflect(report: &[String]) {
         "{}",
         report.join("\n")
     );
+}
+
+/// Every craft of the field casts the hull its model authors, along Chenghou's `shadow` locator
+/// and as dark as it says, 0.4 where Pulse's constant is 0.38. A reader that knows only Pulse's
+/// class ids leaves every slot without one.
+fn its_field_casts_its_own_hulls_as_the_circuit_says(shadows: &race::shadow::Assets) {
+    assert_eq!(shadows.hulls.len(), 8);
+    for (slot, hull) in shadows.hulls.iter().enumerate() {
+        let hull = hull
+            .as_ref()
+            .unwrap_or_else(|| panic!("slot {slot} has no hull"));
+        assert_eq!(hull.darkness, 0.4, "slot {slot}");
+    }
+    let towards = shadows.ship_axis.expect("the circuit's own direction");
+    for (axis, want) in [-0.0734_f32, 0.9879, -0.1367].into_iter().enumerate() {
+        assert!((towards[axis] - want).abs() < 1e-3, "{towards:?}");
+    }
 }

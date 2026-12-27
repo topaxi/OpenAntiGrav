@@ -45,7 +45,7 @@ pub fn darken(model: &mut Model, shadow: &TrackShadow) -> Report {
     let volumes: Vec<Volume> = shadow
         .hulls
         .iter()
-        .flat_map(|hull| volumes(hull, shadow.direction))
+        .flat_map(|hull| volumes(hull, shadow.light.direction))
         .collect();
     let kept = shadow.kept();
     let mut report = Report::default();

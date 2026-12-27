@@ -189,6 +189,7 @@ fn hull() -> Occluder {
             [0.0, 0.0, 1.0],
             [0.0, 1.0, 0.0],
         ],
+        darkness: oag_vex::shadow_occluder::DEFAULT_DARKNESS,
     }
 }
 
