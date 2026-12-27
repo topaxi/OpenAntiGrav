@@ -758,6 +758,7 @@ fn run(
     // The disc's pause page, where the data folder has the menu's extract.
     let mut disc_pause: Option<(Pause, Naming)> = None;
     let mut view_pick = ViewPick::new(options.graphics.camera_view);
+    let mut pause_trees = shell::PauseTrees::default();
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly")
@@ -1020,13 +1021,15 @@ fn run(
                 && let Some(Loaded { session, .. }) = &race
             {
                 let mode = session.field.race.core.sim.world.mode().name();
-                disc_pause = shell::pause_menu(
-                    n3ds_drive::menu::SUPPORT,
-                    &shell.strings,
-                    shell.title,
-                    mode,
-                )
-                .ok()
+                disc_pause = pause_trees
+                    .menu(
+                        n3ds_drive::menu::SUPPORT,
+                        &shell.strings,
+                        shell.title,
+                        mode,
+                        offer.language.as_deref().unwrap_or_default(),
+                    )
+                    .ok()
                 .map(|menu| {
                     let naming = naming(&player, shell.names.clone());
                     let screens = shell
@@ -1293,6 +1296,16 @@ fn run(
                     "{pick:?}: loaded in {:.0} ms, speed plans {:.0} ms",
                     session.took.0, session.took.1
                 ));
+                // Before the race's pictures take their room; a failure is told at the pause.
+                if let Some(shell) = &disc {
+                    let _ = pause_trees.ready(
+                        n3ds_drive::menu::SUPPORT,
+                        &shell.strings,
+                        shell.title,
+                        session.field.race.core.sim.world.mode().name(),
+                        offer.language.as_deref().unwrap_or_default(),
+                    );
+                }
                 loaded::load(&mut screen, &mut race, session)?;
                 restart = false;
                 for line in machine::memory() {
