@@ -321,6 +321,8 @@ fn wo2048_race_with_the_water_held_still() {
 
 /// The player's path: once the menus have compiled what they planned, the race the menus launch
 /// compiles nothing and waits for nothing.
+/// The one wait for the whole pass is on Ship Select: a main menu left to itself for as long as a
+/// loaded machine takes starts its demo race.
 fn the_race_the_menus_launch_compiles_nothing(variant: Variant, label: &str) {
     let Some(source) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
@@ -335,7 +337,7 @@ fn the_race_the_menus_launch_compiles_nothing(variant: Variant, label: &str) {
     let output = game(&source, &scratch)
         .args(["--no-intro", "--scenery-sort", sort, "--drive"])
         .arg(
-            "boot; until pipelines_ahead=busy within 600; until pipelines_ahead=idle within 20000; \
+            "boot; until pipelines_ahead=busy within 600; \
              select racebox; press cross; until page=race; select launch_race; press cross; \
              until screen=picker; press cross; until screen.id=ship-select; ticks 5; \
              until pipelines_ahead=idle within 20000; press cross; until stage=race within 6000; \
