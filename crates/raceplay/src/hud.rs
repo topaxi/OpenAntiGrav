@@ -1140,6 +1140,24 @@ fn vex_model_art(
             };
             match model_raster::raster(&model, seconds) {
                 Some(flat) => {
+                    // The look-back markers want the empty slot's shape in white.
+                    if title
+                        .hud_art
+                        .pickup_icon_backdrop_model
+                        .is_some_and(|backdrop| {
+                            layout
+                                .models
+                                .iter()
+                                .any(|m| m.name == backdrop && m.src == src)
+                        })
+                    {
+                        out.push(oag_hud::reverse_view::white_mask(
+                            src,
+                            flat.width,
+                            flat.height,
+                            &flat.rgba,
+                        ));
+                    }
                     report.push(format!(
                         "HUD model {src}: drawn flat, {}x{} at {:?} from its origin",
                         flat.width, flat.height, flat.centre

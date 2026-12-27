@@ -28,7 +28,7 @@ fn drawn(armed: bool) -> (Vec<[f32; 4]>, Vec<String>) {
         scale: [1.0, 1.0],
     };
     let layout = Layout::from_xml(LAYOUT);
-    let sheet = sprite::Sheet::placed_at(&[("grid.vex", art(0)), ("sight.vex", art(8))]);
+    let sheet = sprite::Sheet::placed_at(&[("grid.vex#white", art(0)), ("sight.vex", art(8))]);
     let strings = oag_ui::language::StringTable::default();
     let label = layout.label("PlrTag0").expect("the tags' face").clone();
     let cx = Context {

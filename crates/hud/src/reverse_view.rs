@@ -13,6 +13,7 @@
 //! `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles".
 
 use crate::draw::{Context, Frame};
+use crate::sprite::DecodedImage;
 use crate::{Readout, Sprite, VertAlign};
 use oag_ui::frontend::Draw;
 
@@ -179,7 +180,7 @@ const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.75];
 const EMPTY_SLOT: &str = "PickupBackground";
 
 /// The marker on a title with no `ReverseHUD`: its own lock-on brackets as the box, the
-/// distance over it, and its own empty pickup slot beside it while the craft holds a weapon.
+/// distance over it, and its own empty pickup slot under it while the craft holds a weapon.
 /// **Ours**: these titles' originals draw none.
 fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alpha: f32) {
     let oag_title::hud::Sights::Brackets { brackets, .. } = cx.art.sights else {
@@ -207,9 +208,10 @@ fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alph
         });
     }
     if marker.armed {
+        // Under the box: beside it, a rival's marker can stand on either side.
         let slot = [
-            x - BOX_HALF - GAP - ICON_SIDE,
-            y - ICON_SIDE * 0.5,
+            x - ICON_SIDE * 0.5,
+            y + BOX_HALF + GAP,
             ICON_SIDE,
             ICON_SIDE,
         ];
@@ -270,17 +272,54 @@ fn uv_of(placed: crate::sprite::Placed) -> [f32; 4] {
     ]
 }
 
+/// Where the sheet holds `src`'s shape in white.
+fn mask_src(src: &str) -> String {
+    format!("{src}#white")
+}
+
+/// `rgba`'s alpha as a white shape, its most opaque texel full. A dark translucent slot
+/// picture (Pure's) cannot be tinted white.
+#[must_use]
+pub fn white_mask(src: &str, width: u32, height: u32, rgba: &[u8]) -> DecodedImage {
+    let peak = u32::from(rgba.chunks_exact(4).map(|p| p[3]).max().unwrap_or(0).max(1));
+    let rgba = rgba
+        .chunks_exact(4)
+        .flat_map(|p| {
+            let alpha = u32::from(p[3]) * 255 / peak;
+            [255, 255, 255, u8::try_from(alpha).unwrap_or(u8::MAX)]
+        })
+        .collect();
+    DecodedImage {
+        src: mask_src(src),
+        width,
+        height,
+        rgba,
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    }
+}
+
 /// The title's own empty pickup slot fitted into `slot`: the grid model behind Pure's icons,
 /// or Pulse's [`EMPTY_SLOT`] sprite. It says that a craft is armed and not with what.
 fn armed_icon(frame: &mut Frame, cx: &Context<'_>, slot: [f32; 4], color: [f32; 4]) {
     if let Some(name) = cx.art.pickup_icon_backdrop_model {
-        if let Some(placed) = model_art(cx, name) {
+        let mask = cx
+            .layout
+            .models
+            .iter()
+            .find(|model| model.name == name)
+            .and_then(|model| cx.sheet.get(&mask_src(&model.src)));
+        if let Some(placed) = mask {
+            // As wide as the slot, at the picture's own shape.
+            let [x, y, side, _] = slot;
+            let height = side * placed.height as f32 / placed.width.max(1) as f32;
             frame.sprites.push(Draw::BlendedSprite {
-                rect: slot,
+                rect: [x, y + (side - height) * 0.5, side, height],
                 uv: uv_of(placed),
                 color,
                 rotation: 0.0,
-                blend: placed.blend,
+                blend: None,
             });
         }
     } else if let Some(sprite) = sprite_named(cx, EMPTY_SLOT) {

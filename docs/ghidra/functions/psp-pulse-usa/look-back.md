@@ -299,8 +299,16 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
   Omega and 2048 `false` (the HUD draws, swapped to its look-back layer).
 - `oag_hud::reverse_view`: the look-back HUD. A view's `Readout::looking_back` draws only
   its `rear_markers` from the layout's `ReverseShipPos*` widgets, so a layout without them
-  (Pulse, Pure, a split view of either) draws nothing. `oag_raceplay`'s `rear_markers`
+  (Pulse, Pure) draws the bracket marker below instead. `oag_raceplay`'s `rear_markers`
   projects every active craft behind on the lap through the view's own look-back camera.
+- **`REAR MARKERS` (ours; on by default; Pulse and Pure, against the computer only).** The originals draw
+  nothing over a craft behind in a single-player race. Ours takes the HD family's law above (behind on the lap,
+  faded to nothing at 750, distance as `"<n> M"`, an icon only while the craft is armed, never which weapon) in
+  the title's own art, white and 0.75 opaque: the four lock-on brackets as the box, the tags' face for the
+  distance, and under the box the empty pickup slot: Pulse's `PickupBackground` hexagon, Pure's
+  `weapon_icon_grid` as a white mask of its alpha (`reverse_view::white_mask`, its own colour is dark and
+  translucent). Box size, placement, opacity and the choice of picture are ours. Tests:
+  `rear_marker_tests`, `rear_markers_ground_truth`.
 - **Each seat of a split screen looks back on its own view** (`Race::set_seat_look_back`,
   `RaceView::seat_looking_back`), as the HD family selects each seat's
   `local player%d backward tripod`: its own camera, its own hull, its own HUD, its own cuts.
