@@ -239,8 +239,8 @@ impl Audio {
     }
 
     /// Holds the voices of a paused race and stops them behind the menu.
-    pub fn follow(&mut self, paused: bool, menu: bool, session: &Session) {
-        self.follow_music(paused, menu, session);
+    pub fn follow(&mut self, paused: bool, menu: bool, race: Option<&Session>) {
+        self.follow_music(paused, menu, race);
         let Some(sound) = &mut self.sound else {
             return;
         };
@@ -260,7 +260,7 @@ impl Audio {
 
     /// The menu's song behind the menu; the soundtrack's in a race, held through a pause and
     /// until GO where the title's original waits for it.
-    fn follow_music(&mut self, paused: bool, menu: bool, session: &Session) {
+    fn follow_music(&mut self, paused: bool, menu: bool, race: Option<&Session>) {
         let Some(music) = &self.music else {
             return;
         };
@@ -271,13 +271,15 @@ impl Audio {
         };
         music.want(want);
         self.music_racing = want == Want::Race;
-        let tick = session.field.race.core.sim.world.tick;
-        let waits = session
-            .field
-            .title
-            .music
-            .is_some_and(oag_title::Music::song_waits_for_go);
-        let early = waits && tick < oag_raceplay::countdown::GO_TICK;
+        let early = race.is_some_and(|session| {
+            let tick = session.field.race.core.sim.world.tick;
+            let waits = session
+                .field
+                .title
+                .music
+                .is_some_and(oag_title::Music::song_waits_for_go);
+            waits && tick < oag_raceplay::countdown::GO_TICK
+        });
         self.hold_music(want == Want::Race && (paused || early));
     }
 
