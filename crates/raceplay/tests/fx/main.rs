@@ -296,7 +296,7 @@ fn armed(options: &Options) -> Race {
     let _ = (art, &mut race);
     #[cfg(not(feature = "view"))]
     {
-        race.set_weapon_effects(disc.title, &art.library);
+        race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
         let palette = disc
             .title
             .looks
@@ -856,7 +856,7 @@ fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() 
 
     let mut played = 0;
     let (mut race, _) = started(&options);
-    race.set_weapon_effects(disc.title, &art.library);
+    race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
     let mut desktop = armed(&options);
     for tick in 0..3600 {
         race.tick(&PlayerInputs::none());

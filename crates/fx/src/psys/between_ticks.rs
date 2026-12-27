@@ -87,7 +87,9 @@ impl System {
         if self.live == 0 {
             return;
         }
-        for particle in self.particles.iter_mut().filter(|p| p.alive()) {
+        let mut walk = self.live_walk();
+        while let Some(slot) = walk.next(&self.particles) {
+            let particle = &mut self.particles[slot];
             particle.before = particle.position;
         }
     }

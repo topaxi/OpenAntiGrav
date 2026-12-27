@@ -828,10 +828,9 @@ impl System {
         // loop would borrow the pool twice, and a child spawned this tick
         // must not also be advanced by it.
         let mut deaths: Vec<(usize, Vec3, Vec3)> = Vec::new();
-        for particle in &mut self.particles {
-            if !particle.alive() {
-                continue;
-            }
+        let mut walk = self.live_walk();
+        while let Some(slot) = walk.next(&self.particles) {
+            let particle = &mut self.particles[slot];
             let spec = &effect.emitters[usize::from(particle.spec)];
             // `+0xc` and `DAT_08b6207c`: every consumer runs on the emitter's own rate.
             let (dt, dt_ticks) = (dt * spec.playback.rate, dt_ticks * spec.playback.rate);
@@ -1049,23 +1048,6 @@ impl System {
         };
     }
 
-    /// Live particles authored by one emitter - what its `+0xa0` cap counts.
-    ///
-    /// **Counted across every live instance of that emitter, where the
-    /// original's cap is per instance.** It binds identically for a root,
-    /// which only ever has one instance; it is stricter than the original
-    /// for a per-particle child that runs several at once with a tight cap.
-    /// Making it exact needs a particle to remember which *instance* spawned
-    /// it, and an instance slot is recycled, so that is a generation counter
-    /// rather than a field - not worth it until an effect is seen to need
-    /// it.
-    fn live_for(&self, spec: u16) -> usize {
-        self.particles
-            .iter()
-            .filter(|particle| particle.alive() && particle.spec == spec)
-            .count()
-    }
-
     /// How many particles are currently live.
     #[must_use]
     pub fn alive_count(&self) -> usize {
@@ -1216,7 +1198,15 @@ impl Stage {
     /// kilobytes and the owner of a stage is itself often moved.
     #[must_use]
     pub fn new() -> Self {
-        let mut instances = vec![Instance::IDLE; MAX_INSTANCES].into_boxed_slice();
+        Self::with_instances(MAX_INSTANCES)
+    }
+
+    /// [`Self::new`] with `count` pools, for a machine whose memory the full number does not fit.
+    /// A play past them recycles one as a full [`MAX_INSTANCES`] stage does (`Self::victim`), and
+    /// never waits.
+    #[must_use]
+    pub fn with_instances(count: usize) -> Self {
+        let mut instances = vec![Instance::IDLE; count].into_boxed_slice();
         for instance in &mut instances {
             instance.system.particles.reserve_exact(PARTICLE_SLOTS);
         }

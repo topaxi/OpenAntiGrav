@@ -96,6 +96,73 @@ impl System {
     }
 }
 
+/// The slots that hold a live particle, in ascending order: the template reserve is looked at
+/// only while a template is live, and the walk ends at the last live particle instead of at the
+/// pool's last slot, so a pool that is mostly empty costs what it holds.
+pub(super) struct LiveWalk {
+    at: usize,
+    templates: usize,
+    others: usize,
+}
+
+impl LiveWalk {
+    /// The next live slot of `particles`, which may lose the slot last returned but no other.
+    pub(super) fn next(&mut self, particles: &[Particle]) -> Option<usize> {
+        while self.templates + self.others > 0 {
+            if self.others == 0 && self.at < MAX_PARTICLES {
+                self.at = MAX_PARTICLES;
+            }
+            let at = self.at;
+            let particle = particles.get(at)?;
+            self.at += 1;
+            if !particle.alive() {
+                continue;
+            }
+            if (MAX_PARTICLES..PARTICLE_SLOTS).contains(&at) {
+                self.templates -= 1;
+            } else {
+                self.others -= 1;
+            }
+            return Some(at);
+        }
+        None
+    }
+}
+
+impl System {
+    /// Live particles authored by one emitter - what its `+0xa0` cap counts.
+    ///
+    /// **Counted across every live instance of that emitter, where the
+    /// original's cap is per instance.** It binds identically for a root,
+    /// which only ever has one instance; it is stricter than the original
+    /// for a per-particle child that runs several at once with a tight cap.
+    /// Making it exact needs a particle to remember which *instance* spawned
+    /// it, and an instance slot is recycled, so that is a generation counter
+    /// rather than a field - not worth it until an effect is seen to need
+    /// it.
+    pub(super) fn live_for(&self, spec: u16) -> usize {
+        let mut walk = self.live_walk();
+        let mut count = 0;
+        while let Some(slot) = walk.next(&self.particles) {
+            count += usize::from(self.particles[slot].spec == spec);
+        }
+        count
+    }
+
+    /// A [`LiveWalk`] over the particles as they are now.
+    pub(super) fn live_walk(&self) -> LiveWalk {
+        let templates = self
+            .particles
+            .get(MAX_PARTICLES..PARTICLE_SLOTS)
+            .map_or(0, |reserve| reserve.iter().filter(|p| p.alive()).count());
+        LiveWalk {
+            at: 0,
+            templates,
+            others: self.live - templates,
+        }
+    }
+}
+
 impl Stage {
     /// The particles a shared pool still has room for, over the instances that draw from one;
     /// `None` when none does.

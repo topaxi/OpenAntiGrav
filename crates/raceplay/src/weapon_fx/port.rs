@@ -43,7 +43,7 @@ impl Default for PortWeaponFx {
     fn default() -> Self {
         Self {
             armed: false,
-            stage: psys::Stage::new(),
+            stage: psys::Stage::with_instances(0),
             rng: Rng::new(STAGE_SEED),
             handles: EffectHandles::default(),
             facts: WeaponFacts {
@@ -178,9 +178,16 @@ impl PortWeaponFx {
 
 impl Race {
     /// Arms the weapons' effects of a race with no view: `library` is the effects of the race
-    /// (`craft_fx::spark_art` loads every one), `title` the title they are.
-    pub fn set_weapon_effects(&mut self, title: &oag_title::Title, library: &psys::Library) {
+    /// (`craft_fx::spark_art` loads every one), `title` the title they are, `instances` the
+    /// effects the port can hold at once (`psys::MAX_INSTANCES` on a desktop).
+    pub fn set_weapon_effects(
+        &mut self,
+        title: &oag_title::Title,
+        library: &psys::Library,
+        instances: usize,
+    ) {
         let fx = &mut self.fx.weapons;
+        fx.stage = psys::Stage::with_instances(instances);
         fx.armed = true;
         fx.handles = EffectHandles::resolve(title, library);
         fx.facts = WeaponFacts {

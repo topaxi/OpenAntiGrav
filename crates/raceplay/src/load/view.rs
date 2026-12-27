@@ -865,7 +865,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .looks
             .circuit_weather
             .applies(archives.layout.platform);
-
     seams.mark(Seam::Effects, &report);
     effect_library::load(
         effect_library::Sources {
