@@ -10,7 +10,7 @@ use oag_ui::save_notice::{self, Source};
 use oag_ui_screens::shell::sprites::read_front_end_texture;
 
 /// The sheet entry of the icon for everything but a ghost.
-pub(crate) const PROFILE: &str = "save-icon/profile";
+pub(crate) const PROFILE: &str = oag_ui::save_notice::SHEET_ICON;
 /// The sheet entry of a ghost's icon, where the disc tells them apart.
 pub(crate) const GHOST: &str = "save-icon/ghost";
 
@@ -32,9 +32,14 @@ pub(crate) fn disc_images(
 ) -> Vec<DecodedImage> {
     let images = match *art {
         SaveArt::Own => Ok(Vec::new()),
-        SaveArt::Program(known) => archives
-            .program_picture(known)
-            .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
+        // Our drawing stands in here too, for the notice screen that draws from this sheet.
+        SaveArt::Program(known) => Ok(vec![match archives.program_picture(known) {
+            Ok((rgba, width, height)) => image(PROFILE, rgba, width, height),
+            Err(why) => {
+                report.push(format!("save icon: {why}, so the engine's own is drawn"));
+                svg(PROFILE, OWN, SIDE)
+            }
+        }]),
         SaveArt::Picture(name) => picture(archives, name, report)
             .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
         SaveArt::Cells {

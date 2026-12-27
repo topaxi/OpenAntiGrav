@@ -11,6 +11,9 @@ use oag_title::save_words::SaveWords;
 use crate::frontend::{Align, Draw};
 use crate::language::StringTable;
 
+/// The icon's entry in a sheet of pictures.
+pub const SHEET_ICON: &str = "save-icon/profile";
+
 /// A save still running after this many ticks raises the icon.
 pub const RAISE_AFTER: u32 = 30;
 /// The shortest time the icon stays up, in ticks.

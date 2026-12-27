@@ -22,6 +22,7 @@ impl Frontend {
     /// `MSWarningColour1`/`MSWarningColour2`/`MSWarningScale` globals the screen's
     /// own widgets reference.
     pub(super) fn draw_storage_warning(&self, out: &mut Vec<Draw>) {
+        self.draw_storage_warning_icon(out);
         let global = |name: &str, fallback: u32| {
             self.screens
                 .globals
@@ -74,4 +75,26 @@ impl Frontend {
             wrap_width: None,
         });
     }
+
+    /// The save icon where the original's notice has it, pulsing; nothing where the sheet holds
+    /// no icon.
+    fn draw_storage_warning_icon(&self, out: &mut Vec<Draw>) {
+        let Some((_, placed)) = self
+            .placements
+            .iter()
+            .find(|(src, _)| src == crate::save_notice::SHEET_ICON)
+        else {
+            return;
+        };
+        let (width, height) = (placed.width as f32, placed.height as f32);
+        let ticks = (self.on_screen_for * 60.0) as u32;
+        out.push(crate::save_notice::draw_icon(
+            ICON,
+            placed.sheet_rect([0.0, 0.0, width, height]),
+            oag_title::save_icon::Pulse::PSP.alpha(ticks),
+        ));
+    }
 }
+
+/// The notice icon's box on the 480x272 screen.
+const ICON: [f32; 4] = [192.0, 162.0, 64.0, 64.0];

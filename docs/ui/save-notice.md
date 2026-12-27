@@ -105,6 +105,9 @@ Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse
   not recovered). `memory_stick_anim.vex` was not on the notice or the dialog: ours draws it
   still, which is wrong for the PSP. PS2 is not measured.
 
+Our Pure draws the same icon on its boot notice, at the original's (192, 162, 64x64) and with
+the same pulse, under our own wording.
+
 **Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
 every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave
 no match, and the raw bytes of all 82 files match in the two `BOOT.BIN` only. `BOOT.BIN` is a
