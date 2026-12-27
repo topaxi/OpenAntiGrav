@@ -177,6 +177,12 @@ pub fn wreck_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -
     ships.hull_entry_name(team, None, Some(stem))
 }
 
+/// The data folder's name, without extension, for the packed wreck of [`wreck_entry`].
+#[must_use]
+pub fn wreck_file(mode: oag_race::Mode, team: &str) -> String {
+    format!("{}-wreck", hull_file(mode, team, None))
+}
+
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
 pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
@@ -772,7 +778,7 @@ impl Field {
         sim.shadow_placements_of(
             |slot| sim.world.ships[slot].physics.body,
             // The road under a craft whose shadow is not drawn need not be looked for.
-            |slot| !drawn.contains(&slot),
+            |slot| !drawn.contains(&slot) || self.race.port_wreck_gone(slot),
         )
     }
 

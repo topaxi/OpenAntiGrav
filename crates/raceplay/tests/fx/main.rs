@@ -15,6 +15,7 @@ use oag_fx::exhaust::{TrailHead, TrailLaw};
 use oag_fx::psys::Cull;
 use oag_gameplay::input::Button;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
+use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
 use std::collections::BTreeSet;
@@ -1302,5 +1303,34 @@ fn a_pulse_leech_beam_looks_the_same_with_and_without_the_view() {
         LEECH_DIGEST,
         "{ribbons} ribbon ticks, state hash {:?}",
         race.core.sim.state_hash()
+    );
+}
+
+/// What a port draws for a destroyed craft: its hull through the explosion, then the wreck,
+/// then nothing once the big blast has squashed it. A craft with no wreck packed keeps its hull.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_craft_becomes_its_wreck_and_the_big_blast_takes_it_away() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    race.core.sim.set_autopilot(true);
+    let slot = (race.core.player_slot() + 1) % usize::from(race.core.sim.world.ship_count);
+    let mut shown: Vec<CraftModel> = Vec::new();
+    for tick in 0..400 {
+        if tick == 10 {
+            race.core.sim.force_destroy(slot);
+        }
+        race.tick(&PlayerInputs::none());
+        assert_eq!(race.craft_model(slot, false), CraftModel::Hull);
+        let model = race.craft_model(slot, true);
+        if shown.last() != Some(&model) {
+            shown.push(model);
+        }
+    }
+    assert_eq!(
+        shown,
+        [CraftModel::Hull, CraftModel::Wreck, CraftModel::Gone]
     );
 }

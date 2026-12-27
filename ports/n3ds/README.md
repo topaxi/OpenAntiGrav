@@ -77,6 +77,7 @@ every circuit to play the whole campaign. A Tournament runs leg by leg with `Nex
 quitting or switching off between legs loses it, as on the desktop. A folder converted before the
 campaign or before the RACE page's VARIANT row has to be converted again: it plays no campaign,
 and without the second hulls (about 1.5 MB for all eight teams) its VARIANT row is not shown.
+One converted before the wrecks (about 0.35 MB) keeps a destroyed craft's hull.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
 Open: Pure's chain of cells, trophies, the desktop's in-race medal
@@ -279,7 +280,7 @@ Rockets in flight and laid Mines and Bombs are drawn as models where the race sa
 race's clock and lit by the stand-in light the desktop lights a Pulse weapon with. `convert`
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
 flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
-`<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
+`<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
 [give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
 row's word (`single_race` flies eight craft).
 

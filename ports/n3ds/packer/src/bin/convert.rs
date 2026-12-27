@@ -599,6 +599,12 @@ fn main() -> Result<()> {
                 let entry = field::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;
             }
+            // What the hull becomes once it has blown up; a team without one keeps its hull.
+            let entry = field::wreck_entry(title, mode, &team);
+            if kept.locate(&entry).is_some() {
+                let to = PathBuf::from(format!("{}.pack", field::wreck_file(mode, &team)));
+                pack(out, image, &entry, to, &["--hull"])?;
+            }
         }
     }
 

@@ -203,9 +203,9 @@ pub mod flow;
 pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+mod pinned;
 #[cfg(feature = "fx")]
 pub mod port_arming;
-mod pinned;
 #[cfg(feature = "camera")]
 pub mod race_camera;
 mod repeat_falls;

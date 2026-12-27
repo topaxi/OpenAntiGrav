@@ -4,6 +4,7 @@
 //! A build with `view` loads and places these itself, so here they do nothing: a host tool
 //! that shares a port's loader, to record what the port reads, builds that way.
 
+use crate::craft_edges::{self, CraftModel};
 use std::sync::Arc;
 
 use oag_core::math::Vec3;
@@ -74,6 +75,30 @@ impl Race {
     pub fn set_port_nozzle(&mut self, slot: usize, local: Option<Vec3>) {
         #[cfg(not(feature = "view"))]
         self.set_nozzle(slot, local);
+    }
+
+    /// What a port draws for the craft in `slot`, which has a wreck packed when `has_wreck`:
+    /// the desktop's own choice of model.
+    #[must_use]
+    pub fn craft_model(&self, slot: usize, has_wreck: bool) -> CraftModel {
+        if !craft_edges::wrecked(has_wreck, &self.core.sim, slot) {
+            CraftModel::Hull
+        } else if self.port_wreck_gone(slot) {
+            CraftModel::Gone
+        } else {
+            CraftModel::Wreck
+        }
+    }
+
+    /// Whether the big blast squashed `slot`'s wreck
+    /// ([`CraftEdges::wreck_gone`](crate::craft_edges::CraftEdges::wreck_gone)), which also
+    /// takes its shadow.
+    #[must_use]
+    pub fn port_wreck_gone(&self, slot: usize) -> bool {
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.wreck_gone(slot);
+        #[cfg(feature = "view")]
+        return self.view.wreck_gone(slot);
     }
 
     /// Where the port's picture is seen from: its back axis, its eye and whether the

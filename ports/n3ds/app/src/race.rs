@@ -338,6 +338,7 @@ fn fly_test(session: &mut Session, asked: &str) {
     let mut words = asked.split_whitespace();
     let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
     let (mut hold, mut held, mut pressed, mut once, mut absorb) = (false, 0, 0, None, None);
+    let mut wreck = None;
     for word in words {
         match word {
             "hold" => (hold, held) = (true, held | Button::Cross.bit()),
@@ -345,6 +346,7 @@ fn fly_test(session: &mut Session, asked: &str) {
             "fire" => pressed |= Button::Square.bit(),
             _ if word.starts_with("fire@") => once = word[5..].parse().ok(),
             _ if word.starts_with("absorb@") => absorb = word[7..].parse().ok(),
+            _ if word.starts_with("wreck@") => wreck = word[6..].parse().ok(),
             _ => {
                 session.field.give = word.strip_prefix("give=").and_then(|name| {
                     oag_tables::weapons::Weapon::ALL
@@ -364,6 +366,9 @@ fn fly_test(session: &mut Session, asked: &str) {
         }
         if absorb == Some(tick) {
             down |= Button::Circle.bit();
+        }
+        if wreck == Some(tick) {
+            session.field.wreck_ahead();
         }
         session.tick(Pad {
             held: held | down,
@@ -1760,7 +1765,7 @@ fn run(
         let me = session.field.race.core.player_slot();
         let what = || {
             let world_ = &session.field.race.core.sim.world;
-            let (calls, triangles) = world.weigh(&seen);
+            let (calls, triangles) = world.weigh(session, &seen);
             let (fx_calls, fx_triangles) = world.flame.weight();
             format!(
                 "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} fx {fx_calls} {fx_triangles} v {VERSION}",
@@ -1787,7 +1792,13 @@ fn run(
                 "slider {slider:.2} eyes {} v {VERSION}",
                 if slider > 0.0 { 2 } else { 1 }
             );
-            hud(session, &line, &state, world.weigh(&seen), &mut shown);
+            hud(
+                session,
+                &line,
+                &state,
+                world.weigh(session, &seen),
+                &mut shown,
+            );
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
