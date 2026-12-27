@@ -1,7 +1,7 @@
 // Wipeout HD's authored spot lights, as its `Spot1`/`Spot2` fragment programs
 // sum them (`docs/rendering/hd-spot-lights.md`).
 
-import package::bindings::{spot_table};
+import package::bindings::{shadow_depth_sampler, shadow_depth_tex, spot_table};
 
 struct SpotSum {
     diffuse: vec3<f32>,
@@ -24,6 +24,43 @@ fn cookie(uv: vec2<f32>) -> f32 {
     let top = mix(cookie_texel(base.x, base.y), cookie_texel(base.x + 1, base.y), part.x);
     let low = mix(cookie_texel(base.x, base.y + 1), cookie_texel(base.x + 1, base.y + 1), part.x);
     return mix(top, low, part.y);
+}
+
+// The layer of the depth array the lamp maps are squares of (`spot_table::LAMP_LAYER`).
+const LAMP_LAYER: i32 = 2;
+
+// How much of light `i` reaches the point whose cookie coordinate is `q`, `0.0` to `1.0`: the
+// light's own depth map of the craft it touches, compared as the RSX compares a depth texture,
+// which is lit where the point is no further than the texel, four texels each compared and then
+// filtered. No bias, as the original has none
+// (`docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md`, "The compare").
+fn lamp_shadow(i: u32, q: vec4<f32>) -> f32 {
+    let held = (spot_table.maps[i >> 3u] >> ((i & 7u) * 4u)) & 15u;
+    if held == 0u {
+        return 1.0;
+    }
+    // The rank's square, in shares of the layer (`spot_table::lamp_square`).
+    let rank = f32(held - 1u);
+    let side = select(exp2(-rank - 1.0), 1.0 / 64.0, held > 4u);
+    let left = select(1.0 - 2.0 * side, 1.0 - (8.0 - rank) * side, held > 4u);
+    let size = f32(textureDimensions(shadow_depth_tex).x);
+    let last = side * size - 1.0;
+    // The projection's depth: near plane 1, far plane the light's outer radius.
+    let outer = spot_table.lights[i].position.w;
+    let depth = min(outer / (outer - 1.0) * (1.0 - 1.0 / q.w), 1.0);
+    let at = q.xy / q.w * (side * size) - 0.5;
+    let base = floor(at);
+    let part = at - base;
+    var lit = 0.0;
+    for (var k = 0; k < 4; k++) {
+        let step = vec2<f32>(f32(k & 1), f32(k >> 1u));
+        let texel = clamp(base + step, vec2<f32>(0.0), vec2<f32>(last));
+        let uv = (vec2<f32>(left * size, 0.0) + texel + 0.5) / size;
+        let nearest = textureSampleLevel(shadow_depth_tex, shadow_depth_sampler, uv, LAMP_LAYER, 0);
+        let weight = mix(1.0 - part, part, step);
+        lit += select(0.0, weight.x * weight.y, depth <= nearest);
+    }
+    return lit;
 }
 
 // The lights the chunk lists, packed as `(first + 1) + 128 * (second + 1)`
@@ -56,7 +93,7 @@ fn spot_sum(world: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, pair: u32) -
         // (`docs/rendering/hd-spot-lights.md`, "The distance the program reads").
         let atten = clamp((spot_table.lights[i].position.w - 1.0) * spot_table.lights[i].falloff.x, 0.0, 1.0);
         let colour = spot_table.lights[i].colour;
-        let radiance = colour.rgb * (cookie(q.xy / q.w) * atten);
+        let radiance = colour.rgb * (cookie(q.xy / q.w) * atten * lamp_shadow(i, q));
         let ndl = dot(normal, l);
         sum.diffuse += radiance * max(ndl, 0.0);
         let h = l + to_eye;

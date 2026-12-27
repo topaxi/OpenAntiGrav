@@ -437,6 +437,158 @@ fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
     );
 }
 
+/// A three-layer depth array of `size`, everything at the far plane but the square of `rank` on
+/// the lamp layer, which holds `depth`.
+fn lamp_maps(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    size: u32,
+    rank: usize,
+    depth: f32,
+) -> wgpu::TextureView {
+    use oag_mesh_render::mesh_render::SHADOW_DEPTH_FORMAT;
+    use oag_mesh_render::mesh_render::spot_table::{LAMP_LAYER, lamp_square};
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("lamp maps"),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: LAMP_LAYER + 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: SHADOW_DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fill"),
+        source: wgpu::ShaderSource::Wgsl(
+            "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                let xy = vec2<f32>(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
+                return vec4<f32>(xy, 0.0, 1.0);
+            }"
+            .into(),
+        ),
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("fill"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: None,
+        primitive: Default::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: SHADOW_DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let layer = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2),
+        base_array_layer: LAMP_LAYER,
+        array_layer_count: Some(1),
+        ..Default::default()
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &layer,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        ..Default::default()
+    });
+    let (x, side) = lamp_square(rank, size);
+    pass.set_viewport(x as f32, 0.0, side as f32, side as f32, depth, 1.0);
+    pass.set_scissor_rect(x, 0, side, side);
+    pass.set_pipeline(&pipeline);
+    pass.draw(0..3, 0..1);
+    drop(pass);
+    queue.submit([encoder.finish()]);
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
+}
+
+/// A lamp's own depth map takes its light away where something nearer the lamp is in it, reading
+/// the square of the rank the table names and no other
+/// (`docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md`, "The compare").
+#[test]
+fn a_spot_lights_map_shadows_what_is_behind_its_texels() {
+    use oag_mesh::mesh::{pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let mut listed = model();
+    for v in &mut listed.vertices {
+        v.quake = pack_quake(false, spot_bound([None, Some(9)]));
+    }
+    // Every point is 20 units down the lamp's axis: of its 1 to 40, a depth of 0.974.
+    let entry = SpotEntry {
+        position: [0.0, 0.0, 100.0],
+        outer: 40.0,
+        inverse_range: 1.0 / 15.0,
+        colour: COLOUR,
+        specular_scale: 0.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [10.0, 10.0, 0.0, 20.0]],
+    };
+    let table = |ranked: &[u8]| {
+        let mut words = spot_table::words(&[entry; 10], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+        let at = spot_table::MAPS_OFFSET as usize / 4;
+        words[at..at + 4].copy_from_slice(&spot_table::pack_maps(ranked));
+        words
+    };
+    let red = |words: &[u32], depth: &wgpu::TextureView| {
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(words),
+            depth: Some(depth),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_with(&device, &queue, &listed, black_rig(), maps)[0]
+    };
+    // Light 9, listed second, behind as many other lamps' ranks as each case needs.
+    let nearer = lamp_maps(&device, &queue, 256, 0, 0.96);
+    assert!(red(&table(&[]), &nearer) > 0, "a lamp with no map is lit");
+    for rank in [0, 3, 6] {
+        let mut ranked: Vec<u8> = (0..rank as u8).collect();
+        ranked.push(9);
+        let nearer = lamp_maps(&device, &queue, 256, rank, 0.96);
+        assert_eq!(red(&table(&ranked), &nearer), 0, "rank {rank}: shadowed");
+        let farther = lamp_maps(&device, &queue, 256, rank, 0.98);
+        assert!(red(&table(&ranked), &farther) > 0, "rank {rank}: in front");
+        let other = (rank + 1) % spot_table::LAMP_MAPS;
+        let elsewhere = lamp_maps(&device, &queue, 256, other, 0.96);
+        assert!(
+            red(&table(&ranked), &elsewhere) > 0,
+            "rank {rank}: its own square"
+        );
+    }
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [

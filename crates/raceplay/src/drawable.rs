@@ -533,6 +533,11 @@ impl Drawable {
         self.zone_rebind.write_spot_visibility(writes, mask);
     }
 
+    /// Which of the model's spot lights have a shadow map in the view being written.
+    pub(super) fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
+        self.zone_rebind.write_spot_maps(writes, maps);
+    }
+
     /// Rebuilds bind group 2 with `stage`'s four textures - see
     /// `oag_mesh_render::mesh_render::zone::rebind`, which this forwards to.
     /// Everything else this drawable draws with (the pipeline, the

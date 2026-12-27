@@ -417,6 +417,15 @@ impl RebindResources {
             &mask.to_le_bytes(),
         );
     }
+
+    /// Says which spot lights have a shadow map in this view (`super::spot_table::pack_maps`).
+    pub fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::MAPS_OFFSET,
+            bytemuck::cast_slice(&maps),
+        );
+    }
 }
 
 /// Bind group 2 itself, from the stage's two arrays and everything

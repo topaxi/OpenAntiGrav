@@ -9,7 +9,7 @@ fn hd_sea(glass: Option<GlassFacts>, frame_work: bool) -> FrameFacts {
         layer: Layer::Whole,
         frame_work,
         portal: false,
-        mapped_shadows: false,
+        own_shadows: false,
         glass,
         probes: true,
         post: Some(PostChain::Hd),

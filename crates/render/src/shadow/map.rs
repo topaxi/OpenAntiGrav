@@ -518,7 +518,7 @@ pub struct Map {
     /// it - built beside the coverage map so one type carries both tiers'
     /// plumbing and a caller switches between them per frame.
     depth: wgpu::Texture,
-    /// Both layers, as the `D2Array` the receiver binds.
+    /// Every layer, as the `D2Array` the receiver binds.
     depth_view: wgpu::TextureView,
     /// Each layer on its own, as a pass's depth attachment.
     depth_layers: [wgpu::TextureView; DEPTH_LAYERS as usize],
@@ -571,6 +571,13 @@ impl Map {
     /// Builds the map and its caster pipeline.
     #[must_use]
     pub fn new(device: &wgpu::Device, resolution: Resolution) -> Self {
+        Self::with_lamp_layer(device, resolution, false)
+    }
+
+    /// [`Self::new`], with one more depth layer where `lamps`: the one [`super::lamp::Maps`]
+    /// draws a circuit's spot-light maps into. No pass of this type touches it.
+    #[must_use]
+    pub fn with_lamp_layer(device: &wgpu::Device, resolution: Resolution, lamps: bool) -> Self {
         let (atlas_width, atlas_height) = resolution.atlas();
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shadow map atlas"),
@@ -691,7 +698,7 @@ impl Map {
             size: wgpu::Extent3d {
                 width: resolution.depth_size(),
                 height: resolution.depth_size(),
-                depth_or_array_layers: DEPTH_LAYERS,
+                depth_or_array_layers: DEPTH_LAYERS + u32::from(lamps),
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -800,8 +807,8 @@ impl Map {
         }
     }
 
-    /// Both depth layers as one `D2Array` view, for the `mapped` tier's own
-    /// binding: layer 0 the near box, layer 1 the far one.
+    /// Every depth layer as one `D2Array` view: layer 0 the `mapped` tier's near box, layer 1
+    /// its far one, layer 2 the lamp maps where the map has one ([`Self::with_lamp_layer`]).
     #[must_use]
     pub fn depth_view(&self) -> &wgpu::TextureView {
         &self.depth_view

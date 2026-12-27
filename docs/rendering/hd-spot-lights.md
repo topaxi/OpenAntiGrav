@@ -66,7 +66,7 @@ Read from the `Spot1SVC0` and `Spot2SVC1` fragment blocks of `diffuse_normal_spe
 (`SpotN` in a variant's name is the number of lights it samples):
 
     l = normalize(light - P)
-    S = linear(cookie(P)) * colour * (q.w >= 0) * atten * shadow
+    S = linear(cookie(P)) * colour * (q.w >= 0) * atten * shadow     (shadow: 1 with no map)
     diffuse  += S * sat(N.l)                          (the pre-albedo sum)
     specular += S * colour.w * sat(N.h)^32 * sat(8 N.l)   (under the gloss alpha, as the sun's is)
 
@@ -129,18 +129,24 @@ Vertices carry the chunk's two indices in the `quake` lane (`oag_mesh::mesh::spo
 table is a uniform of up to 32 lights plus the cookie's authored 64x64 mip
 (`oag_mesh_render::mesh_render::spot_table`). The level is chosen, not measured.
 
-## Not drawn yet
+## The craft's shadow from a lamp
 
-- **The craft's shadow from a spot light.** The `shadow` factor above is a depth map the engine
-  takes as 1. What a Chenghou frame showed on 2026-12-27 (confidence 80):
-  - a 1024x1024 `DEPTH16` linear target (RSX format `0xb2`, at `0x2387600` in that frame);
-  - rendered once a frame by 38 depth-only draws (108-145), before the scene;
-  - sampled by the spot programs with the same projective coordinates as the cookie, so through
-    the light's own matrix;
-  - a light with no map binds a 2x2 `DEPTH24_D8` placeholder.
-- The per-frame visibility test on each light (record `+0xf4`), which only skips lights off screen,
-  and the sphere test that chunks with render-block flags `0xC0` make (no such chunk on Metropia
-  or Chenghou).
+The `shadow` factor in the sum is a depth map of the craft under the lamp, drawn from the lamp. The
+law, its addresses and the boxes against the original are on
+[spot-shadow-maps.md](../ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md).
+
+- One map for each of the eight lamps nearest the camera that hold a craft, sides 1024, 512, 256,
+  128 and four of 32, as squares of one layer of the scene's depth array
+  (`oag_render::shadow::lamp`). A circuit without a lamp builds no such layer.
+- Which lamps depends on the view, so each view of a split screen draws its own maps ahead of its
+  own submission (`crates/raceplay/src/scene/frame/lamp_shadow.rs`). A 3D frame's second eye reads
+  the first's.
+- A view with no craft under a lamp in view records no pass. With one, it draws each such craft's
+  opaque ranges once per lamp, two lamps at most.
+- The maps follow the shadow setting: drawn under `original` and `mapped`, not under `off` or
+  `blob`.
+- **Scenery casts nothing.** The original gives a chunk a lamp's map only under render-block flag
+  `0x40`, which no chunk of the ten circuits with a table sets ("Which lights a draw takes").
 
 ## The other titles
 

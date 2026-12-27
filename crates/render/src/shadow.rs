@@ -609,6 +609,7 @@ impl Drawer {
     }
 }
 
+pub mod lamp;
 mod layer_uniforms;
 pub mod map;
 pub mod occlusion;

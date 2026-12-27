@@ -7,7 +7,7 @@ fn mirrored(eye_y: f32) -> FrameFacts {
         layer: Layer::Whole,
         frame_work: true,
         portal: false,
-        mapped_shadows: false,
+        own_shadows: false,
         glass: Some(GlassFacts::Reflection {
             drawn: behind_glass::REFLECTION_SIZE,
             mirror: Mirror::DEFAULT,
@@ -224,7 +224,7 @@ fn a_later_split_view_redraws_only_its_own_shadow_map_and_runs_no_chain() {
         &[
             split_view(0),
             FrameFacts {
-                mapped_shadows: true,
+                own_shadows: true,
                 ..split_view(1)
             },
         ],
@@ -247,10 +247,7 @@ fn a_later_split_view_redraws_only_its_own_shadow_map_and_runs_no_chain() {
             PassKind::BoostZoom,
         ]
     );
-    assert_eq!(
-        plan.view(1).passes[0],
-        Pass::ShadowMaps { mapped_only: true }
-    );
+    assert_eq!(plan.view(1).passes[0], Pass::ShadowMaps { own_only: true });
     // It reads the maps and cards the first view drew.
     for target in [TargetId::ShadowMaps, TargetId::AdvertCards] {
         assert!(

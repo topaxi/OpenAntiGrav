@@ -500,12 +500,7 @@ impl Scene {
         self.place_wakes(race, projection, viewport);
         self.place_shockwaves(race, projection);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
-        #[cfg(feature = "view")]
-        if !self.spot_spheres.is_empty() {
-            let view = Frustum::from_view_projection(view_projection);
-            let mask = crate::spot_lights::visible(&self.spot_spheres, &view);
-            self.track.write_spot_visibility(uploads, mask);
-        }
+        self.write_spots_in_view(uploads, view_projection);
         // The same unjittered matrix, for the section boxes' view test.
         let section_view = view_projection;
         // Recorded before the offset is applied - see `Scene::record_frame`.
@@ -1218,6 +1213,7 @@ mod anims;
 mod attachments;
 mod beam;
 mod hull_cache;
+pub(super) mod lamp_shadow;
 mod lod;
 mod particles;
 mod prepare;

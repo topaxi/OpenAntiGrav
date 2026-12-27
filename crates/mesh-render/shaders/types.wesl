@@ -497,7 +497,10 @@ struct SpotEntry {
 }
 
 struct SpotTable {
+    // The light count, then the lights this view's frustum holds as a bit mask.
     count: vec4<u32>,
+    // Which lights have a shadow map: four bits a light, the map's rank plus one.
+    maps: vec4<u32>,
     lights: array<SpotEntry, 32>,
     // The circuit's cookie, 64x64 texels of one channel, four to a word.
     gobo: array<vec4<u32>, 512>,
