@@ -573,8 +573,10 @@ impl Drawable {
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// A sphere, in model space, that holds every vertex: the centre of the
-    /// vertices' own box and the distance to the farthest one.
+    /// A sphere, in model space, that holds every vertex an index names: the
+    /// centre of their box and the distance to the farthest one. **A vertex no
+    /// triangle uses does not count**: HD's hulls carry one to ten of them, up to
+    /// 268 units from a craft of twelve.
     ///
     /// **Computed here rather than read from [`Model::radius`]**, which is a
     /// sphere for a model built from `rcs` but only the largest half-extent of its
@@ -585,8 +587,9 @@ impl Drawable {
         *self.bound.get_or_init(|| {
             let positions = || {
                 self.model
-                    .vertices
+                    .indices
                     .iter()
+                    .filter_map(|&index| self.model.vertices.get(index as usize))
                     .map(|v| Vec3::from_array(v.position))
             };
             let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
