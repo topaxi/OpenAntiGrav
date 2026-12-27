@@ -1185,46 +1185,39 @@ def read_body_pose(pid, body):
     return f[12:15], [f[0:3], f[4:7], f[8:11]], vel
 
 
-#: A held pose is "at rest" when one guest tick moves the body less than this, in world units.
+#: A held pose is "at rest" when a guest tick moves the body less than this along its up axis, in world units.
 REST_TOL = 0.02
-#: How long `guest_step` waits for the guest's next tick to move the body (several frames of a slow boot).
-REST_TICK_WAIT_S = 0.3
+#: How long each rest try holds the pose before it samples, and then samples what the guest does to it. A body left unheld
+#: (while ours' attitude is worked out) shows a few stray moves as it settles.
+REST_SAMPLE_S = 1.0
+#: The fewest sampled moves that count as the guest putting the craft somewhere: a settled height moves it on every tick.
+REST_MIN_MOVES = 8
 #: A step past this is the guest putting the craft back somewhere (a pull), not the height it keeps: the pose is left alone.
 REST_LIMIT = 5.0
 
 
-def guest_step(pid, body, pos, rows):
-    """Writes the pose once and returns how far one guest tick then moves the body (`[dx, dy, dz]`, zero when nothing moved in
-    `REST_TICK_WAIT_S`). 2048 sets a craft's height over its floor outright in one tick, so the pose a held body can keep is
-    not always the one written (`docs/reverse-engineering/vita3k-capture.md`, "The guest sets the height of a held craft")."""
-    import struct
-    with open("/proc/%d/mem" % pid, "r+b", 0) as mem:
-        mem.seek(GUEST_BASE + body + BODY_BASIS)
-        mem.write(body_pose_blob(pos, rows))
-        mem.seek(GUEST_BASE + body + BODY_VEL)
-        mem.write(bytes(12))
-        until = time.monotonic() + REST_TICK_WAIT_S
-        while True:
-            mem.seek(GUEST_BASE + body + BODY_POS)
-            now = struct.unpack("<3f", mem.read(12))
-            step = [a - b for a, b in zip(now, pos)]
-            if max(map(abs, step)) > REST_TOL / 2 or time.monotonic() > until:
-                return step
-
-
-def rest_pose(pid, body, pos, rows, rows_at, tries=6):
-    """The pose near `pos` the guest keeps: `(pos, rows, steps)`. Each try moves the pose by the step one tick made (the median of
-    three probes), until a step is under `REST_TOL`; `rows_at(pos)` gives the attitude at the moved pose. Stops after `tries`
-    with the last pose, which the hold's own drift check then refuses if it still moves."""
+def rest_pose(pid, body, pos, rows, rows_at, tries=8):
+    """The pose near `pos` whose height the guest keeps: `(pos, rows, steps)`. 2048 moves a craft to a height over its floor
+    within a tick, so a written pose can stay a fixed distance off however often it is written
+    (`docs/reverse-engineering/vita3k-capture.md`, "The guest sets the height of a held craft"). Each try holds `pos` and
+    moves it along the craft's up axis by the median of the moves the hold saw, until that is under `REST_TOL`; only up,
+    since a move along the track is motion the next write undoes. `rows_at(pos)` gives the attitude at the moved pose."""
     import statistics
     steps = []
     for _ in range(tries):
-        probes = [guest_step(pid, body, pos, rows) for _ in range(3)]
-        step = [statistics.median(p[i] for p in probes) for i in range(3)]
+        probe = PoseHold(pid, body, pos, rows).start()
+        time.sleep(REST_SAMPLE_S)
+        probe.moves = []
+        time.sleep(REST_SAMPLE_S)
+        probe.stop()
+        up = rows[1]
+        seen = [sum(a * b for a, b in zip(v, up)) for v in probe.moves]
+        seen = [k for k in seen if REST_TOL <= abs(k) < REST_LIMIT]
+        step = statistics.median(seen) if len(seen) >= REST_MIN_MOVES else 0.0
         steps.append(step)
-        if not REST_TOL <= max(map(abs, step)) < REST_LIMIT:
+        if not step:
             break
-        pos = tuple(a + b for a, b in zip(pos, step))
+        pos = tuple(a + step * u for a, u in zip(pos, up))
         rows = rows_at(pos)
     return pos, rows, steps
 
@@ -1250,6 +1243,8 @@ class PoseHold:
         self.window_drift = 0.0
         self.pulled = []
         self.pulled_to = []
+        #: Every move the guest made between two writes, past `REST_TOL` (the first write's own jump left out).
+        self.moves = []
         self.t0 = time.monotonic()
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -1268,6 +1263,8 @@ class PoseHold:
                     d = sum((a - b) ** 2 for a, b in zip(now, self.pos)) ** 0.5
                     self.max_drift = max(self.max_drift, d)
                     self.window_drift = max(self.window_drift, d)
+                    if d > REST_TOL:
+                        self.moves.append([a - b for a, b in zip(now, self.pos)])
                     if d > 2.0:
                         self.pulled.append(round(time.monotonic() - self.t0, 2))
                         self.pulled_to.append([round(v, 1) for v in now])
