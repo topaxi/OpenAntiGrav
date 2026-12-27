@@ -2,6 +2,8 @@
 //! `oag_raceplay::ship_select`, as the desktop's is. The host opens it over whatever it came
 //! from and takes the picked team.
 //!
+//! [`ForCell`] is the page between a confirmed campaign cell and its race.
+//!
 //! No livery cycler: a port flies no skin, so the row is absent but for a mode's own fixed
 //! craft.
 
@@ -11,9 +13,11 @@ use oag_raceplay::campaign::unlock::{gates_variants, model_gate::ModelGate};
 use oag_raceplay::front::Item;
 use oag_raceplay::ship_select::page::{Offered, Page};
 use oag_records::Store;
+use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_title::Title;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
+use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
 use oag_ui_screens::picker::{Event, Layout, Picker, draw_list};
 use oag_ui_screens::shell::selection::read_ship_select;
 
@@ -46,6 +50,7 @@ pub struct TeamSelect {
     picker: Picker,
     layout: Layout,
     sprites: oag_hud::sprite::Sheet,
+    nav_legend: Option<NavigationLegend>,
 }
 
 impl TeamSelect {
@@ -120,6 +125,7 @@ impl TeamSelect {
                 picker,
                 layout: screen.layout,
                 sprites: screen.sprites,
+                nav_legend: screen.nav_legend,
             },
             report,
         ))
@@ -191,6 +197,10 @@ impl TeamSelect {
                 .extend(layout.draw(placed, help.0, help.1, self.picker.help_text()));
         }
         let mut list = layers.flatten();
+        if let Some(legend) = &self.nav_legend {
+            let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
+            list.extend(legend.draw_prompts(&self.layout.faces, shown));
+        }
         list.retain(|draw| {
             !matches!(
                 draw,
@@ -198,5 +208,55 @@ impl TeamSelect {
             )
         });
         list
+    }
+}
+
+/// A confirmed campaign cell waiting on its team.
+pub struct ForCell {
+    page: TeamSelect,
+    cell: Box<Cell>,
+    difficulty: Difficulty,
+}
+
+/// What [`ForCell::update`] asked for.
+pub enum CellOutcome {
+    Stay,
+    /// Back off the page, with the team the cursor was on: the desktop goes to `Grid Selection`
+    /// and keeps it on the RACE page.
+    Back(String),
+    Race {
+        cell: Box<Cell>,
+        difficulty: Difficulty,
+        team: String,
+    },
+}
+
+impl ForCell {
+    #[must_use]
+    pub fn new(page: TeamSelect, cell: Box<Cell>, difficulty: Difficulty) -> Self {
+        Self {
+            page,
+            cell,
+            difficulty,
+        }
+    }
+
+    #[must_use]
+    pub fn page(&self) -> &TeamSelect {
+        &self.page
+    }
+
+    pub fn update(&mut self, input: &mut Input) -> CellOutcome {
+        match self.page.update(input) {
+            Outcome::Stay => CellOutcome::Stay,
+            Outcome::Back => {
+                CellOutcome::Back(self.page.selected().unwrap_or_default().to_string())
+            }
+            Outcome::Picked(team) => CellOutcome::Race {
+                cell: self.cell.clone(),
+                difficulty: self.difficulty,
+                team,
+            },
+        }
     }
 }

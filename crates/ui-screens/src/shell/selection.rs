@@ -6,6 +6,7 @@ use oag_hud::sprite::Sheet;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
 
+use super::campaign::read_footer;
 use super::sprites::read_front_end_texture;
 use crate::picker::{FaceScales, Kind, Layout};
 
@@ -13,6 +14,8 @@ use crate::picker::{FaceScales, Kind, Layout};
 #[derive(Debug)]
 pub struct ShipSelect {
     pub layout: Layout,
+    /// The footer's `Confirm` and `Back`, off the front-end root.
+    pub nav_legend: Option<crate::campaign::footer::NavigationLegend>,
     /// `base` with the screen's own images added.
     pub sprites: Sheet,
     /// The sheet's lines for the caller's loader log.
@@ -59,10 +62,15 @@ pub fn read_ship_select(
             Err(error) => log::warn!("{}: {error:#} - Team Selection draws without it", image.src),
         }
     }
+    let root = title
+        .front_end
+        .map_or(oag_pulse::names::FRONTEND_ROOT, |front_end| front_end.root);
+    let (nav_legend, _) = read_footer(archives, root, strings, globals);
     let mut report = Vec::new();
     let sprites = base.extended(&blobs, &mut report);
     Ok(ShipSelect {
         layout,
+        nav_legend,
         sprites,
         report,
     })
