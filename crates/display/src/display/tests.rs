@@ -734,3 +734,12 @@ fn the_default_shape_fills_the_screen_and_a_window_opens_in_the_psps() {
     let psp = Aspect::Psp.ratio().expect("psp has a ratio");
     assert!((shape - psp).abs() < 1e-3, "{window}");
 }
+
+#[test]
+fn only_the_far_view_flies_the_originals_chase_camera() {
+    let chosen = ChaseCamera::Original;
+    assert_eq!(chosen.for_view(CameraView::Far), ChaseCamera::Original);
+    for view in [CameraView::Internal, CameraView::Close] {
+        assert_eq!(chosen.for_view(view), ChaseCamera::OpenAntiGrav);
+    }
+}

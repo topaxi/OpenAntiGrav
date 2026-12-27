@@ -77,6 +77,7 @@ pub mod radar;
 pub mod retro;
 pub mod reverse_view;
 mod runtime;
+pub mod safe_area;
 mod score_over;
 pub mod score_popup;
 pub mod score_rows;

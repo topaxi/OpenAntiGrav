@@ -101,7 +101,7 @@ impl std::str::FromStr for ControlScheme {
 /// airbrakes are axes, which a PSP pad can only ever drive to 0 or 1 and a pad
 /// with analog triggers can drive anywhere between. Which device produced the
 /// value is not visible from here, and must not be: see
-/// `oag_input::pad::TriggerMode` for where that decision lives.
+/// [`crate::triggers::TriggerMode`] for where that decision lives.
 ///
 /// # Sideshift
 ///

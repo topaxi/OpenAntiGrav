@@ -21,6 +21,7 @@ use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::player::Player;
 use oag_ui_screens::player::entry::Field;
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::prompt::hints::ButtonNames;
 use oag_ui_screens::records;
 
 use crate::field::Choice;
@@ -43,6 +44,31 @@ pub const MODES: [oag_race::Mode; 6] = [
 
 /// What this console serves of the shared menu.
 pub const SUPPORT: &str = include_str!("../menu-support.txt");
+
+/// Gives the DISPLAY page's rows `title`'s own values.
+pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title, strings: &StringTable) {
+    menu.supply(
+        ValueSource::SafeAreas,
+        &oag_ui::menu::safe_area_choices(title),
+    );
+    // The consoles' titles open every skin from the start (`loyalty` 0), so no record is read.
+    let styles = oag_ui::menu::hud_style_choices(title, strings, |skin| {
+        oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &Store::default(), title)
+    });
+    menu.supply(ValueSource::HudStyles, &styles);
+}
+
+/// What the 3DS in hand serves: an old one has no ZL or ZR for the TRIGGERS row.
+#[must_use]
+pub fn support(new_model: bool) -> std::borrow::Cow<'static, str> {
+    if new_model {
+        return SUPPORT.into();
+    }
+    let none = "lacks setting:controls.triggers this 3DS has no ZL or ZR\n";
+    SUPPORT
+        .replace("serves setting:controls.triggers\n", none)
+        .into()
+}
 
 /// The shared menu as a host that serves `support` shows it, on `title`.
 ///
@@ -71,6 +97,8 @@ pub fn tree(
     let mut definition =
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
+    definition.drop_unavailable_hud_style(title);
+    definition.drop_unavailable_chase_camera(title);
     Ok(definition)
 }
 
@@ -194,6 +222,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         difficulty: oag_ai::Difficulty::from_name(&pick.difficulty).unwrap_or_default(),
         tuning: offer.tuning.clone(),
         language: offer.language.clone(),
+        hud_style: None,
         cell: None,
         seed: crate::luck::TEST_SEED,
         roster_seed: None,
@@ -335,7 +364,22 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
-        Self::paged(offer, pick, strings, line_height, false)
+        Self::serving(SUPPORT, offer, pick, strings, line_height)
+    }
+
+    /// [`Self::new`] on a host that serves `support`.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::new`]'s.
+    pub fn serving(
+        support: &str,
+        offer: &Offer,
+        pick: &Pick,
+        strings: &StringTable,
+        line_height: f32,
+    ) -> Result<Self, String> {
+        Self::paged(support, offer, pick, strings, line_height, false)
     }
 
     /// The menu whose RACE page leaves the circuit and team to the pages after START, where
@@ -345,21 +389,23 @@ impl Front {
     ///
     /// The page does not parse.
     pub fn paged(
+        support: &str,
         offer: &Offer,
         pick: &Pick,
         strings: &StringTable,
         line_height: f32,
         pages: bool,
     ) -> Result<Self, String> {
-        let mut definition = tree(SUPPORT, strings, offer.title())?;
-        hide_racebox(&mut definition, offer.title(), SUPPORT, offer)?;
+        let mut definition = tree(support, strings, offer.title())?;
+        hide_racebox(&mut definition, offer.title(), support, offer)?;
         if pages {
-            drop_picked_rows(&mut definition, offer.title(), SUPPORT)?;
+            drop_picked_rows(&mut definition, offer.title(), support)?;
         }
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
-        Options::default().seed(&mut menu);
+        supply_screen(&mut menu, offer.title(), strings);
+        Options::default().seed(&mut menu, offer.title());
         menu.settle();
         let skin = Skin::new(
             offer
@@ -393,7 +439,7 @@ impl Front {
     /// The menu with the OPTIONS rows on what the host has kept.
     #[must_use]
     pub fn with_options(mut self, options: Options) -> Self {
-        options.seed(&mut self.menu);
+        options.seed(&mut self.menu, self.title);
         self.menu.settle();
         self.options = options;
         self
@@ -517,6 +563,18 @@ impl Front {
             &self.strings,
             &self.circuits,
         )
+    }
+
+    /// The MENU BACK row's values in the 3DS's button names ([`crate::buttons`]).
+    #[must_use]
+    pub fn in_3ds_buttons(mut self) -> Self {
+        crate::buttons::relabel(&mut self.menu);
+        self
+    }
+
+    /// The names the next name or tag prompt words itself with.
+    pub fn set_button_names(&mut self, names: ButtonNames) {
+        self.naming.set_button_names(names);
     }
 
     /// The name and tag prompts' state, for the host's presses and its next menu.

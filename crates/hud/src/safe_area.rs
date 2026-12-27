@@ -1,4 +1,4 @@
-//! A front end drawn inside its title's `Safe Area Setting`.
+//! The HUD and the front end drawn inside their title's `Safe Area Setting`.
 //!
 //! HD's Game Options carry `Screen Size` (`Safe Area Setting`, a slider in percent) and the
 //! original draws its front-end widgets at `value / 100` about the middle of the screen: on
@@ -7,8 +7,8 @@
 //! widgets (the Fury backdrop, the scene backdrop, a movie, a full-screen clear) is not
 //! inset. See `docs/formats/hd-frontend.md`, "The front end is drawn inside the safe area".
 
+use crate::{Frame, Placement, place};
 use oag_display::space::Space;
-use oag_hud::{Placement, place};
 use oag_ui::frontend::{Draw, Video};
 
 /// The placement that draws a `space`-sized grid at `scale` about its centre, or `None` at
@@ -86,6 +86,35 @@ pub fn inset_point(point: (f32, f32), scale: f32, space: Space) -> (f32, f32) {
         (point.0 - centre.0) * scale + centre.0,
         (point.1 - centre.1) * scale + centre.1,
     )
+}
+
+/// `frame` drawn at `scale` about the centre of a `size` grid: the whole HUD moves in toward the
+/// middle of the screen, as a title's `Safe Area Setting` does ([`oag_title::hud::SafeArea`]).
+/// A scale of `1.0` returns the frame as it was.
+#[must_use]
+pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
+    if (scale - 1.0).abs() < f32::EPSILON || frame.is_empty() {
+        return frame;
+    }
+    let placement = Placement {
+        scale,
+        offset: [(1.0 - scale) * size.0 * 0.5, (1.0 - scale) * size.1 * 0.5],
+        clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],
+    };
+    frame.into_placed(&placement)
+}
+
+/// `list` with every widget moved in by `scale` ([`inset`]), for a host that draws a page's list
+/// itself. Borrowed back as it was at `1.0`.
+#[must_use]
+pub fn inset_list(list: &[Draw], scale: f32, space: Space) -> std::borrow::Cow<'_, [Draw]> {
+    match placement(space, scale) {
+        Some(at) => list
+            .iter()
+            .filter_map(|draw| inset(draw, &at, space))
+            .collect(),
+        None => list.into(),
+    }
 }
 
 #[cfg(test)]

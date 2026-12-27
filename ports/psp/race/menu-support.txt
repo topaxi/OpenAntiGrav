@@ -8,8 +8,10 @@ serves action:quit_race
 serves action:restart_race
 serves page:audio
 serves page:controls
+serves page:display
 serves page:extras
 serves page:graphics
+serves page:graphics_advanced
 serves page:licences
 serves page:options
 serves page:race
@@ -19,8 +21,14 @@ serves setting:audio.music_order
 serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
+serves setting:controls.menu_back
 serves setting:controls.scheme
+serves setting:display.hud_style
+serves setting:graphics.boost_fov_kick
 serves setting:graphics.camera_view
+serves setting:graphics.chase_camera
+serves setting:graphics.fov
+serves setting:graphics.hud_safe_area
 serves setting:language
 serves setting:licences.row
 serves setting:power.mode
@@ -55,8 +63,6 @@ lacks action:rename_pilot no pilot editor
 lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
 lacks binding buttons cannot be remapped yet
-lacks page:display fixed hardware: no display or graphics settings
-lacks page:graphics_advanced fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
 lacks page:mods no mods are loaded
 lacks page:multiplayer no network and no split screen
@@ -65,24 +71,23 @@ lacks page:pilots no pilot editor
 lacks page:replays no replays are recorded
 lacks page:touch_controls no touch screen
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
-lacks setting:ai.prototypes the console races without prototypes
-lacks setting:display.opponent_paint the field wears the original paint; no choice is wired yet
+lacks setting:ai.prototypes only 2048 has a prototype roster; the desktop has no such row on these titles
+lacks setting:display.opponent_paint waits for the skin row; a paint per opponent is not yet measured for memory
 lacks setting:audio.master_volume the console has its own volume control
 lacks setting:audio.music_pool the console plays the disc's soundtrack alone
 lacks setting:audio.music_source one disc, so nothing to choose
-lacks setting:audio.spatial_audio only the original placement is wired
+lacks setting:audio.spatial_audio the sound chip takes only a level per side
 serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
 lacks setting:benchmark.vsync no benchmark runs on a console yet
-lacks setting:controls.menu_back the pause and results screens take the console's own back
 lacks setting:controls.rumble no rumble motor
 lacks setting:controls.touch_go_zones no touch screen
 lacks setting:controls.touch_opacity no touch screen
 lacks setting:controls.touch_scheme no touch screen
 lacks setting:controls.trigger_sensitivity the shoulder buttons are digital
-lacks setting:controls.triggers no second pair of shoulder buttons
+lacks setting:controls.triggers a PSP has no second pair of triggers
 lacks setting:display.aspect fixed hardware: no display or graphics settings
 lacks setting:display.auto_load_ghost no ghosts are recorded yet
 lacks setting:display.brightness not ported yet
@@ -93,24 +98,19 @@ lacks setting:display.front_end_style not ported yet
 lacks setting:display.fullscreen_resolution fixed hardware: no display or graphics settings
 lacks setting:display.gamma not ported yet
 lacks setting:display.ghost_ship_visible no ghosts are recorded yet
-lacks setting:display.hud_style not ported yet
 lacks setting:display.monitor fixed hardware: no display or graphics settings
 lacks setting:display.multiplayer_tags no network
 lacks setting:display.pause_on_focus_loss fixed hardware: no display or graphics settings
 lacks setting:display.vsync fixed hardware: no display or graphics settings
 lacks setting:display.window_mode fixed hardware: no display or graphics settings
 lacks setting:display.window_size fixed hardware: no display or graphics settings
-lacks setting:graphics.chase_camera the far view's rig choice is not wired yet
 lacks setting:graphics.advert_cards the effect is not ported yet
 lacks setting:graphics.anisotropy fixed hardware: no display or graphics settings
 lacks setting:graphics.bloom fixed hardware: no display or graphics settings
-lacks setting:graphics.boost_fov_kick not ported yet
 lacks setting:graphics.boost_zoom not ported yet
 lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
-lacks setting:graphics.fov not ported yet
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
-lacks setting:graphics.hud_safe_area not ported yet
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.model_detail not ported yet
 lacks setting:graphics.motion_blur fixed hardware: no display or graphics settings

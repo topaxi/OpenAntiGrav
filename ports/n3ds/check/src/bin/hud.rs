@@ -108,7 +108,7 @@ fn main() -> Result<()> {
             150 => held |= Button::Square.bit(),
             _ => {}
         }
-        field.tick(Pad { held, x: 0, y: 0 }.snapshot(&mut input));
+        field.tick(Pad { held, x: 0, y: 0, brake: false }.snapshot(&mut input));
         let results = field.race.core.results();
         let frame = match results {
             None => field.hud_frame().unwrap_or_default(),

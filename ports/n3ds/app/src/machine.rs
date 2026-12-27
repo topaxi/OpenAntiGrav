@@ -28,6 +28,11 @@ pub fn is_new() -> bool {
     asked == 0 && new_model
 }
 
+/// What this 3DS serves of the shared menu.
+pub fn menu_support() -> std::borrow::Cow<'static, str> {
+    n3ds_drive::menu::support(is_new())
+}
+
 /// The 804 MHz clock and the L2 cache, where there are any.
 pub fn set_fast(fast: bool) {
     // SAFETY: a documented libctru call; it does nothing on an old 3DS.

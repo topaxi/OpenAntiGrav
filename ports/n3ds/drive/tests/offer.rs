@@ -358,3 +358,81 @@ fn a_reworded_front_end_is_the_one_loaded_again() {
         assert!(reworded.len() >= 2, "{name}: {reworded:?}");
     }
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_screen_size_percent_draws_the_hud_in_toward_the_middle() {
+    let (image, offer) = offer_of("pulse-psp-eu.chd");
+    let mut field = races(&image, &offer);
+    let furthest = |field: &Field| {
+        let frame = field.hud_frame().expect("a HUD");
+        let [wide, high] = field.hud.space.size.into();
+        frame
+            .sprites
+            .iter()
+            .map(|sprite| match sprite {
+                oag_ui::frontend::Draw::Sprite { rect, .. } => {
+                    (rect[0] + rect[2] / 2.0 - wide / 2.0).abs()
+                        + (rect[1] + rect[3] / 2.0 - high / 2.0).abs()
+                }
+                _ => 0.0,
+            })
+            .fold(0.0, f32::max)
+    };
+    let full = furthest(&field);
+    field.set_screen_size(Some(80));
+    let inset = furthest(&field);
+    assert!((inset - full * 0.8).abs() < 0.5, "{full} {inset}");
+}
+
+#[test]
+#[ignore = "needs a Wipeout Pure disc image in data/images/"]
+fn hud_style_off_leaves_the_pure_race_without_its_hud() {
+    let (image, offer) = offer_of("pure-psp-eu.chd");
+    let mut pick = offer.first();
+    pick.mode = oag_race::Mode::SingleRace.name().into();
+    let mut off = choice(&pick, &offer);
+    off.hud_style = Some("OFF".to_string());
+    let texts = |field: &Field| {
+        let frame = field.hud_frame().expect("a HUD");
+        frame.hud_text.len() + frame.small_text.len() + frame.default_text.len()
+    };
+    let shown = Field::load(&image, &choice(&pick, &offer)).expect("the race");
+    let hidden = Field::load(&image, &off).expect("the race");
+    assert!(texts(&shown) > 0, "a HUD with words");
+    assert_eq!(texts(&hidden), 0);
+}
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
+    use oag_raceplay::front::options::Graphics;
+    let (image, offer) = offer_of("pulse-psp-eu.chd");
+    let mut field = Field::load(&image, &choice(&offer.first(), &offer)).expect("the race");
+    let authored = 1.0_f32;
+    let graphics = Graphics {
+        fov: "125".parse().expect("a percent"),
+        chase_camera: oag_display::display::ChaseCamera::Original,
+        ..Graphics::default()
+    };
+    field.load_camera(&graphics);
+    assert_eq!(
+        field.lens.chase_camera(),
+        oag_display::display::ChaseCamera::Original
+    );
+    let set = field.lens.widen(authored);
+    assert!(set > authored, "{set}");
+    let slot = field.race.core.player_slot();
+    for _ in 0..30 {
+        field.race.core.sim.world.ships[slot].physics.pad_timer = 1.0;
+        field.tick(InputSnapshot::default());
+    }
+    let boosted = field.lens.widen(authored);
+    assert!(boosted > set, "{set} {boosted}");
+    field.load_camera(&Graphics {
+        boost_fov_kick: "0".parse().expect("off"),
+        ..graphics
+    });
+    field.tick(InputSnapshot::default());
+    assert_eq!(field.lens.widen(authored), set);
+}

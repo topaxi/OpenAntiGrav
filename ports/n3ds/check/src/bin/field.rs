@@ -25,7 +25,7 @@ fn pad(tick: u64) -> Pad {
         3 => -60,
         _ => 0,
     };
-    Pad { held, x, y: 0 }
+    Pad { held, x, y: 0, brake: false }
 }
 
 /// What one craft ended a tick with.

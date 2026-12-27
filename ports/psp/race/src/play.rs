@@ -133,10 +133,11 @@ pub(crate) fn menu(report: &mut Report) {
             (choice, power)
         };
         let picked = next.or_else(|| show(report, &mut front, &mut idle).map(dealt));
-        let Some((choice, power)) = picked else {
+        let Some((mut choice, power)) = picked else {
             music::stop();
             return;
         };
+        choice.hud_style = front.options().display.hud_style;
         // The campaign's screens may have just been let go.
         crate::oag_trim_heap();
         flow.press(Press::Start);
@@ -186,7 +187,9 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
             *idle = u32::MAX;
         }
         held = data.buttons;
-        recorded(&data).snapshot(&mut input);
+        recorded(&data)
+            .for_menu(front.triangle_leaves())
+            .snapshot(&mut input);
         if power::leaving() {
             front.flush();
             loop {

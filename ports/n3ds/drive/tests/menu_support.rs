@@ -37,6 +37,7 @@ fn the_3ds_shows_these_rows() {
             "race: TRACK",
             "race: START",
             "race: BACK",
+            "options: DISPLAY",
             "options: GRAPHICS",
             "options: AUDIO",
             "options: CONTROLS",
@@ -49,7 +50,11 @@ fn the_3ds_shows_these_rows() {
             "records: BACK",
             "extras: LICENCES",
             "extras: BACK",
+            "display: SCREEN SIZE",
+            "display: BACK",
             "graphics: CAMERA VIEW",
+            "graphics: CHASE CAMERA",
+            "graphics: ADVANCED",
             "graphics: BACK",
             "audio: MUSIC VOLUME",
             "audio: SFX VOLUME",
@@ -57,10 +62,15 @@ fn the_3ds_shows_these_rows() {
             "audio: MUSIC ORDER",
             "audio: BACK",
             "controls: SIDESHIFT",
+            "controls: TRIGGERS",
             "controls: PILOT ASSIST",
+            "controls: MENU BACK",
             "controls: BACK",
             "licences: COMPONENT",
             "licences: BACK",
+            "graphics_advanced: FIELD OF VIEW",
+            "graphics_advanced: BOOST FOV KICK",
+            "graphics_advanced: BACK",
         ]
     );
 }
@@ -99,6 +109,22 @@ fn a_title_without_a_campaign_grid_lists_no_campaign_row() {
                 .iter()
                 .any(|row| row.contains("CAMPAIGN") || row.contains("SINGLE PLAYER")),
             "{main:?}"
+        );
+    }
+}
+
+#[test]
+fn an_old_3ds_has_no_triggers_row_to_offer() {
+    for (new_model, offered) in [(true, true), (false, false)] {
+        let tree = n3ds_drive::menu::tree(
+            &n3ds_drive::menu::support(new_model),
+            &StringTable::default(),
+            oag_pulse::TITLE,
+        )
+        .expect("the tree");
+        assert_eq!(
+            rows(&tree).contains(&"controls: TRIGGERS".to_string()),
+            offered
         );
     }
 }

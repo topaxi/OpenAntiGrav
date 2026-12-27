@@ -2,8 +2,8 @@
 //! shared and chosen), the scale a value gives, and that the HUD's draws move in toward the middle
 //! of the screen by it.
 
-use oag_game::hud_overlay::safe_area_frame;
 use oag_hud::Frame;
+use oag_hud::safe_area::safe_area_frame;
 use oag_ui::frontend::Draw;
 
 fn sprite(rect: [f32; 4]) -> Draw {

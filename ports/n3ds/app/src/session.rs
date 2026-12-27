@@ -174,6 +174,7 @@ impl Session {
             &self.field.race.core.sim.world.ships[slot].physics,
             &self.camera,
             self.look_back,
+            &self.field.lens,
         )
     }
 

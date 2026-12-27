@@ -9,11 +9,9 @@ use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
 use oag_hud::sprite::Sheet;
-use oag_title::prompts::{Prompt, PromptFamily, Prompts};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::menu::Menu;
-use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::player::Player;
 
@@ -156,11 +154,11 @@ impl Pages {
     }
 
     /// Lays `list` out. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, shell: &Shell, list: &[Draw]) {
+    pub fn lay(&mut self, shell: &Shell, list: &[Draw], screen_scale: f32) {
         let Some(rows) = shell.atlases[ROWS].as_ref() else {
             return;
         };
-        let buttons = nintendo(shell.prompts);
+        let buttons = n3ds_drive::buttons::substitution(shell.prompts, shell.glyph_swap);
         let faces = Faces {
             atlas: rows,
             face_atlas: shell.atlases[BODY].as_ref(),
@@ -171,7 +169,9 @@ impl Pages {
             hud: HudStretch::default(),
         };
         self.next = 1 - self.next;
-        self.lay_slot(self.next, shell.skin.space().size, list, &faces);
+        let space = shell.skin.space();
+        let list = oag_hud::safe_area::inset_list(list, screen_scale, space);
+        self.lay_slot(self.next, space.size, &list, &faces);
     }
 
     /// Lays `list`, on `grid`, set in `faces`, into the buffers of `slot`.
@@ -233,18 +233,6 @@ impl Pages {
     }
 }
 
-/// The hints' buttons as a Nintendo pad names them. `A` confirms here, so the disc's cross is
-/// drawn as the glyph of the east button and its circle as the south one's; the desktop, which
-/// confirms on the south button, draws them the other way round.
-fn nintendo(prompts: &Prompts) -> Substitution {
-    let shown = |prompt| match prompt {
-        Prompt::Cross => Prompt::Circle,
-        Prompt::Circle => Prompt::Cross,
-        other => other,
-    };
-    Substitution::of_family(prompts, PromptFamily::Nintendo, &shown, &|_| Vec::new())
-}
-
 /// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
 /// folder has none or it does not load, and the menu is then drawn over the race alone.
 pub fn disc_front(
@@ -258,7 +246,7 @@ pub fn disc_front(
     let mut lines = Vec::new();
     match shell::load(
         "disc",
-        n3ds_drive::menu::SUPPORT,
+        &crate::machine::menu_support(),
         title,
         language,
         &mut lines,

@@ -13,9 +13,10 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
+use oag_title::prompts::{MenuButtons, Prompt};
 use oag_ui_screens::player::Player;
-use oag_ui_screens::prompt::hints::ButtonNames;
 use oag_ui_screens::tag_entry::Rows;
+use n3ds_drive::buttons;
 use n3ds_drive::variants::Variants;
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Pause, ViewPick};
@@ -31,6 +32,7 @@ use n3ds_drive::luck::Dealer;
 use n3ds_drive::menu::{Front, cell_choice, choice};
 use oag_raceplay::front::{Offer, Pick};
 use n3ds_drive::replay::Pad;
+use n3ds_drive::report;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
@@ -155,6 +157,7 @@ fn check(apt: &Apt, offer: &Offer, recording: &[u8]) -> Result<Vec<String>, Stri
             held: word(0),
             x: i16::from_le_bytes([record[4], record[5]]),
             y: i16::from_le_bytes([record[6], record[7]]),
+            brake: false,
         };
         let want = u64::from_le_bytes(record[8..16].try_into().unwrap_or_default());
         let before = now();
@@ -275,7 +278,7 @@ fn hud(
     lines.push(state.to_owned());
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
     lines.resize(28, String::new());
-    lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
+    lines.push("B go  A absorb  Y fire  X look".to_owned());
     lines.push("L/R brake  SELECT view  START pause".to_owned());
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
@@ -331,6 +334,7 @@ fn fly_itself(session: &mut Session) {
         held: 0,
         x: 0,
         y: 0,
+        brake: false,
     });
 }
 
@@ -373,6 +377,7 @@ fn fly_test(session: &mut Session, asked: &str) {
             held: held | down,
             x: 0,
             y: 0,
+            brake: false,
         });
     }
 }
@@ -438,15 +443,25 @@ fn front(
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
+        let support = machine::menu_support();
+        let line = rows.line_height;
         let pages = racebox::converted();
-        return Front::paged(&shown, &pick, &shell.strings, rows.line_height, pages).map(|front| {
+        return Front::paged(&support, &shown, &pick, &shell.strings, line, pages).map(|front| {
             front
+                .in_3ds_buttons()
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
                 .with_records(records.clone())
                 .with_variants(variants(offer))
-                .with_naming(naming(player, shell.names.clone()), ask)
+                .with_naming(
+                    naming(
+                        player,
+                        shell.names.clone(),
+                        buttons::menu_buttons(options, offer.title()),
+                    ),
+                    ask,
+                )
         });
     }
     let Some(session) = race else {
@@ -454,7 +469,8 @@ fn front(
     };
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
-    Front::new(
+    Front::serving(
+        &machine::menu_support(),
         &shown,
         &pick,
         &strings,
@@ -462,11 +478,15 @@ fn front(
     )
     .map(|front| {
         front
+            .in_3ds_buttons()
             .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
             .with_records(records.clone())
             .with_variants(variants(offer))
-            .with_naming(naming(player, None), ask)
+            .with_naming(
+                naming(player, None, buttons::menu_buttons(options, offer.title())),
+                ask,
+            )
     })
 }
 
@@ -508,6 +528,8 @@ fn turned<'a>(
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
     options.apply(&mut session.field.race.core.sim);
+    session.field.set_screen_size(options.graphics.hud_safe_area);
+    session.field.load_camera(&options.graphics);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }
@@ -523,18 +545,15 @@ fn menu_help(testing: bool) -> &'static str {
 }
 
 /// The prompt for the name and tag, worded with this pad's buttons: A takes, Y deletes, B backs out.
-fn naming(player: &Player, rows: Option<Rows>) -> Naming {
-    Naming::new(player.clone(), rows).with_button_names(ButtonNames {
-        accept: "A",
-        delete: "Y",
-        back: "B",
-    })
+fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
+    Naming::new(player.clone(), rows).with_button_names(buttons::button_names(buttons))
 }
 
 /// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
-/// top and left buttons, the original's Triangle and Square.
-fn menu_held(keys: KeyPad) -> u32 {
-    [
+/// top and left buttons, the original's Triangle and Square. `triangle_leaves` exchanges B and
+/// X, for MENU BACK.
+fn menu_held(keys: KeyPad, triangle_leaves: bool) -> u32 {
+    let held = [
         (KeyPad::A, Button::Cross),
         (KeyPad::B, Button::Circle),
         (KeyPad::X, Button::Triangle),
@@ -552,7 +571,12 @@ fn menu_held(keys: KeyPad) -> u32 {
     ]
     .iter()
     .filter(|(key, _)| keys.contains(*key))
-    .fold(0, |mask, (_, button)| mask | button.bit())
+    .fold(0, |mask, (_, button)| mask | button.bit());
+    let pad = Pad {
+        held,
+        ..Pad::default()
+    };
+    pad.for_menu(triangle_leaves).held
 }
 
 /// What the picture just shown ended the wait for, and the memory left with it.
@@ -696,6 +720,7 @@ fn run(
         report.push("no weapon-mods.txt values: the disc's own weapon numbers".to_owned());
     }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
+    let mut left_out = 0;
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     let sound = audio.line().to_owned();
     println!("{sound}");
@@ -815,6 +840,18 @@ fn run(
     // What the next picture ends the wait for, and since when.
     let mut awaited: Option<(&str, u64)> = Some(("program start", started));
     while apt.main_loop() {
+        let pad_buttons = buttons::menu_buttons(&options, offer.title());
+        let leaves = pad_buttons.back == Prompt::Triangle;
+        if let Some(shell) = &mut disc {
+            shell.glyph_swap = pad_buttons.glyph_swap;
+        }
+        let names = buttons::button_names(pad_buttons);
+        if let Some(shown_menu) = &mut menu {
+            shown_menu.set_button_names(names);
+        }
+        if let Some((_, naming)) = &mut disc_pause {
+            naming.set_button_names(names);
+        }
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
         // A figures pass chooses the eyes itself, unless the test file does.
@@ -875,7 +912,7 @@ fn run(
                 }
                 break;
             }
-            menu_input.begin_frame(menu_held(hid.keys_held()));
+            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             if !hid.keys_held().is_empty() {
                 touched = at;
             }
@@ -939,7 +976,7 @@ fn run(
             if down.contains(KeyPad::START) {
                 break;
             }
-            menu_input.begin_frame(menu_held(hid.keys_held()));
+            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             if !hid.keys_held().is_empty() {
                 touched = at;
             }
@@ -991,7 +1028,7 @@ fn run(
             if down.contains(KeyPad::START) && !naming {
                 break;
             }
-            let mut held = menu_held(hid.keys_held());
+            let mut held = menu_held(hid.keys_held(), leaves);
             // A prompt takes START as the desktop's does; on the menu it leaves the program.
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
@@ -1085,7 +1122,7 @@ fn run(
                     }
                 }
                 link.save();
-                menu_input.begin_frame(menu_held(hid.keys_held()));
+                menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
                 touched = at;
             }
             if !hid.keys_held().is_empty() {
@@ -1130,15 +1167,16 @@ fn run(
                 let mode = session.field.race.core.sim.world.mode().name();
                 disc_pause = pause_trees
                     .menu(
-                        n3ds_drive::menu::SUPPORT,
+                        &machine::menu_support(),
                         &shell.strings,
                         shell.title,
                         mode,
                         offer.language.as_deref().unwrap_or_default(),
                     )
                     .ok()
-                .map(|menu| {
-                    let naming = naming(&player, shell.names.clone());
+                .map(|mut menu| {
+                    buttons::relabel(&mut menu);
+                    let naming = naming(&player, shell.names.clone(), pad_buttons);
                     let screens = shell
                         .title
                         .pause_menu
@@ -1148,6 +1186,7 @@ fn run(
                         &mut options,
                         &mut view_pick,
                         session.views.picked(),
+                        shell.title,
                     );
                     if taken && !testing {
                         picks::keep(&last_pick, &options);
@@ -1155,13 +1194,13 @@ fn run(
                     (pause.with_screens(screens), naming)
                 });
                 // What is held as START is pressed is not a press on the page.
-                menu_input.begin_frame(menu_held(hid.keys_held()));
+                menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             }
         } else if let (true, Some((page, naming)), Some(shell)) =
             (flow.paused(), &mut disc_pause, &mut disc)
         {
             let keys = hid.keys_held();
-            let mut held = menu_held(keys);
+            let mut held = menu_held(keys, leaves);
             // The delete the name prompt names.
             if naming.is_open() && keys.contains(KeyPad::Y) {
                 held |= Button::Square.bit();
@@ -1177,6 +1216,10 @@ fn run(
             );
             if asked.changed {
                 audio.set_mix(&options.audio);
+                if let Some(Loaded { session, .. }) = &mut race {
+                    session.field.set_screen_size(options.graphics.hud_safe_area);
+                    session.field.follow_camera(&options.graphics);
+                }
                 let mix = &options.audio;
                 link.line(&format!(
                     "mix: music {} sfx {} speech {} order {}",
@@ -1238,7 +1281,7 @@ fn run(
             && disc_screens
             && let Some(Loaded { session, .. }) = &race
         {
-            menu_input.begin_frame(menu_held(hid.keys_held()));
+            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             match &mut board {
                 // What is held as the line is crossed is not a press on the table.
                 None => board = Some(Finished::of(&session.field, shell, pages.as_ref())),
@@ -1332,7 +1375,7 @@ fn run(
                 loaded::release(&mut screen, &mut race);
             }
             // What A opens the menu with is not the menu's press.
-            menu_input.begin_frame(menu_held(hid.keys_held()));
+            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             menu = Some(front(
                 &offer,
                 (&locks, &keeper.store()),
@@ -1379,6 +1422,7 @@ fn run(
                     race.session.choice.cell.is_some()
                         || pick != race.session.pick
                         || offer.language != race.session.language
+                        || options.display.hud_style != race.session.choice.hud_style
                 });
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other
@@ -1389,6 +1433,7 @@ fn run(
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
                 let mut choice = cell_race.take().unwrap_or_else(|| self::choice(&pick, &offer));
+                choice.hud_style.clone_from(&options.display.hud_style);
                 if choice.later_leg() {
                     dealer.again(&mut choice, now());
                 } else {
@@ -1406,7 +1451,7 @@ fn run(
                 // Before the race's pictures take their room; a failure is told at the pause.
                 if let Some(shell) = &disc {
                     let _ = pause_trees.ready(
-                        n3ds_drive::menu::SUPPORT,
+                        &machine::menu_support(),
                         &shell.strings,
                         shell.title,
                         session.field.race.core.sim.world.mode().name(),
@@ -1459,8 +1504,8 @@ fn run(
             apply_options(&options, session, &mut audio);
             view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
-            // In a build that carries its data, ZL held as a race begins runs it silent.
-            let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
+            // In a test build, ZL held as a race begins runs it silent.
+            let off = testing && hid.keys_held().contains(KeyPad::ZL);
             audio.begin(off, session);
         }
         if fresh && autopilot && let Some(Loaded { session, .. }) = &mut race {
@@ -1470,10 +1515,19 @@ fn run(
             session.field.race.core.sim.set_autopilot(true);
         }
         let (x, y) = hid.circlepad_position();
+        let keys = hid.keys_held();
         let pad = Pad {
-            held: held(hid.keys_held()),
+            held: held(keys),
             x,
             y,
+            brake: false,
+        };
+        // A test build keeps ZL and ZR for its own keys, below.
+        let pad = if testing {
+            pad
+        } else {
+            let (zl, zr) = (keys.contains(KeyPad::ZL), keys.contains(KeyPad::ZR));
+            pad.with_triggers(options.trigger_mode(), zl, zr)
         };
         frame.whole = (passed * 1e3) as f32;
         if (passed - tick_seconds).abs() < 0.002 {
@@ -1523,7 +1577,7 @@ fn run(
                 _ => None,
             };
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-                pages.lay(shell, list);
+                pages.lay(shell, list, options.screen_scale(offer.title()));
             }
             frame = meter::Frame {
                 whole: frame.whole,
@@ -1550,8 +1604,9 @@ fn run(
                 link.line(&format!("{what} {figures}"));
                 line.clone_from(&figures);
                 report.push(format!("frame {frames} {what}: {figures}"));
+                report::keep_ends(&mut report, &mut left_out);
             }
-            if down.contains(KeyPad::ZR) {
+            if testing && down.contains(KeyPad::ZR) {
                 screen.settle();
                 link.shot();
             }
@@ -1656,7 +1711,7 @@ fn run(
             );
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-            pages.lay(shell, list);
+            pages.lay(shell, list, options.screen_scale(offer.title()));
         }
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
@@ -1720,6 +1775,7 @@ fn run(
                 link.line(&figures);
                 report.push(figures);
             }
+            report::keep_ends(&mut report, &mut left_out);
         }
         if frames % 12 == 3 && menu.is_none() {
             let state = format!(
@@ -1730,7 +1786,7 @@ fn run(
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
-        if down.contains(KeyPad::ZR) {
+        if testing && down.contains(KeyPad::ZR) {
             screen.settle();
             link.shot();
             if still {

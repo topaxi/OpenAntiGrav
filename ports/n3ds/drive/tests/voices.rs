@@ -137,6 +137,7 @@ fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
                 held: 0,
                 x: 0,
                 y: 0,
+                brake: false,
             }
             .snapshot(&mut input),
         );
@@ -181,6 +182,7 @@ fn a_compressed_zone_race_keys_the_milestone_announcer() {
                 held: 0,
                 x: 0,
                 y: 0,
+                brake: false,
             }
             .snapshot(&mut input),
         );
@@ -238,6 +240,7 @@ fn rendered_zone(image: &str, speech_volume: u32, ticks: u32) -> Vec<f32> {
                 held: 0,
                 x: 0,
                 y: 0,
+                brake: false,
             }
             .snapshot(&mut input),
         );

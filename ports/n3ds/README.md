@@ -48,14 +48,25 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
-AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT
-ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (SCREEN SIZE, and on
+Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
+FOV KICK),
+AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
+3DS TRIGGERS, PILOT ASSIST, MENU BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
 `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
 stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
+
+The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms; B leaves on Pulse and X on
+Pure, as the PSP's circle and triangle do (`docs/ui/back-and-help.md`). MENU BACK reads B and X, where
+the desktop's reads circle and triangle; the stored value is the desktop's. The other of the two opens
+Help, and the footers and prompts follow.
+
+On a New 3DS, ZL and ZR do what the desktop's L2 and R2 do, by the TRIGGERS row (by default the
+left and right airbrakes). In a test build (the data built in, and no `play` file beside it) they
+are not the triggers: ZR saves the picture on screen, and ZL held as a race begins runs it silent.
 
 `RACE CAMPAIGN` opens Pulse's grids and cells, read off `disc/`, and a confirmed cell is raced
 on the RACE page's TEAM with the cell's own circuit, mode, class, laps and weapons. The race ends
@@ -113,7 +124,8 @@ The pause page's tree is built as the race loads and copied at each pause
 (`n3ds_drive::shell::PauseTrees`), on both consoles. The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast). As on the
 desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
-and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the disc's song picker (no in-race
+and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the disc's song picker (no in-race
 music buttons yet) and PHOTO MODE (no photo mode).
 
 Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the

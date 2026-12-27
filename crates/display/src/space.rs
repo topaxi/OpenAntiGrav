@@ -154,7 +154,7 @@ impl Space {
     /// grid, so the two numbers agree where the PS2's disagree by 7%. What is
     /// *not* a property of this grid is the safe-zone inset: HD's front-end
     /// widgets (not the backdrop or movies) are drawn at the `Safe Area Setting`
-    /// about its centre, applied by `oag_game::render::inset`, and
+    /// about its centre, applied by `oag_hud::safe_area`, and
     /// `obeySafeZone`/`ignoreSafeZoneFullscreen` are the per-widget switches.
     pub const HD: Self = Self {
         size: (1920.0, 1080.0),

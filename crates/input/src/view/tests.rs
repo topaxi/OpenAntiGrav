@@ -1,7 +1,7 @@
 use super::*;
 use crate::Controls;
-use crate::pad::TriggerMode;
 use oag_gameplay::input::Button;
+use oag_gameplay::triggers::TriggerMode;
 
 fn pulled(l2: f32, r2: f32) -> ViewRaw {
     ViewRaw {

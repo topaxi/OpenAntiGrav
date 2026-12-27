@@ -74,6 +74,7 @@ fn main() -> Result<()> {
         held: Button::Cross.bit(),
         x: 0,
         y: 0,
+        brake: false,
     };
     for _ in 0..ticks.parse::<u32>().context("ticks")? {
         let before = field.race.core.sim.world.ships[slot].physics.body.position;
