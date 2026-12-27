@@ -146,8 +146,8 @@ impl World {
                 })
                 .map_or(u64::MAX, |point| point.visible)
         };
-        // A camera over the grid draws by where it is, not by the craft.
-        let in_sight = if session.field.race.flying_grid() {
+        // A camera away from the craft draws by where it is, not by the craft.
+        let in_sight = if session.field.race.off_craft_camera() {
             visible_from(eye_at)
         } else {
             visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position)

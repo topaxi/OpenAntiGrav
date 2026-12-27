@@ -763,6 +763,15 @@ impl Race {
                     });
             follow_camera.hud_waits_for_go = hud_waits_for_go;
             follow_camera.look_back_hides_hud = look_back_hides_hud;
+            follow_camera.destroy = super::destroy_camera::DestroyCamera::new(
+                destroy_stations.clone(),
+                destroy_focus_rate,
+            );
+            follow_camera.director = super::finish_camera::FinishCamera::for_title(
+                &destroy_stations,
+                destroy_focus_rate,
+                &destroyed.camera,
+            );
             follow_camera.cockpit_hit =
                 cockpit_hit_noise.map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise)));
         }
@@ -1108,17 +1117,6 @@ impl Race {
                 picture: None,
                 spectates_from_start: false,
                 demo_follow: None,
-                // The end-of-race spectator is Pulse's (`finish_camera`): a title whose destroy
-                // camera reads its stations without `circuit_effects` has no such director.
-                finish_camera: (!destroy_stations.is_empty()
-                    && !destroyed.camera.stations_without_circuit_effects)
-                    .then(|| {
-                        super::finish_camera::FinishCamera::new(
-                            destroy_stations.clone(),
-                            destroy_focus_rate,
-                            super::finish_camera::SPECTATOR_SEED,
-                        )
-                    }),
                 // Cold, then snapped on the first tick. A race starts from a standing
                 // start with no thrust, so there is nothing to snap *to* here.
                 //
@@ -1273,10 +1271,6 @@ impl Race {
                 wreck_fx: super::wreck_fx::WreckFx::new(wreck_anchors)
                     .with_shockwave(wreck_shockwave)
                     .with_blast_carry(wreck_blast_carry),
-                destroy_camera: super::destroy_camera::DestroyCamera::new(
-                    destroy_stations,
-                    destroy_focus_rate,
-                ),
                 absorb: crate::weapon_fx::absorb::AbsorbBursts::new(absorb_burst, absorb_anchors),
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
                     .with_weapon_anchors(weapon_spark_anchors),

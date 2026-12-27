@@ -566,7 +566,9 @@ impl Race {
     /// section under its camera").
     #[must_use]
     pub fn flyby_camera_section(&self) -> Option<u8> {
-        self.grid_flight_section(self.view.camera_position(&self.core))
+        self.flying_grid()
+            .then(|| self.off_craft_section(self.view.camera_position(&self.core)))
+            .flatten()
     }
 }
 
@@ -703,13 +705,21 @@ impl RaceView {
 
     /// [`crate::Race::view_unshaken`] as this tick leaves it, never blended.
     pub(super) fn tick_view_unshaken(&self, core: &SimRace) -> Mat4 {
+        // The player's destroyed craft: the circuit's own camera, not a rig on
+        // the craft - see `race::destroy_camera`. An imposed pose stands in for both.
+        if self.camera_override.is_none()
+            && let Some(destroyed) = self.destroy_camera_now()
+        {
+            return destroyed.view();
+        }
+        self.followed_view(core)
+    }
+
+    /// The view that follows the craft: the imposed pose, else the rig's, as though no
+    /// destroy camera had the picture.
+    pub(super) fn followed_view(&self, core: &SimRace) -> Mat4 {
         if let Some(over) = &self.camera_override {
             return over.view();
-        }
-        // The player's destroyed craft: the circuit's own camera, not a rig on
-        // the craft - see `race::destroy_camera`.
-        if let Some(destroyed) = self.destroy_camera_now() {
-            return destroyed.view();
         }
         let ship = &core.ship().physics;
         let followed = crate::race_camera::Followed {
@@ -725,7 +735,10 @@ impl RaceView {
             back: self.look_back_lift(core, core.player_slot()),
             cockpit: self.cockpit_quake_lift(core),
         };
-        self.rig.view(followed, self.looking_back(core), lifts)
+        let looking_back = self.rig.look_back[core.player_slot()]
+            && self.camera_override.is_none()
+            && !core.sim.world.race[core.player_slot()].finished;
+        self.rig.view(followed, looking_back, lifts)
     }
 
     /// The camera's own world position, from the view matrix it produces.
@@ -925,7 +938,7 @@ impl RaceView {
     /// The craft the camera draws when it stands on an authored station: the destroy camera's
     /// wreck (the player) or the director's drawn craft. `None` for every other camera.
     fn drawn_craft_of_a_station_camera(&self, core: &SimRace) -> Option<usize> {
-        if let Some(director) = &self.finish_camera
+        if let Some(director) = &self.rig.director
             && director.is_imposed()
             && let Some(slot) = director.drawn_slot()
         {

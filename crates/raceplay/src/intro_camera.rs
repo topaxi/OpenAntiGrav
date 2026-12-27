@@ -347,7 +347,7 @@ impl Race {
         #[cfg(feature = "view")]
         let free = self.view.camera_override.is_none();
         #[cfg(not(feature = "view"))]
-        let free = self.camera.intro_pose.is_none();
+        let free = self.camera.imposed_pose.is_none();
         self.rig()
             .intro
             .as_ref()

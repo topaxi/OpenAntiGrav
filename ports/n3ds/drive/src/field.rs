@@ -328,6 +328,13 @@ impl Field {
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
         let mut report = loaded.report;
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
+        race.set_destroy_camera(
+            disc.title,
+            disc.archives.layout.platform,
+            &loaded.track_blob,
+            &choice.class,
+            &mut report,
+        );
         race.set_cockpit_hit(oag_raceplay::load_cockpit_hit_noise(
             &mut disc.archives,
             disc.title,

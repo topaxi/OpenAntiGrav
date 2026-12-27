@@ -245,7 +245,7 @@ mod demo;
 mod demo_follow;
 #[cfg(feature = "view")]
 pub mod demo_overlay;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod destroy_camera;
 mod destroyed_cues;
 mod detonator;
@@ -281,7 +281,7 @@ pub mod extensions;
 mod field;
 #[cfg(feature = "view")]
 mod field_sparks;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod finish_camera;
 mod finished_thrust;
 #[cfg(feature = "view")]
