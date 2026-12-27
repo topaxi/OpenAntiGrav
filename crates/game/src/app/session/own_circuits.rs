@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use anyhow::Context;
 use log::{debug, warn};
 use oag_ui_screens::picker::{self, Kind};
 
@@ -137,8 +138,11 @@ pub(super) fn measure(distances: &Distances, files: Vec<(String, PathBuf)>) {
         .name("own-circuit-lengths".into())
         .spawn(move || {
             for (id, file) in files {
-                let length = oag_raceplay::foreign::read_any(&file)
-                    .and_then(|(track, _)| oag_raceplay::course_length(&track.ai));
+                let length = oag_raceplay::foreign::read_any(&file).and_then(|(track, _)| {
+                    oag_race::course::Course::from_track(&track.ai, None)
+                        .map(|course| course.shortest_length())
+                        .context("the authored paths do not close into a lap")
+                });
                 match length {
                     Ok(length) => {
                         if let Ok(mut map) = sink.lock() {
