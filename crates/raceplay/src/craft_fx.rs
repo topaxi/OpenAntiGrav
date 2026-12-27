@@ -269,6 +269,8 @@ pub(crate) struct CraftFx {
     pub(crate) nozzles: [Option<Vec3>; MAX_SHIPS],
     /// The player's wall-contact sparks.
     wall: WallSpark,
+    /// This tick's craft-to-craft contact on each craft, what the desktop's view holds.
+    pub(crate) pair_contacts: [Option<crate::wall_sparks::PairContact>; MAX_SHIPS],
     spark: Option<Arc<psys::Effect>>,
     collision_fx: Vec<SparkAnchor>,
     /// Each craft's window after absorbing a pickup.
@@ -285,7 +287,9 @@ pub(crate) struct CraftFx {
 
 #[cfg(not(feature = "view"))]
 impl CraftFx {
-    /// A race's opening state: every flap out on the grid.
+    /// A race's opening state: every flap out on the grid. Out of line: its caller is close
+    /// to a MIPS branch's reach.
+    #[inline(never)]
     pub(crate) fn starting(
         #[cfg(feature = "camera")] airbrakes: oag_gameplay::AirbrakeGraphics,
     ) -> Box<Self> {
@@ -293,6 +297,7 @@ impl CraftFx {
             exhaust: Exhausts::new(),
             nozzles: Default::default(),
             wall: Default::default(),
+            pair_contacts: [None; MAX_SHIPS],
             spark: None,
             collision_fx: Vec::new(),
             absorb: Default::default(),
@@ -387,12 +392,28 @@ impl Race {
         self.fx.collision_fx = locators;
     }
 
+    /// `slot`'s craft-to-craft contact this tick, or with `None` none on any craft. Out of
+    /// line: the pair loop is close to a MIPS branch's reach.
+    #[cfg(not(feature = "view"))]
+    #[inline(never)]
+    pub(crate) fn note_port_pair_contact(&mut self, contact: Option<(usize, Vec3, f32)>) {
+        match contact {
+            None => self.fx.pair_contacts = [None; MAX_SHIPS],
+            Some((slot, point, impulse)) => {
+                self.fx.pair_contacts[slot] =
+                    Some(crate::wall_sparks::PairContact { point, impulse });
+            }
+        }
+    }
+
     /// The tick's wall sparks without a view: `slot`'s wall contact this tick.
     #[cfg(not(feature = "view"))]
+    #[inline(never)]
     pub(crate) fn advance_wall_sparks(&mut self, slot: usize, evaluated: &oag_physics::Evaluated) {
         let ship = &self.core.sim.world.ships[slot];
         self.fx.wall.sparks.hold_still();
-        self.fx.wall.advance(
+        #[cfg_attr(not(feature = "camera"), allow(unused_variables))]
+        let struck = self.fx.wall.advance(
             self.fx.spark.as_deref(),
             &self.fx.collision_fx,
             ship,
@@ -400,9 +421,13 @@ impl Race {
             self.core.sim.dt,
             crate::wall_sparks::Touch {
                 evaluated,
-                pair: None,
+                pair: self.fx.pair_contacts[slot],
             },
         );
+        #[cfg(feature = "camera")]
+        if let Some(struck) = struck {
+            self.shake_on_contact(slot, struck);
+        }
     }
 
     fn exhausts(&self) -> &Exhausts {

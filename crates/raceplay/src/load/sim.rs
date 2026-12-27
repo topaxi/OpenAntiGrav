@@ -603,7 +603,19 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             zone_handling.is_some(),
             &mut report,
         );
+        let pre_race = super::intro::rule(title, &archives).filter(|_| !options.ribbon);
+        let intro = super::intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
+        let intro_voice =
+            super::intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
         crate::race_camera::CameraSetup {
+            intro,
+            intro_voice,
+            hud_waits_for_go: title
+                .race
+                .hud_waits_for_go
+                .value
+                .contains(&options.mode.name()),
+            look_back_hides_hud: title.race.look_back_hides_hud.value,
             rigs: crate::race_camera::Rigs {
                 far,
                 close,

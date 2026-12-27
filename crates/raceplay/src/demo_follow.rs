@@ -66,9 +66,10 @@ impl Race {
         if self.view.spectates_from_start {
             return self
                 .view
-                .finish_camera
+                .rig
+                .director
                 .as_ref()
-                .and_then(crate::finish_camera::FinishCamera::drawn_slot);
+                .and_then(|director| director.drawn_slot());
         }
         self.view.demo_follow.as_ref().map(|follow| follow.slot)
     }

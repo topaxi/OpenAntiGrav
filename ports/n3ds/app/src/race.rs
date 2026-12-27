@@ -44,6 +44,8 @@ mod camera;
 #[path = "camera_math.rs"]
 mod math;
 mod cards;
+mod cockpit_static;
+mod panel;
 mod campaign;
 mod racebox;
 mod turning;
@@ -639,12 +641,14 @@ fn run(
         fitted(&opening, &shown)
     };
     // A marker file's run, and the desktop's race flown again, keep the test seed.
+    let marked = ["autopilot", "fly", "still", "figures", "mix", "compare"]
+        .iter()
+        .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok());
     let dealer = Dealer {
-        fixed: testing
-            || ["autopilot", "fly", "still", "figures", "mix", "compare"]
-                .iter()
-                .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok()),
+        fixed: testing || marked,
     };
+    // A marker file's run starts on the grid; a `flyby` file asks for the flight before it.
+    let flyby = !marked || std::fs::metadata("romfs:/flyby").is_ok();
     // A test file: a number of ticks whose sound is written to a file instead of played.
     let mix: Option<u32> = std::fs::read_to_string("romfs:/mix")
         .ok()
@@ -702,6 +706,9 @@ fn run(
     if let Some(Loaded { session, .. }) = &mut race {
         report.extend(audio.load(session));
         apply_options(&options, session, &mut audio);
+        if flyby {
+                session.field.play_flyby();
+            }
         if let Some(ticks) = mix {
             report.push(audio.mix_test(session, ticks)?);
         }
@@ -1474,6 +1481,9 @@ fn run(
                 dealer.again(&mut again, now());
             }
             *session = Session::of(&offer, &session.pick.clone(), again)?;
+            if flyby {
+                session.field.play_flyby();
+            }
             keeper.chase(&mut session.field);
             for line in audio.load(session) {
                 link.line(&line);
@@ -1493,6 +1503,9 @@ fn run(
             // The finished race's screen is not over the new one's first picture.
             board = None;
             apply_options(&options, session, &mut audio);
+            if flyby {
+                session.field.play_flyby();
+            }
             view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
             // In a test build, ZL held as a race begins runs it silent.
@@ -1652,6 +1665,8 @@ fn run(
         world
             .flame
             .lay(&session.field.race, &session.picture().view, &seen.craft);
+        world.hit_static.lay(&session.field.race);
+        panel::Panel::lay(&mut world.panel, &session.field);
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

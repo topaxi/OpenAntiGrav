@@ -159,7 +159,11 @@ impl Race {
         // After the pass, whichever way it ends: the washes read the states it leaves.
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_destroyed(&self.core);
+            let edges = self.fx.weapons.advance_destroyed(&self.core);
+            #[cfg(feature = "camera")]
+            self.shake_on_blast(edges);
+            #[cfg(not(feature = "camera"))]
+            let _ = edges;
         }
     }
 

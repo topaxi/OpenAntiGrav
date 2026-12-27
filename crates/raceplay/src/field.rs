@@ -1255,6 +1255,8 @@ impl Race {
     pub(super) fn resolve_craft_pairs(&mut self) {
         #[cfg(feature = "view")]
         self.view.clear_pair_contacts();
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        self.note_port_pair_contact(None);
         let people = self.core.sim.world.human_slots().count();
         if !self.core.sim.world.mode().craft_collide(people) {
             return;
@@ -1290,6 +1292,10 @@ impl Race {
                         #[cfg(feature = "view")]
                         if draw {
                             self.view.note_pair_contact(slot, contact.point, impulse);
+                        }
+                        #[cfg(not(feature = "view"))]
+                        if draw {
+                            self.note_port_pair_contact(Some((slot, contact.point, impulse)));
                         }
                     }
                     // The ring loop's friction test passes for a pair record, then splits on the

@@ -50,3 +50,39 @@ fn a_pure_folders_archives_open_as_pure() {
         .read(folder, opened.title, &shell.strings)
         .expect("the pages read off the folder");
 }
+
+/// Red if the converter does not keep the flight's file: a console's race reads it, the
+/// converter's own does not.
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_pulse_folder_holds_the_circuits_flight() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let out = oag_testdata::scratch::dir("pulse-folder");
+    let done = Command::new(env!("CARGO_BIN_EXE_convert"))
+        .arg(&image)
+        .arg(out.path())
+        .args(["16_Track", "Assegai", "VENOM"])
+        .status()
+        .expect("convert runs");
+    assert!(done.success(), "{done}");
+    let disc = out.path().join("disc");
+    let mut opened = oag_source::title::open_server_source(
+        disc.to_str().expect("a path"),
+        Vec::new(),
+        Vec::new(),
+    )
+    .expect("the folder opens");
+    let mut report = Vec::new();
+    assert!(
+        oag_raceplay::load_flight(
+            &mut opened.archives,
+            opened.title,
+            r"Data\Environments\16_Track\track.vex",
+            oag_race::Mode::SingleRace,
+            &mut report,
+        ),
+        "{report:?}"
+    );
+}

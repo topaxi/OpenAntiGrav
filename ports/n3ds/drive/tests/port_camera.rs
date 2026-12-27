@@ -2,6 +2,7 @@
 
 use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field::Field;
+use oag_display::display::CameraView;
 use oag_gameplay::InputSnapshot;
 use oag_raceplay::race_camera::Picture;
 
@@ -58,4 +59,238 @@ fn a_consoles_camera_follows_its_craft_and_its_air_brakes_open() {
     let [left, right] = field.race.flap_levels(slot);
     assert!(field.race.flap_amount() > 0.0);
     assert!(left > right && left > 10.0, "levels {left} and {right}");
+}
+
+/// Red if a weapon hit or a wall leaves a console's camera still.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.set_autopilot(true);
+    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.shaking_for_tests(), "shaking before anything hit");
+    field.race.force_weapon_hit(slot);
+    field.tick(InputSnapshot::EMPTY);
+    assert!(field.race.shaking_for_tests(), "a weapon hit left it still");
+
+    for _ in 0..seconds(3.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.shaking_for_tests(), "the hit's shake never ended");
+    // Sideways every second: the circuit has a wall on that side only in places.
+    let shook = (0..seconds(20.0)).any(|tick| {
+        if tick % 60 == 0 {
+            field.race.core.sim.force_wall_slide(slot);
+        }
+        field.tick(InputSnapshot::EMPTY);
+        field.race.shaking_for_tests()
+    });
+    assert!(shook, "a wall left it still");
+}
+
+/// Red if the flight is lost, moves the world, shows the HUD, keeps the chase camera, or cannot
+/// be skipped with Cross once the lock has passed.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_race_flies_over_the_grid_and_cross_skips_it() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let chase = picture(&mut field);
+    field.flyby = true;
+    assert!(field.race.intro_to_play(), "Pulse flies the grid");
+    for _ in 0..300 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert_eq!(field.race.core.sim.world.tick, 0, "the world moved");
+    let flying = picture(&mut field);
+    assert!(
+        flying.eye.distance(chase.eye) > 10.0,
+        "the eye stayed behind the craft: {}",
+        flying.eye
+    );
+    assert!(field.hud_frame().is_none(), "the HUD drew over the flight");
+    assert!(
+        field.race.off_craft_section(flying.eye).is_some(),
+        "the flight's camera draws by no section"
+    );
+    assert!(field.race.draws_own_ship(), "the grid without its craft");
+
+    let mut cross = InputSnapshot::EMPTY;
+    cross.buttons.inject_press(n3ds_drive::Button::Cross);
+    field.tick(cross);
+    assert!(!field.race.intro_to_play(), "Cross did not skip");
+    for _ in 0..120 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(field.race.core.sim.world.tick > 0);
+    assert!(field.hud_frame().is_some(), "the HUD never came back");
+}
+
+/// Red if the player's own explosion leaves a console's camera still.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_camera_shakes_as_its_craft_blows_up() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.set_autopilot(true);
+    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    field.race.core.sim.force_destroy(slot);
+    let shook = (0..seconds(4.0)).any(|_| {
+        field.tick(InputSnapshot::EMPTY);
+        field.race.shaking_for_tests()
+    });
+    assert!(shook, "the explosion left it still");
+}
+
+/// Red if a weapon hit throws no static, or the static shows outside the cockpit view.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_weapon_hit_throws_the_cockpit_static() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    assert!(field.race.cockpit_hit_noise().is_some(), "the noise did not load");
+    field.race.core.sim.set_autopilot(true);
+    for _ in 0..(8.0 / TICK_SECONDS as f32) as u32 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    field.race.force_weapon_hit(slot);
+    field.tick(InputSnapshot::EMPTY);
+    assert!(field.race.cockpit_hit_running_for_tests(), "the hit armed nothing");
+    assert!(field.race.cockpit_hit_strips().is_none(), "drawn from behind");
+    field.race.set_camera_view(CameraView::Internal);
+    assert!(field.race.cockpit_hit_strips().is_some(), "not drawn in the cockpit");
+    for _ in 0..(1.0 / TICK_SECONDS as f32) as u32 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(!field.race.cockpit_hit_running_for_tests(), "it never ended");
+}
+
+/// Red if the player's wreck keeps the chase camera, or the craft's return does not give it back.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_wreck_is_watched_from_the_circuits_own_camera() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.set_autopilot(true);
+    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let chased = picture(&mut field);
+    assert!(!field.race.off_craft_camera(), "off the craft before anything");
+    field.race.core.sim.force_destroy(slot);
+    for _ in 0..seconds(1.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let watched = picture(&mut field);
+    assert!(field.race.off_craft_camera(), "the chase camera kept the wreck");
+    assert!(field.race.draws_own_ship(), "the wreck is not drawn");
+    assert!((watched.eye - chased.eye).length() > 20.0, "the eye stayed");
+    assert!(field.race.off_craft_section(watched.eye).is_some());
+}
+
+/// Red if the camera stays behind a craft that has finished.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_finished_race_is_watched_by_the_spectator() {
+    let Some(mut field) = raced_field() else {
+        return;
+    };
+    let slot = field.race.core.player_slot();
+    assert_eq!(field.race.spectated(), None);
+    let tick = field.race.core.sim.world.tick;
+    field.race.core.sim.world.ships[slot].standing.finish_tick = Some(tick);
+    field.race.core.sim.world.race[slot].finished = true;
+    for _ in 0..seconds(3.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(field.race.spectated().is_some(), "the chase camera went on");
+    assert!(field.race.off_craft_camera());
+    let watched = picture(&mut field);
+    assert!(field.race.off_craft_section(watched.eye).is_some());
+}
+
+/// Red if a wreck's camera never hands over to the spectator on a port's tick.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_wreck_hands_over_to_the_spectator() {
+    let Some(mut field) = raced_field() else {
+        return;
+    };
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.force_destroy(slot);
+    let called = field.race.core.sim.world.tick;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+        if field.race.spectated().is_some() {
+            assert!(field.race.core.sim.world.tick - called >= 240);
+            return;
+        }
+    }
+    panic!("the spectator never took over");
+}
+
+fn seconds(s: f32) -> u32 {
+    (s / TICK_SECONDS as f32) as u32
+}
+
+/// A loaded race eight seconds in, flown by the autopilot.
+fn raced_field() -> Option<Box<Field>> {
+    let image = oag_testdata::image("pulse-psp-eu.chd")?;
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    field.race.core.sim.set_autopilot(true);
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    Some(Box::new(field))
+}
+
+/// Red if a port's flight has no track panel over it, or keeps its pictures after the fade.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_flight_shows_the_track_panel_and_lets_it_go() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    field.play_flyby();
+    for _ in 0..seconds(1.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let lists = field
+        .panel_lists((0.0, 0.0, 400.0, 240.0))
+        .expect("the flight's panel");
+    assert!(!lists.top.is_empty() && !lists.body.is_empty());
+    for _ in 0..seconds(60.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(field.panel.is_none(), "the panel's pictures were kept");
 }

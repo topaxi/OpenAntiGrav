@@ -159,10 +159,16 @@ impl Race {
             crate::stage::stage!(self).throw_hit_sparks(&self.core, hits, &shown, leach);
         }
         #[cfg(not(feature = "view"))]
-        if draw && self.draws() {
-            self.fx
-                .weapons
-                .throw_hit_sparks(&self.core, hits, &fired, leach);
+        {
+            #[cfg(feature = "camera")]
+            if draw {
+                self.shake_on_hits(hits);
+            }
+            if draw && self.draws() {
+                self.fx
+                    .weapons
+                    .throw_hit_sparks(&self.core, hits, &fired, leach);
+            }
         }
     }
 
