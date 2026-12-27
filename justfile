@@ -934,6 +934,7 @@ install-desktop-file *ARGS:
     ./scripts/install-desktop-file.sh "$@"
 
 # Build and put the game on a device: `just deploy android|deck [REV | FILE] [args]`.
+# Android gets an app of its own, "OpenAntiGrav (dev)", beside the release and the nightly.
 # No REV builds this checkout; a git rev builds in a temporary worktree (removed after, artifact kept in data/deploy-builds);
 # an .apk / .AppImage is deployed as is. Android installs with `adb install -r -d`
 # (a downgrade keeps the app's data); deck copies the portable AppImage over ssh
@@ -944,7 +945,7 @@ deploy TARGET *ARGS:
     ./scripts/deploy.sh {{TARGET}} {{ARGS}}
 
 # Start the app on an adb device (asks which when several are connected) and
-# follow its log; --no-logs, --stop (cold start), --serial S. See
+# follow its log; --app release|nightly|dev, --no-logs, --stop (cold start), --serial S. See
 # scripts/launch-android.sh
 launch-android *ARGS:
     ./scripts/launch-android.sh "$@"

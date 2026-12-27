@@ -8,7 +8,8 @@
 #       [--image NAME] [--track PATH] [--cool TENTHS] [-- EXTRA_LINE...]
 #
 # Needs an app built with `OAG_APK_DEV_CLI=1 just apk`: the run passes --seed, which a shipped
-# build does not have.
+# build does not have. OAG_ANDROID_PACKAGE=org.openantigrav.game.dev takes the app
+# `OAG_APK_DEV_CLI=1 just deploy android` installs.
 #
 # Writes the app's one-shot launch file (files/oag-args.txt, docs/tools/android.md)
 # with a --race --autopilot --frame-log run, launches the installed app, waits,
@@ -37,7 +38,7 @@ done
 [[ -n $serial && -n $out ]] || { echo "usage: $0 --serial S --out FILE [...]" >&2; exit 2; }
 
 adb=(adb -s "$serial")
-pkg=org.openantigrav.game
+pkg=${OAG_ANDROID_PACKAGE:-org.openantigrav.game}
 files=/sdcard/Android/data/$pkg/files
 temperature() { "${adb[@]}" shell dumpsys battery | grep -m1 temperature | grep -oE '[0-9]+'; }
 

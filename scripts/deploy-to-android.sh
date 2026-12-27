@@ -3,10 +3,14 @@
 # Builds the Android APK and installs it over adb - the Android counterpart of
 # scripts/deploy-to-deck.sh.
 #
+# What it builds is an app of its own, "OpenAntiGrav (dev)" (org.openantigrav.game.dev), with
+# the nightly's icon: the release and the nightly on the phone stay as they are, and it plays
+# the release's games as the nightly does. An APK given with --apk is installed as what it is.
+#
 # No game data goes over here: `just push-data android`
 # (scripts/push-game-data.sh) picks which disc images, DLC, 2048/Omega packages
 # and key tables to copy, shows which are already on the phone, and puts them in
-# the app's own files dir, /sdcard/Android/data/org.openantigrav.game/files.
+# the app's own files dir, /sdcard/Android/data/org.openantigrav.game.dev/files.
 # That directory belongs to the app: uninstalling it deletes the data too;
 # `adb install -r` keeps it.
 #
@@ -37,7 +41,7 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-package="org.openantigrav.game"
+package="org.openantigrav.game.dev"
 
 skip_build=0
 given_apk=""
@@ -82,7 +86,7 @@ elif (( skip_build )); then
     apk="$(ls -t "$project_root"/target/apk/OpenAntiGrav-*-android-arm64.apk 2>/dev/null | head -n1 || true)"
     [[ -n $apk ]] || die "no APK in target/apk/. Run 'just apk' first, or drop --skip-build."
 elif (( dry_run )); then
-    echo "would run: scripts/build-apk.sh"
+    echo "would run: scripts/build-apk.sh --dev"
 else
     # The x86_64 library is only for Waydroid; a phone never loads it, so
     # building it for one doubles the build for nothing.
@@ -90,9 +94,17 @@ else
     abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
     [[ $abi == arm64-v8a ]] && apk_args=(--arm64-only)
     step "Building the APK (${abi:-unknown ABI}${apk_args[*]:+, arm64 only})"
-    apk="$("$project_root/scripts/build-apk.sh" "${apk_args[@]}" | tail -n1)"
+    apk="$("$project_root/scripts/build-apk.sh" --dev "${apk_args[@]}" | tail -n1)"
     [[ -f $apk ]] || die "build-apk.sh did not produce an APK - see the output above."
 fi
+
+# A given or kept APK may be the release or a nightly.
+if [[ -n $apk ]]; then
+    aapt2="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n1)"
+    [[ -n $aapt2 ]] || die "no aapt2 under \$ANDROID_HOME/build-tools, needed to read which app $apk is"
+    package="$("$aapt2" dump packagename "$apk")" || die "aapt2 cannot read $apk"
+fi
+echo "app: $package"
 
 app_dir="/sdcard/Android/data/$package"
 keep="/sdcard/oag-reinstall-keep"
