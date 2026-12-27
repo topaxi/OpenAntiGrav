@@ -10,15 +10,20 @@ const LAST: usize = 200;
 /// Drops the lines between the first and the last, leaving one line that says how many went.
 /// `left_out` is that count, kept by the caller from one call to the next.
 pub fn keep_ends(lines: &mut Vec<String>, left_out: &mut usize) {
+    keep(lines, left_out, FIRST, LAST);
+}
+
+/// [`keep_ends`] with the caller's own counts.
+pub fn keep(lines: &mut Vec<String>, left_out: &mut usize, first: usize, last: usize) {
     // The marker's own place.
     let marked = usize::from(*left_out > 0);
-    if lines.len() <= FIRST + marked + LAST {
+    if lines.len() <= first + marked + last {
         return;
     }
-    let drop = lines.len() - FIRST - marked - LAST;
+    let drop = lines.len() - first - marked - last;
     *left_out += drop;
     let marker = format!("... {left_out} lines left out here");
-    lines.splice(FIRST..FIRST + marked + drop, [marker]);
+    lines.splice(first..first + marked + drop, [marker]);
 }
 
 #[cfg(test)]
