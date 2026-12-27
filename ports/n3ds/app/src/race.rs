@@ -154,6 +154,7 @@ fn check(apt: &Apt, offer: &Offer, recording: &[u8]) -> Result<Vec<String>, Stri
             held: word(0),
             x: i16::from_le_bytes([record[4], record[5]]),
             y: i16::from_le_bytes([record[6], record[7]]),
+            brake: false,
         };
         let want = u64::from_le_bytes(record[8..16].try_into().unwrap_or_default());
         let before = now();
@@ -274,7 +275,7 @@ fn hud(
     lines.push(state.to_owned());
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
     lines.resize(28, String::new());
-    lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
+    lines.push("B go  A absorb  Y fire  X look".to_owned());
     lines.push("L/R brake  SELECT view  START pause".to_owned());
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
@@ -330,6 +331,7 @@ fn fly_itself(session: &mut Session) {
         held: 0,
         x: 0,
         y: 0,
+        brake: false,
     });
 }
 
@@ -372,6 +374,7 @@ fn fly_test(session: &mut Session, asked: &str) {
             held: held | down,
             x: 0,
             y: 0,
+            brake: false,
         });
     }
 }
@@ -437,7 +440,9 @@ fn front(
     if let Some(shell) = disc
         && let Some(rows) = &shell.atlases[shell::ROWS]
     {
-        return Front::new(&shown, &pick, &shell.strings, rows.line_height).map(|front| {
+        let support = machine::menu_support();
+        let line = rows.line_height;
+        return Front::serving(&support, &shown, &pick, &shell.strings, line).map(|front| {
             front
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
@@ -452,7 +457,8 @@ fn front(
     };
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
-    Front::new(
+    Front::serving(
+        &machine::menu_support(),
         &shown,
         &pick,
         &strings,
@@ -1026,7 +1032,7 @@ fn run(
                 let mode = session.field.race.core.sim.world.mode().name();
                 disc_pause = pause_trees
                     .menu(
-                        n3ds_drive::menu::SUPPORT,
+                        &machine::menu_support(),
                         &shell.strings,
                         shell.title,
                         mode,
@@ -1307,7 +1313,7 @@ fn run(
                 // Before the race's pictures take their room; a failure is told at the pause.
                 if let Some(shell) = &disc {
                     let _ = pause_trees.ready(
-                        n3ds_drive::menu::SUPPORT,
+                        &machine::menu_support(),
                         &shell.strings,
                         shell.title,
                         session.field.race.core.sim.world.mode().name(),
@@ -1360,8 +1366,8 @@ fn run(
             apply_options(&options, session, &mut audio);
             view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
-            // In a build that carries its data, ZL held as a race begins runs it silent.
-            let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
+            // In a test build, ZL held as a race begins runs it silent.
+            let off = testing && hid.keys_held().contains(KeyPad::ZL);
             audio.begin(off, session);
         }
         if fresh && autopilot && let Some(Loaded { session, .. }) = &mut race {
@@ -1371,10 +1377,19 @@ fn run(
             session.field.race.core.sim.set_autopilot(true);
         }
         let (x, y) = hid.circlepad_position();
+        let keys = hid.keys_held();
         let pad = Pad {
-            held: held(hid.keys_held()),
+            held: held(keys),
             x,
             y,
+            brake: false,
+        };
+        // A test build keeps ZL and ZR for its own keys, below.
+        let pad = if testing {
+            pad
+        } else {
+            let (zl, zr) = (keys.contains(KeyPad::ZL), keys.contains(KeyPad::ZR));
+            pad.with_triggers(options.trigger_mode(), zl, zr)
         };
         frame.whole = (passed * 1e3) as f32;
         if (passed - tick_seconds).abs() < 0.002 {
@@ -1450,7 +1465,7 @@ fn run(
                 report.push(format!("frame {frames} {what}: {figures}"));
                 report::keep_ends(&mut report, &mut left_out);
             }
-            if down.contains(KeyPad::ZR) {
+            if testing && down.contains(KeyPad::ZR) {
                 screen.settle();
                 link.shot();
             }
@@ -1629,7 +1644,7 @@ fn run(
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
-        if down.contains(KeyPad::ZR) {
+        if testing && down.contains(KeyPad::ZR) {
             screen.settle();
             link.shot();
             if still {

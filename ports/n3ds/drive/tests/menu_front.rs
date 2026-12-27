@@ -114,9 +114,11 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     assert_eq!(changed.audio.music_volume, 100);
     assert!(front.take_options().is_none(), "one save");
     assert!(front.flush_options().is_none(), "nothing left over");
-    // CONTROLS, both rows, then the program is closed with the page open.
+    // CONTROLS, all three rows, then the program is closed with the page open.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Right);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Right);
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);
@@ -124,6 +126,7 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let changed = front.flush_options().expect("unwritten");
     assert_eq!(changed.controls.scheme, "novice");
     assert_eq!(changed.controls.pilot_assist, "normal");
+    assert_eq!(changed.controls.triggers, "thrust_brake");
     assert_eq!(
         changed.audio.sfx_volume, 25,
         "what was changed before stays"
@@ -200,6 +203,32 @@ fn the_screen_size_row_is_taken_and_scales_the_hud_and_the_pages() {
     let percent = changed.graphics.hud_safe_area.expect("a picked percent");
     assert!(percent < 100, "{percent}");
     assert!((changed.screen_scale(oag_pulse::TITLE) - f32::from(percent) / 100.0).abs() < 1e-4);
+}
+
+#[test]
+fn the_new_3dss_triggers_do_what_the_desktops_do() {
+    use n3ds_drive::replay::Pad;
+    use oag_gameplay::triggers::TriggerMode;
+    let pressed = |mode, left, right| {
+        let pad = Pad::default().with_triggers(mode, left, right);
+        let at = pad.snapshot(&mut Input::default());
+        let held = [Button::Cross, Button::L, Button::R].map(|b| at.buttons.is_held(b));
+        (held, at.airbrake_left, at.airbrake_right)
+    };
+    // By default each trigger is its own airbrake, as the shoulder beside it.
+    assert_eq!(
+        pressed(TriggerMode::Airbrakes, true, false),
+        ([false, true, false], 1.0, 0.0)
+    );
+    assert_eq!(
+        pressed(TriggerMode::Airbrakes, false, true),
+        ([false, false, true], 0.0, 1.0)
+    );
+    // The other mapping: ZR thrusts, ZL brakes with both and presses neither shoulder.
+    assert_eq!(
+        pressed(TriggerMode::ThrustBrake, true, true),
+        ([true, false, false], 1.0, 1.0)
+    );
 }
 
 #[test]

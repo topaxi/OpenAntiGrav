@@ -84,7 +84,7 @@ lacks setting:controls.touch_go_zones no touch screen
 lacks setting:controls.touch_opacity no touch screen
 lacks setting:controls.touch_scheme no touch screen
 lacks setting:controls.trigger_sensitivity the shoulder buttons are digital
-lacks setting:controls.triggers no second pair of shoulder buttons
+lacks setting:controls.triggers a PSP has no second pair of triggers
 lacks setting:display.aspect fixed hardware: no display or graphics settings
 lacks setting:display.auto_load_ghost no ghosts are recorded yet
 lacks setting:display.brightness not ported yet

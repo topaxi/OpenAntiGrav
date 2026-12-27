@@ -76,6 +76,7 @@ fn main() -> Result<()> {
         held: Button::Cross.bit(),
         x: 0,
         y: 0,
+        brake: false,
     };
     let mut input = Input::default();
     for tick in 1..=ticks.parse::<u32>().context("ticks")? {

@@ -3,6 +3,7 @@
 
 use oag_display::display::CameraView;
 use oag_gameplay::ControlScheme;
+use oag_gameplay::triggers::TriggerMode;
 use oag_physics::pilot_assist::Level;
 use oag_ui::menu::{Menu, Value};
 use serde::{Deserialize, Serialize};
@@ -83,6 +84,9 @@ pub struct Pilot {
     pub scheme: String,
     #[serde(default = "pilot_assist")]
     pub pilot_assist: String,
+    /// The TRIGGERS row, as `oag_gameplay::triggers::TriggerMode` spells it.
+    #[serde(default = "triggers")]
+    pub triggers: String,
 }
 
 impl Default for Pilot {
@@ -90,6 +94,7 @@ impl Default for Pilot {
         Self {
             scheme: scheme(),
             pilot_assist: pilot_assist(),
+            triggers: triggers(),
         }
     }
 }
@@ -104,6 +109,10 @@ fn music_order() -> String {
 
 fn scheme() -> String {
     ControlScheme::default().name().into()
+}
+
+fn triggers() -> String {
+    TriggerMode::default().name().into()
 }
 
 fn pilot_assist() -> String {
@@ -127,6 +136,7 @@ impl Options {
             ("audio.speech_volume", self.audio.speech_volume.to_string()),
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
+            ("controls.triggers", self.controls.triggers.clone()),
             (
                 "graphics.camera_view",
                 self.graphics.camera_view.to_string(),
@@ -158,6 +168,7 @@ impl Options {
             "audio.speech_volume" => set_volume(&mut self.audio.speech_volume, value),
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
+            "controls.triggers" => self.controls.triggers = value.into(),
             "language" => self.language = Some(value.into()),
             "display.hud_style" => self.display.hud_style = Some(value.into()),
             "graphics.hud_safe_area" => {
@@ -173,6 +184,12 @@ impl Options {
             _ => return false,
         }
         true
+    }
+
+    /// What the triggers do; a word that names no mapping leaves the default.
+    #[must_use]
+    pub fn trigger_mode(&self) -> TriggerMode {
+        TriggerMode::from_name(&self.controls.triggers).unwrap_or_default()
     }
 
     /// Gives the race that is about to start the pilot's choices. A word that names no
@@ -225,6 +242,7 @@ mod tests {
         assert_eq!(options.audio.music_order, "sequential");
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
+        assert_eq!(options.trigger_mode(), TriggerMode::Airbrakes);
         assert_eq!(options.graphics.camera_view, CameraView::Close);
     }
 
@@ -242,6 +260,7 @@ mod tests {
         assert!(options.change("language", "German"));
         assert!(options.change("graphics.camera_view", "far"));
         assert!(options.change("graphics.hud_safe_area", "96"));
+        assert!(options.change("controls.triggers", "thrust_brake"));
         assert!(options.change("display.hud_style", "OFF"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
@@ -252,6 +271,7 @@ mod tests {
         assert_eq!(read.audio.speech_volume, 50);
         assert_eq!(read.audio.music_order, "random");
         assert_eq!(read.graphics.hud_safe_area, Some(96));
+        assert_eq!(read.trigger_mode(), TriggerMode::ThrustBrake);
         assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
     }
 

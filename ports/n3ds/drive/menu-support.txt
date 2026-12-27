@@ -22,6 +22,7 @@ serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
+serves setting:controls.triggers
 serves setting:display.hud_style
 serves setting:graphics.camera_view
 serves setting:graphics.hud_safe_area
@@ -83,7 +84,6 @@ lacks setting:controls.touch_go_zones no on-screen pads on the touch screen
 lacks setting:controls.touch_opacity no on-screen pads on the touch screen
 lacks setting:controls.touch_scheme no on-screen pads on the touch screen
 lacks setting:controls.trigger_sensitivity the shoulder buttons are digital
-lacks setting:controls.triggers a New 3DS's ZL and ZR are not mapped yet
 lacks setting:display.aspect fixed hardware: no display or graphics settings
 lacks setting:display.auto_load_ghost no ghosts are recorded yet
 lacks setting:display.brightness not ported yet

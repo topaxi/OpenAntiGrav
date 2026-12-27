@@ -181,6 +181,7 @@ fn recorded(data: &SceCtrlData) -> Pad {
         held,
         x: axis(data.lx),
         y: -axis(data.ly),
+        brake: false,
     }
 }
 
@@ -497,6 +498,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
             held: word(0),
             x: i16::from_le_bytes([record[4], record[5]]),
             y: i16::from_le_bytes([record[6], record[7]]),
+            brake: false,
         };
         let want = u64::from_le_bytes(record[8..16].try_into().unwrap_or_default());
         let before = now();

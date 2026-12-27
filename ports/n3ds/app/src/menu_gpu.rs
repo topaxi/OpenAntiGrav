@@ -226,7 +226,7 @@ pub fn disc_front(
     let mut lines = Vec::new();
     match shell::load(
         "disc",
-        n3ds_drive::menu::SUPPORT,
+        &crate::machine::menu_support(),
         title,
         language,
         &mut lines,

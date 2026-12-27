@@ -54,6 +54,18 @@ pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title, strings: &String
     menu.supply(ValueSource::HudStyles, &styles);
 }
 
+/// What the 3DS in hand serves: an old one has no ZL or ZR for the TRIGGERS row.
+#[must_use]
+pub fn support(new_model: bool) -> std::borrow::Cow<'static, str> {
+    if new_model {
+        return SUPPORT.into();
+    }
+    let none = "lacks setting:controls.triggers this 3DS has no ZL or ZR\n";
+    SUPPORT
+        .replace("serves setting:controls.triggers\n", none)
+        .into()
+}
+
 /// The shared menu as a host that serves `support` shows it, on `title`.
 ///
 /// # Errors
@@ -314,8 +326,23 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
-        let mut definition = tree(SUPPORT, strings, offer.title())?;
-        hide_racebox(&mut definition, offer.title(), SUPPORT, offer)?;
+        Self::serving(SUPPORT, offer, pick, strings, line_height)
+    }
+
+    /// [`Self::new`] on a host that serves `support`.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::new`]'s.
+    pub fn serving(
+        support: &str,
+        offer: &Offer,
+        pick: &Pick,
+        strings: &StringTable,
+        line_height: f32,
+    ) -> Result<Self, String> {
+        let mut definition = tree(support, strings, offer.title())?;
+        hide_racebox(&mut definition, offer.title(), support, offer)?;
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);

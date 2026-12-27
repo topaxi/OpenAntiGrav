@@ -1,6 +1,7 @@
 //! The pad mapping: a tick's raw input to the snapshot the simulation takes.
 
 use crate::{Button, Input, InputSnapshot};
+use oag_gameplay::triggers::{Pull, TriggerMode};
 
 /// The circle pad's usable travel from its centre, and the dead centre taken out of it
 /// (`oag_input::pad::{deadzone, STICK_DEADZONE}`). The travel is **chosen**.
@@ -28,9 +29,27 @@ pub struct Pad {
     pub held: u32,
     pub x: i16,
     pub y: i16,
+    /// Both airbrakes held by no shoulder's button ([`Pad::with_triggers`]).
+    pub brake: bool,
 }
 
 impl Pad {
+    /// The pad with a second pair of triggers, ZL and ZR, doing what `mode` has the desktop's
+    /// L2 and R2 do.
+    #[must_use]
+    pub fn with_triggers(mut self, mode: TriggerMode, left: bool, right: bool) -> Self {
+        let mut airbrakes = [0.0_f32; 2];
+        mode.bind(
+            Pull::button(left),
+            Pull::button(right),
+            &mut self.held,
+            &mut airbrakes,
+        );
+        // One side alone comes with its shoulder's button; the brake is both without one.
+        self.brake |= airbrakes[0] > 0.0 && airbrakes[1] > 0.0;
+        self
+    }
+
     /// The snapshot the simulation takes; `buttons` keeps the edges between ticks.
     pub fn snapshot(self, buttons: &mut Input) -> InputSnapshot {
         buttons.begin_frame(self.held);
@@ -43,8 +62,8 @@ impl Pad {
             buttons: *buttons,
             stick_x: larger(digital_x, axis(self.x)),
             stick_y: larger(digital_y, axis(self.y)),
-            airbrake_left: axis_of(Button::L),
-            airbrake_right: axis_of(Button::R),
+            airbrake_left: axis_of(Button::L).max(f32::from(u8::from(self.brake))),
+            airbrake_right: axis_of(Button::R).max(f32::from(u8::from(self.brake))),
         }
         .sanitised()
     }
