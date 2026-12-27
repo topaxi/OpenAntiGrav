@@ -386,6 +386,17 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("diffuse_texture_emissivealphascalar_colourtint") {
+        // The rail and gantry lamps: `D^2 * light + D.a * Constant2 * ColourTint1`, `Constant2` 1 on
+        // every instance (`docs/formats/2048-material-params.md`, "The trackside lamps").
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("ColourTint1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
         // Omega's pixel programs end the same way (`docs/formats/rcsmaterial.md`, "Omega's
         // `fc06_lambert_emissive`"); Omega Tower's gantry quad is one of them.
@@ -686,6 +697,12 @@ mod tests {
                 "fc06_effects_vscroll_emissive_alpha",
                 None,
                 Some("Constant1"),
+                AddKind::PictureAlpha,
+            ),
+            (
+                "diffuse_texture_emissivealphascalar_colourtint",
+                None,
+                Some("ColourTint1"),
                 AddKind::PictureAlpha,
             ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),

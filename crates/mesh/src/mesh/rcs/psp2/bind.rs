@@ -364,6 +364,8 @@ const VITA_PICTURE_TINT: &[(&str, &str)] = &[
     ("fc06_lambert_simple_coltint", "ColourTint"),
     ("lambert_coltint", "ColourTint"),
     ("diffuse_colourtint", "ColourTint"),
+    ("uvanim_diffuse_emissive_coltint", "Diffusecolourtint"),
+    ("uvanim_diffuse_emissive_coltint_bloom", "Diffusecolourtint"),
 ];
 
 /// A decoded picture that still has its texels, and its form.

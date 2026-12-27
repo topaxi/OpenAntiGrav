@@ -2606,6 +2606,40 @@ Tour place `tech-de-ra/grid`: 0.0823 to 0.0806, and the boards' bands sit where 
 the booth glass", `glasstest`), whose reflection and ramp are listed there as not drawn. **Omega: names checked, not wired.** It ships
 `GlassTest` with `_1` and `_2` re-cooks on Tech De Ra and Talon's Junction; its GCN programs were not read, and the loader skips PS4.
 
+## The trackside lamps (2026-12-27, `2048-obvious`)
+
+`diffuse_texture_emissivealphascalar_colourtint` dresses the rail and gantry lamps (`mr_tracklamp`) of Modesto Heights (3,146
+triangles), Amphiseum (376), Tech De Ra (212) and Talon's Junction (168). Its lit programs add, after the light and before the fog,
+
+```text
+rgb = fog(D^2 * light + D.a * Constant2 * ColourTint1 [+ D.a * spec])
+```
+
+`Constant2` (`0xef18f362`) is 1 on all 14 instances, so the add is `fc06_lambert_emmissive_alpha`'s law with `ColourTint1`
+(`0x63617681`) for `Tint`, and it is drawn as that (`psp2::emissive_add`, `AddKind::PictureAlpha`). Confidence 92. The specular is
+not drawn. Ours drew the lamps by the light alone, near black: Amphiseum's start grid goes from 0.0903 to 0.0849 rmse, its lap 67 %
+from 0.0688 to 0.0655, Tech De Ra's grid from 0.0806 to 0.0793.
+
+**`uvanim_diffuse_emissive_coltint` and `_bloom`** (Tech De Ra, Modesto Heights) are the scrolling glow layer
+(`D.a * GlowTint * E^2`) with the lit picture times `Diffusecolourtint` (`0xa9335f0c`), so they join "A picture times its colour".
+Tech De Ra's instances are white; Modesto's are not, and stand outside its six tour places. `_bloom` writes `E.a` as its alpha,
+which is not read here.
+
+**`nr_tvarray_02`** (Tech De Ra only, 312 triangles) is read and **not wired** (confidence 90):
+
+```text
+cell = TvCellTexture(uv * CellUV)          k = (cell.x^2 - parallaxOffset) * parallaxScale
+D    = DiffuseTexture((uv + V_tangent.xy * k) * (DiffuseUstretch, 1))
+G    = glintTexture(u + 2.5 * sat(2 - 2 N.V) - 1.5)
+rgb  = fog(cell.a * (D^2 + G^2))                                                       unlit
+```
+
+It covers 77 pixels of the lap 50 % place and none of the grid's or lap 17 %'s.
+
+**Omega: names checked, not wired.** It ships all four files, re-cooked, on Tech De Ra; their GCN programs were not read and the
+loader skips PS4. **HD: checked, differs:** its lamps are `diffusetextureemissivealphascalar` through `mesh::rcs::alpha_emissive`,
+and its scrolling layer is drawn already.
+
 ## The decal road's sun highlight (2026-12-27, `vita-worst`)
 
 Capital Reach's paving draws a warm, grainy glare in the original at lap 83 %; ours drew none.
@@ -2631,7 +2665,7 @@ Vita programs and HD draws these roads through its own materials.
 ## A picture times its colour (2026-12-27, `tdr-2048`)
 
 `fc06_lambert_simple_coltint` (Tech De Ra, Metropia, Ubermall, Altima), `lambert_coltint` (`square` and
-`subway`) and Amphiseum's `diffuse_colourtint` are one law under three names. The five lit fragment programs (#3, #5, #12,
+`subway`) and Amphiseum's `diffuse_colourtint` are one law under three names (two more join them in "The trackside lamps"). The five lit fragment programs (#3, #5, #12,
 #14, #16) of all seven files disassemble to the same instructions (`scripts/vita-usse.py disasm`):
 
 ```text

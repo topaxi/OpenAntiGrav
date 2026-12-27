@@ -373,7 +373,7 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
         checked += 1;
     }
     assert_eq!(checked, 21, "circuit models that ship the laser");
-    assert_eq!(tinted, 30, "tinted materials");
+    assert_eq!(tinted, 31, "tinted materials");
 }
 
 /// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of
