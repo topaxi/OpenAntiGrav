@@ -75,6 +75,16 @@ pub(super) fn bind_textures(
     // its diffuse.
     // One alpha-times-constant picture per (map, constant).
     type AlphaKey<'p> = (&'p str, [u32; 3]);
+    // The pictures a tinted material names, with their texels: one of them may also be drawn plain,
+    // or under another tint.
+    let mut tint_sources: std::collections::HashMap<&str, Option<Source>> = decoded
+        .materials
+        .iter()
+        .filter(|m| !ps4 && vita_picture_tint(m).is_some())
+        .flat_map(|m| m.samplers.iter().map(|(_, path)| (path.as_str(), None)))
+        .collect();
+    let mut tinted_pictures: std::collections::HashMap<(String, [u32; 3]), Option<super::Decoded>> =
+        std::collections::HashMap::new();
     let mut alpha_pictures: std::collections::HashMap<
         AlphaKey<'_>,
         Option<std::sync::Arc<ModelTexture>>,
@@ -146,12 +156,42 @@ pub(super) fn bind_textures(
                     crate::mesh::rcs::census::Outcome::Drawn,
                 );
             }
-            let (texture, form) = match (alpha, path) {
-                (Some(picture), _) => (picture, None),
+            // Baked from the file's own texels, before the plain picture is read: a race load hands
+            // that one to the GPU as it is decoded, with no texels left in it to multiply.
+            let tinted_picture = (!ps4)
+                .then(|| vita_picture_tint(&decoded.materials[index]))
+                .flatten()
+                .zip(path)
+                .and_then(|(tint, path)| {
+                    tinted_pictures
+                        .entry((path.to_string(), tint.map(f32::to_bits)))
+                        .or_insert_with(|| {
+                            let (map, form) = tint_source(&mut tint_sources, path, &mut *textures)?;
+                            let baked = tinted(&map, tint, SceneStore::Squared)?;
+                            Some((std::sync::Arc::new(baked), form))
+                        })
+                        .clone()
+                });
+            if tinted_picture.is_some() {
+                crate::mesh::rcs::census::claim(
+                    index,
+                    "picture_tint",
+                    crate::mesh::rcs::census::Outcome::Drawn,
+                );
+            }
+            let (texture, form) = match (tinted_picture.or(alpha.map(|p| (p, None))), path) {
+                (Some(found), _) => found,
                 (None, Some(path)) => {
-                    let entry = diffuses
-                        .entry(path.to_string())
-                        .or_insert_with(|| decode_picture(path, &mut *textures));
+                    let entry =
+                        diffuses.entry(path.to_string()).or_insert_with(|| {
+                            match tint_source(&mut tint_sources, path, &mut *textures) {
+                                Some((map, form)) => Ok((
+                                    std::sync::Arc::new(crate::mesh::texture_offer::offer(map)),
+                                    form,
+                                )),
+                                None => decode_picture(path, &mut *textures),
+                            }
+                        });
                     match entry.clone() {
                         Ok(found) => found,
                         Err(why) => {
@@ -185,27 +225,6 @@ pub(super) fn bind_textures(
                         return Err(why);
                     }
                 }
-            };
-            // Decoded again from the file: a race load hands `texture` to the GPU as it is
-            // decoded, so there are no texels left in it to multiply.
-            let tinted_picture = (!ps4)
-                .then(|| vita_picture_tint(&decoded.materials[index]))
-                .flatten()
-                .zip(path)
-                .and_then(|(tint, path)| {
-                    let (map, _) = colour_form(path, &mut *textures)?;
-                    tinted(&map, tint, SceneStore::Squared)
-                });
-            let texture = match tinted_picture {
-                Some(baked) => {
-                    crate::mesh::rcs::census::claim(
-                        index,
-                        "picture_tint",
-                        crate::mesh::rcs::census::Outcome::Drawn,
-                    );
-                    std::sync::Arc::new(baked)
-                }
-                None => texture,
             };
             let path = path.unwrap_or("constant colour");
             if let Some(form) = form {
@@ -344,6 +363,22 @@ const VITA_PICTURE_TINT: &[(&str, &str)] = &[
     ("lambert_coltint", "ColourTint"),
     ("diffuse_colourtint", "ColourTint"),
 ];
+
+/// A decoded picture that still has its texels, and its form.
+type Source = (ModelTexture, Option<GnfForm>);
+
+/// The picture at `path` with its texels, read once, where `sources` holds the path at all.
+fn tint_source(
+    sources: &mut std::collections::HashMap<&str, Option<Source>>,
+    path: &str,
+    textures: Textures<'_>,
+) -> Option<Source> {
+    let source = sources.get_mut(path)?;
+    if source.is_none() {
+        *source = colour_form(path, textures);
+    }
+    source.clone()
+}
 
 /// The colour a Vita material's picture is multiplied by, or `None` where it is `1` or the
 /// family is not one that multiplies.
