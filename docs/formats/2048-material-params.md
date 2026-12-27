@@ -2492,7 +2492,8 @@ a mean 108 where the original has 68.
 `paraboloidReflectionTex` in any of its programs and its fragment is 15 instructions shorter:
 `fog(T^2 * light + glow)`. The loader reflects only where the file's own programs declare the
 sampler. Vineta K and Metropia share one program; Chenghou Project's differs only in the alpha it
-writes.
+writes. `glass_2nduvfor_glow` compiles to a Sol 2 window's program under other parameter names
+(`texture1`, `Texture2_alpha`, `Glow_colour_strength1`; Sebenco Climb) and is drawn the same way.
 
 Not explained: Chenghou Project's background towers draw as vertical streaks, before and after
 this law, where the original shows floors, which points at the coordinate pair they are read at.
