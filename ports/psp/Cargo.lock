@@ -1132,6 +1132,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-formats",
+ "oag-race",
  "oag-rcs",
  "oag-texture",
  "oag-thread",

@@ -367,8 +367,9 @@ impl Race {
         // The chase camera follows the craft where it stands now, as a tick would have moved it.
         let target = self.view.camera_target(&self.core);
         self.view
-            .camera
-            .advance(target, &self.view.chase_params, self.core.sim.dt);
+            .rig
+            .chase
+            .advance(target, &self.view.rig.params, self.core.sim.dt);
         self.view.advance_viewpoints(&self.core);
         self.tick_cosmetics();
     }

@@ -4,6 +4,8 @@ use super::*;
 
 /// Resolved at load rather than in `Race::start`: the spline supplies the attitude, and `load` is
 /// where it is.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn resolve(
     request: Option<PoseRequest>,
     spline: &Spline,

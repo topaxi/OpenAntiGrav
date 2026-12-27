@@ -6,7 +6,7 @@ use super::*;
 pub(crate) mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub(crate) mod cameras;
 #[cfg(feature = "view")]
 pub mod campaign;

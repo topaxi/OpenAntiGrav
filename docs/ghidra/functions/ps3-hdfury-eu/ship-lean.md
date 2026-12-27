@@ -149,7 +149,7 @@ unbounded return would break, so it differs.
 **Ported**: `oag_physics::CameraLean` per craft (`Handling::camera_lean`), filled by
 `oag_raceplay::load::code_laws` under `CraftLaws::tilt_camera_lean` (HD measured; Omega and 2048
 inherited from HD). Display state: unhashed, read by no force, golden hashes unchanged. The camera
-reads it through `oag_render::camera::internal`'s `headtilt`; the lean now reaches `+/-2.1` on HD
+reads it through `oag_mesh::camera::internal`'s `headtilt`; the lean now reaches `+/-2.1` on HD
 where the Pulse law capped at `+/-1`.
 
 ## The HUD sway, read and measured 2026-10-21 (`hd-cockpit-lean`, `hd-hud-sway`)
@@ -237,7 +237,7 @@ S   += f30 * team[0x58] * dot(B, d) * B + f30 * team[0x54] * dot(C, d) * C + K *
 
 (`f30` the clamped `dt`; `K` a TOC constant not read.) So `ship+0x6a5c` is **how far the sprung eye
 lags its anchor along the craft's up axis**, one tick old, and Hud_Update's `15 * ship+0x6a5c` is
-that lag in HUD units. It is the same spring `oag_render::camera::chase::Chase` runs for the
+that lag in HUD units. It is the same spring `oag_mesh::camera::chase::Chase` runs for the
 external rigs.
 
 Measured on RPCS3 under the same stick script (`scripts/rpcs3-hd-sway-poll.py`,

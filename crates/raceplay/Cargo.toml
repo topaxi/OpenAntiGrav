@@ -100,6 +100,9 @@ craft-shadow = ["dep:oag-mesh"]
 # The speed plans written out and read back, for a port whose processor takes seconds to
 # learn them (`src/speed_plan/baked.rs`).
 baked-plans = ["dep:postcard", "oag-ai/serde"]
+# The follow camera of a race without what draws it (`src/race_camera.rs`): `view`'s, and a
+# port's.
+camera = ["fx"]
 # What a HUD shows of a race, and the disc's HUD loaded (`src/readout.rs`, `src/hud.rs`):
 # `view`'s, and a port's that paints the draw list itself.
 hud = ["dep:oag-hud", "dep:oag-mesh", "dep:oag-ui"]
@@ -118,6 +121,7 @@ endrace-pages = ["dep:oag-ui", "dep:oag-ui-screens"]
 # What `Team Selection` offers for each team (`src/ship_select.rs`): `view`'s, and a port's.
 ship-select = ["endrace-pages", "dep:oag-mesh"]
 view = [
+    "camera",
     "endrace-pages",
     "ship-select",
     "sound",

@@ -172,8 +172,8 @@ so 20-40 by default). Ranking is payoff times the chance the lane touches the co
   `crates/raceplay/src/camera.rs:744` (in `RaceView::vertical_fov`, `:683`) and
   `crates/raceplay/src/viewpoint.rs:467` (in `extra_vertical_fov`, `:449`):
   `2.0 * ((authored * 0.5).tan() * widen).atan()`. Both then call
-  `oag_render::camera::fit_vertical_fov` (`crates/render/src/camera/mod.rs:75`).
-  The authored 65 is held in three places: `crates/render/src/camera/craft_view.rs:58`
+  `oag_mesh::camera::fit_vertical_fov` (`crates/mesh/src/camera/mod.rs:75`).
+  The authored 65 is held in three places: `crates/mesh/src/camera/craft_view.rs:58`
   `FOV_DEGREES`, `crates/mesh/src/mesh/lod.rs:36` `REFERENCE_FOV_DEGREES`, and the
   handling XML `<InternalCamera fov="65">` read into `self.view.internal_params.fov`.
 - **The payoff.** A mod camera FOV curve (lane) needs a third input to the same chain.

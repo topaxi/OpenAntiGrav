@@ -517,7 +517,7 @@ impl Scene {
         // Swung onto the exit, what stands behind it clipped. The frustum and the section test
         // keep the plain matrix: the swing tilts the far plane.
         let view_projection = portal
-            .and_then(|p| oag_render::camera::portal::oblique_near(p.projection, p.exit_plane))
+            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane))
             .map_or(view_projection, |oblique| {
                 oblique * race.view.view(&race.core)
             });

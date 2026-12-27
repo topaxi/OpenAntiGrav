@@ -188,7 +188,7 @@ fn a_missing_element_is_an_error() {
 ///
 /// **HD's team files omit the attribute** (`<InternalCamera fov="65" height="0"
 /// length="3" pitch="0"/>` on Feisar) where its Zone and Detonator ships keep
-/// it. Only the cockpit view applies it (`oag_render::camera::internal`); an
+/// it. Only the cockpit view applies it (`oag_mesh::camera::internal`); an
 /// `Option` keeps a typo from becoming a silent zero.
 #[test]
 fn an_absent_headtilt_is_none_and_a_broken_one_is_still_an_error() {

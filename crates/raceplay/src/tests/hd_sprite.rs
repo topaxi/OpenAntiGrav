@@ -120,7 +120,7 @@ fn a_wider_projection_dims_a_far_window_sprite() {
         race.core.ship().physics.body.orientation;
     let base = |vfov_deg: f32| {
         let projection =
-            oag_render::camera::projection(vfov_deg.to_radians(), 16.0 / 9.0, 0.1, 1000.0);
+            oag_mesh::camera::projection(vfov_deg.to_radians(), 16.0 / 9.0, 0.1, 1000.0);
         race.sprite_flares(projection, |_| false)
             .expect("the tuning carries a query")
             .crafts

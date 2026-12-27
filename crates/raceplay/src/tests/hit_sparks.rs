@@ -324,14 +324,14 @@ fn a_weapon_hit_shakes_the_players_camera_and_nobody_elses() {
     on_rival[3].landed = true;
     race.hit_sparks(&on_rival, false, true);
     assert!(
-        !race.view.contact.shake.active(),
+        !race.view.rig.shake.active(),
         "a rival's hit shook our camera"
     );
 
     race.hit_sparks(&landed_on_player(), false, true);
-    assert!(race.view.contact.shake.active());
+    assert!(race.view.rig.shake.active());
     // Magnitude 0.6, as authored: the wall path's `severity * 0.3` at 2.0.
-    assert!((race.view.contact.shake.magnitude() - 0.6).abs() < 1e-5);
+    assert!((race.view.rig.shake.magnitude() - 0.6).abs() < 1e-5);
 }
 
 /// The craft's `camera_shake_multiplier` scales the size of what the camera is armed with, not
@@ -341,8 +341,8 @@ fn a_crafts_multiplier_scales_the_armed_shake() {
     let mut race = race_with_locators(six_locators());
     race.core.sim.hit_shake.craft_scale[0] = 0.2;
     race.hit_sparks(&landed_on_player(), false, true);
-    assert!((race.view.contact.shake.magnitude() - 0.12).abs() < 1e-5);
-    assert!((race.view.contact.shake.duration() - 0.6).abs() < 1e-5);
+    assert!((race.view.rig.shake.magnitude() - 0.12).abs() < 1e-5);
+    assert!((race.view.rig.shake.duration() - 0.6).abs() < 1e-5);
 }
 
 /// The shake a landed hit by `weapon` leaves on the player's camera, `(size, seconds)`, under a
@@ -372,7 +372,7 @@ fn shake_of(
     let mut hits = landed_on_player();
     hits[0].weapon = Some(weapon);
     race.hit_sparks(&hits, weapon == Weapon::LeachBeam, true);
-    let shake = &race.view.contact.shake;
+    let shake = &race.view.rig.shake;
     shake
         .active()
         .then(|| (shake.magnitude(), shake.duration()))

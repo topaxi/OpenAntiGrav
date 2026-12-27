@@ -122,7 +122,7 @@ the wreck rule is `Looks::hull_wreck`. 2048 and Omega run `DestroyedCraft::HD` t
 | 2 | wired: `WO_SHIP_EXPLOSION` on entering state 4, `4.0` rows behind the model, no Pulse shockwave | `craft_flash`, `wreck_fx::throw_wreck_explosion` |
 | 3 | wired 2026-11-23 (`hd-wreck-sound`): see "Sound on HD" below | `oag_raceplay::destroyed_cues`, `oag_sound::sfx::slot_held` |
 | 4 | not wired (65) | open |
-| 5 | wired 2026-11-23 (`destroy-cameras-wire`): `DestroyedCraft::camera` is `DestroyCamera::HD`, mode 8's station view, rates and 8 s hand-back ([destroy-camera.md](destroy-camera.md), "Wired") | `oag_raceplay::destroy_camera`, `oag_render::camera::destroy` |
+| 5 | wired 2026-11-23 (`destroy-cameras-wire`): `DestroyedCraft::camera` is `DestroyCamera::HD`, mode 8's station view, rates and 8 s hand-back ([destroy-camera.md](destroy-camera.md), "Wired") | `oag_raceplay::destroy_camera`, `oag_mesh::camera::destroy` |
 | 6 | **not wired**: the compound collider and death kick (open items 1 and 2) | open |
 | 7 | not wired | open |
 | 8, 13, 15, 16 | the Eliminator route is the existing Pulse mechanism, unchanged and with Pulse's timers (`raceplay::eliminator`) | open for HD's own timers |

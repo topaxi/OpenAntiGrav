@@ -23,7 +23,7 @@ pub struct Camera {
     /// generation rather than a defect in it: **Wipeout HD's team files drop
     /// the attribute** where its own mode ships still carry it, and both parse.
     /// Nothing in this project applies it anyway - see
-    /// `oag_render::camera::internal`, which carries the value and documents
+    /// `oag_mesh::camera::internal`, which carries the value and documents
     /// why it does not roll the view by it - so an absent one costs nothing
     /// beyond having to say so here.
     pub headtilt: Option<f32>,

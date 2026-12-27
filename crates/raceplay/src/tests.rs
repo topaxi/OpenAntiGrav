@@ -602,7 +602,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         },
         // The cockpit view. `length` positive puts the eye ahead of the
         // craft's origin, which is the sign the original's own measured
-        // sample pins - see `oag_render::camera::internal`.
+        // sample pins - see `oag_mesh::camera::internal`.
         internal: InternalParams {
             fov: 65.0,
             headtilt: Some(3.0),
@@ -611,7 +611,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
             pitch: 0.0,
         },
         // The look-back view: three units behind the origin, no pitch.
-        backward: oag_render::camera::backward::BackwardParams {
+        backward: oag_mesh::camera::backward::BackwardParams {
             fov: 65.0,
             length: 3.0,
             pitch: 0.0,

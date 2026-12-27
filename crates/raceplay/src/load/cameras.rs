@@ -6,10 +6,12 @@
 //! the lines describing them, and nothing else in the loader touches it.
 
 use super::*;
-use oag_render::camera::backward::BackwardParams;
+use oag_mesh::camera::backward::BackwardParams;
+use oag_mesh::camera::internal::InternalParams;
 
 /// The far chase rig, the close one, and the cockpit, with their report lines.
 #[allow(clippy::too_many_arguments)]
+#[inline(never)]
 pub(super) fn resolve(
     title: &oag_title::Title,
     stats: &oag_tables::handling::Stats,
@@ -21,13 +23,26 @@ pub(super) fn resolve(
     report: &mut Vec<String>,
 ) -> (ChaseParams, ChaseParams, InternalParams, BackwardParams) {
     let far = stats.external_camera_far;
-    let chase = crate::camera::chase_params_for(far, title, options.mode);
+    // The title's view matrix: a shear where the original's camera node is one. The lock-on's
+    // rig in the simulation load never draws, so it sets its own flag.
+    let sheared = title
+        .race
+        .craft_laws
+        .is_some_and(|laws| laws.chase_view_sheared.value);
+    let shear = |params: ChaseParams| ChaseParams {
+        view_sheared: sheared,
+        ..params
+    };
+    let chase = shear(crate::camera::chase_params_for(far, title, options.mode));
     // The other two views the player can cycle to, read from the same document
     // and through the same conversion - so the sign convention is reconciled in
     // exactly one place for both external blocks, which is what
     // `chase_pos_length` exists for.
-    let chase_close =
-        crate::camera::chase_params_for(stats.external_camera_close, title, options.mode);
+    let chase_close = shear(crate::camera::chase_params_for(
+        stats.external_camera_close,
+        title,
+        options.mode,
+    ));
     let internal = InternalParams {
         fov: stats.internal_camera.fov,
         headtilt: stats.internal_camera.headtilt,
@@ -70,7 +85,7 @@ pub(super) fn resolve(
         internal.height,
         internal.length,
         internal.pitch,
-        oag_render::camera::internal::AIM_DISTANCE,
+        oag_mesh::camera::internal::AIM_DISTANCE,
     ));
 
     report.push(format!(
@@ -80,7 +95,7 @@ pub(super) fn resolve(
         backward.length,
         backward.rise,
         backward.pitch,
-        oag_render::camera::internal::AIM_DISTANCE,
+        oag_mesh::camera::internal::AIM_DISTANCE,
         stats.backward_camera.height,
     ));
 

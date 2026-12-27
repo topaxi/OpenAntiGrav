@@ -85,7 +85,7 @@ pub struct InternalParams {
 /// Where the eye sits: rigidly on the ship, with no spring, raised by `lift`.
 ///
 /// `lift` is the craft's smoothed Quake wave height (`entity+0x870`), added to
-/// the eye height along the ship's up (confidence 92, measured 2026-10-26,
+/// the eye height along the ship's up (confidence 92,
 /// `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`). The caller
 /// passes the value after this tick's update, where the original's rig reads
 /// last frame's: one tick apart, **chosen, not measured**.

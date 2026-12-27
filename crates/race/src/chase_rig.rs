@@ -5,7 +5,7 @@
 //! target through a virtual chase camera that never lags (`oag_raceplay`'s
 //! `lock`), and the locks are hashed state. So they live here, below the
 //! renderer, and the sprung camera that chases them is
-//! `oag_render::camera::chase::Chase`, whose module documentation records what
+//! `oag_mesh::camera::chase::Chase`, whose module documentation records what
 //! is read off the original and what is this project's choice. Plain `Vec3`
 //! arithmetic, no transcendental.
 
@@ -14,7 +14,7 @@ use oag_core::math::Vec3;
 /// The seven values one `<ExternalCameraFar>` or `<ExternalCameraClose>` block
 /// carries, plus the one scale the original applies to a rig from outside it.
 ///
-/// Deliberately not `Default`: see `oag_render::camera::chase`'s module
+/// Deliberately not `Default`: see `oag_mesh::camera::chase`'s module
 /// documentation, which is the rest of this rig.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChaseParams {
@@ -55,7 +55,7 @@ pub struct ChaseParams {
     /// 480x272 aspect - settled 2026-08-09 at confidence 94 by reading
     /// `g_camera_fov_degrees` (`0x08b34310`) off the running game. Nothing here
     /// converts it anyway: a caller that wants a projection matrix passes
-    /// radians to `oag_render::camera::projection`, which keeps the conversion at a call
+    /// radians to `oag_mesh::camera::projection`, which keeps the conversion at a call
     /// site rather than assumed in a library.
     ///
     /// *This field used to say the unit was unrecovered.* It was, from M4 until
@@ -105,7 +105,7 @@ pub fn scaled_about(target: Target, params: &ChaseParams, point: Vec3) -> Vec3 {
 /// vertical term because the original applies it after the spring rather than
 /// before, and drops the scale because the original applies that after the
 /// spring too. The two are the same point once the spring has settled, which is
-/// why this is still the right answer for `oag_render::camera::chase::Chase::snapped` and for any caller
+/// why this is still the right answer for `oag_mesh::camera::chase::Chase::snapped` and for any caller
 /// asking "where would the eye be if nothing were lagging".
 #[must_use]
 pub fn anchor(target: Target, params: &ChaseParams) -> Vec3 {
@@ -122,7 +122,7 @@ pub fn anchor(target: Target, params: &ChaseParams) -> Vec3 {
 /// `anchorPos` in `Ship_UpdateCameraRigs` (`0x08845ed0`), which is
 /// `shipPos + fwd * pos_length` with **no `up` term** - the vertical offset is
 /// added to the sprung result afterwards, so it never lags and the spring only
-/// ever works in the plane through the ship. See `oag_render::camera::chase`.
+/// ever works in the plane through the ship. See `oag_mesh::camera::chase`.
 #[must_use]
 pub fn spring_anchor(target: Target, params: &ChaseParams) -> Vec3 {
     target.position - target.forward * params.pos_length

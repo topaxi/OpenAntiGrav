@@ -5,11 +5,13 @@
 //! links no `wgpu`, so a model is built, tested and compared without a device.
 //!
 //! - [`mesh`] decodes a model into one portable vertex and index buffer.
+//! - [`camera`] is the camera maths: free, chase, cockpit, look back, wreck, shake, projection.
 //! - [`orbit`] is the viewer's orbit camera, which the pipeline frames a model with.
 //! - [`pvs`] places draw calls into the track's authored visibility sections and answers which
 //!   may be drawn: the first tier of the two-tier cull.
 //! - [`stereo`] is the 3D eye law: the offset and image shift of each eye from the game camera.
 
+pub mod camera;
 pub mod card;
 pub mod craft_shadow;
 pub mod gantry;

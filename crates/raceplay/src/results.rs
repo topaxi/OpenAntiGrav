@@ -271,7 +271,7 @@ impl Race {
         // Before the destroy camera eases - see `between_ticks`.
         self.view.capture_poses(&self.core);
         let dt = self.core.sim.dt;
-        self.view.contact.shake.advance(dt);
+        self.view.rig.shake.advance(dt);
         self.view.advance_seat_shakes(dt);
         self.view.advance_bomb_blast_models(dt);
         self.view.advance_wreck_fx(&self.core);

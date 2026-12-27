@@ -52,6 +52,10 @@ impl Race {
         #[cfg(feature = "hud")]
         self.core.incoming.clear();
         let evaluations = self.tick_body(inputs);
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        if !self.quiet {
+            self.advance_port_camera();
+        }
         self.post_air_brake_cue(inputs);
         // Before the race-over line, so an asked-for end is announced like a crossing's.
         #[cfg(feature = "view")]
@@ -88,7 +92,7 @@ impl Race {
         // impact lands in shows the shake at progress 0 and the next one at
         // one tick - where advancing at the end of the tick would show the
         // impact frame already one tick in. Measured, see
-        // `oag_render::camera::shake`.
+        // `oag_mesh::camera::shake`.
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_shakes(&self.core);

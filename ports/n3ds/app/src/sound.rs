@@ -350,7 +350,7 @@ impl Audio {
 
 /// The listener is the chase camera the picture is drawn from.
 fn listener(session: &Session) -> oag_audio::Listener {
-    oag_raceplay::sound::listener_of_view(session.view().0)
+    oag_raceplay::sound::listener_of_view(session.picture().view)
 }
 
 impl Drop for Audio {

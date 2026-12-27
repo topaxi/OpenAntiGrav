@@ -1975,6 +1975,7 @@ dependencies = [
  "oag-display",
  "oag-gameplay",
  "oag-hud",
+ "oag-mesh",
  "oag-physics",
  "oag-pulse",
  "oag-race",
@@ -2522,6 +2523,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-formats",
+ "oag-race",
  "oag-rcs",
  "oag-texture",
  "oag-thread",
@@ -2784,7 +2786,6 @@ dependencies = [
  "oag-mesh",
  "oag-mesh-render",
  "oag-pulse",
- "oag-race",
  "oag-shader-check",
  "oag-texture",
  "oag-vex",
@@ -2869,6 +2870,7 @@ dependencies = [
  "oag-tables",
  "oag-texture",
  "oag-title",
+ "thiserror 2.0.21",
  "zip",
 ]
 

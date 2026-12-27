@@ -1,4 +1,4 @@
-//! Pins `oag_render::camera::shake` against the original running, frame by frame.
+//! Pins `oag_mesh::camera::shake` against the original running, frame by frame.
 //!
 //! Every [`Frame`] below is one call of Pulse PSP's `Camera_SubmitScene`
 //! (`0x08878874`, PSP USA) read through PPSSPP v1.20.4's debugger on
@@ -33,7 +33,7 @@
 
 use oag_core::Rng;
 use oag_core::math::{Mat4, Vec3};
-use oag_render::camera::shake::{DURATION_SECONDS, MAGNITUDE_SCALE, Shake, Side};
+use oag_mesh::camera::shake::{DURATION_SECONDS, MAGNITUDE_SCALE, Shake, Side};
 
 struct Frame {
     capture: &'static str,

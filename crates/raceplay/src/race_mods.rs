@@ -27,6 +27,8 @@ impl std::fmt::Debug for Finder {
 
 /// The entries `finder` names for the `mounted` ids and the `ran` ones, none without one; its failure goes in
 /// `report`, and the recording of that race then lists no race mods.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 #[must_use]
 pub fn gather(
     finder: Option<&Finder>,

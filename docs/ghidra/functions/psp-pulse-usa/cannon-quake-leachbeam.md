@@ -3619,7 +3619,7 @@ complete field sweep, not a live read of the chase eye).
 
 Ours now runs this law: `oag_weapons::projectile::quake` (`raw_lift`, `update_lift`, `smooth_lift`,
 `apply_hits` on the rising edge of `h > 0.1`), the mine trip in `Race::advance_quake`, and
-`oag_render::camera::internal::eye` taking `Ship::quake_lift`. Held at the peak (12 units) on a
+`oag_mesh::camera::internal::eye` taking `Ship::quake_lift`. Held at the peak (12 units) on a
 standing craft, the cockpit view's gantry sign edge moves 285 px down in a 1440x816 frame
 (184 to 469; an upper bound, about 24 px per unit of `h`). On a real pass over a standing craft
 `h` rises over 7 ticks to 6.72 (0, 1.57, 2.93, 4.10, 5.11, 5.97, 6.72) and decays by `1 - 8 * dt` a
