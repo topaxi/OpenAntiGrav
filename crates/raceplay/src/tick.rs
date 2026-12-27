@@ -51,6 +51,10 @@ impl Race {
         }
         #[cfg(feature = "hud")]
         self.core.incoming.clear();
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        if !self.quiet {
+            self.step_port_shake();
+        }
         let evaluations = self.tick_body(inputs);
         #[cfg(all(feature = "camera", not(feature = "view")))]
         if !self.quiet {

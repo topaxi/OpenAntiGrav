@@ -224,8 +224,14 @@ pub mod weapon_poses;
 pub const VIEW: bool = cfg!(feature = "view");
 #[cfg(feature = "view")]
 mod ammo_gauge;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod cockpit_hit;
+#[cfg(feature = "camera")]
+pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
+#[cfg(feature = "camera")]
+pub use load::load_flight;
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
+pub use load::load_panel as load_track_panel;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]
@@ -245,7 +251,7 @@ mod demo;
 mod demo_follow;
 #[cfg(feature = "view")]
 pub mod demo_overlay;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod destroy_camera;
 mod destroyed_cues;
 mod detonator;
@@ -281,7 +287,7 @@ pub mod extensions;
 mod field;
 #[cfg(feature = "view")]
 mod field_sparks;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod finish_camera;
 mod finished_thrust;
 #[cfg(feature = "view")]
@@ -324,7 +330,7 @@ pub mod hull_gather;
 mod hull_shake;
 #[cfg(feature = "hud")]
 mod incoming_warnings;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod intro_camera;
 pub mod lap_messages;
 pub mod launch_hover;
@@ -453,7 +459,7 @@ mod texture_sink;
 mod tick;
 pub mod timeline;
 pub mod tournament;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub mod track_panel;
 pub mod track_race;
 pub mod transit;

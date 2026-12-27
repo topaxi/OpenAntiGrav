@@ -168,7 +168,55 @@ pub fn draw_lists(
     }
 }
 
+/// A panel placed on a window: the upper bar, the lower bar and the paragraph, and the grid
+/// `x` the wipe has reached, which the upper bar's last draw (the name) and the paragraph are
+/// clipped to.
+#[derive(Debug, Clone)]
+pub struct Anchored {
+    pub top: Vec<Draw>,
+    pub bottom: Vec<Draw>,
+    pub body: Vec<Draw>,
+    pub right: f32,
+}
+
 impl DrawLists {
+    /// Places the panel on a window of `viewport`. **Chosen, not measured** (the original ran at
+    /// one aspect): on a window taller than the authored shape the top bar is flush to the top
+    /// edge and the bottom bar to the bottom edge, each moved by the rows the window shows beyond
+    /// the grid, as the front end's chrome is (`oag_ui::bands`); wider, the bars repeat outward
+    /// to the window's edges.
+    #[must_use]
+    pub fn anchored(mut self, viewport: (f32, f32, f32, f32)) -> Anchored {
+        let (_, _, w, h) = viewport;
+        let extra = oag_ui::bands::extra_rows(oag_display::space::Space::PSP, viewport);
+        let visible_width = SCREEN_HEIGHT * w / h.max(1.0);
+        self.extend_width((visible_width - SCREEN_WIDTH) * 0.5);
+        let split = |keep: bool| -> Vec<Draw> {
+            let by = if keep { extra } else { -extra };
+            self.frame
+                .iter()
+                .zip(&self.frame_bottom)
+                .filter(|(_, bottom)| **bottom == keep)
+                .map(|(d, _)| {
+                    let mut d = d.clone();
+                    d.shift_y(by);
+                    d
+                })
+                .collect()
+        };
+        let (top, bottom) = (split(false), split(true));
+        let mut body = self.body;
+        for draw in &mut body {
+            draw.shift_y(extra);
+        }
+        Anchored {
+            top,
+            bottom,
+            body,
+            right: self.right,
+        }
+    }
+
     /// Widens the bars to cover a window wider than the authored 480, by `extra` screen units on
     /// each side (rounded up to whole tiles so the hexagon pattern keeps its phase): the black
     /// fill and the tile repeat outward, each half of a rule stretches to the new edge, and the

@@ -13,8 +13,8 @@ use oag_raceplay::weapon_fx::placed::models::Standing;
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    blasts, camera, cards, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene,
-    shadow, ship, weapons,
+    blasts, camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving,
+    panel, scene::Scene, shadow, ship, weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
@@ -46,6 +46,9 @@ pub(crate) struct World {
     /// The benchmark's change to the order of the solid draws.
     pub(crate) variant: Variant,
     pub(crate) flame: flame::Flame,
+    pub(crate) hit_static: cockpit_static::Static,
+    /// The track panel over the flight, while the race has one up.
+    pub(crate) panel: Option<Box<panel::Panel>>,
     pub(crate) weapons: weapons::Weapons,
     pub(crate) blasts: blasts::Blasts,
     /// What the load has to say, for the console's log.
@@ -164,6 +167,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         twice: false,
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
+        hit_static: cockpit_static::Static::default(),
+        panel: None,
         weapons: weapons::Weapons::load()?,
         blasts,
         notes,
@@ -188,7 +193,12 @@ impl World {
                 })
                 .map_or(u64::MAX, |point| point.visible)
         };
-        let in_sight = visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position);
+        // A camera away from the craft draws by where it is, not by the craft.
+        let in_sight = if session.field.race.off_craft_camera() {
+            visible_from(eye_at)
+        } else {
+            visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position)
+        };
         let circuit = (0..self.circuit.draws.len())
             .filter(|&i| {
                 let draw = &self.circuit.draws[i];
@@ -381,11 +391,15 @@ impl World {
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
+                self.hit_static.draw(screen);
                 let mut count = self.countdown.as_mut().filter(|_| counting);
                 if let Some(countdown) = count.take_if(|countdown| countdown.under_hud()) {
                     countdown.draw(screen);
                 }
                 self.hud.draw(screen);
+                if let Some(panel) = &mut self.panel {
+                    panel.draw(screen);
+                }
                 if let Some(countdown) = count {
                     countdown.draw(screen);
                 }

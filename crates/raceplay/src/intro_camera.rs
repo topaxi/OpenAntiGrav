@@ -326,8 +326,9 @@ impl Race {
     /// **Called by the windowed session and by nothing else**: a headless run, a capture and every
     /// test drive [`Race::tick`] from tick 0 and never see a flyby.
     pub fn begin_intro(&mut self) -> bool {
-        match &mut self.view.intro {
-            Some(intro) if self.view.camera_override.is_none() => {
+        let free = self.imposed().is_none();
+        match &mut self.rig_mut().intro {
+            Some(intro) if free => {
                 let was = intro.playing();
                 intro.begin();
                 if intro.playing() && !was {
@@ -343,23 +344,28 @@ impl Race {
     /// imposed from outside. What the session asks before [`Self::begin_intro`].
     #[must_use]
     pub fn intro_to_play(&self) -> bool {
-        self.view.intro.as_ref().is_some_and(|intro| {
-            !intro.finished() && (intro.playing() || self.view.camera_override.is_none())
-        })
+        #[cfg(feature = "view")]
+        let free = self.view.camera_override.is_none();
+        #[cfg(not(feature = "view"))]
+        let free = self.camera.imposed_pose.is_none();
+        self.rig()
+            .intro
+            .as_ref()
+            .is_some_and(|intro| !intro.finished() && (intro.playing() || free))
     }
 
     /// The archive entry of the voice-over the flyby will start, for the session to have decoded
     /// before the flyby reaches it.
     #[must_use]
     pub fn intro_voice_entry(&self) -> Option<&str> {
-        self.view.intro.as_ref()?.voice.as_deref()
+        self.rig().intro.as_ref()?.voice.as_deref()
     }
 
     /// Whether the flyby's title has the race's sound effects sound under it
     /// ([`IntroCamera::plays_race_sounds`]).
     #[must_use]
     pub fn intro_plays_race_sounds(&self) -> bool {
-        self.view
+        self.rig()
             .intro
             .as_ref()
             .is_some_and(IntroCamera::plays_race_sounds)
@@ -367,7 +373,7 @@ impl Race {
 
     /// Takes the audio calls the flyby has raised since the last call, in order.
     pub fn take_intro_cues(&mut self) -> Vec<IntroCue> {
-        self.view
+        self.rig_mut()
             .intro
             .as_mut()
             .map_or_else(Vec::new, |intro| std::mem::take(&mut intro.cues))
@@ -377,7 +383,7 @@ impl Race {
     /// with nobody to press would wait on it for ever.
     #[must_use]
     pub fn intro_ends_only_by_skip(&self) -> bool {
-        self.view
+        self.rig()
             .intro
             .as_ref()
             .is_some_and(IntroCamera::ends_only_by_skip)
@@ -386,7 +392,7 @@ impl Race {
     /// A pointer press on the flyby: skips it as a held Cross does, as soon as the lock lifts.
     /// The pointer's half of the panel's input - the panel itself has no button to press.
     pub fn skip_intro(&mut self) {
-        if let Some(intro) = &mut self.view.intro {
+        if let Some(intro) = &mut self.rig_mut().intro {
             intro.request_skip();
         }
     }
@@ -394,7 +400,7 @@ impl Race {
     /// Ticks the flyby has run, whether it is still playing or has ended.
     #[must_use]
     pub fn intro_ticks(&self) -> u32 {
-        self.view.intro.as_ref().map_or(0, IntroCamera::ticks)
+        self.rig().intro.as_ref().map_or(0, IntroCamera::ticks)
     }
 
     /// One flyby tick that no input can change: nobody's Cross or click skips it, so it plays
@@ -412,6 +418,7 @@ impl Race {
     /// person's skip ends it for everyone (chosen, not measured).
     pub fn tick_intro(&mut self, inputs: &PlayerInputs) {
         // Before the flyby moves the camera - see `between_ticks`.
+        #[cfg(feature = "view")]
         self.view.capture_poses(&self.core);
         let world = &self.core.sim.world;
         let held = (0..world.ship_count.into())
@@ -419,21 +426,27 @@ impl Race {
             .chain([world.primary_slot()])
             .any(|slot| inputs.get(slot).buttons.is_held(Button::Cross));
         let dt = self.core.sim.dt;
-        let Some(intro) = &mut self.view.intro else {
+        let Some(intro) = &mut self.rig_mut().intro else {
             return;
         };
         let was = intro.playing();
-        self.view.camera_override = intro.step(held, dt);
-        if was && !intro.playing() {
+        let pose = intro.step(held, dt);
+        let ended = was && !intro.playing();
+        let ticks = intro.ticks();
+        *self.imposed() = pose;
+        if ended {
             debug!(
                 "pre-race flyby: ends after {} tick(s){}",
-                intro.ticks(),
+                ticks,
                 if held { ", Cross held" } else { "" }
             );
             // `RaceMode_UpdateIntro` starts `ScreenFlash` kind 10 as its camera substate ends:
             // 0.7 s of white, its keys and duration the executable's (no falloff). The flash
             // advances on the race ticks that follow. Pulse PSP's node only (`screen_flash`).
+            #[cfg(feature = "view")]
             self.view.start_flash(oag_fx::flash::INTRO_END, Vec3::ZERO);
+            #[cfg(not(feature = "view"))]
+            self.fx.weapons.flash(oag_fx::flash::INTRO_END, Vec3::ZERO);
         }
     }
 
@@ -444,15 +457,21 @@ impl Race {
     /// tick 0), and every frame of it would be blurred against the first.
     #[must_use]
     pub fn motion_tick(&self) -> u64 {
-        self.core.sim.world.tick + self.view.intro.as_ref().map_or(0, |i| u64::from(i.ticks()))
+        self.core.sim.world.tick
+            + self
+                .rig()
+                .intro
+                .as_ref()
+                .map_or(0, |i| u64::from(i.ticks()))
     }
 
     /// Where the track-description panel is, while it is on screen: up through the flyby, then
     /// fading out as the chase view returns. `None` before the flyby, with none, and once it has
     /// faded. The panel's own timing is [`oag_ui_screens::track_panel`]; the clock is the 60 Hz tick.
     #[must_use]
+    #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
     pub fn track_panel_progress(&self) -> Option<oag_ui_screens::track_panel::Progress> {
-        let intro = self.view.intro.as_ref()?;
+        let intro = self.rig().intro.as_ref()?;
         let tick = 1.0 / 60.0;
         let progress = oag_ui_screens::track_panel::Progress {
             entered: intro.ticks() as f32 * tick,
@@ -475,7 +494,11 @@ impl Race {
     pub fn hud_shown(&self) -> bool {
         // A Zone craft's end hides the HUD at the blast (`zone-destroy.md`, row Z9: the race
         // manager clears its bits on leaving the racing phase).
-        if self.core.sim.zone_end().is_some() && self.view.zone_end_age().is_some() {
+        #[cfg(feature = "view")]
+        let zone_over = self.view.zone_end_age().is_some();
+        #[cfg(not(feature = "view"))]
+        let zone_over = true;
+        if self.core.sim.zone_end().is_some() && zone_over {
             return false;
         }
         // A Detonator craft's blast hides it the same way while the end plays.
@@ -484,11 +507,19 @@ impl Race {
         }
         // Looking back clears the HUD's visible bit where the title's `PlayerStatus_Update`
         // does (`oag_title::RaceDefaults::look_back_hides_hud`).
-        if self.view.look_back_hides_hud && self.looks_back() {
+        #[cfg(feature = "view")]
+        let back = self.looks_back();
+        #[cfg(not(feature = "view"))]
+        let back = self.looking_back();
+        if self.rig().look_back_hides_hud && back {
             return false;
         }
-        if self.view.hud_waits_for_go
-            && self.view.capture_hud.is_none()
+        #[cfg(feature = "view")]
+        let posed = self.view.capture_hud.is_some();
+        #[cfg(not(feature = "view"))]
+        let posed = false;
+        if self.rig().hud_waits_for_go
+            && !posed
             && oag_race::RaceState::thrust_gated(self.core.sim.world.tick)
         {
             return false;
@@ -496,7 +527,7 @@ impl Race {
         // **One answer for the whole screen under a split**: the primary's
         // flyby and `hud_delay` gate every view's HUD, since the other views
         // have no flyby of their own. Chosen, not measured.
-        match &self.view.intro {
+        match &self.rig().intro {
             Some(intro) if intro.playing() => false,
             Some(intro) if intro.finished() => self.core.sim.world.tick >= intro.hud_delay(),
             _ => true,
@@ -513,6 +544,6 @@ impl RaceView {
     /// while this holds.
     #[must_use]
     pub fn in_intro(&self) -> bool {
-        self.intro.as_ref().is_some_and(IntroCamera::playing)
+        self.rig.intro.as_ref().is_some_and(IntroCamera::playing)
     }
 }

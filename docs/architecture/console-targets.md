@@ -108,8 +108,24 @@ KICK and CHASE CAMERA rows, and the flaps of every craft. A port calls
 `Race::camera_picture` and draws; the camera and flaps move inside `Race::tick`. Like the
 desktop, the eye snaps on a respawn only when the simulation counts a jump.
 
-Not shared with the consoles: the flights a transit seat or the demo camera flies, and the lift a
-Quake wave gives the camera.
+The same code gives the consoles:
+
+- the impact shake on a wall, craft or weapon hit and on the two explosions of the player's craft;
+- the static a weapon hit throws over the cockpit view;
+- the flight over the grid before the start, skipped by Cross as on the desktop, with the track
+  panel over it (`oag_raceplay::track_panel`, placed by `DrawLists::anchored`; its pictures go
+  once it has faded). The 3DS converter keeps the flight's camera file
+  (`oag_raceplay::load_flight`), since its own races do not read it;
+  a data folder converted before that plays no flight and says so;
+- the circuit's own camera on the player's wreck, and the spectator behind the end-race panels.
+
+While the camera stands away from the craft (the last three) a port masks its draws by that
+camera's own section (`Race::off_craft_section`), not by the craft's. Each console draws the
+static's two strips itself; the node, its offsets and its noise are the camera's.
+
+Not shared with the consoles: the flights a transit seat or the demo camera flies, the lift a
+Quake wave gives the camera, the d-pad on the race-end photo screen and the flight's
+voice-over.
 
 The PSP draws the flaps of the ISO's hulls only. The converted-folder race behind the `quick.txt`
 measuring words, which a player's card has no files for, keeps them shut.
@@ -128,3 +144,13 @@ CI does not run it yet. A job needs that nightly with the `rust-src` component
 (`dtolnay/rust-toolchain` with `components: rust-src`, as `pages.yml` does) and
 `just check-consoles`. A job without the toolchain would be green having checked
 nothing, so it should also fail on the word `SKIPPED`.
+
+## Draw code per console
+
+The track panel over the flight and the cockpit static have one draw file per
+console (`ports/psp/race/src/{panel,cockpit_static}.rs`,
+`ports/n3ds/app/src/{panel,cockpit_static}.rs`). The limit is the GPU interface:
+the PSP takes GE command lists (`sceGu`), the 3DS takes `citro3d` state and
+buffers, and neither runs the desktop's `wgpu`. Layout, timing, wipe and the
+view the static shows in are shared code.
+

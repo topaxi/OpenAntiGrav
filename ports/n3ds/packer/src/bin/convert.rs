@@ -285,8 +285,11 @@ fn main() -> Result<()> {
     let mut sound = Sound::new(sound::RATE);
     // Every team some grid has flown.
     let mut dealt = BTreeSet::new();
+    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
     for &mode in &lists.modes {
         for Item { entry, .. } in lists.circuits.of(mode) {
+            // The flight over the grid: a console's race reads it, this program's does not.
+            oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
             for Item { id: team, .. } in &lists.teams {
                 for (index, class) in lists.classes.iter().enumerate() {
                     let choice = choice(mode, entry, team, &class.id);
@@ -320,7 +323,6 @@ fn main() -> Result<()> {
             .load_effects(image, &choice)
             .map_err(|e| anyhow!("{e}"))?;
     }
-    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
     // A player's race deals its grid afresh, out of a roster that may be larger than one.
     for team in title.teams {
         let entry = field::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);

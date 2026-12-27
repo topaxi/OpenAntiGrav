@@ -11,6 +11,7 @@ use oag_sound::{Audio, Volume, settings::Settings};
 
 use crate::field::{Choice, Field};
 use crate::voices::{self, Command, Tracker};
+use oag_raceplay::intro_camera::IntroCue;
 
 /// The DSP's own rate on a 3DS.
 pub const RATE: u32 = 32_728;
@@ -201,6 +202,19 @@ impl Sound {
         let Some(sounds) = &self.race else {
             return;
         };
+        for cue in field.race.take_intro_cues() {
+            match cue {
+                IntroCue::SilenceEffects => self.audio.silence_sfx(),
+                IntroCue::FadeInEffects { per_tick } => self.audio.fade_in_sfx(per_tick),
+                // The voice-over is a disc song no console decodes yet.
+                IntroCue::Start(_) | IntroCue::Stop => {}
+            }
+        }
+        // As the desktop's: under the flight a title that fades its effects in hears the
+        // circuit, and any other stays silent.
+        if field.race.flying_grid() && !field.race.intro_plays_race_sounds() {
+            return;
+        }
         let sim = &mut field.race.core.sim;
         let queued = Queued {
             cues: sim.drain_cues(),

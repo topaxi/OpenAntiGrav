@@ -169,7 +169,8 @@ impl Race {
         };
         let node = self
             .view
-            .finish_camera
+            .rig
+            .director
             .as_ref()
             .and_then(|director| director.node_eye_near(craft.position));
         Some((craft, node))

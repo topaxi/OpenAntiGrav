@@ -158,6 +158,7 @@ impl PortWeaponFx {
         )
     }
 
+    #[inline(never)]
     pub(crate) fn advance_flares(&mut self, core: &SimRace) {
         if !self.armed {
             return;
@@ -215,6 +216,7 @@ impl PortWeaponFx {
     }
 
     /// The Bomb blasts' own tick, and the wall bursts of what bounced since `before` was read.
+    #[inline(never)]
     pub(crate) fn advance_blasts(&mut self, core: &SimRace, before: &super::BeforeProjectileStep) {
         if self.bomb_blasting {
             bomb::advance(&mut self.bomb_blasts, self.shockwave_fades, core.sim.dt);
@@ -378,7 +380,7 @@ impl PortWeaponFx {
 
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
-    fn flash(&mut self, kind: flash::Kind, at: Vec3) {
+    pub(crate) fn flash(&mut self, kind: flash::Kind, at: Vec3) {
         if let Some(screen) = &mut self.screen_flash {
             screen.start(kind, at);
         }
@@ -394,19 +396,25 @@ impl PortWeaponFx {
     }
 
     /// The washes a craft's destruction starts, once a tick after the destroyed-craft pass.
+    /// Returns the player's edges, which the camera shakes by.
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
-    pub(crate) fn advance_destroyed(&mut self, core: &SimRace) {
+    pub(crate) fn advance_destroyed(&mut self, core: &SimRace) -> Edges {
         // The edges step every tick, armed or not: they are the one holder of them on a port.
         let player = core.player_slot();
+        let mut players = Edges::default();
         for slot in 0..usize::from(core.sim.world.ship_count) {
             let position = core.sim.world.ships[slot].physics.body.position;
+            let edges = self.craft_edges.step(&core.sim, slot);
+            if slot == player {
+                players = edges;
+            }
             let Edges {
                 wrecked,
                 out_of_race,
                 blew_up,
                 ..
-            } = self.craft_edges.step(&core.sim, slot);
+            } = edges;
             if !self.armed {
                 continue;
             }
@@ -427,6 +435,7 @@ impl PortWeaponFx {
                 self.explode(core, slot, model);
             }
         }
+        players
     }
 
     fn explode(&mut self, core: &SimRace, slot: usize, model: Mat4) {

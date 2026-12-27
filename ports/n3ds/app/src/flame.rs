@@ -75,7 +75,7 @@ pub struct Flame {
 }
 
 /// An RGBA8 picture of power-of-two sides, sampled with wrapping coordinates.
-fn texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Texture> {
+pub(crate) fn texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Texture> {
     if !width.is_power_of_two() || !height.is_power_of_two() || width < 8 || height < 8 {
         return None;
     }

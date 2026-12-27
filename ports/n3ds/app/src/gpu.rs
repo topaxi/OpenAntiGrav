@@ -858,6 +858,20 @@ impl Gpu {
         self.flat = on;
     }
 
+    /// Keeps the drawing left of `x`, in the top screen's pixels; `None` lets it all through.
+    /// The target stands on its side, so the screen's left is the far end of its long axis.
+    pub fn clip_right(&mut self, x: Option<f32>) {
+        let edge = x.map_or(HEIGHT, |x| x.clamp(0.0, HEIGHT as f32).round() as i32);
+        let mode = match x {
+            Some(_) => ctru_sys::GPU_SCISSOR_NORMAL,
+            None => ctru_sys::GPU_SCISSOR_DISABLE,
+        };
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            c3d::C3D_SetScissor(mode, 0, (HEIGHT - edge) as u32, WIDTH as u32, HEIGHT as u32);
+        }
+    }
+
     /// The state of what is drawn flat over the frame: no depth, both faces, blended.
     pub fn over(&mut self, additive: bool) {
         let destination = if additive {

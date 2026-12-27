@@ -23,7 +23,7 @@ pub(super) fn rule(
 pub(super) fn read(
     archives: &mut oag_assets::source::Archives,
     track: &str,
-    options: &crate::Options,
+    mode: oag_race::Mode,
     rule: Option<&'static oag_title::pre_race::PreRace>,
     report: &mut Vec<String>,
 ) -> Option<(GridCamera, &'static oag_title::pre_race::PreRace)> {
@@ -35,7 +35,7 @@ pub(super) fn read(
     let (directory, file) = track.rsplit_once('\\')?;
     let reversed = file.to_ascii_lowercase().contains("reversed");
     let mut found = None;
-    for name in rule.grid_files(options.mode.name(), reversed) {
+    for name in rule.grid_files(mode.name(), reversed) {
         let entry = format!(r"{directory}\{name}");
         match archives.read_name(&entry) {
             Ok(blob) => {
@@ -57,6 +57,20 @@ pub(super) fn read(
         None => format!("pre-race flyby: {entry} has no playable gridCamera"),
     });
     grid.map(|grid| (grid, rule))
+}
+
+/// Reads the flight a race of `mode` on `track` plays over the grid, for a converter that
+/// has to keep the file: it builds its races with the `view` feature, so no race it loads
+/// reads it the way a console's does.
+pub fn load_flight(
+    archives: &mut oag_assets::source::Archives,
+    title: &oag_title::Title,
+    track: &str,
+    mode: oag_race::Mode,
+    report: &mut Vec<String>,
+) -> bool {
+    let pre_race = rule(title, archives);
+    read(archives, track, mode, pre_race, report).is_some()
 }
 
 /// The entry of the circuit `track`'s flyby voice-over, or `None` where the title plays none or
@@ -107,6 +121,7 @@ fn track_id(
     ids.next().map(|t| t.id)
 }
 
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 /// The track-description panel for the circuit `track`, or `None` off Pulse's PSP disc and when
 /// anything it needs will not read. Says which in `report`.
 pub(super) fn read_panel(
@@ -141,6 +156,7 @@ pub(super) fn read_panel(
     crate::track_panel::read(archives, &id, &strings, (menu, default), report)
 }
 
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 /// The title's languages and the chosen one's string table, for a screen the race draws.
 pub(super) fn language(
     archives: &mut oag_assets::source::Archives,
@@ -171,6 +187,7 @@ pub(super) fn language(
     (languages, strings)
 }
 
+#[cfg(feature = "view")]
 /// The screen an attract demo draws over its race, when this is a demo and the title authors
 /// one. Says which part will not read in `report`.
 pub(super) fn read_demo_screen(
@@ -195,4 +212,18 @@ pub(super) fn read_demo_screen(
         report,
     );
     crate::demo_overlay::read(archives, &screen, strings, font, hud.space, report)
+}
+
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
+/// The panel of the circuit `track`, for a port that loads its own race; the desktop's load
+/// reads it with the rest of the view.
+pub fn load_panel(
+    archives: &mut oag_assets::source::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    language: Option<&str>,
+    report: &mut Vec<String>,
+) -> Option<crate::track_panel::Assets> {
+    let rule = rule(title, archives);
+    read_panel(archives, title, track, rule, language, report)
 }
