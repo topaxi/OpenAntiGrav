@@ -818,7 +818,7 @@ fn read_models(team: &Node) -> Vec<TeamModel> {
 }
 
 impl Team {
-    #[cfg(feature = "view")]
+    #[cfg(feature = "ship-select")]
     /// Each of `variant_ids`' own ratings, for a title whose ratings sit on
     /// the model rather than the team ([`Self::models`]): a variant id is a
     /// directory suffix on such a title (`""`, `"_c1"`, `"_n1"` on HD - see
