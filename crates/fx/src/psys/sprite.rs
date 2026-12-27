@@ -49,7 +49,7 @@
 //! the sheet holds lower levels too ([`chain`]).
 
 mod chain;
-mod packing;
+pub(crate) mod packing;
 
 pub use chain::{ATLAS_LEVELS, GUTTER};
 
@@ -387,6 +387,11 @@ impl Sheet {
         self.placed.push((sprite.clone(), rect));
         self.generation += 1;
         Some(rect)
+    }
+
+    /// Drops the copy of each placed sprite, which only a later [`Self::place`] reads.
+    pub(super) fn forget_placed(&mut self) {
+        self.placed = Vec::new();
     }
 
     /// The sheet's texels down to the last row any sprite reaches

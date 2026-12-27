@@ -90,6 +90,18 @@ impl Library {
         self.sheet = sheet;
     }
 
+    /// Lets every emitter's decoded sprite go, for a caller that has read the sheet and draws
+    /// from it: the sheet and each emitter's rectangle on it stay. Call it after the last
+    /// [`Self::repack_if_unplaced`] and before taking a [`Self::get`] handle.
+    pub fn release_sprites(&mut self) {
+        for (_, effect) in &mut self.effects {
+            for spec in &mut std::sync::Arc::make_mut(effect).emitters {
+                spec.sprite = None;
+            }
+        }
+        self.sheet.forget_placed();
+    }
+
     /// Places a sprite of this project's own on the sheet, after every effect's, and
     /// returns its rectangle as [`Sheet::place`] does. Appended last so no
     /// effect's own rectangle moves.

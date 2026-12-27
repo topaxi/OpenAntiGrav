@@ -142,7 +142,13 @@ impl System {
                 && !matches!(spec.blend, Blend::Distort)
             {
                 let (age, half, alpha, colour) = self.look(spec, particle);
-                if let Some(alpha) = guard::depth_law(effect, spec, particle, cull.near, alpha) {
+                if cull
+                    .seen
+                    .is_some_and(|cone| !cone.sees_particle(particle, half))
+                {
+                } else if let Some(alpha) =
+                    guard::depth_law(effect, spec, particle, cull.near, alpha)
+                {
                     let out: &mut Vec<GpuVertex> = match spec.blend {
                         Blend::Additive => additive,
                         Blend::AlphaOver => alpha_over,

@@ -67,6 +67,7 @@ fn quads(
             let (mut additive, mut over) = (Vec::new(), Vec::new());
             let cull = Cull {
                 hidden: &[],
+                seen: None,
                 guard: band.as_ref(),
                 near: None,
             };

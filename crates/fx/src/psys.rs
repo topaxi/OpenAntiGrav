@@ -59,12 +59,12 @@ mod path;
 pub mod playback;
 mod pool;
 mod pre_age;
+pub mod small_sheet;
 pub mod spawn;
 pub mod sprite;
-pub use near::{Cull, NearEye, NearLaw};
+pub use near::{Cull, NearEye, NearLaw, ViewCone};
 pub use path::{effect_path, effect_path_in};
 pub mod streak;
-
 pub use colour::{ColourLaw, ColourMode, LIGHT, detonator_mine_blast_entry, light_blend};
 use emitter_state::EmitterState;
 pub use error::Error;

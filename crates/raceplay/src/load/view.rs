@@ -875,6 +875,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             track: &track,
             vex_geometry,
             mode: options.mode,
+            scenery: true,
         },
         &mut effects,
         &mut report,

@@ -56,6 +56,8 @@ pub struct Cull<'a> {
     pub near: Option<NearEye>,
     /// [`Stage`](super::Stage) instances this view leaves out, the viewed craft's own.
     pub hidden: &'a [super::Playing],
+    /// What the camera can see, for a renderer that does no work on a particle outside it.
+    pub seen: Option<&'a ViewCone>,
 }
 
 impl Cull<'_> {
@@ -64,8 +66,58 @@ impl Cull<'_> {
         guard: None,
         near: None,
         hidden: &[],
+        seen: None,
     };
 }
+
+/// A camera's view as four slopes: a sphere outside it draws nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ViewCone {
+    eye: Vec3,
+    right: Vec3,
+    up: Vec3,
+    forward: Vec3,
+    /// The tangents of the half angles, and their secants.
+    tan: [f32; 2],
+    reach: [f32; 2],
+}
+
+impl ViewCone {
+    /// `tan` is the tangent of half the angle across and down.
+    #[must_use]
+    pub fn new(eye: Vec3, right: Vec3, up: Vec3, forward: Vec3, tan: [f32; 2]) -> Self {
+        Self {
+            eye,
+            right,
+            up,
+            forward,
+            tan,
+            reach: tan.map(|t| (1.0 + t * t).sqrt()),
+        }
+    }
+
+    /// Whether any of a sphere lies inside.
+    #[must_use]
+    pub fn sees(&self, centre: Vec3, radius: f32) -> bool {
+        let offset = centre - self.eye;
+        let depth = offset.dot(self.forward);
+        depth > -radius
+            && offset.dot(self.right).abs() <= depth * self.tan[0] + radius * self.reach[0]
+            && offset.dot(self.up).abs() <= depth * self.tan[1] + radius * self.reach[1]
+    }
+
+    /// Whether any of `particle`'s quad can lie inside: a sphere over its two ends, as wide as
+    /// the longest cap or diagonal `half` gives it.
+    pub(super) fn sees_particle(&self, particle: &Particle, half: f32) -> bool {
+        let (near, far) = (particle.position, particle.origin);
+        let middle = (near + far) * 0.5;
+        self.sees(middle, (far - near).length() * 0.5 + half * MOST_REACH)
+    }
+}
+
+/// The furthest a quad's corner stands from its particle, in half sizes: a capped bar's cap of
+/// the largest authored aspect, and its width.
+const MOST_REACH: f32 = 4.0;
 
 impl NearEye {
     pub(super) fn depth(&self, particle: &Particle) -> f32 {

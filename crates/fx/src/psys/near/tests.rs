@@ -26,6 +26,7 @@ const CULL: Cull<'static> = Cull {
     hidden: &[],
     guard: None,
     near: Some(EYE),
+    seen: None,
 };
 
 /// One billboard of half size `size` and alpha 1, under `law` with cap `cap`.
@@ -212,4 +213,32 @@ fn the_heat_haze_quads_follow_the_law_too() {
         out
     };
     assert!(haze(0.5).is_empty());
+}
+
+#[test]
+fn a_particle_outside_the_view_is_built_into_nothing() {
+    let effect = billboard_effect(1.0, None, None);
+    let cone = ViewCone::new(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::NEG_Z, [1.0, 0.5]);
+    assert!(cone.sees(Vec3::new(0.0, 0.0, -10.0), 1.0));
+    assert!(
+        cone.sees(Vec3::new(10.5, 0.0, -10.0), 1.0),
+        "a sphere touching the edge"
+    );
+    assert!(!cone.sees(Vec3::new(20.0, 0.0, -10.0), 1.0));
+    assert!(!cone.sees(Vec3::new(0.0, 0.0, 10.0), 1.0), "behind");
+    let at = |x: f32| {
+        let mut system = System::new();
+        let place = Vec3::new(x, 0.0, -10.0);
+        system.ignite(&effect, place, 1.0);
+        system.advance(&effect, 1.0 / 60.0, place, Vec3::Y, &mut Rng::new(7));
+        let (mut additive, mut alpha) = (Vec::new(), Vec::new());
+        let cull = Cull {
+            seen: Some(&cone),
+            ..Cull::NONE
+        };
+        system.extend_vertices(&mut additive, &mut alpha, &effect, Vec3::X, Vec3::Y, cull);
+        additive.len() + alpha.len()
+    };
+    assert!(at(0.0) > 0);
+    assert_eq!(at(200.0), 0);
 }

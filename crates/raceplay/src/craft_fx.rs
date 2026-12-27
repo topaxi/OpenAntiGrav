@@ -35,6 +35,9 @@ pub struct SparkArt {
     pub library: psys::Library,
     /// The title's collision spark, `None` where it did not load.
     pub spark: Option<Arc<psys::Effect>>,
+    /// Whether its strips are built screen-parallel, as a PSP source's are
+    /// ([`psys::Cull::guard`]).
+    pub psp_strips: bool,
 }
 
 /// Loads a single-source race's effects as the race loader does. `vex_geometry` is true for a
@@ -60,16 +63,59 @@ pub fn spark_art(
             track,
             vex_geometry,
             mode,
+            scenery: true,
         },
         &mut library,
         report,
     );
     library.repack_if_unplaced();
+    art_of(archives, title, library)
+}
+
+/// [`spark_art`] for a program that draws the craft's weapon effects and no scenery or weather,
+/// from a sheet it cuts itself: the decoded sprites are let go once placed.
+pub fn weapon_art(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    mode: Mode,
+    report: &mut Vec<String>,
+) -> SparkArt {
+    let mut library = psys::Library::new();
+    crate::load::effect_library::load(
+        crate::load::effect_library::Sources {
+            archives,
+            craft: &mut None,
+            title,
+            craft_title: title,
+            track,
+            vex_geometry: false,
+            mode,
+            scenery: false,
+        },
+        &mut library,
+        report,
+    );
+    library.repack_if_unplaced();
+    library.release_sprites();
+    art_of(archives, title, library)
+}
+
+fn art_of(
+    archives: &oag_assets::Archives,
+    title: &'static oag_title::Title,
+    library: psys::Library,
+) -> SparkArt {
     let spark = title
         .effect_on(Trigger::CollisionSpark)
         .and_then(|spec| library.get(spec.effect))
         .cloned();
-    SparkArt { library, spark }
+    let psp_strips = title.looks.measured_draws.applies(archives.layout.platform);
+    SparkArt {
+        library,
+        spark,
+        psp_strips,
+    }
 }
 
 /// [`spark_art`] for a program that draws the collision spark and no other effect: the
@@ -85,11 +131,7 @@ pub fn collision_spark_art(
         library.chain_every_sprite();
     }
     crate::load::effect_library::load_collision_spark(archives, title, track, &mut library, report);
-    let spark = title
-        .effect_on(Trigger::CollisionSpark)
-        .and_then(|spec| library.get(spec.effect))
-        .cloned();
-    SparkArt { library, spark }
+    art_of(archives, title, library)
 }
 
 /// The exhaust flicker seed for one craft.

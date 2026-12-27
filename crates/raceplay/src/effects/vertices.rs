@@ -45,6 +45,7 @@ impl Race {
         psys::Cull {
             guard: None,
             hidden: &[],
+            seen: None,
             near: Some(psys::NearEye {
                 eye: camera.position,
                 forward: -camera.back,
