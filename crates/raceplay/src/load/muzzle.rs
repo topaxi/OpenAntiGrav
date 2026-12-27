@@ -15,6 +15,8 @@ use oag_core::math::Vec3;
 /// Eliminator's forced skin, as `oag_livery::load` resolves them): `None` where the
 /// hull authors none, where the version's class id is unread, or where the
 /// hull cannot be read at all (reported).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn per_slot(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
@@ -53,6 +55,8 @@ pub(super) fn per_slot(
 /// The hull file every slot flies in place of its team's ordinary one, `None` for the
 /// ordinary one: the circuit's own, else the slot's variant where the team ships it. A mode
 /// with a craft of its own swaps none.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn slot_hulls(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
@@ -134,6 +138,8 @@ fn hull_entry(
 /// the livery reads the same pair from, in the same order (the hull, then the `Locators.vex`
 /// beside it), so the simulation and the drawn flash agree. `[None, None]` off Detonator, and a
 /// side the hull authors none for is `None`.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn cannon_flash(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,

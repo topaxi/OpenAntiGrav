@@ -15,6 +15,8 @@ use oag_tables::handling;
 use oag_title::craft_laws::CraftLaws;
 
 /// Fills `handling` from the title's compiled-in laws wherever `class` authors nothing.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn apply(
     handling: &mut oag_physics::Handling,
     stats: &handling::Stats,

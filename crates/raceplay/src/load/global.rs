@@ -99,6 +99,8 @@ pub(super) fn read(
 /// Every measured disc authors a `VECTOR` block here, Pulse's included, so the
 /// presence of one says nothing about whether a title offers the rung. That is
 /// decided by the per-team files, via `oag_title::SpeedClasses`.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn resolve(
     global: Option<&handling::Global>,
     circuit: Option<&handling::Global>,
