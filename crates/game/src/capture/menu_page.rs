@@ -1453,7 +1453,8 @@ pub(super) fn picker_stills(
     ) {
         Ok((show, blobs)) => {
             *sprites = sprites.extended(&blobs, &mut report);
-            let alpha = (seconds.unwrap_or(SETTLED_SECONDS) / crate::preview::CARD_FADE_SECONDS)
+            let alpha = (seconds.unwrap_or(SETTLED_SECONDS)
+                / oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS)
                 .clamp(0.0, 1.0);
             let draws = show
                 .draws_fading(
@@ -1462,7 +1463,7 @@ pub(super) fn picker_stills(
                     &|src| sprites.get(src),
                 )
                 .into_iter()
-                .map(|draw| crate::preview::fade_draw(draw, alpha))
+                .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
                 .collect();
             (draws, layout.mode3d_model(&show))
         }
