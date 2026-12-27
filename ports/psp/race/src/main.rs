@@ -1219,6 +1219,7 @@ fn race(
             down,
             &data,
             session.field.race.core.sim.world.mode().name(),
+            session.views.picked(),
             &mut |error| report.say(format!("no pause screen: {error}")),
         );
         restart |= press.restart;

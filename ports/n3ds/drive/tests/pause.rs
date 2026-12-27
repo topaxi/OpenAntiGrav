@@ -19,9 +19,20 @@ const CONSOLES: [(&str, &str); 2] = [
 ];
 
 fn open(support: &str, options: &Options) -> Pause {
+    let mut options = options.clone();
+    let view = options.graphics.camera_view;
+    open_on(support, &mut options, &mut ViewPick::new(view), view).0
+}
+
+fn open_on(
+    support: &str,
+    options: &mut Options,
+    view: &mut ViewPick,
+    now: CameraView,
+) -> (Pause, bool) {
     let menu = pause_menu(support, &pause_words(), oag_pulse::TITLE, "single_race")
         .expect("the pause page");
-    Pause::new(menu, options)
+    Pause::open(menu, options, view, now)
 }
 
 struct Host {
@@ -126,4 +137,24 @@ fn the_races_view_does_not_write_over_a_picked_one() {
     assert_eq!(pick.taken(CameraView::Close), None);
     assert_eq!(pick.taken(CameraView::Far), Some(CameraView::Far));
     assert_eq!(pick.taken(CameraView::Far), None);
+}
+
+#[test]
+fn a_view_chosen_with_select_is_on_the_row_as_the_pages_open() {
+    for (console, support) in CONSOLES {
+        let mut options = Options::default();
+        options.graphics.camera_view = CameraView::Close;
+        let mut view = ViewPick::new(CameraView::Close);
+        let (pause, taken) = open_on(support, &mut options, &mut view, CameraView::Internal);
+        assert!(taken, "{console}");
+        assert_eq!(options.graphics.camera_view, CameraView::Internal);
+        assert_eq!(
+            pause.menu().value_of("graphics.camera_view"),
+            Some(CameraView::Internal.to_string().as_str()),
+            "{console}"
+        );
+        // Taken once: the row's own change is not written over by the parked race.
+        let (_, again) = open_on(support, &mut options, &mut view, CameraView::Internal);
+        assert!(!again, "{console}");
+    }
 }

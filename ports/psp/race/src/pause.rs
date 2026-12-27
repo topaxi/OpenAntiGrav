@@ -167,6 +167,7 @@ impl<'a> Pausing<'a> {
         down: CtrlButtons,
         data: &SceCtrlData,
         mode: &str,
+        view: CameraView,
         note: &mut impl FnMut(&str),
     ) -> Press {
         let mut press = Press::default();
@@ -203,9 +204,9 @@ impl<'a> Pausing<'a> {
         } else if start && self.disc.is_none() {
             let command = self.flow.press(Key::Start);
             if command == Some(Command::Pause)
-                && let Some(front) = self.front.as_deref()
+                && let Some(front) = self.front.as_deref_mut()
             {
-                match front.pause_menu(mode) {
+                match front.pause_menu(mode, &mut self.view, view) {
                     Ok(menu) => self.disc = Some(menu),
                     Err(error) => note(&error),
                 }

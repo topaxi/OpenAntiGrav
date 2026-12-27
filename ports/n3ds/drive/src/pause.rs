@@ -31,16 +31,25 @@ pub struct Pause {
 }
 
 impl Pause {
-    /// `menu` is [`crate::shell::pause_menu`]'s; its rows are put on what `options` holds.
+    /// `menu` is [`crate::shell::pause_menu`]'s; its rows are put on what `options` holds, after
+    /// the view the race is on `now` is taken over where SELECT changed it. `true` where it was,
+    /// for the caller to write.
     #[must_use]
-    pub fn new(mut menu: Menu, options: &Options) -> Self {
+    pub fn open(
+        mut menu: Menu,
+        options: &mut Options,
+        view: &mut ViewPick,
+        now: CameraView,
+    ) -> (Self, bool) {
+        let taken = view.taken(now).map(|view| options.graphics.camera_view = view);
         options.seed(&mut menu);
         menu.settle();
-        Self {
+        let pause = Self {
             menu,
             unwritten: Unwritten::default(),
             screens: None,
-        }
+        };
+        (pause, taken.is_some())
     }
 
     /// The disc's authored screens of the race held ([`oag_ui_screens::shell::pause`]).

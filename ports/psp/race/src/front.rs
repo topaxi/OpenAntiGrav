@@ -21,7 +21,7 @@ use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::choice;
 use n3ds_drive::naming::Naming;
-use n3ds_drive::pause::{Asked, Pause};
+use n3ds_drive::pause::{Asked, Pause, ViewPick};
 use oag_ui_screens::shell::pause::PauseScreens;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
@@ -405,17 +405,25 @@ impl Front {
         }
     }
 
-    /// The disc's pause pages for a race in `mode`, on the options as kept.
-    pub fn pause_menu(&self, mode: &str) -> Result<Pause, String> {
-        shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)
-            .map(|menu| {
-                let screens = self
-                    .offer
-                    .title()
-                    .pause_menu
-                    .and_then(|table| self.pause_screens.for_mode(table, mode));
-                Pause::new(menu, &self.settings.options).with_screens(screens)
-            })
+    /// The disc's pause pages for a race in `mode`, on the options as kept, the view the race
+    /// is on `now` taken over first ([`Pause::open`]).
+    pub fn pause_menu(
+        &mut self,
+        mode: &str,
+        view: &mut ViewPick,
+        now: oag_display::display::CameraView,
+    ) -> Result<Pause, String> {
+        let menu = shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)?;
+        let screens = self
+            .offer
+            .title()
+            .pause_menu
+            .and_then(|table| self.pause_screens.for_mode(table, mode));
+        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now);
+        if taken {
+            self.keep_view_row();
+        }
+        Ok(pause.with_screens(screens))
     }
 
     /// One tick on the pause pages: what was changed stands in the settings, and on the card once
@@ -614,12 +622,18 @@ impl Front {
     pub fn keep_camera_view(&mut self, view: oag_display::display::CameraView) {
         if self.settings.options.graphics.camera_view != view {
             self.settings.options.graphics.camera_view = view;
-            self.menu.seed(
-                "graphics.camera_view",
-                &oag_ui::menu::Value::Text(view.to_string()),
-            );
-            self.keep();
+            self.keep_view_row();
         }
+    }
+
+    #[inline(never)]
+    fn keep_view_row(&mut self) {
+        let view = self.settings.options.graphics.camera_view;
+        self.menu.seed(
+            "graphics.camera_view",
+            &oag_ui::menu::Value::Text(view.to_string()),
+        );
+        self.keep();
     }
 
     /// Writes a row changed on the page in view, as the program is left.

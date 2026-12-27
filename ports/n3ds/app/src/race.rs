@@ -1429,7 +1429,16 @@ fn run(
                         .title
                         .pause_menu
                         .and_then(|table| shell.pause_screens.for_mode(table, mode));
-                    (Pause::new(menu, &options).with_screens(screens), naming)
+                    let (pause, taken) = Pause::open(
+                        menu,
+                        &mut options,
+                        &mut view_pick,
+                        session.views.picked(),
+                    );
+                    if taken && !testing {
+                        picks::keep(&session.pick, &options);
+                    }
+                    (pause.with_screens(screens), naming)
                 });
                 // What is held as START is pressed is not a press on the page.
                 menu_input.begin_frame(menu_held(hid.keys_held()));
