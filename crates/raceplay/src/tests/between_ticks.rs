@@ -96,7 +96,7 @@ fn a_sheared_view_blends_without_gaining_a_tilt_of_its_own() {
         let heading = degrees.to_radians();
         let forward = Vec3::new(heading.cos(), -0.1, heading.sin()).normalize();
         let eye = Vec3::new(degrees * 0.1, 5.0, 0.0);
-        oag_render::camera::chase::sheared_look_at(eye, eye + forward * 10.0, Vec3::Y)
+        oag_mesh::camera::chase::sheared_look_at(eye, eye + forward * 10.0, Vec3::Y)
     };
     for step in 0..180 {
         let (from, to) = (step as f32 * 2.0, step as f32 * 2.0 + 2.0);

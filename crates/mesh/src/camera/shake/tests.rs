@@ -103,7 +103,7 @@ fn a_stronger_hit_rotates_further_at_the_moment_of_impact() {
 /// size: the first rotation is `(0.25 + 0.1) * magnitude` about `up`, the
 /// second `0.1 * magnitude` about `forward`, both in the original's sense.
 /// Measured: `3e-7` against the running original, see
-/// `crates/render/tests/shake_ground_truth.rs`.
+/// `crates/mesh/tests/shake_ground_truth.rs`.
 #[test]
 fn at_the_moment_of_impact_both_rotations_contribute() {
     let mut shake = Shake::new();

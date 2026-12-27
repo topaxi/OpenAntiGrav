@@ -243,7 +243,7 @@ ordering. See also [frame pacing](../psp/frame-pacing.md).
       rather than a hidden dependency of this milestone.
 - [x] Input: `oag-input` maps devices onto the abstract button layer and produces
       the `InputSnapshot` the simulation consumes
-- [x] Chase camera: `oag_render::camera::chase`, its seven parameters taken from
+- [x] Chase camera: `oag_mesh::camera::chase`, its seven parameters taken from
       `<ExternalCameraFar>` rather than invented
 - [x] Ship physics **implemented, none of it verified**: thrust, steering, brakes,
       airbrakes, pitch, the air cushion, grip, drag and the passive torques, from

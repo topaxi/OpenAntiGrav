@@ -140,6 +140,10 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
+#[cfg(feature = "view")]
+use oag_mesh::camera::chase::Chase;
+#[cfg(feature = "view")]
+use oag_mesh::camera::internal::InternalParams;
 #[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
@@ -159,10 +163,6 @@ use oag_race::chase_rig::{ChaseParams, Target};
 use oag_race::recovery::{PLAYER_RESCUE_HALF_WIDTHS, RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP};
 use oag_race::sight;
 use oag_race::{Course, Mode, RaceState};
-#[cfg(feature = "view")]
-use oag_render::camera::chase::Chase;
-#[cfg(feature = "view")]
-use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
 #[cfg(feature = "view")]

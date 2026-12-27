@@ -156,7 +156,7 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
 
 Wipeout Pure's chase view is sheared
 ([Pure camera](../ghidra/functions/psp-pure-usa/camera.md),
-`oag_render::camera::chase::sheared_look_at`): the side row is not
+`oag_mesh::camera::chase::sheared_look_at`): the side row is not
 renormalised and up is not square to forward. Until 2026-11-29 `blend_view`
 inverted it and decomposed it into scale, rotation and translation, as it does
 a rotation. That drops the shear, so every frame drawn between ticks (in a

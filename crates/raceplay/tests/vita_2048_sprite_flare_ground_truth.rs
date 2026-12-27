@@ -192,5 +192,5 @@ fn the_hd_derived_grid_glows_from_the_first_frame() {
 
 /// A still 60 degree lens at the Vita's shape, the original's chase view at rest.
 fn lens() -> Mat4 {
-    oag_render::camera::projection(60.0_f32.to_radians(), 960.0 / 544.0, 0.1, 1000.0)
+    oag_mesh::camera::projection(60.0_f32.to_radians(), 960.0 / 544.0, 0.1, 1000.0)
 }

@@ -38,7 +38,7 @@ fn holding_look_back_selects_the_backward_rig() {
 
     race.set_look_back(true);
     assert!(race.looks_back());
-    let expected = oag_render::camera::backward::eye(target, &params, Vec3::Y * lift);
+    let expected = oag_mesh::camera::backward::eye(target, &params, Vec3::Y * lift);
     let eye = race.view.camera_position(&race.core);
     assert!(
         (eye - expected).length() < 1e-3,

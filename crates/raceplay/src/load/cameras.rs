@@ -6,7 +6,7 @@
 //! the lines describing them, and nothing else in the loader touches it.
 
 use super::*;
-use oag_render::camera::backward::BackwardParams;
+use oag_mesh::camera::backward::BackwardParams;
 
 /// The far chase rig, the close one, and the cockpit, with their report lines.
 #[allow(clippy::too_many_arguments)]
@@ -70,7 +70,7 @@ pub(super) fn resolve(
         internal.height,
         internal.length,
         internal.pitch,
-        oag_render::camera::internal::AIM_DISTANCE,
+        oag_mesh::camera::internal::AIM_DISTANCE,
     ));
 
     report.push(format!(
@@ -80,7 +80,7 @@ pub(super) fn resolve(
         backward.length,
         backward.rise,
         backward.pitch,
-        oag_render::camera::internal::AIM_DISTANCE,
+        oag_mesh::camera::internal::AIM_DISTANCE,
         stats.backward_camera.height,
     ));
 

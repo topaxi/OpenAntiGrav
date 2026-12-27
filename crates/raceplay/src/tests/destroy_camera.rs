@@ -1,12 +1,12 @@
 //! The camera the player is cut to when their craft goes out - see
 //! `race::destroy_camera`. The law itself is pinned in
-//! `oag_render::camera::destroy`'s tests against the running original.
+//! `oag_mesh::camera::destroy`'s tests against the running original.
 
 use super::*;
 use crate::destroy_camera::DestroyCamera;
 use oag_display::display::Fov;
+use oag_mesh::camera::destroy::Station;
 use oag_physics::CraftState;
-use oag_render::camera::destroy::Station;
 
 fn station() -> Station {
     Station {
@@ -67,7 +67,7 @@ fn the_destroy_camera_zooms_to_frame_the_wreck() {
     let reach = station()
         .eye
         .distance(race.core.sim.world.ships[0].physics.body.position);
-    let framing = oag_render::camera::destroy::framing_fov_degrees(35.0, reach);
+    let framing = oag_mesh::camera::destroy::framing_fov_degrees(35.0, reach);
     assert!((zoomed - framing).abs() < 0.01, "{zoomed} vs {framing}");
     assert!(zoomed < chase_fov.to_degrees() / 4.0);
 }

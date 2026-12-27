@@ -147,7 +147,7 @@ pub struct RaceView {
     /// of its own beside these five numbers.
     pub(super) internal_params: InternalParams,
     /// `<BackwardCamera>`: the look-back view, rigid like the cockpit.
-    pub(super) backward_params: oag_render::camera::backward::BackwardParams,
+    pub(super) backward_params: oag_mesh::camera::backward::BackwardParams,
     /// Whether each seat, by slot, is holding the look-back button this frame. Render-only,
     /// like [`Self::camera_view`]: the original's simulation never reads the button
     /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`). The player's own view reads its

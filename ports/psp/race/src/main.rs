@@ -81,15 +81,7 @@ mod texels;
 mod weapons;
 
 // The desktop's chase camera, its rear view and the constant that takes from the cockpit.
-#[path = "../../../../crates/render/src/camera/backward.rs"]
-#[allow(dead_code)]
-mod backward;
-#[path = "../../../../crates/render/src/camera/chase.rs"]
-#[allow(dead_code)]
-mod chase;
-#[path = "../../../../crates/render/src/camera/internal.rs"]
-#[allow(dead_code)]
-mod internal;
+use oag_mesh::camera::{backward, chase, internal};
 #[allow(dead_code)]
 mod view {
     include!(concat!(env!("OUT_DIR"), "/view.rs"));

@@ -10,7 +10,7 @@ categories: [rendering, frontend]
 
 Ported and measured against PPSSPP
 ([collision-shake.md](../../docs/ghidra/functions/ps2-pulse-eu/collision-shake.md), "Measured
-against the original"; `crates/render/tests/shake_ground_truth.rs`).
+against the original"; `crates/mesh/tests/shake_ground_truth.rs`).
 
 ## Open
 

@@ -17,7 +17,7 @@ pub const NEAR_PLANE: f32 = 1.0;
 /// The two conventions differ by a sign, and this is the only place that is
 /// reconciled.
 ///
-/// `oag_render::camera::chase` documents `pos_length` as a **positive distance
+/// `oag_mesh::camera::chase` documents `pos_length` as a **positive distance
 /// behind** and computes the eye as `position - forward * pos_length`. The disc
 /// stores a **signed offset along forward**: every `<ExternalCameraFar>` and
 /// `<ExternalCameraClose>` block observed has it negative, and the *close* camera's
@@ -142,7 +142,7 @@ pub fn hull_draw_factor(title: &oag_title::Title, mode: oag_race::Mode) -> f32 {
 /// `oag_title::Detonator::camera_scale`. The Pulse and Pure scale does not vary by mode.
 ///
 /// **`<InternalCamera>` is deliberately *not* scaled** - see
-/// `oag_render::camera::internal`. The original's internal rig reads this global
+/// `oag_mesh::camera::internal`. The original's internal rig reads this global
 /// nowhere, and the cockpit eye was measured at `+3.000` against an authored
 /// `length` of `3`. Counterintuitive next to the two external blocks, and
 /// measured twice, so it stays.
@@ -270,7 +270,7 @@ impl Race {
     pub fn force_shake(&mut self, severity: f32) {
         self.view.contact.shake.arm(
             severity.clamp(0.0, 1.0),
-            oag_render::camera::shake::Side::Elsewhere,
+            oag_mesh::camera::shake::Side::Elsewhere,
             &mut self.view.contact.shake_rng,
         );
     }
@@ -647,7 +647,7 @@ pub(super) fn finish_vertical_fov(
             .clamp(FOV_GUARD_DEG.0.to_radians(), FOV_GUARD_DEG.1.to_radians())
     };
     let kicked = crate::boost_kicked_fov(authored, kick, gain);
-    oag_render::camera::fit_vertical_fov(kicked, AUTHORED_ASPECT, aspect)
+    oag_mesh::camera::fit_vertical_fov(kicked, AUTHORED_ASPECT, aspect)
 }
 
 #[cfg(feature = "view")]
@@ -674,11 +674,11 @@ impl RaceView {
     /// per-craft camera object both tripods share, not a property of one view,
     /// but an override exists to reproduce a captured pose exactly and the
     /// shake's phase is randomised, so a matched-pose comparison must not see
-    /// it. See `oag_render::camera::shake`.
+    /// it. See `oag_mesh::camera::shake`.
     ///
     /// The shake turns the camera about its own up and forward as it stands in
     /// `base` this tick, in the original's own order and sense: see
-    /// `oag_render::camera::shake`, measured against the running original.
+    /// `oag_mesh::camera::shake`, measured against the running original.
     ///
     /// Inside the window's draw this is blended from the previous tick toward
     /// this one by the draw alpha - see [`super::between_ticks`]. Everywhere
@@ -730,7 +730,7 @@ impl RaceView {
             return base;
         }
         // The camera turned about its own up and forward, the eye fixed:
-        // see `oag_render::camera::shake::Shake::apply`.
+        // see `oag_mesh::camera::shake::Shake::apply`.
         self.contact.shake.apply(base)
     }
 
@@ -747,10 +747,10 @@ impl RaceView {
         let target = self.camera_target(core);
         if self.looking_back(core) {
             // Rigid and snapped, as the original swaps the published tripod: see
-            // `oag_render::camera::backward`. The chase eye below keeps advancing while held,
+            // `oag_mesh::camera::backward`. The chase eye below keeps advancing while held,
             // so letting go snaps back to a live chase view.
             let ship = core.ship();
-            return oag_render::camera::backward::view(
+            return oag_mesh::camera::backward::view(
                 target,
                 &self.backward_params,
                 ship.physics.roll_phase,
@@ -762,11 +762,11 @@ impl RaceView {
             // Rigid, so there is no per-tick state to advance and nothing to
             // snap: the cockpit is bolted to the hull. The roll phase rides
             // along so the cockpit view rolls with the manoeuvre too - see
-            // `oag_render::camera::internal::view`. A Quake's wave lifts the eye
+            // `oag_mesh::camera::internal::view`. A Quake's wave lifts the eye
             // where `RaceView::cockpit_quake_lift` says; the simulation's height is
             // computed either way, for the hit gate.
             let quake_lift = self.cockpit_quake_lift(core);
-            oag_render::camera::internal::view(
+            oag_mesh::camera::internal::view(
                 target,
                 &self.internal_params,
                 core.ship().physics.roll_phase,
@@ -799,14 +799,14 @@ impl RaceView {
     /// **`<ExternalCameraFar fov>`'s unit is vertical degrees**, settled
     /// at confidence 94 against `g_camera_fov_degrees`
     /// (`0x08b34310`) on the running game, and read here as such.
-    /// `oag_render::camera::projection` still names its parameter
+    /// `oag_mesh::camera::projection` still names its parameter
     /// `fov_radians` precisely so that the conversion has to be written at a call
     /// site rather than assumed in a library. The value read from the disc is
     /// printed in the load report, so the assumption is checkable by whoever looks.
     ///
     /// The value is also authored for **one** viewport shape, the PSP's own, which
     /// is the only one the original ever renders into. A window narrower than that
-    /// goes through [`oag_render::camera::fit_vertical_fov`], which holds the
+    /// goes through [`oag_mesh::camera::fit_vertical_fov`], which holds the
     /// horizontal field the authored shape would have had instead of cropping the
     /// sides away; at the PSP's aspect and anything wider it is the authored value
     /// unchanged. That is a presentation choice and is documented as one.
@@ -851,13 +851,12 @@ impl RaceView {
         far: f32,
         setting: oag_display::display::Fov,
     ) -> Mat4 {
-        self.viewpoints
-            .eye_projection(oag_render::camera::projection(
-                self.vertical_fov(core, aspect, setting),
-                aspect,
-                NEAR_PLANE,
-                far,
-            ))
+        self.viewpoints.eye_projection(oag_mesh::camera::projection(
+            self.vertical_fov(core, aspect, setting),
+            aspect,
+            NEAR_PLANE,
+            far,
+        ))
     }
 
     /// The vertical field of view, in radians, that [`Self::projection`] is

@@ -367,7 +367,7 @@ impl RaceView {
         slot: usize,
         weapon: Option<Weapon>,
     ) {
-        use oag_render::camera::shake::Side;
+        use oag_mesh::camera::shake::Side;
         if let Some(HitShake { amount, seconds }) =
             core.sim.hit_shake.shake(core.sim.weapon_stats(), weapon)
             && let Some(fx) = self.seat_contact_mut(core, slot)

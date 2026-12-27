@@ -78,15 +78,7 @@ mod view;
 mod weapons;
 mod world;
 // The chase camera the desktop draws with, the file itself.
-#[path = "../../../../crates/render/src/camera/backward.rs"]
-#[allow(dead_code)]
-mod backward;
-#[path = "../../../../crates/render/src/camera/chase.rs"]
-#[allow(dead_code)]
-mod chase;
-#[path = "../../../../crates/render/src/camera/internal.rs"]
-#[allow(dead_code)]
-mod internal;
+use oag_mesh::camera::{backward, chase, internal};
 
 use loaded::Loaded;
 use session::Session;

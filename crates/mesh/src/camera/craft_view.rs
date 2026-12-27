@@ -38,13 +38,13 @@
 //!
 //! # Measured
 //!
-//! 407 frames on PPSSPP (2026-10-02, Pulse PSP, Single Race, the camera object's mode word
+//! 407 frames on PPSSPP (Pulse PSP, Single Race, the camera object's mode word
 //! forced to 2 and 3 while the director followed a craft after the finish): the view matrix the
 //! function wrote against the matrix it read, same instant, breakpoint on its exit. The rotation
 //! matched exactly and the eye to `6e-5` on every frame, in both modes. The tests below carry
 //! the two most banked frames.
 //!
-//! Modes 1 and 4, 2026-10-04 (lane `pulse-postfinish`), the same capture with the mode word
+//! Modes 1 and 4, the same capture with the mode word
 //! forced to 1 and 4 on `Race End Photo`: 200 and 179 frames, rotation exact, eye to `5.4e-5`.
 //!
 //! ```text

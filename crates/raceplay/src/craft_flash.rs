@@ -52,7 +52,7 @@ use crate::craft_edges::CraftEdges;
 use crate::craft_edges::Edges;
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::MAX_SHIPS;
-use oag_render::camera::shake::Side;
+use oag_mesh::camera::shake::Side;
 
 /// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
 /// (magnitude, duration in seconds, side).

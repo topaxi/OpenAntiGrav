@@ -113,7 +113,7 @@ struct Flown {
 
 /// The cockpit rig's view of the player's craft with the Quake lift forced to `lift`.
 fn cockpit_view_with(race: &Race, lift: f32) -> Mat4 {
-    oag_render::camera::internal::view(
+    oag_mesh::camera::internal::view(
         race.view.camera_target(&race.core),
         &race.view.internal_params,
         race.core.ship().physics.roll_phase,

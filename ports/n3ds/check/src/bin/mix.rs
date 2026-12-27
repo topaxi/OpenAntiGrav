@@ -11,15 +11,7 @@ use oag_raceplay::front::tuning::Tuning;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_tables::handling;
 
-#[path = "../../../../../crates/render/src/camera/backward.rs"]
-#[allow(dead_code)]
-mod backward;
-#[path = "../../../../../crates/render/src/camera/chase.rs"]
-#[allow(dead_code)]
-mod chase;
-#[path = "../../../../../crates/render/src/camera/internal.rs"]
-#[allow(dead_code)]
-mod internal;
+use oag_mesh::camera::{backward, chase, internal};
 #[path = "../../../app/src/view.rs"]
 #[allow(dead_code)]
 mod view;

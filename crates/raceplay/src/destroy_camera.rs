@@ -7,7 +7,7 @@
 //! subject and puts it in mode 5; from then on it is the picture. The camera is
 //! one of the circuit's own `Camera` nodes, picked by the nearest *aim point*,
 //! and it zooms until the craft fills 35 units. The law, its constants and the
-//! numbers it was measured against are in [`oag_render::camera::destroy`].
+//! numbers it was measured against are in [`oag_mesh::camera::destroy`].
 //!
 //! # What this port does
 //!
@@ -51,7 +51,7 @@
 //!   is read (row W8), 2048's pick `0x812199c0` is not, and 2048 takes Omega's.
 
 use super::*;
-use oag_render::camera::destroy::{self, Destroy, Ease, Station, orbit::Orbit, wobble::Wobble};
+use oag_mesh::camera::destroy::{self, Destroy, Ease, Station, orbit::Orbit, wobble::Wobble};
 
 /// The seed for the starting field's draw. Distinct from the other streams.
 pub const DESTROY_CAMERA_SEED: u64 = 0x5_9a_2b_04;

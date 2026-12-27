@@ -88,7 +88,7 @@ impl Race {
         // impact lands in shows the shake at progress 0 and the next one at
         // one tick - where advancing at the end of the tick would show the
         // impact frame already one tick in. Measured, see
-        // `oag_render::camera::shake`.
+        // `oag_mesh::camera::shake`.
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_shakes(&self.core);
