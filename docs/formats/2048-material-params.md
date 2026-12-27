@@ -2450,3 +2450,63 @@ Two shapes, as on HD:
 Read by `oag_rcs::gxp::holo_billboard`, drawn by HD's surface (`oag_mesh::mesh::rcs::psp2::holo_billboard`). Test:
 `psp2_holo_billboard_ground_truth`. The Vita's alpha is `A.z^2` where HD's is `A.z`; the blend is additive, so it reaches
 nothing. **Omega: checked, applies, not wired** (same files, GCN programs unread). **HD: the source of the law.**
+
+## The reflective windows (2026-12-27, `vita-worst`)
+
+2048's Metropia draws `glass_2nduv_reflect_glow`, `glass_2uv_rgb_reflect_glow` and
+`pb_glass_2nduv_reflect_specular1_glow` (towers beside the start line). Without a reading of their
+own the loader bound each material's first texture, the lit-pane **mask**, as the facade, so the
+towers came out white (lap-17 RMSE 0.166 against the original).
+
+The lightmapped fragment program of each file (`DirectionalNovaTexture`, program #14 of
+`dlc1.psarc:data/art/published/dlc1/environments/metropia/materials/<name>`, listed with
+`scripts/vita-usse.py disasm <entry> 14`) reads, confidence 85:
+
+```text
+light = lightmap * novaScaleBiasPower.x + .y + max(0, N.L) * liveLighting0diffuse * sunVisibility
+rgb   = fog(T^2 * light + Glow_colour_strength2 * (1 - G.a) + W * sky(R))        (* c15.y)
+```
+
+| file | `W` | extra |
+| --- | --- | --- |
+| `glass_2nduv_reflect_glow` | `1 - T.a` | |
+| `glass_2uv_rgb_reflect_glow` | `1 - G.r^2` | |
+| `pb_glass_...specular1_glow` | `1 - T.a` | `+ liveSpecular * max(0, R.L)^32 * S.rgb^2 * visibility` |
+
+`T` is `texture1_alpha_for_reflect` at the first coordinate pair, `G` is
+`Texture2_alpha_for_glow` at the second (`Uv1_Uv2.zw`, the same split HD's law takes,
+[hd-track-tone.md](../rendering/hd-track-tone.md), "Chenghou's background windows"), and `R` is the
+view reflected about the normal. `sky` is `paraboloidReflectionTex`, sampled raw (the programs square
+their pictures and add this one as stored). No `iblScalePower` tint: HD has one, these programs do
+not.
+
+**Where the map is sampled** (read off the same program, instructions 11 to 14, literals `0.75`,
+`0.25`, `-0.25`): `u = R.z * (R.x > 0 ? 0.25 : -0.25) + (R.x > 0 ? 0.75 : 0.25)`, and `v = R.y`
+itself, with no `0.5` in the literal table. Our shader samples `0.5 - 0.5 * y` (HD's hull law), so
+the loader re-orders the map's rows to put `v = y`, repeating, where the shader looks
+(confidence 75: the address mode is not read; clamp renders the same on the compared places). The
+repeat is judged on Metropia and Vineta K: the `0.5 - 0.5 * y` reading put Vineta K's liner slats at
+a mean 108 where the original has 68.
+
+**Each circuit compiles its own file.** Sol 2's `glass_2nduv_reflect_glow` declares no
+`paraboloidReflectionTex` in any of its programs and its fragment is 15 instructions shorter:
+`fog(T^2 * light + glow)`. The loader reflects only where the file's own programs declare the
+sampler. Vineta K and Metropia share one program; Chenghou Project's differs only in the alpha it
+writes.
+
+Not explained: Chenghou Project's background towers draw as vertical streaks, before and after
+this law, where the original shows floors, which points at the coordinate pair they are read at.
+Vineta K's liner slats come out darker than the original's.
+
+**The map ships on the disc**: `<circuit>/skyParaboloid.gxt`, a 512x256 dual paraboloid with the
+city's skyline, the exact shape HD builds from `sky.gtf` at load. That the engine binds this file to
+the sampler is inferred from the name, size and picture (confidence 75), not read in the loader. A
+circuit without a window material does not load it, so no other surface samples it.
+
+**Not drawn**: the `pb_` family's mapped specular (the shader's `specular_bound` route binds the
+map second, which on 2048 is the lightmap), and the tangent-space normal map on `N` (as on HD). The
+`c15.y` output factor is read as 1.
+
+**Omega: checked, applies, not wired.** It ships the three names on Metropia; its programs are GCN
+and were not read, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
+the `/2`; HD already draws all three (`mesh::rcs::window_glass`).

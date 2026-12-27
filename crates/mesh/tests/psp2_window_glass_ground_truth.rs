@@ -69,8 +69,8 @@ fn metropias_windows_draw_their_picture_with_a_mask_and_a_baked_sky() {
         return;
     };
     let blob = archive.read_path(TRACK).expect("ships");
-    let (model, report) = psp2::build(TRACK, &blob, None, &mut |p| archive.read_path(p).ok())
-        .expect("builds");
+    let (model, report) =
+        psp2::build(TRACK, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
     assert_eq!(report.windows_unread, 0, "every window material binds");
     assert!(report.windows_bound >= 13, "{}", report.windows_bound);
     let windows = windows(&model);
@@ -78,13 +78,39 @@ fn metropias_windows_draw_their_picture_with_a_mask_and_a_baked_sky() {
     assert!(windows.iter().all(|(_, mask)| mask.is_some()));
     // The `pb_` tower's picture is `wes_windows_d` (128x64); its mask strip is 128x128.
     assert!(
-        windows
-            .iter()
-            .any(|(picture, mask)| (picture.width, picture.height) == (128, 64)
-                && mask.is_some_and(|m| m.height == 128)),
+        windows.iter().any(
+            |(picture, mask)| (picture.width, picture.height) == (128, 64)
+                && mask.is_some_and(|m| m.height == 128)
+        ),
         "no draw shows wes_windows_d over its strip mask"
     );
     let map = model.sky_reflection.as_deref().expect("skyParaboloid.gxt");
     assert_eq!(map.len(), 512 * 256 * 4);
     assert!(map.iter().step_by(4).any(|&r| r > 200), "a dim map");
+}
+
+/// Sol 2 compiles `glass_2nduv_reflect_glow` without a sky sampler, so it reflects nothing.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn sol_2s_own_compile_of_the_window_reflects_nothing() {
+    let Some(mut archive) = open() else {
+        return;
+    };
+    let entry = "data/art/published/dlc1/environments/sol_2/track.rcsmodel";
+    let blob = archive.read_path(entry).expect("ships");
+    let (model, report) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    assert!(report.windows_bound > 0);
+    let weights: Vec<f32> = model
+        .materials
+        .iter()
+        .filter_map(|m| match m.reflection {
+            Reflection::Window {
+                weight, glow: true, ..
+            } => Some(weight),
+            _ => None,
+        })
+        .collect();
+    assert!(!weights.is_empty());
+    assert!(weights.iter().all(|&w| w == 0.0), "{weights:?}");
 }

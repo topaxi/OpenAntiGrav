@@ -51,7 +51,12 @@ pub(super) fn baked(label: &str, textures: Textures<'_>) -> Option<Arc<Vec<u8>>>
     let blob = textures(&path)?;
     let picture = oag_texture::decode::decode_named(&path, &blob).ok()?;
     let (width, height) = (picture.width as usize, picture.height as usize);
-    if (width, height) != (sky_paraboloid::SIZE.0 as usize, sky_paraboloid::SIZE.1 as usize) {
+    if (width, height)
+        != (
+            sky_paraboloid::SIZE.0 as usize,
+            sky_paraboloid::SIZE.1 as usize,
+        )
+    {
         return None;
     }
     let row = width * 4;
@@ -59,13 +64,28 @@ pub(super) fn baked(label: &str, textures: Textures<'_>) -> Option<Arc<Vec<u8>>>
     if picture.bottom_up {
         rows.reverse();
     }
-    let mut map = rows.concat();
+    let mut map = program_rows(&rows);
     for texel in map.chunks_exact_mut(4) {
         for channel in &mut texel[..3] {
             *channel = srgb_encode(*channel);
         }
     }
     Some(Arc::new(map))
+}
+
+/// The map re-ordered so the shader's row `0.5 - 0.5 * y` holds the row the window programs
+/// sample: their vertical coordinate is the reflected `y` itself, repeating
+/// (`docs/formats/2048-material-params.md`, "The reflective windows"). Each `y` gets one row of
+/// the source, so half its vertical resolution is lost.
+fn program_rows(rows: &[&[u8]]) -> Vec<u8> {
+    let height = rows.len();
+    let mut map = Vec::with_capacity(height * rows.first().map_or(0, |r| r.len()));
+    for j in 0..height {
+        let y = 1.0 - 2.0 * (j as f32 + 0.5) / height as f32;
+        let at = (y.rem_euclid(1.0) * height as f32) as usize;
+        map.extend_from_slice(rows[at.min(height - 1)]);
+    }
+    map
 }
 
 /// The sRGB byte that decodes to the linear value `stored / 255`.
@@ -77,4 +97,23 @@ fn srgb_encode(stored: u8) -> u8 {
         1.055 * linear.powf(1.0 / 2.4) - 0.055
     };
     (encoded * 255.0).round() as u8
+}
+
+#[cfg(test)]
+mod tests {
+    use super::program_rows;
+
+    #[test]
+    fn the_shaders_row_holds_the_row_the_program_samples() {
+        let source: Vec<Vec<u8>> = (0..256)
+            .map(|r| vec![u8::try_from(r).unwrap(); 4])
+            .collect();
+        let rows: Vec<&[u8]> = source.iter().map(Vec::as_slice).collect();
+        let map = program_rows(&rows);
+        let row = |j: usize| map[j * 4];
+        // The shader reads `0.5 - 0.5 y`; the program samples `v = y`, repeating.
+        assert_eq!(row(64), 127, "y just under +0.5 samples the middle row");
+        assert_eq!(row(192), 127, "y just over -0.5 wraps to the middle row");
+        assert_eq!(row(0), 255, "y just under 1 samples the last row");
+    }
 }

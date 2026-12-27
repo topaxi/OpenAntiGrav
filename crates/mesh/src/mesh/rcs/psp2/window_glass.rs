@@ -32,6 +32,7 @@ use crate::mesh::rcs::window_glass::Mode;
 use crate::mesh::slots;
 
 /// `~crc32("texture1_alpha_for_reflect")`: the window picture.
+const SKY_SAMPLER: &str = "paraboloidReflectionTex";
 const PICTURE: u32 = 0xc29b_64e4;
 /// `~crc32("Texture2_alpha_for_glow")`: the lit-pane mask.
 const MASK: u32 = 0x290a_5adb;
@@ -105,6 +106,17 @@ fn mode(material: &Material) -> Option<Mode> {
     }
 }
 
+/// Whether this circuit's own compile of the material samples the sky map at all: the same
+/// name ships compiles without it (Sol 2's `glass_2nduv_reflect_glow`).
+fn samples_sky(material: &Material, textures: Textures<'_>) -> bool {
+    textures(&material.name).is_some_and(|file| {
+        oag_rcs::gxp::programs(&file)
+            .into_iter()
+            .filter_map(|(_, program)| program.ok())
+            .any(|p| p.is_fragment() && p.parameter(SKY_SAMPLER).is_some())
+    })
+}
+
 /// Admits each window material, writing its two entries into `emissive`. `taken` says which
 /// materials another family already claimed.
 pub(super) fn plan(
@@ -140,9 +152,14 @@ pub(super) fn plan(
                     .or_insert_with(|| decode_picture(mask, &mut *textures));
                 let mask = entry.clone().ok()?.0;
                 let [pane, gate] = mode.flags();
+                let reflection = if samples_sky(material, &mut *textures) {
+                    1.0
+                } else {
+                    0.0
+                };
                 let rows = [
                     Described::of(Surface::Lit).reflecting(Reflection::Window {
-                        weight: 1.0,
+                        weight: reflection,
                         mode: [pane, gate],
                         glow: true,
                         specular_bound: false,
