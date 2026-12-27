@@ -647,7 +647,7 @@ fn run(
     }
     // A race is loaded as it starts. What starts with the program, and a menu that is drawn
     // over one, has it from here; a test build keeps it behind the menu.
-    let keeps_race = testing || menu_gpu::needs_race(disc.as_ref());
+    let mut keeps_race = testing || menu_gpu::needs_race(disc.as_ref());
     let mut race = None;
     if keeps_race || scripted || mix.is_some() || reloads > 0 {
         let mut first = choice(&opening, &offer);
@@ -1176,6 +1176,19 @@ fn run(
                 link.line(line);
             }
             pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
+            // Pages that no longer load leave a menu that is drawn over a race.
+            keeps_race = testing || menu_gpu::needs_race(disc.as_ref());
+            if keeps_race && race.is_none() {
+                let mut first = choice(&last_pick, &offer);
+                dealer.start(&mut first, now());
+                let mut session = Session::of(&offer, &last_pick, first)?;
+                keeper.chase(&mut session.field);
+                for line in audio.load(&mut session) {
+                    link.line(&line);
+                }
+                apply_options(&options, &mut session, &mut audio);
+                loaded::load(&mut screen, &mut race, session)?;
+            }
             let mut shown_menu = front(
                 &offer,
                 (&locks, &keeper.store()),
