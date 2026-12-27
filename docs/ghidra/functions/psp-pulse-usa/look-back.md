@@ -75,8 +75,8 @@ craft behind the player carries its name in the look-back view, by the tags' own
 ([hud-game-options.md](hud-game-options.md)): fading from 20 units and gone at 60, and only in a visible
 track section. There is no distance figure. A single-player race builds no tags.
 
-Pure's executable names the same layout and widgets (`Data\XML\MPTag_HUD.xml`, `PlrTag%d`); its code for
-them is unread.
+Pure does the same, with a longer reach (full to 200 units, gone at 300) and three letters of the name:
+[hud-multiplayer-tags.md](../psp-pure-usa/hud-multiplayer-tags.md).
 
 **Ours differs:** `Race::hud_shown` is false while looking back, which drops the whole overlay, the tags with
 it, and Pure has no tags wired (`oag_title::HudLayouts::player_tags` is `None`).
