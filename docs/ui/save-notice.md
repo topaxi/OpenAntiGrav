@@ -5,15 +5,17 @@ can be tried again.
 
 ## What the originals show
 
-Read from the discs' own UI XML and string tables. No original was run, so the confidence is in what
-the files say, not in how they look on screen.
+Read from the discs' own UI XML and string tables, so the confidence in the table is in what the
+files say, not in how they look on screen. What the originals were seen drawing as their icon is
+under "The icon".
 
 | Title | Where | What | Confidence |
 | --- | --- | --- | --- |
 | Pulse PSP | Pause and front-end `SaveSettingsProperly` screens | A screen titled `MSC_SAVING_PROFILE`; no input; a redirect ends it when the write ends | 85 |
 | Pulse PSP | Race end, `Race End Save` | A screen with no text widget, only redirects | 85 |
 | Pulse PSP | Save failed or card changed | Dialog `MSC_MSG_AUTOSAVE3`/`4` with `FE_CONTINUE`; autosave is then off, with no retry | 85 |
-| Pulse PSP, PS2 | Memory Stick access | `TRC_MS_ACCESS` promises an access icon. The discs ship an unreferenced HUD model `Data\HUD\memory_stick_anim.vex` with a picture of a Memory Stick; that it is that icon, and where it stood, are not read | 50 |
+| Pulse PSP | Memory Stick access | The icon is `Data.wad` entry `0x075EFED6`, seen on the boot notice and the profile save dialog. The HUD model `Data\HUD\memory_stick_anim.vex` was not on either | 85 |
+| Pulse PS2 | Memory card access | No icon on the autosave warning, card check, format, profile save or "SAVE OK" screens. The silent autosave was not seen | 80 |
 | Pulse PS2 | Pause save | `MSC_SAVING_PROFILE` and `MC_AUTOSAVING` | 85 |
 | Pulse PS2 | Strings | `TRC_SAVING`, `TRC_SAVE_OK`, `TRC_SAVE_PROF_AGAIN` and others read `Not Used`; `MC_SAVE_FAIL_RETRY` is "Save failed, retry?" | 90 |
 | Pure | Race end | Lines "Autosaving profile", "Profile autosaved", "Autosaving ghost ship", "Ghost ship saved" | 85 |
