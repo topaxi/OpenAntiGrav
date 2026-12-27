@@ -113,6 +113,7 @@ from the exporter's own class-name ordering instead - see
 | `AmbientLight`, `DirectionalLight` | `0x12c`, `0x131` | `0x125`, `0x12a` | Generic Maya classes, seven below Pulse's as `Mesh` is; 21 and 30 nodes on the 16 circuits, 16-byte payloads named `ambientLightShapeN`/`directionalLightShapeN` ([scene-light.md](../ghidra/functions/psp-pure-usa/scene-light.md)) | 90 |
 | `wospot`, `wopoint` | `0x3ce`, `0x3cf` | `0x380`, `0x381` | Between `Reset Collision` and `Ship Collision Fx` as on Pulse; 23 and 639 nodes, 32-byte payloads named `wospotShapeN`/`wopointShapeN` | 90 |
 | `Ship Muzzle` | `0x3e2` | `0x394` | Structural: every one of 6 reachable ships carries exactly one node of it, named `ship_muzzle`, with one shape child; the live craft's `+0xe0` object is built by `ShipMuzzle_Importer` ([weapon-effects.md](../ghidra/functions/psp-pure-usa/weapon-effects.md), "Disruptor"). Pure's Plasma and Disruptor both read it | 88 |
+| `cloudCube`, `cloudGroup` | `0x3d8`, `0x3d9` | `0x38a`, `0x38b` | Sol 2 and Citta Nuova V author them; the original's drawn sprites match our build ([clouds.md](../ghidra/functions/psp-pure-usa/clouds.md)) | 95 |
 
 **The consequence for the code is smaller than it looks.** `CLASS_MESH`,
 `CLASS_TEXTURE`, `CLASS_TRANSFORM` in

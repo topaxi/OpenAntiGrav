@@ -71,6 +71,7 @@ fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Mod
     ];
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

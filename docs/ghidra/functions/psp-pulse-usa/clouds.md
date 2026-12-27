@@ -722,11 +722,16 @@ circuit and draws no cloud, so it cannot measure this.
 - **2048:** checked, differs. Its `Sol_2` `track.vex` and reversed file (DLC
   pack 1) hold no cloud node.
 - **Pulse PS2:** takes Pulse's look through the same data.
-- **Pure:** checked, applies, not wired. Its cloud classes are not in the class
-  table ours maps, its draw is unread, and it has no look, so it draws none.
+- **Pure:** ported. Sol 2 and Citta Nuova V author clouds under its own class ids
+  and `Transform`; the original's drawn sprites match this page's build law
+  ([`psp-pure-usa/clouds.md`](../psp-pure-usa/clouds.md)).
 
 ## Open
 
+- **The puffs' roll rate on Pulse is unmeasured.** Each draw adds the sprite's rate once, and Pure
+  draws its clouds 30 times a second ([`psp-pure-usa/clouds.md`](../psp-pure-usa/clouds.md), "The
+  roll rate"). Ours assumes 60 for Pulse and HD (`CloudLook::draws_per_tick`); if Pulse also draws
+  30, its puffs turn twice too fast. Read it off two GE dumps of one circuit as on Pure's page.
 - **A matched frame, by shape and colour, not by mask (2026-10-12).** De
   Konstruct Black, craft placed at rest at `(-359, 8, 382)` facing
   `(0.985, -0.1, -0.13)` (track index about 3025 on `05_Track`, section 33;

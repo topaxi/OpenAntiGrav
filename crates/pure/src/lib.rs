@@ -33,6 +33,21 @@
 use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
+/// The cloud draw, read off the original's GE list on Sol 2: the atlas, its cells, the
+/// blend state and each sprite's rotation rate, added 30 times a second
+/// (`docs/ghidra/functions/psp-pure-usa/clouds.md`). No Zone circuit authors a cloud, so
+/// `draws_in_zone` is never reached.
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip",
+    atlas_rows: 2,
+    cells: [(0, 4), (4, 2), (6, 2), (0, 1)],
+    depth_fade: None,
+    linear_vertex_colour: false,
+    erases_glow_mask: false,
+    draws_in_zone: true,
+    draws_per_tick: 0.5,
+};
+
 /// Wipeout Pure, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout Pure",
@@ -137,7 +152,9 @@ pub const TITLE: &Title = &Title {
     // (`docs/rendering/pure-weather.md`). The WEATHER setting row and a track module's
     // `set-weather` stay off until the enhanced weather has been looked at on Pure.
     weather: oag_title::weather::Weather::Unplayed,
-    clouds: None,
+    // Sol 2 and Citta Nuova V author `cloudGroup` nodes; the draw is measured
+    // (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
+    clouds: Some(CLOUDS),
     // `original` draws Vineta K's caustic pass (`docs/rendering/water.md`, "Pure"); `off` does not.
     water: oag_title::water::Water {
         original_differs: true,

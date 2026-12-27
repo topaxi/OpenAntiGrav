@@ -9,6 +9,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod archive_cache;
+mod clamp_textures;
 mod hd_cap_scroll_lit_path;
 mod hd_picture_tint_ground_truth;
 mod hd_sky_reflection_ground_truth;
@@ -128,6 +129,7 @@ mod vita_glass_grab_lit_path;
 mod vita_hull_albedo_lit_path;
 mod vita_lit_laws;
 mod vita_nova_phong_lit_path;
+mod vita_tech_de_ra;
 mod weapon_pad_order_ground_truth;
 mod zone_cube;
 mod zone_fins;

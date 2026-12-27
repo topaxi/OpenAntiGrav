@@ -49,6 +49,7 @@ pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
     // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
     erases_glow_mask: false,
     draws_in_zone: true,
+    draws_per_tick: 1.0,
 };
 
 /// Wipeout Pulse, as the asset layer needs to know it.
@@ -191,8 +192,8 @@ pub const TITLE: &Title = &Title {
     },
     clouds: Some(CLOUDS),
     water: oag_title::water::Water {
-        // Vostok Reef's caustic pass on the PS2 disc (`looks.track_caustic`); the flag is per
-        // title, and the PSP pressing's row is shown by `enhanced` anyway.
+        // Vostok Reef's caustic pass on the PSP (`looks.track_caustic`); the flag is per title,
+        // so the PS2's row stays, shown by `enhanced` anyway.
         original_differs: true,
         enhanced: race::WATER_CIRCUITS,
         // No batch on either pressing carries the flag (`docs/rendering/water.md`,
@@ -1047,11 +1048,12 @@ mod tests {
         );
     }
 
-    /// Pulse's own water law differs from `off` because it draws the caustic pass on the PS2
-    /// disc, so the WATER row is shown on it under `original`.
+    /// Pulse's own water law differs from `off` because it draws the caustic pass on the PSP,
+    /// which the PS2 never does.
     #[test]
     fn pulses_own_water_differs_from_off_where_the_caustic_pass_draws() {
-        assert!(TITLE.looks.track_caustic.applies(oag_disc::Platform::Ps2));
+        assert!(TITLE.looks.track_caustic.applies(oag_disc::Platform::Psp));
+        assert!(!TITLE.looks.track_caustic.applies(oag_disc::Platform::Ps2));
         assert!(TITLE.water.original_differs);
     }
 

@@ -56,7 +56,11 @@ fn lit(surface: Surface, picture: [u8; 4], fourth: [u8; 4]) -> Model {
 }
 
 fn phong(tint: [f32; 3], picture: PhongPicture) -> Surface {
-    Surface::VitaPhongSpecPow { tint, picture }
+    Surface::VitaPhongSpecPow {
+        tint,
+        picture,
+        shadow_lobe: true,
+    }
 }
 
 #[test]
@@ -132,4 +136,82 @@ fn a_lambert_wall_adds_its_picture_by_its_alpha_or_its_alpha_by_the_tint() {
     let clear = at(AddKind::PictureAlpha, CLEAR_BLACK);
     assert!(mask[1] > 200 && mask[0] < 8, "{mask:?}");
     assert!(clear[1] < 8, "{clear:?}");
+}
+
+/// `tech_de_ra_emissive`: the picture's square is added after the light and colours the specular.
+#[test]
+fn a_self_glowing_wall_adds_its_picture_and_tints_its_specular_by_it() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |picture, light: f32, specular| {
+        let mut scene = scene(specular);
+        scene.light.sun = [light; 3];
+        draw(
+            &lit(phong([1.0; 3], picture), [128, 0, 0, 255], BLACK),
+            scene,
+        )
+    };
+    let glow = at(PhongPicture::SelfGlow, 0.0, 0.0);
+    assert!(at(PhongPicture::None, 0.0, 0.0)[0] < 8);
+    assert!(glow[0] > 60 && glow[1] < 8, "{glow:?}");
+    let shiny = at(PhongPicture::SelfGlow, 0.0, 1.0);
+    assert!(
+        shiny[0] > glow[0] + 20 && shiny[1] < 8,
+        "{shiny:?} against {glow:?}"
+    );
+}
+
+/// `lambert_spec_mult_scroll`: the fourth picture is read at `(stretch u + rate time, v)`.
+#[test]
+fn a_scrolled_glow_moves_along_u_with_the_clock() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |stretch, rate| {
+        let picture = PhongPicture::ScrolledGlow { stretch, rate };
+        let mut wall = lit(phong([1.0; 3], picture), BLACK, BLACK);
+        wall.wave_maps = vec![Some(Arc::new(ModelTexture {
+            label: "halves".into(),
+            width: 2,
+            height: 1,
+            texels: Texels::Rgba8([RED, BLACK].concat()),
+            mip_count: None,
+            lod_code: 0.0,
+        }))];
+        for v in &mut wall.vertices {
+            v.texcoord = [0.25, 0.5];
+        }
+        let mut scene = scene(0.0);
+        scene.time[1] = 1.0;
+        draw(&wall, scene)[0]
+    };
+    assert!(at(1.0, 0.0) > 200, "the red half");
+    assert!(at(1.0, 0.5) < 8, "half a picture on");
+    assert!(at(3.0, 0.0) < 8, "three times as fine");
+}
+
+/// A program without the `s.w` terms keeps the whole sun where the shadow light would cut it.
+#[test]
+fn a_wall_without_the_shadow_lobe_keeps_its_sun() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |shadow_lobe| {
+        let surface = Surface::VitaPhongSpecPow {
+            tint: [1.0; 3],
+            picture: PhongPicture::None,
+            shadow_lobe,
+        };
+        let mut wall = lit(surface, [255; 4], BLACK);
+        wall.lightmaps = vec![texture("lightmap", BLACK)];
+        for v in &mut wall.vertices {
+            v.slots |= slots::SECOND_IS_LIGHTMAP;
+        }
+        let mut scene = scene(0.0);
+        scene.light.shadow_light_specular[3] = 1.0;
+        draw(&wall, scene)[0]
+    };
+    let (cut, whole) = (at(true), at(false));
+    assert!(whole > cut + 60, "{whole} against {cut}");
 }

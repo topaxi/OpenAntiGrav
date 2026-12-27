@@ -216,6 +216,11 @@ pub struct Model {
     /// `own_shield.wesl`, with the vertex colour carrying the shield's animated colour as
     /// `shield_shell`'s does. Set only on the models `oag_livery::own_shield` builds for it.
     pub own_shield: bool,
+    /// The sampler clamps both texture axes instead of repeating them: a `.vex` sky, whose
+    /// six faces would otherwise bleed their opposite edge into each seam
+    /// (`docs/ghidra/functions/psp-pure-usa/clouds.md`, "The sky cube clamps"). `false` on
+    /// a sky with a drifting texture track, which needs the wrap.
+    pub clamp_textures: bool,
     /// Levels added to the sampler's own selection for this model's material
     /// textures (negative reads finer), `0.0` for none. A title's own number -
     /// Wipeout HD's is `-1.5` on a circuit's albedo, normal and lightmap units
@@ -370,6 +375,7 @@ impl Model {
     ) -> Self {
         Self {
             stray_looks: Vec::new(),
+            clamp_textures: false,
             label: label.to_string(),
             vertices,
             indices,
@@ -532,7 +538,10 @@ pub fn build_with_textures(
 /// error: 4 of the 40 PSP track files have no `fogCube` and a `.vex` that is not
 /// a track has neither.
 pub fn build_sky(label: &str, data: &[u8], external: Option<&Ps2TextureSet>) -> Result<Model> {
-    build_optional_class(label, data, external, |c| c.skycube, None)
+    let mut sky = build_optional_class(label, data, external, |c| c.skycube, None)?;
+    // A sky whose texture drifts needs the wrap: clamping would smear its edge across it.
+    sky.clamp_textures = sky.anim_tracks.is_empty();
+    Ok(sky)
 }
 
 /// A `.vex` sky's vertices that author no colour, drawn as the GE draws them: lighting
@@ -1030,7 +1039,8 @@ fn build_class(
                         // not measured**: whether the original refreshes `mesh+0xb0`
                         // as the node moves turns on the `0x40000` flag, whose
                         // setter was not read.
-                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
+                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)))
+                        .map(DepthPoint::ViewDepth);
                     let draw = DrawCall {
                         // The batch's glow, one value for every vertex it emitted.
                         look: Look::of(
@@ -1151,6 +1161,7 @@ fn build_class(
 
     let mut model = Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         anim_nodes,
         skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
@@ -1334,7 +1345,7 @@ pub mod material;
 pub use material::{Material, MixedDraw, Reflection, Surface, WeaponLook, ZoneRole};
 
 mod draw_call;
-pub use draw_call::{Bounds, DrawCall, Look};
+pub use draw_call::{Bounds, DepthPoint, DrawCall, Look};
 
 mod model_texture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1352,7 +1363,7 @@ pub mod glow;
 mod merge;
 pub use debug_tint::{Unit as DebugTintUnit, requested as debug_tint_requested};
 mod order;
-pub use order::{BlendedOrder, LIST_B_LAYER, flare_key};
+pub use order::{BlendedOrder, BlendedView, LIST_B_LAYER, flare_key};
 pub mod render_state;
 pub use merge::merge;
 

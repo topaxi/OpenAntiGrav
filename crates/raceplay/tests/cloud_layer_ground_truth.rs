@@ -1,6 +1,7 @@
 //! A race load builds a circuit's cloud field through the title's `CloudLook`:
 //! Wipeout HD's Sol 2 from `Wipeout_Clouds_C` and Pulse's `05_Track` from its
-//! own atlas (`docs/ghidra/functions/psp-pulse-usa/clouds.md`).
+//! own atlas (`docs/ghidra/functions/psp-pulse-usa/clouds.md`); Pure's Sol 2 and Citta Nuova V
+//! through Pure's (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
 //!
 //! **`#[ignore]`d, needs a disc image** (`just test-data`).
 
@@ -72,4 +73,23 @@ fn hd_zone_on_sol_2_draws_no_cloud() {
         return;
     };
     assert_eq!(line, None, "HD Zone clouds are unmeasured");
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd; run with `just test-data`"]
+fn pure_s_cloud_circuits_draw_their_clouds() {
+    for track in ["12_Sol_2", "09_Citta_Nuova_V"] {
+        let Some(line) = cloud_line(
+            "data/images/pure-psp-usa.chd",
+            &format!("Data\\Environments\\{track}\\track.vex"),
+            Mode::TimeTrial,
+        ) else {
+            return;
+        };
+        let line = line.unwrap_or_else(|| panic!("{track}: no cloud line"));
+        assert!(
+            line.contains("Wipeout_Clouds_D_128x64x4.mip: 128x64"),
+            "{track}: {line}"
+        );
+    }
 }

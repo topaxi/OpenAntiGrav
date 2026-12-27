@@ -5,7 +5,17 @@
 //! longer than the code: the whole of it is one stable sort on one field, and
 //! all of the value is in knowing which field and why.
 
-use super::{DrawCall, Model};
+use super::{DepthPoint, DrawCall, Model};
+
+/// What the blended list's order reads of a view.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BlendedView {
+    /// The fourth row of the view-projection matrix (`clip.w = -z_view` for a perspective
+    /// projection), as `[x, y, z, w]`.
+    pub depth_plane: [f32; 4],
+    /// Where the camera is, in world space.
+    pub eye: [f32; 3],
+}
 
 impl Model {
     /// Puts all three draw lists into the order the original's render queue
@@ -66,8 +76,12 @@ impl Model {
     /// one mesh (one key) and meshes of equal key keep the list's order; the
     /// original's `qsort` is not stable, so equal keys are our choice.
     ///
-    /// `depth_plane` is the fourth row of the view-projection matrix
-    /// (`clip.w = -z_view` for a perspective projection), as `[x, y, z, w]`.
+    /// **A Vita draw is keyed by its distance from the eye instead**
+    /// ([`DepthPoint::EyeDistance`]): 2048 sorts each pass by a class byte (opaque, alpha
+    /// tested, blended) and, among the blended, by the squared distance from the eye to the
+    /// mesh object's sphere centre, largest first. Depth write, material and file order take no
+    /// part (`docs/ghidra/functions/vita-2048-eu-v104/draw-order.md`).
+    ///
     /// **The original scales `z` before the key** (`ViewCull_ViewDepth`,
     /// `0x08902b24`): by `g_camera_fov_degrees / 65`, the fov handed to
     /// `ViewCull_BuildViewProjection` by `Camera_SubmitScene`. It moves nothing between
@@ -75,15 +89,15 @@ impl Model {
     /// flare, whose `z` is not scaled ([`flare_key`]); the caller multiplies the plane by
     /// `fov / `[`REFERENCE_FOV_DEGREES`] to make it the original's.
     #[must_use]
-    pub fn blended_order(&self, depth_plane: [f32; 4]) -> Option<Vec<u32>> {
-        self.blended_sorted(depth_plane).map(|sorted| sorted.order)
+    pub fn blended_order(&self, view: BlendedView) -> Option<Vec<u32>> {
+        self.blended_sorted(view).map(|sorted| sorted.order)
     }
 
     /// [`Self::blended_order`] with the key each draw sorts at, so a drawable that is not in the
     /// list (a craft's flare) can be placed among it ([`BlendedOrder::position_of`]).
     #[must_use]
-    pub fn blended_sorted(&self, depth_plane: [f32; 4]) -> Option<BlendedOrder> {
-        order_blended(&self.transparent_draws, depth_plane)
+    pub fn blended_sorted(&self, view: BlendedView) -> Option<BlendedOrder> {
+        order_blended(&self.transparent_draws, view)
     }
 }
 
@@ -113,7 +127,7 @@ impl BlendedOrder {
 }
 
 /// [`Model::blended_sorted`] over a draw list.
-fn order_blended(draws: &[DrawCall], depth_plane: [f32; 4]) -> Option<BlendedOrder> {
+fn order_blended(draws: &[DrawCall], view: BlendedView) -> Option<BlendedOrder> {
     if !draws.iter().any(|d| d.depth_point.is_some()) {
         return None;
     }
@@ -121,10 +135,12 @@ fn order_blended(draws: &[DrawCall], depth_plane: [f32; 4]) -> Option<BlendedOrd
         .iter()
         .zip(0u32..)
         .map(|(draw, index)| {
-            let depth = draw
-                .depth_point
-                .map_or(0, |p| view_depth_key(depth_plane, p));
-            (draw.layer | depth, index)
+            let key = match draw.depth_point {
+                Some(DepthPoint::ViewDepth(p)) => draw.layer | view_depth_key(view.depth_plane, p),
+                Some(DepthPoint::EyeDistance(p)) => eye_distance_key(view.eye, p),
+                None => draw.layer,
+            };
+            (key, index)
         })
         .collect();
     keyed.sort_unstable();
@@ -158,6 +174,13 @@ fn view_depth_key(plane: [f32; 4], point: [f32; 3]) -> u32 {
     } else {
         0
     }
+}
+
+/// Ascending with nearness: the complement of the squared distance's own bits, which order as
+/// the distance does because it is never negative.
+fn eye_distance_key(eye: [f32; 3], point: [f32; 3]) -> u32 {
+    let squared: f32 = (0..3).map(|k| (point[k] - eye[k]).powi(2)).sum();
+    !squared.to_bits()
 }
 
 #[cfg(test)]

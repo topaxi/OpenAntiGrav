@@ -106,6 +106,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 fn model(lit: f32) -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

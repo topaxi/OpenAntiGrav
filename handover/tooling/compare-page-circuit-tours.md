@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
-updated: 2026-12-26
+updated: 2026-12-27
 summary: "Compare page circuit tours: 2048, both Pulses, HD/Fury and Pure have pairs; Omega next, Zone circuits open"
 ---
 
@@ -44,8 +44,12 @@ further round the lap, such as 2048's flat water, shows up in play first.
   Zone craft have none.
 - Omega: no tool that moves the craft was found.
 - Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
-  67 %); no shadow band across Sol 2's road at 33 %; thin lines in Sol 2's sky at 17 and 67 %; a dark rectangle on Vineta K's
-  road at 50 % missing in ours.
+  67 %); a dark rectangle on Vineta K's road at 50 % missing in ours; no shadow band across Sol 2's road at 33 % (Pure
+  authors no shadow occluder; in the original's GE list at that place the road under the band is one opaque prim
+  (`0x199C00` texture, one vertex colour, `222,244,255`, on all 301 vertices) with no overlay seen, so next is a per-prim replay of the dump,
+  or a comparison of that prim's texture with ours). The thin lines in Sol 2's sky are
+  fixed. Its missing clouds are fixed too
+  (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about
@@ -67,8 +71,8 @@ What HD taught, for the next titles:
 - On a loaded machine the main menu is still assembling when the harness reports it (`OAG_HD_MENU_WAIT`).
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
-  set shows the PS2's fog haze (strongest on Talon's Junction), caustics only ours draws on Vostok Reef Black and a weaker
-  engine-nozzle core in ours; the last two causes are not read. Our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
+  set shows the PS2's fog haze (strongest on Talon's Junction), and a weaker
+  engine-nozzle core in ours, its cause not read. Our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
   way" at Platinum Rush White 17 %.
 - PNGs are in LFS in the private repository; the PS2 set adds about 0.8 GB (`side*.png` is ignored).
 
@@ -117,8 +121,11 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 - Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
 - Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
 - The speed pad on Talon's Junction White 17 % needs ours' scenery clock 0.25 to 0.5 s later to match.
-- Vostok Reef White 67 % (water light), Basilico Black grid (craft brighter in ours): phase or a real difference, not
-  told apart.
+- PSP Vostok Reef White 67 %, Black 17/33/83 %: not the caustic web's phase (`caustic-pass.md`, "The web's phase");
+  cause unknown. Next: a GE dump at white 67 %, compare the caustic draw's texture, UVs and vertex colour with ours.
+- Pulse PS2 Edgewinter White grid: the original's green gantry board has faint vertical light streaks, ours is flat
+  green. Next: a GS dump from the grid's grab state, read the draws over the board's quad (additive ones first).
+- Basilico Black grid (craft brighter in ours): phase or a real difference, not told apart.
 - Not explained in the tool: a state or a load coming up in the cockpit view or at 14.5 units.
 
 ## Next Steps
