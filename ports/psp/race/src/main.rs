@@ -39,6 +39,7 @@ mod camera;
 mod compact;
 mod disc;
 mod countdown;
+mod effects;
 mod flame;
 mod front;
 mod gantry;
@@ -392,6 +393,17 @@ impl Session {
         self.look_from(self.views.picked().next());
     }
 
+    /// Which way the camera looks, and whether it hides the craft's own hull, for the effects
+    /// the tick places.
+    fn tell_effects(&mut self) {
+        let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
+        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back);
+        let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
+        let hidden = !self.views.draws_own_ship(self.look_back);
+        self.field.race.set_effect_camera_back(back);
+        self.field.race.set_own_hull_hidden(hidden);
+    }
+
     /// Where the race is heard from: the chase camera's view.
     #[inline(never)]
     fn listener(&self) -> oag_audio::Listener {
@@ -406,6 +418,7 @@ impl Session {
         let slot = self.slot;
         self.look_back = snapshot.buttons.is_held(Button::Triangle)
             && !self.field.race.core.sim.world.race[slot].finished;
+        self.tell_effects();
         let before = self.field.race.core.sim.world.ships[slot]
             .physics
             .body
@@ -1021,11 +1034,15 @@ fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weig
     let (look_back, own) = (session.look_back, session.slot);
     let world = &session.field.race.core.sim.world;
     let ship = &world.ships[session.slot].physics;
-    let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back);
+    let (view, fov, eye) = session.views.of(ship, &session.camera, session.look_back);
     let tan_y = (fov * 0.5).tan();
     flame.draw(
         &session.field.race,
-        &view,
+        &effects::Camera {
+            view,
+            eye,
+            tan: [tan_y * ASPECT, tan_y],
+        },
         |slot, nozzle| {
             !(look_back && slot == own)
                 && camera::sees_in(
@@ -1125,6 +1142,7 @@ fn race(
         &mut session.field.race,
         &session.field.teams,
         (course.choice.mode, &session.field.slot_hulls),
+        weapons,
         &course.source,
     );
     report.say(format!(
