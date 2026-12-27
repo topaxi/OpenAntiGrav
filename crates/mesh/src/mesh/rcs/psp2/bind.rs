@@ -189,7 +189,7 @@ pub(super) fn bind_textures(
             // Decoded again from the file: a race load hands `texture` to the GPU as it is
             // decoded, so there are no texels left in it to multiply.
             let tinted_picture = (!ps4)
-                .then(|| vita_glow_tint(&decoded.materials[index]))
+                .then(|| vita_picture_tint(&decoded.materials[index]))
                 .flatten()
                 .zip(path)
                 .and_then(|(tint, path)| {
@@ -334,20 +334,25 @@ pub(super) fn bind_textures(
     }
 }
 
-/// The families whose Vita fragment program multiplies its squared tap by `GlowTint`
-/// (`docs/formats/rcsmaterial.md`, "The one-pair sign's colour, and the other still surfaces").
-const VITA_GLOW_TINTED: [&str; 2] = [
-    "cf_uvanim_emssive_glowtint",
-    "cf_uvanim_emssive_glowtint_alpha",
+/// The families whose Vita fragment program multiplies its squared tap by a colour parameter, and
+/// the parameter's name (`docs/formats/rcsmaterial.md`, "The one-pair sign's colour, and the other
+/// still surfaces"; `docs/formats/2048-material-params.md`, "A picture times its colour").
+const VITA_PICTURE_TINT: &[(&str, &str)] = &[
+    ("cf_uvanim_emssive_glowtint", "GlowTint"),
+    ("cf_uvanim_emssive_glowtint_alpha", "GlowTint"),
+    ("fc06_lambert_simple_coltint", "ColourTint"),
+    ("lambert_coltint", "ColourTint"),
+    ("diffuse_colourtint", "ColourTint"),
 ];
 
-/// The `GlowTint` a Vita material's picture is multiplied by, or `None` where it is `1` or the
+/// The colour a Vita material's picture is multiplied by, or `None` where it is `1` or the
 /// family is not one that multiplies.
-fn vita_glow_tint(material: &oag_rcs::rcsmodel::psp2::material::Material) -> Option<[f32; 3]> {
-    if !VITA_GLOW_TINTED.contains(&lighting_only::family(material).as_str()) {
-        return None;
-    }
-    let value = material.param(oag_rcs::rcsmaterial::name_hash("GlowTint"))?;
+fn vita_picture_tint(material: &oag_rcs::rcsmodel::psp2::material::Material) -> Option<[f32; 3]> {
+    let family = lighting_only::family(material);
+    let name = VITA_PICTURE_TINT
+        .iter()
+        .find_map(|&(file, name)| (file == family).then_some(name))?;
+    let value = material.param(oag_rcs::rcsmaterial::name_hash(name))?;
     let tint = [*value.first()?, *value.get(1)?, *value.get(2)?];
     (tint != [1.0; 3]).then_some(tint)
 }

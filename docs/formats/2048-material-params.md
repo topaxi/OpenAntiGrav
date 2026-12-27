@@ -2539,3 +2539,32 @@ binds the normal map third; `shade.wesl` adds the term. Capital Reach lap 83 % R
 **Omega: names checked, not wired.** It ships the four files re-cooked; its GCN programs were
 not read, so whether this law applies there is unknown, and `psp2::decal_lerp` skips PS4. **HD: not checkable here**: the law is read off the
 Vita programs and HD draws these roads through its own materials.
+
+## A picture times its colour (2026-12-27, `tdr-2048`)
+
+`fc06_lambert_simple_coltint` (Tech De Ra, Metropia, Ubermall, Altima), `lambert_coltint` (`square` and
+`subway`) and Amphiseum's `diffuse_colourtint` are one law under three names. The five lit fragment programs (#3, #5, #12,
+#14, #16) of all seven files disassemble to the same instructions (`scripts/vita-usse.py disasm`):
+
+```text
+rgb = fog(D^2 * ColourTint * light)
+```
+
+`light` is the sum every program of that permutation shares: ambient plus sun (#5), the baked vertex colour plus the masked
+sun (#12) or the lightmap (#14, #16). `ColourTint` (`0x671a582c`) is a multiplier of the squared texel in every one, never of
+the light. Confidence 92: complete listings, and the pairs agree.
+
+Ours drew the picture without the tint, so Tech De Ra's dark blue panels (`(0.085, 0.117, 0.280)`) were lilac. The tint is baked
+into the picture, as the one-pair sign's `GlowTint` is (`oag_mesh::mesh::rcs::psp2`, `bind`). Mean grey difference to the original,
+the panels being the largest error of the tour's Tech De Ra places:
+
+| Place | before | after |
+| --- | --- | --- |
+| grid | 9.01 | 8.09 |
+| lap-17 | 11.99 | 10.11 |
+| lap-50 | 9.82 | 6.46 |
+| lap-83 | 11.13 | 9.21 |
+
+Test: `vita_tech_de_ra::tints`, over every circuit the start-laser walk builds. **HD:** its `lambert_spec_mult` tint is baked the
+same way (`mesh::rcs::picture_tint`). **Omega: not checkable by file name:** its Tech De Ra ships no
+`fc06_lambert_simple_coltint`; whether another circuit's copy tints is not read.

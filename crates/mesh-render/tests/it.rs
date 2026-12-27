@@ -127,6 +127,7 @@ mod vita_glass_grab_lit_path;
 mod vita_hull_albedo_lit_path;
 mod vita_lit_laws;
 mod vita_nova_phong_lit_path;
+mod vita_tech_de_ra;
 mod weapon_pad_order_ground_truth;
 mod zone_cube;
 mod zone_fins;

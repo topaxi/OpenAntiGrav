@@ -279,7 +279,8 @@ fn check_blended_order(
 /// draw does (`docs/formats/2048-material-params.md`, "The start beam is unlit"): `SRC_ALPHA`,
 /// `ONE_MINUS_SRC_ALPHA` on colour and alpha, the picture's alpha as coverage, back faces culled,
 /// the depth write its state word asks for. Drop the pair from `psp2::transparency` and it fails.
-/// The same walk checks the order the blended list is put in ([`check_blended_order`]).
+/// The same walk checks the order the blended list is put in ([`check_blended_order`]) and Tech
+/// De Ra's own materials (`vita_tech_de_ra`).
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
@@ -324,7 +325,7 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
                 && (m.textures.iter())
                     .any(|t| t.to_ascii_lowercase().ends_with("/start_grid_laser_da.gxt")))
     };
-    let mut checked = 0;
+    let (mut checked, mut tinted) = (0, 0);
     for entry in &models {
         let Some(blob) = archives.iter_mut().find_map(|a| a.read_path(entry).ok()) else {
             continue;
@@ -368,9 +369,11 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
             );
         }
         check_blended_order(entry, &parsed, &model);
+        tinted += crate::vita_tech_de_ra::check(entry, &parsed, &model);
         checked += 1;
     }
     assert_eq!(checked, 21, "circuit models that ship the laser");
+    assert_eq!(tinted, 30, "tinted materials");
 }
 
 /// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of
