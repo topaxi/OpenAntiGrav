@@ -53,7 +53,10 @@ impl Figures {
         }
         // SAFETY: state calls inside an open list; the corners are the list's own memory.
         unsafe {
-            let into = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32).cast::<Corner>();
+            let Some(into) = crate::gu::memory(count * size_of::<Corner>()) else {
+                return;
+            };
+            let into = into.cast::<Corner>();
             let layers = [(1, 0xff00_0000), (0, colour)];
             for (layer, (by, colour)) in layers.into_iter().enumerate() {
                 for (at, byte) in text.bytes().enumerate() {

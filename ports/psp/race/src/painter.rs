@@ -234,7 +234,10 @@ impl Painter {
             glyphs(atlas, 0..atlas.height).ok_or_else(|| big(atlas.width, atlas.height))
         };
         let (distinct, fonts) = n3ds_drive::painter::distinct(n3ds_drive::painter::faces(hud));
-        let pages = distinct.into_iter().map(font).collect::<Result<Vec<_>, _>>()?;
+        let pages = distinct
+            .into_iter()
+            .map(font)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             sheet,
             pages,
@@ -282,8 +285,10 @@ impl Painter {
             sys::sceGuDisable(GuState::AlphaTest);
             sys::sceGuEnable(GuState::Blend);
             sys::sceGuEnable(GuState::Texture2D);
-            if count > 0 {
-                let block = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32);
+            let block = (count > 0)
+                .then(|| gu::memory(count * size_of::<Corner>()))
+                .flatten();
+            if let Some(block) = block {
                 let (mut into, mut drawn) = (block.cast::<Corner>(), block.cast::<Corner>());
                 for (list, &face) in self.kept.iter().zip(&FACES) {
                     let mut state: State = None;

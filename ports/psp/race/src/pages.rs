@@ -183,8 +183,10 @@ pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band];
         sys::sceGuDisable(GuState::AlphaTest);
         sys::sceGuEnable(GuState::Blend);
         sys::sceGuEnable(GuState::Texture2D);
-        if count > 0 {
-            let block = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32);
+        let block = (count > 0)
+            .then(|| gu::memory(count * size_of::<Corner>()))
+            .flatten();
+        if let Some(block) = block {
             let corners = block.cast::<Corner>();
             let mut written = 0;
             let mut state = None;

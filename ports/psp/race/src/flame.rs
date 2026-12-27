@@ -93,7 +93,10 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
     }
     // SAFETY: the block comes from the open list, which outlives the draw.
     unsafe {
-        let block = sys::sceGuGetMemory((count * size_of::<Point>()) as i32).cast::<Point>();
+        let Some(block) = gu::memory(count * size_of::<Point>()) else {
+            return;
+        };
+        let block = block.cast::<Point>();
         for (i, point) in points.take(count).enumerate() {
             block.add(i).write(point);
         }
@@ -169,7 +172,10 @@ unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
             let rings = ribbon.rings(layer);
             let count = rings.len().min(RINGS);
             let bytes = count * AROUND * size_of::<Point>();
-            let block = sys::sceGuGetMemory(bytes as i32).cast::<Point>();
+            let Some(block) = gu::memory(bytes) else {
+                continue;
+            };
+            let block = block.cast::<Point>();
             let mut lit = 0;
             for (i, ring) in rings.take(count).enumerate() {
                 let [r, g, b] = ring.colour;

@@ -1516,6 +1516,10 @@ fn race(
         report.say(format!("start gantry painted {} times", gantry.paints));
     }
     report.say(format!("lowest free in the race: {} B", lowest_free()));
+    let (fullest, size, refused) = gu::list_use();
+    report.say(format!(
+        "GE list: fullest {fullest} of {size} B, {refused} draws refused"
+    ));
     report.say("DONE.".into());
     report.save();
     false
