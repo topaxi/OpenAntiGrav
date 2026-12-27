@@ -6,12 +6,32 @@ use oag_ui::frontend::Draw;
 
 const SUPPORT: &str = include_str!("../menu-support.txt");
 
-/// The words drawn by the pause page of a single race on the disc in `image`.
-fn drawn(image: &str, title: &'static oag_title::Title) -> Vec<String> {
+/// The words drawn by the pause page of a single race on the disc in `image`, after a change to
+/// `language` where one is named.
+fn drawn(image: &str, title: &'static oag_title::Title, language: Option<&str>) -> Vec<String> {
     let image = oag_testdata::image(image).expect("the image");
     let mut report = Vec::new();
     let mut shell = shell::load(&image.to_string_lossy(), SUPPORT, title, None, &mut report)
         .expect("the front end loads");
+    if let Some(language) = language {
+        let from = shell::Worded {
+            plugins: &shell.plugins,
+            language: &shell.language,
+            layout: &shell.layout,
+        };
+        let words = shell::reword(
+            &mut shell.archives,
+            SUPPORT,
+            title,
+            &from,
+            Some(language),
+            &mut report,
+        )
+        .expect("the words read")
+        .expect("the same faces");
+        shell.strings = words.strings;
+        shell.pause_screens = words.pause_screens;
+    }
     let mut menu = shell::pause_menu(SUPPORT, &shell.strings, title, "single_race")
         .expect("the pause tree builds");
     let screens = title
@@ -42,7 +62,7 @@ fn drawn(image: &str, title: &'static oag_title::Title) -> Vec<String> {
 #[test]
 #[ignore = "needs the Pure PSP disc image"]
 fn pures_pause_page_is_the_discs_own_screen() {
-    let words = drawn("pure-psp-eu.chd", oag_pure::TITLE);
+    let words = drawn("pure-psp-eu.chd", oag_pure::TITLE, None);
     // The confirm line is a widget of the disc's screen; the front end's list has none.
     assert!(
         words.iter().any(|word| word.ends_with("to Confirm")),
@@ -53,9 +73,21 @@ fn pures_pause_page_is_the_discs_own_screen() {
 #[test]
 #[ignore = "needs the Pulse PSP disc image"]
 fn pulses_pause_page_is_the_front_ends_list() {
-    let words = drawn("pulse-psp-eu.chd", oag_pulse::TITLE);
+    let words = drawn("pulse-psp-eu.chd", oag_pulse::TITLE, None);
     assert!(
         !words.iter().any(|word| word.ends_with("to Confirm")),
         "{words:?}"
     );
+}
+
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn pures_pause_screen_is_worded_again_with_the_language() {
+    let english = drawn("pure-psp-eu.chd", oag_pure::TITLE, None);
+    let french = drawn("pure-psp-eu.chd", oag_pure::TITLE, Some("French"));
+    assert!(
+        !french.iter().any(|word| word.ends_with("to Confirm")),
+        "{french:?}"
+    );
+    assert_eq!(english.len(), french.len(), "{french:?}");
 }

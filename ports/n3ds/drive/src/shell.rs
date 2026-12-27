@@ -66,6 +66,8 @@ pub struct Layout {
     pub faces: FaceScales,
     pub grid: [f32; 2],
     pub globals: Vec<(String, String)>,
+    /// The pause screens' own face scales.
+    pub pause_faces: FaceScales,
 }
 
 fn root_screens(
@@ -123,6 +125,8 @@ pub struct Words {
     pub definition: Definition,
     pub legend: Option<NavigationLegend>,
     pub end_race: Option<Screens>,
+    /// The disc's pause screens, their words resolved in this language.
+    pub pause_screens: PauseScreens,
 }
 
 fn is_pure(front_end: &oag_title::FrontEnd) -> bool {
@@ -173,7 +177,23 @@ fn words(
             }
         }
     };
+    let mut pause_screens = shell_pause::read_pause_screens(
+        archives,
+        shell_pause::PauseSources {
+            title,
+            globals: &layout.globals.iter().cloned().collect(),
+            served: &strings,
+            entries: None,
+            entries_archive: "",
+            faces: layout.pause_faces,
+            space: oag_display::space::Space::of(archives.layout.platform),
+        },
+        report,
+    );
+    // The rows' words are the served table's; a second copy of it is not kept.
+    pause_screens.strings = StringTable::default();
     Ok(Words {
+        pause_screens,
         language,
         strings,
         definition,
@@ -305,24 +325,6 @@ pub fn load(
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
-    let mut pause_screens = shell_pause::read_pause_screens(
-        &mut archives,
-        shell_pause::PauseSources {
-            title,
-            globals: &shell.globals,
-            served: &strings,
-            entries: None,
-            entries_archive: "",
-            faces: shell_pause::faces(
-                font.line_height,
-                menu_font.as_ref().map(|menu| menu.line_height),
-            ),
-            space,
-        },
-        report,
-    );
-    // The rows' words are the served table's; a second copy of it is not kept.
-    pause_screens.strings = StringTable::default();
     let line_height = menu_font.as_ref().unwrap_or(&font).line_height;
     let skin = Skin::new(menu_skin, space, line_height);
     let scales = FaceScales {
@@ -338,6 +340,10 @@ pub fn load(
     let layout = Layout {
         faces: scales,
         grid,
+        pause_faces: shell_pause::faces(
+            font.line_height,
+            menu_font.as_ref().map(|menu| menu.line_height),
+        ),
         globals: globals
             .iter()
             .map(|(key, value)| ((*key).into(), (*value).into()))
@@ -362,6 +368,7 @@ pub fn load(
         definition,
         legend,
         end_race,
+        pause_screens,
     } = words(
         &mut archives,
         support,

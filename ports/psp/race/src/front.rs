@@ -674,6 +674,7 @@ impl Front {
         self.strings = words.strings;
         self.language = words.language;
         self.board = words.end_race;
+        self.pause_screens = words.pause_screens;
         self.legend = words.legend;
         if let Some(legend) = &mut self.legend {
             legend.set_tag(self.naming.player().footer_tag(&title.profile));
