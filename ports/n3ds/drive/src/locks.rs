@@ -45,6 +45,26 @@ impl Locks {
         (locks, warning)
     }
 
+    /// The circuit gate and the records' name for its campaign, as Track Select asks them.
+    #[must_use]
+    pub fn circuit_gate(&self) -> (&Gate, &str) {
+        (&self.gate, &self.records_title)
+    }
+
+    /// The circuits of `items` in their order, each with the row's own name.
+    #[must_use]
+    pub fn circuits(&self, items: &[Item]) -> Vec<(Track, String)> {
+        items
+            .iter()
+            .filter_map(|item| {
+                self.tracks
+                    .iter()
+                    .find(|track| track.entry_name().eq_ignore_ascii_case(&item.entry))
+                    .map(|track| (track.clone(), item.label.clone()))
+            })
+            .collect()
+    }
+
     /// `full` cut to what `records` has opened at `class`, or at the first open class where
     /// `class` is locked. A list may come out empty, on data that holds only locked
     /// circuits: see [`nothing_to_race`].

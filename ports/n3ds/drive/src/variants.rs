@@ -1,9 +1,9 @@
 //! The VARIANT row on a console: the title's hull variants the picked team has open
 //! ([`oag_raceplay::front::variants`], the desktop's rule) and the data holds.
 
+use oag_raceplay::campaign::unlock::open_hull;
 use oag_raceplay::catalogue::{self, Team};
 use oag_raceplay::front::Pick;
-use oag_raceplay::campaign::unlock::open_hull;
 use oag_records::Store;
 use oag_title::Title;
 use oag_ui::menu::{Choice, Menu, Value, ValueSource};
@@ -77,6 +77,17 @@ impl Variants {
             .filter(|variant| open_hull(self.title, declared, variant.stem, records))
             .map(|variant| Choice::labelled(variant.stem, variant.label))
             .collect()
+    }
+
+    /// The hull `team` shows for the VARIANT pick `variant`: `None` for its ordinary one, which
+    /// a team that does not offer the pick races too.
+    #[must_use]
+    pub fn hull_shown(&self, team: &str, variant: &str, records: &Store) -> Option<String> {
+        let ordinary = self.title.race.ships_for(team).hull;
+        self.offered(team, records)
+            .into_iter()
+            .map(|choice| choice.value)
+            .find(|value| value == variant && !value.eq_ignore_ascii_case(ordinary))
     }
 
     /// Puts the row's values and the pick on `menu`, and sets [`Pick::hull`]: the pick where

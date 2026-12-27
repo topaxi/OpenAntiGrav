@@ -254,6 +254,7 @@ fn tapped() -> CtrlButtons {
 }
 
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+    front.load_cards(screen);
     front.load_craft(screen);
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();

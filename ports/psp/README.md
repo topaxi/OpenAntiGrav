@@ -193,8 +193,13 @@ both, so after it SELECT races the ISO again and not the first race.
 
 With a Wipeout Pulse ISO in `ms0:/ISO` and no `quick.txt` (or `front` in it), the program
 opens on the disc's own menu, drawn from the desktop's menu list (`race/src/front.rs`). The
-race page picks the mode, class, weapons, difficulty, kills, team, track and POWER MODE; START
-loads that race from the ISO (`race/src/play.rs`). START in a race opens the disc's pause
+race page picks the mode, class, weapons, difficulty, kills and POWER MODE; for Pulse, START
+leads through the desktop's `Track Creation` and `Team Selection` (`race/src/front/racebox.rs`),
+Back going one page back, and the race then loads from the ISO (`race/src/play.rs`). Pure keeps
+team and track as rows of the race page. `Track Creation` lists what the desktop lists for the
+circuits on the UMD (the desktop's DLC packs are not mounted); `Team Selection` turns the hull the
+race will fly, the Concept one when VARIANT is on Concept, where the desktop keeps the ordinary
+hull. START in a race opens the disc's pause
 screen (CONTINUE, GAME OPTIONS, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
 disc's results table and end menu (`race/src/results.rs`). The steps of the walk (menu, loading, race, pause, results) and what each
 press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
@@ -209,8 +214,8 @@ countdown also draws its Ready and Go words over the rings.
 Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
 (`n3ds_drive::campaign`, filled off `records.toml` as the desktop's are). A cell is raced with
 what the desktop's launch writes; its results are followed by `EndRace Rewards` (medal and
-loyalty) and RETURN TO GRID lands on the cell. Open, not decisions of the port: there is no
-Team Selection screen yet, so a cell flies the RACE page's TEAM; trophies are not drawn; the
+loyalty) and RETURN TO GRID lands on the cell. A cell asks for its team on `Team Selection`.
+Open, not decisions of the port: trophies are not drawn; the
 screens have no title ticker or hex glow; the desktop's in-race medal message is not shown. A
 Tournament cell runs leg by leg with Next Race; quitting or switching off between legs loses it,
 as on the desktop.

@@ -58,6 +58,10 @@ pub struct Pages {
     sheets: Vec<gpu::Texture>,
     sheet_size: (u32, u32),
     cuts: Vec<(u32, u32)>,
+    /// Each band's width, empty where the sheet is one texture and nothing stands below it.
+    widths: Vec<u32>,
+    /// The sheet's own textures, before a page's [`Self::set_cards`].
+    own: usize,
     faces: [Option<gpu::Texture>; 3],
     face_sizes: [(u32, u32); 3],
     /// A page's vertices and runs. One is written while the GPU may still read another.
@@ -98,6 +102,7 @@ impl Pages {
                 .map(|&(from, to)| band(sheet, from, to - from))
                 .collect::<Option<_>>()?
         };
+        let own = sheets.len();
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
         let slots = (0..slots)
@@ -107,6 +112,8 @@ impl Pages {
             sheets,
             sheet_size: (sheet.width, sheet.height),
             cuts,
+            widths: Vec::new(),
+            own,
             faces: atlases.map(|atlas| atlas.and_then(face)),
             face_sizes: atlases
                 .map(|atlas| atlas.map_or((8, 8), |atlas| (atlas.width, atlas.height))),
@@ -115,6 +122,32 @@ impl Pages {
             next: 0,
             screen: Screen::default(),
         })
+    }
+
+    /// Lays `cards`, each a texture of its own standing in rows below the sheet, over any
+    /// given before; `false` where the GPU's memory has no room for one. The GPU is through
+    /// with the last picture.
+    pub fn set_cards(&mut self, cards: &[(u32, &oag_texture::texture::Texture)]) -> bool {
+        self.sheets.truncate(self.own);
+        if self.cuts.is_empty() {
+            self.cuts.push((0, self.sheet_size.1));
+        }
+        self.cuts.truncate(self.own);
+        self.widths = vec![self.sheet_size.0; self.own];
+        for &(top, card) in cards {
+            let (width, height) = (u32::from(card.width), u32::from(card.height));
+            let rgba = card.to_rgba();
+            let Some(texture) = picture(width, height, 4, gpu::Texels::Rgba8, |at| {
+                let p = &rgba[at * 4..][..4];
+                [p[3], p[2], p[1], p[0]]
+            }) else {
+                return false;
+            };
+            self.sheets.push(texture);
+            self.cuts.push((top, top + height));
+            self.widths.push(width);
+        }
+        true
     }
 
     /// How many textures the sheet takes.
@@ -147,6 +180,7 @@ impl Pages {
         let pictures = painter::Pictures {
             sheet: self.sheet_size,
             cuts: &self.cuts,
+            widths: &self.widths,
             faces: self.face_sizes,
         };
         let (screen, (buffer, runs)) = (&mut self.screen, &mut self.slots[slot]);

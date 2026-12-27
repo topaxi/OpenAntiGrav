@@ -64,6 +64,23 @@ fn the_psp_would_show_these_rows() {
 }
 
 #[test]
+fn the_psp_picks_the_circuit_and_team_on_their_own_pages() {
+    let words = StringTable::default();
+    let race = |title| {
+        let mut tree = n3ds_drive::menu::tree(PSP, &words, title).expect("the tree");
+        n3ds_drive::menu::drop_picked_rows(&mut tree, title, PSP).expect("the rows drop");
+        rows(&tree)
+    };
+    let pulse = race(oag_pulse::TITLE);
+    assert!(!pulse.contains(&"race: TEAM".to_owned()));
+    assert!(!pulse.contains(&"race: TRACK".to_owned()));
+    assert!(pulse.contains(&"race: VARIANT".to_owned()));
+    let pure = race(oag_pure::TITLE);
+    assert!(pure.contains(&"race: TEAM".to_owned()));
+    assert!(pure.contains(&"race: TRACK".to_owned()));
+}
+
+#[test]
 fn the_psp_pause_screen_has_the_rows_it_can_serve() {
     let tree = n3ds_drive::menu::pause_tree(PSP, &pause_words(), oag_pulse::TITLE, "time_trial")
         .expect("the tree");
