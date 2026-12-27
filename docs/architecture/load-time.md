@@ -3234,14 +3234,14 @@ player's and default profile):
 | 20 s, on (three each) | **13,607** (13,266-14,387) | **12,187** (12,070-12,708) | 29 to 33, all on the list and not yet begun |
 | 60 s, on (three default, one player's) | **2,757** (2,675-2,836) | 2,816 | 0 |
 
+HD at 20 s still misses the 13.5 s bar (13.6 s).
 So the 12 s after a full pass was the stale list: with it renewed the race builds nothing and starts in
 2.8 s. After 20 s it is still 12 to 14 s for a second reason: HD's list is now 110 pipelines, which two
 threads take 50 s to compile, and 20 s reaches 58 of them (two passes, 52 on the RACE page and 6 after
 the circuit is picked). Which of the commits between the two recordings staled it was not isolated.
 
-On the workstation (no window, the pass waited out, default settings) `795289c` builds **0** on all 12 HD
-circuits tried: Vineta K, `03_Track`, Talon's Junction, Modesto Heights, Sol 2 and Tech De Ra (the last
-five in both directions).
+On the workstation (no window, the pass waited out, default settings) `795289c` builds **0** on the 10 HD circuit entries tried: Vineta K, `03_Track`, and Talon's Junction, Modesto Heights, Sol 2 and
+Tech De Ra (the last four in both directions).
 `ahead_pipelines_ground_truth` races `03_Track`, which built 0 on the stale list too. **Racing Talon's
 Junction there (`Data\Environments\Talons_Junction\track.vex`) would have caught it.**
 
@@ -3256,11 +3256,9 @@ setting added to an otherwise default profile):
 | `[graphics] own_shield = true` | 7 | 7 |
 | a player's whole profile | 59 | 56 |
 
-The last row is the sum of "both" and `own_shield`, so these three settings are all of it. A player's
-HD and 2048 profiles build 0. Pulse PS2 and Omega were not counted. At the Deck's 2.2 pipelines a second
-59 more list rows would be about 27 s of extra background compile (an estimate); rewriting the recorded
-keys in `apply()` would not lengthen the list where a setting replaces a pipeline rather than adding one.
-Neither was tried, so their menu `p99` is unmeasured.
+The last row is the sum of "both" and `own_shield`, so these three settings are all of it. A player's profile also built 0 on HD (the 60 s Deck launch above, `795289c`, Talon's Junction) and on 2048
+(the cold cells on `5ed67b08a3`, Altima). Pulse PS2 and Omega were not counted. At the Deck's 2.2 pipelines a second
+59 more list rows would be about 27 s of extra background compile (an estimate); rewriting the recorded keys in `apply()` would, as a guess, lengthen it less. Neither was tried, so their menu `p99` is unmeasured.
 
 **The bug found on the way.** The first cold pairs, on the branch before `5ed67b08a3`, gave 26.5 s with
 the pass off and 26.8 s with it on (one launch each): `spot_lamps = 0` (`33d0d9d357`) was on every
