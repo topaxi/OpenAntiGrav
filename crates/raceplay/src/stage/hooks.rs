@@ -5,7 +5,7 @@
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_gameplay::cue::CueEvent;
-use oag_render::camera::chase::Chase;
+use oag_mesh::camera::chase::Chase;
 
 use crate::airbrake_flaps::{self, FlapPhase};
 use crate::player_step::PlayerStep;

@@ -31,7 +31,7 @@
 //!   of the eye, which is what an earlier pass of the thread this module
 //!   implements had assumed while the apply side was still unread.
 //!
-//! # Measured against the running original, 2026-09-30
+//! # Measured against the running original
 //!
 //! Everything below was read off PPSSPP running Pulse PSP (USA): one
 //! breakpoint at `Camera_SubmitScene`'s entry (`0x08878874`) for the camera's
@@ -43,7 +43,7 @@
 //! to `3e-7` (float noise). Method, numbers and the capture paths are in
 //! `docs/ghidra/functions/ps2-pulse-eu/collision-shake.md`'s "Measured
 //! against the original" section; the constants that pin it are in
-//! `crates/render/tests/shake_ground_truth.rs`. Three things that the
+//! `crates/mesh/tests/shake_ground_truth.rs`. Three things that the
 //! recovered disassembly alone had wrong or open are now settled:
 //!
 //! - **The oscillator is a cosine**, not a sine: at the moment of impact the
@@ -135,7 +135,7 @@ pub enum Side {
 
 /// Per-frame state of one camera's impact shake.
 ///
-/// Mirrors [`crate::camera::chase::Chase`] and [`oag_fx::exhaust::Exhaust`] in
+/// Mirrors [`crate::camera::chase::Chase`] and `oag_fx::exhaust::Exhaust` in
 /// shape and for the same reason: render-only state the game crate owns and
 /// advances on the simulation's fixed tick, so it never enters `World` and
 /// never touches a determinism hash. `Copy`, so a caller holding one per
@@ -179,11 +179,11 @@ impl Shake {
     }
 
     /// Arms the shake from a collision's clamped severity (`0..1`, the same
-    /// clamp [`oag_fx::sparks::severity`]'s own input is scaled from) and
+    /// clamp `oag_fx::sparks::severity`'s own input is scaled from) and
     /// which side of the craft it hit - `Camera_ArmShake`'s own inputs.
     ///
     /// `rng` is the phase draw, seeded and never OS entropy - the same
-    /// contract [`oag_fx::exhaust::Exhaust::advance`]'s own `rng` carries.
+    /// contract `oag_fx::exhaust::Exhaust::advance`'s own `rng` carries.
     pub fn arm(&mut self, severity: f32, side: Side, rng: &mut Rng) {
         self.arm_with(severity * MAGNITUDE_SCALE, DURATION_SECONDS, side, rng);
     }

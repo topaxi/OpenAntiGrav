@@ -87,7 +87,7 @@ fn a_zero_fov_offset_is_bit_identical_and_an_offset_widens() {
     let plain = crate::camera::finish_vertical_fov(authored, 0.0, 0.0, 0.0, aspect);
     assert_eq!(
         plain,
-        oag_render::camera::fit_vertical_fov(authored, crate::AUTHORED_ASPECT, aspect)
+        oag_mesh::camera::fit_vertical_fov(authored, crate::AUTHORED_ASPECT, aspect)
     );
     let wide = crate::camera::finish_vertical_fov(authored, 10.0, 0.0, 0.0, aspect);
     let narrow = crate::camera::finish_vertical_fov(authored, -10.0, 0.0, 0.0, aspect);

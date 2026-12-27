@@ -17,9 +17,9 @@ use crate::wall_sparks::{Struck, Touch, WallSpark};
 pub(super) struct ContactFx {
     /// The seat's camera shake, armed by a hard wall hit. Render-only, for
     /// the same reason [`RaceView::camera`] is - see
-    /// `oag_render::camera::shake`'s module doc comment for what is confirmed
+    /// `oag_mesh::camera::shake`'s module doc comment for what is confirmed
     /// against the original and what this module chose on its own.
-    pub(super) shake: oag_render::camera::shake::Shake,
+    pub(super) shake: oag_mesh::camera::shake::Shake,
     /// The shake's phase draw, deliberately **not** `world.rng` - see
     /// [`RaceView::exhaust`].
     pub(super) shake_rng: Rng,
@@ -31,7 +31,7 @@ impl ContactFx {
     /// A seat that has not been hit.
     pub(super) fn new() -> Self {
         Self {
-            shake: oag_render::camera::shake::Shake::new(),
+            shake: oag_mesh::camera::shake::Shake::new(),
             shake_rng: Rng::new(SHAKE_SEED),
             wall: WallSpark::new(),
         }
@@ -71,9 +71,9 @@ impl ContactFx {
         // natural substitute.
         if let Some(Struck { ahead, severity }) = struck {
             let side = if ahead {
-                oag_render::camera::shake::Side::Ahead
+                oag_mesh::camera::shake::Side::Ahead
             } else {
-                oag_render::camera::shake::Side::Elsewhere
+                oag_mesh::camera::shake::Side::Elsewhere
             };
             self.shake.arm(severity, side, &mut self.shake_rng);
         }

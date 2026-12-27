@@ -2167,7 +2167,7 @@ as much across the screen at every starting angle, where scaling the angle would
 mean less and less the wider the field already was.
 
 The setting is applied *before*
-[`fit_vertical_fov`](../../crates/render/src/camera/mod.rs), so the two compose
+[`fit_vertical_fov`](../../crates/mesh/src/camera/mod.rs), so the two compose
 in the order a reader expects: the player widens the field the disc asked for,
 and the result is then fitted to whatever shape the window is. At 100 % - the
 default - nothing is applied at all and the value comes back bit-identical, so

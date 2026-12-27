@@ -9,7 +9,7 @@ fn a_finished_race_with_a_running_director() -> Race {
     let mut race = race_with_a_grid();
     race.core.sim.world.ships[0].standing.finish_tick = Some(0);
     let mut director = FinishCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],

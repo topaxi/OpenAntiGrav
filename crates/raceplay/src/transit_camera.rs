@@ -51,7 +51,7 @@ impl crate::RaceSim {
     /// The seat of `slot`'s craft as its transit starts. `None` with no course or road to
     /// frame the pair on, which leaves the camera on the frozen craft.
     fn transit_seat(&self, slot: usize, transit: oag_gameplay::Transit) -> Option<Seat> {
-        use oag_render::camera::portal::{Face, through};
+        use oag_mesh::camera::portal::{Face, through};
 
         let course = self.course.as_ref()?;
         let ship = &self.world.ships[slot];

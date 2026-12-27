@@ -1,7 +1,7 @@
 //! The wgpu renderer.
 //!
 //! Shared by `oag-view` and `oag-game` so there is exactly one mesh pipeline,
-//! one track-ribbon builder and one camera convention in the repository. Nothing
+//! one track-ribbon builder in the repository. Nothing
 //! in the simulation may depend on this crate; see
 //! `docs/architecture/workspace-layout.md`.
 //!
@@ -22,7 +22,6 @@
 //! - [`track`] builds the driveable ribbon from a decoded track spline.
 //! - [`collision`] builds a debug view of the collision soup the physics world
 //!   is made of.
-//! - [`camera`] is the camera maths: orbit, free and the chase spring.
 //! - [`viewport`] cuts the target into one rectangle per local player for split
 //!   screen: rectangle maths only, every layout from one view to eight.
 //! - [`sparks`] is the collision-spark burst: an authored effect, not a
@@ -37,7 +36,6 @@
 
 #[cfg(test)]
 mod alloc_count;
-pub mod camera;
 pub mod collision;
 
 pub mod ghost;

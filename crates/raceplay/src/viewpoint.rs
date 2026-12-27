@@ -30,7 +30,7 @@ use std::cell::Cell;
 
 use oag_core::math::Mat4;
 use oag_gameplay::MAX_SHIPS;
-use oag_render::camera::chase::Chase;
+use oag_mesh::camera::chase::Chase;
 
 use super::camera::target_of;
 use super::contact_fx::ContactFx;
@@ -131,7 +131,7 @@ impl Viewpoints {
     }
 
     /// The shake on extra slot `slot`'s camera, `None` for a slot with no view.
-    pub(super) fn shake_of(&self, slot: usize) -> Option<&oag_render::camera::shake::Shake> {
+    pub(super) fn shake_of(&self, slot: usize) -> Option<&oag_mesh::camera::shake::Shake> {
         self.contact.get(slot)?.as_ref().map(|fx| &fx.shake)
     }
 
@@ -488,13 +488,13 @@ impl RaceView {
     }
 
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
-    /// at this tick, as the player's is ([`oag_render::camera::backward`]).
+    /// at this tick, as the player's is ([`oag_mesh::camera::backward`]).
     pub(super) fn seat_look_back_view(&self, core: &SimRace, slot: usize) -> Option<Mat4> {
         if !self.seat_looking_back(core, slot) {
             return None;
         }
         let ship = &core.sim.world.ships[slot];
-        Some(oag_render::camera::backward::view(
+        Some(oag_mesh::camera::backward::view(
             self.followed(core, slot),
             &self.backward_params,
             ship.physics.roll_phase,
@@ -510,7 +510,7 @@ impl RaceView {
 
     /// An extra view's blended camera with its seat's impact shake, `None` for the player's
     /// own. The shake is the seat's state this tick, turned about the blended view as the
-    /// player's is ([`oag_render::camera::shake::Shake::apply`]).
+    /// player's is ([`oag_mesh::camera::shake::Shake::apply`]).
     pub(super) fn extra_view(&self, core: &SimRace) -> Option<Mat4> {
         if let Some(view) = self.viewpoints.portal.get() {
             return Some(view);

@@ -39,9 +39,9 @@ pub mod touch;
 use effects::Effects;
 use finish_camera::Subject;
 use oag_core::math::Mat3;
-use oag_render::camera::craft_view;
-use oag_render::camera::destroy::Destroy;
-use oag_render::camera::free::{Free, Motion};
+use oag_mesh::camera::craft_view;
+use oag_mesh::camera::destroy::Destroy;
+use oag_mesh::camera::free::{Free, Motion};
 
 /// Ticks after entering in which a shot is refused: `0.15` s at 60 Hz. It stops the button
 /// that opened the mode from taking a picture.

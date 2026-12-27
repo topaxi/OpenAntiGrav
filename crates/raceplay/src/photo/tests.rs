@@ -606,7 +606,7 @@ fn a_sheared_seed_keeps_its_lens_when_the_camera_moves() {
     let craft = craft(0);
     let eye = craft.position + Vec3::new(0.0, 5.0, 20.0);
     let shear =
-        oag_render::camera::chase::sheared_look_at(eye, eye + Vec3::new(0.0, -2.0, -20.0), Vec3::Y);
+        oag_mesh::camera::chase::sheared_look_at(eye, eye + Vec3::new(0.0, -2.0, -20.0), Vec3::Y);
     let (shape, rotation, _) = crate::between_ticks::split_view(shear);
     let start = CameraOverride {
         eye,

@@ -281,7 +281,7 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
 
 ## Ours
 
-- `oag_render::camera::backward`: the rig, the aim `AIM_DISTANCE` behind. The rise and the widen are
+- `oag_mesh::camera::backward`: the rig, the aim `AIM_DISTANCE` behind. The rise and the widen are
   `oag_title::look_back::LookBackRig` (Pulse and Pure `5.0`; HD, 2048, Omega `0`); the Quake's lift axis is
   `QuakeHit::rides_wave`, the one the chase views take.
 - The same data carries what else leaves with the hull: `hides_hull_fx` (the flame, and the magstrip arcs)

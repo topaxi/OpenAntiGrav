@@ -176,7 +176,7 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
     let mut race = grid_on_a_pad_with(true, true);
     race.set_boost_fov_kick(oag_display::display::BoostFovKick::DEFAULT);
     if watched != Watched::Chase {
-        let station = oag_render::camera::destroy::Station {
+        let station = oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         };

@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn a_demo_is_watched_through_the_spectator_director_from_its_first_tick() {
         use crate::finish_camera::{FinishCamera, SPECTATOR_SEED, ViewMode};
-        let station = |x: f32| oag_render::camera::destroy::Station {
+        let station = |x: f32| oag_mesh::camera::destroy::Station {
             eye: Vec3::new(x, 30.0, 0.0),
             aim: Vec3::new(x - 390.0, 0.0, 0.0),
         };

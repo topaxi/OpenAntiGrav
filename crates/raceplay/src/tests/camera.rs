@@ -58,12 +58,8 @@ fn the_boost_kick_widens_the_view_and_turning_it_off_changes_nothing() {
     let body = &off.core.ship().physics.body;
     let expected_deg =
         off.view.chase_params.fov + SPEED_FOV_GAIN_DEG * body.forward().dot(body.linear_velocity);
-    let expected = oag_render::camera::projection(
-        oag_render::camera::fit_vertical_fov(
-            expected_deg.to_radians(),
-            AUTHORED_ASPECT,
-            16.0 / 9.0,
-        ),
+    let expected = oag_mesh::camera::projection(
+        oag_mesh::camera::fit_vertical_fov(expected_deg.to_radians(), AUTHORED_ASPECT, 16.0 / 9.0),
         16.0 / 9.0,
         1.0,
         1000.0,
@@ -358,7 +354,7 @@ fn a_race_starts_on_the_close_chase_block() {
 
 /// The craft's global `0.75` scale reaches the external rig and none of the
 /// internal one. Both halves are measurements off the original - see
-/// [`chase_params`] and `oag_render::camera::internal` - and both are cheap to
+/// [`chase_params`] and `oag_mesh::camera::internal` - and both are cheap to
 /// undo by accident.
 ///
 /// It reaches the rig as [`ChaseParams::craft_scale`] and **not** as four
@@ -521,8 +517,8 @@ fn the_field_of_view_setting_widens_the_projection_and_defaults_to_the_authored_
     );
 
     // And the untouched setting is the matrix the fit alone produces.
-    let unchanged = oag_render::camera::projection(
-        oag_render::camera::fit_vertical_fov(
+    let unchanged = oag_mesh::camera::projection(
+        oag_mesh::camera::fit_vertical_fov(
             race.view.chase_params.fov.to_radians(),
             AUTHORED_ASPECT,
             aspect,
@@ -537,7 +533,7 @@ fn the_field_of_view_setting_widens_the_projection_and_defaults_to_the_authored_
 /// An armed shake must never move the camera's own world position - it is a
 /// rotation of the view, not a translation of the eye, both by the original's
 /// own reading (`collision-shake.md`'s "not a positional jitter") and by this
-/// implementation's own composition side (`oag_render::camera::shake`'s
+/// implementation's own composition side (`oag_mesh::camera::shake`'s
 /// closing paragraph proves left-multiplying a rotation's inverse onto the
 /// view always fixes the eye, for any rotation at all). This is the test
 /// that would have caught composing the shake onto the wrong side of the
@@ -552,11 +548,10 @@ fn an_active_shake_never_moves_the_camera_eye() {
     );
     let before = race.view.camera_position(&race.core);
 
-    race.view.contact.shake.arm(
-        1.0,
-        oag_render::camera::shake::Side::Ahead,
-        &mut Rng::new(1),
-    );
+    race.view
+        .contact
+        .shake
+        .arm(1.0, oag_mesh::camera::shake::Side::Ahead, &mut Rng::new(1));
     let just_armed = race.view.camera_position(&race.core);
     assert!(
         (before - just_armed).length() < 1e-4,
@@ -588,7 +583,7 @@ fn an_active_shake_does_rotate_the_view() {
 
     race.view.contact.shake.arm(
         1.0,
-        oag_render::camera::shake::Side::Elsewhere,
+        oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
     );
     assert_ne!(race.view.view(&race.core), level);
@@ -628,7 +623,7 @@ fn the_blur_is_given_the_shakes_own_screen_motion() {
     assert_eq!(previous_shake, Mat4::IDENTITY);
     race.view.contact.shake.arm(
         1.0,
-        oag_render::camera::shake::Side::Elsewhere,
+        oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
     );
     for tick in 0..4 {

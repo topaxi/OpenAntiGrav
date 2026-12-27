@@ -45,7 +45,7 @@ Of the craft whose `handlingstats.xml` were walked (2048's base archive and Omeg
 
 ## Ours
 
-A hit that reaches an online player only through a correction does not say what struck, so it keeps `0.6` for `0.6` s, a LeachBeam included (**chosen, not measured**). `oag_raceplay::HitShakeRules` holds the LeachBeam answer (`oag_title::weapons::Weapons::leach_hit_shakes`) and each slot's factor; `oag_render::camera::shake::Shake`
+A hit that reaches an online player only through a correction does not say what struck, so it keeps `0.6` for `0.6` s, a LeachBeam included (**chosen, not measured**). `oag_raceplay::HitShakeRules` holds the LeachBeam answer (`oag_title::weapons::Weapons::leach_hit_shakes`) and each slot's factor; `oag_mesh::camera::shake::Shake`
 applies the factor in every arm, as the original does. Tests: `hit_shake_ground_truth`.
 
 ## Cross-check
