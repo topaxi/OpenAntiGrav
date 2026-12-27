@@ -3199,6 +3199,26 @@ VGPRs, with the change to `shade.wesl` reverted, at the change and now:
 2048's large craft pipelines are within 3 instructions of reverted. The circuit pipelines keep 2
 instructions more than reverted on all three (3202 against 3200).
 
+Whole-race p50 at 1280x720, 3000 ticks, RX 7800 XT, 2026-12-27, nine rounds alternating three
+binaries, lowest / median in microseconds. "Before" is `d1b2bce39c`, "branches" is `64490bb86c`
+and "now" adds the cleared bits. The load average at the run starts was LOADS, never held
+below 6, so read differences under about 1 % as nothing.
+
+| Title, metric | Before | Branches | Now |
+| --- | --- | --- | --- |
+| 2048 `gpu_us` | 511.4 / 524.2 | 527.4 / 543.4 | 519.2 / 533.2 |
+| 2048 `frame_us` | 1336.1 / 1380.6 | 1357.3 / 1413.9 | 1347.2 / 1387.7 |
+| Pulse `gpu_us` | 238.1 / 239.4 | 236.6 / 241.3 | 239.3 / 239.6 |
+| Pure `gpu_us` | 162.8 / 163.2 | 164.9 / 165.3 | 162.9 / 163.2 |
+| Omega `gpu_us` | 431.1 / 435.7 | 432.9 / 440.5 | 432.1 / 437.1 |
+| HD `gpu_us` | 822.8 / 827.3 | 791.6 / 803.1 | 788.8 / 800.9 |
+
+2048 is the one row still above "before" (1.5 to 1.7 % here). Over 39 paired rounds of "before"
+and "now" its median difference is +1.1 % with quartiles -5 and +3 %, so the session's figure is
+not resolved. Its large pipelines also carry the Tech De Ra branches of program 40 (about 70 and
+130 more instructions than "before"), but builds without them and without the blended sort did not
+time measurably faster.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory
