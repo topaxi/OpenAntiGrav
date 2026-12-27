@@ -30,9 +30,8 @@
 //!   the same cost to draw, and this is kept **one profile per (title,
 //!   original platform) pair**, not a shared value or a two-way
 //!   "classic/modern" grouping: a grouping bakes in a guess about relative
-//!   cost that does not hold even within a pair - Pulse authors 129 dynamic
-//!   shadow-occluder hulls across 83 WADs, Pure authors none, despite being
-//!   "the same era". The platform half of the key exists for the same
+//!   cost that does not hold even within a pair of titles of one era. The
+//!   platform half of the key exists for the same
 //!   reason one level up: Pulse's PSP and PS2 releases are different
 //!   scenes - different geometry payloads, different textures, the PS2's
 //!   own engine flare - so the title alone is not a fine enough key.
@@ -75,6 +74,7 @@ pub mod notices;
 mod online;
 pub mod platform;
 mod quake_fx;
+mod race_rows;
 pub(crate) mod render_profile;
 mod rescue;
 mod room;
@@ -426,6 +426,10 @@ pub struct Display {
     /// options list it** (`GameOptions::multiplayer_tags`). Off, no tag draws. Applies live.
     #[serde(default = "default_true")]
     pub multiplayer_tags: bool,
+    /// `REAR MARKERS`: a box over each rival behind while looking back against the computer.
+    /// Offered where the title's look back takes the HUD off. Applies live.
+    #[serde(default = "default_true")]
+    pub rear_markers: bool,
 }
 
 fn default_true() -> bool {
@@ -441,27 +445,6 @@ fn default_pause_on_focus_loss() -> bool {
 }
 
 impl Display {
-    /// Whether `title`'s races draw the ghost ship: the player's `Ghost Ship Visible` where the
-    /// title's options list it, always elsewhere.
-    #[must_use]
-    pub fn ghost_ship_shown(&self, title: &oag_title::Title) -> bool {
-        !title.race.game_options.ship_visible || self.ghost_ship_visible
-    }
-
-    /// Whether `title`'s races load the stored ghost: the player's `Auto Load Ghost` where the
-    /// title's options list it, always elsewhere.
-    #[must_use]
-    pub fn ghost_auto_loads(&self, title: &oag_title::Title) -> bool {
-        !title.race.game_options.auto_load || self.auto_load_ghost
-    }
-
-    /// Whether `title`'s multiplayer races draw player tags: the player's `Multiplayer Tags` where
-    /// the title's options list it, never elsewhere (no other title's tags are wired).
-    #[must_use]
-    pub fn multiplayer_tags_shown(&self, title: &oag_title::Title) -> bool {
-        title.race.game_options.multiplayer_tags && self.multiplayer_tags
-    }
-
     /// The saved `HUD Style` as a name for `race::Options::hud_style`, `None` while empty.
     #[must_use]
     pub fn hud_style_choice(&self) -> Option<String> {
@@ -491,6 +474,7 @@ impl Default for Display {
             ghost_ship_visible: true,
             auto_load_ghost: true,
             multiplayer_tags: true,
+            rear_markers: true,
         }
     }
 }
@@ -1428,6 +1412,12 @@ pub fn menu_seeds(
         out.push((
             "display.multiplayer_tags",
             on_off(settings.display.multiplayer_tags),
+        ));
+    }
+    if title.race.look_back_hides_hud.value {
+        out.push((
+            "display.rear_markers",
+            on_off(settings.display.rear_markers),
         ));
     }
     // The web's own row; a desktop file has no such key (see `web::not_on_the_web`).

@@ -153,6 +153,7 @@ mod pulse_stepped_size;
 mod pure_absorb_bar;
 mod pure_destroyed;
 mod pure_stepped_size;
+mod put_back_road;
 mod quake_armed;
 mod quake_forks;
 mod quake_forks_psp;
@@ -294,6 +295,7 @@ pub(crate) fn model(slots: usize, decoded: usize) -> Model {
         material_lod_bias: 0.0,
         material_state: Vec::new(),
         per_batch_cull: false,
+        viewer_floor: false,
         sky_reflection: None,
         alpha_test_ref: None,
         centre: [0.0; 3],

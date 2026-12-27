@@ -328,6 +328,7 @@ OAG_SKIN_BY = { text = "Variant by %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GHOST SHIPS VISIBLE", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "AUTO LOAD GHOST", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "MULTIPLAYER TAGS", human = false }
+OAG_DISPLAY_REAR_MARKERS = { text = "REAR MARKERS", human = false }
 OAG_DISPLAY_VSYNC = { text = "VSYNC", human = false }
 OAG_HUD_TRACK_N = { text = "Track {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSE ON FOCUS LOSS", human = false }

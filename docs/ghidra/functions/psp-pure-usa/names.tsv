@@ -418,3 +418,10 @@
 0x0881fcfc	function	MpTagHud_Construct	78	hud-multiplayer-tags.md
 0x08820290	function	MpTagHud_BindWidgets	85	hud-multiplayer-tags.md
 0x0881fee0	function	Hud_UpdateMultiplayerTags	82	hud-multiplayer-tags.md
+0x0886ab18	function	DynamicShadowOccluder_RegisterClass	88	shadow-occluder.md
+0x08869904	function	ShadowOccluder_Read	75	shadow-occluder.md
+0x08869714	function	ShadowOccluder_Submit	84	shadow-occluder.md
+0x0886a0c4	function	Shadow_RenderOccluderVolume	86	shadow-occluder.md
+0x08867678	function	Shadow_DrawWipe	88	shadow-occluder.md
+0x0887d394	function	Shadow_RegisterClass	88	shadow-occluder.md
+0x0887d260	function	ShadowNode_Read	86	shadow-occluder.md

@@ -37,8 +37,8 @@ use read::{Pending, Read, ReadFacts, ReadJob, ShowRead};
 /// past it the picture arrives late. Chosen.
 const OPENING_WAIT: Duration = Duration::from_millis(8);
 
-/// How many ticks a craft's old picture stays up under a new selection while its own is read,
-/// so a read of a few milliseconds swaps without a blink. Chosen.
+/// How many ticks the old picture stays up under a new craft or own circuit while its own is
+/// read, so a read of a few milliseconds swaps without a blink. Chosen.
 const STALE_TICKS: u32 = 3;
 
 /// Where an entry's preview mesh is on the disc.
@@ -96,6 +96,15 @@ pub(crate) enum PreviewSource {
 }
 
 impl PreviewSource {
+    /// Whether the last picture goes while this one is read. A disc circuit's stays until the
+    /// next lands; an own circuit's file can take far longer to read.
+    fn hides_the_last(&self) -> bool {
+        match self {
+            Self::Track { .. } => false,
+            Self::TrackFile { .. } | Self::Nothing | Self::Ship { .. } => true,
+        }
+    }
+
     /// The archive entry this preview's mesh is in.
     ///
     /// **Pulse's names, and only Pulse's.** Pure's `Track Selection` and
@@ -430,13 +439,20 @@ impl PickerStage {
         };
     }
 
-    /// Whether what is built is another selection's craft that has had its [`STALE_TICKS`]:
-    /// it is not drawn under this one's name. A circuit's picture stays until the next lands.
+    /// Whether what is built is another selection's picture that has had its [`STALE_TICKS`]:
+    /// it is not drawn under this one's name.
     fn outdated(&self) -> bool {
-        self.model.kind() == picker::Kind::Ship
-            && self.built_for != self.requested
+        self.built_for != self.requested
             && self.stale > STALE_TICKS
+            && self.selection_hides_the_last()
             && !self.holds_last_picture()
+    }
+
+    fn selection_hides_the_last(&self) -> bool {
+        self.requested
+            .as_ref()
+            .and_then(|(index, _)| self.sources.get(*index))
+            .is_some_and(PreviewSource::hides_the_last)
     }
 
     /// Whether the last picture stays until the next is ready, however long that takes: a craft
@@ -447,9 +463,10 @@ impl PickerStage {
 
     fn finish(&mut self, pending: Pending) {
         match pending.join() {
-            // A craft the cursor has left is not worth a picture: the next read starts.
+            // An entry the cursor has left is not worth a picture under a craft or an own
+            // circuit: the next read starts.
             Some(read)
-                if self.model.kind() == picker::Kind::Ship
+                if self.selection_hides_the_last()
                     && Some(&read.key) != self.requested.as_ref() => {}
             Some(read) => self.land(read),
             None => {
@@ -672,6 +689,7 @@ impl PickerStage {
         // rotation; where the title keeps a turned craft in its frame ([`oag_title::ShipControl::keeps_in_frame`])
         // that is [`crate::preview::craft_frame::refit`], else the rotation alone.
         let keeps_in_frame = self.craft_law().is_some_and(|law| law.keeps_in_frame);
+        let floor = self.craft_law().map_or(0.0, |law| law.turned_floor);
         let mode3d_model = self.mode3d_model().map(|model| {
             let mut placed =
                 oag_raceplay::ship_select::show::placed_mode3d(&model, self.model.kind(), space);
@@ -693,6 +711,7 @@ impl PickerStage {
         let Some(preview) = self.preview.as_mut().filter(|_| !outdated) else {
             return;
         };
+        preview.set_turn(craft.turn, floor);
         if let Some(widget) = track_model {
             let posing = crate::preview::track_model::Posing::of(
                 circuit_law,
@@ -734,7 +753,7 @@ impl PickerStage {
             );
         } else if let Some((view_projection, model)) = mode3d_model
             .as_ref()
-            .filter(|_| keeps_in_frame && craft.turn != [0.0; 2])
+            .filter(|_| keeps_in_frame && oag_mesh::turned_craft::is_turned(craft.turn))
             .and_then(|rest| {
                 let bounds = crate::preview::craft_frame::Bounds::of(preview.model())?;
                 crate::preview::craft_frame::refit(&bounds, rest, space, craft.turn)
@@ -964,6 +983,17 @@ pub(crate) fn read_preview(
         model.vertices.len(),
         model.indices.len() / 3
     );
+    // Set after every hull, variant and paint swap: the selection screen's craft culls the back
+    // faces its batches author, as the race's does.
+    if matches!(source, PreviewSource::Ship { .. }) {
+        model.per_batch_cull = previews
+            .title
+            .is_some_and(|title| title.looks.culls_batch_back_faces(archives.layout.platform));
+        model.viewer_floor = previews
+            .front_end
+            .and_then(|front_end| front_end.ship_control)
+            .is_some_and(|control| control.turned_floor > 0.0);
+    }
     let craft = previews.title.zip(previews.ship_hull).is_some()
         && matches!(source, PreviewSource::Ship { .. });
     let in_scene = craft && previews.fury_scene;

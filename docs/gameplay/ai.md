@@ -9592,6 +9592,53 @@ not traced: craft that used to lose ground on the walls now stay in the pack and
 more of its weapons and bumps. Omega's pool is refilled during a race, so there the
 losses exceed the pool's fall.
 
+### A craft put down on a route (2026-12-27)
+
+A put-back or a jump tells the driver where the craft now is (`RaceSim::reseat`). It read the
+ring's nearest sample alone, so a craft put back on the other arm of a fork, or on a deck over
+or under the ring, was told it was on the ring and steered for that road, some of the time back
+down the lap.
+
+`RaceSim::route_under` now names the route when a route's road holds the position and the
+ring's does not. A road holds a position when it is within that sample's width, within 16 units
+of its surface and within 12 units along it (both chosen; the test is the re-commit's placement
+test). The craft is then seated on the route's line as `seat_on_route` seats it. Everything
+else, shared mouths included, is read as before: the ring's nearest sample. The route is taken
+whether or not it has a verified speed plan, since the craft is already on it.
+
+Callers: both put-backs (the `Reset` state and our rescues) and `move_to` (jumps), for our
+driver and the original's alike, since both fly `line_of`. A network correction does not come
+through here: it adopts the server's whole driver state, route included.
+
+Measured 2026-12-27, Venom, slot 0 put back with a 200 units/s latch at every tenth sample of
+each arm that is 30 units or more from the ring, then watched for 300 ticks. "Against" counts
+ticks moving against the spline's nearest tangent. Before and after:
+
+| Circuit | Places | Against | Wall | Further put-backs |
+| --- | ---: | --- | --- | --- |
+| 2048 `mall` | 629 | 99 to 27 | 553 to 4 | 34 to 0 |
+| HD Anulpha Pass | 82 | 63 to 50 | 4 to 3 | 0 to 0 |
+| Pulse `05_Track` | 64 | 0 to 0 | 14 to 0 | 3 to 0 |
+| Pulse `07_Track` | 42 | 0 to 0 | 1546 to 1322 | 1 to 0 |
+| Pulse `14_Track` | 42 | 0 to 0 | 62 to 0 | 0 to 0 |
+
+```sh
+OAG_SWEEP=1 cargo nextest run -p oag-raceplay -E 'test(put_back_road_sweep)' --run-ignored all --no-capture
+```
+
+"Before" is the same command with `reseat` reading the ring alone. `07_Track`'s arm has no
+verified plan, so our driver flies it on the corner model and still touches its walls.
+
+The fault is much larger on a circuit whose roads run over each other. On a track file of ours
+with four forks on two levels (not in this repository, so not reproducible from it), Phantom,
+229 places on the arms: 14453 ticks against to 0, 19669 wall ticks to 0, 13 further put-backs
+to 0, and 124 ring places at 0 against and no wall contact both before and after.
+
+Pinned by `tests::put_back_road` (Pulse `05_Track`, `07_Track`, `14_Track`, HD Anulpha Pass,
+2048 `mall` and a forked copy of our own oval). On the disc circuits the test turns on the seat:
+at its three places per arm the craft did not drive backwards without the fix either. 2048 is
+checked here; Omega runs the same code on the same circuit layouts and was not run.
+
 ### A route's plan learned on its driven stretch only: built, measured, not adopted (2026-10-31)
 
 **Today's law stands**: a route's plan is learned over a whole lap of its line

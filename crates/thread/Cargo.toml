@@ -14,6 +14,19 @@ log.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 rustix = { version = "1", default-features = false, features = ["process"] }
 
+# The loaded program's parts and the request to bring them into memory (`program`). MIT OR Apache-2.0.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios"))'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
 # Workers for the web build's threads (`web`). See docs/tools/web.md.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3.107"

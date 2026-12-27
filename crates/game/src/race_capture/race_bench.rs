@@ -233,6 +233,8 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
     let mut frames: Vec<Frame> = Vec::new();
     // `None` is a submission that never reached the driver: waiting on it waits for all work.
     let mut in_flight: VecDeque<Option<wgpu::SubmissionIndex>> = VecDeque::new();
+    // As a played race's load does, so the bench's ticks are a player's.
+    oag_thread::load_program_ahead();
     let load_start = crate::benchmark::load_average();
     let begun = Instant::now();
     let mut previous: Option<Instant> = None;

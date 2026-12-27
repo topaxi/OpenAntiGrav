@@ -413,6 +413,8 @@ A `*.track.toml` whose `track.host` is `wipeout-pulse` is a circuit in Pulse's o
   `05_Track`, 5108 against 4692 on `07_Track`); an own file authors no number. Records are keyed
   `foreign:<id>`, so two files with one `id` share them and a disc circuit never does.
 - **Launch**: `custom_tracks::apply`, as CUSTOM does. A circuit file holds nothing ahead for the read-ahead.
+- **While a circuit is read**: the picture before it stays up for three ticks and then goes, map and
+  stills, so an own circuit never stands under another one's picture. A disc circuit's stays until the next lands.
 - **Rows appear when the survey finishes**, without reopening the screen; the survey starts on the
   RACE page. A stored pick of an own circuit is kept until then.
 - **Consoles never link this path.** It lives in `oag-game`, which no console program links, and reads

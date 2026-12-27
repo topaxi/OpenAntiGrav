@@ -1007,6 +1007,9 @@ pub struct Readout {
     /// Whether this view is looking back: the ordinary HUD is off and only
     /// [`Self::rear_markers`] are drawn, on a layout that authors them. See [`reverse_view`].
     pub looking_back: bool,
+    /// Looking back on a title that takes its whole HUD off then: the view shows the
+    /// look-back frame and the name tags alone, flat.
+    pub hud_bare: bool,
     /// The craft behind this view's, projected, while it looks back. See [`reverse_view`].
     pub rear_markers: Vec<reverse_view::RearMarker>,
     /// The message slots this frame - `Info1` to `Info4`. See [`messages`].
@@ -1297,6 +1300,8 @@ mod pickup_model_tests;
 mod radar_tests;
 #[cfg(test)]
 mod readout_tests;
+#[cfg(test)]
+mod rear_marker_tests;
 #[cfg(test)]
 mod reticle_tests;
 #[cfg(test)]

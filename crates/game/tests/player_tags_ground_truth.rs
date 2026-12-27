@@ -34,7 +34,60 @@ fn two_people(tags: bool) -> Option<race::Race> {
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     oag_game::split_screen::apply(&mut race, 2, oag_render::viewport::Cut::Horizontal);
     race.set_player_tags(tags);
+    race.set_player_tag_law(oag_pulse::TITLE.hud.player_tags.map(|tags| tags.law));
     Some(race)
+}
+
+/// Pure's own tags: its `MPTag_HUD.xml` faces them and its law prints three characters of the
+/// name, over a person up to 300 units off.
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn pures_two_people_are_tagged_with_three_letters_of_their_name() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-usa.chd") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::TimeTrial,
+        views: 2,
+        opponents: true,
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    oag_game::split_screen::apply(&mut race, 2, oag_render::viewport::Cut::Horizontal);
+    race.set_player_tags(true);
+    race.set_player_tag_law(oag_pure::TITLE.hud.player_tags.map(|tags| tags.law));
+    race.core
+        .set_person_names(vec!["adalovelace".into(), "gracehopper".into()]);
+    let seen = tags_seen(&mut race);
+    assert!(
+        seen.iter()
+            .any(|(viewer, name, _)| *viewer == 0 && name == "gra"),
+        "view 0 never tags the second person: {seen:?}"
+    );
+    assert!(
+        seen.iter().all(|(_, name, _)| name.chars().count() == 3),
+        "{seen:?}"
+    );
+
+    // With no name given, three letters of `Player N` would say the same for everyone.
+    race.core.set_person_names(Vec::new());
+    let unnamed = tags_seen(&mut race);
+    assert!(
+        unnamed
+            .iter()
+            .any(|(viewer, name, _)| *viewer == 0 && name == "P2"),
+        "{unnamed:?}"
+    );
+
+    let mut archives = oag_pure::open(&image.display().to_string()).expect("open");
+    let entry = oag_pure::TITLE.hud.player_tags.expect("Pure's tags").layout;
+    let composed = oag_hud::compose(entry, |path| archives.read_name(path).ok())
+        .expect("Pure's MPTag_HUD.xml composes");
+    assert!(composed.layout.label("PlrTag0").is_some());
 }
 
 /// Every tag either view shows over ten seconds of racing: `(viewer, name, alpha)`.

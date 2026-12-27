@@ -412,7 +412,7 @@ impl Field {
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
-        if !self.race.hud_shown() {
+        if !self.race.hud_shown() || self.race.hud_bare() {
             return None;
         }
         let hud = &self.hud;

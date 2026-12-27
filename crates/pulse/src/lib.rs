@@ -467,6 +467,9 @@ pub const SHIP_CONTROL: oag_title::ShipControl = oag_title::ShipControl {
     idle_frames: 181,
     idle_step: 0.05,
     keeps_in_frame: true,
+    // Ours: the Ship Select hull authors an all but black underside, which would vanish on the
+    // black screen (`docs/ui/selection-screens.md`, "The player's turn of the craft on Pulse").
+    turned_floor: 0.28,
 };
 
 /// Pulse's front end: the layout its `Skin.xml` authors and the boot chain a

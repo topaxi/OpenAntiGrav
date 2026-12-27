@@ -944,7 +944,7 @@ gather costs the same however many views share it, since the earlier hoist). The
 rows were taken at load 33 to 65 and are not quoted) the CPU column moves the same way
 (2.21 -> 2.20 -> 1.16 ms at one view, 3.10 -> 1.84 at two, 4.58 -> 3.82 at four, K = 1, 4) and
 the **pipelined time does not**: 4.89, 5.81 and 7.92 ms before against 4.75, 5.69 and 7.95 at
-K = 4, because the iGPU is bound by its 4.8 to 7.3 ms of scene passes. Pure draws no shadows and
+K = 4, because the iGPU is bound by its 4.8 to 7.3 ms of scene passes. Pure draws no craft shadows and
 did not move on the iGPU (pipelined 4.58, 4.93, 5.65, 6.11 ms before; 4.65, 4.88, 5.46, 5.83 after,
 at one, two, four and eight views, load 9 to 26).
 
@@ -1118,7 +1118,7 @@ load average 8 to 12:
 | Pure | 4 | 1429 | 6.20 | 2.37 | 5.36 | GPU |
 | Pure | 8 | 2867 | 6.61 | 4.49 | 6.23 | GPU |
 
-Pure was run after the hoist only (it draws no shadows, so the hoist does not touch it: 0.75 ms
+Pure was run after the hoist only (it draws no craft shadows, so the hoist does not touch it: 0.75 ms
 before and after on the discrete card). Its four rows were taken at a load average of 86 to 163,
 another lane's test run, so its CPU column is inflated by contention; the GPU sum and the
 pipelined column, which are what the iGPU is bound by, were steady across the three runs

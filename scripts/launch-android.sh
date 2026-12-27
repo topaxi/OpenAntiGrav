@@ -3,10 +3,12 @@
 # Starts OpenAntiGrav on an adb device and, unless told not to, follows its log.
 #
 # Usage:
-#   scripts/launch-android.sh [--serial S] [--no-logs] [--stop]
+#   scripts/launch-android.sh [--serial S] [--app NAME] [--no-logs] [--stop]
 #
 #   --serial S  adb device serial. Default: $ANDROID_SERIAL, the only device,
 #               or a picker asking which (scripts/adb-pick-device.sh).
+#   --app NAME  `release`, `nightly` or `dev`. Default: the dev app that `just deploy android`
+#               installs where the device has it, else the release.
 #   --no-logs   Only launch; don't follow `adb logcat -s oag`.
 #   --stop      Force-stop a running instance first, so the launch is a cold
 #               start rather than bringing the old one to the front.
@@ -14,7 +16,7 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-package="org.openantigrav.game"
+app=""
 
 follow_logs=1
 stop_first=0
@@ -26,6 +28,8 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --serial)  [[ $# -ge 2 ]] || die "--serial needs a value"
                    adb_args=(-s "$2"); shift 2 ;;
+        --app)     [[ $# -ge 2 ]] || die "--app needs a value"
+                   app="$2"; shift 2 ;;
         --no-logs) follow_logs=0; shift ;;
         --stop)    stop_first=1; shift ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/,""); print; next} NR>2 {exit}' \
@@ -39,6 +43,9 @@ command -v adb >/dev/null || die "adb not found; install android-tools (see docs
 . "$project_root/scripts/adb-pick-device.sh"
 pick_adb_device
 adb() { command adb "${adb_args[@]}" "$@"; }
+# shellcheck source=scripts/android-app.sh
+. "$project_root/scripts/android-app.sh"
+pick_android_app "$app"
 
 [[ -n "$(adb shell pm list packages --user 0 "$package" | tr -d '\r')" ]] \
     || die "$package is not installed on this device; run 'just deploy android' first"

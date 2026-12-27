@@ -276,6 +276,7 @@ pub const SHIP_CONTROL: oag_title::ShipControl = oag_title::ShipControl {
     idle_frames: 181,
     idle_step: 0.05,
     keeps_in_frame: false,
+    turned_floor: 0.0,
 };
 
 pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {

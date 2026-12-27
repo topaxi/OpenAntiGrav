@@ -195,7 +195,12 @@ impl Session {
                         asked.title
                     );
                 }
-                recording.for_race(asked.kind, asked.circuit.as_deref(), asked.guess.as_deref())
+                recording.for_race(
+                    asked.kind,
+                    asked.circuit.as_deref(),
+                    asked.guess.as_deref(),
+                    asked.settings.variant,
+                )
             }
         };
         // On the pass's thread, once all are made. Saved here too, so a player who quits before
@@ -247,6 +252,18 @@ impl Session {
         ahead.guess = guess;
     }
 
+    /// Which of the recorded pipelines the next race's settings ask for.
+    fn pipeline_variant(&self, profile: &crate::settings::RenderProfile) -> recorded::Variant {
+        recorded::Variant {
+            water: profile.water,
+            foliage_depth: self
+                .sort_for_stereo(profile.clone())
+                .scenery_sort
+                .writes_foliage_depth(),
+            own_shield: self.settings.graphics.own_shield,
+        }
+    }
+
     /// What the menus' next race would ask for, `None` before a title is known.
     fn pipelines_wanted(&self) -> Option<Asked> {
         let title = self.shell.as_ref()?.title;
@@ -262,6 +279,7 @@ impl Session {
                 None => self.pipelines_ahead.guess.clone(),
             },
             settings: recorded::Settings {
+                variant: self.pipeline_variant(&profile),
                 format: self.gpu.output.config.format,
                 samples: profile
                     .msaa
@@ -315,9 +333,10 @@ mod tests {
             let text = title.race_pipelines.expect(title.name);
             let recording = recorded::Recording::parse(text);
             assert_eq!(recording.stale, 0, "{}: record it again", title.name);
-            assert!(!recording.common("").is_empty(), "{}", title.name);
+            let base = recorded::Variant::default();
+            assert!(!recording.common("", base).is_empty(), "{}", title.name);
             for circuit in recording.circuits() {
-                assert!(!recording.of_circuit(circuit).is_empty(), "{circuit}");
+                assert!(!recording.of_circuit(circuit, base).is_empty(), "{circuit}");
             }
         }
     }

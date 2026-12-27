@@ -44,8 +44,8 @@ pub struct Branching {
 }
 
 impl Branching {
-    /// On the ring, nothing decided: where a craft is put back after a respawn
-    /// or teleport. **Ours**: the original keeps its excluded path through a
+    /// On the ring, nothing decided: a craft put back or teleported onto the
+    /// ring's road (`oag_raceplay` seats one put onto a route's). **Ours**: the original keeps its excluded path through a
     /// respawn and lets the next locate sort it out, which this ring has no
     /// equivalent of. The visit count survives, so the next coin is fresh.
     #[must_use]

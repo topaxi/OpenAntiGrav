@@ -229,6 +229,29 @@ batches' ordinary pass `0x2a` after a replace-form environment pass, as Pure's; 
 PSP. Evidence and the before/after on five Pulse pairs: [circuit-shine.md](../psp-pulse-usa/circuit-shine.md).
 **Checked against Omega/2048:** not applicable, a PSP `.vex` rule; HD/2048/Omega circuits author no `TEXMAPMODE` pass.
 
+### Blended batches
+
+The original draws the extra pass of a **blended** batch too, additively and ahead of the batch, which then
+lies over it by its own alpha. Sebenco Climb two thirds of the way round (GE list, PPSSPP v1.20.4 clutalpha
+build): PRIMs 198 to 202 draw five batches of the rock wall under `TEXMAPMODE` 2 with blend `0xaa` and white on
+both sides, fog, alpha test and stencil off, and PRIMs 203 to 207 draw the same five (same vertex counts) under
+their own texture with blend `0x32`. `Mesh_SetBatchDrawState` would replace what is behind for a batch with
+`header_flags & 0x10`; **none has it**: 58 blended extra-pass batches on Pure and 395 on Pulse PSP, no replace
+and no alpha weight on any (`crates/vex/tests/shadow_occluder_ground_truth.rs`,
+`no_blended_batch_asks_its_environment_pass_to_replace`). Confidence **92**.
+
+`oag_render::shine::build_track` left these undrawn (29 of Sebenco's 81), so the wall was dark. It now takes
+them from `Model::transparent_draws`, drawn with the opaque ones' passes and so before the blended list. On
+that wall (480x272, top right) the original reads `(73, 106, 108)`, ours `(27, 54, 63)` before and within 5
+levels after. The cutout list's stay undrawn and counted.
+
+Over the circuit tours, before and after (rmse, places that moved by more than 0.002): Pure `sebenco-climb/lap-67`
+0.077 to 0.056; Pulse PSP `talons-junction-white/lap-33` 0.033 to 0.020, `vostok-reef-black/lap-83` 0.051 to 0.048,
+`arc-prime-white/lap-50` 0.034 to 0.031, `de-konstruct-black/grid` 0.043 to 0.040, `talons-junction-black/lap-50` 0.028 to
+0.026. None of the 72 Pure and 192 Pulse PSP places is worse by more than 0.0001.
+
+**Checked against 2048 and Omega:** not applicable, as for the opaque batches.
+
 ## The sky
 
 Chenghou Project's sky cube draws last among the scene, six faces of 81 vertices with neither colours

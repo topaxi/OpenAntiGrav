@@ -140,6 +140,18 @@ pub fn views_frame(views: &[ViewDraw<'_>]) -> Frame {
     frame
 }
 
+/// The draw list of a lone view: the HUD (the look-back frame while it looks back) and the
+/// name tags over it. A split's views are [`views_frame`]'s.
+#[must_use]
+pub fn lone_frame(cx: &Context<'_>, readout: &Readout) -> Frame {
+    with_tags(draw_list(cx, readout), cx, readout)
+}
+
+fn with_tags(mut frame: Frame, cx: &Context<'_>, readout: &Readout) -> Frame {
+    oag_hud::player_tags::append(&mut frame, cx, readout);
+    frame
+}
+
 /// The HUD's three renderers and the data they draw.
 ///
 /// # Why two renderers
@@ -625,7 +637,8 @@ impl Overlay {
                 .collect();
         }
         oag_gpu::perfprobe::mark("hud-frame");
-        let bent = self.bent.then_some(flat);
+        // The warp is the HUD's own; the look-back frame sits over craft and stays flat.
+        let bent = (self.bent && !readout.hud_bare).then_some(flat);
         self.paint(device, queue, encoder, view, frame, viewport, bent);
         oag_gpu::perfprobe::mark("hud-paint");
         glow
@@ -655,9 +668,9 @@ impl Overlay {
                         })
                         .collect();
                 }
-                oag_hud::draw_list_without_sight(&cx, readout)
+                with_tags(oag_hud::draw_list_without_sight(&cx, readout), &cx, readout)
             } else {
-                draw_list(&cx, readout)
+                lone_frame(&cx, readout)
             };
             oag_hud::ext_draws::append(&mut list, &cx, &readout.ext, self.space.size);
             self.safe_area(list)

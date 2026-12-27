@@ -58,4 +58,17 @@ mod tests {
             assert!(script.contains("--icon-nightly"));
         }
     }
+    /// `just deploy android` replaces neither the release nor the nightly on the phone, and
+    /// reads the release's games as the nightly does.
+    #[test]
+    fn a_deployed_build_is_an_app_of_its_own() {
+        let apk = include_str!("../../../scripts/build-apk.sh");
+        assert!(apk.contains(r#"package="$release_package.dev""#));
+        assert!(apk.contains(r#"label="OpenAntiGrav (dev)""#));
+        assert!(apk.contains(r#""$package" == *.dev"#));
+        let activity = include_str!("../java/org/openantigrav/game/OagActivity.java");
+        assert!(activity.contains(r#"{".nightly", ".dev"}"#));
+        let deploy = include_str!("../../../scripts/deploy-to-android.sh");
+        assert!(deploy.contains("build-apk.sh\" --dev"));
+    }
 }

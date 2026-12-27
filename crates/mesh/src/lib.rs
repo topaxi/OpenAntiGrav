@@ -21,6 +21,7 @@ pub mod orbit;
 pub mod pvs;
 pub mod stereo;
 pub mod tex_anims;
+pub mod turned_craft;
 
 /// Ends a build once the process is exiting, so closing the window on the loading screen does not
 /// wait out the rest of a model or scene build for a race nobody will see

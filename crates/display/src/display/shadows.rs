@@ -28,8 +28,8 @@ pub enum Shadows {
     /// Nothing casts, and no shadow pass runs at all.
     ///
     /// **The type's default, and the per-title default only where `original`
-    /// is not built** (Pure, Omega). A title whose `original` draws
-    /// (Pulse, HD/Fury, 2048) starts on [`Self::Original`] instead: the game's
+    /// is not built** (Omega). A title whose `original` draws
+    /// (Pulse, Pure, HD/Fury, 2048) starts on [`Self::Original`] instead: the game's
     /// per-title render profile picks it from `Title::original_shadows`, so
     /// this attribute is not the answer a player sees. A generated falloff is
     /// never a default - it would stand an invention in front of data this
@@ -54,17 +54,14 @@ pub enum Shadows {
     Blob,
     /// What the title itself authors.
     ///
-    /// **Built on Pulse, HD/Fury and 2048** (`docs/rendering/shadows.md`), and a title with nothing built
+    /// **Built on Pulse, Pure, HD/Fury and 2048** (`docs/rendering/shadows.md`), and a title with nothing built
     /// draws no shadow at all rather than falling back to [`Self::Blob`] - the
     /// load report says which happened, because a tier that silently becomes
-    /// another tier is how a missing feature stops being noticed. Wipeout
-    /// Pure's `original` is *honest absence*: it authors none of the seven
-    /// shadow classes, so nothing is the correct picture there.
+    /// another tier is how a missing feature stops being noticed.
     ///
-    /// On Pulse it is the craft's own `Dynamic Shadow Occluder` `0x3c3` hull -
-    /// 119 of them across the disc - projected along the direction the
-    /// executable authors (`oag_pulse::shadow::WORLD_AXIS`) onto the
-    /// surface under the craft. See `oag_mesh::craft_shadow::hull_triangles` for
+    /// On Pulse and Pure it is the craft's own `Dynamic Shadow Occluder` hull
+    /// projected onto the road along the circuit's direction, or the one the
+    /// executable authors (`oag_pulse::shadow::WORLD_AXIS`). See `oag_mesh::craft_shadow::hull_triangles` for
     /// what that shares with the original's stencil volume and what it does
     /// not.
     Original,

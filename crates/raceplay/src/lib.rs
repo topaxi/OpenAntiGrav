@@ -554,6 +554,8 @@ pub use options::{
 };
 #[cfg(feature = "fx")]
 pub use options::{CaptureMist, CaptureWeather};
+#[cfg(feature = "view")]
+pub use player_tags::TagSettings;
 pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 #[cfg(feature = "view")]
 pub use replay::{Ghost, GhostCapture};
