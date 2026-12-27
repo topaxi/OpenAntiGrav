@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar};
 use std::sync::{LockResult, Mutex, MutexGuard};
 
+pub use program::load_program_ahead;
 pub use worker::{Worker, background};
 
 pub mod counter;
@@ -29,6 +30,7 @@ pub mod gpu_workers;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod poller;
 pub mod prepared;
+mod program;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 pub mod worker;

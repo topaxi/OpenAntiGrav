@@ -8,7 +8,9 @@ screen that shows it: poll, bounded wait, take or fall back. Natively, `poller`
 asks a number once a period off the frame loop. `worker::background` is the one
 thread a race starts with, for the jobs that come in the middle of it (a song's
 free, the next song's fetch), so that none starts a thread there;
-`threads_started` counts what this crate has started.
+`threads_started` counts what this crate has started. `load_program_ahead` has that
+worker bring the program itself into memory, one call on every platform
+([program pages](../../docs/architecture/program-pages.md)).
 
 No workspace dependency; the race load, the music fetch and the audio render loop
 sit above it. See [web](../../docs/tools/web.md).

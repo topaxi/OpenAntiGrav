@@ -825,6 +825,7 @@ impl Session {
             &options.class,
         );
         let read_ahead = self.read_ahead.take();
+        oag_thread::load_program_ahead();
         let worker = match event {
             Some(event) => race::LoadWorker::spawn_event(options, event, label, sink, plan_ahead),
             None => race::LoadWorker::spawn_ahead(options, label, sink, plan_ahead, read_ahead),
