@@ -62,6 +62,8 @@ pub struct Plan {
     /// Its sun's 2048-lineage lens flare, on a title whose `sun_flare` is set and a circuit
     /// whose `.EnvSettings` sets `Use Lens Flare`. Boxed for the reason [`Self::lens_flare`] is.
     pub sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
+    /// The screen in a track file's scenery that shows the race ([`crate::big_screen`]).
+    pub big_screen: Option<Box<crate::big_screen::Setup>>,
     /// The PSP bloom's composite lands before the HUD, on a title whose
     /// `Looks::bloom_under_hud` applies.
     pub bloom_under_hud: bool,
@@ -94,6 +96,7 @@ pub struct SceneryFx {
     weather: Weather,
     lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
     sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
+    big_screen: Option<Box<crate::big_screen::Setup>>,
     bloom_under_hud: bool,
     sun: Option<[f32; 3]>,
     sun_turn: Option<crate::foreign::art::motion::SunTurn>,
@@ -120,6 +123,7 @@ impl SceneryFx {
             weather,
             lens_flare,
             sun_flare,
+            big_screen,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -129,6 +133,7 @@ impl SceneryFx {
         Self {
             lens_flare,
             sun_flare,
+            big_screen,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -178,6 +183,12 @@ impl SceneryFx {
     #[must_use]
     pub fn sun_flare(&self) -> Option<&oag_fx::sun_flare::Setup> {
         self.sun_flare.as_deref()
+    }
+
+    /// The scenery's screen, where a track file marks one.
+    #[must_use]
+    pub fn big_screen(&self) -> Option<&crate::big_screen::Setup> {
+        self.big_screen.as_deref()
     }
 
     /// Towards the track's own sun at `seconds` on the animation clock, where

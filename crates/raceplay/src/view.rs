@@ -109,6 +109,8 @@ pub struct RaceView {
     /// The spectator director that flies the camera behind the end-race panels, `None` on a
     /// title it was not read for. See [`super::finish_camera`].
     pub(super) finish_camera: Option<super::finish_camera::FinishCamera>,
+    /// The director of the scenery's big screen. See [`super::big_screen`].
+    pub(super) big_screen: Option<super::big_screen::Director>,
     /// Whether the director runs from the race's first tick, not after the player's finish: an
     /// attract demo's camera ([`super::Race::fly_as_demo`]).
     pub(super) spectates_from_start: bool,

@@ -69,7 +69,7 @@ sort_fields! {
         hull_shake, hull_shake_law, hull_draw_factor, hull_shake_on, camera_shake_on,
         lap_voices_on, end_session_asked,
         score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
-        hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
+        hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera, big_screen,
         hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores,
         viewpoints, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, craft_blast_carry, plasma_head_unscaled, plasma_launch_carried, cannon_ports, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,

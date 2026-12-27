@@ -13,6 +13,7 @@ mod absorb_shell;
 mod ammo_gauge;
 mod beam;
 pub(crate) mod behind_glass;
+mod big_screen;
 mod bloom;
 mod boost_flare;
 mod clouds;
@@ -332,6 +333,8 @@ pub struct Scene {
     mod_shaders: std::cell::RefCell<Option<oag_fx_render::mod_shader::Stage>>,
     /// The secondary view's target, once a mod asked for one.
     portal: std::cell::RefCell<Option<portal_view::Target>>,
+    /// A track file's screen, once [`Scene::attach_big_screen`] hung it.
+    big_screen: Option<big_screen::BigScreen>,
     /// The slot whose view reads this frame's secondary view, and `engine_uv`'s matrix.
     portal_engine: std::cell::Cell<Option<(usize, Mat4)>>,
     /// Pure's sun lens flare, once [`Scene::attach_lens_flare`] built it.
@@ -1422,6 +1425,7 @@ impl Scene {
             pass_format: format,
             mod_shaders: std::cell::RefCell::new(None),
             portal: std::cell::RefCell::new(None),
+            big_screen: None,
             portal_engine: std::cell::Cell::new(None),
             lens_flare: std::cell::RefCell::new(None),
             sun_flare: std::cell::RefCell::new(None),

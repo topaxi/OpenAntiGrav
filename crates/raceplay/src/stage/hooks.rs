@@ -79,6 +79,7 @@ impl RaceView {
         // After the chase camera and before the eye is read: behind the end-race panels the
         // spectator director's pose replaces it. A no-op until the player has finished.
         self.advance_finish_camera(core);
+        self.advance_big_screen(core);
         // After the camera, so the flash's falloff measures from this tick's eye.
         let eye = self.camera_position(core);
         if let Some(flash) = &mut self.screen_flash {

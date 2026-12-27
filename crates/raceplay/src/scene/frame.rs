@@ -62,7 +62,8 @@ pub struct PortalPass {
     /// That view's projection.
     pub(super) projection: Mat4,
     /// The exit's plane in eye space: nothing behind it is drawn.
-    pub(super) exit_plane: oag_core::math::Vec4,
+    /// `None` for a view through nothing: the big screen's.
+    pub(super) exit_plane: Option<oag_core::math::Vec4>,
 }
 
 impl Scene {
@@ -155,6 +156,7 @@ impl Scene {
             match pass {
                 BeforePass::PortalView => {
                     self.draw_portal_view(device, queue, race, drawn, settings);
+                    self.draw_big_screen(device, queue, race, drawn, settings);
                     note_recorded(PassKind::PortalView);
                 }
             }
@@ -517,7 +519,7 @@ impl Scene {
         // Swung onto the exit, what stands behind it clipped. The frustum and the section test
         // keep the plain matrix: the swing tilts the far plane.
         let view_projection = portal
-            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane))
+            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane?))
             .map_or(view_projection, |oblique| {
                 oblique * race.view.view(&race.core)
             });

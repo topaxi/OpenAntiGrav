@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
+pub mod broadcast;
 pub mod motion;
 
 /// How far a direction may be from unit length before it is refused.
@@ -49,6 +50,10 @@ pub struct Art {
     /// animation turns the sun: its direction at a time is [`Sun::direction`]
     /// turned by the rotation from this to the node's rotation then.
     pub sun_rotation: Option<[f32; 4]>,
+    /// Where the trackside cameras stand (`[[art.camera]]`).
+    pub cameras: Vec<broadcast::Camera>,
+    /// The mesh the running race is shown on (`[art.screen]`).
+    pub screen: Option<broadcast::Screen>,
 }
 
 /// One draw: a run of triangles with one material.
@@ -377,6 +382,10 @@ pub(crate) struct ArtTable {
     pub sun: Option<Sun>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lensflare: Option<LensFlare>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<broadcast::Screen>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub camera: Vec<broadcast::Camera>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub light: Vec<Light>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -394,6 +403,8 @@ impl ArtTable {
             ambient: art.ambient,
             sun: art.sun,
             lensflare: art.lens_flare,
+            screen: art.screen.clone(),
+            camera: art.cameras.clone(),
             light: art.lights.clone(),
             texture: art.textures.clone(),
             extra: BTreeMap::new(),
@@ -413,6 +424,8 @@ impl ArtTable {
             draw_collision: self.draw_collision,
             animations: Vec::new(),
             sun_rotation: None,
+            cameras: self.camera,
+            screen: self.screen,
         })
     }
 }
@@ -648,6 +661,7 @@ impl Art {
                 ));
             }
         }
+        broadcast::validate(self)?;
         motion::validate(self)
     }
 }

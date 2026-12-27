@@ -1093,6 +1093,9 @@ impl Race {
                 picture: None,
                 spectates_from_start: false,
                 demo_follow: None,
+                big_screen: scenery_fx.big_screen.as_ref().and_then(|_| {
+                    super::big_screen::Director::new(&destroy_stations, destroy_focus_rate, seed)
+                }),
                 // The end-of-race spectator is Pulse's (`finish_camera`): a title whose destroy
                 // camera reads its stations without `circuit_effects` has no such director.
                 finish_camera: (!destroy_stations.is_empty()

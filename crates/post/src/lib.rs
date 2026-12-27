@@ -41,6 +41,7 @@ pub mod hd_bloom;
 pub mod hd_rings;
 pub mod hd_zoom;
 pub mod jitter;
+pub mod led_wall;
 pub mod motion_blur;
 pub mod omega_tonemap;
 mod pass;

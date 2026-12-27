@@ -27,11 +27,12 @@ pub(super) fn foreign_drawn(
 ) -> (Model, crate::foreign::art::Extras) {
     let flat = render_collision::build_model(label, nodes, render_collision::Style::Solid, false);
     match art {
-        Some(art) => {
+        Some(mut art) => {
             use crate::foreign::art;
             let dir = path.parent().unwrap_or_else(|| std::path::Path::new(""));
-            let textures = art::resolve_textures(&art, dir, archives, report);
+            let mut textures = art::resolve_textures(&art, dir, archives, report);
             let mut extras = art::extras(&art, &textures, armed, report);
+            extras.big_screen = art::hang_screen(&mut art, &mut textures, report);
             art::host_pads(
                 &mut extras,
                 Some(&art),

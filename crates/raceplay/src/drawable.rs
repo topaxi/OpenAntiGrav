@@ -428,6 +428,11 @@ impl Drawable {
         }
     }
 
+    /// The albedo of texture slot `texture_slot`, as the model came with it.
+    pub(super) fn albedo_of(&self, texture_slot: usize) -> Option<&wgpu::TextureView> {
+        self.materials.get(texture_slot + 1).map(|m| &m.albedo)
+    }
+
     /// Whether this drawable binds group 1 as arrays ([`Self::bindless`]).
     #[cfg(test)]
     pub(crate) fn binds_arrays(&self) -> bool {

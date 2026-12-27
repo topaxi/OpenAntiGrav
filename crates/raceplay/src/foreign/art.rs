@@ -28,9 +28,12 @@ use oag_vex::vex::{self, BlendClass};
 
 use crate::load::PadsArmed;
 
+mod big_screen;
 pub mod colour;
 pub mod host_export;
 pub mod motion;
+
+pub use big_screen::hang as hang_screen;
 
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
@@ -59,6 +62,10 @@ pub struct Extras {
     /// The weapon pads' plates (`oag_pad = "weapon"`): the loader's weapon pad
     /// model, which a mode without weapons does not draw.
     pub weapon_pads: Option<Model>,
+    /// Where the track's own cameras stand, for the wreck, finish and screen directors.
+    pub cameras: Vec<oag_mesh::camera::destroy::Station>,
+    /// The screen that shows the race ([`big_screen`]).
+    pub big_screen: Option<crate::big_screen::Setup>,
     /// Whether these come from a track file's art section (default: not).
     pub from_art: bool,
 }
@@ -1007,6 +1014,8 @@ pub fn extras(
     report_plates(art, armed, report);
     Extras {
         from_art: true,
+        cameras: big_screen::cameras(art, report),
+        big_screen: None,
         pads,
         weapon_pads,
         sky: art.sky.clone(),

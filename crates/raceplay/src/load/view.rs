@@ -1085,12 +1085,16 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     seams.mark(Seam::Flyby, &report);
     let cockpit_hit_noise =
         weapon_models::load_cockpit_hit(craft_of(&mut craft, &mut archives), wm, &mut report);
-    let destroy_stations = super::destroy_camera::stations(
-        circuit_fx,
-        &title.destroyed.value.camera,
-        &track_blob,
-        &mut report,
-    );
+    let destroy_stations = if foreign_art.cameras.is_empty() {
+        super::destroy_camera::stations(
+            circuit_fx,
+            &title.destroyed.value.camera,
+            &track_blob,
+            &mut report,
+        )
+    } else {
+        std::mem::take(&mut foreign_art.cameras)
+    };
     let intro_camera = intro::read(&mut archives, &track, options, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
@@ -1436,6 +1440,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     if track_module && loaded.view.scenery_fx.weather.is_none() {
         pulse_psp::place_driven_weather(&mut loaded, title, &mut archives);
     }
+    loaded.view.scenery_fx.big_screen = foreign_art.big_screen.map(Box::new);
     if foreign_art.lens_flare.is_some() {
         loaded.view.scenery_fx.lens_flare = foreign_art.lens_flare.map(Box::new);
     }

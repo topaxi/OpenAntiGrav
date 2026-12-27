@@ -75,6 +75,8 @@ pub(crate) fn art() -> Art {
         animations: Vec::new(),
         draw_collision: false,
         sun_rotation: None,
+        cameras: Vec::new(),
+        screen: None,
     }
 }
 
