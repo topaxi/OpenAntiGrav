@@ -3,6 +3,7 @@
 
 use oag_raceplay::front::options::Options;
 use oag_title::prompts::{MenuButtons, Prompt, PromptFamily, Prompts};
+use oag_ui::menu::Menu;
 use oag_ui::prompt::Substitution;
 use oag_ui_screens::prompt::hints::ButtonNames;
 
@@ -22,6 +23,13 @@ pub fn name(button: Button) -> &'static str {
         Button::Select => "SELECT",
         Button::Up | Button::Down | Button::Left | Button::Right => "+Control Pad",
         Button::Flip | Button::Any => "",
+    }
+}
+
+/// The MENU BACK row's values in the 3DS's button names, on any tree that holds it.
+pub fn relabel(menu: &mut Menu) {
+    for (value, button) in [("circle", Button::Circle), ("triangle", Button::Triangle)] {
+        menu.relabel_choice("controls.menu_back", value, name(button));
     }
 }
 

@@ -6,7 +6,7 @@
 //! does not link: the page is drawn in the HUD's faces over a dimmed grid until that loader
 //! moves (ADR-0133).
 
-use oag_core::buttons::{Button, Input};
+use oag_core::buttons::Input;
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Circuits, Offer, Pick};
 use oag_records::Store;
@@ -568,10 +568,7 @@ impl Front {
     /// The MENU BACK row's values in the 3DS's button names ([`crate::buttons`]).
     #[must_use]
     pub fn in_3ds_buttons(mut self) -> Self {
-        for (value, button) in [("circle", Button::Circle), ("triangle", Button::Triangle)] {
-            self.menu
-                .relabel_choice("controls.menu_back", value, crate::buttons::name(button));
-        }
+        crate::buttons::relabel(&mut self.menu);
         self
     }
 

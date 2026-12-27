@@ -478,6 +478,7 @@ fn front(
     )
     .map(|front| {
         front
+            .in_3ds_buttons()
             .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
             .with_records(records.clone())
@@ -1173,7 +1174,8 @@ fn run(
                         offer.language.as_deref().unwrap_or_default(),
                     )
                     .ok()
-                .map(|menu| {
+                .map(|mut menu| {
+                    buttons::relabel(&mut menu);
                     let naming = naming(&player, shell.names.clone(), pad_buttons);
                     let screens = shell
                         .title

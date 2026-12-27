@@ -59,9 +59,10 @@ stays at full. SELECT in a race cycles the camera view
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
 
-The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms, B leaves. MENU BACK reads
-B and X, where the desktop's reads circle and triangle; the stored value is the desktop's, and with
-X chosen, X leaves, B opens Help, and the footers and prompts say so.
+The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms; B leaves on Pulse and X on
+Pure, as the PSP's circle and triangle do (`docs/ui/back-and-help.md`). MENU BACK reads B and X, where
+the desktop's reads circle and triangle; the stored value is the desktop's. The other of the two opens
+Help, and the footers and prompts follow.
 
 On a New 3DS, ZL and ZR do what the desktop's L2 and R2 do, by the TRIGGERS row (by default the
 left and right airbrakes). In a test build (the data built in, and no `play` file beside it) they

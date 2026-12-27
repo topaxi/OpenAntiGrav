@@ -188,3 +188,46 @@ fn a_pause_tree_is_built_once_for_a_race_and_worded_again_in_another_language() 
         assert_eq!(labels(&english, "time_trial", "Autre"), first, "{console}");
     }
 }
+
+#[test]
+fn the_pause_pages_name_the_3dss_buttons_too() {
+    let mut menu = pause_menu(
+        CONSOLES[0].1,
+        &pause_words(),
+        oag_pulse::TITLE,
+        "single_race",
+    )
+    .expect("the pause page");
+    n3ds_drive::buttons::relabel(&mut menu);
+    let options = Options::default();
+    let mut host = Host {
+        pause: Pause::open(
+            menu,
+            &mut options.clone(),
+            &mut ViewPick::new(options.graphics.camera_view),
+            options.graphics.camera_view,
+            oag_pulse::TITLE,
+        )
+        .0,
+        naming: Naming::default(),
+        options,
+    };
+    host.open_row("OPT_GAME_OPT");
+    host.open_row("CONTROLS");
+    let labels: Vec<String> = host
+        .pause
+        .menu()
+        .page()
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            oag_ui::menu::Entry::Choice {
+                setting, values, ..
+            } if setting == "controls.menu_back" => Some(values),
+            _ => None,
+        })
+        .flatten()
+        .map(|choice| choice.label.clone())
+        .collect();
+    assert_eq!(labels[1..], ["B", "X"], "{labels:?}");
+}
