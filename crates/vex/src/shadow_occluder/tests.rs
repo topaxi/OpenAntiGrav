@@ -87,7 +87,7 @@ fn a_hull_without_the_w_flag_has_twelve_byte_vertices() {
     let long = tetrahedron();
     let vertices = long.len() - 4 * VERTEX_LEN;
     let mut short = long[..vertices].to_vec();
-    for record in long[vertices..].chunks_exact(VERTEX_LEN) {
+    for record in long[vertices..].as_chunks::<VERTEX_LEN>().0 {
         short.extend_from_slice(&record[4..]);
     }
     assert!(Occluder::parse(&short, ByteOrder::Little).is_none());

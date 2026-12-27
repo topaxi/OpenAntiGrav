@@ -112,7 +112,11 @@ fn darkened(device: &wgpu::Device, queue: &wgpu::Queue, road: f32, pull: f32) ->
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("draining the queue");
     let view = slice.get_mapped_range().expect("mapping");
-    view.chunks_exact(4).filter(|p| p[0] < 128).count()
+    view.as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] < 128)
+        .count()
 }
 
 #[test]

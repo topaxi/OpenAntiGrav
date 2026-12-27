@@ -141,12 +141,19 @@ the 72-place Pure tour. An earlier search concluded that Pure authors no shadow;
   height the original adds is taken as the ride height: chosen, not measured.
 - Every craft of a field casts. That is read (`ShadowOccluder_Submit` queues each hull), not photographed.
 
-Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals:
+Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals, both sides
+drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its default was `off`):
 
 | Tour | Before | After | Best place | Worst place |
 | --- | ---: | ---: | --- | --- |
 | Pure, 72 places | 3.790 | 3.594 | `mandrashee/lap-33`, rmse 0.044 to 0.034 | none worse |
 | Pulse PSP, 192 places | 2.686 | 2.597 | `the-amphiseum-white/lap-50`, rmse 0.046 to 0.026 | `orcus-white/lap-50`, rmse +0.0013 |
+
+Against Pure's old default, no craft shadow at all, no place is worse either (rmse +0.0001 at most).
+
+Cost of the new default on Pure, a race of 8 craft, 3,000 frames, four alternating pairs on a loaded machine: CPU
+about 0.24 ms a frame at the median (0.52 to 0.75 in the quietest pair), all of it in recording the frame, where
+the hulls are cast; GPU unchanged. Pulse, which cast its hulls before, does not change.
 
 **Open:** the original of `orcus-white/lap-50` shows no craft shadow where ours draws one, before and after.
 
