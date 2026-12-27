@@ -6,3 +6,7 @@ source and the filesystem walker are separate so each tests alone.
 
 It knows what a disc is and nothing about what is on one. Archives start in
 `oag-formats` and `oag-assets`.
+
+On the console targets (`psp`, `horizon`) `src/chd_source_absent.rs` stands in for
+the CHD reader: a CHD is refused by name and no CHD or codec crate is linked. No test
+on a PC compiles it; `just check-consoles` does.

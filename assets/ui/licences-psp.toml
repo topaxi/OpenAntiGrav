@@ -85,15 +85,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#8c2ae25ecb"]
 targets = ["psp"]
 
 [[component]]
-name = "arrayvec"
-version = "0.7.9"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) Ulrik Sverdrup \"bluss\" 2015-2023"]
-source = "https://github.com/bluss/arrayvec"
-texts = ["Apache-2.0", "LICENSE-MIT#cf0846f09c"]
-targets = ["psp"]
-
-[[component]]
 name = "atrac9dec"
 version = "0.9.1"
 license = "MIT"
@@ -109,15 +100,6 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 The Rust Project Developers"]
 source = "https://github.com/bitflags/bitflags"
 texts = ["Apache-2.0", "LICENSE-MIT#0a8c387a83"]
-targets = ["psp"]
-
-[[component]]
-name = "bitreader"
-version = "0.3.11"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2015 Ilkka Rauta"]
-source = "https://github.com/irauta/bitreader"
-texts = ["Apache-2.0", "LICENSE-MIT#f8ecb7bca5"]
 targets = ["psp"]
 
 [[component]]
@@ -139,30 +121,12 @@ texts = ["Apache-2.0", "LICENSE-MIT#753092aade", "LICENSE-ZLIB#6fe3143119"]
 targets = ["psp"]
 
 [[component]]
-name = "byteorder"
-version = "1.5.1"
-license = "Unlicense OR MIT"
-copyright = ["Copyright (c) 2015 Andrew Gallant"]
-source = "https://github.com/BurntSushi/byteorder"
-texts = ["COPYING#4346523710", "LICENSE-MIT#33b5d8ff27", "UNLICENSE#b928afa4b8"]
-targets = ["psp"]
-
-[[component]]
 name = "cfg-if"
 version = "1.0.5"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 Alex Crichton"]
 source = "https://github.com/rust-lang/cfg-if"
 texts = ["Apache-2.0", "LICENSE-MIT#073e810ec6"]
-targets = ["psp"]
-
-[[component]]
-name = "chd"
-version = "0.4.0"
-license = "BSD-3-Clause"
-copyright = ["Authors: Ronny Chan <ronny@ronnychan.ca>"]
-source = "https://github.com/SnowflakePowered/chd-rs"
-texts = ["BSD-3-Clause"]
 targets = ["psp"]
 
 [[component]]
@@ -202,15 +166,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#894e74eefb"]
 targets = ["psp"]
 
 [[component]]
-name = "claxon"
-version = "0.4.3"
-license = "Apache-2.0"
-copyright = ["Authors: Ruud van Asseldonk <dev@veniogames.com>"]
-source = "https://github.com/ruuda/claxon"
-texts = ["Apache-2.0"]
-targets = ["psp"]
-
-[[component]]
 name = "cobs"
 version = "0.3.0"
 license = "MIT OR Apache-2.0"
@@ -244,24 +199,6 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2023-2026 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/utils"
 texts = ["Apache-2.0", "LICENSE-MIT#5ed1e37f12"]
-targets = ["psp"]
-
-[[component]]
-name = "crc"
-version = "3.4.0"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2017 crc-rs Developers"]
-source = "https://github.com/mrhooray/crc-rs.git"
-texts = ["Apache-2.0", "LICENSE-MIT#05886e1792"]
-targets = ["psp"]
-
-[[component]]
-name = "crc-catalog"
-version = "2.5.0"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright 2019 Akhil Velagapudi", "Copyright (c) 2019 Akhil Velagapudi"]
-source = "https://github.com/akhilles/crc-catalog.git"
-texts = ["Apache-2.0", "LICENSES/MIT.txt#368777c79b"]
 targets = ["psp"]
 
 [[component]]
@@ -343,15 +280,6 @@ license = "MIT OR Apache-2.0"
 copyright = ["Authors: The image-rs Developers"]
 source = "https://github.com/image-rs/fdeflate"
 texts = ["Apache-2.0", "LICENSE-MIT#aad3c5053f"]
-targets = ["psp"]
-
-[[component]]
-name = "fearless_simd"
-version = "1.4.0"
-license = "Apache-2.0 OR MIT"
-copyright = ["Copyright (c) 2018 Raph Levien"]
-source = "https://github.com/linebender/fearless_simd"
-texts = ["Apache-2.0", "LICENSE-MIT#250638c823"]
 targets = ["psp"]
 
 [[component]]
@@ -478,15 +406,6 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 The Rust Project Developers"]
 source = "https://github.com/rust-lang/log"
 texts = ["Apache-2.0", "LICENSE-MIT#0a8c387a83"]
-targets = ["psp"]
-
-[[component]]
-name = "lzma-rust2"
-version = "0.22.0"
-license = "Apache-2.0"
-copyright = ["Repository: https://github.com/hasenbanck/lzma-rust2/"]
-source = "https://github.com/hasenbanck/lzma-rust2/"
-texts = ["Apache-2.0"]
 targets = ["psp"]
 
 [[component]]
@@ -823,15 +742,6 @@ texts = ["LICENSE#7c92bc51aa"]
 targets = ["psp"]
 
 [[component]]
-name = "text_io"
-version = "0.1.13"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2015-2021 Oliver Schneider"]
-source = "https://github.com/oli-obk/rust-si"
-texts = ["LICENSE.Apache-2.0#ee76656611", "LICENSE.MIT#ae37127b8f"]
-targets = ["psp"]
-
-[[component]]
 name = "thiserror"
 version = "2.0.24"
 license = "MIT OR Apache-2.0"
@@ -922,15 +832,6 @@ texts = ["LICENSE-MIT#8c2ae25ecb"]
 targets = ["psp"]
 
 [[component]]
-name = "zerocopy"
-version = "0.8.66"
-license = "BSD-2-Clause OR Apache-2.0 OR MIT"
-copyright = ["Copyright 2023 The Fuchsia Authors", "Copyright 2019 The Fuchsia Authors."]
-source = "https://github.com/google/zerocopy"
-texts = ["Apache-2.0", "LICENSE-BSD#38e4b6d444", "LICENSE-MIT#882ae60486"]
-targets = ["psp"]
-
-[[component]]
 name = "zlib-rs"
 version = "0.6.10"
 license = "Zlib"
@@ -946,42 +847,6 @@ license = "MIT"
 copyright = ["Authors: David Tolnay <dtolnay@gmail.com>"]
 source = "https://github.com/dtolnay/zmij"
 texts = ["LICENSE-MIT#8c2ae25ecb"]
-targets = ["psp"]
-
-[[component]]
-name = "zrip"
-version = "0.8.38"
-license = "MIT"
-copyright = ["Copyright (c) 2026 Patrik Wenger"]
-source = "https://github.com/paddor/zrip"
-texts = ["LICENSE#79c5ea8547"]
-targets = ["psp"]
-
-[[component]]
-name = "zrip-core"
-version = "0.14.8"
-license = "MIT"
-copyright = ["Copyright (c) 2026 Patrik Wenger"]
-source = "https://github.com/paddor/zrip"
-texts = ["LICENSE#79c5ea8547"]
-targets = ["psp"]
-
-[[component]]
-name = "zrip-decode"
-version = "0.8.28"
-license = "MIT"
-copyright = ["Copyright (c) 2026 Patrik Wenger"]
-source = "https://github.com/paddor/zrip"
-texts = ["LICENSE#79c5ea8547"]
-targets = ["psp"]
-
-[[component]]
-name = "zrip-encode"
-version = "0.10.12"
-license = "MIT"
-copyright = ["Copyright (c) 2026 Patrik Wenger"]
-source = "https://github.com/paddor/zrip"
-texts = ["LICENSE#79c5ea8547"]
 targets = ["psp"]
 
 [[component]]
@@ -1461,29 +1326,6 @@ SOFTWARE.
 '''
 "LICENSE#481e4be7d7" = '''
 MIT OR Apache-2.0
-'''
-"LICENSE#79c5ea8547" = '''
-MIT License
-
-Copyright (c) 2026 Patrik Wenger
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 '''
 "LICENSE#7c92bc51aa" = '''
 Mozilla Public License Version 2.0
@@ -2121,32 +1963,6 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 '''
-"LICENSE-BSD#38e4b6d444" = '''
-Copyright 2019 The Fuchsia Authors.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-'''
 "LICENSE-BSD#c7359c8a8f" = '''
 Copyright (c) 2018, Daniel Wagner-Hall
 All rights reserved.
@@ -2175,29 +1991,6 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-'''
-"LICENSE-MIT#05886e1792" = '''
-MIT License
-
-Copyright (c) 2017 crc-rs Developers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 '''
 "LICENSE-MIT#073e810ec6" = '''
 Copyright (c) 2014 Alex Crichton
@@ -2277,33 +2070,6 @@ SOFTWARE.
 "LICENSE-MIT#17f2bc3f5d" = '''
 Copyright (c) 2018-2024 The RustCrypto Project Developers
 Copyright (c) 2018 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
-"LICENSE-MIT#250638c823" = '''
-Copyright (c) 2018 Raph Levien
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2624,33 +2390,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#882ae60486" = '''
-Copyright 2023 The Fuchsia Authors
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#894e74eefb" = '''
 Copyright (c) Individual contributors
 
@@ -2908,33 +2647,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#cf0846f09c" = '''
-Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#e9dc206221" = '''
 Copyright (c) 2014-2026 Alex Crichton
 
@@ -3016,33 +2728,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#f8ecb7bca5" = '''
-Copyright (c) 2015 Ilkka Rauta
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#fa647af0e5" = '''
 Copyright (c) 2022-2025 The RustCrypto Project Developers
 Copyright (c) 2022 Artyom Pavlov
@@ -3099,30 +2784,6 @@ Permission is granted to anyone to use this software for any purpose, including 
 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
-'''
-"LICENSE.Apache-2.0#ee76656611" = '''
-Copyright (c) 2015-2021 Oliver Schneider
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
- http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-'''
-"LICENSE.MIT#ae37127b8f" = '''
-Copyright (c) 2015-2021 Oliver Schneider
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 '''
 "LICENSE.md#aca5f149b3" = '''
 MIT License
@@ -3781,29 +3442,6 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 
 Copyright notices are retained in src/* files where relevant.
-'''
-"LICENSES/MIT.txt#368777c79b" = '''
-MIT License
-
-Copyright (c) 2019 Akhil Velagapudi
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 '''
 "UNLICENSE#b928afa4b8" = '''
 This is free and unencumbered software released into the public domain.
