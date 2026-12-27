@@ -1,5 +1,5 @@
 //! What launching with the RACE page's VARIANT row's pick means; the row's own
-//! choices are `crate::livery_row`. Shared with the two-title race pickers - see `super::queries`.
+//! choices are `oag_raceplay::ship_select::livery_row`. Shared with the two-title race pickers - see `super::queries`.
 //!
 //! Split out of `menus.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
@@ -7,7 +7,7 @@
 use oag_ui::menu;
 
 use super::super::queries;
-use crate::livery_row::{gated_variant_choices, mode_choices};
+use oag_raceplay::ship_select::livery_row::{gated_variant_choices, mode_choices};
 
 /// Combines `team` with whichever variant `stored` names, for launching.
 ///

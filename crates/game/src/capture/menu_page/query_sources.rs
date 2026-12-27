@@ -56,7 +56,7 @@ pub(super) fn supply(
             let team = args
                 .companion
                 .or_else(|| teams.first().map(|team| team.id.as_str()));
-            Some(crate::livery_row::variant_choices(
+            Some(oag_raceplay::ship_select::livery_row::variant_choices(
                 title,
                 team.unwrap_or(""),
             ))

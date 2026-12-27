@@ -1,5 +1,5 @@
 //! Which of a Wipeout HD/Fury-era team's `PI_TeamModel`s Ship Select offers: the model's own
-//! `<Unlock>` rows ([`oag_raceplay::catalogue::ModelUnlock`]) against the profile's records and
+//! `<Unlock>` rows ([`crate::catalogue::ModelUnlock`]) against the profile's records and
 //! the title's campaign grids.
 //!
 //! What each condition counts (`docs/formats/race-setup.md`, "HD-era model unlocks"):
@@ -17,7 +17,7 @@
 //! A model passes when every row passes; a row naming nothing this build reads never passes.
 //! `--unlock-all` ([`super::unlock_all`]) opens every model.
 
-use oag_raceplay::catalogue::{ModelUnlock, TeamModel};
+use crate::catalogue::{ModelUnlock, TeamModel};
 use oag_tables::race_campaign::{self, Grid, MedalTiers};
 
 use oag_records::Store;
@@ -58,7 +58,7 @@ impl ModelGate {
             return Self::none();
         };
         let campaign_title = oag_records::campaign_title(title, archives.layout.platform);
-        match oag_raceplay::campaign::read_grids(archives, entry, title.campaign.grid_archive) {
+        match crate::campaign::read_grids(archives, entry, title.campaign.grid_archive) {
             Ok(grids) => Self::on_grids(grids, campaign_title),
             Err(error) => {
                 log::warn!("{error:#} - medal- and grid-gated craft models stay locked");
@@ -85,7 +85,7 @@ impl ModelGate {
         let Some(grids) = self.grids.as_deref() else {
             return true;
         };
-        oag_raceplay::campaign::unlock::unlock_all()
+        super::unlock_all()
             || model
                 .unlock
                 .iter()
@@ -104,8 +104,7 @@ impl ModelGate {
             return false;
         }
         let tiers = MedalTiers::standard();
-        let medal_of =
-            oag_raceplay::campaign::unlock::campaign_medal_of(records, &self.campaign_title, tiers);
+        let medal_of = super::campaign_medal_of(records, &self.campaign_title, tiers);
         let loyalty = row.loyalty.is_none_or(|needed| {
             let owner = row.team.as_deref().unwrap_or(team);
             let total = if owner.eq_ignore_ascii_case("any") {

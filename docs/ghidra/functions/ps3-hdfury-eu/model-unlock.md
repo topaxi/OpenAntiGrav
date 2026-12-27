@@ -72,7 +72,7 @@ write a plain `MedalCount="87"` on `chrome` and no row on `chrome_c1`; Omega's
 `VanUber` name every model in one directory, `SKIN1`/`SKIN2`/`chrome` in `livery3`/`livery2`/
 `livery4` (`Tigron`) or `livery2`/`livery3`/`livery4` (`VanUber`), with no `<Unlock>`.
 
-**What each condition counts, as wired** (`oag_game::unlock::ModelGate`):
+**What each condition counts, as wired** (`oag_raceplay::campaign::unlock::model_gate::ModelGate`):
 
 - `MedalCountHD="87"` / `MedalCountFURY="80"`: **gold medals over the grids whose `Campaign` is
   `HD` / `Fury`.** 87 and 80 are exactly those campaigns' cell counts (`grid_00`..`grid_07` 6+8+10+10+10+12+14+17,

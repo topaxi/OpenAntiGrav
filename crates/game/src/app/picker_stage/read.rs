@@ -230,7 +230,7 @@ pub(super) fn paints_stills(previews: &Previews, kind: picker::Kind) -> bool {
     kind == picker::Kind::Ship
         && previews
             .title
-            .is_some_and(crate::livery_row::paints_by_name)
+            .is_some_and(oag_raceplay::ship_select::livery_row::paints_by_name)
 }
 
 /// The player's picture the `variant` row holds, and the hull file under the craft's directory
@@ -275,7 +275,7 @@ struct Stills {
     /// The craft's own drawings, which an active texture pack's pictures stand in for.
     ship: bool,
     show: Slideshow,
-    blobs: Vec<crate::preview::Still>,
+    blobs: Vec<oag_raceplay::ship_select::show::Still>,
     hull: Option<(String, oag_mesh::mesh::Model)>,
 }
 
@@ -322,7 +322,7 @@ fn read_slideshow(
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
-    let loaded = crate::preview::slideshow(
+    let loaded = oag_raceplay::ship_select::show::slideshow(
         archives,
         &location,
         zone,

@@ -3,12 +3,12 @@
 use anyhow::{Context, Result};
 use log::{error, info, warn};
 
-use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
 use crate::scoreboard::speed_class_choices;
 use crate::{boot, movie, settings};
 use oag_display::display;
 use oag_raceplay::catalogue;
+use oag_raceplay::ship_select::livery_row::{gated_variant_choices, mode_choices};
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 

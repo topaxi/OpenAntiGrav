@@ -230,7 +230,7 @@ pub(crate) struct PickerStage {
     /// What this title's front end says about previews - see [`Previews`].
     previews: Previews,
     /// The selected entry's slideshow, when its own `screen.xml` authors
-    /// one; see [`crate::preview::slideshow`]. A circuit's is the picture
+    /// one; see [`oag_raceplay::ship_select::show::slideshow`]. A circuit's is the picture
     /// behind Pulse's hexagonal window and the whole of Pure's track
     /// preview; a craft's is Pure's craft preview and empty on every other
     /// title. `None` when the file is missing or names no chain, which draws
@@ -369,7 +369,7 @@ impl PickerStage {
     }
 
     /// The selected entry's own `<Mode3D><Model>` pose, when its `screen.xml` authors one -
-    /// see [`crate::preview::mode3d_view_projection`] and
+    /// see [`oag_raceplay::ship_select::show::mode3d_view_projection`] and
     /// [`oag_ui_screens::picker::Layout::mode3d_model`], which picks a shared page half's own.
     /// `None` when none is authored, so a caller falls back to [`crate::preview::orbit_for`].
     pub(crate) fn mode3d_model(&self) -> Option<oag_ui::screen::Model> {
@@ -634,7 +634,8 @@ impl PickerStage {
         // that is [`crate::preview::craft_frame::refit`], else the rotation alone.
         let keeps_in_frame = self.craft_law().is_some_and(|law| law.keeps_in_frame);
         let mode3d_model = self.mode3d_model().map(|model| {
-            let mut placed = crate::preview::placed_mode3d(&model, self.model.kind(), space);
+            let mut placed =
+                oag_raceplay::ship_select::show::placed_mode3d(&model, self.model.kind(), space);
             if !keeps_in_frame {
                 placed.rotation[0] += craft.turn[0];
                 placed.rotation[1] += craft.turn[1];
@@ -701,8 +702,9 @@ impl PickerStage {
             })
             .or_else(|| {
                 // An eye needs the camera in hand, which [`Preview::draw_auto`] builds itself.
-                eye.and(mode3d_model.as_ref())
-                    .and_then(|rest| crate::preview::mode3d_view_projection(rest, space))
+                eye.and(mode3d_model.as_ref()).and_then(|rest| {
+                    oag_raceplay::ship_select::show::mode3d_view_projection(rest, space)
+                })
             })
         {
             preview.draw_matrices(

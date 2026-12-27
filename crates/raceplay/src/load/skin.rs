@@ -44,7 +44,7 @@ pub(super) fn resolve(
         report.push(format!(
             "--skin {asked}: ignored on a {label} race - the {label} hull is a different model \
              and no PI_ModelSkin names a file for it",
-            label = oag_livery::entry::craft_label(mode)
+            label = mode.craft_label()
         ));
         return None;
     }

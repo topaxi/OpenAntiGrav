@@ -11,7 +11,7 @@ use oag_hud::sprite::DecodedImage;
 use oag_mesh::mesh::Model;
 use oag_mesh_render::capture::{On, capture_flat_on};
 
-use super::Still;
+use oag_raceplay::ship_select::show::Still;
 
 /// The disc's pictures are this size.
 const SIZE: (u32, u32) = (256, 128);

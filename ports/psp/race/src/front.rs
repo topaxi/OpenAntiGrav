@@ -3,6 +3,8 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+mod team;
+
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 use std::format;
@@ -18,7 +20,7 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
-use n3ds_drive::menu::{cell_choice, choice};
+use n3ds_drive::menu::choice;
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
@@ -38,6 +40,7 @@ use oag_ui::menu::{
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
+use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
 use oag_ui_screens::player::entry::Field as Named;
@@ -99,6 +102,8 @@ struct CampaignPages {
     sheet: Vec<Band>,
     placed: Vec<(String, Placed)>,
     card: Keeper,
+    /// `Team Selection`, while a confirmed cell waits on its team.
+    team: Option<Box<team::TeamPages>>,
 }
 
 /// The faces in the order their pages are kept: rows, body, title.
@@ -156,6 +161,8 @@ pub struct Front {
     campaign: Option<Box<CampaignPages>>,
     /// The campaign opens on the next frame, its wait on the page already.
     opening: bool,
+    /// A confirmed cell whose `Team Selection` opens on the next frame, its wait on the page.
+    choosing: Option<(Box<Cell>, Difficulty)>,
     /// The campaign cell the race about to run, or just run, was launched from.
     resume_campaign: Option<String>,
     /// What the campaign's loads found, for the report.
@@ -313,6 +320,7 @@ impl Front {
             campaign: None,
             opening: false,
             resume_campaign: None,
+            choosing: None,
             lines: Vec::new(),
             layout,
         };
@@ -394,6 +402,7 @@ impl Front {
                     sheet,
                     placed,
                     card,
+                    team: None,
                 }));
             }
             Err(error) => self.say(error),
@@ -406,33 +415,6 @@ impl Front {
             let campaign = &mut pages.campaign;
             let lines = pages.card.change(|store| campaign.keep(store));
             self.lines.extend(lines);
-        }
-    }
-
-    /// One frame on the campaign's screens; `Some` when a cell is raced.
-    fn update_campaign(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
-        let pages = self.campaign.as_mut()?;
-        match pages.campaign.update(input) {
-            campaign::Outcome::Stay => None,
-            campaign::Outcome::Closed => {
-                self.keep_campaign();
-                self.campaign = None;
-                None
-            }
-            campaign::Outcome::Race { cell, difficulty } => {
-                match cell_choice(&self.pick, &self.offer, &cell, difficulty) {
-                    Ok(choice) => {
-                        self.keep_campaign();
-                        self.campaign = None;
-                        self.resume_campaign = Some(cell.name.clone());
-                        Some((choice, self.settings.power()))
-                    }
-                    Err(error) => {
-                        self.say(error);
-                        None
-                    }
-                }
-            }
         }
     }
 
@@ -486,6 +468,9 @@ impl Front {
                 pages.campaign.land_on(&cell);
             }
             return None;
+        }
+        if let Some((cell, difficulty)) = self.choosing.take() {
+            return self.open_team(cell, difficulty);
         }
         if self.campaign.is_some() {
             if input.pressed_mask() != 0 {
@@ -744,20 +729,25 @@ impl Front {
             return;
         };
         if let Some(pages) = &self.campaign {
+            let pictures = pages.team.as_ref().map_or(&pages.placed, |team| &team.placed);
             let look = campaign::Look {
                 skin: &self.skin,
                 frame: &self.frame,
                 strings: &self.strings,
             };
             let placed = |src: &str| {
-                pages
-                    .placed
+                pictures
                     .iter()
                     .find(|(name, _)| name == src)
                     .map(|(_, placed)| *placed)
             };
-            let footer = pages.campaign.footer();
-            let mut list = pages.campaign.draw(&look, &placed, (rows, None), &footer);
+            let mut list = match &pages.team {
+                Some(team) => team.list(&look, &placed, rows, self.pens),
+                None => {
+                    let footer = pages.campaign.footer();
+                    pages.campaign.draw(&look, &placed, (rows, None), &footer)
+                }
+            };
             if let Some(note) = &self.note {
                 list.push(note_draw(note));
             }
@@ -929,7 +919,12 @@ impl Front {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
-        let sheet = self.campaign.as_ref().map_or(&self.sheet, |c| &c.sheet);
+        let sheet = self.campaign.as_ref().map_or(&self.sheet, |campaign| {
+            campaign
+                .team
+                .as_ref()
+                .map_or(&campaign.sheet, |team| &team.sheet)
+        });
         pages::submit(
             &self.screen,
             self.skin.space().size,

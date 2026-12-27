@@ -1,6 +1,6 @@
 //! What a ship screen writes into `race.skin`, `race.variant` and `race.variant_chosen`.
 //!
-//! **Nothing, on a row the mode fixes** ([`crate::livery_row::fixed_row`]): Zone's one hull and
+//! **Nothing, on a row the mode fixes** ([`oag_raceplay::ship_select::livery_row::fixed_row`]): Zone's one hull and
 //! an Eliminator race's forced skin are not the player's pick, so opening the screen, stepping
 //! teams or confirming there must not overwrite the livery they saved for their next race (a Zone
 //! race would otherwise save Zone's placeholder row as a deliberate model pick, and the next Single

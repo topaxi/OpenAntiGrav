@@ -199,6 +199,11 @@ impl Campaign {
         }
     }
 
+    /// Shows `Grid Selection` again, as backing out of a cell's team does.
+    pub fn back_to_grids(&mut self) {
+        self.open_grids();
+    }
+
     /// One frame's presses.
     pub fn update(&mut self, input: &mut Input) -> Outcome {
         match &mut self.page {
