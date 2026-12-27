@@ -346,6 +346,24 @@ So the guest rewrites the body to a point beside its grid slot every 8.0 s (the 
 A second latent fault surfaced on this route and is fixed: `pick_advancing_clock` indexed an empty node group (`IndexError`, a group whose addresses
 were not kept); an empty group now reports no step.
 
+### The guest sets the height of a held craft (2026-12-27)
+
+A held pose can stay a fixed distance off, and no faster write removes it. Moa Therma lap-33 (a magstrip-banked place, `up.y` 0.08): the pose written,
+one tick later the body is at `pose + 0.96 * up` exactly, velocity still zero, the basis rows unchanged (confidence 90: swept on a live guest with the
+craft written `k * up` off the pose, `k` from -3 to 12, the step is `0.96 - k` at every `k`; 20 writes read the same `(0.776, 0.081, 0.559)`).
+The drawn hull matrices sit at `+0.96 * up` too, under a hold at `k = 0` and at `k = 0.96` alike, and the two grabbed frames are the same picture.
+So the guest places the craft at a height over its floor in one tick. That it is the magstrip's hover height is a guess from where the steps show
+(the seven places that stepped 0.96 all have `up.y` under 0.6); the writer is not read.
+
+This was the constant drift `window_drift` 0.96 of seven tour places, and a shift of the whole picture (the original's camera follows the raised
+craft, ours did not): at `pose + 0.96 * up` ours' Moa lap-33 goes from mean grey 33.2 with the best shift at (-2, 18) px to 8.0 with no shift.
+
+`place_main` therefore moves the pose to where the guest keeps it (`rest_pose`: the median step of three one-tick probes, applied until it is under
+0.02) and renders ours at that same pose. `pair.json` `original.placed` records `pose_requested`, `rest_steps` and the held `pose`. A place with
+no step keeps its pose. The 0.96 is between our line-derived place and the original's ride height there, not evidence about our physics.
+
+**Omega**: not checkable (shadPS4 has no guest memory readout).
+
 **Omega** (CLAUDE.md, 2048 and Omega): shadPS4 is **not checkable** (no guest memory readout, `compare-page.md`, clock census). The native
 `wipeout_pc` port's memory is readable through `/proc/<pid>/mem` of the launching process, so the same write is **open**, not tried:
 Omega's body layout (8-byte pointers) is unread.

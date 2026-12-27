@@ -1185,6 +1185,50 @@ def read_body_pose(pid, body):
     return f[12:15], [f[0:3], f[4:7], f[8:11]], vel
 
 
+#: A held pose is "at rest" when one guest tick moves the body less than this, in world units.
+REST_TOL = 0.02
+#: How long `guest_step` waits for the guest's next tick to move the body (several frames of a slow boot).
+REST_TICK_WAIT_S = 0.3
+#: A step past this is the guest putting the craft back somewhere (a pull), not the height it keeps: the pose is left alone.
+REST_LIMIT = 5.0
+
+
+def guest_step(pid, body, pos, rows):
+    """Writes the pose once and returns how far one guest tick then moves the body (`[dx, dy, dz]`, zero when nothing moved in
+    `REST_TICK_WAIT_S`). 2048 sets a craft's height over its floor outright in one tick, so the pose a held body can keep is
+    not always the one written (`docs/reverse-engineering/vita3k-capture.md`, "The guest sets the height of a held craft")."""
+    import struct
+    with open("/proc/%d/mem" % pid, "r+b", 0) as mem:
+        mem.seek(GUEST_BASE + body + BODY_BASIS)
+        mem.write(body_pose_blob(pos, rows))
+        mem.seek(GUEST_BASE + body + BODY_VEL)
+        mem.write(bytes(12))
+        until = time.monotonic() + REST_TICK_WAIT_S
+        while True:
+            mem.seek(GUEST_BASE + body + BODY_POS)
+            now = struct.unpack("<3f", mem.read(12))
+            step = [a - b for a, b in zip(now, pos)]
+            if max(map(abs, step)) > REST_TOL / 2 or time.monotonic() > until:
+                return step
+
+
+def rest_pose(pid, body, pos, rows, rows_at, tries=6):
+    """The pose near `pos` the guest keeps: `(pos, rows, steps)`. Each try moves the pose by the step one tick made (the median of
+    three probes), until a step is under `REST_TOL`; `rows_at(pos)` gives the attitude at the moved pose. Stops after `tries`
+    with the last pose, which the hold's own drift check then refuses if it still moves."""
+    import statistics
+    steps = []
+    for _ in range(tries):
+        probes = [guest_step(pid, body, pos, rows) for _ in range(3)]
+        step = [statistics.median(p[i] for p in probes) for i in range(3)]
+        steps.append(step)
+        if not REST_TOL <= max(map(abs, step)) < REST_LIMIT:
+            break
+        pos = tuple(a + b for a, b in zip(pos, step))
+        rows = rows_at(pos)
+    return pos, rows, steps
+
+
 #: How far under the player's pose `--hide-rivals` holds the AI craft.
 RIVAL_DROP = 3000.0
 
@@ -1374,9 +1418,12 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     scratch = out / "ours-profile"
     for sub in ("cfg", "data", "state"):
         (scratch / "profile" / sub).mkdir(parents=True, exist_ok=True)
-    fwd, up = rpcs3_place.our_attitude(args.oag_game, args.source, args.track, [x, y, z, yaw], scratch)
-    rows = rpcs3_place.basis_rows(fwd, up)
+    def rows_at(at):
+        fwd, up = rpcs3_place.our_attitude(args.oag_game, args.source, args.track, [*at, yaw], scratch)
+        return rpcs3_place.basis_rows(fwd, up)
+
     pos = (x, y, z)
+    rows = rows_at(pos)
     if s is None:
         s = Session(args.display, out / "frames")
         boot_and_walk(s, args)
@@ -1407,8 +1454,25 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
               for r in census if args.hide_rivals and r.get("body") and r.get("ai_flag") == 1]
     try:
         time.sleep(args.place_settle)
+        # The guest sets the height itself, so the pose is moved to where it keeps the craft and held there again.
+        requested = pos
+        hold.stop()
+        pulled_before = bool(hold.pulled)
+        pos, rows, steps = rest_pose(pid, body, pos, rows, rows_at)
+        x, y, z = pos
+        hold = PoseHold(pid, body, pos, rows).start()
+        if pos != requested:
+            print("rested the pose %s by %s" % (["%.2f" % v for v in requested], ["%.3f" % (a - b) for a, b in zip(pos, requested)]), file=sys.stderr, flush=True)
+            time.sleep(args.place_settle)
         found = scan_scenery_clock(pid)
         clock_cache = pick_advancing_clock(pid, found) if found else None
+        if pulled_before or hold.pulled:
+            # The guest puts some poses back on a period (`PLACE_PULL_PERIOD_S`): grab just after one, once the camera is back.
+            seen = len(hold.pulled)
+            until = time.monotonic() + PLACE_PULL_PERIOD_S + 1.0
+            while len(hold.pulled) == seen and time.monotonic() < until:
+                time.sleep(0.05)
+            time.sleep(1.5)
         hold.mark()
         frames = []
         clock_series = []
@@ -1449,7 +1513,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     read_back = next(r["pos"] for r in stops[-1]["rows"] if r["player"]) if args.field else held[0]
     pair.check("the player's body was written and read back at the pose", math.dist(read_back, pos) < 0.05,
                "read back %s against %s" % (["%.2f" % v for v in read_back], ["%.2f" % v for v in pos]))
-    pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 2.0,
+    pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 0.05,
                "%.3f units over the grabs; %.3f over all %d writes; %d reads pulled off the pose, the last at %s s of %.1f s" % (
                    hold.window_drift, hold.max_drift, hold.writes, len(hold.pulled), hold.pulled[-1] if hold.pulled else "-", time.monotonic() - hold.t0))
     pair.check("a drawn-hull matrix of the frame's stop is at the pose (the camera and hull follow the body)", bool(near),
@@ -1473,6 +1537,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
                                                  "%g units under the player's pose, velocity zeroed, for the settle and the grabs" % RIVAL_DROP}
     pair.rec["original"]["placed"] = {
         "pose": {"position": list(pos), "yaw_deg": yaw, "rows_right_up_forward": [list(r) for r in rows]},
+        "pose_requested": list(requested), "rest_steps": steps,
         "player": {"ship": ship, "body": body, "slot": next(r["slot"] for r in census if r["ship"] == ship),
                    "census_at_read": census, "role_words_at_read": [r.get("role") for r in census], "ai_flags_at_read": [r.get("ai_flag") for r in census], "before": {"position": list(before[0]), "velocity": list(before[2])},
                    "held": {"position": list(held[0]), "velocity": list(held[2])}},
