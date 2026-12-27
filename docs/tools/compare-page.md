@@ -526,6 +526,14 @@ under `NO_COLOR` or a pipe (`FORCE_COLOR=1` forces it). It does not re-run
 the pair scripts' checks on ours (pose read back from our trace, settings read back): a change that moves our pose
 shows up only in the picture and the scores.
 
+### What got worse (2026-12-27)
+
+`just compare-rerender-ours --regressions [--only <substring>] [DIR]` closes the run with a list per title (a tour's is
+`tours/<title>`): how many places moved either way by more than 0.05 mean grey, the four best, and every place worse by
+more than 0.05 than the picture it replaced (`previous_ours`, so the comparison is against what was on disk before this
+run; a second run compares with the first). It exits 2 when one place is worse by more than 1.0, and 1 as usual when a
+pair did not render. `--no-build` and `--no-page` combine with it; `compare-publish` does not pass it.
+
 ### The Safe Area Setting a pair's original ran at (2026-10-27, `pair-safe-area`)
 
 HD draws its HUD and front end at the player's `Safe Area Setting` ([hd-hud](../formats/hd-hud.md), "The whole HUD is drawn
