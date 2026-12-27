@@ -160,6 +160,48 @@ fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
     );
 }
 
+/// Omega's glowing edge weighs the same picture by its own alpha, so it is black where the
+/// alpha is, whatever the tint.
+#[test]
+fn a_glowing_edge_is_weighed_by_the_pictures_alpha() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |alpha: u8, surface: Surface| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        let mut edge = model([1.0; 3]);
+        edge.materials = vec![Material::of(surface)];
+        // Opaque, as the circuit's are: a blended draw would weigh the picture a second time.
+        edge.draws = std::mem::take(&mut edge.transparent_draws);
+        edge.draws[0].writes_depth = true;
+        edge.textures = vec![Some(Arc::new(ModelTexture {
+            label: "edge".into(),
+            width: 1,
+            height: 1,
+            texels: Texels::Rgba8(vec![255, 255, 255, alpha]),
+            mip_count: None,
+            lod_code: 0.0,
+        }))];
+        draw(&edge, scene)
+    };
+    let glow = |alpha| at(alpha, Surface::AlphaGlow { tint: [1.0; 3] });
+    let plain = |tint| {
+        at(
+            255,
+            Surface::VitaTintedEmissive {
+                tint,
+                per_vertex: false,
+            },
+        )
+    };
+    assert_eq!(glow(0)[..3], [0; 3], "no alpha, no light");
+    assert_eq!(glow(255)[..3], plain([1.0; 3])[..3]);
+    // The weight multiplies once, as the same number on the tint does.
+    assert_eq!(glow(51)[..3], plain([0.2; 3])[..3]);
+}
+
 /// The one-pair sign's entry takes its tint from the vertex's colour lane, not from the row.
 #[test]
 fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
@@ -322,7 +364,11 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&built.blend_pipeline[0]);
+        pass.set_pipeline(if model.draws.is_empty() {
+            &built.blend_pipeline[0]
+        } else {
+            &built.pipeline
+        });
         pass.set_bind_group(0, &bind_group, &[0]);
         // Slot 1: the model's own textures. Slot 0 is `build`'s white 1x1.
         pass.set_bind_group(1, &built.texture_binds[1], &[]);

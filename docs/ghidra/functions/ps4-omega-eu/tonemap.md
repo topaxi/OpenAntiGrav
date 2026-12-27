@@ -331,7 +331,8 @@ reader, all whole: `omega_lightmap_ground_truth`. All 38 live in the patch's `da
 `DAT_01fc61a0`) and `main.m_Alpha` (mrt1, alpha of `DAT_01fc61e8`), out of channels `.x` and `.y` of a full-size `0x22c705` target the scene draws
 as its second colour output. So the mask is half-size **per-material output alpha**, confidence 72. On the two tails read, an additive `cf_startbeam_glow`
 writes the diffuse texture's alpha there (`exp mrt1 v0, v2 compr`, `v0 = pack(v4, v8)`, `v8` the sample's fourth channel), and an opaque
-`diffuse_specular_V01_2` writes zero (`v_mov_b32_sdwa v1, 0 dst_sel:WORD_1`). Two programs out of 1.78 million: 60 that this is the rule.
+`diffuse_specular_V01_2` writes zero (`v_mov_b32_sdwa v1, 0 dst_sel:WORD_1`). A third, `fc06_lambert_emmissive_alpha_rt`
+(opaque), writes `Bloom * T.a` there ([omega-status](../../../formats/omega-status.md), "The glowing edges"). Three programs out of 1.78 million: 65 that this is the rule.
 
 `AlphaScale` is not small: `0.237` to `6`, against a `Scale` of the same order. So **a material the mask would light blooms too little here**, most on
 Amphiseum (6), Chenghou Project (1.4) and Anulpha Pass (1.314); this is not compensated. To draw it: read `exp mrt1`'s second half off each material's

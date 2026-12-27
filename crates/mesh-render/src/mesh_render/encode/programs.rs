@@ -273,7 +273,8 @@ pub(super) const PROGRAM_VITA_SHIP_PAINT: f32 = 41.0;
 
 /// `Emissive::program`'s mode for 2048's `fc01_emissive_Alpha_EmisTint`: an unlit picture
 /// multiplied by `emisiveTint` (`tint`) outside the square, `fog(tint * D^2)` with the picture's
-/// own alpha (`docs/formats/2048-material-params.md`, "The etched glass floor").
+/// own alpha (`docs/formats/2048-material-params.md`, "The etched glass floor"). The second lane
+/// is 1 where the vertex carries the tint and 2 where the picture's alpha weighs it.
 pub(super) const PROGRAM_VITA_TINTED_EMISSIVE: f32 = 42.0;
 
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,

@@ -619,6 +619,8 @@ fn build_scanned(
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
         vita_slots::vita_emistint_slots(&decoded, ps4, &vertex_tinted, &mut glow.emissive);
+    let edges = vita_slots::glowing_edges(&decoded, ps4, &mut glow.emissive);
+    let edge_of = |m: Option<usize>| m.and_then(|m| edges.get(m)).copied().unwrap_or(0);
     // Weapon pads' bars: an entry per pad.
     let pad_bars = circuit_pads::PadBars::plan(
         &decoded,
@@ -808,6 +810,7 @@ fn build_scanned(
         let role = if emissive_add.alpha_gated(submesh.material)
             || glass.reads_picture_alpha(submesh.material)
             || panes.picture(submesh.material).is_some()
+            || edge_of(submesh.material) != 0
         {
             role | crate::mesh::slots::DEFAULT
         } else {
@@ -824,6 +827,7 @@ fn build_scanned(
         }
         if emissive_add.of(submesh.material).is_some_and(|a| a.unlit)
             || clocked.unlit(submesh.material)
+            || edge_of(submesh.material) != 0
         {
             lighting = Lighting::UNLIT;
         }
@@ -1128,6 +1132,7 @@ fn build_scanned(
                     | phong.role(submesh.material)
                     | floor.role(submesh.material)
                     | holo.role(submesh.material)
+                    | edge_of(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()

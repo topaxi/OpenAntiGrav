@@ -2522,8 +2522,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             select(
                 select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),
                 // A tint authored per instance, or (`row_scale.w` set) the vertex's
-                // `VertexColour1`, carried in the colour lane.
-                select(row_tint.rgb, in.colour.rgb, row_scale.w > 0.5),
+                // `VertexColour1`, carried in the colour lane; at 2 the picture's alpha weighs it.
+                select(
+                    row_tint.rgb * select(1.0, picture.a, row_scale.w > 1.5),
+                    in.colour.rgb,
+                    row_scale.w > 0.5 && row_scale.w < 1.5,
+                ),
                 program_in(row_scale.z, 42u, 42u),
             ),
             vec3<f32>(row_scale.w),

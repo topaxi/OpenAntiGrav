@@ -872,6 +872,7 @@ fn surface_row(surface: &Surface) -> Emissive {
             let vertex = if per_vertex { 1.0 } else { 0.0 };
             program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, vertex])
         }
+        Surface::AlphaGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, 2.0]),
         Surface::VertexBlend => program([0.0; 3], 0.0, 0.0, [PROGRAM_VERTEX_BLEND, 0.0]),
         Surface::Tarmac {
             emissive_picture,

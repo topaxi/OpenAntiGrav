@@ -29,7 +29,8 @@ difficulty: medium (40)
    `Vignette.*` keys as the vignette and the tint (0 at rest) outside it, between the curve and the scanout encode
    (`oag_post::omega_tonemap::law::Composite`; evidence [tonemap.md](../../docs/ghidra/functions/ps4-omega-eu/tonemap.md),
    "The composite's constants"). **DONE 2026-11-04 (`omega-bloom-read`)**: the bloom chain, read and drawn ("The bloom chain"). **Left open:**
-   the bright pass's mask (per-material `m_Alpha`, recipe on that page; `AlphaScale` runs to 6, so a lit material blooms too little until it lands),
+   the bright pass's mask (per-material `m_Alpha`, recipe on that page; `AlphaScale` runs to 6, so a lit material blooms too little until it lands;
+   a clean test case is Queens Mall's rims, `Bloom * T.a` about 9, [omega-status.md](../../docs/formats/omega-status.md), "The glowing edges"),
    `LowResAdditive`, what selects the Zone and detonator `.envsettings` bloom blocks, what triggers `ScreenTint` above zero (the `s^5` flash writers)
    and the `ColorScale` fade ([colorscale.md](../../docs/ghidra/functions/ps4-omega-eu/colorscale.md)).
 
