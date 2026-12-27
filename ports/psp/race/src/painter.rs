@@ -217,10 +217,19 @@ pub struct Painter {
 
 impl Painter {
     #[inline(never)]
-    pub fn new(field: &Field) -> Result<Self, std::string::String> {
+    ///
+    /// The HUD's sheet is read by the GE where it lies where its width allows: its pixels are
+    /// the GE's from here, so the field outlives the painter and nothing reads them again.
+    pub fn new(field: &mut Field) -> Result<Self, std::string::String> {
+        let sheet = if pages::fits_in_place(&field.hud.sheet) {
+            // SAFETY: the caller keeps the field's sheet as long as the painter, and the race
+            // reads only its placements.
+            unsafe { pages::sheet_in_place(&mut field.hud.sheet) }?
+        } else {
+            pages::sheet_bands(&field.hud.sheet)?
+        };
         let hud = &field.hud;
         let big = |w, h| format!("a HUD page of {w} by {h} does not fit two windows of {MOST}");
-        let sheet = pages::sheet_bands(&hud.sheet)?;
         let font = |atlas: &oag_ui::font::Atlas| {
             glyphs(atlas, 0..atlas.height).ok_or_else(|| big(atlas.width, atlas.height))
         };
