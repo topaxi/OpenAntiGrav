@@ -134,6 +134,22 @@ fn hd_fury_race() {
     );
 }
 
+/// A circuit with spot lamps: its pipelines keep the lamps in, unlike `03_Track`'s.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn hd_fury_race_on_a_circuit_with_spot_lamps() {
+    the_recording_holds_what_a_race_asks_for(
+        oag_hd::TITLE,
+        "data/images/hdfury-ps3-eu-dec.iso",
+        (
+            r"Data\Environments\Talons_Junction\track.vex",
+            "single_race",
+            "",
+        ),
+        "ahead-hd-talons",
+    );
+}
+
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn hd_fury_zone_race() {
