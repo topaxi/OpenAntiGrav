@@ -927,3 +927,6 @@
 0x813b7fc4	function	TrackPass_QueueRaceDraws	80	draw-order.md
 0x813c2634	function	DrawQueue_SortByDepth	88	draw-order.md
 0x813c1528	function	DrawQueue_SortByDepthPointer	85	draw-order.md
+0x810bcce4	function	Cell_SkillForDifficulty	90	ai-controls.md
+0x810c1e7a	function	TrackStats_Load	90	ai-controls.md
+0x810c1810	function	TrackStats_ParseElement	88	ai-controls.md

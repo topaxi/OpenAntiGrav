@@ -274,11 +274,31 @@ shipped cells the two files differ (2026-12-27, the same test): all 53 reversed
 skill cells of Pulse PSP USA and EU, 39 of 49 on PS2 EU, and 16 of 20 on HD/Fury
 and on Omega resolve another scale on at least one rung. No disc here holds a
 Pulse PS2 USA image.
-Omega: ported (the same campaign-screen read, counted above). 2048: checked,
-the same files differ, not wired: all 12 reversed circuits of its `DLC1`
-package ship a `stats_reversed.xml` whose curve differs from the forward one,
-but a downloadable tier cell launched off the map opens no campaign screen, so
-nothing has read the stats and the cell's skill is not applied.
+Omega: ported (its HD and Fury cells go through the campaign screen, the same
+read; it mounts no add-on campaign).
+
+2048's downloadable HD and Fury cells launch off a map and open no campaign
+screen. The original applies the curve to them
+([ai-controls.md](../ghidra/functions/vita-2048-eu-v104/ai-controls.md), "A
+downloadable campaign cell"), so `Session::arrange_race` resolves the scale from
+the `stats.xml` the race load reads (2026-12-27). Without it they flew `2.0`. On
+the EU packages all 87 cells with opponents resolve another value on at least one
+rung: HD's 35 on all three, Fury's 52 on Easy and Medium and 50 on Hard
+(`vita_2048_dlc_menus_ground_truth`), from `-2.72` to `9.50`. Ubermall authors no
+curve and takes the parser's `1, 2, 3`.
+
+The widest move, HD `grid7_4_2` at Hard (Moa Therma, Phantom, `2.0` to `9.5`),
+three seeds each way, finish in seconds after the green light; the player's craft
+is on autopilot:
+
+| Seed | Autopilot, before / after | Finishing opponents, before | Finishing opponents, after |
+| --- | --- | --- | --- |
+| 1 | 108.6 / 108.9 | 117.0 to 119.1 (6 of 7) | 113.3 to 115.0 (5 of 7) |
+| 2 | 108.6 / 108.4 | 116.4 to 118.2 (5 of 7) | 111.4 to 113.8 (5 of 7) |
+| 3 | 108.7 / 109.0 | 116.7 to 119.1 (5 of 7) | 111.4 to 113.4 (7 of 7) |
+
+The nearest opponent moves from 8.1 to 8.7 s behind to 2.4 to 4.4 s behind. The
+opponents that did not finish had no shield left.
 
 Alongside them sit `AIPackSwapping1..3`, one per skill level, with
 `numAIPositionSwaps`, `numIntermediatePositions` and `intermediateOffsetSize`.
