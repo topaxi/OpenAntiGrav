@@ -672,6 +672,7 @@ impl PickerStage {
         // rotation; where the title keeps a turned craft in its frame ([`oag_title::ShipControl::keeps_in_frame`])
         // that is [`crate::preview::craft_frame::refit`], else the rotation alone.
         let keeps_in_frame = self.craft_law().is_some_and(|law| law.keeps_in_frame);
+        let floor = self.craft_law().map_or(0.0, |law| law.turned_floor);
         let mode3d_model = self.mode3d_model().map(|model| {
             let mut placed =
                 oag_raceplay::ship_select::show::placed_mode3d(&model, self.model.kind(), space);
@@ -693,7 +694,7 @@ impl PickerStage {
         let Some(preview) = self.preview.as_mut().filter(|_| !outdated) else {
             return;
         };
-        preview.set_turned(craft.turn != [0.0; 2]);
+        preview.set_turn(craft.turn, floor);
         if let Some(widget) = track_model {
             let posing = crate::preview::track_model::Posing::of(
                 circuit_law,
@@ -735,7 +736,7 @@ impl PickerStage {
             );
         } else if let Some((view_projection, model)) = mode3d_model
             .as_ref()
-            .filter(|_| keeps_in_frame && craft.turn != [0.0; 2])
+            .filter(|_| keeps_in_frame && oag_mesh::turned_craft::is_turned(craft.turn))
             .and_then(|rest| {
                 let bounds = crate::preview::craft_frame::Bounds::of(preview.model())?;
                 crate::preview::craft_frame::refit(&bounds, rest, space, craft.turn)

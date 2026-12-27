@@ -658,9 +658,9 @@ fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
     assert_eq!(moved, 0, "the turned craft ran off the screen's left edge");
 }
 
-/// A craft turned to show its underside is drawn clean on Pulse's Ship Select: the top faces
-/// do not show through, so its bright paint is gone from the frame and only the engine flame
-/// stays lit (`docs/rendering/batch-cull.md`, "Hulls"). Assegai's patches were its
+/// A craft turned to show its underside is drawn clean and visible on Pulse's Ship Select: the
+/// top faces do not show through, so its bright paint is gone from the frame, and the all but
+/// black underside is lifted to a grey that reads against the black screen (`docs/rendering/batch-cull.md`, "Hulls"). Assegai's patches were its
 /// two-sided drawing of single-sided batches; Qirex's thin wings also tie in the original's
 /// 480-step depth, which a turned craft does not use.
 #[test]
@@ -683,8 +683,8 @@ fn a_pulse_craft_turned_underside_shows_no_patches() {
         shot("qirex").display(),
     );
     without_mods(&image, "screens-ship-underside", &script);
-    // Bright pixels in the craft's half of the screen.
-    let lit = |name: &str| {
+    // Pixels brighter than `floor` in the craft's half of the screen.
+    let lit = |name: &str, floor: u32| {
         let shot =
             oag_texture::replacer::decode_png(&std::fs::read(shot(name)).expect("a screenshot"))
                 .expect("a PNG");
@@ -694,21 +694,25 @@ fn a_pulse_craft_turned_underside_shows_no_patches() {
             for x in width / 16..width * 7 / 16 {
                 let at = (y * width + x) * 4;
                 let luma: u32 = (0..3).map(|c| u32::from(shot.rgba[at + c])).sum();
-                if luma > 3 * 64 {
+                if luma > 3 * floor {
                     bright += 1;
                 }
             }
         }
         (bright, width * height)
     };
-    let (rest, area) = lit("rest");
+    let (rest, area) = lit("rest", 90);
     assert!(rest > area / 60, "the craft at rest is not drawn: {rest}");
     for name in ["assegai", "qirex"] {
-        let (under, area) = lit(name);
-        assert!(under > area / 1000, "{name}: nothing is drawn: {under}");
+        let (seen, area) = lit(name, 24);
         assert!(
-            under < area / 150,
-            "{name}: the underside shows paint of the top through it: {under} bright pixels"
+            seen > area / 40,
+            "{name}: the underside is black on black: {seen} pixels seen"
+        );
+        let (paint, area) = lit(name, 90);
+        assert!(
+            paint < area / 150,
+            "{name}: the underside shows paint of the top through it: {paint} bright pixels"
         );
     }
 }

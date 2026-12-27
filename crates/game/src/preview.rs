@@ -392,8 +392,9 @@ pub struct Preview {
     /// The craft's batches in the original's order and depth steps, where the title draws it so
     /// ([`stepped_hull`]); needs [`Self::shine`].
     stepped: Option<stepped_hull::Order>,
-    /// See [`Self::set_turned`].
-    turned: bool,
+    /// See [`Self::set_turn`].
+    turn: [f32; 2],
+    floor: f32,
 }
 
 impl std::fmt::Debug for Preview {
@@ -538,7 +539,8 @@ impl Preview {
             shine: None,
             shine_posed: false,
             stepped: None,
-            turned: false,
+            turn: [0.0; 2],
+            floor: 0.0,
         })
     }
 
@@ -581,12 +583,13 @@ impl Preview {
         Ok(self)
     }
 
-    /// Whether the player has turned the craft off the pose the screen authors. A turned craft
-    /// is drawn at this renderer's own depth: the original's coarse steps ([`stepped_hull`])
-    /// are only ever seen from its authored pose, and from below they tie the two faces of a
-    /// thin wing (`docs/rendering/batch-cull.md`, "Hulls").
-    pub fn set_turned(&mut self, turned: bool) {
-        self.turned = turned;
+    /// How far the player has turned the craft off the pose the screen authors. A turned craft
+    /// is drawn at this renderer's own depth and lit from the viewer's side as well
+    /// (`oag_mesh::turned_craft`, `docs/rendering/batch-cull.md`, "Hulls"): the original's
+    /// coarse steps ([`stepped_hull`]) are only ever seen from its authored pose.
+    pub fn set_turn(&mut self, turn: [f32; 2], floor: f32) {
+        self.turn = turn;
+        self.floor = floor;
     }
 
     /// Multiplies every vertex's colour (alpha untouched) by `tint` over the
@@ -622,6 +625,21 @@ impl Preview {
         };
         queue.write_buffer(&self.built.fog_buffer, 0, bytemuck::bytes_of(&scene));
         self
+    }
+
+    /// Writes the turned craft's viewer-side light into the scene block, towards the eye of
+    /// `view_projection` from the craft's origin.
+    fn write_viewer_fill(&self, queue: &wgpu::Queue, view_projection: Mat4, model_matrix: Mat4) {
+        // The eye is the point the projection sends to clip `x = y = w = 0`.
+        let eye = view_projection.inverse().z_axis;
+        let strength = oag_mesh::turned_craft::turned_floor(self.turn, self.floor);
+        let towards = (eye.truncate() / eye.w - model_matrix.w_axis.truncate()).normalize_or_zero();
+        let fill = [towards.x, towards.y, towards.z, strength];
+        queue.write_buffer(
+            &self.built.fog_buffer,
+            (std::mem::offset_of!(Scene, light) + std::mem::offset_of!(Light, viewer_fill)) as u64,
+            bytemuck::bytes_of(&fill),
+        );
     }
 
     /// Writes `live` into the model's HUD effect materials and `seconds` into the clock they
@@ -880,6 +898,7 @@ impl Preview {
         };
 
         write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
+        self.write_viewer_fill(queue, view_projection, model_matrix);
         self.shine_posed = self.shine.is_some();
         if let Some(shine) = &mut self.shine {
             shine.write(queue, model_matrix, seconds);
@@ -960,7 +979,10 @@ impl Preview {
         let [x, y, width, height] = scissor;
         pass.set_scissor_rect(x, y, width, height);
 
-        let stepped = self.stepped.as_ref().filter(|_| !self.turned);
+        let stepped = self
+            .stepped
+            .as_ref()
+            .filter(|_| !oag_mesh::turned_craft::is_turned(self.turn));
         if let (true, Some(shine), Some(order)) = (self.shine_posed, &self.shine, stepped) {
             let hull = stepped_hull::Side {
                 model: &self.model,

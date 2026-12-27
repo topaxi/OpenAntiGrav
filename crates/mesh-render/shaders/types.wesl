@@ -143,6 +143,9 @@ struct Light {
     // The probe gain every craft hull takes in HD's Zone frame where `.w` is 1.0, the
     // probe desaturated to its luma (`mesh_render::Light::hull_probe_tint`); zero elsewhere.
     hull_probe_tint: vec4<f32>,
+    // The floor under a turned selection craft (`mesh_render::Light::viewer_fill`): direction
+    // towards the viewer in `xyz`, grey level in `w`; zero everywhere else.
+    viewer_fill: vec4<f32>,
 };
 
 // One of the two colour groups a Zone stage authors - `mesh_render::ZoneSet`.
