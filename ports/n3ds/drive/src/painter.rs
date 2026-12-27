@@ -404,6 +404,9 @@ pub struct Pictures<'a> {
     /// Its bands, rows `from..to`, where it is too tall for one texture ([`cuts`]); empty
     /// where it is whole.
     pub cuts: &'a [(u32, u32)],
+    /// A band's own width where its texture is not the sheet's, by its place in `cuts`; a
+    /// band past the list's end is as wide as the sheet.
+    pub widths: &'a [u32],
     /// Each face's size, by the slots of [`crate::shell`].
     pub faces: [(u32, u32); 3],
 }
@@ -454,9 +457,11 @@ pub fn lay_menu(
         let vertices = &screen.triangles.vertices[run.vertices.clone()];
         let parts = vertices.chunks(if banded { 3 } else { vertices.len().max(1) });
         for part in parts.flat_map(|part| part.chunk_by(|a, b| on_sheet || a.border == b.border)) {
+            let mut width = width;
             let (page, top, rows) = if banded {
                 let band = band_of(pictures.cuts, part);
                 let (from, to) = pictures.cuts[band];
+                width = pictures.widths.get(band).copied().unwrap_or(width);
                 (Page::Band(band), from as f32, to - from)
             } else if on_sheet {
                 (Page::Sheet, 0.0, height)
