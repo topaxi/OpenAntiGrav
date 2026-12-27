@@ -7,10 +7,12 @@ use alloc::vec::Vec;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
-use oag_fx::psys::guard::GuardBand;
-use oag_fx::psys::{self, Cull, NearEye, ViewCone};
+use n3ds_drive::fx::{effect_entry, shield_entries};
+use oag_fx::psys::{self, ViewCone};
 use oag_mesh::mesh::GpuVertex;
-use oag_raceplay::weapon_fx::shield::Shell;
+use oag_raceplay::port_arming::EffectModel;
+use oag_raceplay::weapon_fx::placed::models::{self, Which};
+use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{self, GuPrimitive};
 
@@ -27,16 +29,10 @@ const MOST_QUADS: usize = 1024;
 /// and 2.2 MB (`ports/psp/README.md`, "Memory"). A race without one stays under it.
 const LIST_QUADS: usize = 384;
 
-/// The models a Bomb's and a Plasma's blast and the Repulsor's ring stand as, out of the title's
-/// own entries.
+/// The models the blasts, the Repulsor's ring and the cockpit's shield stand as
+/// ([`EffectModel`]), out of the title's own entries.
 pub struct Blasts {
-    /// The Repulsor's field model, placed by `Race::repulsor_field_draws`.
-    repulsor: Option<disc::Circuit>,
-    hemisphere: Option<disc::Circuit>,
-    shockwave: Option<disc::Circuit>,
-    /// The Plasma's halo and two hemispheres, in the order `Race::plasma_blast_draws` places
-    /// them.
-    plasma: [Option<disc::Circuit>; 3],
+    models: [Option<disc::Circuit>; EffectModel::ALL.len()],
 }
 
 impl Blasts {
@@ -46,75 +42,9 @@ impl Blasts {
         title: &oag_title::Title,
         report: &mut Vec<String>,
     ) -> Self {
-        let named_entry = title.weapon_models.bomb_blast_pulse;
-        let mut named = |entry: Option<&str>| model(archives, entry?, report);
-        let hemisphere = named(named_entry.map(|entries| entries.hemisphere));
-        let shockwave = named(named_entry.map(|entries| entries.shockwave));
-        let plasma = title.weapon_models.plasma_blast_pulse;
         Self {
-            repulsor: named(title.weapon_models.repulser_field),
-            hemisphere,
-            shockwave,
-            plasma: [
-                named(plasma.map(|entries| entries.halo)),
-                named(plasma.map(|entries| entries.hemisphere2)),
-                named(plasma.map(|entries| entries.hemisphere1)),
-            ],
-        }
-    }
-
-    /// Each live blast in sight of `cone`, its textures at its own age.
-    fn draw(
-        &mut self,
-        screen: &mut gu::Gpu,
-        race: &Race,
-        camera: Mat4,
-        cone: &ViewCone,
-        weight: &mut Weight,
-    ) {
-        let eye = camera.w_axis.truncate();
-        // A model scaled to nothing is one its blast hides.
-        let shown = |model: &disc::Circuit, place: Mat4| {
-            let stretch = [place.x_axis, place.y_axis, place.z_axis]
-                .map(|axis| axis.truncate().length())
-                .into_iter()
-                .fold(0.0, f32::max);
-            stretch > 0.0 && cone.sees(place.w_axis.truncate(), model.reach() * stretch)
-        };
-        for (place, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
-            if let Some(model) = &mut self.repulsor
-                && shown(model, place)
-            {
-                model.animate(age, disc::EVERYWHERE);
-                model.draw_faded(screen, place, alpha, weight);
-            }
-        }
-        for draw in race.live_plasma_blasts(camera) {
-            for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
-            {
-                if let Some(model) = model
-                    && shown(model, place)
-                {
-                    model.animate(draw.clock, disc::EVERYWHERE);
-                    model.draw_tinted(screen, place, [tint, tint, tint, 1.0], weight);
-                }
-            }
-        }
-        for draw in race.live_bomb_blasts(eye) {
-            if draw.hemisphere_visible
-                && let Some(model) = &mut self.hemisphere
-                && shown(model, draw.hemisphere_matrix)
-            {
-                model.animate(draw.age, disc::EVERYWHERE);
-                model.draw_moving_at(screen, draw.hemisphere_matrix, weight);
-            }
-            if draw.shockwave_visible
-                && let Some(model) = &mut self.shockwave
-                && shown(model, draw.shockwave_matrix)
-            {
-                model.animate(draw.age, disc::EVERYWHERE);
-                model.draw_faded(screen, draw.shockwave_matrix, draw.shockwave_alpha, weight);
-            }
+            models: EffectModel::ALL
+                .map(|model| load_model(archives, effect_entry(model, title)?, report)),
         }
     }
 }
@@ -124,7 +54,6 @@ pub struct Shields {
     models: Vec<disc::Circuit>,
     /// Each grid slot's model.
     slots: Vec<Option<usize>>,
-    cockpit: Option<disc::Circuit>,
 }
 
 impl Shields {
@@ -146,11 +75,10 @@ impl Shields {
                 if let Some((_, at)) = loaded.iter().find(|(named, _)| named == team) {
                     return *at;
                 }
-                let dir = title.race.ships_for(team).dir;
-                let names = oag_pulse::race::shield_entry_names(dir, team, platform, team_model);
+                let names = shield_entries(title, platform, team, team_model);
                 let at = names
                     .iter()
-                    .find_map(|name| model(archives, name, report))
+                    .find_map(|name| load_model(archives, name, report))
                     .map(|model| {
                         models.push(model);
                         models.len() - 1
@@ -159,58 +87,50 @@ impl Shields {
                 at
             })
             .collect();
-        let cockpit = title
-            .weapon_models
-            .cockpit_shield
-            .unwrap_or(oag_pulse::race::COCKPIT_SHIELD);
-        Self {
-            models,
-            slots,
-            cockpit: model(archives, cockpit, report),
-        }
+        Self { models, slots }
     }
 
-    /// The shell of every craft that wears one (`Race::shield_worn`) and is in sight.
-    fn draw(&mut self, screen: &mut gu::Gpu, race: &Race, cone: &ViewCone, weight: &mut Weight) {
-        let world = &race.core.sim.world;
-        let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
-        for slot in 0..usize::from(world.ship_count) {
-            let Some(worn) = race.shield_worn(slot) else {
-                continue;
-            };
-            let shield = race.shield_of(slot);
-            let (model, scale, colour) = match worn {
-                Shell::Hull => (
-                    self.slots
-                        .get(slot)
-                        .copied()
-                        .flatten()
-                        .and_then(|at| self.models.get_mut(at)),
-                    shield.scale(),
-                    shield.shell_colour(),
-                ),
-                Shell::Cockpit => (
-                    self.cockpit.as_mut(),
-                    shield.cockpit_scale(),
-                    shield.colour(),
-                ),
-            };
-            let Some(model) = model else {
-                continue;
-            };
-            let place = oag_raceplay::hull_pose::model_matrix_of(&world.ships[slot]);
-            if !cone.sees(place.w_axis.truncate(), model.reach() * scale) {
-                continue;
-            }
-            model.animate(seconds, disc::EVERYWHERE);
-            let place = place * Mat4::from_scale(Vec3::splat(scale));
-            model.draw_tinted(screen, place, colour, weight);
+    fn of(&mut self, slot: usize) -> Option<&mut disc::Circuit> {
+        let at = self.slots.get(slot).copied().flatten()?;
+        self.models.get_mut(at)
+    }
+}
+
+/// Every model of the race's blasts and shields in sight of `cone`, its textures at its own
+/// clock.
+fn draw_models(
+    mut blasts: Option<&mut Blasts>,
+    mut shields: Option<&mut Shields>,
+    screen: &mut gu::Gpu,
+    race: &Race,
+    camera: Mat4,
+    cone: &ViewCone,
+    weight: &mut Weight,
+) {
+    for stood in models::standing(race, camera) {
+        let model = match stood.which {
+            Which::Effect(model) => blasts
+                .as_deref_mut()
+                .and_then(|blasts| blasts.models[model as usize].as_mut()),
+            Which::Shell(slot) => shields.as_deref_mut().and_then(|shields| shields.of(slot)),
+        };
+        let Some(model) = model else {
+            continue;
+        };
+        let reach = model.reach() * models::stretch(stood.place);
+        if !cone.sees(stood.place.w_axis.truncate(), reach) {
+            continue;
+        }
+        model.animate(stood.clock, disc::EVERYWHERE);
+        match stood.colour {
+            Some(colour) => model.draw_tinted(screen, stood.place, colour, weight),
+            None => model.draw_moving_at(screen, stood.place, weight),
         }
     }
 }
 
 /// The model at `entry`, or `None` with why in `report`.
-fn model(
+fn load_model(
     archives: &mut oag_assets::Archives,
     entry: &str,
     report: &mut Vec<String>,
@@ -239,17 +159,7 @@ pub struct Effects {
     /// The LeachBeam ribbon's texture, `None` where it did not load.
     beam: Option<Picture>,
     psp_strips: bool,
-    underlay: Vec<GpuVertex>,
-    additive: Vec<GpuVertex>,
-    over: Vec<GpuVertex>,
-}
-
-/// The camera a picture's quads are built for.
-pub struct Camera {
-    pub view: Mat4,
-    pub eye: Vec3,
-    /// The tangent of half the field of view, across and down.
-    pub tan: [f32; 2],
+    quads: Quads,
 }
 
 /// The rows the GE is given: the placed ones, as a power of two.
@@ -273,9 +183,7 @@ impl Effects {
             spark: art.spark.clone(),
             beam: None,
             psp_strips: art.psp_strips,
-            underlay: Vec::new(),
-            additive: Vec::with_capacity(LIST_QUADS * 6),
-            over: Vec::with_capacity(LIST_QUADS * 6),
+            quads: Quads::with_room(LIST_QUADS),
         })
     }
 
@@ -325,90 +233,51 @@ impl Effects {
         camera: &Camera,
         weight: &mut Weight,
     ) {
-        let view = &camera.view;
-        let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
-        let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
-        let forward = -Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
-        let cone = ViewCone::new(camera.eye, right, up, forward, camera.tan);
-        if let Some(blasts) = &mut self.blasts {
-            let world = Mat4::from_cols(
-                right.extend(0.0),
-                up.extend(0.0),
-                (-forward).extend(0.0),
-                camera.eye.extend(1.0),
-            );
-            blasts.draw(screen, race, world, &cone, weight);
-        }
-        if let Some(shields) = &mut self.shields {
-            shields.draw(screen, race, &cone, weight);
-        }
+        let (right, up, forward) = (camera.right(), camera.up(), camera.forward());
+        let cone = camera.cone();
+        let world = Mat4::from_cols(
+            right.extend(0.0),
+            up.extend(0.0),
+            (-forward).extend(0.0),
+            camera.eye.extend(1.0),
+        );
+        draw_models(
+            self.blasts.as_mut(),
+            self.shields.as_mut(),
+            screen,
+            race,
+            world,
+            &cone,
+            weight,
+        );
         let from = crate::micros();
-        let guard = self.psp_strips.then_some(GuardBand {
-            eye: camera.eye,
-            right,
-            up,
-            forward,
-        });
-        let near = Cull {
-            guard: None,
-            near: Some(NearEye {
-                eye: camera.eye,
-                forward,
-                draw_alpha: 1.0,
-            }),
-            hidden: &[],
-            seen: Some(&cone),
-            most: Some(LIST_QUADS),
-        };
-        let guarded = Cull {
-            guard: guard.as_ref(),
-            ..near
-        };
-        self.underlay.clear();
-        self.additive.clear();
-        self.over.clear();
-        let stage = race.stage();
-        stage.extend_underlay_vertices(&mut self.underlay, right, up, guarded);
-        stage.extend_vertices(&mut self.additive, &mut self.over, right, up, guarded);
-        if let Some(spark) = &self.spark {
-            race.sparks().extend_vertices(
-                &mut self.additive,
-                &mut self.over,
-                spark,
-                right,
-                up,
-                near,
-            );
-        }
+        self.quads.lay(
+            race,
+            camera,
+            self.spark.as_deref(),
+            (LIST_QUADS, self.psp_strips),
+        );
         weight.fx_build += crate::micros().wrapping_sub(from);
         weight.fx_live = race.stage().alive_count() as u32;
         let from = crate::micros();
         let mut room = MOST_QUADS;
-        for (list, mix) in [
-            (&self.underlay, Mix::Add),
-            (&self.over, Mix::Over),
-            (&self.additive, Mix::Add),
-        ] {
-            if list.is_empty() {
+        for list in self.quads.lists() {
+            if list.vertices.is_empty() {
                 continue;
             }
+            let mix = if list.added { Mix::Add } else { Mix::Over };
             // SAFETY: inside the frame.
             unsafe {
                 self.sheet.bind();
                 // The points' coordinates are of the sheet's side, down as across.
                 sys::sceGuTexScale(1.0, SIDE as f32 / self.sheet.height() as f32);
-                submit(list, mix, &mut room, weight);
+                submit(list.vertices, mix, &mut room, weight);
             }
         }
         self.draw_beam(race, right, up, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
     }
-}
-
-/// How many quads the GE is handed for one of the race's.
-fn quads_of(quad: &[GpuVertex]) -> usize {
-    if psys::streak::is_capped(quad) { 3 } else { 1 }
 }
 
 /// One list of quads, a capped bar split into its three, as far as `room`
@@ -418,17 +287,7 @@ fn quads_of(quad: &[GpuVertex]) -> usize {
 ///
 /// Inside a frame, with the sheet bound.
 unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut Weight) {
-    let mut quads = 0;
-    let mut taken = 0;
-    for quad in list.as_chunks::<6>().0 {
-        let needs = quads_of(quad);
-        if needs > *room {
-            break;
-        }
-        *room -= needs;
-        quads += needs;
-        taken += 6;
-    }
+    let (list, quads) = placed::within(list, room);
     if quads == 0 {
         return;
     }
@@ -453,7 +312,7 @@ unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut We
                     at = at.add(1);
                 }
             };
-            for quad in list[..taken].as_chunks::<6>().0 {
+            for quad in list.as_chunks::<6>().0 {
                 match psys::streak::unfold_capped(quad) {
                     Some(three) => write(&three),
                     None => write(quad),

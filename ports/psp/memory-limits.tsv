@@ -1,10 +1,10 @@
 # Limits of check-memory.py: figure, bytes, slack (tab separated). README.md, "The memory ratchet".
 # Two builds and two PPSSPP starts of one build gave the same bytes. The slack is room for small
 # additions: the limit stays, so they cannot add up to more than it.
-program	10237924	131072
-race 07_Track	17654528	131072
-race 03_Track	18035712	131072
-race 16_Track	17063680	131072
-load 07_Track	21266432	131072
-load 03_Track	21108224	131072
-load 16_Track	20079872	131072
+program	10257444	131072
+race 07_Track	17453824	131072
+race 03_Track	17778432	131072
+race 16_Track	16806400	131072
+load 07_Track	21246720	131072
+load 03_Track	21088512	131072
+load 16_Track	20322560	131072

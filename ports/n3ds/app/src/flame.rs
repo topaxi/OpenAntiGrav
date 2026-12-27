@@ -1,21 +1,25 @@
-//! Each craft's exhaust flare and ribbon and the person's wall sparks: the race's own state
-//! and vertices (`n3ds_drive::fx`, `oag_raceplay::craft_fx`), laid once a frame and drawn
-//! for each eye.
+//! A race's particles, beams, screen washes and each craft's exhaust flare and ribbon: the
+//! race's own state and vertices (`n3ds_drive::fx`, `oag_raceplay::craft_fx`), laid once a
+//! frame and drawn for each eye.
 
 use std::sync::Arc;
 
-use n3ds_drive::fx::Effects;
+use n3ds_drive::fx::{Effects, Sheet};
 use oag_console_pack as pack;
-use oag_core::math::{Mat4, Vec3};
 use oag_fx::exhaust::{FlareTexture, TrailHead, TrailLaw, TrailVertex};
-use oag_fx::psys::{self, Cull, sprite::SHEET_SIZE};
+use oag_fx::psys;
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::Race;
+use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
 
 use crate::gpu;
 
+/// The most quads each list of particles is built to.
+const LIST_QUADS: usize = 384;
+/// The most quads of particles a picture draws.
+const MOST_QUADS: usize = 1024;
 /// Vertices a frame's effects may take.
-const MOST: usize = 12 * 1024;
+const MOST: usize = 12 * 1024 + MOST_QUADS * 6;
 
 /// How a list of triangles is weighted against what is behind it.
 #[derive(Clone, Copy, PartialEq)]
@@ -32,7 +36,10 @@ enum Mix {
 enum Which {
     Flare,
     Ribbon,
-    Spark,
+    Sheet,
+    Beam,
+    /// A colour over the whole screen.
+    Wash,
 }
 
 struct Run {
@@ -42,18 +49,19 @@ struct Run {
     mix: Mix,
 }
 
-struct Spark {
-    effect: Arc<psys::Effect>,
+struct Particles {
     texture: gpu::Texture,
-    /// The cut's corner on the sheet and its size, in texels.
-    corner: [f32; 2],
-    size: [f32; 2],
+    /// The sheet's side over its rows: the particles' coordinates are of the side.
+    down: f32,
 }
 
 pub struct Flame {
     flare: Option<gpu::Texture>,
     ribbon: Option<gpu::Texture>,
-    spark: Option<Spark>,
+    particles: Option<Particles>,
+    beam: Option<gpu::Texture>,
+    spark: Option<Arc<psys::Effect>>,
+    psp_strips: bool,
     ps2: bool,
     /// One is written while the GPU may still read the other.
     buffers: [gpu::Linear; 2],
@@ -62,8 +70,8 @@ pub struct Flame {
     runs: Vec<Run>,
     bytes: Vec<u8>,
     trail: Vec<TrailVertex>,
-    additive: Vec<GpuVertex>,
-    over: Vec<GpuVertex>,
+    quads: Quads,
+    unfolded: Vec<GpuVertex>,
 }
 
 /// An RGBA8 picture of power-of-two sides, sampled with wrapping coordinates.
@@ -88,24 +96,39 @@ pub(crate) fn texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Textu
     Some(texture)
 }
 
+/// The sheet tiled, or `None` where the GPU has no room for it.
+fn particles(sheet: &Sheet) -> Option<Particles> {
+    let (wide, high) = (sheet.side as usize, sheet.height as usize);
+    let mut tiled = vec![0; wide * high * 2];
+    for y in 0..high {
+        for x in 0..wide {
+            let inside = (0..3).fold(0, |at, bit| {
+                at | ((x >> bit) & 1) << (2 * bit) | ((y >> bit) & 1) << (2 * bit + 1)
+            });
+            let at = (y / 8 * (wide / 8) + x / 8) * 64 + inside;
+            tiled[at * 2..][..2].copy_from_slice(&sheet.texels[y * wide + x].to_le_bytes());
+        }
+    }
+    let texture = gpu::Texture::flat(wide as u16, high as u16, gpu::Texels::Rgba4, &tiled)?;
+    Some(Particles {
+        texture,
+        down: sheet.side as f32 / sheet.height as f32,
+    })
+}
+
 impl Flame {
     pub fn new(effects: &Effects) -> Option<Self> {
         let picture =
             |t: &Option<FlareTexture>| t.as_ref().and_then(|t| texture(t.width, t.height, &t.rgba));
-        let spark = effects.spark.as_ref().and_then(|s| {
-            Some(Spark {
-                effect: Arc::clone(&s.effect),
-                texture: texture(s.width, s.height, &s.rgba)?,
-                corner: s.corner,
-                size: [s.width as f32, s.height as f32],
-            })
-        });
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
         Some(Self {
             flare: picture(&effects.flare),
             ribbon: picture(&effects.ribbon),
-            spark,
+            particles: effects.sheet.as_ref().and_then(particles),
+            beam: picture(&effects.beam),
+            spark: effects.spark.clone(),
+            psp_strips: effects.psp_strips,
             ps2: effects.ps2_trail,
             buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
             indices: gpu::Linear::copy_of(&indices)?,
@@ -113,8 +136,8 @@ impl Flame {
             runs: Vec::new(),
             bytes: Vec::with_capacity(empty.len()),
             trail: Vec::new(),
-            additive: Vec::new(),
-            over: Vec::new(),
+            quads: Quads::with_room(LIST_QUADS),
+            unfolded: Vec::new(),
         })
     }
 
@@ -130,7 +153,10 @@ impl Flame {
             // Laid as one block, and the colour without `round`, which is a library call
             // on this processor.
             let mut vertex = [0; pack::PICA_VERTEX];
-            for (to, value) in vertex.chunks_exact_mut(4).zip([at[0], at[1], at[2], u, 1.0 - v]) {
+            for (to, value) in vertex
+                .chunks_exact_mut(4)
+                .zip([at[0], at[1], at[2], u, 1.0 - v])
+            {
                 to.copy_from_slice(&value.to_le_bytes());
             }
             vertex[20..].copy_from_slice(&colour.map(|c| (c * 255.0 + 0.5) as u8));
@@ -147,41 +173,89 @@ impl Flame {
         }
     }
 
-    /// Lays this frame's triangles: the sparks, and the ribbon and flare of each craft in
-    /// `seen`. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, race: &Race, view: &Mat4, seen: &[usize]) {
+    /// The particles in sight of `camera`, as far as [`MOST_QUADS`] last.
+    fn lay_particles(&mut self, race: &Race, camera: &Camera) {
+        let Some(down) = self.particles.as_ref().map(|p| p.down) else {
+            return;
+        };
+        let mut quads = std::mem::take(&mut self.quads);
+        let spark = self.spark.as_deref();
+        quads.lay(race, camera, spark, (LIST_QUADS, self.psp_strips));
+        let mut unfolded = std::mem::take(&mut self.unfolded);
+        let mut room = MOST_QUADS;
+        for list in quads.lists() {
+            unfolded.clear();
+            let (taken, _) = placed::within(list.vertices, &mut room);
+            for quad in taken.as_chunks::<6>().0 {
+                match psys::streak::unfold_capped(quad) {
+                    Some(three) => unfolded.extend_from_slice(&three),
+                    None => unfolded.extend_from_slice(quad),
+                }
+            }
+            let mix = if list.added { Mix::Add } else { Mix::Over };
+            let points = unfolded
+                .iter()
+                .map(|v| (v.position, [v.texcoord[0], v.texcoord[1] * down], v.colour));
+            self.run(Which::Sheet, mix, points);
+        }
+        (self.quads, self.unfolded) = (quads, unfolded);
+    }
+
+    /// The LeachBeams' ribbons, one strip, as triangles (`LeachBeam_SubmitStrip`'s blend adds).
+    fn lay_beam(&mut self, race: &Race, camera: &Camera) {
+        if self.beam.is_none() {
+            return;
+        }
+        let strip = race.leach_ribbon_vertices(camera.right(), camera.up());
+        let points = strip
+            .windows(3)
+            .flatten()
+            .map(|v| (v.position, v.texcoord, v.colour));
+        self.run(Which::Beam, Mix::Add, points);
+    }
+
+    /// The screen wash of this picture, two triangles over the whole of it.
+    fn lay_wash(&mut self, race: &Race) {
+        let Some(colour) = race.screen_flash_colour() else {
+            return;
+        };
+        // In the screen's own coordinates, at a depth inside the GPU's range, and past its
+        // edges: each eye moves what it draws sideways.
+        let corners = [
+            [-2.0, -2.0],
+            [2.0, -2.0],
+            [2.0, 2.0],
+            [-2.0, -2.0],
+            [2.0, 2.0],
+            [-2.0, 2.0],
+        ];
+        let points = corners
+            .iter()
+            .map(|&[x, y]| ([x, y, -0.5], [0.0, 0.0], colour));
+        self.run(Which::Wash, Mix::Add, points);
+    }
+
+    /// Lays this frame's triangles: the particles and beams, the ribbon and flare of each
+    /// craft in `seen`, and the screen wash. Call once a frame, before drawing either eye.
+    pub fn lay(
+        &mut self,
+        race: &Race,
+        camera: &Camera,
+        seen: &[usize],
+        has_wreck: impl Fn(usize) -> bool,
+    ) {
         self.bytes.clear();
         self.runs.clear();
-        let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
-        let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
-        if let Some(spark) = &self.spark {
-            self.additive.clear();
-            self.over.clear();
-            race.sparks().extend_vertices(
-                &mut self.additive,
-                &mut self.over,
-                &spark.effect,
-                right,
-                up,
-                Cull::default(),
-            );
-            let (side, corner, size) = (SHEET_SIZE as f32, spark.corner, spark.size);
-            let cut = |v: &GpuVertex| {
-                let uv = [0, 1].map(|a| (v.texcoord[a] * side - corner[a]) / size[a]);
-                (v.position, uv, v.colour)
-            };
-            let additive = std::mem::take(&mut self.additive);
-            let over = std::mem::take(&mut self.over);
-            self.run(Which::Spark, Mix::Add, additive.iter().map(cut));
-            self.run(Which::Spark, Mix::Over, over.iter().map(cut));
-            (self.additive, self.over) = (additive, over);
-        }
+        let (right, up) = (camera.right(), camera.up());
+        self.lay_particles(race, camera);
+        self.lay_beam(race, camera);
         for &slot in seen {
             let Some(nozzle) = race.nozzle_of(slot) else {
                 continue;
             };
             let exhaust = race.exhaust_of(slot);
-            if self.ribbon.is_some() {
+            let dressing = race.craft_dressing(slot, has_wreck(slot));
+            if dressing.ribbon && self.ribbon.is_some() {
                 let mut trail = std::mem::take(&mut self.trail);
                 trail.clear();
                 let head = TrailHead {
@@ -197,7 +271,7 @@ impl Flame {
                 );
                 self.trail = trail;
             }
-            if self.flare.is_some() {
+            if dressing.flare && self.flare.is_some() {
                 let quad = exhaust.vertices(nozzle, right, up);
                 self.run(
                     Which::Flare,
@@ -206,6 +280,7 @@ impl Flame {
                 );
             }
         }
+        self.lay_wash(race);
         self.next = 1 - self.next;
         self.buffers[self.next].write(&self.bytes);
     }
@@ -225,10 +300,32 @@ impl Flame {
         screen.matrix(rows);
         screen.unlit();
         for run in &self.runs {
+            if matches!(run.which, Which::Wash) {
+                // Last, so no run after it needs the race's matrix back.
+                screen.matrix([
+                    [1.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                    [0.0, 0.0, 0.0, 1.0],
+                ]);
+                screen.over(true);
+                screen.texture(None);
+                screen.draw(
+                    &self.buffers[self.next],
+                    0,
+                    &self.indices,
+                    run.first * 2,
+                    run.count,
+                    None,
+                );
+                continue;
+            }
             let texture = match run.which {
                 Which::Flare => self.flare.as_mut(),
                 Which::Ribbon => self.ribbon.as_mut(),
-                Which::Spark => self.spark.as_mut().map(|s| &mut s.texture),
+                Which::Sheet => self.particles.as_mut().map(|p| &mut p.texture),
+                Which::Beam => self.beam.as_mut(),
+                Which::Wash => None,
             };
             let material = pack::Material {
                 surface: pack::Surface::Lit,

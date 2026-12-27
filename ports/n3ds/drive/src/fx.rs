@@ -1,126 +1,201 @@
-//! What a race's exhaust and wall sparks are drawn with, loaded once a race
+//! What a race's craft effects are drawn with and armed by, loaded once a race
 //! (`oag_raceplay::craft_fx`, which also holds their state and advances it). A port asks
 //! the race for the vertices each frame.
 
 use std::sync::Arc;
 
 use oag_assets::Archives;
-use oag_core::math::Vec3;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::psys;
-use oag_mesh::locators::SparkAnchor;
-use oag_raceplay::craft_fx;
+use oag_raceplay::port_arming::{EffectModel, PortArming, PortWeaponArming};
+use oag_raceplay::{Race, craft_fx};
 
-/// The collision spark's sprites cut out of the effects' sheet, which is too wide for a
-/// console to bind.
-pub struct Spark {
-    pub effect: Arc<psys::Effect>,
-    /// The cut, RGBA8, both sides a power of two.
-    pub rgba: Vec<u8>,
-    pub width: u32,
+/// The effects' sprite sheet as the 3DS's GPU takes it.
+pub struct Sheet {
+    /// Rows of `side` texels, red in the top four bits.
+    pub texels: Vec<u16>,
+    /// What the particles' texture coordinates are of, across and down.
+    pub side: u32,
+    /// The rows of `texels`, a power of two.
     pub height: u32,
-    /// The cut's corner on the sheet, in texels.
-    pub corner: [f32; 2],
 }
 
 pub struct Effects {
     pub flare: Option<FlareTexture>,
     pub ribbon: Option<FlareTexture>,
     pub ps2_trail: bool,
-    pub spark: Option<Spark>,
+    pub sheet: Option<Sheet>,
+    /// The person's collision spark, drawn from the race's own pool.
+    pub spark: Option<Arc<psys::Effect>>,
+    /// The LeachBeam ribbon's texture.
+    pub beam: Option<FlareTexture>,
+    /// Whether strips are built screen-parallel, as a PSP source's are.
+    pub psp_strips: bool,
 }
 
-/// The sides a cut may have at most.
-const MOST_SIDE: usize = 512;
+/// The sides of the sheet the 3DS's effects are placed on.
+const SHEET_SIDE: u32 = 512;
 
-fn cut(art: &craft_fx::SparkArt) -> Option<Spark> {
-    let effect = art.spark.clone()?;
-    let sheet = art.library.sheet().pixels()?;
-    let side = psys::sprite::SHEET_SIZE as f32;
-    let (mut low, mut high) = ([side; 2], [0.0_f32; 2]);
-    for [u0, v0, u1, v1] in effect.emitters.iter().filter_map(|e| e.sheet_rect) {
-        low = [low[0].min(u0 * side), low[1].min(v0 * side)];
-        high = [high[0].max(u1 * side), high[1].max(v1 * side)];
+fn sheet(art: &craft_fx::SparkArt) -> Option<Sheet> {
+    let pixels = art.library.sheet().pixels()?;
+    let side = art.library.sheet().side();
+    let height = art.library.sheet().rows().next_power_of_two().max(8);
+    // Rows past the placed ones are transparent.
+    let mut texels = vec![0; (side * height) as usize];
+    for (to, texel) in texels.iter_mut().zip(pixels.as_chunks::<4>().0) {
+        *to = texel
+            .iter()
+            .fold(0, |packed, &byte| packed << 4 | u16::from(byte >> 4));
     }
-    let (x, y) = (low[0] as usize, low[1] as usize);
-    let power = |from: f32, to: usize| {
-        (from as usize)
-            .checked_sub(to)
-            .map(|n| n.max(8).next_power_of_two())
-    };
-    let (width, height) = (power(high[0], x)?, power(high[1], y)?);
-    if width > MOST_SIDE || height > MOST_SIDE {
-        return None;
-    }
-    let row = psys::sprite::SHEET_SIZE as usize * 4;
-    let mut rgba = vec![0; width * height * 4];
-    for line in 0..height {
-        let from = (y + line) * row + x * 4;
-        let most = (width * 4).min(row - x * 4);
-        if let Some(texels) = sheet.get(from..from + most) {
-            rgba[line * width * 4..][..most].copy_from_slice(texels);
-        }
-    }
-    Some(Spark {
-        effect,
-        rgba,
-        width: width as u32,
-        height: height as u32,
-        corner: [x as f32, y as f32],
+    Some(Sheet {
+        texels,
+        side,
+        height,
     })
 }
 
-/// What the race itself has to be given: each slot's nozzle and the person's spark points.
-pub struct Points {
-    pub nozzles: Vec<Option<Vec3>>,
-    pub spark: Vec<SparkAnchor>,
+/// The effects a port holds at once, each 33 KB of particle pool: a normal race was seen
+/// at 16 and a wreck holds some 20 (`ports/psp/README.md`, "Memory"). Past it a play
+/// recycles another instance and never waits.
+const INSTANCES: usize = 40;
+
+/// A race's grid, as its effects are loaded: one team and hull file a slot.
+pub struct Grid<'a> {
+    pub mode: oag_race::Mode,
+    pub teams: &'a [String],
+    pub hulls: &'a [Option<String>],
 }
 
-/// Loads what the effects of a race of `teams` need. What does not load is absent, and
-/// `report` says so. Hand [`Points`] to the race (`Race::set_nozzle`,
-/// `Race::set_collision_sparks`).
+impl Grid<'_> {
+    fn hull(
+        &self,
+        archives: &mut Archives,
+        title: &oag_title::Title,
+        slot: usize,
+    ) -> Option<Vec<u8>> {
+        let team = self.teams.get(slot)?;
+        let own = self.hulls.get(slot).and_then(Option::as_deref);
+        archives
+            .read_name(&crate::field::hull_entry(title, self.mode, team, own))
+            .ok()
+    }
+
+    /// Gives the race each hull's `Engine Flare` locator.
+    pub fn set_nozzles(&self, race: &mut Race, archives: &mut Archives, title: &oag_title::Title) {
+        for slot in 0..self.teams.len() {
+            let nozzle = self
+                .hull(archives, title, slot)
+                .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
+                .map(|(position, _)| position);
+            race.set_port_nozzle(slot, nozzle);
+        }
+    }
+
+    /// Hands the race the wall sparks, and with `weapons` every weapon effect's trigger,
+    /// washes, shields and wreck points, out of `art`. Without the person's hull the race
+    /// gets none of them.
+    pub fn arm(
+        &self,
+        race: &mut Race,
+        archives: &mut Archives,
+        title: &'static oag_title::Title,
+        art: &craft_fx::SparkArt,
+        weapons: bool,
+    ) {
+        let player = race.core.player_slot();
+        let Some(hull) = self.hull(archives, title, player) else {
+            return;
+        };
+        let locators = oag_mesh::locators::collision_fx_locators(&hull);
+        let weapons = weapons.then(|| PortWeaponArming {
+            library: &art.library,
+            instances: INSTANCES,
+            platform: archives.layout.platform,
+            anchors: (0..self.teams.len())
+                .map(|slot| {
+                    self.hull(archives, title, slot)
+                        .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
+                        .unwrap_or_default()
+                })
+                .collect(),
+            wrecks: self
+                .teams
+                .iter()
+                .map(|team| {
+                    archives
+                        .read_name(&crate::field::wreck_entry(title, self.mode, team))
+                        .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
+                        .unwrap_or_default()
+                })
+                .collect(),
+        });
+        race.arm_port_effects(PortArming {
+            title,
+            spark: (art.spark.clone(), locators),
+            weapons,
+        });
+    }
+}
+
+/// Whether a port's race of `title` throws weapon effects. Pulse's alone: Pure's leave
+/// its large circuits under the memory a race needs on a PSP (`ports/psp/README.md`,
+/// "Memory"), so its races show the wall sparks.
+#[must_use]
+pub fn throws_effects(title: &oag_title::Title, weapons: bool) -> bool {
+    weapons && title.name == oag_pulse::TITLE.name
+}
+
+/// Loads what the craft effects of a race of `grid` need and arms `race` with them. What
+/// does not load is absent, and `report` says so.
 pub fn load(
+    race: &mut Race,
     archives: &mut Archives,
     title: &'static oag_title::Title,
-    (mode, hulls): (oag_race::Mode, &[Option<String>]),
-    track: &str,
-    teams: &[String],
-    player: usize,
+    grid: &Grid<'_>,
+    (track, weapons): (&str, bool),
     report: &mut Vec<String>,
-) -> (Effects, Points) {
-    let hull = |archives: &mut Archives, slot: usize| {
-        let team = teams.get(slot)?;
-        let own = hulls.get(slot).and_then(Option::as_deref);
-        archives
-            .read_name(&crate::field::hull_entry(title, mode, team, own))
-            .ok()
-    };
-    let nozzles = (0..teams.len())
-        .map(|slot| {
-            hull(archives, slot)
-                .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
-                .map(|(position, _)| position)
-        })
-        .collect();
-    let mut points = Points {
-        nozzles,
-        spark: Vec::new(),
-    };
-    let mut spark = None;
-    if let Some(hull) = hull(archives, player) {
-        let art = craft_fx::spark_art(archives, title, track, true, mode, report);
-        spark = cut(&art);
-        if spark.is_none() {
-            report.push("no wall sparks: no sprites to cut for them".to_owned());
-        }
-        points.spark = oag_mesh::locators::collision_fx_locators(&hull);
+) -> Effects {
+    let weapons = throws_effects(title, weapons);
+    grid.set_nozzles(race, archives, title);
+    let art = craft_fx::console_art(
+        archives,
+        title,
+        track,
+        (grid.mode, weapons),
+        SHEET_SIDE,
+        report,
+    );
+    grid.arm(race, archives, title, &art, weapons);
+    let beam = weapons
+        .then(|| craft_fx::leach_beam_art(archives, report))
+        .flatten();
+    let exhaust = craft_fx::exhaust_art(archives, title, report);
+    Effects {
+        flare: exhaust.flare,
+        ribbon: exhaust.ribbon,
+        ps2_trail: exhaust.ps2_trail,
+        sheet: sheet(&art),
+        spark: art.spark.clone(),
+        beam,
+        psp_strips: art.psp_strips,
     }
-    let art = craft_fx::exhaust_art(archives, title, report);
-    let effects = Effects {
-        flare: art.flare,
-        ribbon: art.ribbon,
-        ps2_trail: art.ps2_trail,
-        spark,
-    };
-    (effects, points)
+}
+
+/// The archive entry `model` is loaded from; the cockpit's shell is Pulse's where the title
+/// names none.
+pub fn effect_entry(model: EffectModel, title: &oag_title::Title) -> Option<&'static str> {
+    model.entry(title).or_else(|| {
+        (model == EffectModel::CockpitShield).then_some(oag_pulse::race::COCKPIT_SHIELD)
+    })
+}
+
+/// The archive entries `team`'s shield shell is looked for under, the first that exists, when
+/// the person's hull file is `own`.
+pub fn shield_entries(
+    title: &oag_title::Title,
+    platform: oag_assets::Platform,
+    team: &str,
+    own: Option<&str>,
+) -> [String; 2] {
+    oag_pulse::race::shield_entry_names(title.race.ships_for(team).dir, team, platform, own)
 }

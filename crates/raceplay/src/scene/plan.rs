@@ -67,7 +67,11 @@ pub(super) struct ViewFacts<'a> {
 impl Roster {
     /// Whether `slot` shows its wreck instead of its hull.
     pub(super) fn is_wrecked(&self, race: &Race, slot: usize) -> bool {
-        super::wreck::wrecked(self.wreck.get(slot).copied().unwrap_or(false), race, slot)
+        crate::craft_edges::wrecked(
+            self.wreck.get(slot).copied().unwrap_or(false),
+            &race.core.sim,
+            slot,
+        )
     }
 
     fn hull_skipped(&self, race: &Race, slot: usize) -> bool {

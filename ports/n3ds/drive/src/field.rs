@@ -177,6 +177,12 @@ pub fn wreck_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -
     ships.hull_entry_name(team, None, Some(stem))
 }
 
+/// The data folder's name, without extension, for the packed wreck of [`wreck_entry`].
+#[must_use]
+pub fn wreck_file(mode: oag_race::Mode, team: &str) -> String {
+    format!("{}-wreck", hull_file(mode, team, None))
+}
+
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
 pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
@@ -490,8 +496,7 @@ impl Field {
         );
     }
 
-    /// What the race's craft effects are drawn with, and what the race has to be given
-    /// ([`crate::fx::load`]).
+    /// Loads the race's craft effects and arms the race with them ([`crate::fx::load`]).
     ///
     /// # Errors
     ///
@@ -500,18 +505,30 @@ impl Field {
         &mut self,
         source: &str,
         choice: &Choice,
-    ) -> Result<(crate::fx::Effects, crate::fx::Points), String> {
+    ) -> Result<crate::fx::Effects, String> {
         let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
+        let grid = crate::fx::Grid {
+            mode: choice.mode,
+            teams: &self.teams,
+            hulls: &self.slot_hulls,
+        };
         Ok(crate::fx::load(
+            &mut self.race,
             &mut disc.archives,
             disc.title,
-            (choice.mode, &self.slot_hulls),
-            &choice.track,
-            &self.teams,
-            self.race.core.player_slot(),
+            &grid,
+            (&choice.track, choice.weapons),
             &mut self.report,
         ))
+    }
+
+    /// Tells the race's effects where `picture` sees from, once a tick.
+    pub fn tell_effects(&mut self, picture: &oag_raceplay::race_camera::Picture) {
+        let view = picture.view;
+        let back = oag_core::math::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
+        let hidden = !self.race.draws_own_ship();
+        self.race.set_port_eye(back, picture.eye, hidden);
     }
 
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The
@@ -822,7 +839,7 @@ impl Field {
         sim.shadow_placements_of(
             |slot| sim.world.ships[slot].physics.body,
             // The road under a craft whose shadow is not drawn need not be looked for.
-            |slot| !drawn.contains(&slot),
+            |slot| !drawn.contains(&slot) || self.race.port_wreck_gone(slot),
         )
     }
 

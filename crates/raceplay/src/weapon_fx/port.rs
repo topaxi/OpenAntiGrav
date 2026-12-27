@@ -449,6 +449,11 @@ impl PortWeaponFx {
         }
     }
 
+    /// [`CraftEdges::wreck_gone`].
+    pub(crate) fn wreck_gone(&self, slot: usize) -> bool {
+        self.craft_edges.wreck_gone(slot)
+    }
+
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(crate) fn advance_screen_flash(&mut self, dt: f32) {

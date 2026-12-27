@@ -102,7 +102,7 @@ impl Race {
     pub fn shield_worn(&self, slot: usize) -> Option<Shell> {
         let own = slot == self.core.player_slot();
         worn(
-            self.core.sim.world.ships[slot].in_world() && self.shield_of(slot).visible(),
+            self.craft_dressing(slot, false).shield && self.shield_of(slot).visible(),
             own && self.fx.weapons.own_hull_hidden,
             own,
         )

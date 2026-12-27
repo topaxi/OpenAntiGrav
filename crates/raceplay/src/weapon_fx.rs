@@ -23,6 +23,8 @@ mod flares;
 pub(crate) mod flash;
 mod glow;
 pub(crate) mod leach;
+#[cfg(not(feature = "view"))]
+pub mod placed;
 pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;

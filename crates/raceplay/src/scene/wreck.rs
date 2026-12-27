@@ -12,40 +12,11 @@
 //! and 6 (`docs/ghidra/functions/psp-pulse-usa/ship-wreck-model.md`, "Measured on a
 //! running original").
 
-use oag_physics::CraftState;
-
+use crate::craft_edges;
 use crate::drawable::HullLayers;
 
 use super::per_slot::Build;
 use super::*;
-
-/// Which of a craft's two models is the live one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Live {
-    Hull,
-    Wreck,
-}
-
-/// The model a craft in `state` draws, for a craft that has a wreck.
-///
-/// State 4 keeps the hull (`Ship_SetState` case 4 never calls
-/// `Ship_SelectWreckModel`); case 5 is the one caller that does.
-pub(super) fn live_model(state: CraftState) -> Live {
-    match state {
-        CraftState::Racing | CraftState::Destroyed => Live::Hull,
-        CraftState::Eliminated => Live::Wreck,
-    }
-}
-
-/// [`live_model`] on a title whose wreck is selected at `from`: HD's `Ship_SetState` case 4
-/// calls `Ship_SelectWreckModel` (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, row 1),
-/// so its wreck is live through the explosion.
-pub(super) fn live_model_for(state: CraftState, from: oag_title::destroyed::WreckFrom) -> Live {
-    match (state, from) {
-        (CraftState::Destroyed, oag_title::destroyed::WreckFrom::Explosion) => Live::Wreck,
-        _ => live_model(state),
-    }
-}
 
 /// Every slot's wreck, `None` for a slot whose source ships none.
 #[derive(Debug)]
@@ -118,24 +89,13 @@ impl Wrecks {
     }
 }
 
-/// Whether `slot` shows its wreck this frame: the craft is in the race, out of it, and has a
-/// wreck (`present`) to show.
-pub(super) fn wrecked(present: bool, race: &Race, slot: usize) -> bool {
-    present
-        && race.core.sim.ship_active(slot)
-        && live_model_for(
-            race.core.sim.world.ships[slot].physics.craft_state,
-            race.core.sim.destroyed.wreck_from,
-        ) == Live::Wreck
-}
-
 impl Scene {
     /// Whether this slot draws its wreck this frame: the craft is in the race,
     /// out of it, and has a wreck to show.
     pub(super) fn is_wrecked(&self, race: &Race, slot: usize) -> bool {
-        wrecked(
+        craft_edges::wrecked(
             self.wrecks.hull.get(slot).is_some_and(Option::is_some),
-            race,
+            &race.core.sim,
             slot,
         )
     }
@@ -199,34 +159,6 @@ impl Scene {
             {
                 wreck.select_lod(view, race.view.ship_model_matrix_of(&race.core, slot), eye);
             }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The hull is the live model until the craft is `Eliminated`, which is
-    /// `Ship_SetState`'s case 5 - the one caller of `Ship_SelectWreckModel`.
-    #[test]
-    fn the_wreck_is_live_from_state_5_and_not_before() {
-        assert_eq!(live_model(CraftState::Racing), Live::Hull);
-        assert_eq!(live_model(CraftState::Destroyed), Live::Hull);
-        assert_eq!(live_model(CraftState::Eliminated), Live::Wreck);
-    }
-
-    /// HD's wreck is live from state 4; Pulse's is not.
-    #[test]
-    fn hds_wreck_is_live_from_state_4_and_pulses_is_not() {
-        use oag_title::destroyed::WreckFrom;
-        for (from, destroyed) in [
-            (WreckFrom::Explosion, Live::Wreck),
-            (WreckFrom::OutOfRace, Live::Hull),
-        ] {
-            assert_eq!(live_model_for(CraftState::Racing, from), Live::Hull);
-            assert_eq!(live_model_for(CraftState::Destroyed, from), destroyed);
-            assert_eq!(live_model_for(CraftState::Eliminated, from), Live::Wreck);
         }
     }
 }

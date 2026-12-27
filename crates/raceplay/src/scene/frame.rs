@@ -1063,7 +1063,12 @@ impl Scene {
             // shows none on a running original (`scene::wreck`). The ribbon always.
             if !race.hd_trail_active()
                 && !race.engine_flare_effect()
-                && !self.is_wrecked(race, slot)
+                && crate::craft_edges::dressing(
+                    self.wrecks.hull(slot).is_some(),
+                    &race.core.sim,
+                    slot,
+                )
+                .flare
             {
                 super::scratch::queue_flare(
                     ribbon_first,

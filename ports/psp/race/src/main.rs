@@ -21,11 +21,13 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
+use oag_raceplay::craft_edges::CraftModel;
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_raceplay::flow::{Flow, Step};
 use oag_raceplay::front::options::Options;
 use oag_raceplay::race_camera::Picture as Picture3d;
+use oag_raceplay::weapon_fx::placed::Camera;
 use oag_ui::frontend::Draw;
 use power::Power;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
@@ -392,12 +394,7 @@ impl Session {
     /// and for the effects the next tick places.
     fn tell_effects(&mut self) {
         let picture = self.picture();
-        let view = picture.view;
-        let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
-        let hidden = !self.field.race.draws_own_ship();
-        self.field.race.set_effect_camera_back(back);
-        self.field.race.set_effect_camera_eye(picture.eye);
-        self.field.race.set_own_hull_hidden(hidden);
+        self.field.tell_effects(&picture);
     }
 
     /// Where the race is heard from: the chase camera's view.
@@ -568,6 +565,8 @@ struct Picture {
     far_hulls: Vec<Option<(scene::Scene, disc::Far)>>,
     /// The same hulls as the disc holds them, for the race from the ISO.
     disc_hulls: Vec<disc::Circuit>,
+    /// Each hull's wreck beside it, `None` where the disc has none.
+    disc_wrecks: Vec<Option<disc::Circuit>>,
     /// The teams the hulls are of, in their order.
     teams: Vec<String>,
     /// Each grid slot's hull.
@@ -592,6 +591,12 @@ struct Picture {
 }
 
 impl Picture {
+    /// The wreck read off the disc for `slot`'s craft, if it has one.
+    fn wreck_of(&self, slot: usize) -> Option<&disc::Circuit> {
+        let at = self.slots.get(slot).copied().unwrap_or(0);
+        self.disc_wrecks.get(at).and_then(Option::as_ref)
+    }
+
     #[inline(never)]
     fn load(report: &mut Report, teams: &[String]) -> Self {
         let mut video_at = gu::TEXTURES_AT;
@@ -719,6 +724,7 @@ impl Picture {
             loaded: None,
             sound: None,
             disc_hulls: Vec::new(),
+            disc_wrecks: Vec::new(),
             far_hulls,
             teams,
             circuit: Some(circuit),
@@ -740,6 +746,7 @@ impl Picture {
         self.far_hulls = Vec::new();
         self.weapons = weapons::Models::Disc(Default::default());
         self.disc_hulls = Vec::new();
+        self.disc_wrecks = Vec::new();
         self.files = Vec::new();
         self.weapon_files = Vec::new();
     }
@@ -891,10 +898,20 @@ impl Picture {
             let at = self.slots.get(slot).copied().unwrap_or(0);
             let place = hull_place(&world.ships[slot]);
             if from_disc && let Some(hull) = self.disc_hulls.get(at) {
+                let wreck = self.wreck_of(slot);
+                let hull = match (session.field.race.craft_model(slot, wreck.is_some()), wreck) {
+                    (CraftModel::Gone, _) => continue,
+                    (CraftModel::Wreck, Some(wreck)) => wreck,
+                    _ => hull,
+                };
                 craft += 1;
                 let far = hull.far.is_some_and(|f| f.beyond(view * place, fov));
                 let race = &session.field.race;
-                let swing = hull.swing(race.flap_levels(slot), race.flap_amount());
+                let levels = match race.craft_dressing(slot, wreck.is_some()).flaps {
+                    true => race.flap_levels(slot),
+                    false => [0.0; 2],
+                };
+                let swing = hull.swing(levels, race.flap_amount());
                 hull.draw_at(screen, place, &swing, far, &mut weight);
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
@@ -1034,6 +1051,7 @@ fn exhaust(
     screen: &mut gu::Gpu,
     flame: &mut flame::Flame,
     session: &Session,
+    picture: &Picture,
     weight: &mut scene::Weight,
 ) {
     let (look_back, own) = (session.field.race.looking_back(), session.slot);
@@ -1043,7 +1061,7 @@ fn exhaust(
     flame.draw(
         screen,
         &session.field.race,
-        &effects::Camera {
+        &Camera {
             view,
             eye,
             tan: [tan_y * ASPECT, tan_y],
@@ -1058,6 +1076,7 @@ fn exhaust(
                     TRAIL_RADIUS,
                 )
         },
+        |slot| picture.wreck_of(slot).is_some(),
         weight,
     );
 }
@@ -1201,7 +1220,11 @@ fn race(
         circuit.record(&mut screen);
     }
     picture.disc.record(&mut screen);
-    for hull in &mut picture.disc_hulls {
+    for hull in picture
+        .disc_hulls
+        .iter_mut()
+        .chain(picture.disc_wrecks.iter_mut().flatten())
+    {
         hull.record_placed(&mut screen);
     }
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -1382,7 +1405,7 @@ fn race(
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut screen, &mut flame, &session, &mut weight);
+            exhaust(&mut screen, &mut flame, &session, &picture, &mut weight);
             hit_static.draw(&session.field.race, &mut weight);
         }
         here[8] = lap_of(&mut from);
@@ -1596,12 +1619,16 @@ struct Course {
     options: Options,
 }
 
+/// Each craft's hull and, beside it, the wreck it becomes.
+type Hulls = (Vec<disc::Circuit>, Vec<Option<disc::Circuit>>);
+
 /// The hull of each of `crafts`, a team and the hull file it flies, in their order.
 fn hulls_of(
     source: &str,
     mode: oag_race::Mode,
     crafts: &[(String, Option<String>)],
-) -> Result<Vec<disc::Circuit>, String> {
+    mut say: impl FnMut(String),
+) -> Result<Hulls, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
     crafts
@@ -1616,9 +1643,21 @@ fn hulls_of(
                     hull.as_deref(),
                 ))
                 .map_err(|e| e.to_string())?;
-            disc::Circuit::from_vex(&model, true)
+            let hull = disc::Circuit::from_vex(&model, true)?;
+            let wreck = n3ds_drive::field::wreck_entry(disc.title, mode, team);
+            let wreck = match disc.archives.read_name(&wreck) {
+                Ok(model) => disc::Circuit::from_vex(&model, true)
+                    .inspect_err(|why| say(format!("{wreck}: {why}, the craft keeps its hull")))
+                    .ok(),
+                Err(_) => {
+                    say(format!("{wreck}: not on the disc, the craft keeps its hull"));
+                    None
+                }
+            };
+            Ok((hull, wreck))
         })
-        .collect()
+        .collect::<Result<Vec<_>, String>>()
+        .map(|both| both.into_iter().unzip())
 }
 
 /// The second race, from the card's own ISO and with the disc's circuit; its figures go to
@@ -1667,7 +1706,12 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
     let ordinary: Vec<_> = picture.teams.iter().map(|t| (t.clone(), None)).collect();
-    picture.disc_hulls = match hulls_of(&found, oag_race::Mode::SingleRace, &ordinary) {
+    (picture.disc_hulls, picture.disc_wrecks) = match hulls_of(
+        &found,
+        oag_race::Mode::SingleRace,
+        &ordinary,
+        |line| report.say(line),
+    ) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
     };
