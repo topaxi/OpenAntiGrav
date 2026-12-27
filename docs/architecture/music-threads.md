@@ -50,9 +50,11 @@ on another thread, against a median of 0.6 ms.
 
 The worker gives the samples back 256 KiB at a time. One `munmap` of 29 MiB stalled a second thread's own map calls
 by 3.7 to 6.1 ms while the kernel released the pages; in steps the longest stall was 0.13 to 0.29 ms (three runs each).
+Android frees the song whole on the worker: its allocator answers each shrink with a new block and a copy, 660 ms of
+copying for 29 MiB on a Galaxy S21 against 2 ms for one free (four rounds, 2026-12-27).
 
 **A song change starts no thread** (2026-12-26). A thread start is code that runs once in minutes, and a page of it
-the kernel no longer holds is read from the drive, which may be asleep (34 ms, [disk-wake.md](disk-wake.md)).
+the kernel no longer holds is read from the drive, which may be asleep ([program-pages.md](program-pages.md)).
 `oag_thread::background()` is one thread started with the race's music (`Audio::start_race_music`). By a channel it takes
 the free of the song that ended, the fetch ahead of the next one, and the fetch at a boundary the prefetch did not
 cover. A race's launch fetch, a skip and a `MUSIC SOURCE` switch keep a thread of their own: somebody waits for
