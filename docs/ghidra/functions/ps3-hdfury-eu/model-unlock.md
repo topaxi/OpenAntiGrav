@@ -2,15 +2,22 @@
 
 2026-11-14, lane `hd-skin-unlocks`. Static reading (Ghidra bridge, `/hdfury/EBOOT-ps3-hdfury-eu.elf`
 and `/omega/eboot-ps4-omega-eu-v107.bin`) plus a census of both discs' definitions and archives.
-**The parser is read on both titles; the evaluator is not found on either.** What each condition
-counts is therefore read off the data, below, and wired as such
-([race-setup.md](../../../formats/race-setup.md#hd-era-model-unlocks)).
+The evaluator was read on both titles 2026-12-27 ([below](#the-evaluator)); what the rows open is on
+[race-setup.md](../../../formats/race-setup.md#hd-era-model-unlocks).
 
 | Address | Name | Confidence |
 | --- | --- | --- |
 | `0x00166210` (HD) | `Definition_ParseUnlock` | 80 |
 | `0x008ab8e0` (HD) | `Unlock_ConditionNameTable` | 75 |
+| `0x00167fc0` (HD) | `Definition_IsUnlocked` | 88 |
+| `0x00166c98` (HD) | `Unlock_ContextMet` | 80 |
+| `0x00167708` (HD) | `Unlock_GridPointsMet` | 85 |
+| `0x00167a08` (HD) | `Unlock_LoyaltyMet` | 80 |
+| `0x00167d10` (HD) | `Unlock_MedalMet` | 75 |
+| `0x0015d628` (HD) | `Campaign_CountMedalsAtLeast` | 85 |
+| `0x001e3670` (HD) | `Grid_CountMedalsAtLeast` | 85 |
 | `0x013f8880` (Omega **v1.07**, not renamed) | the same parser | 80 |
+| `0x013f9660` (Omega **v1.07**, not renamed) | the same evaluator | 85 |
 
 ## The parser, `0x00166210` (HD)
 
@@ -72,28 +79,47 @@ write a plain `MedalCount="87"` on `chrome` and no row on `chrome_c1`; Omega's
 `VanUber` name every model in one directory, `SKIN1`/`SKIN2`/`chrome` in `livery3`/`livery2`/
 `livery4` (`Tigron`) or `livery2`/`livery3`/`livery4` (`VanUber`), with no `<Unlock>`.
 
-**What each condition counts, as wired** (`oag_game::unlock::ModelGate`):
+## The evaluator
 
-- `MedalCountHD="87"` / `MedalCountFURY="80"`: **gold medals over the grids whose `Campaign` is
-  `HD` / `Fury`.** 87 and 80 are exactly those campaigns' cell counts (`grid_00`..`grid_07` 6+8+10+10+10+12+14+17,
-  `grid_08`..`grid_15` 80; `docs/ui/campaign-screens.md`), the `GOLD MEDALS` denominators the
-  original's `Campaign Selection` prints (`0 / 87`, `0 / 80` on RPCS3). Two independent tables agreeing
-  on both numbers. Gold, rather than any medal, is **chosen**: the evaluator is unread, and a
-  threshold equal to the cell count makes "every gold" the reading that leaves no slack. 70.
-- `loyalty="N"` with `team="<Team>"`: **that team's own running total** reaches `N`, Pulse's
-  traced `Unlock_LoyaltyMet` rule; on HD the total is the one `Race_ComputeLoyaltyAward` pays
-  ([endrace-loyalty.md](endrace-loyalty.md)), shared across titles by team identity. **Inherited from
-  Pulse**, not traced on HD.
-- `grid="gridN"`: **the named grid's own medal points reach its `RequiredPoints`**, Pulse's
-  `Unlock_GridPointsMet` ([race-campaign.md](../psp-pulse-usa/race-campaign.md)). **Inherited from
-  Pulse.** `nitro` is the Fury hull, and `grid8` is the Fury campaign's first grid.
-- A row passes when all its conditions pass; a model passes when all its rows pass (each model
-  authors one). A row naming nothing read never passes. `locked="true"` is not evaluated (see the
-  parser).
+`Definition_IsUnlocked` (`0x00167fc0`, HD) takes the item and two flags (check availability, check the
+trial), and answers in this order. Decompile and disassembly, 2026-12-27; every TOC string it compares
+resolved with `scripts/ps3-toc.py`.
 
-**What would settle the open half:** the reader of the record list at owner `+0xac` (HD) /
-`+0x120` (Omega). On Omega it is the function that walks `*(owner + 0x120)` and reads the string at
-`+0x78`; a search for loads at those two offsets in one function is the next step.
+1. The item's byte `+0xa9` set: locked.
+2. First flag set: the item's virtual at `+0x68` must pass. For circuits, teams and models that is
+   `0x00165fa8`, the `Available` attribute at `+0xaa`.
+3. Second flag set and the trial flag (`0x00b979fc`, [racebox-padlocks.md](racebox-padlocks.md)) set: only
+   `01_Track`, `Feisar` and the model `normal` are open.
+4. The development byte `+0x48b` of `*(0x009389a0)` set, or no `<Unlock>` row: open.
+5. Each row whose `...Is` attributes match the current selection (`Unlock_ContextMet`) is tested, and every one
+   must pass. A record whose first byte is set opens the item on its own; no attribute was found that
+   sets it here (Pulse's `Exclusive`).
+
+What each condition tests:
+
+| Attribute | Test | Confidence |
+| --- | --- | --- |
+| `Purchase` | passes unless the trial flag is set, and is skipped when the second flag is clear. **It means "needs the bought full game"**; the full game never fails it | 88 |
+| `Grid` | the named grid's `Grid_PointsEarned` (`0x001e3458`) `>=` its `RequiredPoints` (`+0xb4`), Pulse's law | 85 |
+| `MedalCount`, `MedalCountHD`, `MedalCountFURY` | `Campaign_CountMedalsAtLeast(2, -1, campaign)` `>=` N, campaign -1 (all), 0 (`HD`), 1 (`Fury`) | 88 |
+| `Loyalty` | the named team's own total `>=` N; `team="any"`: one single team's total `>` N, strictly | 80 |
+| `Medal` | the named circuit's or tournament's stored medal `<=` `any`/`Bronze` 2, `Silver` 1, `Gold` 0 | 75 |
+
+**The medal counts take any colour.** `Grid_CountMedalsAtLeast` counts a cell when its stored medal is `<=` the
+first argument, stored as `0` gold, `1` silver, `2` bronze, `0xff` none, and all three callers here pass
+`2`. Omega's evaluator settles the argument's sense: it calls the same counter (`0x013e88c0`) with `2` for the
+three attributes and with `0`, `> 4`, for its hard coded `Tigron` rule. So `chrome` opens on a
+bronze in each of the 87 HD cells. Those thresholds are exactly the two campaigns' cell counts
+(`grid_00`..`grid_07` 6+8+10+10+10+12+14+17, `grid_08`..`grid_15` 80).
+
+**Omega's evaluator** (`0x013f9660`, v1.07) is the same walk over the list at owner `+0x120`, with three
+differences: no trial branch, `Purchase` is never read, and an item named `Tigron` ignores its rows and opens at five gold
+medals over all campaigns. Its grid test is `0x013faa10`. Omega's `Tigron` rule is not wired.
+
+As wired, `oag_game::unlock::ModelGate` evaluates `Loyalty`, the three counts and `Grid`. A row naming nothing read
+never passes, and `locked="true"` is not evaluated (see the parser). No model row names
+`team="any"`. The `PI_HUD` rows do (6000, 10000), and ours opens those at `>=` where this evaluator asks
+for `>`: one point apart, not wired.
 
 ## A skin is a folder swap
 
