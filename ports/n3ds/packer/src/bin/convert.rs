@@ -545,7 +545,7 @@ fn main() -> Result<()> {
         }
     }
     // The whole grid's hulls, whichever team the person flies.
-    let grid = Field::load(
+    let mut grid = Field::load(
         disc,
         &choice(
             oag_race::Mode::SingleRace,
@@ -557,6 +557,15 @@ fn main() -> Result<()> {
     .map_err(|e| anyhow!("{e}"))?
     .teams;
     let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
+    // Each race deals the grid afresh, out of a roster that may be larger than it.
+    for team in title.teams {
+        let entry = field::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
+        if kept.locate(&entry).is_some()
+            && !grid.iter().any(|held| held.eq_ignore_ascii_case(team.id))
+        {
+            grid.push(team.id.to_string());
+        }
+    }
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in grid {
