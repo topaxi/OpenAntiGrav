@@ -65,17 +65,24 @@ pub(super) fn load(
             return None;
         };
         // **Omega's and 2048's `.rcsmodel` is the Vita/PS4 container**, whatever
-        // the weapon: it needs no `.vex` and is read by `mesh::rcs::psp2`, as the
-        // hull and the plume read it. Its materials carry HD's own state word, so
+        // the weapon: its geometry is read by `mesh::rcs::psp2`, as the hull and the
+        // plume read it. Its materials carry HD's own state word, so
         // the cull rule below reads it the same way - inherited from HD, not
         // measured on PS4 (`oag_rcs::rcsmodel::psp2::lineage_blend`).
+        //
+        // **The motion is the `.vex`'s.** The container binds every node at the pose it was
+        // exported in, the end of the animation (the Missile's blast binds its sphere at the
+        // scale its keys end on), so a model whose `.vex` authors keys is built on them
+        // and not on the bind (`docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`,
+        // "The scale keys"). A file that authors none keeps the bind.
         if mesh::rcs::psp2::is_psp2(&geometry) {
-            return match mesh::rcs::psp2::build(
-                entry,
-                &geometry,
-                None,
-                &mut crate::stages::reader(archives),
-            ) {
+            let mut textures = crate::stages::reader(archives);
+            let built = if vex_moves(&blob) {
+                mesh::rcs::psp2::build_with_vex(entry, &geometry, &blob, &mut textures)
+            } else {
+                mesh::rcs::psp2::build(entry, &geometry, None, &mut textures)
+            };
+            return match built {
                 Ok((mut model, built)) => {
                     let states = oag_rcs::rcsmodel::psp2::parse(&geometry).map(|parsed| {
                         parsed
@@ -159,6 +166,22 @@ pub(super) fn load(
             None
         }
     }
+}
+
+/// Whether a `.vex` authors an `Anim Transform` with a channel of more than one key: a model that
+/// moves on its own clock, whose pose at time zero is not the pose it was exported in.
+fn vex_moves(vex: &[u8]) -> bool {
+    let Ok(nodes) = oag_vex::vex::nodes(vex) else {
+        return false;
+    };
+    oag_vex::vex::anim_transforms(vex, &nodes)
+        .into_iter()
+        .flatten()
+        .any(|node| {
+            [&node.translation, &node.rotation, &node.scale]
+                .into_iter()
+                .any(|channel| channel.times.len() > 1)
+        })
 }
 
 /// Marks every draw of a weapon model back-face culled when **every**
