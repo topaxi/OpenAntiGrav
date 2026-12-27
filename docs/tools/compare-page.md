@@ -3083,7 +3083,8 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
 - **Pairs are written to `<work>/staging` first** (`data/scratch/<lane>/tour/staging`, 2026-12-27), and a circuit moves into
   `--tours` only once every place of it is a pair (a `--places` retake: only once all the named ones are), its folder
   swapped whole, with the paths in its `pair.json` rewritten. A tour that dies half way leaves the tours as they were; the
-  next run takes what is missing from both and moves the circuit (`scripts/tour_places.py`, `commit`).
+  next run takes what is missing from both and moves the circuit (`scripts/tour_places.py`, `commit`). So a circuit with a
+  place that is always refused (below) never moves by itself: its pairs stay in staging.
 - **`OAG_COMPARE_PLATFORM` must be set at boot.** The video settings are written into the private config when RPCS3
   starts: without it the emulator's own overlays are on and a "hold START to resume" popup is in the frame.
 - **A cold boot per layout** (a restored save state paints garbage on the glass). `OAG_HD_MENU_WAIT` holds the walk's first

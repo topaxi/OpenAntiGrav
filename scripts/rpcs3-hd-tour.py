@@ -162,6 +162,10 @@ def main():
                     if not tour_places.done(tour_places.pair_dir(args.staging, doc, circuit, p[0]))]
             if args.places:
                 todo = [p for p in tour_places.places(doc, circuit) if p[0] in args.places]
+            if args.places:
+                # A pair staged by an earlier run must not pass for this retake's if its boot fails.
+                for place, _ in todo:
+                    shutil.rmtree(tour_places.pair_dir(args.staging, doc, circuit, place), ignore_errors=True)
             if not todo:
                 move(args, doc, circuit)
                 continue

@@ -20,7 +20,7 @@ code lines (tests, docs and comment lines left out):
   each other), and a bonus where it pins a count;
 - a file the branch itself changed goes first.
 
-A change to `crates/mesh/src/`, `crates/mesh-render/src/` or a `.wesl`/`.wgsl` shader there
+A change to `crates/mesh/src/`, `crates/mesh-render/src/` or any `.wesl`/`.wgsl` shader
 takes every test file that calls `model_digest::` first, over the budget if need be: the
 digests of `model_digests.tsv` move with what a build hands the renderer, and such a test
 shares little text with the diff. Before this (2026-12-27) a one-line change to
