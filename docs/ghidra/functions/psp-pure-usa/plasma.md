@@ -142,7 +142,7 @@ mechanism (`oag_raceplay::blast_models`) now reads all of it from that law; Puls
 - **Look.** The headless pair at Pure's default circuit shows a large violet dome around the craft at age 0.05 s and the
   halo's tint gone by 0.5 s; the dark discs and arches seen in this lane's shot are `WO_PLASMA_FLASH`'s particles drawn with the atlas grid
   bug (fixed since; not the shell's texture, which is opaque), see Pulse's page, "the dark discs".
-- Open: a Pure capture of the blast (this is read, not matched), the craft-hit count (`plasma_craft_hit_blast_point` spawns
+- Open: a Pure capture of the blast (this is read, not matched), the craft-hit count (`PlasmaBlasts::craft_hit_point` spawns
   Pulse's two on Pure too, unmeasured).
 
 ## Checked against HD and the other titles

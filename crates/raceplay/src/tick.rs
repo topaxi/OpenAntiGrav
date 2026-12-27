@@ -352,14 +352,11 @@ impl Race {
             );
             // A Pulse Plasma craft hit detonates twice in the same tick: the
             // bolt's own blast above, and one at the struck craft.
-            #[cfg(feature = "view")]
-            if let Some(at) = self.view.plasma_craft_hit_blast_point(
-                &self.core,
-                impact.kind,
-                impact.struck.map(usize::from),
-            ) {
-                crate::stage::stage!(self).note_blast(
-                    &self.core,
+            #[cfg(feature = "fx")]
+            if let Some(at) =
+                self.plasma_craft_hit_point(impact.kind, impact.struck.map(usize::from))
+            {
+                self.explode(
                     impact.kind,
                     at,
                     impact.struck.map(usize::from),

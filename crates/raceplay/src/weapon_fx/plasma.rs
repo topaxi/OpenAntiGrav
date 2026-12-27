@@ -13,6 +13,7 @@ use oag_core::math::{Mat4, Vec3};
 
 use super::bomb::billboard_matrix;
 use crate::{Race, RaceSim, SimRace};
+use oag_tables::weapons::Weapon;
 
 /// How many render-side Plasma-blast instances can be live at once.
 ///
@@ -182,6 +183,41 @@ impl Default for PlasmaBlasts {
 }
 
 impl PlasmaBlasts {
+    /// Whether a Plasma bolt ends in `WO_PLASMA_LIGHTNING_EXPAND` rather than Pulse's flash: on HD
+    /// and Omega, whose three shells stand in it, and in 2048's own events, which raise the effect
+    /// alone (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`, "The Plasma's
+    /// detonation").
+    pub(crate) fn ends_in_lightning(&self) -> bool {
+        self.hd || self.law.is_none()
+    }
+
+    /// The second detonation a Pulse Plasma craft hit spawns, at the struck
+    /// craft's body position, or `None` when the hit has no second one.
+    ///
+    /// `Plasma_SweepCraftHit` (`0x0886afb8`) calls `Plasma_SpawnDetonation`
+    /// (`0x0886ac88`) at the craft, and `Plasmas_Update`'s teardown
+    /// (`0x0886b490`) calls it again at the bolt: two independent blasts in the
+    /// same tick (`docs/ghidra/functions/psp-pulse-usa/plasma.md`, confidence
+    /// 88). The caller plays the bolt's own blast as for any ending and this
+    /// one on top. A wall hit and a timeout have no craft, so exactly one.
+    /// **Pulse only:** HD and Omega set a destroy flag on a craft hit and run
+    /// their one explosion from the shared destroy path, so
+    /// [`Self::ends_in_lightning`] gets none. Pure, unmeasured, inherits Pulse's.
+    pub(crate) fn craft_hit_point(
+        &self,
+        core: &SimRace,
+        kind: Weapon,
+        struck: Option<usize>,
+    ) -> Option<Vec3> {
+        let slot = struck?;
+        if kind != Weapon::Plasma || self.ends_in_lightning() {
+            return None;
+        }
+        // A craft gone inactive since the hit has no pose to read.
+        let ship = core.sim.world.ships.get(slot).filter(|ship| ship.active)?;
+        Some(ship.physics.body.position)
+    }
+
     /// Starts a blast at `position`, in the first free slot - dropped silently if all
     /// [`PLASMA_BLAST_SLOTS`] are already live: a running effect is not evicted. The
     /// hemispheres' frame is read off the track here, see [`RaceSim::track_frame_at`].
@@ -407,5 +443,21 @@ impl Race {
         return self.view.plasma.draws(camera);
         #[cfg(not(feature = "view"))]
         return self.fx.weapons.plasma.draws(camera);
+    }
+
+    /// Where a bolt's craft hit throws its second blast, for the view or the port that plays it.
+    pub(crate) fn plasma_craft_hit_point(
+        &self,
+        kind: Weapon,
+        struck: Option<usize>,
+    ) -> Option<Vec3> {
+        #[cfg(feature = "view")]
+        return self.view.plasma.craft_hit_point(&self.core, kind, struck);
+        #[cfg(not(feature = "view"))]
+        return self
+            .fx
+            .weapons
+            .plasma
+            .craft_hit_point(&self.core, kind, struck);
     }
 }

@@ -182,7 +182,7 @@ impl RaceView {
     /// alone (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`, "The Plasma's
     /// detonation").
     pub(crate) fn plasma_ends_in_lightning(&self) -> bool {
-        self.plasma.hd || self.plasma.law.is_none()
+        self.plasma.ends_in_lightning()
     }
 
     /// Ages every live Disruptor halo one tick, steps its scale ease and

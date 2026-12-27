@@ -643,6 +643,59 @@ fn a_pulse_races_boost_phase_and_absorb_window_are_the_same_with_and_without_the
     );
 }
 
+const PLASMA_DIGEST: &str = "8440267808dbd9179e38e35f33ad3ef356439165a75de300a5079225337b1b4d";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_plasma_blast_stands_where_it_does_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let camera = oag_core::math::Mat4::IDENTITY;
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut blasts = 0;
+    for tick in 0..WEAPON_TICKS {
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Plasma);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for draw in race.plasma_blast_draws(camera).into_iter().flatten() {
+            blasts += 1;
+            for value in draw
+                .matrices
+                .iter()
+                .flat_map(|matrix| matrix.to_cols_array())
+                .chain(draw.tints)
+                .chain([draw.clock])
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(blasts > 0, "no Plasma blast");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        PLASMA_DIGEST,
+        "{blasts} draws, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
 /// The craft effects' state: every exhaust and the player's spark vertices.
 fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
     let exhausts = (0..race.core.sim.world.ship_count as usize)

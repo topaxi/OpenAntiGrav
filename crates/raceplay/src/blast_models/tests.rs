@@ -468,7 +468,8 @@ fn a_title_with_neither_shell_set_ends_a_bolt_in_the_lightning_alone() {
     );
     assert_eq!(
         race.view
-            .plasma_craft_hit_blast_point(&race.core, Weapon::Plasma, Some(1)),
+            .plasma
+            .craft_hit_point(&race.core, Weapon::Plasma, Some(1)),
         None
     );
     race.view.plasma.spawn(&race.core, at);
