@@ -80,25 +80,6 @@ pub fn draws_mesh(title: &oag_title::Title, kind: oag_ui_screens::picker::Kind) 
         || draws_circuit_model(title.front_end, kind)
 }
 
-/// The archive entry a circuit's selection screen draws as its model.
-///
-/// Pulse's is the outline ribbon, `<location>\FE\forward.vex` or
-/// `reverse.vex`. A title with a [`oag_title::FrontEnd::circuit_models`]
-/// table (HD) names each circuit's own scene, and a circuit with no row has
-/// no model: `None`, and the screen draws nothing for it.
-#[must_use]
-pub fn track_entry(
-    front_end: &oag_title::FrontEnd,
-    location: &str,
-    reversed: bool,
-) -> Option<String> {
-    if !front_end.draws_circuit_models() {
-        let run = if reversed { "reverse" } else { "forward" };
-        return Some(format!(r"{location}\FE\{run}.vex"));
-    }
-    front_end.circuit_model(location)
-}
-
 /// Draws the race's own hull ([`oag_raceplay::ship_select::hull::RaceHull::own_hull`]) on the front-end twin `model` read from
 /// `entry`, with the flaps on its own hinges: `true` where it did, so the caller does not seat
 /// them again. Each file that does not fit is a `warn`, as in a race.
@@ -195,57 +176,6 @@ pub fn orbit_for(kind: oag_ui_screens::picker::Kind, seconds: f32) -> Orbit {
             zoom: 0.4,
             ..Orbit::default()
         },
-    }
-}
-
-/// Seconds the hexagonal window's own stills take to fade in on a fresh
-/// selection: the same linear ramp every later step of the slideshow takes,
-/// [`oag_ui_screens::picker::slideshow::STEP_FADE_SECONDS`] (0.70 s, measured on Pulse
-/// PSP's Track Select; Pure and the PS2 pressing inherit it unmeasured). The circuit's
-/// own `screen.xml` authors no `transition` for them.
-pub const CARD_FADE_SECONDS: f32 = oag_ui_screens::picker::slideshow::STEP_FADE_SECONDS;
-
-/// `draw` with every colour it carries multiplied by `alpha` - [`CARD_FADE_SECONDS`]'s
-/// own arrival fade, applied after [`Slideshow::draws`] since that method
-/// reads no fade of its own. Shared by the live picker stage and the
-/// `--menu-page` still capture so the two cannot draw the cards differently.
-#[must_use]
-pub fn fade_draw(draw: oag_ui::frontend::Draw, alpha: f32) -> oag_ui::frontend::Draw {
-    use oag_ui::frontend::Draw;
-    if alpha >= 1.0 {
-        return draw;
-    }
-    let scale = |c: [f32; 4]| [c[0], c[1], c[2], c[3] * alpha];
-    match draw {
-        Draw::Sprite { rect, uv, color } => Draw::Sprite {
-            rect,
-            uv,
-            color: scale(color),
-        },
-        Draw::Fill { rect, color } => Draw::Fill {
-            rect,
-            color: scale(color),
-        },
-        Draw::Text {
-            x,
-            y,
-            scale: text_scale,
-            color,
-            border,
-            align,
-            text,
-            wrap_width,
-        } => Draw::Text {
-            x,
-            y,
-            scale: text_scale,
-            color: scale(color),
-            border,
-            align,
-            text,
-            wrap_width,
-        },
-        other => other,
     }
 }
 

@@ -213,7 +213,9 @@ impl Session {
             .tracks_for(mode)
             .iter()
             .map(|(track, _)| track)
-            .filter(|track| crate::unlock::refused_hint(title, track, raced).is_none())
+            .filter(|track| {
+                oag_raceplay::ship_select::tracks::refused_hint(title, track, raced).is_none()
+            })
             .filter(|track| {
                 demo::unlocks_ignored(&title.demo)
                     || match &gate {

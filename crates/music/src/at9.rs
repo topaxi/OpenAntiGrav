@@ -23,10 +23,17 @@
 //! named [`oag_title::Music::front_end`] rather than a cue out of
 //! `frontend.bnk`.
 
-use anyhow::{Context, Result, anyhow, bail, ensure};
-use atrac9dec::Atrac9Decoder;
-
 use crate::at3::{Format, Pcm};
+use anyhow::{Context, Result, anyhow, bail, ensure};
+
+// The console targets link no ATRAC9 decoder (`at9/decoder_absent.rs`).
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "at9/decoder_absent.rs"
+)]
+mod decoder;
+
+use decoder::Atrac9Decoder;
 
 /// The `WAVE_FORMAT_EXTENSIBLE` subformat GUID that means ATRAC9.
 ///

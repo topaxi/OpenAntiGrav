@@ -10,9 +10,9 @@ use log::warn;
 use crate::input;
 use crate::{loading, movie, prefetch, settings};
 use oag_gameplay::ControlScheme;
+use oag_gameplay::triggers::TriggerMode;
 use oag_input::bindings::Bindings;
 use oag_input::music::MusicBindings;
-use oag_input::pad::TriggerMode;
 
 use crate::app::cli::Cli;
 

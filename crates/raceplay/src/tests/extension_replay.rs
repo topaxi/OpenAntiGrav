@@ -82,7 +82,7 @@ fn a_modded_race_records_and_names_its_module() {
     assert_eq!(used.sha256.len(), 64);
     assert_eq!(
         used.sha256,
-        oag_disc::ps4_pkg::crypto::sha256(&wasm)
+        oag_disc::sha256::sha256(&wasm)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>()

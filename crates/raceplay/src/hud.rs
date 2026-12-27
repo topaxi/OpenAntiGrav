@@ -248,6 +248,7 @@ pub fn race_hud(
 ///
 /// `options.hud_style` and `options.add_on_campaign` are resolved by [`hud_roots`]. `track` is the
 /// circuit's path, which picks a [`oag_title::race::CircuitLineage`].
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 #[expect(clippy::too_many_arguments, reason = "one load's worth of context")]
 pub(super) fn load_hud(
     archives: &mut oag_assets::Archives,
@@ -1059,6 +1060,7 @@ pub(super) fn build_model(
 /// reported and skipped; the draw then finds no entry and puts nothing on
 /// screen, which is this project's rule for an asset it cannot play rather than
 /// a stand-in that reads as plausible.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 fn vex_model_art(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,

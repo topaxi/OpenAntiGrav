@@ -1138,6 +1138,16 @@ impl ChaseCamera {
     /// Both, in the order the menu row lists them.
     pub const ALL: [Self; 2] = [Self::OpenAntiGrav, Self::Original];
 
+    /// The law `view` is flown with: the original's lift is the far block's alone, so
+    /// every other view takes ours.
+    #[must_use]
+    pub fn for_view(self, view: CameraView) -> Self {
+        match view {
+            CameraView::Far => self,
+            CameraView::Internal | CameraView::Close => Self::OpenAntiGrav,
+        }
+    }
+
     /// The spelling used in a settings file and on a menu row.
     #[must_use]
     pub fn name(self) -> &'static str {

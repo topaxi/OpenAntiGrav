@@ -115,6 +115,25 @@ pub fn placed_mode3d(
     }
 }
 
+/// The archive entry a circuit's selection screen draws as its model.
+///
+/// Pulse's is the outline ribbon, `<location>\FE\forward.vex` or
+/// `reverse.vex`. A title with a [`oag_title::FrontEnd::circuit_models`]
+/// table (HD) names each circuit's own scene, and a circuit with no row has
+/// no model: `None`, and the screen draws nothing for it.
+#[must_use]
+pub fn track_entry(
+    front_end: &oag_title::FrontEnd,
+    location: &str,
+    reversed: bool,
+) -> Option<String> {
+    if !front_end.draws_circuit_models() {
+        let run = if reversed { "reverse" } else { "forward" };
+        return Some(format!(r"{location}\FE\{run}.vex"));
+    }
+    front_end.circuit_model(location)
+}
+
 /// One still of a slideshow as read off the disc: its entry name and its
 /// bytes, the pair `oag_hud::sprite::Sheet::extended` takes.
 pub type Still = (String, Vec<u8>);

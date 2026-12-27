@@ -28,21 +28,17 @@ any change.
 | `oag-disc` | ok | ok (was: no `AtomicU64`) | no `std` |
 | `oag-assets`, `oag-mesh`, `oag-display` | ok | ok (was: no `AtomicU64`) | no `std` |
 | `oag-fx` (effects as data, 2026-12-24) | ok | ok | no `std` |
-| `oag-hud` | not checked: needs a C cross compiler | blocked: `zip` | no `std` |
+| `oag-hud`, `oag-mod`, `oag-source`, `oag-trackfile` | not checked: needs a C cross compiler | ok | no `std` |
 
-`oag-hud` reaches `oag-mod` through `oag-ui`. Two things stop it:
+`oag-hud` reaches `oag-mod` through `oag-ui`. **The console targets `psp` and `horizon`
+build stand-ins** in place of the readers a console is never given: SVG icons (`oag-hud`),
+track files and own hull files (`oag-trackfile`, `oag-mesh`), mods read from files
+(`oag-mod`) and DLC zips (`oag-source`). Each stand-in has the real module's signatures and
+refuses with a named error; no test on a PC compiles one, so `check-consoles` is their
+guard. None of these targets links a zip reader, so neither port patches `zip`.
 
-- **zstd is C.** `zip`'s `zstd` feature builds `zstd-sys`. On Vita the unguarded check
-  passed only because `cc` fell back to the host compiler and wrote x86-64 objects. The
-  recipe sets `CC_<target>=false`, so any C dependency now fails it.
-- **`zip` 9.9.0 does not build for 3DS.** `read/extract.rs` compiles for every `unix`
-  target and names `libc::O_DIRECTORY`, `O_NOFOLLOW` and `AT_SYMLINK_NOFOLLOW`, which
-  `libc` does not define for Horizon. That is a fix in `zip` or `libc`, or a mod reader
-  that is not built on this target.
-
-On Vita alone the first is enough: with `oag-mod`'s `pack` and `share` modules and its
-`zstd` feature gated off there as they are on `wasm32`, `oag-hud` type-checks. That is
-tried and not wired.
+On Vita `zip` is still linked, and **its zstd is C**: the `zstd` feature builds `zstd-sys`,
+and the recipe sets `CC_<target>=false`, so those four crates are checked for the 3DS only.
 
 ## What 32 bits changed
 
