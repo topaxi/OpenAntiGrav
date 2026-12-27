@@ -11,7 +11,7 @@ use crate::SimRace;
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_hud::PlayerTag;
-use oag_hud::player_tags::{LOOK_BACK, alpha, anchor, in_view_row, printed, scale, step_fade};
+use oag_hud::player_tags::{alpha, anchor, in_view_row, printed, scale, step_fade};
 use oag_title::hud::TagLaw;
 
 use crate::Race;
@@ -49,12 +49,12 @@ impl RaceSim {
 
 impl SimRace {
     /// Whether this is one person's race against the computer, here and not over a network.
-    fn single_player(&self) -> bool {
+    pub(crate) fn single_player(&self) -> bool {
         self.sim.single_player() && self.outcome.seat.is_none()
     }
 
     /// The name the results call the craft nobody flew: its team's.
-    fn craft_name(&self, slot: usize) -> String {
+    pub(crate) fn craft_name(&self, slot: usize) -> String {
         self.outcome
             .craft_names
             .get(slot)
@@ -96,13 +96,11 @@ impl Race {
         };
         // One person: rivals are tagged only while this view looks back, by the rear law.
         // More: the other people, by the title's own law, under its setting.
-        let single = self.core.single_player();
-        let law = if single {
-            if !self.looks_back_from(viewer) {
-                return Vec::new();
-            }
-            LOOK_BACK
-        } else if self.view.player_tags_on {
+        let single = false;
+        if self.core.single_player() {
+            return Vec::new();
+        }
+        let law = if self.view.player_tags_on {
             own_law
         } else {
             return Vec::new();

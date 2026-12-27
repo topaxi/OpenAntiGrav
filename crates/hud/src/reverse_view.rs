@@ -33,8 +33,10 @@ pub struct RearMarker {
     pub screen: [f32; 2],
     /// Its distance from the camera, world units.
     pub distance: f32,
-    /// Whether it holds a weapon (the icon is shown).
-    pub armed: bool,
+    /// The weapon it holds, which shows the icon.
+    pub weapon: Option<oag_tables::weapons::Weapon>,
+    /// The name over the marker, on the titles that print one.
+    pub name: Option<String>,
 }
 
 /// Whether the craft `other` along the lap is behind `viewer`, both in world units along the
@@ -84,6 +86,7 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
             continue;
         }
         let Some(boxed) = sprite_named(cx, &format!("ReverseShipPos{}", marker.slot)) else {
+            bracket_marker(&mut frame, cx, marker, alpha);
             continue;
         };
         let [x, y] = marker.screen;
@@ -102,7 +105,7 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
         frame
             .sprites
             .extend(crate::draw::sprite_draw(&placed, cx.sheet));
-        if marker.armed
+        if marker.weapon.is_some()
             && let Some(icon) = sprite_named(cx, &format!("ReverseShipPosWeapon{}", marker.slot))
         {
             let placed = Sprite {
@@ -165,6 +168,150 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
         list.push(draw);
     }
     frame
+}
+
+/// Half the side of the bracket box, the icon's side and the gap beside the box, in the
+/// PSP's 480x272 grid.
+const BOX_HALF: f32 = 11.0;
+const ICON_SIDE: f32 = 16.0;
+const GAP: f32 = 3.0;
+
+/// The marker on a title with no `ReverseHUD`: its own lock-on brackets as the box, the
+/// distance over it, and its own pickup icon beside it while the craft holds a weapon.
+fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alpha: f32) {
+    let oag_title::hud::Sights::Brackets { brackets, .. } = cx.art.sights else {
+        return;
+    };
+    let [x, y] = marker.screen;
+    let corners = [
+        [x - BOX_HALF, y - BOX_HALF],
+        [x + BOX_HALF, y - BOX_HALF],
+        [x - BOX_HALF, y + BOX_HALF],
+        [x + BOX_HALF, y + BOX_HALF],
+    ];
+    for (i, name) in brackets.iter().enumerate() {
+        let Some(placed) = model_art(cx, name) else {
+            continue;
+        };
+        let [w, h] = placed.quad_extent.unwrap_or([8.0, 8.0]);
+        frame.sprites.push(Draw::BlendedSprite {
+            rect: [corners[i][0] - w * 0.5, corners[i][1] - h * 0.5, w, h],
+            uv: uv_of(placed),
+            color: [1.0, 1.0, 0.0, alpha],
+            rotation: oag_race::sight::BRACKET_ROTATIONS[i],
+            blend: placed.blend,
+        });
+    }
+    if let Some(weapon) = marker.weapon {
+        let slot = [
+            x - BOX_HALF - GAP - ICON_SIDE,
+            y - ICON_SIDE * 0.5,
+            ICON_SIDE,
+            ICON_SIDE,
+        ];
+        icon(frame, cx, weapon, slot, alpha);
+    }
+    let Some(label) = cx.tag_label else {
+        return;
+    };
+    let mut lines = vec![(distance_text(marker.distance), y - BOX_HALF - GAP)];
+    if let Some(name) = &marker.name {
+        lines.push((name.clone(), y - BOX_HALF - GAP - 11.0));
+    }
+    for (text, bottom) in lines {
+        let sitting = crate::Label {
+            x,
+            y: bottom,
+            vertalign: VertAlign::Bottom,
+            ..label.clone()
+        };
+        let line_height = match label.font {
+            crate::Font::Small => cx.small_line_height,
+            crate::Font::Default => cx.default_line_height,
+            crate::Font::Skin => cx.skin_line_height,
+            crate::Font::Hud => cx.hud_line_height,
+        };
+        let mut border = crate::draw::outline_colour(cx, label.border.unwrap_or(cx.default_border));
+        border[3] *= alpha;
+        let draw = Draw::Text {
+            x: sitting.x,
+            y: crate::text_rules::top_edge(cx.art, &sitting, line_height),
+            scale: label.scale * 0.8,
+            color: crate::draw::lit_colour(cx, [1.0, 1.0, 1.0, alpha]),
+            border: Some(border),
+            align: label.align,
+            text,
+            wrap_width: None,
+        };
+        let shadow = crate::draw::text_shadow(cx, &draw);
+        let list = match label.font {
+            crate::Font::Small => &mut frame.small_text,
+            crate::Font::Default => &mut frame.default_text,
+            crate::Font::Skin => &mut frame.skin_text,
+            crate::Font::Hud => &mut frame.hud_text,
+        };
+        list.extend(shadow);
+        list.push(draw);
+    }
+}
+
+fn model_art(cx: &Context<'_>, name: &str) -> Option<crate::sprite::Placed> {
+    cx.layout
+        .models
+        .iter()
+        .find(|model| model.name == name)
+        .and_then(|model| cx.sheet.get(&model.src))
+}
+
+fn uv_of(placed: crate::sprite::Placed) -> [f32; 4] {
+    [
+        placed.x as f32,
+        placed.y as f32,
+        placed.width as f32,
+        placed.height as f32,
+    ]
+}
+
+/// The title's own pickup icon fitted into `slot`: its model (Pure) or its `<Type>Icon`
+/// sprite (Pulse).
+fn icon(
+    frame: &mut Frame,
+    cx: &Context<'_>,
+    weapon: oag_tables::weapons::Weapon,
+    slot: [f32; 4],
+    alpha: f32,
+) {
+    if let Some(models) = cx.art.pickup_icon_models {
+        let Some(name) = models.get(weapon.index()).copied().flatten() else {
+            return;
+        };
+        let Some(placed) = model_art(cx, name) else {
+            return;
+        };
+        let tint = cx
+            .layout
+            .models
+            .iter()
+            .find(|model| model.name == name)
+            .and_then(|model| model.colour)
+            .unwrap_or([1.0; 4]);
+        frame.sprites.push(Draw::BlendedSprite {
+            rect: slot,
+            uv: uv_of(placed),
+            color: [tint[0], tint[1], tint[2], tint[3] * alpha],
+            rotation: 0.0,
+            blend: placed.blend,
+        });
+    } else if let Some(sprite) = sprite_named(cx, &crate::pickup::pickup_icon_name(weapon)) {
+        let placed = Sprite {
+            rect: slot,
+            color: [sprite.color[0], sprite.color[1], sprite.color[2], alpha],
+            ..sprite.clone()
+        };
+        frame
+            .sprites
+            .extend(crate::draw::sprite_draw(&placed, cx.sheet));
+    }
 }
 
 #[cfg(test)]

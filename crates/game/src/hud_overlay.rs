@@ -658,7 +658,7 @@ impl Overlay {
         let mut flat = Vec::new();
         let mut frame = if self.hud_shown && self.tags_only {
             let cx = self.context();
-            let mut list = Frame::default();
+            let mut list = draw_list(&cx, readout);
             oag_hud::player_tags::append(&mut list, &cx, readout);
             self.safe_area(list)
         } else if self.hud_shown {

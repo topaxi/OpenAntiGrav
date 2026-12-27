@@ -24,6 +24,10 @@ impl Race {
         if !self.looks_back_from(viewer) {
             return Vec::new();
         }
+        // A title with name tags keeps them in a race of several people.
+        if self.view.huds[viewer].tag_law.is_some() && !self.core.single_player() {
+            return Vec::new();
+        }
         let screen = self.sight_screen_of(viewer);
         let drawing = self.view.extra_viewpoint();
         if viewer == self.core.player_slot() {
@@ -39,7 +43,7 @@ impl Race {
             .as_deref()
             .map(oag_race::Course::length);
         let own = world.ships[viewer].standing.progress;
-        let markers = (0..usize::from(world.ship_count))
+        let markers: Vec<RearMarker> = (0..usize::from(world.ship_count))
             .filter(|&target| target != viewer && world.ships[target].active)
             .filter(|&target| behind(own, world.ships[target].standing.progress, length))
             .filter_map(|target| {
@@ -51,7 +55,8 @@ impl Race {
                     slot: target,
                     screen: projected.screen,
                     distance: projected.distance,
-                    armed: world.ships[target].pickup.weapon.is_some(),
+                    weapon: world.ships[target].pickup.weapon,
+                    name: None,
                 })
             })
             .collect();
