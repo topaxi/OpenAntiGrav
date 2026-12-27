@@ -1,0 +1,202 @@
+//! Pulse's `Team Selection` on a console, drawn by `oag_ui_screens::picker` and filled by
+//! `oag_raceplay::ship_select`, as the desktop's is. The host opens it over whatever it came
+//! from and takes the picked team.
+//!
+//! No livery cycler: a port flies no skin, so the row is absent but for a mode's own fixed
+//! craft.
+
+use oag_core::buttons::Input;
+use oag_race::Mode;
+use oag_raceplay::campaign::unlock::{gates_variants, model_gate::ModelGate};
+use oag_raceplay::front::Item;
+use oag_raceplay::ship_select::page::{Offered, Page};
+use oag_records::Store;
+use oag_title::Title;
+use oag_ui::frontend::{Draw, Placed};
+use oag_ui::language::StringTable;
+use oag_ui_screens::picker::{Event, Layout, Picker, draw_list};
+use oag_ui_screens::shell::selection::read_ship_select;
+
+use crate::campaign::Look;
+
+/// What a frame's presses asked for.
+pub enum Outcome {
+    Stay,
+    Back,
+    /// A team was confirmed.
+    Picked(String),
+}
+
+/// What the page opens with.
+pub struct Opening<'a> {
+    /// The source the race is read off.
+    pub source: &'a str,
+    pub title: &'static Title,
+    pub layout: &'a crate::shell::Layout,
+    pub strings: &'a StringTable,
+    pub records: &'a Store,
+    /// The teams the port offers, the RACE page's, in its order.
+    pub teams: &'a [Item],
+    pub mode: Mode,
+    /// The team the page opens on.
+    pub selected: &'a str,
+}
+
+pub struct TeamSelect {
+    picker: Picker,
+    layout: Layout,
+    sprites: oag_hud::sprite::Sheet,
+}
+
+impl TeamSelect {
+    /// # Errors
+    ///
+    /// The disc's screen or team definitions do not read, or no team is offered.
+    pub fn open(opening: &Opening<'_>) -> Result<(Self, Vec<String>), String> {
+        let Opening {
+            source,
+            title,
+            layout,
+            strings,
+            records,
+            teams,
+            mode,
+            selected,
+        } = *opening;
+        let mut report = Vec::new();
+        let base = crate::shell::menu_sheet(source, title, &mut report)?;
+        let mut archives =
+            oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
+        let globals: Vec<(&str, &str)> = layout
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let screen = read_ship_select(
+            &mut archives,
+            title,
+            strings,
+            layout.faces,
+            layout.grid,
+            &base,
+            &globals,
+        )
+        .map_err(|e| format!("Team Selection: {e:#}"))?;
+        let documents =
+            oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
+        let details = oag_raceplay::catalogue::all_teams(&documents);
+        report.extend(screen.report);
+        let gate = ModelGate::read(title, &mut archives);
+        let page = Page {
+            title,
+            layout: &screen.layout,
+            details: &details,
+            strings,
+            records,
+            gate: &gate,
+            mode,
+            shows_loyalty: gates_variants(title),
+        };
+        // A mode's own craft is flown, so its fixed label is true; no other livery is.
+        let fixed = matches!(mode, Mode::Zone | Mode::Detonator);
+        let keeps = move |_: &str| fixed;
+        let offered = Offered {
+            keeps: &keeps,
+            bare: true,
+            own_craft: false,
+        };
+        let rows: Vec<_> = teams
+            .iter()
+            .filter_map(|team| page.row(&team.id, &team.label, &[], &offered))
+            .map(|row| (row.entry, row.help, row.description))
+            .collect();
+        if rows.is_empty() {
+            return Err("Team Selection offers no team".into());
+        }
+        let mut picker = page.picker(rows, selected, "", &|_| Vec::new());
+        picker.set_help_available(screen.layout.help.is_some());
+        Ok((
+            Self {
+                picker,
+                layout: screen.layout,
+                sprites: screen.sprites,
+            },
+            report,
+        ))
+    }
+
+    /// One frame's presses.
+    pub fn update(&mut self, input: &mut Input) -> Outcome {
+        self.picker.tick(crate::TICK_SECONDS);
+        for event in self.picker.update(input) {
+            match event {
+                Event::Back => return Outcome::Back,
+                Event::Confirmed => {
+                    if let Some(entry) = self.picker.selected() {
+                        return Outcome::Picked(entry.id.clone());
+                    }
+                }
+                Event::Moved | Event::VariantChanged | Event::Help => {}
+            }
+        }
+        Outcome::Stay
+    }
+
+    /// The selected team's id.
+    #[must_use]
+    pub fn selected(&self) -> Option<&str> {
+        self.picker.selected().map(|entry| entry.id.as_str())
+    }
+
+    /// How many liveries the selected team's row holds: none shows no cycler.
+    #[must_use]
+    pub fn liveries(&self) -> usize {
+        self.picker.variants().len()
+    }
+
+    /// The menu's sheet with the screen's own pictures, for the port to upload.
+    #[must_use]
+    pub fn sheet(&self) -> &oag_hud::sprite::Sheet {
+        &self.sprites
+    }
+
+    /// The page as it stands. `placed` finds a picture on [`Self::sheet`], `measure` is the
+    /// text's ink width and `help` the faces `Ship Help`'s overlay is set in.
+    #[must_use]
+    pub fn draw(
+        &self,
+        look: &Look<'_>,
+        placed: &dyn Fn(&str) -> Option<Placed>,
+        measure: &dyn Fn(&str) -> f32,
+        help: (
+            &oag_ui::font::Atlas,
+            Option<oag_ui_screens::campaign::HelpFace<'_>>,
+        ),
+    ) -> Vec<Draw> {
+        let mut layers = draw_list(
+            &self.picker,
+            &self.layout,
+            look.skin,
+            look.frame,
+            None,
+            false,
+            placed,
+            measure,
+        );
+        if self.picker.help_open()
+            && let Some(layout) = &self.layout.help
+        {
+            layers
+                .body
+                .extend(layout.draw(placed, help.0, help.1, self.picker.help_text()));
+        }
+        let mut list = layers.flatten();
+        list.retain(|draw| {
+            !matches!(
+                draw,
+                Draw::GlowStamp { .. } | Draw::GlowText { .. } | Draw::GlowTexel
+            )
+        });
+        list
+    }
+}

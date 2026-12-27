@@ -23,7 +23,7 @@ oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 oag-vex = { path = "../../../crates/vex" }
 oag-records = { path = "../../../crates/records" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans", "endrace-pages", "fx", "front", "gantry-clock", "hud"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans", "endrace-pages", "fx", "front", "gantry-clock", "hud", "ship-select"] }
 oag-assets = { path = "../../../crates/assets" }
 oag-fx = { path = "../../../crates/fx" }
 oag-formats = { path = "../../../crates/formats", optional = true }
