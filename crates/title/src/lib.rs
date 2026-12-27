@@ -253,6 +253,8 @@ pub struct Title {
     pub weapon_pad_sets: Option<pre_race::Sourced<weapon_pad::WeaponPadSets>>,
     /// Which of the ways a craft is put back this title has. See [`recovery::ResetEnables`].
     pub reset_enables: recovery::ResetEnables,
+    /// How long the airborne and distance triggers wait, by circuit. See [`recovery::CircuitClocks`].
+    pub reset_clocks: recovery::CircuitClocks,
     /// How a destroyed craft's sequence runs. See [`destroyed::DestroyedCraft`].
     pub destroyed: pre_race::Sourced<destroyed::DestroyedCraft>,
     /// How a craft's contact with the track or another craft is heard. See

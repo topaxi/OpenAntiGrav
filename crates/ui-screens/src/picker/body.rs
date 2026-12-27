@@ -175,6 +175,7 @@ pub(super) fn body(
         }
         let name = text.name.as_deref().unwrap_or("");
         let content: Option<String> = match name {
+            "Music Button" | "Music Text" if picker.playlist_hidden => None,
             "honey" => Some(format!(
                 "{} / {}",
                 picker.index() + 1,

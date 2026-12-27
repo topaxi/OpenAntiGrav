@@ -7,7 +7,7 @@ use crate::results::Screens;
 use oag_hud::sprite::Sheet;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Draw, Placed};
-use oag_ui::language::StringTable;
+use oag_ui::language::{Language, StringTable};
 use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
 
 use oag_ui_screens::campaign::footer::NavigationLegend;
@@ -21,6 +21,8 @@ pub const BODY: usize = 1;
 pub const TITLE: usize = 2;
 
 pub struct Shell {
+    /// Every language of the source, for [`reword`].
+    pub plugins: Vec<Language>,
     /// The open source, for what a port reads once the menu has loaded.
     pub archives: oag_assets::Archives,
     /// Whose disc the front end came from.
@@ -110,6 +112,115 @@ pub fn menu_sheet(
     Ok(root_sheet(&mut archives, &screens, front_end, report))
 }
 
+/// The parts of a front end that its language words.
+pub struct Words {
+    /// The plugin's English name.
+    pub language: String,
+    pub strings: StringTable,
+    pub definition: Definition,
+    pub legend: Option<NavigationLegend>,
+    pub end_race: Option<Screens>,
+}
+
+fn is_pure(front_end: &oag_title::FrontEnd) -> bool {
+    front_end
+        .endrace_style
+        .is_some_and(|style| style.dialect == oag_title::EndRaceDialect::Pure)
+}
+
+/// What [`load`] and [`reword`] say in `preferred`, or the source's default.
+fn words(
+    archives: &mut oag_assets::Archives,
+    support: &str,
+    title: &'static oag_title::Title,
+    languages: &[Language],
+    preferred: Option<&str>,
+    layout: &Layout,
+    report: &mut Vec<String>,
+) -> Result<Words, String> {
+    let front_end = title.front_end.ok_or("the title has no front end")?;
+    let language = oag_ui::language::load::chosen_language(languages, preferred)
+        .map_or_else(String::new, |chosen| chosen.name.clone());
+    let strings = oag_ui::language::load::load_strings(archives, languages, preferred, report);
+    let globals = layout.globals.iter().cloned().collect();
+    let root = archives
+        .read_name(front_end.root)
+        .ok()
+        .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
+    let legend = screens::read_nav_legend(root.as_deref(), &globals, &strings);
+    let mut definition = crate::menu::tree(support, &strings, title)?;
+    crate::licences::expand(&mut definition);
+    let globals: Vec<(&str, &str)> = layout
+        .globals
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    let end_race = if is_pure(front_end) {
+        None
+    } else {
+        match read_pulse(archives, &strings, layout.faces, layout.grid, &globals) {
+            Ok(screens) => Some(Screens {
+                results: screens.results,
+                menu: screens.menu,
+                rewards: screens.rewards,
+            }),
+            Err(error) => {
+                report.push(format!("no end-of-race screens: {error:#}"));
+                None
+            }
+        }
+    };
+    Ok(Words {
+        language,
+        strings,
+        definition,
+        legend,
+        end_race,
+    })
+}
+
+/// What of a loaded front end [`reword`] starts from.
+pub struct Worded<'a> {
+    pub plugins: &'a [Language],
+    /// The one it is in, by the plugin's English name.
+    pub language: &'a str,
+    pub layout: &'a Layout,
+}
+
+/// The words of `preferred` for a front end already loaded, or `None` where that language draws
+/// in other faces than the one loaded, and the whole front end has to be [`load`]ed again.
+/// Everything else (sheet, faces, frame, screens) is the same in every language.
+///
+/// # Errors
+///
+/// The menu tree does not build in that language.
+pub fn reword(
+    archives: &mut oag_assets::Archives,
+    support: &str,
+    title: &'static oag_title::Title,
+    from: &Worded<'_>,
+    preferred: Option<&str>,
+    report: &mut Vec<String>,
+) -> Result<Option<Words>, String> {
+    let front_end = title.front_end.ok_or("the title has no front end")?;
+    let skin = front_end.menu.ok_or("the title has no menu skin")?;
+    let choose = |name| oag_ui::language::load::chosen_language(from.plugins, name);
+    let (now, next) = (choose(Some(from.language)), choose(preferred));
+    if !fonts::same_faces(from.plugins, now, next, skin) {
+        return Ok(None);
+    }
+    words(
+        archives,
+        support,
+        title,
+        from.plugins,
+        preferred,
+        from.layout,
+        report,
+    )
+    .map(Some)
+}
+
 /// The front end of the source at `source`, with the menu rows `support` names, the loader's
 /// lines added to `report`. `preferred` is the LANGUAGE row's pick; without one, or with a
 /// language the source does not hold, the source's default is taken.
@@ -139,9 +250,6 @@ pub fn load(
     let font = fonts::load_font(&mut archives, &languages, chosen, title.prompts, report)
         .with_prompts(title.prompts);
     let shell = root_screens(&mut archives, front_end, title, report)?;
-    let language = chosen.map_or_else(String::new, |chosen| chosen.name.clone());
-    let strings =
-        oag_ui::language::load::load_strings(&mut archives, &languages, preferred, report);
     let offered = oag_ui::language::load::pickable(&languages, &font, report)
         .iter()
         .map(|language| oag_ui::menu::Choice::labelled(&language.name, &language.native_name))
@@ -173,11 +281,6 @@ pub fn load(
         report,
     );
     frame.heading_scales = headings::read(&mut archives, front_end, &shell.globals, report);
-    let root = archives
-        .read_name(front_end.root)
-        .ok()
-        .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
-    let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
     let rows = oag_ui_screens::tag_entry::Rows::sources(title).and_then(|(root, screens)| {
         let root = archives
             .read_name(root)
@@ -194,8 +297,6 @@ pub fn load(
             None
         }
     };
-    let mut definition = crate::menu::tree(support, &strings, title)?;
-    crate::licences::expand(&mut definition);
     let globals: Vec<(&str, &str)> = shell
         .globals
         .iter()
@@ -213,34 +314,6 @@ pub fn load(
         ..FaceScales::default()
     };
     let grid = [space.size.0, space.size.1];
-    let dialect = front_end.endrace_style.map(|style| style.dialect);
-    let (board, pure_pages) = if dialect == Some(oag_title::EndRaceDialect::Pure) {
-        let source = front_end.endrace_entry.map(|entry| pure_results::Source {
-            entry,
-            faces: FaceScales {
-                default: scales.default,
-                ..FaceScales::default()
-            },
-            grid,
-            globals: globals
-                .iter()
-                .map(|(key, value)| ((*key).into(), (*value).into()))
-                .collect(),
-        });
-        (None, source)
-    } else {
-        match read_pulse(&mut archives, &strings, scales, grid, &globals) {
-            Ok(screens) => (Some((screens.results, screens.menu, screens.rewards)), None),
-            Err(error) => {
-                report.push(format!("no end-of-race screens: {error:#}"));
-                (None, None)
-            }
-        }
-    };
-    let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
-    let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
-    let atlases = [Some(menu_font.unwrap_or(font)), body, third];
-    let placed = sheet.entries().to_vec();
     let layout = Layout {
         faces: scales,
         grid,
@@ -249,6 +322,38 @@ pub fn load(
             .map(|(key, value)| ((*key).into(), (*value).into()))
             .collect(),
     };
+    let pure_pages = if is_pure(front_end) {
+        front_end.endrace_entry.map(|entry| pure_results::Source {
+            entry,
+            faces: FaceScales {
+                default: scales.default,
+                ..FaceScales::default()
+            },
+            grid,
+            globals: layout.globals.clone(),
+        })
+    } else {
+        None
+    };
+    let Words {
+        language,
+        strings,
+        definition,
+        legend,
+        end_race,
+    } = words(
+        &mut archives,
+        support,
+        title,
+        &languages,
+        preferred,
+        &layout,
+        report,
+    )?;
+    let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
+    let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
+    let atlases = [Some(menu_font.unwrap_or(font)), body, third];
+    let placed = sheet.entries().to_vec();
     Ok(Shell {
         archives,
         title,
@@ -264,11 +369,8 @@ pub fn load(
         strings,
         languages: offered,
         language,
-        end_race: board.map(|(results, menu, rewards)| Screens {
-            results,
-            menu,
-            rewards,
-        }),
+        end_race,
+        plugins: languages,
         pure_pages,
         prompts: title.prompts,
         legend,

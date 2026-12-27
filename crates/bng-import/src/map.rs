@@ -78,6 +78,7 @@ pub(crate) fn map(wtrk: &Wtrk, track: &Track) -> anyhow::Result<OagTrack> {
         // and races on any source; a converter writing it as a file names one.
         host: None,
         titles: Vec::new(),
+        air_seconds: None,
         ai,
         start,
         nodes,

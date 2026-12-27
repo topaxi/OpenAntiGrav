@@ -1112,6 +1112,7 @@ impl Session {
             }
             "race.track" => {
                 self.settings.race.track = text;
+                self.resupply_speed_classes();
                 self.resupply_teams();
                 self.resupply_eliminator_rules();
                 // A title without a Tournament of its own offers one only to the family.

@@ -21,7 +21,7 @@ use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
 use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
-use oag_ui_screens::shell::selection::read_ship_select;
+use oag_ui_screens::shell::selection::{read_ship_select, ship_select_layout};
 
 use crate::campaign::Look;
 
@@ -108,8 +108,15 @@ impl TeamSelect {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        let screen = read_ship_select(
-            &mut archives,
+        let race_box = title
+            .front_end
+            .and_then(|front_end| front_end.race_box)
+            .ok_or("the title authors no race box")?;
+        let race_box = archives
+            .read_name(race_box)
+            .map_err(|e| format!("Team Selection: {race_box}: {e}"))?;
+        let screen = ship_select_layout(
+            &race_box,
             title,
             strings,
             // The desktop's: `default` text in the `Default` face, which the menu loads.
@@ -118,9 +125,9 @@ impl TeamSelect {
                 ..layout.faces
             },
             layout.grid,
-            &base,
             &globals,
         )
+        .and_then(|layout| read_ship_select(&mut archives, title, layout, strings, &base, &globals))
         .map_err(|e| format!("Team Selection: {e:#}"))?;
         let documents =
             oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
@@ -155,6 +162,8 @@ impl TeamSelect {
         }
         let mut picker = page.picker(rows, selected, "", &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
+        // Neither console has a music playlist to open.
+        picker.hide_playlist_prompt();
         Ok((
             Self {
                 picker,

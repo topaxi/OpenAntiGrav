@@ -320,8 +320,11 @@ with the same count.
   and not on the HUD; the Race Box frame shows B CLASS selected). **A+ CLASS is unmeasured**: the one boot
   stalled before the race, its Race Box frame reads C CLASS, so the walk's class presses had been lost.
   The table is `[4, 4, 5, 5]`, A+ **chosen** equal to A. Single race only; the Time Trial and Speed Lap
-  counts of 2048 mode are not measured. The class mapping C, B, A, A+ to the ladder's venom, flash, rapier,
-  phantom is the ladder's order, assumed.
+  counts of 2048 mode are not measured. **Class mapping, corrected 2026-12-26 (confidence 85):** C CLASS is the ladder's Flash, not Venom. Omega
+  `0x013da0b0` and the room's class area `0x01471920` take `Speed_Class_D_0` for class word 0, then C, B and A
+  ([track-selection.md](../ghidra/functions/ps4-omega-eu/track-selection.md#what-a-screen-calls-a-class)). So the measured
+  counts are Flash 4 (C), Rapier 4 (B) and Phantom 5 (A), and Venom (D) and Superphantom (A+) are unmeasured. The wired
+  table was built on C = Venom and gives Rapier 5 where B CLASS measured 4; it is not changed here.
 - **Sway.** `ART_2048` inherits Omega's `sway` (`x_per_lean: -15`, itself HD's literal), which now acts on the 960-wide grid, so the slide on screen is twice HD's; 2048's own art records the same caveat. Unread.
 - **2048's text builder (2026-12-07, `hud-2048`): checked, applies, not wired.** On the Vita the HUD's strings are kerned, aligned on their ink and drawn from whole-pixel pens (`oag_title::HudArt::whole_pixel_text`, [2048-hud.md](2048-hud.md#the-text-builder-2026-12-07-hud-2048)). Omega's `2048_hud\font\2048_hud.fnt` is the same face at twice the size with the same kerning (395 pairs, 170 glyphs, line height 68), but its text builder is HD's engine and was not read for the cut or the pairs, and no trusted Omega frame shows the HUD, so `ART_2048` keeps `whole_pixel_text: None`.
 - **Sight.** The lock-on grid is simulation state: a 2048-era circuit locks in the Vita's 960x544 (the HUD's authored grid), in the view build and in `Sighting::without_view` (the `oag-server` build) alike, asserted in the ground-truth test.

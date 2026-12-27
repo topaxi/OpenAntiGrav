@@ -44,6 +44,10 @@ pub struct Track {
     /// The titles the author offers the track on, slugs as [`Self::host`];
     /// empty is every title. An optional filter, nothing more.
     pub titles: Vec<String>,
+    /// Seconds a craft may stay in the air before it is put back, within [`AIR_SECONDS`];
+    /// `None` is the rule of the game the track is raced in. For a track with a longer jump
+    /// than that game allows.
+    pub air_seconds: Option<f32>,
     /// The spline graph.
     pub ai: AiTrack,
     /// The start slot (the engine lays its own grid from it).
@@ -81,6 +85,10 @@ pub struct Track {
     /// Carried through a round trip so a loader report can print it.
     pub notes: Vec<String>,
 }
+
+/// The shortest and the longest [`Track::air_seconds`]: under a second an ordinary crest puts a
+/// craft back, and past a minute a craft that fell off waits that long to race on.
+pub const AIR_SECONDS: std::ops::RangeInclusive<f32> = 1.0..=60.0;
 
 /// What a track supplies of its own loading screen (`[loading]`, `docs/formats/screen-layout.md`).
 ///

@@ -1,6 +1,6 @@
 # The track manifest beside a .glb: names and integer structure, see
 # crates/trackfile/src/manifest.rs and docs/formats/track-file.md. Every
-# float the race reads lives in the glb, never here. What this cannot say and
+# float the race reads lives in the glb, but for track.air_seconds. What this cannot say and
 # stays the reader's: that a path or junction index is in range, and that the
 # counts match what the glb holds.
 #
@@ -47,6 +47,12 @@ optional = true
 [types.track.titles]
 type = "array"
 itemtype = "string"
+optional = true
+
+# Seconds a craft may stay in the air before it is put back; absent is the rule
+# of the game the track is raced in.
+[types.track.air_seconds]
+oneof = ["types.whole-air-seconds", "types.air-seconds"]
 optional = true
 
 [types.track.glb]
@@ -159,6 +165,16 @@ optional = true
 type = "collection"
 itemtype = "types.pad-rule"
 keypattern = "^(time_trial|speed_lap|zone|single_race|eliminator|tournament|head_to_head|detonator)$"
+
+[types.whole-air-seconds]
+type = "integer"
+min = 1
+max = 60
+
+[types.air-seconds]
+type = "float"
+min = 1.0
+max = 60.0
 
 # The art section (ADR-0076). Its numbers are render-side only, so they are
 # decimal here: nothing simulates them. A reader also takes `2` for `2.0`.

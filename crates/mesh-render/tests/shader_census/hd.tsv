@@ -79,7 +79,7 @@
 254a8faeb355d2be	generic
 25bb54b927ef07f5	matcher:hull_normal
 25f4a373ef2055cf	matcher:gantry_hologram
-25fcbd487a7bbaf4	generic
+25fcbd487a7bbaf4	matcher:rock_blend
 2607fa9e6877cd10	generic
 2652597a50ea8b21	generic
 27789b2b54859a78	generic
@@ -133,7 +133,7 @@
 3c3461d97a4fd5aa	matcher:alpha_emissive
 3c43cc620e72e4eb	generic
 3c80c165baccc819	matcher:window_glass
-3cf1c3344d778610	generic
+3cf1c3344d778610	matcher:rock_blend
 3d96e947733cde0b	generic
 3dc1fb5fbe288cbf	generic
 3eba09343c3f014d	generic
@@ -515,7 +515,7 @@ d77746f02f6d8e2e	generic
 d7a02f424108f422	generic
 d7b7a34a35768df5	generic
 d7bfa4c24751b675	generic
-d7fda2785c928542	generic
+d7fda2785c928542	matcher:rock_blend
 d813d0a7393a2477	generic
 d8af219383076948	generic
 d96fe2b4b67b7351	matcher:refraction

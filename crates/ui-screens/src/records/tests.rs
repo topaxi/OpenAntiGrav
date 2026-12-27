@@ -175,6 +175,32 @@ mod records_table_tests {
         assert_eq!(held_text(&model, "race.class"), None);
     }
 
+    /// A host's names for the held circuit are the rows' labels, and each row still reads the
+    /// record under its rung's own name.
+    #[test]
+    fn a_circuits_own_class_names_label_the_rows() {
+        let model = fixture_menu("records");
+        let mut store = oag_records::Store::default();
+        store.record(
+            oag_records::Key::new(oag_pulse::TITLE.name, Some(TRACK), "time_trial", "venom"),
+            class_table_observation(true, 6042, Some(1987)),
+        );
+        let table = records_table(
+            &model,
+            oag_pulse::TITLE,
+            &store,
+            &Default::default(),
+            |circuit| {
+                assert_eq!(circuit, TRACK);
+                vec![menu::Choice::labelled("venom", "D CLASS")]
+            },
+            |_, _| Some(TRACK.to_string()),
+        )
+        .expect("a class table");
+        let time = format_lap_time(6042, Precision::Hundredths);
+        assert_eq!(table, vec![("D CLASS".to_string(), time)]);
+    }
+
     /// Pulse's race-page classes, as the hosts hand them to [`records_table`].
     fn pulse_classes() -> Vec<menu::Choice> {
         let ladder = oag_pulse::TITLE
@@ -194,7 +220,7 @@ mod records_table_tests {
                 oag_pulse::TITLE,
                 &store,
                 &Default::default(),
-                &pulse_classes(),
+                |_| pulse_classes(),
                 |_, _| Some(TRACK.to_string())
             )
             .is_none()
@@ -220,7 +246,7 @@ mod records_table_tests {
             oag_pulse::TITLE,
             &store,
             &Default::default(),
-            &pulse_classes(),
+            |_| pulse_classes(),
             |_, _| Some(TRACK.to_string()),
         )
         .expect("a Zone table");
@@ -247,7 +273,7 @@ mod records_table_tests {
                 oag_pulse::TITLE,
                 &store,
                 &Default::default(),
-                &pulse_classes(),
+                |_| pulse_classes(),
                 |_, _| None
             )
             .is_none()
@@ -267,7 +293,7 @@ mod records_table_tests {
             oag_pulse::TITLE,
             &store,
             &Default::default(),
-            &pulse_classes(),
+            |_| pulse_classes(),
             |_, _| Some(TRACK.to_string()),
         )
         .expect("MODE and TRACK are both held on this fixture's records page");

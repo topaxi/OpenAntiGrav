@@ -137,8 +137,8 @@ fn zone_table(
     .collect()
 }
 
-/// The RECORDS page's own live per-class table over `classes`, resolved off `model`'s
-/// current MODE/TRACK rows - `None` off any page but RECORDS, or while
+/// The RECORDS page's own live per-class table over the `classes` of the held track, by its
+/// entry name, resolved off `model`'s current MODE/TRACK rows - `None` off any page but RECORDS, or while
 /// `track_entry` cannot resolve the held track at all.
 ///
 /// `track_entry` gives the `.vex` entry name of the held track: each host has its own track
@@ -149,7 +149,7 @@ pub fn records_table(
     title: &'static oag_title::Title,
     store: &oag_records::Store,
     strings: &oag_ui::language::StringTable,
-    classes: &[menu::Choice],
+    classes: impl Fn(&str) -> Vec<menu::Choice>,
     track_entry: impl Fn(oag_race::Mode, &str) -> Option<String>,
 ) -> Option<Vec<(String, String)>> {
     if model.page().id != RECORDS_PAGE_ID {
@@ -161,7 +161,8 @@ pub fn records_table(
     if oag_records::is_zone_row(mode.name()) {
         return Some(zone_table(title.name, &entry_name, store, strings));
     }
-    Some(class_table(title.name, &entry_name, mode, classes, store))
+    let classes = classes(&entry_name);
+    Some(class_table(title.name, &entry_name, mode, &classes, store))
 }
 
 /// `rows` under the page's own rows, as draws: a label and a value each, banded where the page

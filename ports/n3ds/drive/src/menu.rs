@@ -170,8 +170,9 @@ pub fn records_table(
     strings: &StringTable,
     circuits: &Circuits,
 ) -> Vec<(String, String)> {
-    let classes = records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
-    records::records_table(menu, title, store, strings, &classes, |mode, id| {
+    let classes =
+        |_: &str| records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
+    records::records_table(menu, title, store, strings, classes, |mode, id| {
         circuits
             .of(mode)
             .iter()
@@ -227,21 +228,33 @@ pub fn cell_choice(
     Ok(race)
 }
 
+/// `pick` as `choice` flies it: a campaign cell brings its own circuit, class and weapons, a
+/// tournament's leg its own circuit. What a race is drawn from is named by this and by the
+/// choice's mode, which the MODE row may have no token for.
+#[must_use]
+pub fn flown(pick: &Pick, offer: &Offer, choice: &Choice) -> Pick {
+    let mut flown = pick.clone();
+    if choice.cell.is_none() {
+        return flown;
+    }
+    let circuits = offer.circuits.of(choice.mode);
+    if let Some(circuit) = circuits.iter().find(|c| c.entry == choice.track) {
+        flown.circuit.clone_from(&circuit.id);
+    }
+    flown.class.clone_from(&choice.class);
+    flown.weapons = if choice.weapons { "On" } else { "Off" }.to_owned();
+    flown
+}
+
 /// What names a race's speed plans ([`crate::plans::parts`]).
 #[must_use]
-pub fn plans_parts(pick: &Pick) -> [&str; 5] {
-    crate::plans::parts(
-        &pick.circuit,
-        &pick.class,
-        &pick.team,
-        pick.mode(),
-        &pick.weapons,
-    )
+pub fn plans_parts(pick: &Pick, mode: oag_race::Mode) -> [&str; 5] {
+    crate::plans::parts(&pick.circuit, &pick.class, &pick.team, mode, &pick.weapons)
 }
 
 #[must_use]
-pub fn plans_file(pick: &Pick) -> String {
-    format!("plans/{}.bin", plans_parts(pick).join("-"))
+pub fn plans_file(pick: &Pick, mode: oag_race::Mode) -> String {
+    format!("plans/{}.bin", plans_parts(pick, mode).join("-"))
 }
 
 pub struct Front {

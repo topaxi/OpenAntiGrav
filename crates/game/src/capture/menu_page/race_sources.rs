@@ -15,7 +15,7 @@
 pub(super) fn supply(
     model: &mut oag_ui::menu::Menu,
     title: &'static oag_title::Title,
-    tracks: &[oag_ui::menu::Choice],
+    (tracks, circuit): (&[oag_ui::menu::Choice], Option<&str>),
     teams: &[oag_raceplay::catalogue::Team],
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
@@ -53,10 +53,9 @@ pub(super) fn supply(
         oag_ui::menu::ValueSource::RaceModes,
         &oag_ui::menu::mode_choices(strings, &race_setup.modes(title)),
     );
-    model.supply(
-        oag_ui::menu::ValueSource::SpeedClasses,
-        &crate::unlock::race_page_classes(title, &crate::records::load()),
-    );
+    let mut classes = crate::unlock::race_page_classes(title, &crate::records::load());
+    crate::class_names::relabel(&mut classes, title, circuit, strings);
+    model.supply(oag_ui::menu::ValueSource::SpeedClasses, &classes);
     let rules = race.eliminator_rules(mode);
     let plain = |list: &[String]| {
         list.iter()
@@ -157,7 +156,15 @@ mod tests {
             },
             ..crate::settings::Settings::default()
         };
-        supply(&mut model, title, &[], &[], &setup, &strings, &settings);
+        supply(
+            &mut model,
+            title,
+            (&[], None),
+            &[],
+            &setup,
+            &strings,
+            &settings,
+        );
         model.open("race");
         model
     }
@@ -173,6 +180,54 @@ mod tests {
             Some(oag_ui::menu::Value::Text(text)) => text,
             other => panic!("{setting} shows {other:?}"),
         }
+    }
+
+    /// The SPEED CLASS row names the classes of the circuit picked: 2048's own in D to A+,
+    /// stored as `venom` all the same.
+    #[test]
+    fn the_speed_class_row_is_named_for_the_circuit_picked() {
+        let title = oag_2048::TITLE;
+        let strings = oag_ui::language::StringTable::default();
+        let setup = crate::boot::RaceSetup {
+            kill_targets: Vec::new(),
+            score_targets: Vec::new(),
+            score_target_default: None,
+            zone_targets: Vec::new(),
+            zone_target_default: None,
+            weapons: Vec::new(),
+            mode_data_held: Vec::new(),
+            network_modes_withheld: Vec::new(),
+        };
+        let shown = |circuit| {
+            let definition = oag_ui::menu::Definition::built_in(&strings).unwrap();
+            let mut model = oag_ui::menu::Menu::new(definition);
+            let settings = crate::settings::Settings::default();
+            supply(
+                &mut model,
+                title,
+                (&[], circuit),
+                &[],
+                &setup,
+                &strings,
+                &settings,
+            );
+            model.open("race");
+            let entry = model
+                .page()
+                .entries
+                .iter()
+                .find(|entry| entry.setting() == Some("race.class"))
+                .expect("a SPEED CLASS row");
+            let text = |value| match value {
+                Some(oag_ui::menu::Value::Text(text)) => text,
+                other => panic!("{other:?}"),
+            };
+            (text(entry.chosen()), text(model.shown(entry)))
+        };
+        let own = r"Data\art\published\environments\altima";
+        let hd = r"Data\art\published\DLC1\environments\anulpha";
+        assert_eq!(shown(Some(own)), ("venom".into(), "D CLASS".into()));
+        assert_eq!(shown(Some(hd)), ("venom".into(), "VENOM".into()));
     }
 
     /// The RACE page on a fresh profile shows a value on every row that has a

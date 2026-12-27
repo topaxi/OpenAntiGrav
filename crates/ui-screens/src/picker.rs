@@ -249,6 +249,8 @@ pub struct Picker {
     fixed_livery: Vec<bool>,
     /// Whether the screen has a Help overlay to open - see [`Self::set_help_available`].
     help_available: bool,
+    /// Whether the host opens a music playlist - see [`Self::hide_playlist_prompt`].
+    playlist_hidden: bool,
     /// Each entry's own description for the Help overlay, parallel to the entries - see
     /// [`Self::with_help_texts`].
     help_texts: Vec<Option<String>>,
@@ -272,6 +274,12 @@ impl Picker {
         if !available {
             self.help_open = false;
         }
+    }
+
+    /// For a host that opens no music playlist: the screen's `Music playlist` prompt, a button
+    /// and its word, is then not drawn.
+    pub fn hide_playlist_prompt(&mut self) {
+        self.playlist_hidden = true;
     }
 
     /// Gives each entry its own description for the Help overlay (`Team Help`'s `Team Ship Help`),
@@ -355,6 +363,7 @@ impl Picker {
             credits: Vec::new(),
             fixed_livery: Vec::new(),
             help_available: false,
+            playlist_hidden: false,
             help_texts: Vec::new(),
             descriptions: Vec::new(),
             help_open: false,

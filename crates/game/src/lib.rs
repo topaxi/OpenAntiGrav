@@ -31,6 +31,7 @@ pub mod benchmark;
 pub mod boot;
 pub mod campaign;
 pub mod capture;
+pub mod class_names;
 pub mod clip;
 pub mod cursor;
 pub mod custom_tracks;

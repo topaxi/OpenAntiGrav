@@ -166,6 +166,10 @@ pub(crate) struct CampaignStage {
     /// **HD only.** The flyer cards `Grid Selection` draws behind its
     /// widgets - see [`crate::flyer`]. `None` on every other title.
     pub(crate) flyers: Option<crate::flyer::Flyers>,
+    /// The booted title, whose circuits' words an event's class takes.
+    title_ref: &'static oag_title::Title,
+    /// Circuit id to folder, which names an event's speed class ([`crate::class_names`]).
+    circuit_folders: std::collections::HashMap<String, String>,
     /// **HD only.** A circuit's emblem for `Cell Selection`, by lowercased id.
     circuit_emblems: std::collections::HashMap<String, String>,
     /// The campaign editor, when this stage was opened for it: it takes the screen, the
@@ -206,6 +210,7 @@ pub(crate) struct CampaignStageArgs {
     pub(crate) records: oag_records::Store,
     pub(crate) flyers: Option<crate::flyer::Flyers>,
     pub(crate) circuit_emblems: std::collections::HashMap<String, String>,
+    pub(crate) circuit_folders: std::collections::HashMap<String, String>,
     pub(crate) custom: Option<crate::campaign::custom::Custom>,
 }
 
@@ -233,6 +238,7 @@ impl CampaignStage {
             records,
             flyers,
             circuit_emblems,
+            circuit_folders,
             custom,
         } = args;
 
@@ -326,6 +332,8 @@ impl CampaignStage {
             cell_cursor,
             flyers,
             circuit_emblems,
+            circuit_folders,
+            title_ref,
             editor: None,
             medal_art: oag_ui_screens::campaign::MedalArt::default(),
         };
@@ -890,7 +898,15 @@ impl CampaignStage {
         let medal_of = campaign_medal_of(records, campaign_title, &self.tiers);
         let build = |cells: Vec<race_campaign::Cell>| {
             let model = screens::cell_selection(cells, records, title, campaign_title, &self.tiers)
-                .with_medal_art(self.medal_art.clone());
+                .with_medal_art(self.medal_art.clone())
+                .with_class_words(&|cell| {
+                    crate::class_names::event_word(
+                        self.title_ref,
+                        &self.circuit_folders,
+                        cell,
+                        &self.strings,
+                    )
+                });
             match &self.custom {
                 Some(custom) => model
                     .with_fixed_locks(&|name| custom.fixed_lock(name, &medal_of))
@@ -1126,6 +1142,7 @@ mod tests {
             records: oag_records::Store::default(),
             flyers: None,
             circuit_emblems: std::collections::HashMap::new(),
+            circuit_folders: std::collections::HashMap::new(),
             custom: None,
         })
     }

@@ -242,6 +242,25 @@ fn two_title_modes(
     Some(modes.booted.iter().filter_map(offered).collect())
 }
 
+/// [`crate::class_names::name_union_rows`] off the catalogues already read; a circuit whose disc
+/// is still being read is named when `resupply_queries` runs again.
+fn name_union_rows(
+    menu: &mut menu::Menu,
+    titles: &[oag_ui_screens::shell::launcher::Candidate],
+    data: &mut DiscData,
+    union: &[menu::Choice],
+    strings: &oag_ui::language::StringTable,
+) {
+    crate::class_names::name_union_rows(menu, union, strings, |name, track| {
+        let candidate = titles.iter().find(|candidate| candidate.title() == name)?;
+        let title = candidate.playable()?;
+        let Some(Ok(catalogue)) = data.catalogue(&candidate.source) else {
+            return None;
+        };
+        Some((title, catalogue.track(track)?.location.clone()))
+    });
+}
+
 /// The custom tracks as TRACK offers them under CUSTOM: the scan's files, each unavailable
 /// with the reason when its host disc is not here or `craft` cannot race it.
 fn custom_track_choices(
@@ -275,6 +294,7 @@ impl Session {
     /// `changed` limits it to the queries that read that setting.
     pub(crate) fn resupply_queries(&mut self, changed: Option<&str>) {
         let strings = strings::project_table(self.settings.language.as_deref());
+        let union = self.speed_classes_union();
         let (titles, custom) = (&self.titles, &self.custom_tracks);
         let mut modes = ModeList {
             booted: self.shell.as_ref().map_or(&[][..], |shell| &shell.modes),
@@ -285,6 +305,10 @@ impl Session {
             title_lists::settle_queries(&mut stage.menu, mod_settings, changed, |query, args| {
                 query_lists(titles, custom, &strings, &mut modes, query, args)
             });
+            if let Some(shell) = &self.shell {
+                let menu = &mut stage.menu;
+                name_union_rows(menu, titles, modes.data, &union, &shell.strings);
+            }
         }
     }
 
@@ -297,11 +321,12 @@ impl Session {
     }
 
     /// [`Self::resupply_queries`] on a model not yet on screen.
-    pub(crate) fn resolve_menu_queries(&mut self, model: &mut menu::Menu, booted: &[menu::Choice]) {
+    pub(crate) fn resolve_menu_queries(&mut self, model: &mut menu::Menu, shell: &super::Shell) {
         let strings = strings::project_table(self.settings.language.as_deref());
+        let union = self.speed_classes_union();
         let (titles, custom) = (&self.titles, &self.custom_tracks);
         let mut modes = ModeList {
-            booted,
+            booted: &shell.modes,
             data: &mut self.disc_data,
         };
         title_lists::settle_queries(
@@ -310,6 +335,7 @@ impl Session {
             None,
             |query, args| query_lists(titles, custom, &strings, &mut modes, query, args),
         );
+        name_union_rows(model, titles, modes.data, &union, &shell.strings);
     }
 
     /// CRAFT TITLE's own offered list - [`craft_title_choices`]'s own doc

@@ -247,6 +247,9 @@ pub const TITLE: &Title = &Title {
     photo_shot: Some(oag_title::photo::Accumulation::HD),
     // HD's own recovery is unread; Pulse's law.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout Pulse"),
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::PULSE),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::HD),
     contact_cues: oag_title::contact_cue::ContactCues::Impulse(
         oag_title::pre_race::Sourced::measured(HD_IMPULSE_LAW),

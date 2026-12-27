@@ -74,11 +74,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `Data\particles` set, which is the era each circuit's own directory
     // already names.
     effect_dir: r"Data\particles",
-    effect_dir_by_circuit: &[(r"Data\environments2048\", r"Data\particles2048")],
+    effect_dir_by_circuit: &[(ENVIRONMENTS_2048, r"Data\particles2048")],
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: LINEAGES,
     class_rules: CLASS_RULES,
+    class_names: CLASS_NAMES,
     // **Zero-fabrication placeholder, not a finding.** `SameCircuit` is the
     // one `ZoneCircuit` variant that names no path at all - 2048's own shape,
     // picked here only because it requires inventing nothing. Omega's Zone
@@ -285,6 +286,13 @@ pub const DETONATOR_HANDLING: oag_title::zone_handling::ZoneHandling =
         rebound_jump_time: oag_title::pre_race::Sourced::inherited(2.0, "Wipeout HD"),
     };
 
+/// The 2048 circuits are raced in 2048's D to A+ classes, as 2048 names them; the HD and Fury
+/// circuits (`Data\Environments\`) keep HD's names.
+pub const CLASS_NAMES: &[oag_title::race::ClassNames] = &[oag_title::race::ClassNames {
+    circuits: r"Data\environments2048\",
+    names: oag_title::race::ClassNames::WIPEOUT_2048,
+}];
+
 /// Sol, the 2048 circuit, is raced in A and A+ alone: Track Select and the Tournament's list
 /// compare the circuit's name with `sol` under a mode of 2048's that is not Zone (v1.07
 /// `0x015b1fc2`, `0x015b4112`, `0x015b51cc`) and refuse the classes 0 to 2. No other circuit is
@@ -304,6 +312,9 @@ pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassR
     row_reason: "",
 }];
 
+/// Where Omega keeps 2048's circuits: the directory is what tells one from HD's.
+pub const ENVIRONMENTS_2048: &str = r"Data\environments2048\";
+
 /// The 2048-era circuits (`Data\Environments2048\`) are raced under 2048's rules: its HUD set,
 /// its layout grid and its Race Box lap counts.
 ///
@@ -315,7 +326,7 @@ pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassR
 /// The Race Box authors no lap count (`racebox.xml`'s `m_numOfLaps` is `0` for every 2048-mode
 /// entry), so the numbers are the executable's own.
 pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::CircuitLineage {
-    prefix: r"Data\environments2048\",
+    prefix: ENVIRONMENTS_2048,
     layouts: crate::hud::LAYOUTS_2048,
     art: crate::hud::ART_2048,
     grid: Some(oag_title::Platform::Vita),

@@ -151,8 +151,8 @@ pub type Still = (String, Vec<u8>);
 /// authored in this same file rather than in `Selection_Definition.xml`. See
 /// [`oag_ui_screens::picker::slideshow::Slideshow::read`].
 ///
-/// The stills are read through [`oag_pulse::read_image`], which is what
-/// finds a PS2 disc's `.pct` under a `.mip` name. One that is missing is
+/// The stills are read through [`oag_assets::Archives::read_texture`], which is
+/// what finds a PS2 disc's `.pct` under a `.mip` name. One that is missing is
 /// reported and left out, and the card it would have been on is left empty
 /// rather than substituted; a file that is missing altogether is an error
 /// the caller logs.
@@ -201,8 +201,8 @@ pub fn read_stills(
 ) -> Vec<Still> {
     let mut blobs = Vec::new();
     for src in sources {
-        match oag_pulse::read_image(archives, &src) {
-            Ok(blob) => blobs.push((src, blob)),
+        match archives.read_texture(&src) {
+            Ok((_, blob)) => blobs.push((src, blob)),
             Err(error) => report.push(format!("{src}: {error} - that card draws nothing")),
         }
     }

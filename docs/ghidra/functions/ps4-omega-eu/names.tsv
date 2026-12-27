@@ -338,3 +338,5 @@
 0x01296070	function	Race_PlaceGrid	95	grid-layout.md
 0x0137fe00	function	AiTrack_LocatePosition	88	grid-layout.md
 0x01380fc0	function	AiTrack_ProjectPosition	92	grid-layout.md
+0x01304ab0	function	Ship_Update	82	putting-craft-back.md
+0x017b1850	function	NativeShip_Update	84	putting-craft-back.md

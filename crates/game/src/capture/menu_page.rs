@@ -5,6 +5,7 @@
 use super::preview_pass::PreviewRequest;
 use anyhow::{Context, Result};
 use oag_mesh_render::mesh_render::Anisotropy;
+use oag_raceplay::ship_select::livery_row;
 
 /// A draw's clip: its index in the flattened list, plus `(left, right)` in
 /// screen space - what [`menu_page`] returns for the footer ticker and
@@ -343,17 +344,18 @@ pub(super) fn menu_page(
     let class = &settings.race.class;
     let raced = oag_raceplay::campaign::unlock::Raced { mode, class };
     let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
+    let circuit = crate::class_names::circuit_of(&offered, &settings.race.track);
     race_sources::supply(
         &mut model,
         title,
-        &track_choices,
+        (&track_choices, circuit),
         teams,
         race_setup,
         strings,
         settings,
     );
     let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
-    query_sources::supply(
+    let union = query_sources::supply(
         &mut model,
         title,
         &track_choices,
@@ -475,6 +477,11 @@ pub(super) fn menu_page(
     for (key, value) in crate::settings::menu_seeds(settings, anisotropy, title, platform) {
         model.seed(key, &value);
     }
+    // After the seed, which is what puts the saved circuit on a mod page's TRACK row.
+    crate::class_names::name_union_rows(&mut model, &union, strings, |name, id| {
+        let track = offered.iter().find(|track| track.id == id)?;
+        (name == title.name).then(|| (title, track.location.clone()))
+    });
     crate::settings::supply_reset(&mut model, title, platform, strings);
     crate::screen::offer_strength_row(&mut model, &screen_filters);
     crate::water_setting::offer_reflection_row(&mut model, title);
@@ -1129,25 +1136,21 @@ pub(super) fn picker_page(
                 .iter()
                 .map(|team| {
                     // The live screen's own rule: `session::picker::open_ship_picker`.
-                    let variants = oag_raceplay::ship_select::livery_row::ship_livery(
+                    let variants = livery_row::ship_livery(
                         title,
                         &team.id,
                         Some(team),
                         strings,
                         &saved,
                         model_gate,
-                        oag_raceplay::ship_select::livery_row::RaceOn {
+                        livery_row::RaceOn {
                             mode,
                             pictures: &crate::player_pictures::listed(
                                 title,
                                 &team.id,
                                 (
                                     mode,
-                                    oag_raceplay::ship_select::livery_row::circuit_hull(
-                                        title,
-                                        tracks,
-                                        &settings.race.track,
-                                    ),
+                                    livery_row::circuit_hull(title, tracks, &settings.race.track),
                                 ),
                             ),
                         },
@@ -1160,11 +1163,9 @@ pub(super) fn picker_page(
                     let own_entry =
                         oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode);
                     let models = if own_entry.is_some() {
-                        oag_raceplay::ship_select::livery_row::own_craft_model_cells()
+                        livery_row::own_craft_model_cells()
                     } else {
-                        oag_raceplay::ship_select::livery_row::model_cells(
-                            title, team, &variants, mode,
-                        )
+                        livery_row::model_cells(title, team, &variants, mode)
                     };
                     (
                         Entry {
@@ -1173,11 +1174,7 @@ pub(super) fn picker_page(
                             details: Details::Ship {
                                 loyalty: shows_loyalty
                                     .then(|| saved.loyalty_total(title, &team.id)),
-                                rating: oag_raceplay::ship_select::livery_row::ship_rating(
-                                    title,
-                                    Some(team),
-                                    mode,
-                                ),
+                                rating: livery_row::ship_rating(title, Some(team), mode),
                                 variants,
                                 stats,
                                 models,
@@ -1192,10 +1189,7 @@ pub(super) fn picker_page(
                 .unzip()
         }
     };
-    let skinned = oag_raceplay::ship_select::livery_row::skin_row(
-        title,
-        teams.iter().find(|t| t.id == settings.race.team),
-    );
+    let skinned = livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (
@@ -1210,7 +1204,7 @@ pub(super) fn picker_page(
     let mut picker =
         Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
             kind == Kind::Ship
-                && oag_raceplay::ship_select::livery_row::fixed_row(
+                && livery_row::fixed_row(
                     title,
                     team,
                     mode,
