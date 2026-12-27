@@ -201,6 +201,8 @@ fn a_seats_look_back_turns_its_own_view_and_no_other() {
 fn the_look_back_hud_marks_the_craft_behind() {
     let mut race = super::local_seat_fx::local_people(2, false);
     assert!(race.core.sim.course.is_some(), "the fixture lays a course");
+    // The HD family's look back keeps its HUD and always marks, whatever the head count.
+    race.view.look_back_hides_hud = false;
     let place = |race: &mut Race, slot: usize, x: f32, progress: f32| {
         let ship = &mut race.core.sim.world.ships[slot];
         ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
