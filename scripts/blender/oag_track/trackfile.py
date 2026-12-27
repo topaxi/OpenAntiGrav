@@ -493,6 +493,8 @@ def write_manifest(track, glb_name):
     if track.props:
         lines += ["", "[props]"]
         lines += [f"{_key(k)} = {float(track.props[k])!r}" for k in sorted(track.props)]
+    if track.previews:
+        lines += ["", "[preview]", "pictures = [" + ", ".join(_quote(n) for n in track.previews) + "]"]
     if track.art is not None:
         lines += ["", *artfile.manifest_lines(track.art)]
     else:
@@ -807,4 +809,5 @@ def read(manifest_path):
         list((m.get("channels") or {}).get("publishes", [])),
         _read_pad_rules(m),
         t.get("air_seconds"),
+        previews=list((m.get("preview") or {}).get("pictures", [])),
     )

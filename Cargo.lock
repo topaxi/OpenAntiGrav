@@ -4000,6 +4000,7 @@ dependencies = [
  "oag-ext-abi",
  "oag-race",
  "oag-schema",
+ "oag-testdata",
  "oag-vex",
  "serde",
  "serde_json",

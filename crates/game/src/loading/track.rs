@@ -99,7 +99,7 @@ impl TrackLoading {
 }
 
 /// An author's PNG as RGBA8.
-fn decode_png(path: &Path) -> Result<DecodedImage, String> {
+pub(crate) fn decode_png(path: &Path) -> Result<DecodedImage, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
     decoder.set_transformations(png::Transformations::normalize_to_color8());

@@ -92,7 +92,7 @@ impl<'a> TrackPage<'a> {
                 id: track.id.clone(),
                 label: label.clone(),
                 details: Details::Track {
-                    info: self.info(track),
+                    info: self.info(&track.entry_name()),
                     emblem: catalogue::track_emblem(self.title, track),
                     icon: catalogue::track_icon(self.title, track),
                     reversed: track.reversed,
@@ -117,31 +117,38 @@ impl<'a> TrackPage<'a> {
     /// off this build's own store, keyed the way the RECORDS page keys them, and an unset one
     /// draws the title's own empty value (`oag_title::FrontEnd::track_record_empty`). The
     /// distance is the host's to read, so the row holds a dash until then.
-    fn info(&self, track: &Track) -> [String; 3] {
+    #[must_use]
+    pub fn info(&self, entry_name: &str) -> [String; 3] {
         // HD's screen has no record rows in this slot: its two info rows are the length and
         // the race distance, both filled once the circuit is measured.
         if self.layout.hd_track.is_some() {
             return ["-".into(), "-".into(), "-".into()];
         }
-        let front_end = self.title.front_end;
-        if self.mode == Mode::Zone && front_end.is_some_and(|f| !f.track_zone_labels.is_empty()) {
-            let [zones, score] =
-                zone_panel_rows(self.title.name, &track.entry_name(), self.records);
-            return ["-".to_string(), zones, score];
-        }
-        let key = oag_records::Key::new(
-            self.title.name,
-            Some(&track.entry_name()),
-            self.mode.name(),
-            self.class.trim(),
-        );
-        let record = self.records.get(&key);
-        let empty = front_end.map_or("-", |f| f.track_record_empty);
-        let time = |total| {
-            oag_ui_screens::records::record_time(record, total).unwrap_or_else(|| empty.to_string())
-        };
-        ["-".to_string(), time(false), time(true)]
+        record_rows(self.title, self.records, self.mode, self.class, entry_name)
     }
+}
+
+/// The record rows of the info panel for the circuit filed under `entry_name`, which is a disc
+/// circuit's spline entry or an own circuit's `foreign:<id>`.
+fn record_rows(
+    title: &oag_title::Title,
+    records: &Store,
+    mode: Mode,
+    class: &str,
+    entry_name: &str,
+) -> [String; 3] {
+    let front_end = title.front_end;
+    if mode == Mode::Zone && front_end.is_some_and(|f| !f.track_zone_labels.is_empty()) {
+        let [zones, score] = zone_panel_rows(title.name, entry_name, records);
+        return ["-".to_string(), zones, score];
+    }
+    let key = oag_records::Key::new(title.name, Some(entry_name), mode.name(), class.trim());
+    let record = records.get(&key);
+    let empty = front_end.map_or("-", |f| f.track_record_empty);
+    let time = |total| {
+        oag_ui_screens::records::record_time(record, total).unwrap_or_else(|| empty.to_string())
+    };
+    ["-".to_string(), time(false), time(true)]
 }
 
 #[cfg(test)]
@@ -166,5 +173,41 @@ mod tests {
             zone_panel_rows(oag_pulse::TITLE.name, TRACK, &Store::default()),
             ["--", "--"]
         );
+    }
+
+    /// A race on an own circuit files under `foreign:<id>` (`oag_records::Key::raced`, as the
+    /// finished race does), and its row reads back its own time: not another own circuit's of
+    /// the same title and not a disc circuit's.
+    #[test]
+    fn an_own_circuits_lap_record_is_its_own() {
+        let title = oag_pulse::TITLE;
+        let key = |id: &str| {
+            oag_records::Key::raced(
+                title.name,
+                Some(&format!("foreign:{id}")),
+                "ignored",
+                Mode::TimeTrial.name(),
+                "venom",
+            )
+        };
+        let mut store = Store::default();
+        store.record(
+            key("halden"),
+            oag_records::Observation {
+                finished: true,
+                place: Some(1),
+                laps_completed: 3,
+                tick: 5_400,
+                best_lap_ticks: Some(1_800),
+                campaign_medal: None,
+                campaign_difficulty: None,
+                zone: None,
+            },
+        );
+        let rows = |name: &str| record_rows(title, &store, Mode::TimeTrial, "venom", name);
+        let empty = title.front_end.expect("front end").track_record_empty;
+        assert_ne!(rows("foreign:halden")[1], empty);
+        assert_eq!(rows("foreign:halden-two")[1], empty);
+        assert_eq!(rows(r"data\environments\16_track\track.vex")[1], empty);
     }
 }

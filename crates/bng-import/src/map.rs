@@ -93,6 +93,7 @@ pub(crate) fn map(wtrk: &Wtrk, track: &Track) -> anyhow::Result<OagTrack> {
         channels: Vec::new(),
         art: None,
         loading: None,
+        previews: Vec::new(),
         notes: report,
     })
 }
