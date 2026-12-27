@@ -78,8 +78,9 @@ track section. There is no distance figure. A single-player race builds no tags.
 Pure does the same, with a longer reach (full to 200 units, gone at 300) and three letters of the name:
 [hud-multiplayer-tags.md](../psp-pure-usa/hud-multiplayer-tags.md).
 
-**Ours differs:** `Race::hud_shown` is false while looking back, which drops the whole overlay, the tags with
-it, and Pure has no tags wired (`oag_title::HudLayouts::player_tags` is `None`).
+**Ours** does the same: the look-back is each view's readout (`Readout::hud_bare` on these two titles), which
+draws no HUD and keeps the name tags. `Race::hud_shown` does not ask about it, so the touch buttons and the
+other views of a split screen stay (`tests::look_back`, `tests::viewpoint`).
 
 ### The refusal: `0x08ab10d8`
 
@@ -294,7 +295,7 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
   player's craft not finished. Each press and release counts in `camera_cuts`, so the
   between-ticks blend, the motion blur and a temporal upscaler cut instead of sweeping.
 - `oag_raceplay::load::cameras` reads `<BackwardCamera>` and prints it in the load report.
-- `oag_title::RaceDefaults::look_back_hides_hud`: Pulse and Pure `true` (no HUD at all), HD,
+- `oag_title::RaceDefaults::look_back_hides_hud`: Pulse and Pure `true` (no HUD but the multiplayer tags), HD,
   Omega and 2048 `false` (the HUD draws, swapped to its look-back layer).
 - `oag_hud::reverse_view`: the look-back HUD. A view's `Readout::looking_back` draws only
   its `rear_markers` from the layout's `ReverseShipPos*` widgets, so a layout without them
