@@ -216,10 +216,6 @@ fn model(
     }
 }
 
-/// The screens of particle cover a picture may hold on the PSP: the GE pays for every pixel
-/// a blended quad covers, overdraw included (`ports/psp/README.md`, "Fill").
-const AREA_SCREENS: f32 = 3.0;
-
 pub struct Effects {
     /// First, so it is dropped before what the GE reads.
     _waits: gu::Waits,
@@ -229,8 +225,6 @@ pub struct Effects {
     /// The collision spark, drawn from the race's own pool.
     spark: Option<Arc<psys::Effect>>,
     psp_strips: bool,
-    /// The screens of cover the particle quads of one picture may take.
-    pub area: f32,
     underlay: Vec<GpuVertex>,
     additive: Vec<GpuVertex>,
     over: Vec<GpuVertex>,
@@ -264,7 +258,6 @@ impl Effects {
             sheet: Picture::of_4444(SIDE, height(&art.library), pixels),
             spark: art.spark.clone(),
             psp_strips: art.psp_strips,
-            area: AREA_SCREENS,
             underlay: Vec::new(),
             additive: Vec::with_capacity(LIST_QUADS * 6),
             over: Vec::with_capacity(LIST_QUADS * 6),
@@ -335,10 +328,6 @@ impl Effects {
                 near,
             );
         }
-        weight.fx_dropped = cone.keep_within(
-            &mut [&mut self.underlay, &mut self.over, &mut self.additive],
-            self.area,
-        ) as u32;
         weight.fx_build += crate::micros().wrapping_sub(from);
         weight.fx_live = race.stage().alive_count() as u32;
         let from = crate::micros();
@@ -360,19 +349,7 @@ impl Effects {
             }
         }
         weight.fx_submit += crate::micros().wrapping_sub(from);
-        // After the timing: what the quads cover is measured, not part of their cost.
-        let mut room = MOST_QUADS;
-        for list in [&self.underlay, &self.over, &self.additive] {
-            for quad in list.as_chunks::<6>().0 {
-                let needs = quads_of(quad);
-                if needs > room {
-                    break;
-                }
-                room -= needs;
-                weight.fx_quads += needs as u32;
-                weight.fx_area += cone.screens(quad);
-            }
-        }
+        weight.fx_quads += (MOST_QUADS - room) as u32;
     }
 }
 

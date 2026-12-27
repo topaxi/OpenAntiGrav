@@ -272,13 +272,6 @@ pub struct Flame {
 }
 
 impl Flame {
-    /// Holds a picture's particles to `screens` of cover instead of the port's own figure.
-    pub fn budget(&mut self, screens: f32) {
-        if let Some(effects) = &mut self.effects {
-            effects.area = screens;
-        }
-    }
-
     /// The disc's two textures, and each craft's nozzle off its own hull. What does not
     /// load is not drawn, and `report` says so.
     pub fn load(

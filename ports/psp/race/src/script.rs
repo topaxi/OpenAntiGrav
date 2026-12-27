@@ -1,7 +1,7 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
-//! `area=<screens>` sets the particle cover a picture may take, and `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
+//! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
 //! tick (`Field::heavy`).
 
 use crate::iso::Game;
@@ -98,8 +98,6 @@ pub struct Script {
     fire: Option<u64>,
     absorb: Option<u64>,
     heavy: Option<u64>,
-    /// `area=<screens>`: the particle cover the picture may take.
-    pub area: Option<f32>,
     pub give: Option<Weapon>,
     again: u32,
 }
@@ -125,8 +123,6 @@ impl Script {
                 script.absorb = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("heavy@") {
                 script.heavy = tick.parse().ok();
-            } else if let Some(screens) = word.strip_prefix("area=") {
-                script.area = screens.parse().ok();
             } else if let Some(times) = word.strip_prefix("again=") {
                 script.again = times.parse().unwrap_or(0);
             } else if let Some(name) = word.strip_prefix("give=") {

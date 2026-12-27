@@ -235,17 +235,16 @@ struct Second {
     lap: u32,
     /// A tick, mean: physics, AI, collision, rest.
     tick: [u32; 4],
-    /// The particles: a tick's advance, a picture's build and submit, the most alive, the most
-    /// quads and the most screens covered in a picture, the mean screens, and the most quads the
-    /// screen budget left out of one.
-    fx: [f32; 8],
+    /// The particles: a tick's advance, a picture's build and submit, the most alive and the
+    /// most quads in a picture.
+    fx: [f32; 5],
 }
 
 impl Second {
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
-            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3} {:5.2} {:5.2} {:5.2} {:5.0} {:5.0} {:5.1} {:5.1} {:5.0}",
+            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3} {:5.2} {:5.2} {:5.2} {:5.0} {:5.0}",
             self.craft,
             self.draws,
             self.vertices,
@@ -267,9 +266,6 @@ impl Second {
             self.fx[2],
             self.fx[3],
             self.fx[4],
-            self.fx[5],
-            self.fx[6],
-            self.fx[7],
         )
     }
 }
@@ -277,7 +273,7 @@ impl Second {
 /// The head of the table of [`Second::line`]s.
 const TABLE_HEAD: &str = "ms; frame: start to start; work: ticks+build+wait; last four: one tick\n\
 sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap \
- part bild subm  live quads area amax drop";
+ part bild subm  live quads";
 
 /// A frame longer than this missed a blank of a 59.94 Hz screen.
 const LATE: u32 = 17_500;
@@ -303,9 +299,6 @@ struct Running {
     fx_submit: u32,
     fx_live: u32,
     fx_quads: u32,
-    fx_area: f32,
-    fx_most_area: f32,
-    fx_dropped: u32,
 }
 
 impl Running {
@@ -337,9 +330,6 @@ impl Running {
                 (self.fx_submit / n) as f32 / 1000.0,
                 self.fx_live as f32,
                 self.fx_quads as f32,
-                self.fx_area / n as f32,
-                self.fx_most_area,
-                self.fx_dropped as f32,
             ],
         };
         let mut frames = core::mem::take(&mut self.frames);
@@ -1199,9 +1189,6 @@ fn race(
     let from_disc = asked_disc || course.from_iso;
     let script = script::Script::read();
     session.field.give = script.give;
-    if let Some(screens) = script.area {
-        flame.budget(screens);
-    }
     // Only a race the person starts and drives is theirs to keep.
     let counts = manual && quick == 0 && !script.drives();
     let mut keeper = records::Keeper::begin(report, &mut session.field, counts);
@@ -1488,9 +1475,6 @@ fn race(
         running.fx_submit += weight.fx_submit;
         running.fx_live = running.fx_live.max(weight.fx_live);
         running.fx_quads = running.fx_quads.max(weight.fx_quads);
-        running.fx_dropped = running.fx_dropped.max(weight.fx_dropped);
-        running.fx_area += weight.fx_area;
-        running.fx_most_area = running.fx_most_area.max(weight.fx_area);
         running.build += times.build;
         running.wait += times.wait;
         if !pausing.paused() && !session.field.race.core.sim.world.race[session.slot].finished {

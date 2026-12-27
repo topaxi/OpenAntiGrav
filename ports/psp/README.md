@@ -59,10 +59,6 @@ Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.
 against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
 wall sparks.
 
-The PSP holds 40 effect instances where the desktop holds 64 (`psys::MAX_INSTANCES`), 33 KB
-each: 1.3 MB against 2.1 MB. An unarmed race holds none. A full pool recycles the oldest trail
-hit or the instance with the fewest particles, as on the desktop.
-
 The PSP builds each particle quad list to 384 quads (`oag_fx::psys::Cull::most`). Unbounded, a
 player firing rockets without end on `16_Track` grew the lists past 1,900 quads and the lowest
 free fell to 4.49 MB; bounded it is 6.56 MB, and the same race without weapons given keeps its
@@ -71,15 +67,6 @@ drawn.
 
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
-
-### Fill
-
-The GE pays for every pixel a blended quad covers, overdraw included: a heavy moment on a PSP
-drew about 5 screens of fire on average and 13 at the worst, and endless rocket fire ran at 9
-pictures a second. The port holds a picture's particle quads to 3 screens of cover
-(`ViewCone::keep_within`, shared): quads over cells already full go, then the faintest and
-farthest. `quick.txt`'s `area=<screens>` sets another figure for a test. 3 is chosen, not
-measured.
 
 ### The menu
 
