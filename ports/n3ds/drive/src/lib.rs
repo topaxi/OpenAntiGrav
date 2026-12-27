@@ -9,6 +9,7 @@ pub mod countdown;
 pub mod disc_offer;
 pub mod field;
 pub mod folders;
+pub mod forced;
 pub mod fx;
 pub mod gantry;
 pub mod glow;

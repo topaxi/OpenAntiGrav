@@ -2,7 +2,8 @@
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
 //! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
-//! tick (`Field::heavy`), and `wreck@<tick>` destroys the nearest craft ahead at it.
+//! tick (`Field::heavy`). The words that force a moment for a still are
+//! `n3ds_drive::forced`'s.
 
 use crate::iso::Game;
 use alloc::format;
@@ -11,6 +12,7 @@ use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use n3ds_drive::Button;
+use n3ds_drive::forced::Forced;
 use n3ds_drive::replay::Pad;
 use oag_tables::weapons::Weapon;
 use psp::sys;
@@ -98,7 +100,7 @@ pub struct Script {
     fire: Option<u64>,
     absorb: Option<u64>,
     heavy: Option<u64>,
-    wreck: Option<u64>,
+    pub forced: Forced,
     pub give: Option<Weapon>,
     again: u32,
 }
@@ -124,8 +126,7 @@ impl Script {
                 script.absorb = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("heavy@") {
                 script.heavy = tick.parse().ok();
-            } else if let Some(tick) = word.strip_prefix("wreck@") {
-                script.wreck = tick.parse().ok();
+            } else if script.forced.take(word) {
             } else if let Some(times) = word.strip_prefix("again=") {
                 script.again = times.parse().unwrap_or(0);
             } else if let Some(name) = word.strip_prefix("give=") {
@@ -145,12 +146,7 @@ impl Script {
             || self.absorb.is_some()
             || self.give.is_some()
             || self.heavy.is_some()
-            || self.wreck.is_some()
-    }
-
-    /// Whether `tick` is the `wreck@` tick.
-    pub fn wrecks(&self, tick: u64) -> bool {
-        self.wreck == Some(tick)
+            || self.forced.any()
     }
 
     /// How far into the `heavy@` moment `tick` is, which starts half a second before it.

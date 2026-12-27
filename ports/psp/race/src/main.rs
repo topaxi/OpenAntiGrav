@@ -1169,6 +1169,9 @@ fn race(
     let from_disc = asked_disc || course.from_iso;
     let script = script::Script::read();
     session.field.give = script.give;
+    if script.forced.cockpit {
+        session.look_from(oag_display::display::CameraView::Internal);
+    }
     // Only a race the person starts and drives is theirs to keep.
     let counts = manual && quick == 0 && !script.drives();
     let mut keeper = records::Keeper::begin(report, &mut session.field, counts);
@@ -1341,9 +1344,8 @@ fn race(
         let mut particles = 0;
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
-            if script.wrecks(world_tick(&session)) {
-                session.field.wreck_ahead();
-            }
+            let tick = world_tick(&session);
+            script.forced.apply(&mut session.field, tick);
             if let Some(since) = script.heavy_since(world_tick(&session)) {
                 session.field.heavy(since);
             }

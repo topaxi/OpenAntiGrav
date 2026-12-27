@@ -333,14 +333,17 @@ fn fly_itself(session: &mut Session) {
 /// runs the same: the autopilot flies the person's craft (`--autopilot`), or with `hold`
 /// thrust is held (`--hold cross`); `back` also holds the rear view, `fire` presses square
 /// on the even ticks (`--press square`), `fire@` on that tick alone (as an `--input-script`
-/// does), `absorb@` circle likewise, and `give` keeps the pickup slot full (`--give`).
+/// does), `absorb@` circle likewise, and `give` keeps the pickup slot full (`--give`). The
+/// words that force a moment for a still are `n3ds_drive::forced`'s.
 fn fly_test(session: &mut Session, asked: &str) {
     session.field.leave_no_record();
     let mut words = asked.split_whitespace();
     let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
     let (mut hold, mut held, mut pressed, mut once, mut absorb) = (false, 0, 0, None, None);
+    let mut forced = n3ds_drive::forced::Forced::default();
     for word in words {
         match word {
+            _ if forced.take(word) => {}
             "hold" => (hold, held) = (true, held | Button::Cross.bit()),
             "back" => held |= Button::Triangle.bit(),
             "fire" => pressed |= Button::Square.bit(),
@@ -356,7 +359,11 @@ fn fly_test(session: &mut Session, asked: &str) {
     if !hold {
         session.field.race.core.sim.set_autopilot(true);
     }
+    if forced.cockpit {
+        session.look_from(oag_display::display::CameraView::Internal);
+    }
     for tick in 0..ticks {
+        forced.apply(&mut session.field, u64::from(tick));
         let mut down = if tick.is_multiple_of(2) { pressed } else { 0 };
         if once == Some(tick) {
             down |= Button::Square.bit();
