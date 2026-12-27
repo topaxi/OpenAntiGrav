@@ -281,6 +281,8 @@ fn main() -> Result<()> {
     oag_assets::record::start(Path::new(image));
     let mut handling = Vec::new();
     let mut sound = Sound::new(sound::RATE);
+    // Every team some grid has flown.
+    let mut dealt = BTreeSet::new();
     for &mode in &lists.modes {
         for Item { entry, .. } in lists.circuits.of(mode) {
             for Item { id: team, .. } in &lists.teams {
@@ -288,6 +290,7 @@ fn main() -> Result<()> {
                     let choice = choice(mode, entry, team, &class.id);
                     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
                     circuit_hulls.extend(field.circuit_hull);
+                    dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
                     field
                         .load_effects(image, &choice)
                         .map_err(|e| anyhow!("{e}"))?;
@@ -316,6 +319,24 @@ fn main() -> Result<()> {
             .map_err(|e| anyhow!("{e}"))?;
     }
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+    // A player's race deals its grid afresh, out of a roster that may be larger than one.
+    for team in title.teams {
+        let entry = field::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
+        if disc.archives.locate(&entry).is_some() && !dealt.contains(&team.id.to_lowercase()) {
+            let choice = choice(
+                oag_race::Mode::SingleRace,
+                &lists.circuits.race[0].entry,
+                team.id,
+                &lists.classes[0].id,
+            );
+            let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+            field
+                .load_effects(image, &choice)
+                .map_err(|e| anyhow!("{e}"))?;
+            dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
+            dealt.insert(team.id.to_lowercase());
+        }
+    }
     for Item { id: team, .. } in &lists.teams {
         let dir = title.race.handling_dir_for(team);
         let file = disc
@@ -545,30 +566,10 @@ fn main() -> Result<()> {
         }
     }
     // The whole grid's hulls, whichever team the person flies.
-    let mut grid = Field::load(
-        disc,
-        &choice(
-            oag_race::Mode::SingleRace,
-            &lists.circuits.race[0].entry,
-            &lists.teams[0].id,
-            &lists.classes[0].id,
-        ),
-    )
-    .map_err(|e| anyhow!("{e}"))?
-    .teams;
     let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
-    // Each race deals the grid afresh, out of a roster that may be larger than it.
-    for team in title.teams {
-        let entry = field::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
-        if kept.locate(&entry).is_some()
-            && !grid.iter().any(|held| held.eq_ignore_ascii_case(team.id))
-        {
-            grid.push(team.id.to_string());
-        }
-    }
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
-    for team in grid {
+    for team in dealt {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             // Zone's craft is the mode's, on whatever circuit.
             let circuits = circuit_hulls
