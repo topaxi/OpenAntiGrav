@@ -280,12 +280,12 @@ fn sun_occlusion(world: vec3<f32>) -> f32 {
 // How far a hull is pushed towards the sun before its depth is compared
 // against a `circuit_shade` map, in that map's `0..1` units. The map's depth
 // is the caller's reach plus the box's 7 units past the craft
-// (`oag_render::shadow::map::CIRCUIT_SHADE_HALF_EXTENT`), 384 units at
-// Omega's reach of 377, so this is about 0.08 of a unit, against the 0.14 of
+// (`oag_render::shadow::map::CIRCUIT_SHADE_HALF_EXTENT`), 762 units at
+// Omega's reach of 755, so this is about 0.08 of a unit, against the 0.14 of
 // `SELF_SHADOW_BIAS` over its 140-unit box. **Chosen, not measured**: the
 // original's slope and constant bias terms (`shadowCoeffs[2]`, `[3]`, `[7]`,
 // `[8]` and `[9]`) are unread.
-const CIRCUIT_SHADE_BIAS: f32 = 0.0002;
+const CIRCUIT_SHADE_BIAS: f32 = 0.0001;
 
 // How much sun reaches this point of a hull whose layer holds the circuit's
 // pieces near the craft and the craft in one depth map, `0.0` to `1.0`: nine
