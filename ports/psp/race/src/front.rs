@@ -22,6 +22,8 @@ use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::choice;
 use n3ds_drive::naming::Naming;
+use n3ds_drive::pause::{Asked, Pause, ViewPick};
+use oag_ui_screens::shell::pause::PauseScreens;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -170,6 +172,7 @@ pub struct Front {
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
+    pause_screens: PauseScreens,
 }
 
 impl Front {
@@ -205,6 +208,7 @@ impl Front {
             // The disc draws this console's own buttons.
             prompts: _,
             names,
+            pause_screens,
         } = shell::load(
             source,
             support,
@@ -291,6 +295,7 @@ impl Front {
             plugins,
             support: support.into(),
             placed,
+            pause_screens,
             board: end_race,
             pure_pages,
             pure_loaded: None,
@@ -409,9 +414,50 @@ impl Front {
         }
     }
 
-    /// The disc's pause screen for a race in `mode`.
-    pub fn pause_menu(&self, mode: &str) -> Result<Menu, String> {
-        shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)
+    /// The disc's pause pages for a race in `mode`, on the options as kept, the view the race
+    /// is on `now` taken over first ([`Pause::open`]).
+    pub fn pause_menu(
+        &mut self,
+        mode: &str,
+        view: &mut ViewPick,
+        now: oag_display::display::CameraView,
+    ) -> Result<Pause, String> {
+        let menu = shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)?;
+        let screens = self
+            .offer
+            .title()
+            .pause_menu
+            .and_then(|table| self.pause_screens.for_mode(table, mode));
+        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now);
+        if taken {
+            self.keep_view_row();
+        }
+        Ok(pause.with_screens(screens))
+    }
+
+    /// One tick on the pause pages: what was changed stands in the settings, and on the card once
+    /// its page is left.
+    pub fn pause_update(&mut self, pause: &mut Pause, input: &mut Input, start: bool) -> Asked {
+        let asked = pause.update(
+            input,
+            start,
+            &mut self.naming,
+            &mut self.settings.options,
+            self.offer.title(),
+            &self.strings,
+        );
+        if asked.write {
+            self.keep();
+        }
+        self.keep_name();
+        asked
+    }
+
+    /// Writes what the pause pages changed and did not write, as they close.
+    pub fn pause_close(&mut self, pause: &mut Pause) {
+        if pause.take_unwritten() {
+            self.keep();
+        }
     }
 
     /// The word the desktop's loading screen shows, over the page until the next press.
@@ -628,6 +674,7 @@ impl Front {
         self.strings = words.strings;
         self.language = words.language;
         self.board = words.end_race;
+        self.pause_screens = words.pause_screens;
         self.legend = words.legend;
         if let Some(legend) = &mut self.legend {
             legend.set_tag(self.naming.player().footer_tag(&title.profile));
@@ -664,12 +711,18 @@ impl Front {
     pub fn keep_camera_view(&mut self, view: oag_display::display::CameraView) {
         if self.settings.options.graphics.camera_view != view {
             self.settings.options.graphics.camera_view = view;
-            self.menu.seed(
-                "graphics.camera_view",
-                &oag_ui::menu::Value::Text(view.to_string()),
-            );
-            self.keep();
+            self.keep_view_row();
         }
+    }
+
+    #[inline(never)]
+    fn keep_view_row(&mut self) {
+        let view = self.settings.options.graphics.camera_view;
+        self.menu.seed(
+            "graphics.camera_view",
+            &oag_ui::menu::Value::Text(view.to_string()),
+        );
+        self.keep();
     }
 
     /// Writes a row changed on the page in view, as the program is left.
@@ -789,20 +842,26 @@ impl Front {
 
     /// Draws `menu`, a pause screen, over the race in the frame being built.
     #[inline(never)]
-    pub fn draw_pause(&mut self, menu: &mut Menu) {
+    pub fn draw_pause(&mut self, pause: &mut Pause) {
         self.skin.tick_pulse(1.0 / 60.0);
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
-        let list = shell::pause_list(
-            self.offer.title(),
+        let (menu, screens) = pause.drawn();
+        let mut list = shell::pause_list(
             menu,
-            &self.skin,
-            &self.frame,
-            self.legend.as_ref(),
-            rows,
-            self.pens,
+            shell::PauseArt {
+                title: self.offer.title(),
+                skin: &self.skin,
+                frame: &self.frame,
+                legend: self.legend.as_ref(),
+                rows,
+                pens: self.pens,
+                placed: &self.placed,
+                screens,
+            },
         );
+        list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
     }
 

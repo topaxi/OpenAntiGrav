@@ -31,6 +31,55 @@ pub struct PauseScreens {
     pub strings: StringTable,
 }
 
+/// A race's own screen out of [`PauseScreens`], and the screens its rows open as pages of their
+/// own (the QUIT and RESTART rows' confirm screens, the ghost list), where the title authors them.
+#[derive(Debug, Clone)]
+pub struct RaceScreens {
+    pub screen: crate::pause::PauseScreen,
+    pub opened: Vec<crate::pause::PauseScreen>,
+}
+
+impl PauseScreens {
+    /// The screens a race whose pause mode is `mode` draws; `None` where the disc's screen for it
+    /// did not read.
+    #[must_use]
+    pub fn for_mode(&self, table: &oag_title::PauseMenu, mode: &str) -> Option<RaceScreens> {
+        let authored = table.screen_for(mode);
+        let find = |name: &str| self.screens.iter().find(|screen| screen.name() == name);
+        Some(RaceScreens {
+            screen: find(authored.name)?.clone(),
+            opened: authored
+                .rows
+                .iter()
+                .filter_map(|row| row.opens)
+                .filter_map(|name| find(name).cloned())
+                .collect(),
+        })
+    }
+}
+
+impl RaceScreens {
+    /// The disc's screen the menu page `id` is drawn from: the pause screen, or the confirm screen
+    /// the page of one of its rows stands for.
+    #[must_use]
+    pub fn on_page(&self, id: &str) -> Option<&crate::pause::PauseScreen> {
+        if id == oag_ui::menu::PAUSE_PAGE {
+            return Some(&self.screen);
+        }
+        let name = id.strip_prefix(oag_ui::menu::SCREEN_PAGE_PREFIX)?;
+        self.opened.iter().find(|screen| screen.name() == name)
+    }
+
+    /// Every picture the screens name, once each.
+    #[must_use]
+    pub fn sprite_srcs(&self) -> std::collections::BTreeSet<&str> {
+        std::iter::once(&self.screen)
+            .chain(&self.opened)
+            .flat_map(crate::pause::PauseScreen::sprite_srcs)
+            .collect()
+    }
+}
+
 /// The textures the pause screens of a title that draws them from its definition file name, for
 /// the menus' sheet: every image and tile icon of each screen of [`oag_title::PauseMenu::screens`],
 /// of the screen it is nested in (a touch screen's panel and heading) and of the screens nested in

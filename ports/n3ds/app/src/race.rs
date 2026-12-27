@@ -18,6 +18,7 @@ use oag_ui_screens::prompt::hints::ButtonNames;
 use oag_ui_screens::tag_entry::Rows;
 use n3ds_drive::variants::Variants;
 use n3ds_drive::naming::Naming;
+use n3ds_drive::pause::{Pause, ViewPick};
 use ctru::prelude::*;
 use finished::Finished;
 use n3ds_drive::field::{self, Choice, Field};
@@ -33,7 +34,6 @@ use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
-use oag_ui::menu::{Action, Menu, MenuEvent};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
@@ -1175,7 +1175,8 @@ fn run(
     let mut board: Option<Finished> = None;
     let mut pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
     // The disc's pause page, where the data folder has the menu's extract.
-    let mut disc_pause: Option<Menu> = None;
+    let mut disc_pause: Option<(Pause, Naming)> = None;
+    let mut view_pick = ViewPick::new(options.graphics.camera_view);
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
@@ -1409,7 +1410,7 @@ fn run(
                     command = flow.press(Press::Confirm);
                 }
             }
-        } else if down.contains(KeyPad::START) {
+        } else if down.contains(KeyPad::START) && disc_pause.is_none() {
             command = flow.press(Press::Start);
             if command == Some(Command::Pause)
                 && let Some(shell) = &disc
@@ -1421,19 +1422,69 @@ fn run(
                     shell.title,
                     mode,
                 )
-                .ok();
+                .ok()
+                .map(|menu| {
+                    let naming = naming(&player, shell.names.clone());
+                    let screens = shell
+                        .title
+                        .pause_menu
+                        .and_then(|table| shell.pause_screens.for_mode(table, mode));
+                    let (pause, taken) = Pause::open(
+                        menu,
+                        &mut options,
+                        &mut view_pick,
+                        session.views.picked(),
+                    );
+                    if taken && !testing {
+                        picks::keep(&session.pick, &options);
+                    }
+                    (pause.with_screens(screens), naming)
+                });
                 // What is held as START is pressed is not a press on the page.
                 menu_input.begin_frame(menu_held(hid.keys_held()));
             }
-        } else if let (true, Some(page)) = (flow.paused(), &mut disc_pause) {
-            menu_input.begin_frame(menu_held(hid.keys_held()));
-            for event in page.update(&mut menu_input) {
-                command = match event {
-                    MenuEvent::Fired(Action::RestartRace) => flow.choose(flow::Pause::Restart),
-                    MenuEvent::Fired(Action::QuitRace) => flow.choose(flow::Pause::Quit),
-                    MenuEvent::Closed => flow.press(Press::Back),
-                    _ => continue,
-                };
+        } else if let (true, Some((page, naming)), Some(shell)) =
+            (flow.paused(), &mut disc_pause, &mut disc)
+        {
+            let keys = hid.keys_held();
+            let mut held = menu_held(keys);
+            // The delete the name prompt names.
+            if naming.is_open() && keys.contains(KeyPad::Y) {
+                held |= Button::Square.bit();
+            }
+            menu_input.begin_frame(held);
+            let asked = page.update(
+                &mut menu_input,
+                down.contains(KeyPad::START),
+                naming,
+                &mut options,
+                shell.title,
+                &shell.strings,
+            );
+            if asked.changed {
+                audio.set_mix(&options.audio);
+                let mix = &options.audio;
+                link.line(&format!(
+                    "mix: music {} sfx {} speech {} order {}",
+                    mix.music_volume, mix.sfx_volume, mix.speech_volume, mix.music_order
+                ));
+            }
+            if let Some(changed) = naming.take_changed() {
+                player = changed;
+                menu_gpu::tag(shell, &player, offer.title());
+                if !testing {
+                    picks::keep_player(&player);
+                }
+            }
+            if asked.write && !testing {
+                picks::keep(&session.pick, &options);
+            }
+            if asked.restart {
+                command = flow.choose(flow::Pause::Restart);
+            } else if asked.quit {
+                command = flow.choose(flow::Pause::Quit);
+            } else if asked.resume {
+                command = flow.press(Press::Back);
             }
         } else if flow.paused() {
             let press = [
@@ -1448,15 +1499,19 @@ fn run(
                 command = flow.press(press);
             }
         }
-        if !flow.paused() {
-            disc_pause = None;
+        if !flow.paused()
+            && let Some((mut page, _)) = disc_pause.take()
+            && page.take_unwritten()
+            && !testing
+        {
+            picks::keep(&session.pick, &options);
         }
         // A write can take 200 ms: only where the race stands still.
         if menu.is_none()
             && (flow.paused() || finished || command == Some(Command::Leave))
-            && options.graphics.camera_view != session.views.picked()
+            && let Some(view) = view_pick.taken(session.views.picked())
         {
-            options.graphics.camera_view = session.views.picked();
+            options.graphics.camera_view = view;
             if !testing {
                 picks::keep(&session.pick, &options);
             }
@@ -1650,6 +1705,7 @@ fn run(
             // The finished race's screen is not over the new one's first picture.
             board = None;
             apply_options(&options, &mut session, &mut audio);
+            view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
             // In a build that carries its data, ZL held as a race begins runs it silent.
             let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
@@ -1745,8 +1801,13 @@ fn run(
             listed = screens.list(shell);
         } else if let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc) {
             listed = menu_gpu::page(shown_menu, shell);
-        } else if let (true, Some(page), Some(shell)) = (flow.paused(), &mut disc_pause, &mut disc) {
+        } else if let (true, Some((page, naming)), Some(shell)) =
+            (flow.paused(), &mut disc_pause, &mut disc)
+        {
             listed = menu_gpu::pause_page(page, shell);
+            if let Some(list) = &mut listed {
+                list.extend(naming.draw(&shell.skin));
+            }
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = shown.list(shell);
         }

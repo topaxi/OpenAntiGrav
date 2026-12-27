@@ -344,7 +344,10 @@ fn one_race(
         &course,
         pausing,
     ) {
-        // RESTART RACE and RACE AGAIN.
+        // RESTART RACE and RACE AGAIN, on the rows as the pause left them.
+        if let Some(options) = pausing.options() {
+            course.options = options;
+        }
         dealer.again(&mut course.choice, clock());
         say_luck(&mut report_race, &course.choice);
         // The new race loads beside the pictures the last one drew.
