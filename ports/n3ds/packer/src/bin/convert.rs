@@ -664,6 +664,10 @@ fn main() -> Result<()> {
         let to = PathBuf::from(format!("weapon-{name}.pack"));
         pack(out, image, entry, to, &["--weapon"])?;
     }
+    // A Cannon round's model, for a title whose round flies as one.
+    if let Some(entry) = models.cannon {
+        pack(out, image, entry, PathBuf::from("weapon-cannon.pack"), &["--weapon"])?;
+    }
 
     // The blasts' and the shields' models, each left out where the disc has none.
     for model in EffectModel::ALL {

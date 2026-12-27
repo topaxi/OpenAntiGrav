@@ -63,7 +63,7 @@ impl Race {
     #[must_use]
     pub(crate) fn cannon_model_matrices(&self, draw: &CannonDraw) -> Vec<Mat4> {
         let Some(look) = draw.look else {
-            let mut matrices = self.projectile_model_matrices(oag_tables::weapons::Weapon::Cannon);
+            let mut matrices = self.cannon_round_model_matrices();
             matrices.extend(self.detonator_cannon_matrices());
             return matrices;
         };
