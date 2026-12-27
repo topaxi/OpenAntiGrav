@@ -199,7 +199,7 @@ pub struct ViewSetup {
     pub wingtip: Option<crate::wingtip::WingtipDraw>,
     /// The circuit's authored cameras, where the player's camera stands once
     /// their craft is destroyed - see `race::destroy_camera`. Empty off Pulse.
-    pub destroy_stations: Vec<oag_render::camera::destroy::Station>,
+    pub destroy_stations: Vec<oag_mesh::camera::destroy::Station>,
     /// The circuit's pre-race flyby, dormant until a windowed session begins it - see
     /// `race::intro_camera`. `None` where the title plays none (`oag_title::pre_race`) and on a circuit with no
     /// `start_grid.vex`.
@@ -222,7 +222,7 @@ pub struct ViewSetup {
     /// The cockpit view's five values, from `<InternalCamera>`.
     pub internal: InternalParams,
     /// The look-back view's three read values, from `<BackwardCamera>`.
-    pub backward: oag_render::camera::backward::BackwardParams,
+    pub backward: oag_mesh::camera::backward::BackwardParams,
     /// Each grid slot's `engine_flare` locator, in **that slot's own hull's**
     /// model space. Slot 0 is the player's.
     ///
@@ -501,7 +501,7 @@ impl ViewSetup {
                 length: 0.0,
                 pitch: 0.0,
             },
-            backward: oag_render::camera::backward::BackwardParams {
+            backward: oag_mesh::camera::backward::BackwardParams {
                 fov: 0.0,
                 length: 0.0,
                 pitch: 0.0,

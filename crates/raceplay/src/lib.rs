@@ -140,6 +140,10 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
+#[cfg(feature = "view")]
+use oag_mesh::camera::chase::Chase;
+#[cfg(feature = "view")]
+use oag_mesh::camera::internal::InternalParams;
 #[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
@@ -159,10 +163,6 @@ use oag_race::chase_rig::{ChaseParams, Target};
 use oag_race::recovery::{PLAYER_RESCUE_HALF_WIDTHS, RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP};
 use oag_race::sight;
 use oag_race::{Course, Mode, RaceState};
-#[cfg(feature = "view")]
-use oag_render::camera::chase::Chase;
-#[cfg(feature = "view")]
-use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
 #[cfg(feature = "view")]
@@ -204,6 +204,8 @@ pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
+#[cfg(feature = "camera")]
+pub mod race_camera;
 mod repeat_falls;
 #[cfg(feature = "fx")]
 mod sections;
@@ -590,7 +592,7 @@ pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
 use assets::{unrecovered_or_absent, untextured_note};
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 use camera::target_of;
 #[cfg(all(test, feature = "view"))]
 pub(crate) use drawable::Uniforms;
@@ -997,6 +999,9 @@ pub struct Race {
     /// The exhausts of a race with no view, see [`craft_fx`].
     #[cfg(all(feature = "fx", not(feature = "view")))]
     fx: Box<craft_fx::CraftFx>,
+    /// The follow camera of a race with no view, see [`race_camera`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    camera: Box<race_camera::RaceCamera>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].

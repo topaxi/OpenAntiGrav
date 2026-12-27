@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn a_demo_is_watched_through_the_spectator_director_from_its_first_tick() {
         use crate::finish_camera::{FinishCamera, SPECTATOR_SEED, ViewMode};
-        let station = |x: f32| oag_render::camera::destroy::Station {
+        let station = |x: f32| oag_mesh::camera::destroy::Station {
             eye: Vec3::new(x, 30.0, 0.0),
             aim: Vec3::new(x - 390.0, 0.0, 0.0),
         };
@@ -190,11 +190,11 @@ mod tests {
             crate::extensions::Prepared::default(),
         );
         race.force_shake(1.0);
-        assert!(race.view.contact.shake.active());
+        assert!(race.view.rig.shake.active());
         race.fly_as_demo(&oag_title::demo::Demo::PULSE);
         race.force_shake(1.0);
         race.tick(&oag_gameplay::PlayerInputs::default());
-        assert!(!race.view.contact.shake.active());
+        assert!(!race.view.rig.shake.active());
     }
 
     #[test]

@@ -203,8 +203,8 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
     screen_scale: f32,
-    /// The camera's GRAPHICS rows.
-    pub lens: crate::lens::Lens,
+    /// The FIELD OF VIEW row, which a draw composes into the camera.
+    pub fov: oag_display::display::Fov,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
     /// the player's own best once [`Self::chase`] has run.
     pub(crate) record: Option<oag_hud::RecordTarget>,
@@ -322,7 +322,7 @@ impl Field {
             filing,
             hud,
             screen_scale: 1.0,
-            lens: crate::lens::Lens::default(),
+            fov: Default::default(),
             hulls,
             slot_hulls,
             race,
@@ -394,12 +394,16 @@ impl Field {
 
     /// Takes the camera rows that apply to this race while it runs.
     pub fn follow_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.lens.follow(graphics, self.title);
+        self.fov = graphics.fov;
+        let sinks = self.title.looks.sinking_chase_camera.applies_everywhere();
+        self.race
+            .set_chase_camera(graphics.chase_camera.flown(sinks));
     }
 
     /// Takes the camera rows a race reads once, as it loads.
     pub fn load_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.lens.load(graphics, self.title);
+        self.follow_camera(graphics);
+        self.race.set_boost_fov_kick(graphics.boost_fov_kick);
     }
 
     /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
@@ -576,8 +580,9 @@ impl Field {
 
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
-        self.looking_back = player.buttons.is_held(crate::Button::Triangle)
-            && !self.race.core.sim.world.race[slot].finished;
+        self.race
+            .set_look_back(player.buttons.is_held(crate::Button::Triangle));
+        self.looking_back = self.race.looking_back();
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         if let Some(weapon) = self.give {
@@ -587,8 +592,6 @@ impl Field {
         self.race.tick(&inputs);
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
-        self.lens
-            .step(ship.physics.pad_timer > 0.0, self.race.core.sim.dt());
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
         let absorbing = self.race.absorb_window_active(slot);

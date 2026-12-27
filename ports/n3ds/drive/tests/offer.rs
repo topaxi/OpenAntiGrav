@@ -409,7 +409,20 @@ fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
     use oag_raceplay::front::options::Graphics;
     let (image, offer) = offer_of("pulse-psp-eu.chd");
     let mut field = Field::load(&image, &choice(&offer.first(), &offer)).expect("the race");
-    let authored = 1.0_f32;
+    // At rest, so the speed's own widening is out of the angle.
+    let angle = |field: &mut Field| {
+        let slot = field.race.core.player_slot();
+        field.race.core.sim.world.ships[slot]
+            .physics
+            .body
+            .linear_velocity = Default::default();
+        let fov = field.fov;
+        field.race.camera_picture(fov, 400.0 / 240.0).fov
+    };
+    let plain = {
+        field.load_camera(&Graphics::default());
+        angle(&mut field)
+    };
     let graphics = Graphics {
         fov: "125".parse().expect("a percent"),
         chase_camera: oag_display::display::ChaseCamera::Original,
@@ -417,22 +430,22 @@ fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
     };
     field.load_camera(&graphics);
     assert_eq!(
-        field.lens.chase_camera(),
+        field.race.chase_camera(),
         oag_display::display::ChaseCamera::Original
     );
-    let set = field.lens.widen(authored);
-    assert!(set > authored, "{set}");
+    let set = angle(&mut field);
+    assert!(set > plain, "{plain} {set}");
     let slot = field.race.core.player_slot();
     for _ in 0..30 {
         field.race.core.sim.world.ships[slot].physics.pad_timer = 1.0;
         field.tick(InputSnapshot::default());
     }
-    let boosted = field.lens.widen(authored);
+    let boosted = angle(&mut field);
     assert!(boosted > set, "{set} {boosted}");
     field.load_camera(&Graphics {
         boost_fov_kick: "0".parse().expect("off"),
         ..graphics
     });
     field.tick(InputSnapshot::default());
-    assert_eq!(field.lens.widen(authored), set);
+    assert_eq!(angle(&mut field), set);
 }

@@ -193,7 +193,7 @@ Mods are the player's own choice, in the trust model of
 on the same race: what `slot`'s camera would see through a pair of portals at two lap progresses. The
 engine draws the scene from there into one reused 960x540 texture of the scene's own format, and every
 shader of the race reads it. Re-sent each tick it should hold, never hashed, absent from `oag-server`.
-`oag.window` in the mod examples is the example. Code: `oag_render::camera::portal` (the maths),
+`oag.window` in the mod examples is the example. Code: `oag_mesh::camera::portal` (the maths),
 `oag_raceplay::portal_view` (the frames, off the road), `Scene::draw_portal_view`
 (`scene/portal_view.rs`).
 

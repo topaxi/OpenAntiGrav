@@ -1,4 +1,4 @@
-//! Drives `oag_render::camera::chase` with the original's own per-tick craft
+//! Drives `oag_mesh::camera::chase` with the original's own per-tick craft
 //! pose and checks the eye it produces against the original's own camera.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs a disc image (for the ship's
@@ -64,9 +64,9 @@ use std::path::{Path, PathBuf};
 
 use oag_core::math::Vec3;
 use oag_display::display::ChaseCamera;
+use oag_mesh::camera::chase::Chase;
 use oag_race::chase_rig::Target;
 use oag_raceplay as race;
-use oag_render::camera::chase::Chase;
 
 /// The largest per-tick eye error, in world units, this comparison may show.
 ///

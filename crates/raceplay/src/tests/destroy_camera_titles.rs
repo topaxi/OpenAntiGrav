@@ -1,11 +1,11 @@
 //! The destroy camera's per-title laws (`docs/ghidra/functions/ps3-hdfury-eu/destroy-camera.md`):
 //! HD's mode 8, 2048's and Omega's mode 9 with the hold view, HD's Zone end orbit, and Pulse's
-//! mode 5 unchanged. The laws themselves are pinned in `oag_render::camera::destroy`.
+//! mode 5 unchanged. The laws themselves are pinned in `oag_mesh::camera::destroy`.
 
 use super::*;
 use crate::destroy_camera::DestroyCamera;
+use oag_mesh::camera::destroy::{Basis, Station};
 use oag_physics::CraftState;
-use oag_render::camera::destroy::{Basis, Station};
 use oag_title::destroyed::DestroyedCraft;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -234,7 +234,7 @@ fn vita_holds_the_view_still_after_the_hand_back_until_the_craft_races_again() {
     ticks_on_the_station(&mut race, 600).expect("hands back");
     let held = race.view.destroy_camera_now().expect("the hold view");
     assert_eq!(held.basis, Basis::LookAt);
-    assert_eq!(held.fov, oag_render::camera::destroy::HOLD_FOV);
+    assert_eq!(held.fov, oag_mesh::camera::destroy::HOLD_FOV);
     let eye_then = held.eye;
     assert_ne!(
         eye_then,
@@ -284,12 +284,12 @@ fn zone_race_at(destroyed: DestroyedCraft, speed: f32) -> Race {
         length: 13.0,
         ..Default::default()
     };
-    race.view.chase_params.pos_length = 8.6;
-    race.view.chase_params.pos_height = 1.3;
+    race.view.rig.params.pos_length = 8.6;
+    race.view.rig.params.pos_height = 1.3;
     race.core.sim.world.ships[0].physics.body.linear_velocity = Vec3::NEG_Z * speed;
-    race.view.camera = oag_render::camera::chase::Chase::snapped(
+    race.view.rig.chase = oag_mesh::camera::chase::Chase::snapped(
         race.view.camera_target(&race.core),
-        &race.view.chase_params,
+        &race.view.rig.params,
     );
     race
 }
@@ -384,12 +384,12 @@ fn hd_zone_end_orbit_never_puts_the_eye_inside_the_hull() {
 #[test]
 fn a_zone_death_in_the_cockpit_view_takes_the_same_orbit() {
     let mut race = hd_zone_race_at(0.0);
-    race.view.internal_params.length = 3.0;
-    race.view.internal_params.height = 0.0;
+    race.view.rig.rigs.internal.length = 3.0;
+    race.view.rig.rigs.internal.height = 0.0;
     race.set_camera_view(oag_display::display::CameraView::Internal);
-    race.view.camera = oag_render::camera::chase::Chase::snapped(
+    race.view.rig.chase = oag_mesh::camera::chase::Chase::snapped(
         race.view.camera_target(&race.core),
-        &race.view.chase_params,
+        &race.view.rig.params,
     );
     set_player(&mut race, CraftState::Destroyed);
     let craft = race.core.sim.world.ships[0].physics.body.position;

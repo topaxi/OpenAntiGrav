@@ -17,7 +17,7 @@ pub const NEAR_PLANE: f32 = 1.0;
 /// The two conventions differ by a sign, and this is the only place that is
 /// reconciled.
 ///
-/// `oag_render::camera::chase` documents `pos_length` as a **positive distance
+/// `oag_mesh::camera::chase` documents `pos_length` as a **positive distance
 /// behind** and computes the eye as `position - forward * pos_length`. The disc
 /// stores a **signed offset along forward**: every `<ExternalCameraFar>` and
 /// `<ExternalCameraClose>` block observed has it negative, and the *close* camera's
@@ -142,7 +142,7 @@ pub fn hull_draw_factor(title: &oag_title::Title, mode: oag_race::Mode) -> f32 {
 /// `oag_title::Detonator::camera_scale`. The Pulse and Pure scale does not vary by mode.
 ///
 /// **`<InternalCamera>` is deliberately *not* scaled** - see
-/// `oag_render::camera::internal`. The original's internal rig reads this global
+/// `oag_mesh::camera::internal`. The original's internal rig reads this global
 /// nowhere, and the cockpit eye was measured at `+3.000` against an authored
 /// `length` of `3`. Counterintuitive next to the two external blocks, and
 /// measured twice, so it stays.
@@ -166,7 +166,7 @@ pub fn chase_params(block: handling::ExternalCamera) -> ChaseParams {
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 /// The chase camera's view of a ship.
 ///
 /// Three vectors rather than a ship, because `oag-render` may not see a gameplay
@@ -214,7 +214,7 @@ impl Race {
                 .viewpoints
                 .shake_of(slot)
                 .is_some_and(|s| s.active()),
-            None => self.view.camera_override.is_none() && self.view.contact.shake.active(),
+            None => self.view.camera_override.is_none() && self.view.rig.shake.active(),
         };
         if !shaking {
             return Mat4::IDENTITY;
@@ -268,10 +268,10 @@ impl Race {
     /// a capture can show a hard hit without producing one. The shake's phase
     /// draw is its own seeded stream, so the same call twice shakes the same.
     pub fn force_shake(&mut self, severity: f32) {
-        self.view.contact.shake.arm(
+        self.view.rig.shake.arm(
             severity.clamp(0.0, 1.0),
-            oag_render::camera::shake::Side::Elsewhere,
-            &mut self.view.contact.shake_rng,
+            oag_mesh::camera::shake::Side::Elsewhere,
+            &mut self.view.rig.shake_rng,
         );
     }
 
@@ -282,7 +282,7 @@ impl Race {
     /// it again at the usual rate. Widens nothing under
     /// [`oag_display::display::BoostFovKick::OFF`].
     pub fn force_boost_kick(&mut self, open: f32) {
-        self.view.boost_kick = open.clamp(0.0, 1.0);
+        self.view.rig.boost_kick = open.clamp(0.0, 1.0);
     }
 
     /// Raises a HUD message line - `id` is a language-table id, `good` its
@@ -624,32 +624,6 @@ impl Race {
     }
 }
 
-/// The last two steps of every view's vertical field of view: the boost kick, then the fit to
-/// the window's aspect. `authored` has already passed the player's setting.
-///
-/// The kick is composed *after* the setting, so a player who has widened the field gets the
-/// same proportional kick rather than a fixed number of degrees. The zero case returns the
-/// input untouched rather than through `atan(tan(x))`, for the reason `Fov::apply` gives:
-/// every capture taken before this effect existed has to stay bit-identical.
-#[cfg(feature = "view")]
-pub(super) fn finish_vertical_fov(
-    authored: f32,
-    offset_deg: f32,
-    kick: f32,
-    gain: f32,
-    aspect: f32,
-) -> f32 {
-    // A module's `fov-offset`: zero skips the arithmetic, so a race with none is bit-identical.
-    let authored = if offset_deg == 0.0 {
-        authored
-    } else {
-        (authored + offset_deg.to_radians())
-            .clamp(FOV_GUARD_DEG.0.to_radians(), FOV_GUARD_DEG.1.to_radians())
-    };
-    let kicked = crate::boost_kicked_fov(authored, kick, gain);
-    oag_render::camera::fit_vertical_fov(kicked, AUTHORED_ASPECT, aspect)
-}
-
 #[cfg(feature = "view")]
 impl RaceView {
     /// The craft the chase camera follows, at the pose it is drawn at: the simulation's plus
@@ -674,11 +648,11 @@ impl RaceView {
     /// per-craft camera object both tripods share, not a property of one view,
     /// but an override exists to reproduce a captured pose exactly and the
     /// shake's phase is randomised, so a matched-pose comparison must not see
-    /// it. See `oag_render::camera::shake`.
+    /// it. See `oag_mesh::camera::shake`.
     ///
     /// The shake turns the camera about its own up and forward as it stands in
     /// `base` this tick, in the original's own order and sense: see
-    /// `oag_render::camera::shake`, measured against the running original.
+    /// `oag_mesh::camera::shake`, measured against the running original.
     ///
     /// Inside the window's draw this is blended from the previous tick toward
     /// this one by the draw alpha - see [`super::between_ticks`]. Everywhere
@@ -717,7 +691,7 @@ impl RaceView {
     /// as that refusal. See `docs/ghidra/functions/psp-pulse-usa/look-back.md`.
     #[must_use]
     pub fn looking_back(&self, core: &SimRace) -> bool {
-        self.look_back[core.player_slot()]
+        self.rig.look_back[core.player_slot()]
             && self.camera_override.is_none()
             && self.destroy_camera_now().is_none()
             && !core.sim.world.race[core.player_slot()].finished
@@ -730,8 +704,8 @@ impl RaceView {
             return base;
         }
         // The camera turned about its own up and forward, the eye fixed:
-        // see `oag_render::camera::shake::Shake::apply`.
-        self.contact.shake.apply(base)
+        // see `oag_mesh::camera::shake::Shake::apply`.
+        self.rig.shaken(base)
     }
 
     /// [`crate::Race::view_unshaken`] as this tick leaves it, never blended.
@@ -744,42 +718,21 @@ impl RaceView {
         if let Some(destroyed) = self.destroy_camera_now() {
             return destroyed.view();
         }
-        let target = self.camera_target(core);
-        if self.looking_back(core) {
-            // Rigid and snapped, as the original swaps the published tripod: see
-            // `oag_render::camera::backward`. The chase eye below keeps advancing while held,
-            // so letting go snaps back to a live chase view.
-            let ship = core.ship();
-            return oag_render::camera::backward::view(
-                target,
-                &self.backward_params,
-                ship.physics.roll_phase,
-                ship.physics.steer_lean,
-                self.look_back_lift(core, core.player_slot()),
-            );
-        }
-        if self.camera_view == oag_display::display::CameraView::Internal {
-            // Rigid, so there is no per-tick state to advance and nothing to
-            // snap: the cockpit is bolted to the hull. The roll phase rides
-            // along so the cockpit view rolls with the manoeuvre too - see
-            // `oag_render::camera::internal::view`. A Quake's wave lifts the eye
-            // where `RaceView::cockpit_quake_lift` says; the simulation's height is
-            // computed either way, for the hit gate.
-            let quake_lift = self.cockpit_quake_lift(core);
-            oag_render::camera::internal::view(
-                target,
-                &self.internal_params,
-                core.ship().physics.roll_phase,
-                core.ship().physics.camera_lean,
-                quake_lift,
-            )
-        } else {
-            let camera = self.viewpoints.chase_camera.for_view(self.camera_view);
-            crate::weapons::ridden_view(
-                self.camera.view_with(target, &self.chase_params, camera),
-                self.wave_ride(core, core.player_slot()),
-            )
-        }
+        let ship = &core.ship().physics;
+        let followed = crate::race_camera::Followed {
+            target: self.camera_target(core),
+            roll_phase: ship.roll_phase,
+            steer_lean: ship.steer_lean,
+            camera_lean: ship.camera_lean,
+        };
+        // Each view authors its own lift for a Quake's wave; the simulation's height is computed
+        // either way, for the hit gate.
+        let lifts = crate::race_camera::Lifts {
+            ride: self.wave_ride(core, core.player_slot()),
+            back: self.look_back_lift(core, core.player_slot()),
+            cockpit: self.cockpit_quake_lift(core),
+        };
+        self.rig.view(followed, self.looking_back(core), lifts)
     }
 
     /// The camera's own world position, from the view matrix it produces.
@@ -799,14 +752,14 @@ impl RaceView {
     /// **`<ExternalCameraFar fov>`'s unit is vertical degrees**, settled
     /// at confidence 94 against `g_camera_fov_degrees`
     /// (`0x08b34310`) on the running game, and read here as such.
-    /// `oag_render::camera::projection` still names its parameter
+    /// `oag_mesh::camera::projection` still names its parameter
     /// `fov_radians` precisely so that the conversion has to be written at a call
     /// site rather than assumed in a library. The value read from the disc is
     /// printed in the load report, so the assumption is checkable by whoever looks.
     ///
     /// The value is also authored for **one** viewport shape, the PSP's own, which
     /// is the only one the original ever renders into. A window narrower than that
-    /// goes through [`oag_render::camera::fit_vertical_fov`], which holds the
+    /// goes through [`oag_mesh::camera::fit_vertical_fov`], which holds the
     /// horizontal field the authored shape would have had instead of cropping the
     /// sides away; at the PSP's aspect and anything wider it is the authored value
     /// unchanged. That is a presentation choice and is documented as one.
@@ -851,13 +804,12 @@ impl RaceView {
         far: f32,
         setting: oag_display::display::Fov,
     ) -> Mat4 {
-        self.viewpoints
-            .eye_projection(oag_render::camera::projection(
-                self.vertical_fov(core, aspect, setting),
-                aspect,
-                NEAR_PLANE,
-                far,
-            ))
+        self.viewpoints.eye_projection(oag_mesh::camera::projection(
+            self.vertical_fov(core, aspect, setting),
+            aspect,
+            NEAR_PLANE,
+            far,
+        ))
     }
 
     /// The vertical field of view, in radians, that [`Self::projection`] is
@@ -884,67 +836,47 @@ impl RaceView {
         // same point in the chain as the value it replaces. (It settled the
         // authored unit once; that unit is now recovered, and the flag's job is
         // matched-pose comparison - see `Options::fov_deg`.)
-        // Each view authors its own fov, in the same unit at the same aspect, so
-        // the live one is whichever perspective is being rendered - a cockpit
-        // framed with the chase view's field would be the wrong picture with the
-        // right camera.
-        let view_fov = if self.looking_back(core) {
-            self.backward_params.fov
-        } else if self.camera_view == oag_display::display::CameraView::Internal {
-            self.internal_params.fov
-        } else {
-            self.chase_params.fov
-        };
-        let authored_fov = self
+        let looking_back = self.looking_back(core);
+        let authored_deg = self
             .camera_override
             .as_ref()
             .and_then(|over| over.fov_deg)
-            .or(self.fov_override)
-            .unwrap_or(view_fov);
-        // The original's speed widen, added to the authored degrees before
-        // anything else - which is where `Ship_UpdateCameraRigs` adds it, and it
-        // is additive degrees rather than a tangent multiplier. Composed
-        // *before* the player's setting so a widened field scales the whole
-        // thing proportionally, the same order the boost kick argues for below.
-        //
-        // It is deliberately not skipped for a `camera_override`: the override
-        // stands in for the authored value and this is a separate physical
-        // effect. It costs nothing in the calibration path either, because
-        // `Ship::place_at` resets the body, so a posed craft has zero velocity
-        // and the term is exactly `0` - which is why matching a captured frame
-        // still means passing `--camera-fov` computed from that frame's own
-        // forward velocity.
+            .or(self.fov_override);
         // Both speed terms at the draw alpha, so the field widens smoothly
         // between ticks along with the camera - see `super::between_ticks`.
+        //
+        // The speed widen is deliberately not skipped for a `camera_override`: the override
+        // stands in for the authored value and this is a separate physical effect. It costs
+        // nothing in the calibration path either, because `Ship::place_at` resets the body, so a
+        // posed craft has zero velocity and the term is exactly `0` - which is why matching a
+        // captured frame still means passing `--camera-fov` computed from that frame's own
+        // forward velocity.
         let forward_speed =
             self.camera_scalar_between(core, core.tick_forward_speed(), |previous| {
                 previous.forward_speed
             });
         let boost_kick =
-            self.camera_scalar_between(core, self.boost_kick, |previous| previous.boost_kick);
-        // The destroy camera zooms to frame the wreck, with no speed widen:
-        // `FUN_08880c04` writes `g_camera_fov_degrees` from its own field.
-        let widened_deg = match self.destroy_camera_now() {
-            Some(destroyed) if self.camera_override.is_none() => {
-                destroyed.fov.clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1)
-            }
-            _ if self.looking_back(core) && !self.backward_params.speed_widen => authored_fov,
-            _ => crate::speed_widened_fov_deg(authored_fov, forward_speed),
+            self.camera_scalar_between(core, self.rig.boost_kick, |previous| previous.boost_kick);
+        let destroyed_deg = match self.destroy_camera_now() {
+            Some(destroyed) if self.camera_override.is_none() => Some(destroyed.fov),
+            _ => None,
         };
-        let authored = setting.apply(widened_deg.to_radians());
         // At the draw alpha with the speed terms, so a module's ramp does not step at the tick.
-        let offset = self.camera_scalar_between(
+        let offset_deg = self.camera_scalar_between(
             core,
             core.sim.extension_fov_offset(core.player_slot()),
             |previous| previous.fov_offset,
         );
-        finish_vertical_fov(
-            authored,
-            offset,
-            boost_kick,
-            self.boost_fov_kick.gain(),
+        self.rig.vertical_fov(&crate::race_camera::FovTerms {
+            looking_back,
+            authored_deg,
+            destroyed_deg,
+            forward_speed,
+            offset_deg,
+            boost_kick: Some(boost_kick),
+            setting,
             aspect,
-        )
+        })
     }
 }
 

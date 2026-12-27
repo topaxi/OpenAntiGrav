@@ -236,7 +236,7 @@ each other, and the axes are the camera's own live orientation state, not
 constants - so reproducing this needs the camera's current basis passed into
 whatever plays the shake, not a module-level constant. `Shake::rotation`'s
 own doc comment is corrected to say so rather than name a stand-in axis; see
-`crates/render/src/camera/shake.rs`.
+`crates/mesh/src/camera/shake.rs`.
 
 **What each row means physically (right/up/forward vs. the camera.md
 transposition reading) is deliberately left open, at a much lower
@@ -277,7 +277,7 @@ fields **forced** at the entry breakpoint (`0.3` mode 1 and `0.15` mode 3; `0.2`
 the whole envelope table written as `Camera_ArmShake` writes it, so a full-strength rotation and the
 whole `0.6` s decay are measured. A forced arm measures the apply side only.
 
-**Findings**, each against the model in `crates/render/src/camera/shake.rs` fit to every active call (72
+**Findings**, each against the model in `crates/mesh/src/camera/shake.rs` fit to every active call (72
 per forced capture, 280 on the scrape), error the largest absolute difference of a basis component:
 
 | Model | Error (forced, `0.3`) |
@@ -397,7 +397,7 @@ which stays a separate, open question.
   needed - the register origin was visible from the `lq a1` right before each
   call) and cross-checked independently on the PSP's `Camera_SubmitScene`,
   whose decompile shows the same axis as an explicit pointer argument at the
-  same three offsets. `oag_render::camera::shake`'s doc comment is corrected
+  same three offsets. `oag_mesh::camera::shake`'s doc comment is corrected
   to stop presenting a fixed "local right" axis as this module's own
   placeholder for an unconfirmed reading - the disc's own code does not pick
   a fixed axis at all, so no single constant is a faithful stand-in, and the
@@ -409,4 +409,4 @@ which stays a separate, open question.
   re-read after the first rotation, the basis is rebuilt each frame (no accumulation), and the first frame
   after an arm sees the full timer. `Shake::rotation` was wrong on the first two and on which vectors it
   was given, `Race::view` on frames and on the order of advance and arm; both are fixed and pinned by
-  `crates/render/tests/shake_ground_truth.rs`.
+  `crates/mesh/tests/shake_ground_truth.rs`.

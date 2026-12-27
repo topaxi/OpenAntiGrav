@@ -44,7 +44,7 @@
 //!   variable timestep, the numbers will need a factor, and the shape here does
 //!   not change.
 //!
-//! # Scored against the original, 2026-08-08
+//! # Scored against the original
 //!
 //! `Ship_UpdateCameraRigs` (`0x08845ed0`) was read at instruction level, which
 //! turns four of the readings above into measurements. Recorded here rather than
@@ -71,7 +71,7 @@
 //!   eye, with both offsets - is where it ends up, and the two agree at rest,
 //!   which is why the change is invisible on a settled frame.
 //!
-//! # Measured against a 150-tick capture of the original, 2026-08-08
+//! # Measured against a 150-tick capture of the original
 //!
 //! Both of the above landed together, and the reason to land them together is
 //! that neither is worth much alone. `data/traces/pad0-boost.csv` carries the

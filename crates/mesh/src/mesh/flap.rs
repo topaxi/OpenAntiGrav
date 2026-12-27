@@ -36,6 +36,19 @@ pub struct Flap {
     pub hinge: Mat4,
 }
 
+/// The model-space transform that swings a flap by `angle` radians about `hinge`
+/// ([`Flap::deflect`]'s law, for a renderer that holds its flaps another way).
+#[must_use]
+pub fn swing_about(hinge: Mat4, angle: f32) -> Mat4 {
+    // Stowed is the common case and has to be *exact*: `H * I * H^-1` is only identity to
+    // about `1e-7`, which would leave a closed flap permanently a fraction of a unit off the
+    // hull it was authored against.
+    if angle == 0.0 {
+        return Mat4::IDENTITY;
+    }
+    hinge * Mat4::from_rotation_x(angle) * hinge.inverse()
+}
+
 impl Flap {
     /// Records `node`'s vertices as part of an airbrake flap, when it is one.
     ///
@@ -175,15 +188,7 @@ impl Flap {
     /// both rates.
     #[must_use]
     pub fn deflect(&self, angle: f32) -> Mat4 {
-        // Stowed is the common case and has to be *exact*: `H * I * H^-1` is
-        // only identity to about `1e-7`, which would leave a closed flap
-        // permanently a fraction of a unit off the hull it was authored
-        // against. Cheap to rule out, and it is the case a parked ship spends
-        // all its time in.
-        if angle == 0.0 {
-            return Mat4::IDENTITY;
-        }
-        self.hinge * Mat4::from_rotation_x(angle) * self.hinge.inverse()
+        swing_about(self.hinge, angle)
     }
 
     /// This flap's vertices swung by `angle` radians, into `out` (cleared

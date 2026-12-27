@@ -59,6 +59,8 @@ impl Race {
             armament,
             opponent_armament,
             chase,
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+                camera: camera_setup,
             muzzles,
             cannon_flash,
             zone_stages,
@@ -742,11 +744,19 @@ impl Race {
         }
 
         #[cfg(feature = "view")]
-        let camera_view = oag_display::display::CameraView::default();
-        #[cfg(feature = "view")]
-        let chase_params = super::access::chase_block_for(camera_view, chase, chase_close);
-        #[cfg(feature = "view")]
-        let camera = Chase::snapped(target_of(&world.ships[0]), &chase_params);
+        let follow_camera = super::race_camera::RaceCamera::new(
+            super::race_camera::Rigs {
+                far: chase,
+                close: chase_close,
+                internal,
+                backward,
+            },
+            target_of(&world.ships[0]),
+        );
+
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        let follow_camera =
+            super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
 
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
         let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
@@ -1045,20 +1055,8 @@ impl Race {
             },
             #[cfg(feature = "view")]
             view: Box::new(RaceView {
-                chase_params,
-                chase_far: chase,
-                chase_close,
+                rig: follow_camera,
                 viewpoints: Default::default(),
-                internal_params: internal,
-                backward_params: backward,
-                look_back: [false; oag_gameplay::MAX_SHIPS],
-                look_back_cuts: [0; oag_gameplay::MAX_SHIPS],
-                // The default rather than the settings file's value, for the reason
-                // `set_boost_fov_kick` gives: a display preference must not be in front of a caller
-                // with no screen. `set_camera_view` is what applies the player's.
-                camera_view,
-                camera,
-                camera_jumps: 0,
                 transit_seats: [None; oag_gameplay::MAX_SHIPS],
                 poses: Default::default(),
                 correction: [Vec3::ZERO; MAX_SHIPS],
@@ -1301,15 +1299,24 @@ impl Race {
                 bomb_pins: Default::default(),
                 scenery_sort: oag_display::display::ScenerySort::default(),
                 weather: oag_display::display::Weather::default(),
-                boost_kick: 0.0,
-                boost_fov_kick: oag_display::display::BoostFovKick::DEFAULT,
                 flaps: [[crate::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
                 grid_flaps: true,
                 flap_phase: crate::airbrake_flaps::FlapPhase::Grid,
                 flap_graphics: airbrake_graphics,
             }),
             #[cfg(all(feature = "fx", not(feature = "view")))]
-            fx: Default::default(),
+            fx: craft_fx::CraftFx::starting(
+                #[cfg(feature = "camera")]
+                camera_setup.airbrakes,
+                #[cfg(not(feature = "camera"))]
+                oag_gameplay::AirbrakeGraphics {
+                    amount: 0.0,
+                    up_speed: 0.0,
+                    down_speed: 0.0,
+                },
+            ),
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+            camera: Box::new(follow_camera),
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,

@@ -11,7 +11,7 @@
 //!
 //! Read in `FUN_0887fedc` (the pick), `FUN_08880984` (the zoom) and the shared
 //! mode 5, 6 and 7 arm of `FUN_08880c04` (the look-at), and measured on a
-//! running PPSSPP (2026-10-01, Talon's Junction, a Venom player craft put into
+//! running PPSSPP (Talon's Junction, a Venom player craft put into
 //! state 4 with `scripts/psp-wreck-capture.py --camera`): the eye, the focus,
 //! the field of view per frame and the view matrix at 4.1 degrees all
 //! reproduce, to the digits the tests below quote.

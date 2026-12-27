@@ -759,6 +759,10 @@ pub struct SimSetup {
     pub ai_kill_floor: Option<oag_tables::handling::AiShipKill>,
     /// The chase camera's seven values, from `<ExternalCameraFar>`.
     pub chase: ChaseParams,
+    /// The rigs and flap law a race with no view flies and draws; a view reads its own out of
+    /// [`ViewSetup`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    pub camera: crate::race_camera::CameraSetup,
     /// Each slot's `Ship Muzzle` locator in its hull's model space, indexed like
     /// [`ViewSetup::nozzles`] and read in both halves (`load::muzzle`): the weapon node a
     /// Plasma bolt charges on and leaves from (`oag_gameplay::world::Ship::muzzle`),
@@ -1329,6 +1333,8 @@ pub struct Campaign2048Progress {
 
 /// [`SimSetup::headless`]: the disc-free minimum, for the headless-sim binary.
 mod headless;
+#[cfg(all(feature = "camera", not(feature = "view")))]
+pub(crate) use headless::ZERO_CHASE;
 
 /// [`ViewSetup`]: what only the picture and the sound of a race are built from.
 mod view_setup;

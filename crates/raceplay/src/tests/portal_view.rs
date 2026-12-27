@@ -550,7 +550,7 @@ fn a_snapshot_behind_a_wall_is_not_spent_until_the_entrance_is_in_view() {
         .sim
         .portal_frame(
             ring_exit(&race, request.entrance).expect("on the lap"),
-            oag_render::camera::portal::Face::Oncoming,
+            oag_mesh::camera::portal::Face::Oncoming,
         )
         .expect("a frame")
         .w_axis
@@ -682,7 +682,7 @@ fn entrance_centre(race: &Race, request: &crate::extensions::PortalRequest) -> V
         .sim
         .portal_frame(
             ring_exit(race, request.entrance).expect("on the lap"),
-            oag_render::camera::portal::Face::Oncoming,
+            oag_mesh::camera::portal::Face::Oncoming,
         )
         .expect("a frame")
         .w_axis
@@ -965,7 +965,7 @@ fn a_portal_view_to_a_forks_route_is_framed_from_the_route() {
     let frame = race
         .core
         .sim
-        .portal_frame(exit, oag_render::camera::portal::Face::Departing);
+        .portal_frame(exit, oag_mesh::camera::portal::Face::Departing);
     let centre = frame.expect("a frame").w_axis.truncate();
     assert!(
         centre.distance(route_point) < 5.0,
@@ -1004,14 +1004,14 @@ fn a_portal_view_to_a_forks_route_is_framed_from_the_route() {
     let shot = race.portal_shot(&request, projection).expect("in the view");
     let frame_of = |index: usize, face| {
         let (_, up, centre, _) = race.core.sim.road_frame(Exit::ring(index)).unwrap();
-        oag_render::camera::portal::frame(centre, course.tangent(index).unwrap(), up, face).unwrap()
+        oag_mesh::camera::portal::frame(centre, course.tangent(index).unwrap(), up, face).unwrap()
     };
     let entrance = course.index_at_progress(request.entrance).unwrap();
-    let through = oag_render::camera::portal::through(
-        frame_of(entrance, oag_render::camera::portal::Face::Oncoming),
-        frame_of(exit.to, oag_render::camera::portal::Face::Departing),
+    let through = oag_mesh::camera::portal::through(
+        frame_of(entrance, oag_mesh::camera::portal::Face::Oncoming),
+        frame_of(exit.to, oag_mesh::camera::portal::Face::Departing),
     );
-    let view = oag_render::camera::portal::view(race.view.view(&race.core), through);
+    let view = oag_mesh::camera::portal::view(race.view.view(&race.core), through);
     assert_eq!(
         shot.view.to_cols_array().map(f32::to_bits),
         view.to_cols_array().map(f32::to_bits)

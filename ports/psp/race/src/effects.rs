@@ -16,7 +16,7 @@ use psp::sys;
 
 use crate::flame::{Mix, Picture, Point, add_with, colour};
 use crate::scene::Weight;
-use crate::{disc, gu, view};
+use crate::{disc, gu};
 
 /// The sheet's sides: what the effects of a race with weapons take.
 pub const SIDE: u32 = 512;
@@ -186,7 +186,7 @@ impl Shields {
             let Some(model) = model else {
                 continue;
             };
-            let place = view::model(&world.ships[slot].physics);
+            let place = oag_raceplay::hull_pose::model_matrix_of(&world.ships[slot]);
             if !cone.sees(place.w_axis.truncate(), model.reach() * scale) {
                 continue;
             }

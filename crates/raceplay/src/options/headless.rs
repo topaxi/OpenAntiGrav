@@ -90,6 +90,8 @@ impl SimSetup {
             // `CLAUDE.md`'s "never invent what the assets already author"
             // names - zero is the honest absence.
             chase: ZERO_CHASE,
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+            camera: crate::race_camera::CameraSetup::zeroed(),
             muzzles: Vec::new(),
             cannon_flash: [None, None],
             zone_stages: None,
@@ -155,7 +157,7 @@ impl SimSetup {
 }
 
 /// A chase camera with every term at zero. See [`SimSetup::headless`].
-pub(super) const ZERO_CHASE: ChaseParams = ChaseParams {
+pub(crate) const ZERO_CHASE: ChaseParams = ChaseParams {
     craft_scale: 0.0,
     view_sheared: false,
     fov: 0.0,

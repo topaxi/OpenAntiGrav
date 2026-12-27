@@ -30,7 +30,7 @@ use std::cell::Cell;
 
 use oag_core::math::Mat4;
 use oag_gameplay::MAX_SHIPS;
-use oag_render::camera::chase::Chase;
+use oag_mesh::camera::chase::Chase;
 
 use super::camera::target_of;
 use super::contact_fx::ContactFx;
@@ -60,9 +60,6 @@ pub(super) struct Viewpoints {
     /// Which way two views are cut. Read through [`Race::cut`], which ignores it for
     /// any other count.
     cut: oag_render::viewport::Cut,
-    /// Whose far rig every view's chase camera flies, the player's included, already
-    /// resolved against the title. Render-only.
-    pub(super) chase_camera: oag_display::display::ChaseCamera,
     /// The views are dealt across OS windows (`--windows N`, `--window-seats`): window
     /// `i` shows the seats of `windows[i]`, cut up inside it like a split screen. Empty
     /// is one window (the split of [`Self::cut`], or no split). A presentation choice
@@ -131,7 +128,7 @@ impl Viewpoints {
     }
 
     /// The shake on extra slot `slot`'s camera, `None` for a slot with no view.
-    pub(super) fn shake_of(&self, slot: usize) -> Option<&oag_render::camera::shake::Shake> {
+    pub(super) fn shake_of(&self, slot: usize) -> Option<&oag_mesh::camera::shake::Shake> {
         self.contact.get(slot)?.as_ref().map(|fx| &fx.shake)
     }
 
@@ -381,9 +378,9 @@ impl Race {
         let player = self.core.player_slot();
         for slot in (0..count).filter(|&slot| slot != player) {
             let target = target_of(&self.core.sim.world.ships[slot]);
-            let params = self.view.chase_far;
+            let params = self.view.rig.rigs.far;
             let chase = Chase::snapped(target, &params);
-            let view = chase.view_with(target, &params, self.view.viewpoints.chase_camera);
+            let view = chase.view_with(target, &params, self.view.rig.chase_camera);
             self.view.viewpoints.contact[slot] = Some(Box::new(ContactFx::new()));
             if let Some(fx) = self.view.viewpoints.contact[slot].as_mut() {
                 fx.shake
@@ -417,7 +414,7 @@ impl Race {
                 .sim
                 .placements_of(slot)
                 .wrapping_add(self.view.restores)
-                .wrapping_add(self.view.look_back_cuts[slot]),
+                .wrapping_add(self.view.rig.look_back_cuts[slot]),
             None => self.view.camera_cuts(&self.core),
         }
     }
@@ -455,7 +452,7 @@ impl RaceView {
     #[must_use]
     pub fn seat_looking_back(&self, core: &SimRace, slot: usize) -> bool {
         slot != core.player_slot()
-            && self.look_back.get(slot).copied().unwrap_or(false)
+            && self.rig.look_back.get(slot).copied().unwrap_or(false)
             && self.viewpoints.cams.get(slot).is_some_and(Option::is_some)
             && !core.sim.world.race[slot].finished
     }
@@ -471,13 +468,13 @@ impl RaceView {
     /// (`oag_title::look_back::LookBackRig::hides_hull_fx`).
     #[must_use]
     pub fn hides_hull_fx_of(&self, core: &SimRace, slot: usize) -> bool {
-        self.backward_params.hides_hull_fx && self.looks_back_at_own(core, slot)
+        self.rig.rigs.backward.hides_hull_fx && self.looks_back_at_own(core, slot)
     }
 
     /// The absorb bursts this view leaves out
     /// (`oag_title::look_back::LookBackRig::hides_absorb`).
     pub(super) fn hidden_bursts(&self, core: &SimRace) -> Vec<psys::Playing> {
-        if !self.backward_params.hides_absorb {
+        if !self.rig.rigs.backward.hides_absorb {
             return Vec::new();
         }
         self.absorb
@@ -485,15 +482,15 @@ impl RaceView {
     }
 
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
-    /// at this tick, as the player's is ([`oag_render::camera::backward`]).
+    /// at this tick, as the player's is ([`oag_mesh::camera::backward`]).
     pub(super) fn seat_look_back_view(&self, core: &SimRace, slot: usize) -> Option<Mat4> {
         if !self.seat_looking_back(core, slot) {
             return None;
         }
         let ship = &core.sim.world.ships[slot];
-        Some(oag_render::camera::backward::view(
+        Some(oag_mesh::camera::backward::view(
             self.followed(core, slot),
-            &self.backward_params,
+            &self.rig.rigs.backward,
             ship.physics.roll_phase,
             ship.physics.steer_lean,
             self.look_back_lift(core, slot),
@@ -507,7 +504,7 @@ impl RaceView {
 
     /// An extra view's blended camera with its seat's impact shake, `None` for the player's
     /// own. The shake is the seat's state this tick, turned about the blended view as the
-    /// player's is ([`oag_render::camera::shake::Shake::apply`]).
+    /// player's is ([`oag_mesh::camera::shake::Shake::apply`]).
     pub(super) fn extra_view(&self, core: &SimRace) -> Option<Mat4> {
         if let Some(view) = self.viewpoints.portal.get() {
             return Some(view);
@@ -534,9 +531,12 @@ impl RaceView {
         let body = &core.sim.world.ships[slot].physics.body;
         let speed = body.forward().dot(body.linear_velocity);
         let (authored, widens) = if self.seat_looking_back(core, slot) {
-            (self.backward_params.fov, self.backward_params.speed_widen)
+            (
+                self.rig.rigs.backward.fov,
+                self.rig.rigs.backward.speed_widen,
+            )
         } else {
-            (self.chase_far.fov, true)
+            (self.rig.rigs.far.fov, true)
         };
         let degrees = if widens {
             crate::speed_widened_fov_deg(authored, speed)
@@ -546,11 +546,11 @@ impl RaceView {
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).
         let kick = self.viewpoints.cams[slot].map_or(0.0, |cam| cam.boost_kick);
-        Some(super::camera::finish_vertical_fov(
+        Some(super::race_camera::finish_vertical_fov(
             authored,
             core.sim.extension_fov_offset(slot),
             kick,
-            self.boost_fov_kick.gain(),
+            self.rig.boost_fov_kick.gain(),
             aspect,
         ))
     }
@@ -561,21 +561,22 @@ impl RaceView {
     /// The wall-contact effects of `slot`'s seat: the player's own for the player's slot, an
     /// extra person's beside their camera, `None` for a craft nobody sits in. The one
     /// place a shake or a spark is routed to the seat it belongs to.
-    pub(super) fn seat_contact_mut(
+    pub(super) fn seat_shake_mut(
         &mut self,
         core: &SimRace,
         slot: usize,
-    ) -> Option<&mut ContactFx> {
+    ) -> Option<(&mut oag_mesh::camera::shake::Shake, &mut Rng)> {
         if slot == core.player_slot() {
-            self.contact
+            self.rig
                 .shake
                 .set_craft_scale(core.sim.hit_shake.craft_scale[slot]);
-            return Some(&mut self.contact);
+            return Some((&mut self.rig.shake, &mut self.rig.shake_rng));
         }
         if !core.sim.world.person_flown(slot) {
             return None;
         }
-        self.viewpoints.contact.get_mut(slot)?.as_deref_mut()
+        let fx = self.viewpoints.contact.get_mut(slot)?.as_deref_mut()?;
+        Some((&mut fx.shake, &mut fx.shake_rng))
     }
 }
 
@@ -607,10 +608,10 @@ impl RaceView {
     /// Steps every extra camera one tick, from this tick's craft poses. A no-op
     /// with no split. Called from the tick right after the player's own camera.
     pub(super) fn advance_viewpoints(&mut self, core: &SimRace) {
-        let params = self.chase_far;
-        let camera = self.viewpoints.chase_camera;
+        let params = self.rig.rigs.far;
+        let camera = self.rig.chase_camera;
         let dt = core.sim.dt;
-        let kicks = self.boost_fov_kick != oag_display::display::BoostFovKick::OFF;
+        let kicks = self.rig.boost_fov_kick != oag_display::display::BoostFovKick::OFF;
         for slot in 0..MAX_SHIPS {
             let boosting = core.sim.world.ships[slot].physics.pad_timer > 0.0;
             let respawns = core.sim.placements_of(slot);
@@ -631,7 +632,7 @@ impl RaceView {
             }
             cam.previous = cam.current;
             cam.current =
-                crate::weapons::ridden_view(cam.chase.view_with(target, &params, camera), ride);
+                crate::race_camera::ridden_view(cam.chase.view_with(target, &params, camera), ride);
         }
     }
 

@@ -95,7 +95,7 @@ fn the_lift_keeps_decaying_after_the_wave_is_gone() {
 #[test]
 fn the_cockpit_view_rises_with_the_lift() {
     let mut race = quake_race();
-    race.view.camera_view = oag_display::display::CameraView::Internal;
+    race.view.rig.view = oag_display::display::CameraView::Internal;
     let level = race.view.tick_view_unshaken(&race.core);
     race.core.sim.world.ships[0].quake_lift = 2.0;
     let lifted = race.view.tick_view_unshaken(&race.core);
@@ -113,9 +113,9 @@ struct Flown {
 
 /// The cockpit rig's view of the player's craft with the Quake lift forced to `lift`.
 fn cockpit_view_with(race: &Race, lift: f32) -> Mat4 {
-    oag_render::camera::internal::view(
+    oag_mesh::camera::internal::view(
         race.view.camera_target(&race.core),
-        &race.view.internal_params,
+        &race.view.rig.rigs.internal,
         race.core.ship().physics.roll_phase,
         race.core.ship().physics.camera_lean,
         lift,
@@ -126,7 +126,7 @@ fn cockpit_view_with(race: &Race, lift: f32) -> Mat4 {
 fn fly_wave_in_the_cockpit(law: QuakeHit) -> Flown {
     let mut race = quake_race();
     race.core.sim.quake_hit = law;
-    race.view.camera_view = oag_display::display::CameraView::Internal;
+    race.view.rig.view = oag_display::display::CameraView::Internal;
     let _ = race.core.sim.drain_cues();
     race.core.sim.world.quake = Some(wave_on_the_player(&race, 0.3));
     let mut flown = Flown {
@@ -317,8 +317,8 @@ fn every_2048_and_omega_rig_moves_by_the_craft_up_times_the_lift_and_does_not_tu
         for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
             let mut race = quake_race();
             race.core.sim.quake_hit = title.weapons.quake_hit;
-            race.view.chase_params.craft_scale = 0.75;
-            race.view.camera_view = view;
+            race.view.rig.params.craft_scale = 0.75;
+            race.view.rig.view = view;
             race.tick(&PlayerInputs::default());
             let body = &mut race.core.sim.world.ships[0].physics.body;
             body.orientation = Quat::from_axis_angle(body.forward(), 0.6) * body.orientation;
@@ -363,7 +363,7 @@ fn the_chase_spring_never_sees_the_lift() {
             .map(|_| {
                 race.tick(&PlayerInputs::default());
                 peak = peak.max(race.core.sim.world.ships[0].quake_lift);
-                race.view.camera.sprung_eye()
+                race.view.rig.chase.sprung_eye()
             })
             .collect();
         (sprung, peak)

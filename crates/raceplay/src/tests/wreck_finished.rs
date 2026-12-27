@@ -41,7 +41,7 @@ fn a_race_ready_for_a_wreck(mode: Mode) -> Race {
         .expect("the hand-laid effect parses");
     race.view.handles.insert(Trigger::WreckExplosion, effect);
     race.view.destroy_camera = crate::destroy_camera::DestroyCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
@@ -60,10 +60,7 @@ fn a_zone_wreck_plays_out_under_the_results_without_moving_the_world() {
         race.core.sim.world.ships[0].physics.craft_state,
         CraftState::Eliminated
     );
-    assert!(
-        race.view.contact.shake.active(),
-        "the state 5 shake is armed"
-    );
+    assert!(race.view.rig.shake.active(), "the state 5 shake is armed");
     assert_eq!(race.wreck_explosion_at_for_tests(), None);
     let hash = race.core.sim.state_hash();
     let tick = race.core.sim.world.tick;
@@ -74,10 +71,10 @@ fn a_zone_wreck_plays_out_under_the_results_without_moving_the_world() {
     let mut shaken = 0;
     for _ in 0..30 {
         race.tick_finished();
-        shaken += u32::from(race.view.contact.shake.active());
+        shaken += u32::from(race.view.rig.shake.active());
     }
     assert!(
-        shaken > 0 && !race.view.contact.shake.active(),
+        shaken > 0 && !race.view.rig.shake.active(),
         "the shake plays out"
     );
     assert_eq!(
@@ -92,10 +89,7 @@ fn a_zone_wreck_plays_out_under_the_results_without_moving_the_world() {
         race.wreck_explosion_at_for_tests().is_some(),
         "the big explosion goes off under the results"
     );
-    assert!(
-        race.view.contact.shake.active(),
-        "and shakes the camera again"
-    );
+    assert!(race.view.rig.shake.active(), "and shakes the camera again");
     assert_ne!(
         race.view
             .vertical_fov(&race.core, 16.0 / 9.0, oag_display::display::Fov::AUTHORED),
@@ -152,7 +146,7 @@ fn a_single_race_wreck_keeps_the_world_running_under_the_results() {
 fn the_director_takes_over_from_the_destroy_camera_after_a_single_race_wreck() {
     use crate::finish_camera::{FinishCamera, SPECTATOR_SEED, ViewMode, WRECK_HANDOFF_TICKS};
     let mut race = a_race_the_wreck_ended();
-    let station = oag_render::camera::destroy::Station {
+    let station = oag_mesh::camera::destroy::Station {
         eye: Vec3::new(400.0, 30.0, 0.0),
         aim: Vec3::new(10.0, 0.0, 0.0),
     };
@@ -207,7 +201,7 @@ fn the_eliminators_wait_holds_the_destroy_camera_through_the_explosion() {
         .expect("the hand-laid effect parses");
     race.view.handles.insert(Trigger::WreckExplosion, effect);
     race.view.destroy_camera = crate::destroy_camera::DestroyCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
@@ -306,7 +300,7 @@ fn a_station_camera_is_masked_by_the_section_of_the_craft_it_draws() {
     );
     // The director draws whichever craft it was handed: a live opponent after a cut.
     race.view.finish_camera = Some(crate::finish_camera::FinishCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
@@ -336,7 +330,7 @@ fn the_director_starts_240_ticks_after_the_wreck_call() {
     use crate::finish_camera::{FinishCamera, SPECTATOR_SEED};
     let mut race = a_race_ready_for_a_wreck(Mode::SingleRace);
     race.view.finish_camera = Some(FinishCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
@@ -366,7 +360,7 @@ fn the_director_starts_240_ticks_after_the_wreck_call() {
 fn photo_mode_over_the_directors_camera_is_not_masked_by_the_directors_station() {
     let mut race = a_race_the_wreck_ended();
     race.view.finish_camera = Some(crate::finish_camera::FinishCamera::new(
-        vec![oag_render::camera::destroy::Station {
+        vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],

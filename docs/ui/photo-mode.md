@@ -296,7 +296,7 @@ PAUSE taps do not reach the mode.
 
 Ours: no original has a camera the player flies (Pulse and HD move an eye on a rigid rig about the
 craft, "There is no free camera on Pulse"). Code: `oag_raceplay::photo` (`Lens::Free`, `Photo::fly`),
-the camera maths `oag_render::camera::free::Free` (yaw, pitch and roll; translates along its own
+the camera maths `oag_mesh::camera::free::Free` (yaw, pitch and roll; translates along its own
 forward, right and up). **Chosen, not measured**, all of it:
 
 - **Where it starts.** `Race::photo_begin` reads the camera the race is drawn from (the override if one is

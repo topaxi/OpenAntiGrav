@@ -3,8 +3,8 @@
 //! Six of them, all pure maths over plain vectors so they can be tested
 //! without a window or a GPU:
 //!
-//! - `oag_mesh::orbit`, which an asset viewer wants: yaw, pitch and zoom around a point
-//!   (it lives in `oag-mesh`, which frames a model with it).
+//! - [`crate::orbit`], which an asset viewer wants: yaw, pitch and zoom around a point
+//!   (it frames a model).
 //! - [`free`], which a debug fly-through wants.
 //! - [`chase`], the external view the game flies behind a ship, whose parameters
 //!   come from the ship's own `handlingstats.xml`.

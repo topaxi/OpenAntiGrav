@@ -33,12 +33,12 @@ fn holding_look_back_selects_the_backward_rig() {
         forward: ship.physics.body.forward(),
         up: ship.physics.body.up(),
     };
-    let params = race.view.backward_params;
+    let params = race.view.rig.rigs.backward;
     let lift = ship.quake_lift;
 
     race.set_look_back(true);
     assert!(race.looks_back());
-    let expected = oag_render::camera::backward::eye(target, &params, Vec3::Y * lift);
+    let expected = oag_mesh::camera::backward::eye(target, &params, Vec3::Y * lift);
     let eye = race.view.camera_position(&race.core);
     assert!(
         (eye - expected).length() < 1e-3,
@@ -63,7 +63,7 @@ fn the_look_back_field_is_the_backward_blocks() {
     let mut race = race();
     let aspect = 480.0 / 272.0;
     let fov = oag_display::display::Fov::AUTHORED;
-    race.view.backward_params.fov = race.view.chase_params.fov + 20.0;
+    race.view.rig.rigs.backward.fov = race.view.rig.params.fov + 20.0;
     let chase = race.view.vertical_fov(&race.core, aspect, fov);
     race.set_look_back(true);
     let back = race.view.vertical_fov(&race.core, aspect, fov);
@@ -213,7 +213,7 @@ fn the_look_back_hud_marks_the_craft_behind() {
 fn banked(title: &oag_title::Title) -> Race {
     let mut race = super::local_seat_fx::local_people(2, false);
     race.core.sim.quake_hit = title.weapons.quake_hit;
-    race.view.backward_params = crate::load::cameras::backward_params(
+    race.view.rig.rigs.backward = crate::load::cameras::backward_params(
         title,
         &oag_tables::handling::Camera {
             fov: 65.0,

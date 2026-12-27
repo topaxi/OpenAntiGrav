@@ -16,7 +16,7 @@ use crate::music;
 use crate::pause::Pausing;
 use crate::power::{self, Power};
 use crate::{
-    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, free, front, gu, has_word,
     hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
 };
 
@@ -326,7 +326,6 @@ fn one_race(
     front.ready_pause(choice.mode.name());
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
     front.read_pages(&mut |line| report_race.say(line));
-    let camera = camera_of(source, &choice.team)?;
     let after = free();
     report.say(format!(
         "race loaded from the ISO; free: largest {} total {} B",
@@ -346,7 +345,6 @@ fn one_race(
     say_luck(&mut report_race, &course.choice);
     while race(
         &mut report_race,
-        &camera,
         &mut picture,
         !has_word("autopilot") && script::races().is_empty(),
         &course,

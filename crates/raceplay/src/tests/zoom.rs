@@ -176,7 +176,7 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
     let mut race = grid_on_a_pad_with(true, true);
     race.set_boost_fov_kick(oag_display::display::BoostFovKick::DEFAULT);
     if watched != Watched::Chase {
-        let station = oag_render::camera::destroy::Station {
+        let station = oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         };
@@ -197,7 +197,10 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
             for _ in 0..200 {
                 race.tick(&PlayerInputs::none());
             }
-            assert_eq!(race.view.boost_kick, 0.0, "the first pad's kick has closed");
+            assert_eq!(
+                race.view.rig.boost_kick, 0.0,
+                "the first pad's kick has closed"
+            );
             assert_eq!(race.hd_zoom_frame().expect("a ring").boost, 0.0);
         }
     }
@@ -209,7 +212,7 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
         }
         race.tick(&PlayerInputs::none());
         ring = ring.max(race.hd_zoom_frame().expect("a ring").boost);
-        kick = kick.max(race.view.boost_kick);
+        kick = kick.max(race.view.rig.boost_kick);
     }
     if watched != Watched::Chase {
         assert!(

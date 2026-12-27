@@ -5,7 +5,6 @@
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_gameplay::cue::CueEvent;
-use oag_render::camera::chase::Chase;
 
 use crate::airbrake_flaps::{self, FlapPhase};
 use crate::player_step::PlayerStep;
@@ -25,10 +24,10 @@ impl RaceView {
     /// shake (`Race::tick_body` says why first).
     pub(crate) fn advance_shakes(&mut self, core: &SimRace) {
         self.advance_now_playing();
-        self.contact.shake.advance(core.sim.dt);
+        self.rig.shake.advance(core.sim.dt);
         self.advance_seat_shakes(core.sim.dt);
         if !self.camera_shake_on {
-            self.contact.shake.cancel();
+            self.rig.shake.cancel();
         }
     }
 
@@ -72,13 +71,9 @@ impl RaceView {
         let target = self.camera_target(core);
         // A craft put further round (`Race::move_to`) takes its camera with it, settled:
         // the spring would sweep the eye across the gap.
-        let jumps = core.sim.jumps[self.chase_slot(core)];
-        if std::mem::replace(&mut self.camera_jumps, jumps) == jumps {
-            let step = self.camera_step(core, self.chase_slot(core));
-            self.camera.advance(target, &self.chase_params, step);
-        } else {
-            self.camera = Chase::snapped(target, &self.chase_params);
-        }
+        let slot = self.chase_slot(core);
+        let step = self.camera_step(core, slot);
+        self.rig.advance(target, core.sim.jumps[slot], step);
         // The split-screen views' own cameras, view-side: a no-op with one view.
         self.advance_viewpoints(core);
         // After the chase camera and before the eye is read: behind the end-race panels the
@@ -109,14 +104,12 @@ impl RaceView {
         // `pad_timer` rather than from the exhaust, because the exhaust's boost
         // is a `max` that other things may one day also arm and this must follow
         // the pad specifically.
-        if self.boost_fov_kick != oag_display::display::BoostFovKick::OFF {
-            let boosting = core.sim.world.ships[self.chase_slot(core)]
-                .physics
-                .pad_timer
-                > 0.0
-                && self.on_a_craft_camera();
-            self.boost_kick = crate::step_boost_kick(self.boost_kick, boosting, core.sim.dt);
-        }
+        let boosting = core.sim.world.ships[self.chase_slot(core)]
+            .physics
+            .pad_timer
+            > 0.0
+            && self.on_a_craft_camera();
+        self.rig.step_boost_kick(boosting, core.sim.dt);
 
         // The flaps, on the fixed tick beside the camera and the exhaust, and
         // for the same reason: a headless capture calls only `tick`, so an
@@ -239,10 +232,10 @@ impl RaceView {
         evaluated: &Evaluated,
     ) {
         let model_matrix = self.ship_model_matrix_of(core, slot);
-        self.contact
+        self.rig
             .shake
             .set_craft_scale(core.sim.hit_shake.craft_scale[slot]);
-        self.contact.advance(
+        let struck = self.contact.advance(
             &self.handles,
             &self.collision_fx,
             &core.sim.world.ships[slot],
@@ -258,6 +251,9 @@ impl RaceView {
                 }),
             },
         );
+        if let Some(struck) = struck {
+            self.rig.arm_struck(struck);
+        }
     }
 
     /// Every other local person's sparks and shake, from their own craft's wall contact.
@@ -276,7 +272,7 @@ impl RaceView {
             }
             let model_matrix = self.ship_model_matrix_of(core, slot);
             if let Some(fx) = self.viewpoints.contact[slot].as_mut() {
-                fx.advance(
+                let struck = fx.advance(
                     &self.handles,
                     &self.collision_fx,
                     &core.sim.world.ships[slot],
@@ -292,6 +288,9 @@ impl RaceView {
                         }),
                     },
                 );
+                if let Some(struck) = struck {
+                    crate::race_camera::arm_struck(&mut fx.shake, &mut fx.shake_rng, struck);
+                }
             }
         }
     }
