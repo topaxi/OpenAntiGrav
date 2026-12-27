@@ -211,14 +211,17 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
         front.say_loading();
         present(&mut screen, front);
     }
+    front.drop_craft(&mut screen);
     // The GE is done with the menu's pages before they are let go.
     screen.reset_buffers();
     picked
 }
 
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+    front.load_craft(screen);
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
+    front.draw_craft(screen);
     screen.end_frame();
     screen.show(true);
 }

@@ -7,16 +7,6 @@ use oag_race::Mode;
 
 use oag_mesh::locators::SparkAnchor;
 
-/// The own hull files a race in `mode` draws on `ships`' hull
-/// ([`oag_title::DetonatorCraft::own_hull`]); empty for none.
-#[must_use]
-pub fn files(ships: oag_title::race::ShipPaths, mode: Mode) -> &'static [&'static str] {
-    (mode == Mode::Detonator)
-        .then_some(ships.detonator)
-        .flatten()
-        .map_or(&[][..], |craft| craft.own_hull)
-}
-
 /// The first of the title's own hull files for `mode` that fits the host `.vex` `blob`
 /// ([`mesh::own_hull::fits`]), `Ok(None)` where the mode flies no own hull.
 ///
@@ -29,7 +19,11 @@ pub fn find(
     mode: Mode,
     blob: &[u8],
 ) -> Result<Option<OwnHull>, String> {
-    first_fitting(archives, files(ships, mode), blob)
+    first_fitting(
+        archives,
+        ships.own_hull_files(mode == Mode::Detonator),
+        blob,
+    )
 }
 
 /// The first of `files` that reads and fits the host `.vex` `blob`, `Ok(None)` for no files.

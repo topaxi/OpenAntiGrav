@@ -12,7 +12,8 @@ fn press(page: &mut TeamSelect, button: Button) -> Outcome {
 }
 
 /// Red if the page lists other teams than the desktop's, in another order, if a press stops
-/// moving or picking, or if a livery cycler shows for a skin no port flies.
+/// moving or picking, if a livery cycler shows for a skin no port flies, or if the turning
+/// ship is not the picked team's, off the screen, or has no flap hinges to seat.
 #[test]
 #[ignore = "needs the Pulse PSP disc image"]
 fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
@@ -62,6 +63,33 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
             seen.push(page.selected().expect("a team").to_string());
             assert!(matches!(press(&mut page, Button::Down), Outcome::Stay));
         }
+        let craft = page
+            .craft(
+                &mut archives,
+                &front.strings,
+                oag_display::space::Space::PSP,
+            )
+            .expect("the team's screen reads")
+            .expect("a ship");
+        assert_eq!(
+            craft.entry,
+            format!(r"Data\Ships\{}\ship_FE.vex", desktop[2])
+        );
+        assert!(
+            craft.race_entry.is_some(),
+            "no race hull to seat the flaps on"
+        );
+        let at =
+            craft.view_projection * craft.place * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
+        assert!(at.w > 0.0 && (at.x / at.w).abs() < 1.0 && (at.y / at.w).abs() < 1.0);
+        let data = archives
+            .read_name(&craft.race_entry.expect("some"))
+            .expect("the race hull");
+        assert!(
+            oag_mesh::mesh::Flap::sites(&data)
+                .iter()
+                .all(Option::is_some)
+        );
         let mut wanted = desktop.clone();
         wanted.rotate_left(2);
         assert_eq!(seen, wanted);

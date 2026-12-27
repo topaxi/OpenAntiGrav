@@ -1,6 +1,7 @@
 //! Which hull `Ship Select` shows for a team and a mode, and where its airbrake flaps sit.
 
 use oag_mesh::mesh::Model;
+use oag_race::Mode;
 
 /// Whether `title`'s `kind` selection screen draws the race hull as its craft
 /// ([`oag_title::FrontEnd::ship_preview_hull`]) rather than a `ship_FE.vex`.
@@ -15,7 +16,7 @@ pub fn draws_hull(title: &oag_title::Title, kind: oag_ui_screens::picker::Kind) 
 /// The craft entry a `--menu-page ship-select` capture previews for a team at
 /// `location`.
 #[must_use]
-pub fn ship_entry(title: &oag_title::Title, location: &str, mode: oag_race::Mode) -> String {
+pub fn ship_entry(title: &oag_title::Title, location: &str, mode: Mode) -> String {
     let own = own_hull_file(title, mode);
     let file = title.front_end.and_then(|f| f.ship_preview_hull);
     format!(
@@ -40,16 +41,16 @@ pub struct RaceHull {
 /// from ([`seat_flaps`]), named by the race's own entry rule
 /// ([`oag_title::race::ShipPaths::hull_entry_name`]), and the own hull the race draws on it.
 #[must_use]
-pub fn race_hull_entry(
-    title: &oag_title::Title,
-    team: &str,
-    mode: oag_race::Mode,
-) -> Option<RaceHull> {
+pub fn race_hull_entry(title: &oag_title::Title, team: &str, mode: Mode) -> Option<RaceHull> {
     (!draws_hull(title, oag_ui_screens::picker::Kind::Ship)).then(|| {
         let ships = title.race.ships_for(team);
         RaceHull {
-            entry: ships.hull_entry_name(team, oag_livery::entry::own_craft(ships, mode), None),
-            own_hull: oag_livery::own_hull::files(ships, mode),
+            entry: ships.hull_entry_name(
+                team,
+                ships.own_craft(mode == Mode::Zone, mode == Mode::Detonator),
+                None,
+            ),
+            own_hull: ships.own_hull_files(mode == Mode::Detonator),
         }
     })
 }
@@ -86,15 +87,18 @@ pub fn seat_flaps(archives: &mut oag_assets::Archives, race_entry: &str, model: 
 /// The front-end craft file previewed for a mode that flies its own craft, `<hull>_FE.vex`, or
 /// `None` for a mode that flies the team's hull and for a craft that is not a file in the team's
 /// own directory ([`oag_title::ZoneCraft`]). Which modes those are is the race's own rule,
-/// [`oag_livery::entry::own_craft`], so the screen cannot offer a hull the race does not fly.
+/// [`oag_title::race::ShipPaths::own_craft`], so the screen cannot offer a hull the race does not fly.
 ///
 /// Pulse's Zone hull is `Zone.vex` beside the team's `Ship.vex` and its front-end twin
 /// `Zone_FE.vex` is on the disc for every team; the name follows the lobby's own
 /// `%s\%s_FE.vex` template (`ship-skin.md`), which is read, not measured on Team Selection.
 /// Its Detonator flies the same hull (`docs/gameplay/detonator-pulse.md`).
 #[must_use]
-pub fn own_hull_file(title: &oag_title::Title, mode: oag_race::Mode) -> Option<String> {
-    oag_livery::entry::own_craft(title.race.ships(), mode)
+pub fn own_hull_file(title: &oag_title::Title, mode: Mode) -> Option<String> {
+    title
+        .race
+        .ships()
+        .own_craft(mode == Mode::Zone, mode == Mode::Detonator)
         .and_then(oag_title::ZoneCraft::hull)
         .map(|hull| format!("{hull}_FE.vex"))
 }
@@ -108,13 +112,9 @@ pub fn own_hull_file(title: &oag_title::Title, mode: oag_race::Mode) -> Option<S
 /// model, painted in the team's livery by `variant::own_craft_folders` on the desktop, the decision the race's
 /// hull build takes.
 #[must_use]
-pub fn own_craft_entry(
-    title: &oag_title::Title,
-    team: &str,
-    mode: oag_race::Mode,
-) -> Option<String> {
+pub fn own_craft_entry(title: &oag_title::Title, team: &str, mode: Mode) -> Option<String> {
     let ships = title.race.ships_for(team);
-    let craft = oag_livery::entry::own_craft(ships, mode)?;
+    let craft = ships.own_craft(mode == Mode::Zone, mode == Mode::Detonator)?;
     let outside_the_team = matches!(
         craft,
         oag_title::ZoneCraft::OwnShip(_) | oag_title::ZoneCraft::OwnShipAt { .. }

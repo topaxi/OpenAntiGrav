@@ -8,6 +8,8 @@
 //! craft.
 
 use oag_core::buttons::Input;
+use oag_core::math::Mat4;
+use oag_display::space::Space;
 use oag_race::Mode;
 use oag_raceplay::campaign::unlock::{gates_variants, model_gate::ModelGate};
 use oag_raceplay::front::Item;
@@ -18,7 +20,7 @@ use oag_title::Title;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
-use oag_ui_screens::picker::{Event, Layout, Picker, draw_list};
+use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
 use oag_ui_screens::shell::selection::read_ship_select;
 
 use crate::campaign::Look;
@@ -51,6 +53,24 @@ pub struct TeamSelect {
     layout: Layout,
     sprites: oag_hud::sprite::Sheet,
     nav_legend: Option<NavigationLegend>,
+    craft: CraftSource,
+}
+
+/// What the turning ship of the selected team is read from.
+struct CraftSource {
+    title: &'static Title,
+    mode: Mode,
+    globals: Vec<(String, String)>,
+    locations: Vec<(String, String)>,
+}
+
+/// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
+/// screen's own camera and pose.
+pub struct Craft {
+    pub entry: String,
+    pub race_entry: Option<String>,
+    pub view_projection: Mat4,
+    pub place: Mat4,
 }
 
 impl TeamSelect {
@@ -126,6 +146,15 @@ impl TeamSelect {
                 layout: screen.layout,
                 sprites: screen.sprites,
                 nav_legend: screen.nav_legend,
+                craft: CraftSource {
+                    title,
+                    mode,
+                    globals: layout.globals.clone(),
+                    locations: details
+                        .iter()
+                        .map(|team| (team.id.clone(), team.location.clone()))
+                        .collect(),
+                },
             },
             report,
         ))
@@ -152,6 +181,64 @@ impl TeamSelect {
     #[must_use]
     pub fn selected(&self) -> Option<&str> {
         self.picker.selected().map(|entry| entry.id.as_str())
+    }
+
+    /// Whether `Ship Help` covers the page, the ship with it.
+    #[must_use]
+    pub fn help_open(&self) -> bool {
+        self.picker.help_open()
+    }
+
+    /// The selected team's turning ship, `None` where its screen authors no `<Mode3D>`.
+    ///
+    /// # Errors
+    ///
+    /// The team's `screen.xml` does not read.
+    pub fn craft(
+        &self,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+        space: Space,
+    ) -> Result<Option<Craft>, String> {
+        let source = &self.craft;
+        let Some(team) = self.selected() else {
+            return Ok(None);
+        };
+        let Some((_, location)) = source.locations.iter().find(|(id, _)| id == team) else {
+            return Ok(None);
+        };
+        let globals: Vec<(&str, &str)> = source
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let mut report = Vec::new();
+        let (show, _) = oag_raceplay::ship_select::show::slideshow(
+            archives,
+            location,
+            false,
+            &globals,
+            strings,
+            &mut report,
+        )
+        .map_err(|e| format!("{e:#}"))?;
+        let Some(model) = show.model else {
+            return Ok(None);
+        };
+        let model = oag_raceplay::ship_select::show::placed_mode3d(&model, Kind::Ship, space);
+        let Some((view_projection, place)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection(&model, space)
+        else {
+            return Ok(None);
+        };
+        let hull =
+            oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
+        Ok(Some(Craft {
+            entry: oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode),
+            race_entry: hull.map(|hull| hull.entry),
+            view_projection,
+            place,
+        }))
     }
 
     /// How many liveries the selected team's row holds: none shows no cycler.

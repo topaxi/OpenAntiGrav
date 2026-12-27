@@ -23,7 +23,7 @@ use crate::Power;
 use crate::pages::{Band, sheet_bands};
 
 pub(super) struct TeamPages {
-    for_cell: ForCell,
+    pub(super) for_cell: ForCell,
     pub(super) sheet: Vec<Band>,
     pub(super) placed: Vec<(alloc::string::String, Placed)>,
 }
