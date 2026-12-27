@@ -384,3 +384,21 @@ fn the_screen_size_percent_draws_the_hud_in_toward_the_middle() {
     let inset = furthest(&field);
     assert!((inset - full * 0.8).abs() < 0.5, "{full} {inset}");
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pure disc image in data/images/"]
+fn hud_style_off_leaves_the_pure_race_without_its_hud() {
+    let (image, offer) = offer_of("pure-psp-eu.chd");
+    let mut pick = offer.first();
+    pick.mode = oag_race::Mode::SingleRace.name().into();
+    let mut off = choice(&pick, &offer);
+    off.hud_style = Some("OFF".to_string());
+    let texts = |field: &Field| {
+        let frame = field.hud_frame().expect("a HUD");
+        frame.hud_text.len() + frame.small_text.len() + frame.default_text.len()
+    };
+    let shown = Field::load(&image, &choice(&pick, &offer)).expect("the race");
+    let hidden = Field::load(&image, &off).expect("the race");
+    assert!(texts(&shown) > 0, "a HUD with words");
+    assert_eq!(texts(&hidden), 0);
+}

@@ -37,6 +37,8 @@ pub struct Choice {
     pub tuning: oag_raceplay::front::tuning::Tuning,
     /// The language the race's strings are read in; the source's default when `None`.
     pub language: Option<String>,
+    /// The HUD STYLE row, `None` until it is changed.
+    pub hud_style: Option<String>,
     /// The campaign cell this race was launched from.
     pub cell: Option<Box<CellRace>>,
     /// The race's luck ([`crate::luck::Dealer`]).
@@ -94,6 +96,7 @@ impl Default for Choice {
             difficulty: oag_ai::Difficulty::default(),
             tuning: oag_raceplay::front::tuning::Tuning::default(),
             language: None,
+            hud_style: None,
             cell: None,
             seed: crate::luck::TEST_SEED,
             roster_seed: None,
@@ -119,6 +122,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         roster_seed: choice.roster_seed,
         difficulty: choice.difficulty,
         language: choice.language.clone(),
+        hud_style: choice.hud_style.clone(),
         ..Options::default()
     };
     if let Some(race) = &choice.cell {
@@ -373,13 +377,16 @@ impl Field {
             default_border: layout.default_border(),
             tag_label: hud.tag_label.as_ref(),
         };
-        let mut frame = oag_hud::draw_list(&cx, &self.readout());
+        // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown,
+        // outside the Safe Area Setting.
+        let mut frame = if hud.hidden {
+            oag_hud::Frame::default()
+        } else {
+            let list = oag_hud::draw_list(&cx, &self.readout());
+            oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
+        };
         self.append_start_word(&mut frame, &cx);
-        Some(oag_hud::safe_area::safe_area_frame(
-            frame,
-            self.screen_scale,
-            hud.space.size,
-        ))
+        Some(frame)
     }
 
     /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).

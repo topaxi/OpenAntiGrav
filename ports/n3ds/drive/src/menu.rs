@@ -44,9 +44,14 @@ pub const MODES: [oag_race::Mode; 6] = [
 /// What this console serves of the shared menu.
 pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
-/// Gives the SCREEN SIZE row `title`'s own percentages.
-pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title) {
+/// Gives the DISPLAY page's rows `title`'s own values.
+pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title, strings: &StringTable) {
     menu.supply(ValueSource::SafeAreas, &oag_ui::menu::safe_area_choices(title));
+    // The consoles' titles open every skin from the start (`loyalty` 0), so no record is read.
+    let styles = oag_ui::menu::hud_style_choices(title, strings, |skin| {
+        oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &Store::default(), title)
+    });
+    menu.supply(ValueSource::HudStyles, &styles);
 }
 
 /// The shared menu as a host that serves `support` shows it, on `title`.
@@ -76,6 +81,7 @@ pub fn tree(
     let mut definition =
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
+    definition.drop_unavailable_hud_style(title);
     Ok(definition)
 }
 
@@ -166,6 +172,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         difficulty: oag_ai::Difficulty::from_name(&pick.difficulty).unwrap_or_default(),
         tuning: offer.tuning.clone(),
         language: offer.language.clone(),
+        hud_style: None,
         cell: None,
         seed: crate::luck::TEST_SEED,
         roster_seed: None,
@@ -312,7 +319,7 @@ impl Front {
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
-        supply_screen(&mut menu, offer.title());
+        supply_screen(&mut menu, offer.title(), strings);
         Options::default().seed(&mut menu, offer.title());
         menu.settle();
         let skin = Skin::new(

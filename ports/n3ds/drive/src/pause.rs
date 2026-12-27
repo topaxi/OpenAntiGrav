@@ -42,7 +42,6 @@ impl Pause {
         now: CameraView,
         title: &Title,
     ) -> (Self, bool) {
-        crate::menu::supply_screen(&mut menu, title);
         let taken = view.taken(now).map(|view| options.graphics.camera_view = view);
         options.seed(&mut menu, title);
         menu.settle();

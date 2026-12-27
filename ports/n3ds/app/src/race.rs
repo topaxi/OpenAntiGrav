@@ -1289,6 +1289,7 @@ fn run(
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
                 let mut choice = cell_race.take().unwrap_or_else(|| self::choice(&pick, &offer));
+                choice.hud_style.clone_from(&options.display.hud_style);
                 if choice.later_leg() {
                     dealer.again(&mut choice, now());
                 } else {

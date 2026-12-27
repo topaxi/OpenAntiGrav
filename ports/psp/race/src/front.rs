@@ -79,7 +79,7 @@ fn front_menu(
     menu.seed("language", &Value::Text(language.into()));
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
-    n3ds_drive::menu::supply_screen(&mut menu, offer.title());
+    n3ds_drive::menu::supply_screen(&mut menu, offer.title(), strings);
     settings.options.seed(&mut menu, offer.title());
     menu.settle();
     menu

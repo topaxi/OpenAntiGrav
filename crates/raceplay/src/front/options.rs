@@ -26,6 +26,16 @@ pub struct Options {
     pub language: Option<String>,
     #[serde(default)]
     pub graphics: Graphics,
+    #[serde(default)]
+    pub display: Display,
+}
+
+/// The DISPLAY page's rows that are kept under `[display]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Display {
+    /// The HUD STYLE row, the title's skin name or `OFF`; `None` until the row is changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_style: Option<String>,
 }
 
 /// The graphics rows a console has a choice on.
@@ -131,6 +141,9 @@ impl Options {
         ] {
             menu.seed(setting, &Value::Text(value));
         }
+        if let Some(style) = &self.display.hud_style {
+            menu.seed("display.hud_style", &Value::Text(style.clone()));
+        }
         if let Some(language) = &self.language {
             menu.seed("language", &Value::Text(language.clone()));
         }
@@ -146,6 +159,7 @@ impl Options {
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
             "language" => self.language = Some(value.into()),
+            "display.hud_style" => self.display.hud_style = Some(value.into()),
             "graphics.hud_safe_area" => {
                 if let Ok(percent) = value.parse() {
                     self.graphics.hud_safe_area = Some(percent);
@@ -228,6 +242,7 @@ mod tests {
         assert!(options.change("language", "German"));
         assert!(options.change("graphics.camera_view", "far"));
         assert!(options.change("graphics.hud_safe_area", "96"));
+        assert!(options.change("display.hud_style", "OFF"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
@@ -237,6 +252,7 @@ mod tests {
         assert_eq!(read.audio.speech_volume, 50);
         assert_eq!(read.audio.music_order, "random");
         assert_eq!(read.graphics.hud_safe_area, Some(96));
+        assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
     }
 
     #[test]

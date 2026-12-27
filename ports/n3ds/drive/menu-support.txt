@@ -22,6 +22,7 @@ serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
+serves setting:display.hud_style
 serves setting:graphics.camera_view
 serves setting:graphics.hud_safe_area
 serves setting:language
@@ -93,7 +94,6 @@ lacks setting:display.front_end_style not ported yet
 lacks setting:display.fullscreen_resolution fixed hardware: no display or graphics settings
 lacks setting:display.gamma not ported yet
 lacks setting:display.ghost_ship_visible no ghosts are recorded yet
-lacks setting:display.hud_style not ported yet
 lacks setting:display.monitor fixed hardware: no display or graphics settings
 lacks setting:display.multiplayer_tags no network
 lacks setting:display.pause_on_focus_loss fixed hardware: no display or graphics settings
