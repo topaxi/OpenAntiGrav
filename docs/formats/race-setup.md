@@ -509,7 +509,7 @@ template in its own executable) and still start it at `Info`, where Pulse's
 Zone chain is a `Zone` state inside `screen_zone.xml`. `screen_m.xml` and
 `screen_tt.xml` (split screen, time trial) exist beside them and are **not
 read**: choosing between them needs a race-mode parameter
-`oag_game::preview::slideshow` does not take, and on the circuit checked all
+`oag_raceplay::ship_select::show::slideshow` does not take, and on the circuit checked all
 three name the same three stills.
 
 #### How the 3D reading went wrong
@@ -752,8 +752,8 @@ Feisar, in hex-column order:
 | `chrome` | `Feisar` in `livery4` | gold on all 87 `HD` campaign cells (`MedalCountHD="87"`) |
 
 **Status 2026-11-14 (implemented, HD and Omega).** `oag_raceplay::catalogue::ModelUnlock` reads the
-rows; `oag_game::unlock::ModelGate` evaluates them against the records and the title's campaign grids
-(`oag_title::Campaign::model_unlocks`); Ship Select's model row (`livery_row::gated_variant_choices`)
+rows; `oag_raceplay::campaign::unlock::model_gate::ModelGate` evaluates them against the records and the title's campaign grids
+(`oag_title::Campaign::model_unlocks`); Ship Select's model row (`ship_select::livery_row::gated_variant_choices`)
 offers the open models in file order, so `Down` steps down the column, and a locked model is a
 padlock. A model is stored as its variant id: the directory suffix (`""`, `_c1`, `_n1`) for the
 directory's own model, the suffix and its `texturelocation` after an `@` (`"@livery2"`,

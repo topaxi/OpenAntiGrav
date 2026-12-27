@@ -781,7 +781,7 @@ capture-read orbit (`oag_game::preview::orbit_for`), not by
 (`docs/ui/selection-screens.md`: `x=0 y=-300 z=-3700 RotX=1.5 RotY=0.1` on
 the `Model`, `OriginX=-145 OriginY=13 nearZ=1000 farZ=5000` on the `Mode3D`
 around it). The camera is now read from the disc and drawn from
-(`oag_game::preview::mode3d_view_projection`, `crates/game/src/preview.rs`).
+(`oag_raceplay::ship_select::show::mode3d_view_projection`, `crates/raceplay/src/ship_select/show.rs`).
 
 **The `Mode3D` widget's own attribute set is `Mode3D_ReadValues`**
 (`0x088b7c8c`, confidence 85: exact attribute-name strings - `OriginX`,
@@ -868,7 +868,7 @@ this renderer's convention.** `Model_BuildTransform`'s own matrix ends up
 *last* `vmmul_q`, so it sits leftmost). Read as PSP code's own row-vector
 convention (translation sits in the matrix's last row, the row-vector
 signature), a point transforms as `v * RotZ * RotY * RotX * T` - `RotZ`
-applied first, `T` last. `oag_game::preview::mode3d_view_projection` instead
+applied first, `T` last. `oag_raceplay::ship_select::show::mode3d_view_projection` instead
 builds `T * RotX * RotY` in this renderer's column-vector convention (`RotZ`
 dropped, since this circuit authors none) - a plausible transpose of the
 row-vector reading, not one confirmed by stepping through an actual frame.
@@ -989,7 +989,7 @@ whoever picks EU coverage of this area up next.
   named - the race box's fixed `Mode3D` camera and the child `Model`'s own
   pose, closing this thread's own "outline framed off the capture" item. See
   "`Mode3D`'s own fixed camera, and the child `Model`'s own pose" above and
-  `oag_game::preview::mode3d_view_projection`. Left open: which of the two
+  `oag_raceplay::ship_select::show::mode3d_view_projection`. Left open: which of the two
   projection functions actually reaches the rasteriser is a call-graph
   reading, not a breakpoint on the draw itself; the rotation composition
   order is a plausible transpose; the PS2's `Origin` sign is inferred from

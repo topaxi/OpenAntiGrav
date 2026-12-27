@@ -25,7 +25,7 @@ name: confidence 75 and not higher because neither PS2 callback was caught live.
 `Mode3D_DrawQueued` calls the perspective builder `FUN_001e9420(1.0, 1.4286, nearZ, farZ, 1.0, ctx)`.
 `0x3fb6db6e` is `640/448`, the PS2 front end's grid, exactly as the PSP's `1.7647059` is `480/272`.
 The PS2 draws that grid stretched to 16:9, so ours must use the grid's ratio, not the glass's
-(`oag_game::preview::mode3d_view_projection`: was `display_aspect`, now `size.0 / size.1`; PSP moves
+(`oag_raceplay::ship_select::show::mode3d_view_projection`: was `display_aspect`, now `size.0 / size.1`; PSP moves
 by 0.7 percent).
 
 ## The `Origin` shift is switched, and Ship Select has it off

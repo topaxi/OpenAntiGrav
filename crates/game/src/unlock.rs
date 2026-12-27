@@ -30,9 +30,6 @@
 //! that mirrors, as context only, the original's own dev byte at profile
 //! `+0x45f`. It is not a game feature.
 
-mod model_gate;
-pub use model_gate::ModelGate;
-
 use oag_raceplay::campaign::unlock::{Gate, Raced, open_class, retain_open_teams};
 
 use crate::records::{self};

@@ -168,7 +168,7 @@ profile's loyalty has earned, a locked one **absent** as in the original
 declares skins, so its row is `Classic` plus the earned ones whatever is locked; it used to read
 the unlocked list, and a fresh profile's empty list flipped the row to the variant table, which
 offered a locked Concept hull until the first skin unlocked. One function serves the live screen,
-its `--menu-page` still and the RACE page (`oag_game::livery_row`). In an Eliminator race the
+its `--menu-page` still and the RACE page (`oag_raceplay::ship_select::livery_row`). In an Eliminator race the
 row holds the `Eliminator` skin alone; in Zone it holds the Zone hull alone. Concept as a hull
 choice on Pulse's Ship Select needs a mixed skin-and-hull axis and is not offered there (open).
 

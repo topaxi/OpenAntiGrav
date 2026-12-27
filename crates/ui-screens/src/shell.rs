@@ -9,6 +9,7 @@ pub mod images;
 pub mod launcher;
 pub mod pause;
 pub mod screens;
+pub mod selection;
 pub mod sprites;
 
 /// The line a port puts over the grid while this project's driver learns the circuit; the

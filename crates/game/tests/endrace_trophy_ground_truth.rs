@@ -61,7 +61,7 @@ fn pulses_three_trophies_decode_and_sit_on_the_medal_icon() {
         );
         assert_eq!(trophy.placement.model.depth, [20.0, 100.0]);
         let (view_projection, model) =
-            oag_game::preview::mode3d_view_projection(&trophy.placement.model, space)
+            oag_raceplay::ship_select::show::mode3d_view_projection(&trophy.placement.model, space)
                 .expect("the trophy's camera is usable");
         let clip = view_projection * model * Vec4::new(0.0, 0.0, 0.0, 1.0);
         let (ndc_x, ndc_y) = (clip.x / clip.w, clip.y / clip.w);

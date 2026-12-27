@@ -33,6 +33,9 @@
 //! that mirrors, as context only, the original's own dev byte at profile
 //! `+0x45f`. It is not a game feature.
 
+#[cfg(feature = "ship-select")]
+pub mod model_gate;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 

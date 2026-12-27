@@ -368,6 +368,20 @@ impl Front {
         &self.pick
     }
 
+    /// Puts `team` on the RACE page's TEAM row, as Team Selection's pick does.
+    pub fn pick_team(&mut self, team: &str) {
+        self.menu.seed("race.team", &Value::Text(team.into()));
+        self.pick.change(
+            &mut self.menu,
+            self.title,
+            &self.circuits,
+            "race.team",
+            team.into(),
+        );
+        self.menu.settle();
+        self.offer_variants();
+    }
+
     /// The menu with the stored name and tag, asking for what a launch is missing where
     /// someone is there to answer (`interactive`).
     #[must_use]

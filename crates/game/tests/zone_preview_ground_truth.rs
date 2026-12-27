@@ -107,7 +107,7 @@ fn check(
     let craft =
         oag_livery::entry::own_craft(title.race.ships_for("Feisar"), mode).expect("an own craft");
     let key = craft.livery_key().expect("a livery key");
-    let word = oag_livery::entry::craft_label(mode);
+    let word = mode.craft_label();
     let mut checked = 0;
     let mut default_texels = None;
     for team in &catalogue {

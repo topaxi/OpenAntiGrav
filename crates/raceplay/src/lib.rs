@@ -410,6 +410,8 @@ pub mod sh_probes;
 pub mod shadow;
 #[cfg(feature = "view")]
 mod ship_debris;
+#[cfg(feature = "ship-select")]
+pub mod ship_select;
 #[cfg(feature = "view")]
 mod shockwaves;
 mod sim;
