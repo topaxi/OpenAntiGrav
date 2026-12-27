@@ -437,14 +437,16 @@ impl Session {
             if self.controls.pad_spoke() {
                 self.pointer.other_device();
             }
+            // An attract demo is not somebody playing: a menu left alone may still blank the
+            // screen. A wallpaper is meant to stay up.
+            let playing = self.race_running() && (!self.in_demo() || self.demo_is_wallpaper());
             self.idle.update_window(
                 self.gpu.output.window.get(),
-                // An attract demo is not somebody playing: a menu left alone may still blank the
-                // screen. A wallpaper is meant to stay up.
-                self.race_running() && (!self.in_demo() || self.demo_is_wallpaper()),
+                playing,
                 self.controls.pad_spoke(),
                 web_time::Instant::now(),
             );
+            self.disk_awake.update(playing);
             // And the pointer's, on the same latch terms: one take per tick,
             // in window pixels until a stage says which grid it draws in.
             // Photo mode and the replay viewer's free lens get the mouse's

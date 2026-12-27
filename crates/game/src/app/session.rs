@@ -144,6 +144,8 @@ pub(crate) struct Session {
     /// Keeps the desktop awake while someone plays. Before `gpu` so it lets go of the window's
     /// surface before the window can drop.
     pub(crate) idle: crate::idle::Idle,
+    /// Reads the system drive while a race runs, so it is awake when the race needs it.
+    pub(crate) disk_awake: crate::disk_awake::DiskAwake,
     pub(crate) gpu: Gpu,
     /// What is on screen, over what is paused under it (ADR-0099, `crate::app::activity_stack`).
     pub(crate) stack: crate::app::activity_stack::ActivityStack<Stage>,

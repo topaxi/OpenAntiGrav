@@ -519,6 +519,7 @@ impl App {
             crate::app::pipelines_ahead::PipelinesAhead::new(gpu.output.offscreen().is_none());
         let mut session = Box::new(Session {
             idle: Default::default(),
+            disk_awake: Default::default(),
             gpu,
             framebuffer,
             stack: {

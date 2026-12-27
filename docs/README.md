@@ -66,6 +66,7 @@ Then, depending on what you are here to do:
 | Know why resident memory grows across races | [Memory](architecture/memory.md) |
 | See what each dependency upgrade changed, and what is held back and why | [Dependency upgrades](architecture/dependency-upgrades.md) |
 | Know which thread reads and decodes music | [Music threads](architecture/music-threads.md) |
+| Know why a race's frame can take 35 ms once, and what keeps the drive awake | [The drive's wake](architecture/disk-wake.md) |
 | Keep disc and file reads off the frame thread | [Frame-thread reads](architecture/frame-thread-reads.md) |
 | Know what compiles for a console target | [Console targets](architecture/console-targets.md) |
 | Add or change a menu | [Menus](architecture/menus.md) |

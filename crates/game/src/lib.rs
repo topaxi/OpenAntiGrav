@@ -38,6 +38,7 @@ pub mod custom_tracks;
 pub mod demo;
 pub mod demo_overlay;
 pub mod devrun;
+pub mod disk_awake;
 pub mod drive;
 pub mod endrace;
 pub mod endrace_voice;

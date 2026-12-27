@@ -238,6 +238,10 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
     let mut previous: Option<Instant> = None;
     let mut finished = false;
     let mut tick = 0u32;
+    // A played race reads the system drive once a second (`crate::disk_awake`); the bench runs
+    // under the same rule, so its tick times are a player's.
+    let mut disk_awake = crate::disk_awake::DiskAwake::default();
+    disk_awake.update(true);
     while tick < cap {
         if in_flight.len() >= IN_FLIGHT
             && let Some(index) = in_flight.pop_front()
