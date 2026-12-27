@@ -166,7 +166,7 @@
 47a6c4ed6fe8cdbe	matcher:cap_scroll
 47bed95aed13239c	matcher:hull_normal
 48929cc84561b734	matcher:specular_reflection
-48ba28926d7625be	matcher:specular_reflection
+48ba28926d7625be	matcher:hull_normal+specular_reflection
 495176c0172ac603	generic
 49644510ac93f932	matcher:hull_normal+specular_reflection
 49682b36bb385949	generic

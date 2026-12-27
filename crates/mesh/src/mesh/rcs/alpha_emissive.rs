@@ -65,7 +65,7 @@ pub(super) const COLOUR: u32 = 0x8f3d_0540;
 pub(super) const SPECULAR: u32 = 0x20c3_e476;
 
 /// `~crc32("D_Specular_A_Reflection")`: the map `d_s_n_r` multiplies its sun lobe by.
-const SPECULAR_REFLECTION: u32 = 0x68a7_41d2;
+pub(super) const SPECULAR_REFLECTION: u32 = 0x68a7_41d2;
 
 /// `0x152839b8`: the second sampler of `mt_diffuse_specular` and
 /// `pb_diffusealfa4opacity_specscalar`, their `_s` map.

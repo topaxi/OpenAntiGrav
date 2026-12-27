@@ -241,6 +241,47 @@ fn sebencos_solar_wall_binds_its_picture_not_its_normal_map() {
     );
 }
 
+/// Ubermall's `d_s_n_r` roads and walls read their normal map on unit 2, beside the specular
+/// map on unit 1: the road's grooves and stripes are in the map, not in the picture.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn ubermalls_road_binds_its_normal_map_beside_its_specular_map() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let spec = format!("{}:PS3_GAME/USRDIR/DATA02.PSARC", image.display());
+    let path = "/data/environments/05_ubermall/track.vex";
+    let data = archive_cache::read(&spec, path).expect("the .vex reads");
+    let geometry = mesh::rcs::sibling_geometry(&spec, path, &data).expect("a sibling .rcsmodel");
+    let rcs = oag_rcs::rcsmodel::Model::parse(&geometry).expect("the .rcsmodel parses");
+    let (model, _) = mesh::rcs::build_scene(
+        path,
+        &data,
+        &geometry,
+        &mut |name| archive_cache::read(&spec, name),
+        oag_display::scene_store::SceneStore::default(),
+    )
+    .expect("Ubermall builds");
+    let mut checked = 0;
+    for (slot, material) in rcs.materials.iter().enumerate() {
+        let road = material.name.ends_with("/d_s_n_r.rcsmaterial")
+            || material.name.ends_with("/d_s_n_r_uvflip.rcsmaterial");
+        if !road || model.textures[slot].is_none() {
+            continue;
+        }
+        for (maps, name) in [(&model.pad_masks, "_n."), (&model.wave_maps, "_sr.")] {
+            let label = maps[slot].as_ref().map(|t| t.label.to_ascii_lowercase());
+            assert!(
+                label.as_ref().is_some_and(|l| l.contains(name)),
+                "slot {slot}: {label:?} is not the {name} map"
+            );
+        }
+        assert!(model.material_tangent[slot].carried(), "slot {slot}");
+        checked += 1;
+    }
+    assert!(checked > 40, "{checked} road and wall slots");
+}
+
 /// Vineta K's backdrop terrain `and_rocktosand` lists `j_rockblend5` first, a
 /// red-channel blend mask read one lane wide at unit 2, ahead of the sand
 /// (unit 0) and rock (unit 1) it blends. Its colour lane is `Mixed`, so the

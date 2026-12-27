@@ -33,7 +33,8 @@
 //! chunks; `shade.wesl` reads both. Every vertex of every other material
 //! carries a zero tangent, which is the shader's off switch.
 //!
-//! **Scope: opaque materials whose program reads unit 1 as a normal and whose third
+//! **Scope: opaque materials whose program reads unit 1 as a normal (unit 2 on Ubermall's
+//! `d_s_n_r` roads and walls, whose unit 1 is their specular map) and whose third
 //! binding no other family claimed.** A material whose normal sits on another unit
 //! (`detonator_shield`'s unit 2, `detonator_ship_rich_iridescent`'s unit 0) or that
 //! blends (the canopy glass, `nitro_perspex_new`) is a different program and is left
@@ -52,6 +53,10 @@ use super::{Report, Textures};
 
 /// The fragment unit the hull programs read their normal map on.
 const NORMAL_UNIT: u32 = 1;
+
+/// The unit `d_s_n_r` reads its normal map on: its unit 1 is the specular and reflection map
+/// (`super::alpha_emissive::SPECULAR_REFLECTION`).
+const ROAD_NORMAL_UNIT: u32 = 2;
 
 /// Binds each ship hull material's normal map and returns, per material slot,
 /// whether its chunks carry the tangent and how the vertex program scales the bitangent.
@@ -86,25 +91,34 @@ pub(super) fn hull_normal(
         ) else {
             continue;
         };
+        let normal_unit = if declared
+            .samplers
+            .contains(&(super::alpha_emissive::SPECULAR_REFLECTION, NORMAL_UNIT))
+        {
+            ROAD_NORMAL_UNIT
+        } else {
+            NORMAL_UNIT
+        };
+        let lane = normal_unit as u8;
         let Some(&(hash, _)) = declared
             .samplers
             .iter()
-            .find(|&&(_, unit)| unit == NORMAL_UNIT)
+            .find(|&&(_, unit)| unit == normal_unit)
         else {
             continue;
         };
         // One map, one frame. A program that decodes a second unit as a normal (the sea
         // planes, two wave maps) combines them its own way and is not this reading.
         let another_normal = declared.samplers.iter().any(|&(_, unit)| {
-            unit != NORMAL_UNIT
+            unit != normal_unit
                 && u8::try_from(unit).is_ok_and(|unit| {
                     program.samples_as_normal(unit) || program.samples_as_packed_normal(unit)
                 })
         });
-        let packed = !program.samples_as_normal(NORMAL_UNIT as u8)
-            && program.samples_as_packed_normal(NORMAL_UNIT as u8)
+        let packed = !program.samples_as_normal(lane)
+            && program.samples_as_packed_normal(lane)
             && !another_normal;
-        if !packed && !program.samples_as_normal(NORMAL_UNIT as u8) {
+        if !packed && !program.samples_as_normal(lane) {
             continue;
         }
         let Some(path) = material
