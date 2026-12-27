@@ -74,11 +74,8 @@ mod ship;
 mod shadow;
 mod sound;
 mod variant;
-mod view;
 mod weapons;
 mod world;
-// The chase camera the desktop draws with, the file itself.
-use oag_mesh::camera::{backward, chase, internal};
 
 use loaded::Loaded;
 use session::Session;
@@ -889,7 +886,7 @@ fn run(
             && down.contains(KeyPad::SELECT)
             && let Some(Loaded { session, .. }) = &mut race
         {
-            session.look_from(session.views.picked().next());
+            session.look_from(session.field.race.camera_view().next());
         }
         let mut start = None;
         let mut begun = false;
@@ -1177,7 +1174,7 @@ fn run(
                         menu,
                         &mut options,
                         &mut view_pick,
-                        session.views.picked(),
+                        session.field.race.camera_view(),
                         shell.title,
                     );
                     if taken && !testing {
@@ -1259,7 +1256,7 @@ fn run(
         if menu.is_none()
             && (flow.paused() || finished || command == Some(Command::Leave))
             && let Some(Loaded { session, .. }) = &race
-            && let Some(view) = view_pick.taken(session.views.picked())
+            && let Some(view) = view_pick.taken(session.field.race.camera_view())
         {
             options.graphics.camera_view = view;
             if !testing {
@@ -1652,7 +1649,7 @@ fn run(
         let flaming = now();
         world
             .flame
-            .lay(&session.field.race, &session.view().0, &seen.craft);
+            .lay(&session.field.race, &session.picture().view, &seen.craft);
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

@@ -1,5 +1,4 @@
-//! The 3DS's view fitted to the PSP's screen, the physics rows' committed values, and the
-//! linker's order of functions, which `build-race.sh` makes from a first link (`order.py`).
+//! The physics rows' committed values and the linker's order of functions, which `build-race.sh` makes from a first link (`order.py`).
 
 use std::path::PathBuf;
 
@@ -17,14 +16,6 @@ fn main() {
         println!("cargo:rerun-if-changed={}", path.display());
         std::fs::read_to_string(&path).unwrap()
     };
-    let view = read("ports/n3ds/app/src/view.rs");
-    assert!(view.contains("(400.0 / 240.0)"), "the 3DS's screen");
-    let view: Vec<&str> = view.lines().filter(|l| !l.starts_with("//!")).collect();
-    let view = view
-        .join("\n")
-        .replace("(400.0 / 240.0)", "(480.0 / 272.0)");
-    std::fs::write(out.join("view.rs"), view).unwrap();
-
     let test = read("crates/physics/tests/determinism.rs");
     let start = test
         .find("const REFERENCE:")

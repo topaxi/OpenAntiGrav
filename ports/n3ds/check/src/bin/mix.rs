@@ -1,20 +1,14 @@
 //! `mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate] [tuning=<weapon-mods.txt>]`: the console's race with
 //! the autopilot flying, its sound rendered a tick at a time as the console's `mix` test file
-//! renders it, written as a WAV. The listener is the console's own chase camera. Prints the
+//! renders it, written as a WAV. The listener is the race's own camera, as on the console. Prints the
 //! state hash.
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::sound::{RATE, Sound, Tape};
+use n3ds_drive::{Button, Input};
 use oag_raceplay::front::tuning::Tuning;
-use n3ds_drive::{Button, Input, TICK_SECONDS};
-use oag_tables::handling;
-
-use oag_mesh::camera::{backward, chase, internal};
-#[path = "../../../app/src/view.rs"]
-#[allow(dead_code)]
-mod view;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -49,15 +43,6 @@ fn main() -> Result<()> {
     {
         println!("{line}");
     }
-    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    let file = disc
-        .archives
-        .read_name(&format!(r"Data\Ships\{team}\handlingstats.xml"))?;
-    let stats = handling::from_blob(&file)?;
-    let params = view::params_of(stats.external_camera_close);
-    let slot = field.race.core.player_slot();
-    let ship = &field.race.core.sim.world.ships[slot].physics;
-    let mut camera = chase::Chase::snapped(view::target_of(ship), &params);
     let mixer = sound.mixer();
     let mut tape = Tape::default();
     field.race.core.sim.set_autopilot(true);
@@ -69,16 +54,10 @@ fn main() -> Result<()> {
         brake: false,
     };
     for _ in 0..ticks.parse::<u32>().context("ticks")? {
-        let before = field.race.core.sim.world.ships[slot].physics.body.position;
         field.tick(pad.snapshot(&mut input));
-        let ship = &field.race.core.sim.world.ships[slot].physics;
-        let target = view::target_of(ship);
-        if ship.body.position.distance_squared(before) > 100.0 {
-            camera = chase::Chase::snapped(target, &params);
-        } else {
-            camera.advance(target, &params, TICK_SECONDS);
-        }
-        let listener = oag_raceplay::sound::listener_of_view(camera.view(target, &params));
+        let fov = field.fov;
+        let view = field.race.camera_picture(fov, 400.0 / 240.0).view;
+        let listener = oag_raceplay::sound::listener_of_view(view);
         sound.tick(&mut field, listener);
         tape.take_tick(&mixer);
     }

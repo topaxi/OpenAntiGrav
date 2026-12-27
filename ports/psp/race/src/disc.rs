@@ -122,6 +122,8 @@ struct Piece {
     sections: u64,
     /// Its quad shows the gantry's card, whose rows run the other way.
     card: bool,
+    /// The airbrake flap it is part of, `0` the left one and `1` the right.
+    flap: Option<u8>,
     /// Opaque, then cut out, then blended; within one, by the mesh's layer.
     order: (u8, u32),
     /// The weapon pad it is part of, by its place among the file's, and where its
@@ -208,6 +210,8 @@ pub struct Circuit {
     scrolls: Vec<vex::TexTransform>,
     /// The switch to the coarse tier, for a craft that has one.
     pub far: Option<Far>,
+    /// A hull's flap hinges in model space, left then right.
+    hinges: [Mat4; 2],
     /// Where each animated node stands now.
     worlds: Vec<Mat4>,
     /// The pieces that are part of a weapon pad, apart from the others: a walk of
@@ -256,6 +260,7 @@ impl Circuit {
             sky: Vec::new(),
             vertices: 0,
             far: None,
+            hinges: [Mat4::IDENTITY; 2],
             nodes: Vec::new(),
             scrolls: Vec::new(),
             worlds: Vec::new(),
@@ -480,6 +485,7 @@ impl Circuit {
 
         let mut pieces = Vec::new();
         let mut sky = Vec::new();
+        let mut hinges = [Mat4::IDENTITY; 2];
         // The sky's furthest corner from its origin.
         let mut furthest = 0.0_f32;
         let mut vertices = 0;
@@ -511,7 +517,11 @@ impl Circuit {
                 (Some(_), Some(anchored)) => &anchored.local,
                 _ => &world[index],
             });
-            let seat = oag_mesh::mesh::Flap::hinge_of(&nodes, classes, &anchors, node)
+            let brake = oag_mesh::mesh::Flap::hinge_of(&nodes, classes, &anchors, node);
+            if let Some((side, hinge)) = brake {
+                hinges[side] = hinge;
+            }
+            let seat = brake
                 .and_then(|(side, _)| flaps[side])
                 .filter(|&(hinge, want)| {
                     oag_mesh::mesh::Flap::centre_of(payload, place)
@@ -602,6 +612,7 @@ impl Circuit {
                         texture,
                         sections,
                         card: false,
+                        flap: brake.map(|(side, _)| side as u8),
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
                         order: (
@@ -651,6 +662,7 @@ impl Circuit {
             sky,
             vertices,
             far,
+            hinges,
             nodes: anim_nodes,
             scrolls,
             worlds: Vec::new(),
@@ -752,12 +764,22 @@ impl Circuit {
     }
 
     /// One tier of a craft that `place` puts in the world.
-    pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, far: bool, weight: &mut Weight) {
+    pub fn draw_at(
+        &self,
+        screen: &mut gu::Gpu,
+        place: Mat4,
+        swing: &[Mat4; 2],
+        far: bool,
+        weight: &mut Weight,
+    ) {
         let mut bound = None;
         for (at, piece) in
             (self.pieces.iter().enumerate()).filter(|(_, p)| p.tier.is_none_or(|t| t == far))
         {
-            let model = place * piece.model;
+            let model = match piece.flap {
+                Some(side) => place * swing[usize::from(side)] * piece.model,
+                None => place * piece.model,
+            };
             let Some(&list) = self.list_at.get(at) else {
                 self.submit(screen, piece, model, &mut bound, weight);
                 continue;
@@ -783,6 +805,14 @@ impl Circuit {
                 .map_or(piece.model, |world| *world * piece.model);
             self.submit(screen, piece, place * model, &mut bound, weight);
         }
+    }
+
+    /// What swings each flap when it stands at `levels` (`0..=100`, left then right) and
+    /// `amount` radians is a full one.
+    pub fn swing(&self, levels: [f32; 2], amount: f32) -> [Mat4; 2] {
+        [0, 1].map(|side| {
+            oag_mesh::mesh::swing_about(self.hinges[side], amount * levels[side] / 100.0)
+        })
     }
 
     /// How far the model reaches from its origin, as authored.

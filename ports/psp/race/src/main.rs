@@ -24,12 +24,13 @@ use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_raceplay::flow::{Flow, Step};
+use oag_raceplay::front::options::Options;
+use oag_raceplay::race_camera::Picture as Picture3d;
 use oag_ui::frontend::Draw;
 use power::Power;
-use report::Report;
-use oag_raceplay::front::options::Options;
-use settings::Settings;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
+use report::Report;
+use settings::Settings;
 
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
@@ -37,8 +38,8 @@ mod camera;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
-mod disc;
 mod countdown;
+mod disc;
 mod flame;
 mod front;
 mod gantry;
@@ -47,6 +48,7 @@ mod gantry;
 mod gu;
 mod hud;
 mod iso;
+mod launcher;
 #[path = "../../circuit/src/math.rs"]
 #[allow(dead_code, unused_imports)]
 mod math;
@@ -58,17 +60,16 @@ mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod pads;
-mod pause;
-mod painter;
 mod pages;
-mod launcher;
+mod painter;
 mod parts;
-mod remote;
-mod report;
+mod pause;
 mod platform;
 mod play;
 mod power;
 mod records;
+mod remote;
+mod report;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
@@ -79,13 +80,6 @@ mod sight;
 mod sound;
 mod texels;
 mod weapons;
-
-// The desktop's chase camera, its rear view and the constant that takes from the cockpit.
-use oag_mesh::camera::{backward, chase, internal};
-#[allow(dead_code)]
-mod view {
-    include!(concat!(env!("OUT_DIR"), "/view.rs"));
-}
 
 psp::module!("oag_race", 1, 3);
 
@@ -330,10 +324,7 @@ fn split(took: u32) -> [u32; 4] {
 
 struct Session {
     field: Field,
-    views: view::Views,
-    camera: chase::Chase,
     buttons: Input,
-    look_back: bool,
     slot: usize,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     weapons: bool,
@@ -341,77 +332,48 @@ struct Session {
 
 impl Session {
     /// A race of `choice`, from `loaded` where the caller has loaded it already.
-    fn new(
-        camera: &[u8],
-        source: &str,
-        choice: &Choice,
-        loaded: Option<Field>,
-    ) -> Result<Self, String> {
-        let stats =
-            oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
+    fn new(source: &str, choice: &Choice, loaded: Option<Field>) -> Result<Self, String> {
         let field = match loaded {
             Some(field) => field,
             None => Field::load(source, choice)?,
         };
         let slot = field.race.core.player_slot();
-        let ship = &field.race.core.sim.world.ships[slot].physics;
-        let views = view::Views::new(&stats, field.title.race.look_back_rig);
-        let camera = chase::Chase::snapped(view::target_of(ship), views.chase());
         Ok(Self {
             field,
-            views,
-            camera,
             buttons: Input::default(),
-            look_back: false,
             slot,
             weapons: choice.weapons,
         })
     }
 
-    /// Takes a view and snaps the chase eye to it, as the desktop's `set_camera_view`.
+    /// Takes a view, as the desktop's `set_camera_view`.
     #[inline(never)]
     fn look_from(&mut self, view: oag_display::display::CameraView) {
-        if view == self.views.picked() {
-            return;
-        }
-        self.views.pick(view);
-        let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        self.camera = chase::Chase::snapped(view::target_of(ship), self.views.chase());
+        self.field.race.set_camera_view(view);
+    }
+
+    /// The camera this tick leaves on this screen.
+    #[inline(never)]
+    fn picture(&self) -> Picture3d {
+        self.field.race.camera_picture(self.field.fov, ASPECT)
     }
 
     /// SELECT: the next of the three views.
     #[inline(never)]
     fn cycle_view(&mut self) {
-        self.look_from(self.views.picked().next());
+        self.look_from(self.field.race.camera_view().next());
     }
 
     /// Where the race is heard from: the chase camera's view.
     #[inline(never)]
     fn listener(&self) -> oag_audio::Listener {
-        let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back, &self.field.lens);
-        oag_raceplay::sound::listener_of_view(view)
+        oag_raceplay::sound::listener_of_view(self.picture().view)
     }
 
     #[inline(never)]
     fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
-        let slot = self.slot;
-        self.look_back = snapshot.buttons.is_held(Button::Triangle)
-            && !self.field.race.core.sim.world.race[slot].finished;
-        let before = self.field.race.core.sim.world.ships[slot]
-            .physics
-            .body
-            .position;
         self.field.tick(snapshot);
-        let ship = &self.field.race.core.sim.world.ships[slot].physics;
-        let target = view::target_of(ship);
-        // Farther than a craft flies in a tick: it was put back on the track.
-        if ship.body.position.distance_squared(before) > 100.0 {
-            self.camera = chase::Chase::snapped(target, self.views.chase());
-        } else {
-            self.camera.advance(target, self.views.chase(), TICK_SECONDS);
-        }
     }
 }
 
@@ -456,7 +418,9 @@ fn start_sound(
 #[inline(never)]
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
     options.apply(&mut session.field.race.core.sim);
-    session.field.set_screen_size(options.graphics.hud_safe_area);
+    session
+        .field
+        .set_screen_size(options.graphics.hud_safe_area);
     session.field.load_camera(&options.graphics);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
@@ -465,11 +429,11 @@ fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options
 
 /// Flies the desktop's recorded race: whether this machine got the same, and a tick's cost.
 #[inline(never)]
-fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
+fn check(report: &mut Report, recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    let mut session = match Session::new(camera, source, &choice(true), None) {
+    let mut session = match Session::new(source, &choice(true), None) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -756,7 +720,7 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let (view, fov, eye) = session.views.of(ship_state, &session.camera, session.look_back, &session.field.lens);
+        let Picture3d { view, fov, eye } = session.picture();
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
@@ -856,7 +820,7 @@ impl Picture {
         let shadow = &mut self.shadow;
         session.field.cast_flat_shadows(
             &drawn,
-            |slot| view::model(&world.ships[slot].physics),
+            |slot| hull_place(&world.ships[slot]),
             &mut self.shadow_scratch,
             |at, darkness| {
                 let alpha = (darkness * 255.0 + 0.5) as u32;
@@ -868,7 +832,7 @@ impl Picture {
         spent[4] += lap_of(&mut from);
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
-            if (slot == session.slot && !session.views.draws_own_ship(session.look_back))
+            if (slot == session.slot && !session.field.race.draws_own_ship())
                 || !camera::sees_in(
                     &view,
                     tan_y * ASPECT,
@@ -880,11 +844,13 @@ impl Picture {
                 continue;
             }
             let at = self.slots.get(slot).copied().unwrap_or(0);
-            let place = view::model(ship);
+            let place = hull_place(&world.ships[slot]);
             if from_disc && let Some(hull) = self.disc_hulls.get(at) {
                 craft += 1;
                 let far = hull.far.is_some_and(|f| f.beyond(view * place, fov));
-                hull.draw_at(screen, place, far, &mut weight);
+                let race = &session.field.race;
+                let swing = hull.swing(race.flap_levels(slot), race.flap_amount());
+                hull.draw_at(screen, place, &swing, far, &mut weight);
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
                 let far = self.far_hulls.get(at).and_then(Option::as_ref);
@@ -1010,14 +976,19 @@ fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overla
     countdown(field.race.core.sim.world.tick)
 }
 
+/// Where `ship`'s hull is drawn. Out of line: [`race`] is close to a branch's reach.
+#[inline(never)]
+fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
+    oag_raceplay::hull_pose::model_matrix_of(ship)
+}
+
 /// The exhausts and trails of every craft in sight. Out of line, as are the two below: a branch
 /// of this processor reaches 128 kB, and [`race`] is close to that with its callees inlined.
 #[inline(never)]
 fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weight) {
-    let (look_back, own) = (session.look_back, session.slot);
+    let (look_back, own) = (session.field.race.looking_back(), session.slot);
     let world = &session.field.race.core.sim.world;
-    let ship = &world.ships[session.slot].physics;
-    let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back, &session.field.lens);
+    let Picture3d { view, fov, .. } = session.picture();
     let tan_y = (fov * 0.5).tan();
     flame.draw(
         &session.field.race,
@@ -1076,7 +1047,6 @@ fn say_whole(report: &mut Report, seconds: &[Second]) {
 #[inline(never)]
 fn race(
     report: &mut Report,
-    camera: &[u8],
     picture: &mut Picture,
     mut manual: bool,
     course: &Course,
@@ -1084,15 +1054,14 @@ fn race(
 ) -> bool {
     mark_free();
     // Held as the race starts, for a comparison of one race with and without its sound.
-    let silent = has_word("nosound")
-        || remote::over_usb()
-        || pad().buttons.contains(CtrlButtons::LTRIGGER);
+    let silent =
+        has_word("nosound") || remote::over_usb() || pad().buttons.contains(CtrlButtons::LTRIGGER);
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;
     let entered = now();
     let loaded = picture.loaded.take();
-    let mut session = match Session::new(camera, &course.source, &choice, loaded) {
+    let mut session = match Session::new(&course.source, &choice, loaded) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -1194,12 +1163,11 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        if down.contains(CtrlButtons::SELECT)
-            && session.field.race.core.results().is_none()
-        {
+        if down.contains(CtrlButtons::SELECT) && session.field.race.core.results().is_none() {
             session.cycle_view();
         }
-        let mut restart = script.restarts(session.field.race.core.sim.world.tick) && pausing.restart();
+        let mut restart =
+            script.restarts(session.field.race.core.sim.world.tick) && pausing.restart();
         keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
@@ -1208,14 +1176,17 @@ fn race(
             pausing.flow.finished();
         }
         if finished && pausing.finish(&session.field, &mut |line| report.say(line.into())) {
-            report.say(format!("results at tick {}", session.field.race.core.sim.world.tick));
+            report.say(format!(
+                "results at tick {}",
+                session.field.race.core.sim.world.tick
+            ));
             report.save();
         }
         let press = pausing.press(
             down,
             &data,
             session.field.race.core.sim.world.mode().name(),
-            session.views.picked(),
+            session.field.race.camera_view(),
             &mut |error| report.say(format!("no pause screen: {error}")),
         );
         restart |= press.restart;
@@ -1252,7 +1223,7 @@ fn race(
         again |= press.again;
         // A write can take 200 ms: only where the race stands still.
         if pausing.paused() || finished {
-            pausing.keep_camera_view(session.views.picked());
+            pausing.keep_camera_view(session.field.race.camera_view());
         }
         let steps = pausing.flow.take_log();
         for step in &steps {
@@ -1354,7 +1325,10 @@ fn race(
         };
         let board = session.field.race.core.results().is_some();
         // The countdown's models are under the display, its words in it.
-        if !board && pausing.text_row().is_none() && let Some(counted) = &mut counted {
+        if !board
+            && pausing.text_row().is_none()
+            && let Some(counted) = &mut counted
+        {
             counted.draw(&mut screen, &session.field.race);
         }
         weight.vertices += painter.draw(&session.field, !board, overlay);
@@ -1458,15 +1432,17 @@ fn race(
             unsafe { sys::scePowerTick(sys::PowerTick::All) };
         }
         let waits = pausing.board() && !unattended;
-        if (finished_for >= AFTER_FINISH_TICKS && !waits) || stopped
-            || (seconds.len() == MOST_SECONDS && !waits) {
+        if (finished_for >= AFTER_FINISH_TICKS && !waits)
+            || stopped
+            || (seconds.len() == MOST_SECONDS && !waits)
+        {
             break;
         }
     }
     // The GE is done with everything before anything it read is let go.
     screen.reset_buffers();
     keeper.end(report, &mut session.field);
-    pausing.keep_camera_view(session.views.picked());
+    pausing.keep_camera_view(session.field.race.camera_view());
     let world = &session.field.race.core.sim.world;
     let place = session.field.race.core.places()[session.slot];
     for line in lines {
@@ -1498,7 +1474,12 @@ fn race(
     for line in on_screen.lines(pace.lost) {
         report.say(line);
     }
-    say_lap_one(report, &spent, pictures, ticking.map(|sum| sum / u64::from(timed_in.max(1))));
+    say_lap_one(
+        report,
+        &spent,
+        pictures,
+        ticking.map(|sum| sum / u64::from(timed_in.max(1))),
+    );
     for line in by_lap.lines() {
         report.say(line);
     }
@@ -1533,16 +1514,6 @@ struct Course {
     options: Options,
 }
 
-/// The player team's handling file, which the camera's numbers are in, as the disc has it.
-fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
-    let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
-        .map_err(|e| format!("{e:#}"))?;
-    let dir = disc.title.race.handling_dir_for(team);
-    disc.archives
-        .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))
-        .map_err(|e| e.to_string())
-}
-
 /// The hull of each of `crafts`, a team and the hull file it flies, in their order.
 fn hulls_of(
     source: &str,
@@ -1556,7 +1527,12 @@ fn hulls_of(
         .map(|(team, hull)| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, hull.as_deref()))
+                .read_name(&n3ds_drive::field::hull_entry(
+                    disc.title,
+                    mode,
+                    team,
+                    hull.as_deref(),
+                ))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })
@@ -1620,16 +1596,6 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     ));
     let hulls_done = now();
     let after = free();
-    let camera = match camera_of(&found, oag_pulse::race::DEFAULT_TEAM) {
-        Ok(camera) => camera,
-        Err(error) => report.stop(&error),
-    };
-    report.say(format!(
-        "camera from the ISO in {} ms (sky: inside the circuit's time)",
-        now().wrapping_sub(hulls_done) / 1000
-    ));
-    let camera = camera.as_slice();
-    loaded_step(&mut report, "hulls and camera loaded");
     report.say(format!(
         "race loaded from the ISO in {} ms, circuit in {} ms",
         loaded.wrapping_sub(began) / 1000,
@@ -1642,10 +1608,10 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         after.1,
         released.1.saturating_sub(after.1)
     ));
-    report.say("From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into());
+    report.say("From the ISO: race data, HUD, shadows, circuit, sky, hulls.".into());
     report.say(format!("lowest free while loading: {} B", lowest_free()));
     report.save();
-    check(&mut report, camera, recording, &found);
+    check(&mut report, recording, &found);
     report.save();
     let course = Course {
         source: found,
@@ -1657,7 +1623,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     };
     let flow = &mut Flow::at(Step::Race);
     let pausing = &mut pause::Pausing::text(flow);
-    while race(&mut report, camera, picture, false, &course, pausing) {}
+    while race(&mut report, picture, false, &course, pausing) {}
 }
 
 /// Writes what went wrong where the person can read it, then ends the program. The build
@@ -1786,10 +1752,9 @@ fn run() {
     if std::fs::metadata("quick.txt").is_err() || has_word("front") {
         play::menu(&mut report);
     }
-    let camera = read(&mut report, c"handling.xml");
     let recording = read(&mut report, c"field.bin");
     let began = now();
-    check(&mut report, camera.bytes(), recording.bytes(), &game_path());
+    check(&mut report, recording.bytes(), &game_path());
     report.say(format!(
         "checked in {} ms",
         now().wrapping_sub(began) / 1000
@@ -1842,16 +1807,7 @@ fn run() {
     // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
     let flow = &mut Flow::at(Step::Race);
     let pausing = &mut pause::Pausing::text(flow);
-    while !has_word("iso")
-        && race(
-            &mut report,
-            camera.bytes(),
-            &mut picture,
-            manual,
-            &course,
-            pausing,
-        )
-    {
+    while !has_word("iso") && race(&mut report, &mut picture, manual, &course, pausing) {
         report.say("SELECT: again".into());
     }
     // The race from the ISO lets the first one's pictures go, and the console has no room to

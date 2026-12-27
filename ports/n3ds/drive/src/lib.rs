@@ -12,7 +12,6 @@ pub mod folders;
 pub mod fx;
 pub mod gantry;
 pub mod glow;
-pub mod lens;
 pub mod licences;
 pub mod locks;
 pub mod luck;

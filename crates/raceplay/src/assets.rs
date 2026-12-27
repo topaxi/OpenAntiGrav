@@ -760,7 +760,7 @@ pub(super) fn zone_circuit_miss(
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 /// The report line a Zone race owes about its handling, or `None` for any other
 /// mode.
 ///

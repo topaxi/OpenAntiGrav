@@ -208,7 +208,7 @@ impl IndexMut<usize> for Exhausts {
 
 /// What a race without the `view` feature keeps of its craft's exhausts.
 #[cfg(not(feature = "view"))]
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct CraftFx {
     pub(crate) exhaust: Exhausts,
     /// Each craft's `Engine Flare` locator, model space.
@@ -221,6 +221,34 @@ pub(crate) struct CraftFx {
     pub(crate) absorb: [AbsorbWindow; MAX_SHIPS],
     /// The weapons' flares.
     pub(crate) weapons: Box<crate::weapon_fx::port::PortWeaponFx>,
+    /// Each craft's airbrake flaps, left then right, on `0..=100`.
+    pub(crate) flaps: [[f32; 2]; MAX_SHIPS],
+    /// The player's team's `<AirbrakeGraphics>`, which the desktop gives the whole field.
+    pub(crate) airbrakes: oag_gameplay::AirbrakeGraphics,
+}
+
+#[cfg(not(feature = "view"))]
+impl CraftFx {
+    /// A race's opening state: every flap out on the grid.
+    pub(crate) fn starting(airbrakes: oag_gameplay::AirbrakeGraphics) -> Box<Self> {
+        Box::new(Self {
+            exhaust: Exhausts::new(),
+            nozzles: Default::default(),
+            wall: Default::default(),
+            spark: None,
+            collision_fx: Vec::new(),
+            absorb: Default::default(),
+            weapons: Default::default(),
+            flaps: [[crate::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
+            airbrakes,
+        })
+    }
+
+    /// One tick of every flap, after the tick's step.
+    pub(crate) fn advance_flaps(&mut self, core: &SimRace) {
+        let phase = crate::airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
+        crate::airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
+    }
 }
 
 /// What a Pulse (or Pure) race's exhaust is drawn with, read off the disc.

@@ -52,6 +52,10 @@ impl Race {
         #[cfg(feature = "hud")]
         self.core.incoming.clear();
         let evaluations = self.tick_body(inputs);
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        if !self.quiet {
+            self.advance_port_camera();
+        }
         self.post_air_brake_cue(inputs);
         // Before the race-over line, so an asked-for end is announced like a crossing's.
         #[cfg(feature = "view")]

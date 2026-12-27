@@ -166,7 +166,7 @@ pub fn chase_params(block: handling::ExternalCamera) -> ChaseParams {
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 /// The chase camera's view of a ship.
 ///
 /// Three vectors rather than a ship, because `oag-render` may not see a gameplay
