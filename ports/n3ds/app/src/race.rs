@@ -1285,6 +1285,7 @@ fn run(
                     race.session.choice.cell.is_some()
                         || pick != race.session.pick
                         || offer.language != race.session.language
+                        || options.display.hud_style != race.session.choice.hud_style
                 });
             // A race that has run starts again; an untouched grid is the race itself.
             restart = other

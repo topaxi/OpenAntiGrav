@@ -206,6 +206,22 @@ fn the_screen_size_row_is_taken_and_scales_the_hud_and_the_pages() {
 }
 
 #[test]
+fn a_menu_reads_the_triangle_and_the_circle_as_each_other_under_menu_back() {
+    use n3ds_drive::replay::Pad;
+    let held = |raw: Button, triangle_leaves: bool| {
+        let pad = Pad {
+            held: raw.bit() | Button::Cross.bit(),
+            ..Pad::default()
+        };
+        pad.for_menu(triangle_leaves).held & !Button::Cross.bit()
+    };
+    assert_eq!(held(Button::Triangle, true), Button::Circle.bit());
+    assert_eq!(held(Button::Circle, true), Button::Triangle.bit());
+    assert_eq!(held(Button::Triangle, false), Button::Triangle.bit());
+    assert_eq!(held(Button::Square, true), Button::Square.bit());
+}
+
+#[test]
 fn the_new_3dss_triggers_do_what_the_desktops_do() {
     use n3ds_drive::replay::Pad;
     use oag_gameplay::triggers::TriggerMode;

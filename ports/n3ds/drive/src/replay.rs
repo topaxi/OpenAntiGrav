@@ -50,6 +50,25 @@ impl Pad {
         self
     }
 
+    /// The pad as a menu reads it where MENU BACK makes the triangle leave: it and the circle
+    /// as each other, so that every screen keeps leaving on its own circle and helping on its
+    /// own triangle. A race reads the pad as it is.
+    #[must_use]
+    pub fn for_menu(mut self, triangle_leaves: bool) -> Self {
+        if triangle_leaves {
+            let (circle, triangle) = (Button::Circle.bit(), Button::Triangle.bit());
+            let held = self.held;
+            self.held &= !(circle | triangle);
+            if held & circle != 0 {
+                self.held |= triangle;
+            }
+            if held & triangle != 0 {
+                self.held |= circle;
+            }
+        }
+        self
+    }
+
     /// The snapshot the simulation takes; `buttons` keeps the edges between ticks.
     pub fn snapshot(self, buttons: &mut Input) -> InputSnapshot {
         buttons.begin_frame(self.held);
