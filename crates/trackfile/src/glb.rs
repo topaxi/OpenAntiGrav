@@ -702,6 +702,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         title: m.title,
         host: m.host,
         titles: m.titles,
+        air_seconds: m.air_seconds,
         ai: AiTrack {
             version: m.point_version,
             paths,

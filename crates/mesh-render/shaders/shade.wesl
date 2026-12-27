@@ -470,7 +470,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let snow = snow_entry != 0u && program_in(row_scale.z, 4u, 4u);
     var snow_mask = 0.0;
     var rock = vec4<f32>(0.0);
-    if snow {
+    // **Tech de Ra's rock** (mode 61, `oag_mesh::mesh::rcs::rock_blend`): `VertexColour1.x`, in
+    // the second pair, mixes the sand's flat tilted normal with the normal map (third binding) and
+    // the sand with the rock (fifth). The floor (`row_scale.x` set) only tints.
+    let rocks = snow_entry != 0u && program_in(row_scale.z, 61u, 61u);
+    var rock_weight = 0.0;
+    var rock_gloss = 0.0;
+    if rocks && row_scale.x < 0.5 {
+        rock_weight = in.lightmap_texcoord.z;
+        rock = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
+        let map = material_sample(MATERIAL_PAD_MASK, in.texcoord);
+        rock_gloss = map.a * rock_weight;
+        // `(0.2195, 0.2195, 1)` as a raw map texel.
+        let flat_normal = vec4<f32>(0.60976, 0.60976, 1.0, 0.0);
+        n_hull = hull_normal(mix(flat_normal, map, rock_weight), n, in.tangent);
+        n_lit = n_hull;
+    } else if snow {
         let rock_uv = in.texcoord * row_scale.x;
         snow_mask = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).x;
         rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
@@ -1955,6 +1970,23 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 rock.a * emissive_tint(snow_entry + 2u).rgb,
                 snow_mask,
             );
+        }
+        // **Tech de Ra's rock**: the sand and the rock times their tints, mixed by the weight,
+        // with the specular `VertexColour1.x normal.a` in the entry's colour; the floor's picture
+        // times its constant and the vertex's colour, with no specular.
+        if rocks && row_scale.x < 0.5 {
+            albedo_linear = mix(
+                albedo_linear * row_tint.rgb,
+                decode(rock.rgb) * emissive_tint(snow_entry + 1u).rgb,
+                rock_weight,
+            );
+            specular_exponent = row_tint.w;
+            specular_mask = rock_gloss;
+            specular_tint = emissive_tint(snow_entry + 2u).rgb;
+        } else if rocks {
+            albedo_linear *= row_tint.rgb
+                * vec3<f32>(in.lightmap_texcoord.zw, in.lightmap_texcoord.x);
+            specular_mask = 0.0;
         }
         // **HD's curved banners** (`mesh::rcs::banner_art`), from the vertex's own normal and the
         // eye. Greyscale: the art goes grey and patterned toward the eye (`mix` unsaturated, as the

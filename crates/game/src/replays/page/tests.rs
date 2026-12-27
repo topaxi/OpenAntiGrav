@@ -344,3 +344,30 @@ fn times_that_do_not_fit_the_length_change_nothing_on_the_page() {
         assert_eq!(lines(&tampered, cx), lines(&honest, cx));
     });
 }
+
+/// A replay on a 2048 circuit is listed in 2048's class names; the file's own class is as it was.
+#[test]
+fn a_replay_names_its_class_by_its_circuit() {
+    let refused = BTreeMap::new();
+    with(&refused, |cx| {
+        let mut own = header("single_race");
+        own.title = "Wipeout 2048".into();
+        own.track = r"data\art\published\environments\altima\track.vex".into();
+        let mode_line = |header: Header| {
+            let listed = entry("a", Folder::Auto, Head::Read(Box::new(header)), 1);
+            lines(&listed, cx)
+                .into_iter()
+                .map(|(_, value)| value)
+                .find(|value| value.starts_with("SINGLE RACE "))
+        };
+        assert_eq!(
+            mode_line(own.clone()).as_deref(),
+            Some("SINGLE RACE D CLASS")
+        );
+        assert_eq!(
+            mode_line(header("single_race")).as_deref(),
+            Some("SINGLE RACE VENOM")
+        );
+        assert_eq!(own.class, "Venom");
+    });
+}

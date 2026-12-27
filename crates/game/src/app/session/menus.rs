@@ -508,6 +508,28 @@ impl Session {
         crate::track_rows::choices(shell.title, tracks, raced, &shell.strings)
     }
 
+    /// The SPEED CLASS row's choices, named for the circuit picked
+    /// ([`crate::class_names`]).
+    fn speed_class_rows(&self, shell: &super::Shell) -> Vec<menu::Choice> {
+        let circuit = crate::class_names::circuit_of(
+            (shell.tracks_for(self.race_mode()).iter()).map(|(track, _)| track),
+            &self.settings.race.track,
+        );
+        let mut rows = crate::unlock::race_page_classes(shell.title, &self.records);
+        crate::class_names::relabel(&mut rows, shell.title, circuit, &shell.strings);
+        rows
+    }
+
+    /// Renames the SPEED CLASS row after the circuit changed under it.
+    pub(crate) fn resupply_speed_classes(&mut self) {
+        let Some(rows) = (self.shell.as_ref()).map(|shell| self.speed_class_rows(shell)) else {
+            return;
+        };
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.menu.supply(menu::ValueSource::SpeedClasses, &rows);
+        }
+    }
+
     /// Re-supplies the CIRCUIT row from whichever list the current
     /// `race.mode` names, without touching any other row.
     ///
@@ -531,6 +553,7 @@ impl Session {
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
         }
+        self.resupply_speed_classes();
     }
 
     /// The RACE page's START, and the join screen's: through the race box's own
@@ -1236,7 +1259,7 @@ impl Session {
         // rather than lending that title another's measurement.
         model.supply(
             menu::ValueSource::SpeedClasses,
-            &crate::unlock::race_page_classes(shell.title, &self.records),
+            &self.speed_class_rows(shell),
         );
         // Every available title's ladder, for a `speed_classes_union` row. A mod row's
         // saved class is settled against it by `Session::resolve_menu_queries`, which leaves
@@ -1381,7 +1404,7 @@ impl Session {
         model.supply(menu::ValueSource::Replays, &replays);
         self.seed_menu(&mut model, shell.title, shell.platform);
         self.label_rate_rows(&mut model);
-        self.resolve_menu_queries(&mut model, &shell.modes);
+        self.resolve_menu_queries(&mut model, shell);
         settings::supply_reset(&mut model, shell.title, shell.platform, &shell.strings);
         // After the seed: it reads which filter the row holds, and a parked row
         // is not seeded.

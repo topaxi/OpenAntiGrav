@@ -807,6 +807,11 @@ impl Session {
             return;
         }
         self.play_navs(event.nav());
+        // Backing out returns to the RACE page, whose SPEED CLASS names follow the circuit the
+        // screen left picked.
+        if event == Event::Back {
+            self.resupply_speed_classes();
+        }
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();

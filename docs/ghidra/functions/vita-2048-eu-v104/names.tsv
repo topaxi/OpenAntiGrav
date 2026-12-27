@@ -923,3 +923,4 @@
 0x81177b00	function	Race_PlaceGrid	92	ai-locate.md
 0x8118a75a	function	Collision_TestBoxBox	85	craft-pair-contact.md
 0x81191292	function	Broadphase_FindPairs	80	craft-pair-contact.md
+0x811c0c60	function	Ship_Update	90	putting-craft-back.md

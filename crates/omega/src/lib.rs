@@ -222,6 +222,13 @@ pub const TITLE: &Title = &Title {
     photo_shot: None,
     // Omega's own recovery is unread; HD's, which runs Pulse's.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout HD"),
+    reset_clocks: oag_title::recovery::CircuitClocks {
+        clocks: oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::HD_EVENTS),
+        by_circuit: &[(
+            race::ENVIRONMENTS_2048,
+            oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::OWN_2048),
+        )],
+    },
     // The `Ship_SetState` twin runs HD's cases 4 to 6 with the same timers
     // (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, the 2048 and Omega columns).
     // The destroy camera is mode 9 (`DestroyedCraft::camera`, `destroy-camera.md` rows W1 to W8).

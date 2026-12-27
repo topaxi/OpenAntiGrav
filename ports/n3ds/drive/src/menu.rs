@@ -170,8 +170,9 @@ pub fn records_table(
     strings: &StringTable,
     circuits: &Circuits,
 ) -> Vec<(String, String)> {
-    let classes = records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
-    records::records_table(menu, title, store, strings, &classes, |mode, id| {
+    let classes =
+        |_: &str| records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
+    records::records_table(menu, title, store, strings, classes, |mode, id| {
         circuits
             .of(mode)
             .iter()

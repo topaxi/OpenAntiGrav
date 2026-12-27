@@ -297,6 +297,10 @@ pub struct Report {
     /// Snow-capped rock materials left as the generic reading drew them: a picture did not
     /// decode, a value is missing, the slot names a glow entry, or the table is full.
     pub snow_rock_unread: usize,
+    /// Tech de Ra's rock materials drawn through their own programs - see `super::rock_blend`.
+    pub rock_blend_bound: usize,
+    /// Rock materials left as the generic reading drew them: a picture or value did not read.
+    pub rock_blend_unread: usize,
     /// `nr_twinblend` materials whose two pictures, wipe, bars and wipe rate were bound - see
     /// `super::twin_blend`.
     pub twin_blend_bound: usize,
@@ -709,6 +713,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} snow-capped rock material(s) whose pictures or values could not be read (drawn as bare rock)"
+            ),
+        } + &match self.rock_blend_bound {
+            0 => String::new(),
+            n => format!(", {n} rock material(s) blended or tinted by their vertex"),
+        } + &match self.rock_blend_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} rock material(s) whose pictures or values could not be read (drawn with the vertex colour as light)"
             ),
         } + &match self.twin_blend_bound {
             0 => String::new(),

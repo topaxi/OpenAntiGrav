@@ -126,6 +126,7 @@ pub(super) fn export(
         title: inputs.label,
         host: Some(oag_source::layers::slug(title)),
         titles: Vec::new(),
+        air_seconds: None,
         ai: inputs.ai,
         start,
         nodes: inputs.nodes,
