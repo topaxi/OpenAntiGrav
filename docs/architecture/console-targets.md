@@ -95,6 +95,18 @@ boundary: they would need a file system trait of our own.
 `-Z build-std=std` was not tried on this target. It is expected to need
 `#![feature(restricted_std)]` in every crate, and its pointer width is the host's.
 
+## The race camera and the air brake flaps
+
+A console's program takes the race's camera from the same code as the desktop
+(`oag_raceplay::race_camera`, feature `camera`, no GPU crate): the chase spring and its three
+views, look back, the field of view with the boost kick, the player's FIELD OF VIEW, BOOST FOV
+KICK and CHASE CAMERA rows, and the flaps of every craft. A port calls
+`Race::camera_picture` and draws; the camera and flaps move inside `Race::tick`. Like the
+desktop, the eye snaps on a respawn only when the simulation counts a jump.
+
+Not shared with the consoles: the flights a transit seat or the demo camera flies, and the lift a
+Quake wave gives the camera.
+
 ## The toolchain and the skip
 
 `-Z build-std` needs a nightly with `rust-src`. The recipe uses the one

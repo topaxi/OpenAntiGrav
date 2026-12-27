@@ -14,6 +14,7 @@ use oag_mesh::camera::shake::Shake;
 use oag_mesh::camera::shake::Side;
 use oag_race::chase_rig::{ChaseParams, Target};
 
+use crate::Race;
 #[cfg(feature = "view")]
 use crate::wall_sparks::Struck;
 use crate::{FOV_GUARD_DEG, SHAKE_SEED};
@@ -29,6 +30,53 @@ pub struct Rigs {
     pub internal: InternalParams,
     /// `<BackwardCamera>`, the look back.
     pub backward: BackwardParams,
+}
+
+/// What a race with no view loads for its camera and flaps.
+#[cfg(not(feature = "view"))]
+#[derive(Debug, Clone, Copy)]
+pub struct CameraSetup {
+    /// The rigs the camera flies.
+    pub rigs: Rigs,
+    /// `<AirbrakeGraphics>`, the player's team's, which the whole field flies.
+    pub airbrakes: oag_gameplay::AirbrakeGraphics,
+}
+
+#[cfg(not(feature = "view"))]
+impl CameraSetup {
+    /// Every number zero, for a race built by hand that draws nothing: a camera invented to
+    /// look reasonable is what `CLAUDE.md` refuses.
+    #[must_use]
+    pub fn zeroed() -> Self {
+        let rig = crate::options::ZERO_CHASE;
+        Self {
+            rigs: Rigs {
+                far: rig,
+                close: rig,
+                internal: InternalParams {
+                    fov: 0.0,
+                    headtilt: None,
+                    height: 0.0,
+                    length: 0.0,
+                    pitch: 0.0,
+                },
+                backward: BackwardParams {
+                    fov: 0.0,
+                    length: 0.0,
+                    pitch: 0.0,
+                    rise: 0.0,
+                    speed_widen: true,
+                    hides_hull_fx: false,
+                    hides_absorb: false,
+                },
+            },
+            airbrakes: oag_gameplay::AirbrakeGraphics {
+                amount: 0.0,
+                up_speed: 0.0,
+                down_speed: 0.0,
+            },
+        }
+    }
 }
 
 /// How far a Quake carries the eyes this tick.
@@ -346,4 +394,141 @@ pub(crate) fn arm_struck(shake: &mut Shake, rng: &mut Rng, struck: Struck) {
         Side::Elsewhere
     };
     shake.arm(struck.severity, side, rng);
+}
+
+/// The camera a race's picture is taken through, shake included.
+#[derive(Debug, Clone, Copy)]
+pub struct Picture {
+    /// The view matrix.
+    pub view: Mat4,
+    /// The vertical field of view in radians, fitted to the window.
+    pub fov: f32,
+    /// Where the eye is.
+    pub eye: Vec3,
+}
+
+/// What every build asks of the race's own camera.
+impl Race {
+    fn rig(&self) -> &RaceCamera {
+        #[cfg(feature = "view")]
+        {
+            &self.view.rig
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            &self.camera
+        }
+    }
+
+    /// Whether the picture is the look back: held, and not yet over the line.
+    #[must_use]
+    pub fn looking_back(&self) -> bool {
+        let slot = self.core.player_slot();
+        self.rig().look_back[slot] && !self.core.sim.world.race[slot].finished
+    }
+
+    /// Whether the player's own hull is drawn.
+    #[must_use]
+    pub fn draws_own_ship(&self) -> bool {
+        !self.looking_back() && self.rig().picked().draws_own_ship()
+    }
+
+    /// The camera this tick leaves, on a window `aspect` wide, the player's field of view
+    /// setting `fov`.
+    #[must_use]
+    #[inline(never)]
+    pub fn camera_picture(&self, fov: Fov, aspect: f32) -> Picture {
+        let ship = &self.core.ship().physics;
+        let looking_back = self.looking_back();
+        let followed = Followed {
+            target: crate::camera::target_of(self.core.ship()),
+            roll_phase: ship.roll_phase,
+            steer_lean: ship.steer_lean,
+            camera_lean: ship.camera_lean,
+        };
+        let view = self
+            .rig()
+            .shaken(self.rig().view(followed, looking_back, Lifts::default()));
+        let fov = self.rig().vertical_fov(&FovTerms {
+            looking_back,
+            authored_deg: None,
+            destroyed_deg: None,
+            forward_speed: ship.body.forward().dot(ship.body.linear_velocity),
+            offset_deg: 0.0,
+            boost_kick: None,
+            setting: fov,
+            aspect,
+        });
+        Picture {
+            view,
+            fov,
+            eye: view.inverse().w_axis.truncate(),
+        }
+    }
+}
+
+/// The camera of a race with no view: what a port draws by.
+#[cfg(not(feature = "view"))]
+mod port {
+    use crate::Race;
+    use oag_display::display::{BoostFovKick, CameraView, ChaseCamera};
+
+    impl Race {
+        /// The view in force.
+        #[must_use]
+        pub fn camera_view(&self) -> CameraView {
+            self.camera.picked()
+        }
+
+        /// Takes a view, snapped, as the desktop's `set_camera_view`.
+        pub fn set_camera_view(&mut self, view: CameraView) {
+            let target = crate::camera::target_of(self.core.ship());
+            self.camera.set_view(view, target);
+        }
+
+        /// The far chase rig in force.
+        #[must_use]
+        pub fn chase_camera(&self) -> ChaseCamera {
+            self.camera.chase_camera()
+        }
+
+        /// As the desktop's `set_chase_camera`.
+        pub fn set_chase_camera(&mut self, camera: ChaseCamera) {
+            self.camera.set_chase_camera(camera);
+        }
+
+        /// As the desktop's `set_boost_fov_kick`.
+        pub fn set_boost_fov_kick(&mut self, kick: BoostFovKick) {
+            self.camera.set_boost_fov_kick(kick);
+        }
+
+        /// Holds or releases the player's look back.
+        pub fn set_look_back(&mut self, held: bool) {
+            self.camera.set_look_back(self.core.player_slot(), held);
+        }
+
+        /// One tick of the camera and the flaps, after the step.
+        #[inline(never)]
+        pub(crate) fn advance_port_camera(&mut self) {
+            let slot = self.core.player_slot();
+            let target = crate::camera::target_of(self.core.ship());
+            self.camera
+                .advance(target, self.core.sim.jumps[slot], self.core.sim.dt);
+            let boosting = self.core.ship().physics.pad_timer > 0.0;
+            self.camera.step_boost_kick(boosting, self.core.sim.dt);
+            self.fx.advance_flaps(&self.core);
+        }
+
+        /// How far `slot`'s flaps have swung, left then right, on `0..=100`.
+        #[must_use]
+        pub fn flap_levels(&self, slot: usize) -> [f32; 2] {
+            self.fx.flaps[slot]
+        }
+
+        /// The flap deflection at full airbrake, radians.
+        #[must_use]
+        pub fn flap_amount(&self) -> f32 {
+            self.fx.airbrakes.amount
+        }
+    }
 }

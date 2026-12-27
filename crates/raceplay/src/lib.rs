@@ -593,7 +593,7 @@ pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
 use assets::{unrecovered_or_absent, untextured_note};
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 use camera::target_of;
 #[cfg(all(test, feature = "view"))]
 pub(crate) use drawable::Uniforms;
@@ -1000,6 +1000,9 @@ pub struct Race {
     /// The exhausts of a race with no view, see [`craft_fx`].
     #[cfg(all(feature = "fx", not(feature = "view")))]
     fx: Box<craft_fx::CraftFx>,
+    /// The follow camera of a race with no view, see [`race_camera`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    camera: Box<race_camera::RaceCamera>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].

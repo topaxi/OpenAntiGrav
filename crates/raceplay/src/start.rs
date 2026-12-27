@@ -59,6 +59,8 @@ impl Race {
             armament,
             opponent_armament,
             chase,
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+                camera: camera_setup,
             muzzles,
             cannon_flash,
             zone_stages,
@@ -752,6 +754,10 @@ impl Race {
             target_of(&world.ships[0]),
         );
 
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        let follow_camera =
+            super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
+
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
         let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
         let routes = super::routes::route_lines(
@@ -1300,7 +1306,18 @@ impl Race {
                 flap_graphics: airbrake_graphics,
             }),
             #[cfg(all(feature = "fx", not(feature = "view")))]
-            fx: Default::default(),
+            fx: craft_fx::CraftFx::starting(
+                #[cfg(feature = "camera")]
+                camera_setup.airbrakes,
+                #[cfg(not(feature = "camera"))]
+                oag_gameplay::AirbrakeGraphics {
+                    amount: 0.0,
+                    up_speed: 0.0,
+                    down_speed: 0.0,
+                },
+            ),
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+            camera: Box::new(follow_camera),
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
