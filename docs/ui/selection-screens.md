@@ -122,7 +122,7 @@ Confidence 95: the file's own content, drawn, against the capture.
 `TransitionTo("Info")` does, and runs off the picker's own fixed-tick
 clock, so `--menu-page track-select` is always the first card. Read by
 [`oag_ui_screens::picker::slideshow`](../../crates/ui-screens/src/picker/slideshow.rs),
-loaded by `oag_game::preview::slideshow`, and drawn off the front end's own
+loaded by `oag_raceplay::ship_select::show::slideshow`, and drawn off the front end's own
 sprite sheet **extended** with the circuit's cards
 (`oag_hud::sprite::Sheet::extended`) - every widget the menus already placed
 keeps its rectangle, so nothing is swapped back when the screen closes.
@@ -141,7 +141,7 @@ the camera has no position or rotation of its own (only `Origin`/`nearZ`/
 `480/272` aspect regardless of the panel's shape, and `Origin` is a plain
 screen-pixel shift of the viewport's own centre -
 [race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md#mode3ds-own-fixed-camera-and-the-child-models-own-pose-2026-09-28)
-has the addresses and confidence. `oag_game::preview::mode3d_view_projection`
+has the addresses and confidence. `oag_raceplay::ship_select::show::mode3d_view_projection`
 builds it; `oag_game::preview::orbit_for`'s own `Track` branch is now dead
 code kept only as the fallback for a circuit whose `screen.xml` authors no
 usable `Mode3D`. Open: the `Model`'s own rotation composition order in this
@@ -417,7 +417,7 @@ does. A team that declares no skin - every HD and 2048 team - gets the
 title's *variant* axis on the same row instead, the RACE page's VARIANT.
 A skin is offered only when its `<Unlock>` rows pass (`oag_raceplay::campaign::unlock::loyalty_unlocked`, own-team OR any-team; absent when locked, as the original's list builder does), so a fresh profile's row holds `Classic` alone and its arrows are dimmed.
 Track Select, by contrast, hides circuits whose `<Unlock Grid>` is not met
-(`oag_game::unlock`).
+(`oag_raceplay::campaign::unlock`).
 
 **The Loyalty block is drawn on Pulse** (2026-10-02): the title, the dim
 backing, the selected team's own running total beside it and the bar,
@@ -1199,7 +1199,7 @@ keeps all three rows and launches from `START` as before.
   The `Mode3D` pose - see the new paragraph above and
   [race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md#mode3ds-own-fixed-camera-and-the-child-models-own-pose-2026-09-28):
   the outline is now framed by the disc's own fixed camera
-  (`oag_game::preview::mode3d_view_projection`), with the rotation
+  (`oag_raceplay::ship_select::show::mode3d_view_projection`), with the rotation
   composition order left open; the PS2's `Origin` is settled by
   [mode3d.md](../ghidra/functions/ps2-pulse-eu/mode3d.md) (2026-10-29).
 - ~~The PS2 screens are captured headlessly against the PSP's live capture

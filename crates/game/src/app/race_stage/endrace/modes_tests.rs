@@ -1,8 +1,7 @@
 //! The Zone and Eliminator tables' builders: what a finished race hands the screens.
 
-use super::tournament_results;
 use oag_raceplay::scoreboard::{Board, Row};
-use oag_raceplay::tournament::Progress;
+use oag_raceplay::tournament::{Progress, tournament_results};
 use oag_ui_screens::endrace::build::{elimination_results, zone_results};
 
 fn ship(kills: u32, deaths: u32) -> oag_gameplay::Ship {

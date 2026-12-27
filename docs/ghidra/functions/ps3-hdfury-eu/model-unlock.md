@@ -116,7 +116,7 @@ bronze in each of the 87 HD cells. Those thresholds are exactly the two campaign
 differences: no trial branch, `Purchase` is never read, and an item named `Tigron` ignores its rows and opens at five gold
 medals over all campaigns. Its grid test is `0x013faa10`. Omega's `Tigron` rule is not wired.
 
-As wired, `oag_game::unlock::ModelGate` evaluates `Loyalty`, the three counts and `Grid`. A row naming nothing read
+As wired, `oag_raceplay::campaign::unlock::model_gate::ModelGate` evaluates `Loyalty`, the three counts and `Grid`. A row naming nothing read
 never passes, and `locked="true"` is not evaluated (see the parser). No model row names
 `team="any"`. The `PI_HUD` rows do (6000, 10000), and ours opens those at `>=` where this evaluator asks
 for `>`: one point apart, not wired.

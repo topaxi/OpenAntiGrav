@@ -3,7 +3,7 @@
 //! disc's own 87 and 80 are pinned by the ground truth (`selection_screens_ground_truth`).
 
 use super::*;
-use crate::unlock::ModelGate;
+use crate::campaign::unlock::model_gate::ModelGate;
 use oag_records::Medal;
 use oag_tables::race_campaign;
 
@@ -160,9 +160,9 @@ fn every_offered_id_opens_its_own_hex_row() {
 /// `--unlock-all` opens every model, the zone hull aside (no directory of the variant table).
 #[test]
 fn unlock_all_opens_all_seven() {
-    oag_raceplay::campaign::unlock::set_unlock_all(true);
+    crate::campaign::unlock::set_unlock_all(true);
     let ids = offered(&Store::default());
-    oag_raceplay::campaign::unlock::set_unlock_all(false);
+    crate::campaign::unlock::set_unlock_all(false);
     assert_eq!(
         ids,
         [
@@ -190,7 +190,10 @@ fn a_zone_battle_offers_nitro_alone_whatever_the_profile_has() {
             &oag_ui::language::StringTable::default(),
             &Store::default(),
             &gate(),
-            (mode, None),
+            RaceOn {
+                mode,
+                pictures: &[],
+            },
         )
     };
     let zone_battle = livery(oag_race::Mode::ZoneBattle);
@@ -198,7 +201,7 @@ fn a_zone_battle_offers_nitro_alone_whatever_the_profile_has() {
         zone_battle.variants,
         [("_n1".to_string(), "Fury Nitro".to_string())]
     );
-    assert!(fixed_row(T, "Feisar", oag_race::Mode::ZoneBattle));
+    assert!(fixed_row(T, "Feisar", oag_race::Mode::ZoneBattle, &[]));
     let cells = model_cells(
         T,
         &teams[0],
@@ -213,5 +216,5 @@ fn a_zone_battle_offers_nitro_alone_whatever_the_profile_has() {
 
     let race = livery(oag_race::Mode::TimeTrial);
     assert_eq!(race.variants.len(), 2, "concept1 and normal");
-    assert!(!fixed_row(T, "Feisar", oag_race::Mode::TimeTrial));
+    assert!(!fixed_row(T, "Feisar", oag_race::Mode::TimeTrial, &[]));
 }

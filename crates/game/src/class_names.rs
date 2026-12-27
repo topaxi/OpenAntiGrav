@@ -54,6 +54,18 @@ pub fn relabel(
     }
 }
 
+/// The speed classes of `title` under the names they have on a circuit, which is the argument.
+pub fn on_circuit<'a>(
+    title: &'static oag_title::Title,
+    strings: &'a StringTable,
+) -> impl Fn(&str) -> Vec<Choice> + 'a {
+    move |circuit| {
+        let mut classes = crate::scoreboard::speed_class_choices(title);
+        relabel(&mut classes, title, Some(circuit), strings);
+        classes
+    }
+}
+
 /// [`shown`] for a campaign event, whose circuit is one of `folders` (circuit id to folder).
 #[must_use]
 pub fn event_word(

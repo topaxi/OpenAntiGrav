@@ -153,6 +153,29 @@ impl Entry {
         })
     }
 
+    /// Words the line under the prompt with a pad's own button names.
+    pub fn name_buttons(&mut self, names: hints::ButtonNames) {
+        match self {
+            Self::Row(row) => {
+                let hint = names.tag_entry_hint(row.hint());
+                row.set_hint(hint);
+            }
+            Self::Grid(grid) => {
+                let hint = names.keyboard_hint(grid.hint());
+                grid.set_hint(hint);
+            }
+        }
+    }
+
+    /// The line under the prompt.
+    #[must_use]
+    pub fn hint(&self) -> &str {
+        match self {
+            Self::Row(row) => row.hint(),
+            Self::Grid(grid) => grid.hint(),
+        }
+    }
+
     /// The buttons it backs out on.
     pub fn set_roles(&mut self, roles: Roles) {
         match self {

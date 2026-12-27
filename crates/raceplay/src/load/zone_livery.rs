@@ -32,7 +32,7 @@ pub(super) fn resolve(
         Err(error) => {
             report.push(format!(
                 "{definition} is unreadable ({error}) - no {} livery for any craft",
-                oag_livery::entry::craft_label(mode)
+                mode.craft_label()
             ));
             return Vec::new();
         }

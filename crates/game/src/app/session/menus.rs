@@ -3,11 +3,12 @@
 use anyhow::{Context, Result};
 use log::{error, info, warn};
 
-use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
+use crate::scoreboard::speed_class_choices;
 use crate::{boot, movie, settings};
 use oag_display::display;
 use oag_raceplay::catalogue;
+use oag_raceplay::ship_select::livery_row::{gated_variant_choices, mode_choices};
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 
@@ -18,17 +19,6 @@ use crate::app::stage::{Stage, StageKind};
 use crate::app::window::monitor_names;
 
 use super::{Session, picker, queries};
-
-/// Moved to `crate::scoreboard::speed_class_choices`, re-exported here
-/// under its own name so every call site in this module (and
-/// `crate::app::records_page`, which names this exact path in its own doc)
-/// keeps working unchanged. It moved because `crate::capture::menu_page` -
-/// the `--menu-page records` still - needs the identical list for the
-/// RECORDS page's own per-class table, and this binary's `session` module is
-/// not reachable from the library crate that lives in. See that function's
-/// own doc for the full reasoning, including the `oag_title::SpeedClasses::
-/// is_offered_on_race_page` confinement.
-pub(crate) use crate::scoreboard::speed_class_choices;
 
 /// [`speed_class_choices`]' shared tail, so the per-title row and a two-title race page's
 /// union spell a class exactly the same way.
@@ -318,15 +308,10 @@ impl Session {
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some()),
             pens: oag_ui_screens::shell::fonts::pens_of(shell.menu_skin),
-            frame: if pause_view.is_some() {
-                // The pause screen keeps the front end's row budget: its hints sit where
-                // that frame's footer does.
-                oag_ui::menu::Frame {
-                    floor: shell.frame.content_bottom(skin.space()),
-                    ..shell.frame.without_marks()
-                }
-            } else if pause_scrim.is_some() {
-                shell.frame.without_footer(skin.space().size.1)
+            frame: if pause_view.is_some() || pause_scrim.is_some() {
+                shell
+                    .frame
+                    .over_parked_race(skin.space(), pause_view.is_some())
             } else {
                 shell.frame.clone()
             },

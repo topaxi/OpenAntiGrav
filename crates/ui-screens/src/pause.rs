@@ -470,6 +470,17 @@ pub struct TileView<'a> {
     pub card: &'a [Draw],
 }
 
+/// The tint a page opened from the pause screen takes over the parked race, where the title has
+/// one of its own ([`PauseMenu::page_scrim_argb`]); `None` on the disc's own screen
+/// (`on_screen`), which keeps its own.
+#[must_use]
+pub fn page_tint(table: &PauseMenu, on_screen: bool) -> Option<[f32; 4]> {
+    table
+        .page_scrim_argb
+        .filter(|_| !on_screen)
+        .map(argb_to_rgba)
+}
+
 /// [`draw_list`] with a screen of tiles' own [`TileView`].
 #[must_use]
 pub fn draw_list_for(

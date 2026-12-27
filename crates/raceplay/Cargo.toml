@@ -115,8 +115,11 @@ sound = ["fx", "dep:oag-audio", "dep:oag-sound"]
 # What a finished race says on a title's own end-of-race pages (`src/pure_pages.rs`):
 # `view`'s, and a port's that draws them.
 endrace-pages = ["dep:oag-ui", "dep:oag-ui-screens"]
+# What `Team Selection` offers for each team (`src/ship_select.rs`): `view`'s, and a port's.
+ship-select = ["endrace-pages", "dep:oag-mesh"]
 view = [
     "endrace-pages",
+    "ship-select",
     "sound",
     "fx",
     "craft-shadow",

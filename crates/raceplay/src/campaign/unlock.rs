@@ -33,6 +33,9 @@
 //! that mirrors, as context only, the original's own dev byte at profile
 //! `+0x45f`. It is not a game feature.
 
+#[cfg(feature = "ship-select")]
+pub mod model_gate;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -41,7 +44,7 @@ use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::race_campaign::{self, Grid, Medal};
 
 use super::pure_list::PureDisc;
-use crate::catalogue::{LoyaltyRow, Track};
+use crate::catalogue::{LoyaltyRow, Team, Track};
 
 /// A campaign medal as the campaign tables name it. The one conversion,
 /// shared by the campaign screens and this gate.
@@ -395,6 +398,18 @@ pub fn available_hud_style(
 #[must_use]
 pub fn gates_variants(title: &oag_title::Title) -> bool {
     title.campaign.loyalty_unlocks
+}
+
+/// Whether `records` has opened the hull `stem` of the team `declared`, by its `<Unlock>`
+/// rows, as the RACE page's VARIANT row lists it. Every hull is open on a title that gates none.
+#[must_use]
+pub fn open_hull(title: &oag_title::Title, declared: &Team, stem: &str, records: &Store) -> bool {
+    !gates_variants(title)
+        || declared
+            .hull_unlocks
+            .iter()
+            .filter(|(own, _)| own.eq_ignore_ascii_case(stem))
+            .all(|(_, rows)| loyalty_unlocked(rows, records, title))
 }
 
 #[cfg(test)]

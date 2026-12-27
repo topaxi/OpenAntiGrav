@@ -4,7 +4,7 @@
 //! Split out of [`super::menus`] under this project's 1,000-line ceiling
 //! (`scripts/check-file-size.py`) - a move, with no behaviour change, except
 //! for the CRAFT TITLE/TEAM/VARIANT guest-roster fold this file introduced
-//! alongside the split. [`crate::livery_row::variant_choices`]/
+//! alongside the split. [`oag_raceplay::ship_select::livery_row::variant_choices`]/
 //! [`super::menus::combine_variant`] stay there: they are shared with the
 //! ordinary RACE page's own VARIANT row, not this module's alone.
 
@@ -373,7 +373,7 @@ impl Session {
     ///
     /// **This is the union row.** `oag_title::SpeedClasses::is_offered_on_race_page` is a
     /// *different*, narrower filter the ordinary RACE page's own row applies
-    /// instead (`super::menus::speed_class_choices`): it drops a ladder's
+    /// instead (`crate::scoreboard::speed_class_choices`): it drops a ladder's
     /// `union_only` rungs (2048's `SUPERPHANTOM`). See `docs/architecture/menus.md`,
     /// "SPEED CLASS".
     pub(super) fn speed_classes_union(&self) -> Vec<menu::Choice> {

@@ -108,3 +108,20 @@ fn a_campaign_event_is_named_for_its_own_circuit() {
     cell.track = Some("Vineta_K".into());
     assert_eq!(word(&cell), None);
 }
+
+/// RECORDS on a 2048 circuit names its classes as 2048 does, under the rungs' own values.
+#[test]
+fn a_2048_circuits_records_are_listed_by_its_class_names() {
+    let strings = StringTable::default();
+    let classes = on_circuit(oag_2048::TITLE, &strings);
+    let named = classes(r"Data\art\published\environments\altima\track.vex");
+    let first = &named[0];
+    assert_eq!(
+        (first.value.as_str(), first.label.as_str()),
+        ("venom", "D CLASS")
+    );
+    assert!(
+        named.iter().all(|class| class.label.ends_with("CLASS")),
+        "{named:?}"
+    );
+}

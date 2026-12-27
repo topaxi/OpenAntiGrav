@@ -3,7 +3,7 @@
 //! The attribute names are the ones the `<Unlock>` parser compares
 //! (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`): `Team`, `Grid`, `MedalCount`,
 //! `MedalCountHD`, `MedalCountFURY`, `Loyalty`, case-insensitively. Whether a row holds is
-//! `oag_game::unlock::ModelGate`'s, which needs the profile's records.
+//! `campaign::unlock::model_gate::ModelGate`'s, which needs the profile's records.
 
 use oag_tables::fexml::Node;
 

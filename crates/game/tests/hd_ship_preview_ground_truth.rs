@@ -74,7 +74,11 @@ fn each_variant_directory_has_a_hull_of_its_own() {
     for variant in ["", "_c1", "_n1"] {
         let location =
             oag_game::preview::variant::variant_location(join, r"Data\Ships\Feisar", variant);
-        let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+        let entry = oag_raceplay::ship_select::hull::ship_entry(
+            title,
+            &location,
+            oag_race::Mode::default(),
+        );
         let (model, loaded) =
             oag_game::preview::variant::model_or_default(&mut archives, &entry, None, None, None)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
@@ -158,7 +162,11 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
                 &team.location,
                 suffix,
             );
-            let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+            let entry = oag_raceplay::ship_select::hull::ship_entry(
+                title,
+                &location,
+                oag_race::Mode::default(),
+            );
             let mut model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
             assert!(
@@ -189,7 +197,11 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
             r"Data\art\published\hdships\Feisar",
             variant,
         );
-        let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+        let entry = oag_raceplay::ship_select::hull::ship_entry(
+            title,
+            &location,
+            oag_race::Mode::default(),
+        );
         let (model, loaded) =
             oag_game::preview::variant::model_or_default(&mut archives, &entry, None, None, None)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
@@ -638,7 +650,8 @@ fn omega_poses_feisars_concept_hull_where_the_original_draws_it() {
         r"Data\art\published\hdships\Feisar",
         "_c1",
     );
-    let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+    let entry =
+        oag_raceplay::ship_select::hull::ship_entry(title, &location, oag_race::Mode::default());
     let model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
         .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
     let (view_projection, placed) = oag_game::preview::ship_model::matrices(
@@ -936,7 +949,7 @@ fn omega_lights_its_craft_from_its_own_front_end_file() {
 }
 
 /// Ship Select's model row on HD and Omega follows each `PI_TeamModel`'s own `<Unlock>` row
-/// (`oag_game::unlock::ModelGate`, the boot's own gate): Feisar on a fresh profile offers
+/// (`oag_raceplay::campaign::unlock::model_gate::ModelGate`, the boot's own gate): Feisar on a fresh profile offers
 /// `concept1` (`_c1`) and `normal` (`""`) alone; its own loyalty of 4000 adds `SKIN1`
 /// (`livery2`), 8000 `SKIN2` (`livery3`); a medal of any colour on all 87 cells of the `HD` campaign's grids adds
 /// `chrome` (`livery4`), a medal on all 80 of `Fury`'s adds `chrome_c1` and (`grid8`'s points met)
@@ -1000,10 +1013,16 @@ fn the_model_row_follows_the_discs_unlock_rows(
         title.name
     );
     let offered = |records: &Store| -> Vec<String> {
-        oag_game::livery_row::gated_variant_choices(title, "Feisar", &shell.teams, records, gate)
-            .into_iter()
-            .map(|choice| choice.value)
-            .collect()
+        oag_raceplay::ship_select::livery_row::gated_variant_choices(
+            title,
+            "Feisar",
+            &shell.teams,
+            records,
+            gate,
+        )
+        .into_iter()
+        .map(|choice| choice.value)
+        .collect()
     };
     assert_eq!(offered(&Store::default()), ["_c1", ""], "{}", title.name);
     let mut loyal = Store::default();

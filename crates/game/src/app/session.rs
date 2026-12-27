@@ -1183,8 +1183,8 @@ pub(crate) struct Shell {
     /// its skins - where [`Self::teams`] is only the id and the label the
     /// RACE page's own row needs.
     pub(crate) team_details: Vec<catalogue::Team>,
-    /// What gates [`Self::team_details`]' models on Ship Select (`crate::unlock::ModelGate`).
-    pub(crate) model_gate: crate::unlock::ModelGate,
+    /// What gates [`Self::team_details`]' models on Ship Select (`oag_raceplay::campaign::unlock::model_gate::ModelGate`).
+    pub(crate) model_gate: oag_raceplay::campaign::unlock::model_gate::ModelGate,
     /// The 2048 campaign map this title's chooser hands off to, when it has
     /// one - see `crate::boot::map_seed`.
     pub(crate) map: Option<crate::boot::map_seed::MapSeed>,

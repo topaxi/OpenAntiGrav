@@ -16,10 +16,10 @@
 //! way the asset viewer does (`oag_mesh_render::mesh_render::write_uniforms`) and
 //! confines the pass to a rectangle given in the screen's own grid, and
 //! `Track Creation`'s outline ribbon uses the disc's own fixed `<Mode3D>`
-//! camera instead - see [`mode3d_view_projection`].
+//! camera instead - see [`oag_raceplay::ship_select::show::mode3d_view_projection`].
 
 use anyhow::{Context, Result};
-use oag_core::math::{Mat4, Vec3, camera};
+use oag_core::math::Mat4;
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
@@ -29,7 +29,6 @@ use oag_mesh_render::mesh_render::{
     ShadowReceiver, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
     write_uniforms_raw,
 };
-use oag_ui_screens::picker::slideshow::Slideshow;
 
 use crate::render::letterbox_in;
 
@@ -57,16 +56,6 @@ pub fn hull_orbit() -> Orbit {
     }
 }
 
-/// Whether `title`'s `kind` selection screen draws the race hull as its craft
-/// ([`oag_title::FrontEnd::ship_preview_hull`]) rather than a `ship_FE.vex`.
-#[must_use]
-pub fn draws_hull(title: &oag_title::Title, kind: oag_ui_screens::picker::Kind) -> bool {
-    kind == oag_ui_screens::picker::Kind::Ship
-        && title
-            .front_end
-            .is_some_and(|f| !f.preview_meshes && f.ship_preview_hull.is_some())
-}
-
 /// Whether `title`'s `kind` screen draws a model per circuit - the one test
 /// the live picker and the capture both ask, see
 /// [`oag_title::FrontEnd::circuit_models`].
@@ -80,14 +69,14 @@ pub fn draws_circuit_model(
 }
 
 /// Whether `title`'s `kind` screen draws a mesh at all: the title's own
-/// preview meshes, the race hull ([`draws_hull`]), or a per-circuit model
+/// preview meshes, the race hull ([`oag_raceplay::ship_select::hull::draws_hull`]), or a per-circuit model
 /// table ([`draws_circuit_model`]).
 #[must_use]
 pub fn draws_mesh(title: &oag_title::Title, kind: oag_ui_screens::picker::Kind) -> bool {
     title
         .front_end
         .is_some_and(|front_end| front_end.preview_meshes)
-        || draws_hull(title, kind)
+        || oag_raceplay::ship_select::hull::draws_hull(title, kind)
         || draws_circuit_model(title.front_end, kind)
 }
 
@@ -110,49 +99,7 @@ pub fn track_entry(
     front_end.circuit_model(location)
 }
 
-/// The craft entry a `--menu-page ship-select` capture previews for a team at
-/// `location`.
-#[must_use]
-pub fn ship_entry(title: &oag_title::Title, location: &str, mode: oag_race::Mode) -> String {
-    let own = own_hull_file(title, mode);
-    let file = title.front_end.and_then(|f| f.ship_preview_hull);
-    format!(
-        r"{location}\{}",
-        own.as_deref().or(file).unwrap_or("ship_FE.vex")
-    )
-}
-
-/// The hull a race flies, as a front-end twin of it needs it: where its flaps are seated from,
-/// and the race's own hull geometry drawn on it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RaceHull {
-    /// The race hull's entry ([`seat_flaps`]).
-    pub entry: String,
-    /// The hull files of this project's own the race draws on it
-    /// ([`oag_title::DetonatorCraft::own_hull`]); empty for none.
-    pub own_hull: &'static [&'static str],
-}
-
-/// The hull the race flies for `team` in `mode`, on a title whose Ship Select draws a front-end
-/// twin of it (`ship_FE.vex`, [`draws_hull`] false): the file the twin's airbrake flaps are seated
-/// from ([`seat_flaps`]), named by the race's own entry rule
-/// ([`oag_title::race::ShipPaths::hull_entry_name`]), and the own hull the race draws on it.
-#[must_use]
-pub fn race_hull_entry(
-    title: &oag_title::Title,
-    team: &str,
-    mode: oag_race::Mode,
-) -> Option<RaceHull> {
-    (!draws_hull(title, oag_ui_screens::picker::Kind::Ship)).then(|| {
-        let ships = title.race.ships_for(team);
-        RaceHull {
-            entry: ships.hull_entry_name(team, oag_livery::entry::own_craft(ships, mode), None),
-            own_hull: oag_livery::own_hull::files(ships, mode),
-        }
-    })
-}
-
-/// Draws the race's own hull ([`RaceHull::own_hull`]) on the front-end twin `model` read from
+/// Draws the race's own hull ([`oag_raceplay::ship_select::hull::RaceHull::own_hull`]) on the front-end twin `model` read from
 /// `entry`, with the flaps on its own hinges: `true` where it did, so the caller does not seat
 /// them again. Each file that does not fit is a `warn`, as in a race.
 pub fn own_hull_on(
@@ -184,75 +131,6 @@ pub fn own_hull_on(
             false
         }
     }
-}
-
-/// Seats a front-end hull's airbrake flaps where `race_entry`'s model has them at rest.
-///
-/// A Pulse `ship_FE.vex` authors each flap with no locator above it, so its flap vertices are in
-/// hinge space and, unplaced, draw at the model origin, mid-hull. The race hull carries the
-/// locators, and the two agree vertex for vertex once the race hinge is applied. This reads the
-/// race model's hinges and gives them to [`Model::seat_flaps_on`]; nothing about the placement is
-/// this crate's own. A race hull that will not read leaves the flaps unseated and says so.
-pub fn seat_flaps(archives: &mut oag_assets::Archives, race_entry: &str, model: &mut Model) {
-    let race = archives
-        .read_name(race_entry)
-        .map_err(|error| format!("{error:#}"))
-        .and_then(|blob| {
-            oag_mesh::mesh::build(race_entry, &blob).map_err(|error| format!("{error:#}"))
-        });
-    match race {
-        Ok(race) => {
-            let seated = model.seat_flaps_on(&race);
-            log::debug!(
-                "preview {}: {seated} flap(s) seated on {race_entry}",
-                model.label
-            );
-        }
-        Err(error) => log::warn!(
-            "preview {}: its airbrake flaps stay at the model origin, {race_entry} did not load: {error}",
-            model.label
-        ),
-    }
-}
-
-/// The front-end craft file previewed for a mode that flies its own craft, `<hull>_FE.vex`, or
-/// `None` for a mode that flies the team's hull and for a craft that is not a file in the team's
-/// own directory ([`oag_title::ZoneCraft`]). Which modes those are is the race's own rule,
-/// [`oag_livery::entry::own_craft`], so the screen cannot offer a hull the race does not fly.
-///
-/// Pulse's Zone hull is `Zone.vex` beside the team's `Ship.vex` and its front-end twin
-/// `Zone_FE.vex` is on the disc for every team; the name follows the lobby's own
-/// `%s\%s_FE.vex` template (`ship-skin.md`), which is read, not measured on Team Selection.
-/// Its Detonator flies the same hull (`docs/gameplay/detonator-pulse.md`).
-#[must_use]
-pub fn own_hull_file(title: &oag_title::Title, mode: oag_race::Mode) -> Option<String> {
-    oag_livery::entry::own_craft(title.race.ships(), mode)
-        .and_then(oag_title::ZoneCraft::hull)
-        .map(|hull| format!("{hull}_FE.vex"))
-}
-
-/// The entry Ship Select previews for `team` on a title that keeps `mode`'s own craft outside the
-/// team's directory ([`oag_title::ZoneCraft::OwnShip`], `OwnShipAt`) and previews the race hull
-/// itself ([`draws_hull`]): the hull the race flies, `None` for any other mode, title and craft.
-///
-/// Without it HD's and Omega's screen drew the team's own race hull in Zone and Detonator, a
-/// craft the race does not fly. The hull is shared geometry, so every team previews the same
-/// model, painted in the team's livery by [`variant::own_craft_folders`], the decision the race's
-/// hull build takes.
-#[must_use]
-pub fn own_craft_entry(
-    title: &oag_title::Title,
-    team: &str,
-    mode: oag_race::Mode,
-) -> Option<String> {
-    let ships = title.race.ships_for(team);
-    let craft = oag_livery::entry::own_craft(ships, mode)?;
-    let outside_the_team = matches!(
-        craft,
-        oag_title::ZoneCraft::OwnShip(_) | oag_title::ZoneCraft::OwnShipAt { .. }
-    );
-    (outside_the_team && draws_hull(title, oag_ui_screens::picker::Kind::Ship))
-        .then(|| ships.hull_entry_name(team, Some(craft), None))
 }
 
 /// The orbit a capture frames a preview with: the fixed hull pose, or the
@@ -300,8 +178,8 @@ pub fn frame_hull(model: &mut Model) {
 /// **This build's own number, read off the capture rather than recovered from the
 /// executable**: the craft turns once every twelve seconds seen slightly from above. That
 /// turntable is a stand-in; the disc's craft pose is static and the hull sways on its own
-/// `Anim Transform` - see `docs/ui/selection-screens.md`. See [`placed_mode3d`] and
-/// [`mode3d_view_projection`] for the disc's own camera.
+/// `Anim Transform` - see `docs/ui/selection-screens.md`. See [`oag_raceplay::ship_select::show::placed_mode3d`] and
+/// [`oag_raceplay::ship_select::show::mode3d_view_projection`] for the disc's own camera.
 #[must_use]
 pub fn orbit_for(kind: oag_ui_screens::picker::Kind, seconds: f32) -> Orbit {
     match kind {
@@ -318,209 +196,6 @@ pub fn orbit_for(kind: oag_ui_screens::picker::Kind, seconds: f32) -> Orbit {
             ..Orbit::default()
         },
     }
-}
-
-/// The race box's own fixed `<Mode3D>` camera and the child `<Model>`'s own
-/// pose, in place of [`orbit_for`]'s capture-read orbit - `None` when the
-/// circuit's own `screen.xml` authors no usable one (no `<Mode3D>` at all, or
-/// a degenerate `nearZ`/`farZ`), so a caller can fall back to the orbit.
-///
-/// **Measured off `psp-pulse-usa`'s own `Mode3D` widget class**
-/// (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`), not chosen:
-///
-/// - **The camera itself has no position or rotation of its own** - only
-///   `OriginX`/`OriginY` (a viewport-centre shift, in the screen's own
-///   pixels) and `nearZ`/`farZ`. It sits at the origin, always looking down
-///   `-Z`; what moves is the `<Model>` child's own authored `x y z RotX
-///   RotY`.
-/// - **The projection is a standard symmetric perspective frustum**, vertical
-///   FOV a fixed `1.0` radian (confirmed live: `FUN_088b8548`, the callback
-///   `Gfx_FlushRenderManager` actually invokes when the queued draw replays -
-///   the one that runs at polygon-submission time, after `FUN_088b7f24`'s
-///   own earlier, superseded `~1.134` radian setup), aspect fixed to the
-///   screen's own `480/272` regardless of the panel's shape.
-/// - **`OriginX`/`OriginY` shift the projection's own centre**, not the
-///   model - confirmed live via `FUN_08811220`'s default arguments
-///   (`1808, 1912 == 2048 - 240, 2048 - 136`, the PSP's own screen half-
-///   extents subtracted from the GE's `2048` viewport centre): a widget's
-///   `OriginX`/`OriginY` are added to that pair before the same call, i.e. a
-///   plain screen-pixel offset from centre. Applied here as a post-
-///   projection NDC shift, the off-axis-frustum equivalent of the same GE
-///   viewport-offset register.
-///
-/// **The PS2's own `OriginX`/`OriginY` are negated relative to the PSP's**,
-/// not measured on `psp-pulse-eu`'s own PS2 sibling: this circuit's two
-/// pressings' authored values (`-145, 13` PSP vs `193, -21` PS2, within
-/// rounding of `-(-145, 13) * (640/480, 448/272)`) suggested it, and applying
-/// the PSP's own sign to the PS2's raw values confirmed it live - the outline
-/// lands bottom-left of the panel instead of inside it
-/// before the flip
-/// below. **What is not independently confirmed:** the `<Model>`'s own
-/// rotation order and axis handedness - PSP code builds its transform in a
-/// form consistent with row-vector composition, `v * RotY * RotX * T`, which
-/// this reads into this renderer's column-vector convention as `T * RotX *
-/// RotY` applied innermost-first the same way, a plausible transpose rather
-/// than a breakpoint-confirmed one. A live PSP screenshot at this reading
-/// looks right against a live PPSSPP capture of the same panel, which does not prove the
-/// order - RotY here is `0.1` rad, small enough that a wrong order would be
-/// hard to see on this circuit alone.
-#[must_use]
-pub fn mode3d_view_projection(model: &oag_ui::screen::Model, space: Space) -> Option<(Mat4, Mat4)> {
-    let [near, far] = model.depth;
-    if !(near > 0.0 && far > near) {
-        return None;
-    }
-    let fov_y = 1.0; // radians, fixed - see this function's own doc.
-    // The aspect is the grid's own, not the glass's: the PS2 draws 640x448 stretched to 16:9.
-    let projection = camera::perspective(fov_y, space.size.0 / space.size.1, near, far);
-    // The PS2 pressing's own OriginX/OriginY read negated relative to the
-    // PSP's - see this function's own doc - confirmed live:
-    // applying the PSP sign to the PS2's raw values landed the outline
-    // bottom-left of the panel instead of inside it.
-    let sign = if space.size == Space::PS2.size {
-        -1.0
-    } else {
-        1.0
-    };
-    let ndc_shift = Vec3::new(
-        sign * -2.0 * model.origin[0] / space.size.0,
-        sign * 2.0 * model.origin[1] / space.size.1,
-        0.0,
-    );
-    let view_projection = Mat4::from_translation(ndc_shift) * projection;
-
-    let [x, y, z] = model.position;
-    let [rot_x, rot_y] = model.rotation;
-    let model_matrix = Mat4::from_translation(Vec3::new(x, y, z))
-        * Mat4::from_rotation_x(rot_x)
-        * Mat4::from_rotation_y(rot_y);
-
-    Some((view_projection, model_matrix))
-}
-
-/// The `<Mode3D>` placement a picker draws a preview with: the screen's own, except that the
-/// PS2's `Team Selection` draws its craft with **no `OriginX`/`OriginY` shift**.
-///
-/// The PS2's `Mode3D` draw callback (`FUN_001999c8`) adds `Origin * (scale, scale) + offset` to the
-/// GS viewport offset only while the global at `0x0027f0f4` is set. `FUN_001993a8` writes it:
-/// the circuit screen's controller (`FUN_001c11f8`, which loads the `%s\FE\%s.vex` circuit
-/// model) sets it, and the generic screen setup clears it. A PCSX2 capture of `Ship Select`
-/// reached from `Track Select` puts Assegai's hull where the authored `x -6 y 2 z -15` alone
-/// places it (centroid 159 of 640 against the original's 148 to 164 over a sway cycle); the
-/// authored `Origin 120, 20` would shift it a further 120 px, onto the stat panel with the
-/// circuit's sign and off the left edge with the PSP's. The PSP applies the craft's `Origin`
-/// (its frames match with it), so this is a PS2 fact. Which controller a screen name selects is
-/// not traced, so the rule is per screen kind: confidence 70 for the craft, the circuit's
-/// `Origin` stays applied (see [`mode3d_view_projection`]).
-#[must_use]
-pub fn placed_mode3d(
-    model: &oag_ui::screen::Model,
-    kind: oag_ui_screens::picker::Kind,
-    space: Space,
-) -> oag_ui::screen::Model {
-    let origin = if kind == oag_ui_screens::picker::Kind::Ship && space.size == Space::PS2.size {
-        [0.0, 0.0]
-    } else {
-        model.origin
-    };
-    oag_ui::screen::Model {
-        origin,
-        ..model.clone()
-    }
-}
-
-/// One still of a slideshow as read off the disc: its entry name and its
-/// bytes, the pair `oag_hud::sprite::Sheet::extended` takes.
-pub type Still = (String, Vec<u8>);
-
-/// A circuit's slideshow - the stills behind `Track Creation`'s hexagonal
-/// window - read off the disc, with every still it names as bytes.
-///
-/// `Data\Environments\<dir>\screen.xml` is what
-/// `TrackDefinition_EnterScreenState` loads into the selected circuit's own
-/// state machine; in Zone mode on a circuit that is `availableInZone` it
-/// loads `screen_zone.xml` and enters `Zone` instead of `Info`. The PS2
-/// authors both chains in the one `screen.xml`, which the fallback below
-/// reads the same way: the Zone file first when Zone is asked for, then the
-/// plain file, and within it the Zone chain if it has one. See
-/// [`oag_ui_screens::picker::slideshow`].
-///
-/// **`location` is a craft's as readily as a circuit's**, and on Pure it has
-/// to be: `Data\Ships\<team>\screen.xml` authors the three-still chain that
-/// *is* that title's craft preview. Pulse's and HD's craft files author the
-/// stat panel and no `<Image src=>` at all, so the same call returns an empty
-/// still list there and their mesh preview stands alone - measured on all
-/// three, not assumed.
-///
-/// **Pure names its Zone chain `screen_z.xml`** - the `%s\screen_z.xml`
-/// template in its own executable - and starts it at `Info` like every other
-/// chain, rather than at a `Zone` state. Its `screen_m.xml` and
-/// `screen_tt.xml` (split screen, time trial) are **not** read: choosing
-/// between them needs a race-mode parameter this function does not take, and
-/// on the circuit checked all three name the same three stills.
-///
-/// `globals` are the front end's own `FEGlobals` table: a per-entity
-/// `screen.xml` declares none and still names them for its stills' colour.
-/// `strings` resolves the panel's own `idstring` labels - Pure's stat bars,
-/// authored in this same file rather than in `Selection_Definition.xml`. See
-/// [`oag_ui_screens::picker::slideshow::Slideshow::read`].
-///
-/// The stills are read through [`oag_pulse::read_image`], which is what
-/// finds a PS2 disc's `.pct` under a `.mip` name. One that is missing is
-/// reported and left out, and the card it would have been on is left empty
-/// rather than substituted; a file that is missing altogether is an error
-/// the caller logs.
-///
-/// # Errors
-///
-/// No `screen.xml` (or `screen_zone.xml`) for this circuit, or one with no
-/// `Info`/`Zone` chain in it.
-pub fn slideshow(
-    archives: &mut oag_assets::Archives,
-    location: &str,
-    zone: bool,
-    globals: &[(&str, &str)],
-    strings: &oag_ui::language::StringTable,
-    report: &mut Vec<String>,
-) -> Result<(Slideshow, Vec<Still>)> {
-    let read = |archives: &mut oag_assets::Archives, file: &str, start: &str| {
-        let entry = format!(r"{location}\{file}");
-        let blob = archives.read_name(&entry).ok()?;
-        let xml = if oag_tables::fexml::is_fexml(&blob) {
-            oag_tables::fexml::expand(&blob).ok()?
-        } else {
-            String::from_utf8(blob).ok()?
-        };
-        Slideshow::read(&xml, location, start, globals, strings)
-    };
-    let show = if zone {
-        read(archives, "screen_zone.xml", "Zone")
-            .or_else(|| read(archives, "screen_z.xml", "Info"))
-            .or_else(|| read(archives, "screen.xml", "Zone"))
-            .or_else(|| read(archives, "screen.xml", "Info"))
-    } else {
-        read(archives, "screen.xml", "Info")
-    }
-    .with_context(|| format!(r"{location}\screen.xml: no slideshow chain to read"))?;
-    let blobs = read_stills(archives, show.sources(), report);
-    Ok((show, blobs))
-}
-
-/// Reads each of `sources` off the disc, in order. One that will not read is
-/// reported and left out: its card draws nothing.
-pub fn read_stills(
-    archives: &mut oag_assets::Archives,
-    sources: Vec<String>,
-    report: &mut Vec<String>,
-) -> Vec<Still> {
-    let mut blobs = Vec::new();
-    for src in sources {
-        match oag_pulse::read_image(archives, &src) {
-            Ok(blob) => blobs.push((src, blob)),
-            Err(error) => report.push(format!("{src}: {error} - that card draws nothing")),
-        }
-    }
-    blobs
 }
 
 /// Seconds the hexagonal window's own stills take to fade in on a fresh
@@ -1190,14 +865,14 @@ impl Preview {
     }
 
     /// [`Self::draw`], with the disc's own `<Mode3D>` camera in place of an
-    /// [`Orbit`] - see [`mode3d_view_projection`]. `None` when the circuit's
+    /// [`Orbit`] - see [`oag_raceplay::ship_select::show::mode3d_view_projection`]. `None` when the circuit's
     /// `screen.xml` authors no usable `<Mode3D>`, so a caller falls back to
     /// [`Self::draw`].
     ///
     /// **Draws into the full letterboxed screen, not `rect`** - unlike
     /// [`Self::draw`]'s panel-confined pass, this camera's own
     /// `OriginX`/`OriginY` are a shift of the *screen's* own centre (see
-    /// [`mode3d_view_projection`]), so confining the viewport to the panel
+    /// [`oag_raceplay::ship_select::show::mode3d_view_projection`]), so confining the viewport to the panel
     /// would apply that shift, and the fixed FOV/aspect, against the wrong
     /// rectangle.
     #[allow(clippy::too_many_arguments)]
@@ -1216,7 +891,9 @@ impl Preview {
         if self.model.vertices.is_empty() || self.model.indices.is_empty() {
             return false;
         }
-        let Some((view_projection, model_matrix)) = mode3d_view_projection(model, space) else {
+        let Some((view_projection, model_matrix)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection(model, space)
+        else {
             return false;
         };
         self.draw_matrices(
@@ -1388,7 +1065,6 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oag_core::math::Vec4;
 
     #[test]
     fn a_grid_rect_lands_where_the_ui_draws_it() {
@@ -1404,56 +1080,5 @@ mod tests {
             (w - 960.0).abs() < 0.5 && (h - 544.0).abs() < 0.5,
             "{w} {h}"
         );
-    }
-
-    fn assegai_on_the_ps2() -> oag_ui::screen::Model {
-        oag_ui::screen::Model {
-            src: r"Data\Ships\Assegai\ship_FE.vex".into(),
-            position: [-6.0, 2.0, -15.0],
-            rotation: [0.4, 0.7],
-            origin: [120.0, 20.0],
-            depth: [1.0, 100.0],
-        }
-    }
-
-    /// Where the model's own origin lands, in the grid's pixels.
-    fn landing(model: &oag_ui::screen::Model, space: Space) -> (f32, f32) {
-        let (view_projection, placed) = mode3d_view_projection(model, space).expect("usable");
-        let clip = view_projection * placed * Vec4::new(0.0, 0.0, 0.0, 1.0);
-        (
-            (clip.x / clip.w + 1.0) * 0.5 * space.size.0,
-            (1.0 - clip.y / clip.w) * 0.5 * space.size.1,
-        )
-    }
-
-    #[test]
-    fn the_ps2s_ship_select_places_its_hull_from_the_authored_mode3d_without_the_origin() {
-        use oag_ui_screens::picker::Kind;
-        let authored = assegai_on_the_ps2();
-        let placed = placed_mode3d(&authored, Kind::Ship, Space::PS2);
-        assert_eq!(placed.origin, [0.0, 0.0]);
-        assert_eq!(
-            (placed.position, placed.rotation),
-            (authored.position, authored.rotation),
-            "the hull's own authored pose is played"
-        );
-        // The PCSX2 capture puts the hull's middle near x 159 of 640, left of the stat panel
-        // (x 387): `x -6` at depth 15 under the 640x448 grid's aspect, and nothing else.
-        let (x, y) = landing(&placed, Space::PS2);
-        assert!(
-            (140.0..180.0).contains(&x) && (150.0..210.0).contains(&y),
-            "({x}, {y})"
-        );
-        // With the circuit's sign rule and the authored `Origin` the hull is 120 px further right.
-        let (shifted, _) = landing(&authored, Space::PS2);
-        assert!(shifted > x + 100.0, "{shifted} against {x}");
-    }
-
-    #[test]
-    fn only_the_ps2_craft_drops_its_origin() {
-        use oag_ui_screens::picker::Kind;
-        let authored = assegai_on_the_ps2();
-        assert_eq!(placed_mode3d(&authored, Kind::Ship, Space::PSP), authored);
-        assert_eq!(placed_mode3d(&authored, Kind::Track, Space::PS2), authored);
     }
 }

@@ -22,6 +22,7 @@ pub mod picker;
 pub mod player;
 pub mod prompt;
 pub mod pure_chain;
+pub mod records;
 pub mod seat_assign;
 pub mod shell;
 pub mod tag_entry;

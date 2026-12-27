@@ -4,7 +4,7 @@
 //!
 //! Each case builds the hull twice for every team the definition gives a Zone livery: once as the
 //! race does (`oag_livery::load`, given the rows the race load reads) and once as the picker's
-//! preview does (`oag_game::preview::own_craft_entry` and `variant::own_craft_folders` over the
+//! preview does (`oag_raceplay::ship_select::hull::own_craft_entry` and `variant::own_craft_folders` over the
 //! front end's own catalogue), and requires the same entry, the same livery folder and the same
 //! texels. A preview that stopped applying the livery draws the hull's default skin and fails the
 //! texel comparison; a race that stopped would fail it from the other side.
@@ -107,7 +107,7 @@ fn check(
     let craft =
         oag_livery::entry::own_craft(title.race.ships_for("Feisar"), mode).expect("an own craft");
     let key = craft.livery_key().expect("a livery key");
-    let word = oag_livery::entry::craft_label(mode);
+    let word = mode.craft_label();
     let mut checked = 0;
     let mut default_texels = None;
     for team in &catalogue {
@@ -127,7 +127,7 @@ fn check(
         let entry = ships.hull_entry_name(&team.id, Some(craft), None);
         if has_selector {
             assert_eq!(
-                oag_game::preview::own_craft_entry(title, &team.id, mode),
+                oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode),
                 Some(entry.clone()),
                 "{label}: the preview draws the hull the race builds"
             );
@@ -186,7 +186,7 @@ fn check(
             "{label}"
         );
         assert_eq!(
-            oag_game::preview::own_craft_entry(title, &team.id, Mode::TimeTrial),
+            oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, Mode::TimeTrial),
             None,
             "{label}"
         );
@@ -258,7 +258,7 @@ fn vita_2048_zone_preview_wears_the_livery_the_race_does() {
             team.id
         );
         assert_eq!(
-            oag_game::preview::own_craft_entry(oag_2048::TITLE, &team.id, Mode::Zone),
+            oag_raceplay::ship_select::hull::own_craft_entry(oag_2048::TITLE, &team.id, Mode::Zone),
             None,
             "{}: the picked craft is the one previewed",
             team.id

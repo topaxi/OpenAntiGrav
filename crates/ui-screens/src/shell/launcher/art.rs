@@ -85,7 +85,14 @@ pub fn build(
     images.extend(disc(icons::disc_side(pixels)));
     images.extend(route::artwork(pixels));
     let mut report = Vec::new();
-    let sheet = Sheet::build_with(&[], images, &mut report);
+    // A screen with fewer pixels than the desktop's is a console that holds the sheet whole, so
+    // its pictures stand side by side. The desktop keeps one column: moving a picture in a sheet
+    // moves where its texture coordinates round to.
+    let sheet = if pixels < route::PIXELS {
+        Sheet::build_packed(images, &mut report)
+    } else {
+        Sheet::build_with(&[], images, &mut report)
+    };
     for line in report {
         log::debug!("launcher art: {line}");
     }
@@ -267,6 +274,9 @@ mod tests {
         assert_eq!(&out[4..], &[255, 255, 255, 255]);
     }
 
+    /// The most the sheet of two games at the PSP's size may take, in bytes.
+    const CONSOLE_SHEET: usize = 3_000_000;
+
     fn flat(width: u32, height: u32) -> Image {
         Image {
             width,
@@ -315,6 +325,21 @@ mod tests {
             .filter(|draw| matches!(draw, Draw::Sprite { .. }))
             .count();
         (sprites, loaded.sheet.rgba.len())
+    }
+
+    /// The two games of a PSP card at the PSP's size: a sheet its chip reads where it lies.
+    #[test]
+    fn two_games_at_a_console_size_make_a_sheet_a_console_reads() {
+        let art = ["a.chd", "b.chd"].map(|source| Art {
+            source: source.into(),
+            name: "pic1",
+            picture: flat(480, 272),
+            logo: Some(flat(320, 176)),
+        });
+        let sheet = build(art, 2, true, 1.0).sheet;
+        assert_eq!(sheet.width % 4, 0, "{}", sheet.width);
+        assert!(sheet.width <= 512 && sheet.height <= 8192);
+        assert!(sheet.rgba.len() <= CONSOLE_SHEET, "{} B", sheet.rgba.len());
     }
 
     #[test]

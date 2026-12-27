@@ -26,6 +26,8 @@ fn the_picks_come_back_from_the_settings_they_were_kept_in() {
         kills: "10".into(),
         circuit: "03_Track".into(),
         team: "Feisar".into(),
+        variant: "extra".into(),
+        hull: String::new(),
         class: "FLASH".into(),
         weapons: "Off".into(),
         driver: "openantigrav".into(),

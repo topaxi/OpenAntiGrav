@@ -7,13 +7,13 @@ use log::warn;
 use oag_raceplay::campaign::loyalty::{
     LoyaltyInputs, loyalty_award, loyalty_lap_terms, loyalty_reasons,
 };
+use oag_raceplay::tournament::tournament_results;
 
 use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
 use oag_ui_screens::endrace::{Event, LapTable, MenuOption, ZoneRun};
 
 use crate::app::race_stage::endrace::{
-    EndRaceRuntime, ResultsModel, WatchReplayOffer, to_campaign_medal, tournament_results,
-    voice_for,
+    EndRaceRuntime, ResultsModel, WatchReplayOffer, to_campaign_medal, voice_for,
 };
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
