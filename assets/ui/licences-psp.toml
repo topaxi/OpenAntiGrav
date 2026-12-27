@@ -76,15 +76,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#8c2ae25ecb"]
 targets = ["psp"]
 
 [[component]]
-name = "atrac9dec"
-version = "0.9.1"
-license = "MIT"
-copyright = ["Repository: https://github.com/claimore22/atrac9dec"]
-source = "https://github.com/claimore22/atrac9dec"
-texts = ["MIT"]
-targets = ["psp"]
-
-[[component]]
 name = "bitflags"
 version = "2.13.2"
 license = "MIT OR Apache-2.0"

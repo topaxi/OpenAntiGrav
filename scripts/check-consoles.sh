@@ -22,7 +22,7 @@ crates=(
 
 # Crates with a stand-in for `psp` and `horizon`. On Vita they still reach C zstd, so only the
 # 3DS checks them.
-horizon_crates=(hud mod source trackfile)
+horizon_crates=(hud mod music source trackfile)
 
 skip() {
     echo "check-consoles: SKIPPED, the console targets are NOT checked: $1" >&2
