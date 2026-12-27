@@ -9,7 +9,7 @@
 //! and eases each model's scale the way HD does, with its own targets and constants and a grey
 //! tint ramp per model. **Wipeout HD** eases a per-model scale too and hides all three at 1.3 s.
 
-use oag_core::math::{Mat4, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 
 use super::bomb::billboard_matrix;
 use crate::{Race, RaceSim, SimRace};
@@ -443,6 +443,21 @@ impl Race {
         return self.view.plasma.draws(camera);
         #[cfg(not(feature = "view"))]
         return self.fx.weapons.plasma.draws(camera);
+    }
+
+    /// A Pulse Plasma craft hit detonates twice in the same tick: the bolt's own blast, and
+    /// this one at the struck craft.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn explode_at_struck_craft(
+        &mut self,
+        kind: Weapon,
+        struck: Option<usize>,
+        orientation: Quat,
+    ) {
+        if let Some(at) = self.plasma_craft_hit_point(kind, struck) {
+            self.explode(kind, at, struck, orientation);
+        }
     }
 
     /// Where a bolt's craft hit throws its second blast, for the view or the port that plays it.

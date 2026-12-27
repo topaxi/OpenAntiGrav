@@ -325,107 +325,12 @@ impl Race {
         if !self.quiet {
             self.fx.weapons.advance_flares(&self.core);
         }
-        // `slot` is read only by the blast effect below.
-        #[cfg_attr(not(feature = "fx"), allow(unused_variables))]
-        for (slot, impact) in impacts
-            .iter()
-            .enumerate()
-            .filter_map(|(slot, impact)| impact.as_ref().map(|impact| (slot, impact)))
-        {
-            // Eliminator's own kill attribution - see `crate::eliminator`.
-            // The craft it struck here; whoever a blade's last blast reaches is
-            // `credit_blast`'s.
-            if let Some(struck) = impact.struck {
-                self.core.sim.last_damager[struck as usize] = Some(impact.owner);
-            }
-            self.core.sim.credit_blast(impact, &hits);
-            // A blade that hit a craft flies on: its spark and cue are the bounce's, below.
-            if !impact.ended() {
-                continue;
-            }
+        self.end_projectiles(
+            &impacts,
+            &hits,
             #[cfg(feature = "fx")]
-            self.explode(
-                impact.kind,
-                impact.point,
-                impact.struck.map(usize::from),
-                before.orientations[slot],
-            );
-            // A Pulse Plasma craft hit detonates twice in the same tick: the
-            // bolt's own blast above, and one at the struck craft.
-            #[cfg(feature = "fx")]
-            if let Some(at) =
-                self.plasma_craft_hit_point(impact.kind, impact.struck.map(usize::from))
-            {
-                self.explode(
-                    impact.kind,
-                    at,
-                    impact.struck.map(usize::from),
-                    before.orientations[slot],
-                );
-            }
-            // `Plasma_SweepCraftHit` (`0x0886afb8`) plays `PLASMAHITSHIP` on a
-            // craft hit and clears the bolt's own emitter before
-            // `Plasmas_Update`'s pass-two teardown would otherwise play
-            // `PLASMAHITWALL` unconditionally - so the original plays exactly
-            // one of the two per ending, never both. `impact.struck.is_some()`
-            // is this port's own equivalent of that emitter-cleared branch:
-            // a craft hit (the shared sweep-segment test in
-            // `oag_weapons::projectile::flight`) plays `PlasmaHitShip`, and a
-            // wall hit or the 10 s timeout (`struck: None` either way) plays
-            // `PlasmaHitWall` as before. See
-            // `docs/ghidra/functions/psp-pulse-usa/plasma.md`'s "a craft hit
-            // is the third ending" section and `oag_gameplay::cue::Cue::PlasmaHitShip`'s
-            // own doc comment.
-            //
-            // The Rocket and the Cannon share the same wall/craft split, each
-            // off its own pair of cues - see `Cue::RocketHitWall`/
-            // `Cue::RocketHitShip` and `Cue::CannonHitWall`/`Cue::CannonHitShip`
-            // for the evidence and, for both, why a `struck: None` reaching
-            // here can never be their own weapon's flight-time reap: neither
-            // one's timeout path in `oag_weapons::projectile::flight` writes
-            // an `Impact` at all, so every entry this loop sees for either
-            // kind is a real wall or craft hit.
-            use oag_tables::weapons::Weapon;
-            let hit_cues = match impact.kind {
-                Weapon::Plasma => Some((
-                    oag_gameplay::cue::Cue::PlasmaHitWall,
-                    oag_gameplay::cue::Cue::PlasmaHitShip,
-                )),
-                Weapon::Rocket => Some((
-                    oag_gameplay::cue::Cue::RocketHitWall,
-                    oag_gameplay::cue::Cue::RocketHitShip,
-                )),
-                Weapon::Cannon => Some((
-                    oag_gameplay::cue::Cue::CannonHitWall,
-                    oag_gameplay::cue::Cue::CannonHitShip,
-                )),
-                _ => None,
-            };
-            // A Missile's own endings, at the point it ended.
-            if let Some(cue) = weapons::missile_ending_cue(impact) {
-                self.core
-                    .sim
-                    .cues
-                    .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
-            }
-            // HD's Cannon throws its own spark on the craft it strikes, from
-            // the weapon's side - see `RaceView::throw_weapon_spark`. A no-op
-            // unless the title built weapon anchors (HD only).
-            #[cfg(feature = "view")]
-            if let (Weapon::Cannon, Some(struck)) = (impact.kind, impact.struck)
-                && self.draws()
-            {
-                self.view
-                    .throw_weapon_spark(&self.core, usize::from(struck), impact.point);
-            }
-            if let Some((wall, ship)) = hit_cues {
-                let cue = if impact.struck.is_some() { ship } else { wall };
-                self.core
-                    .sim
-                    .cues
-                    .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
-            }
-        }
+            &before,
+        );
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
             self.fx.weapons.advance_blasts(&self.core, &before);
@@ -459,38 +364,7 @@ impl Race {
         // `weapons::bounced_this_tick` already gates on the weapon, so a
         // stray nonzero `bounces` on some other kind never fires either cue.
         #[cfg(feature = "fx")]
-        for slot in before.flying.slots() {
-            let projectile = &self.core.sim.world.projectiles.slots[slot];
-            if !crate::weapon_fx::bounced_this_tick(
-                projectile.kind,
-                before.bounces[slot],
-                projectile.bounces,
-            ) {
-                continue;
-            }
-            match projectile.kind {
-                Some(oag_tables::weapons::Weapon::Missile) => {
-                    self.core
-                        .sim
-                        .cues
-                        .push(oag_gameplay::cue::CueEvent::at_point(
-                            oag_gameplay::cue::Cue::MissileHitWall,
-                            projectile.position,
-                        ));
-                }
-                // On the blade's own emitter - see `Cue::ShurikenHit`.
-                Some(oag_tables::weapons::Weapon::Shuriken) => {
-                    self.core
-                        .sim
-                        .cues
-                        .push(oag_gameplay::cue::CueEvent::at_point(
-                            oag_gameplay::cue::Cue::ShurikenHit,
-                            projectile.position,
-                        ));
-                }
-                _ => {}
-            }
-        }
+        self.bounce_cues(&before);
         #[cfg(feature = "fx")]
         self.core.sim.advance_contact_gates();
         // After the craft have moved, so a flare sits on this tick's nozzle
@@ -795,5 +669,148 @@ impl Race {
             crate::stage::stage!(self).record_tick(&self.core, inputs);
         }
         Evaluations::new(&steps, primary)
+    }
+
+    /// Each projectile that hit or ended this tick: the attribution, the blast and its cues.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    fn end_projectiles(
+        &mut self,
+        impacts: &[Option<oag_weapons::projectile::Impact>],
+        hits: &[oag_weapons::projectile::WeaponHit; MAX_SHIPS],
+        #[cfg(feature = "fx")] before: &crate::weapon_fx::BeforeProjectileStep,
+    ) {
+        // `slot` is read only by the blast effect below.
+        #[cfg_attr(not(feature = "fx"), allow(unused_variables))]
+        for (slot, impact) in impacts
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, impact)| impact.as_ref().map(|impact| (slot, impact)))
+        {
+            // Eliminator's own kill attribution - see `crate::eliminator`.
+            // The craft it struck here; whoever a blade's last blast reaches is
+            // `credit_blast`'s.
+            if let Some(struck) = impact.struck {
+                self.core.sim.last_damager[struck as usize] = Some(impact.owner);
+            }
+            self.core.sim.credit_blast(impact, hits);
+            // A blade that hit a craft flies on: its spark and cue are the bounce's, below.
+            if !impact.ended() {
+                continue;
+            }
+            #[cfg(feature = "fx")]
+            self.explode(
+                impact.kind,
+                impact.point,
+                impact.struck.map(usize::from),
+                before.orientations[slot],
+            );
+            #[cfg(feature = "fx")]
+            self.explode_at_struck_craft(
+                impact.kind,
+                impact.struck.map(usize::from),
+                before.orientations[slot],
+            );
+            // `Plasma_SweepCraftHit` (`0x0886afb8`) plays `PLASMAHITSHIP` on a
+            // craft hit and clears the bolt's own emitter before
+            // `Plasmas_Update`'s pass-two teardown would otherwise play
+            // `PLASMAHITWALL` unconditionally - so the original plays exactly
+            // one of the two per ending, never both. `impact.struck.is_some()`
+            // is this port's own equivalent of that emitter-cleared branch:
+            // a craft hit (the shared sweep-segment test in
+            // `oag_weapons::projectile::flight`) plays `PlasmaHitShip`, and a
+            // wall hit or the 10 s timeout (`struck: None` either way) plays
+            // `PlasmaHitWall` as before. See
+            // `docs/ghidra/functions/psp-pulse-usa/plasma.md`'s "a craft hit
+            // is the third ending" section and `oag_gameplay::cue::Cue::PlasmaHitShip`'s
+            // own doc comment.
+            //
+            // The Rocket and the Cannon share the same wall/craft split, each
+            // off its own pair of cues - see `Cue::RocketHitWall`/
+            // `Cue::RocketHitShip` and `Cue::CannonHitWall`/`Cue::CannonHitShip`
+            // for the evidence and, for both, why a `struck: None` reaching
+            // here can never be their own weapon's flight-time reap: neither
+            // one's timeout path in `oag_weapons::projectile::flight` writes
+            // an `Impact` at all, so every entry this loop sees for either
+            // kind is a real wall or craft hit.
+            use oag_tables::weapons::Weapon;
+            let hit_cues = match impact.kind {
+                Weapon::Plasma => Some((
+                    oag_gameplay::cue::Cue::PlasmaHitWall,
+                    oag_gameplay::cue::Cue::PlasmaHitShip,
+                )),
+                Weapon::Rocket => Some((
+                    oag_gameplay::cue::Cue::RocketHitWall,
+                    oag_gameplay::cue::Cue::RocketHitShip,
+                )),
+                Weapon::Cannon => Some((
+                    oag_gameplay::cue::Cue::CannonHitWall,
+                    oag_gameplay::cue::Cue::CannonHitShip,
+                )),
+                _ => None,
+            };
+            // A Missile's own endings, at the point it ended.
+            if let Some(cue) = weapons::missile_ending_cue(impact) {
+                self.core
+                    .sim
+                    .cues
+                    .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
+            }
+            // HD's Cannon throws its own spark on the craft it strikes, from
+            // the weapon's side - see `RaceView::throw_weapon_spark`. A no-op
+            // unless the title built weapon anchors (HD only).
+            #[cfg(feature = "view")]
+            if let (Weapon::Cannon, Some(struck)) = (impact.kind, impact.struck)
+                && self.draws()
+            {
+                self.view
+                    .throw_weapon_spark(&self.core, usize::from(struck), impact.point);
+            }
+            if let Some((wall, ship)) = hit_cues {
+                let cue = if impact.struck.is_some() { ship } else { wall };
+                self.core
+                    .sim
+                    .cues
+                    .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
+            }
+        }
+    }
+
+    /// The bounce cues of every projectile that bounced this tick.
+    #[cfg(feature = "fx")]
+    #[inline(never)]
+    fn bounce_cues(&mut self, before: &crate::weapon_fx::BeforeProjectileStep) {
+        for slot in before.flying.slots() {
+            let projectile = &self.core.sim.world.projectiles.slots[slot];
+            if !crate::weapon_fx::bounced_this_tick(
+                projectile.kind,
+                before.bounces[slot],
+                projectile.bounces,
+            ) {
+                continue;
+            }
+            match projectile.kind {
+                Some(oag_tables::weapons::Weapon::Missile) => {
+                    self.core
+                        .sim
+                        .cues
+                        .push(oag_gameplay::cue::CueEvent::at_point(
+                            oag_gameplay::cue::Cue::MissileHitWall,
+                            projectile.position,
+                        ));
+                }
+                // On the blade's own emitter - see `Cue::ShurikenHit`.
+                Some(oag_tables::weapons::Weapon::Shuriken) => {
+                    self.core
+                        .sim
+                        .cues
+                        .push(oag_gameplay::cue::CueEvent::at_point(
+                            oag_gameplay::cue::Cue::ShurikenHit,
+                            projectile.position,
+                        ));
+                }
+                _ => {}
+            }
+        }
     }
 }

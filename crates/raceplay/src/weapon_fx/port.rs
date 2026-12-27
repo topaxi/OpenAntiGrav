@@ -183,12 +183,16 @@ impl PortWeaponFx {
     }
 
     /// Schedules the burst of `slot`'s absorb.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(crate) fn schedule_absorb(&mut self, slot: usize) {
         if self.armed {
             self.absorb.schedule(slot);
         }
     }
 
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(crate) fn advance_stage(&mut self, core: &SimRace) {
         let effect = self.handles.get(Trigger::ShieldAbsorb).cloned();
         self.absorb

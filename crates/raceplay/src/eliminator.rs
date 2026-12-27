@@ -152,6 +152,8 @@ impl Race {
     /// [`RaceSim::update_standings`] reads a lap off any of them, so a craft
     /// that respawns this tick is placed where it is *put*, not where the
     /// explosion left it.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn tick_destroyed_craft(&mut self) {
         let down = (0..self.core.sim.world.ship_count as usize).fold(0_u32, |mask, slot| {
             let ship = &self.core.sim.world.ships[slot];
