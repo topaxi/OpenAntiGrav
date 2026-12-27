@@ -121,8 +121,11 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 - Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
 - Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
 - The speed pad on Talon's Junction White 17 % needs ours' scenery clock 0.25 to 0.5 s later to match.
-- Vostok Reef White 67 % (water light), Basilico Black grid (craft brighter in ours): phase or a real difference, not
-  told apart.
+- PSP Vostok Reef White 67 %, Black 17/33/83 %: not the caustic web's phase (`caustic-pass.md`, "The web's phase");
+  cause unknown. Next: a GE dump at white 67 %, compare the caustic draw's texture, UVs and vertex colour with ours.
+- Pulse PS2 Edgewinter White grid: the original's green gantry board has faint vertical light streaks, ours is flat
+  green. Next: a GS dump from the grid's grab state, read the draws over the board's quad (additive ones first).
+- Basilico Black grid (craft brighter in ours): phase or a real difference, not told apart.
 - Not explained in the tool: a state or a load coming up in the cockpit view or at 14.5 units.
 
 ## Next Steps

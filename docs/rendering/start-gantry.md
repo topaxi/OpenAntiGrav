@@ -3406,9 +3406,9 @@ moments of one strobe** (confidence 85).
   1621 or 1701 (the pair is at 1725) and Fort Gale at tick 689 (one tick after the pair's, at the loop's
   seam, where the frame is the dim `3 2 1` ghost) look as the originals do.
 - **Why the phase differs on the PS2.** The original's loop there lasted 2.162 s of HUD clock (the
-  gantry time wraps with that period), ours lasts 126 ticks (2.1 s). The PS2 steps the gantry by its own
-  frame (about 0.039 s, two fields) and resets only once it has read at or past 5.5 s, so the loop's
-  length follows the frame rate. After a dozen loops the phase is anywhere. On the PSP the measured loop
+  gantry time wraps with that period), ours lasts 126 ticks (2.1 s). The likely cause (not read on the
+  PS2) is that it steps the gantry by its own frame, about 0.039 s, and resets only once it has read at
+  or past 5.5 s, so the loop's length follows the frame rate. After a dozen loops the phase is anywhere. On the PSP the measured loop
   is 139 calls, the same as ours, and Fort Gale is one tick apart, inside the unread order of the reset
   and the draw.
 
