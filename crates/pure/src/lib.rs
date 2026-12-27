@@ -142,7 +142,8 @@ pub const TITLE: &Title = &Title {
     music: Some(MUSIC),
     launcher_card: None,
     cursor: include_str!("../../../assets/cursors/pure.svg"),
-    // Every Pure craft authors a shadow hull and none is drawn (`docs/rendering/shadows.md`, "What the Pulse
+    // Every Pure craft authors a shadow hull and none is drawn (`original` runs
+    // the shared coverage map alone; `docs/rendering/shadows.md`, "What the Pulse
     // disc actually authors"). A circuit's own hulls are `Looks::circuit_shadow_hulls`.
     original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
     // Nothing draws it: `original_shadows` is `Unbuilt`.

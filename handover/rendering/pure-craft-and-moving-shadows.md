@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pure, pulse]
 updated: 2026-12-27
-summary: "Pure craft cast no shadow, moving circuit hulls cast none, and four Pulse circuits author hulls we do not draw"
+summary: "Pure craft shadows are off or misplaced, moving circuit hulls cast none, four Pulse circuits author hulls we skip"
 ---
 
 # Pure's craft shadow, and the circuit hulls still not drawn
@@ -12,7 +12,9 @@ Pure's circuits throw their own shadows (`docs/rendering/shadows.md`, "A circuit
 
 ## Open
 
-1. **Pure's craft cast no shadow.** Every one authors a hull (`shadowShape`, `0x375`), and the original draws it with
+1. **Pure's craft cast no shadow by default, and a misplaced one under `SHADOWS: ORIGINAL`.** That tier runs the
+   coverage map every title shares: the whole hull, along the circuit's light. Under Medievil on Sol 2 its fins' shadows
+   stand beside the original's, not on them. Every craft authors a hull (`shadowShape`, `0x375`), and the original draws it with
    Pulse's own function, visible under the craft in every Pure pair. `oag_vex::shadow_occluder::Occluder::of_model`
    still names Pulse's class id, and `crates/raceplay/src/scene/frame/shadow.rs` picks the direction and darkness.
    20 of the hulls store a 12-byte vertex that `Occluder::parse` refuses.

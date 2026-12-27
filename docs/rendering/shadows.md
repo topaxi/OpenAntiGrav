@@ -53,7 +53,7 @@ fraction of one tick.
 | --- | --- | --- | --- |
 | `off` | nothing | - | - |
 | `blob` | each craft | HD: the disc's own `ambient_shadow.gtf`; 2048 and Omega: theirs for the Zone craft. Elsewhere: a generated radial falloff, **as a substitute for a missing asset only** | the track ribbon under the craft |
-| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: the craft's hulls are authored and **not drawn yet**; its circuits' own hulls always are ("A circuit's own shadows") | per title |
+| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: the craft's hulls are authored and **not drawn yet**, so it runs that same coverage map alone, cast from the whole hull along the circuit's light and so in another place than the original's; its circuits' own hulls always are ("A circuit's own shadows") | per title |
 | `mapped` | what moves: craft, wrecks, weapon bodies, the circuit's animated parts (since 2026-10-25; every mesh before) | a two-layer depth map rendered from the light | every mesh in the scene |
 
 **`mapped` is a change of *scope*, not a promotion over `original`.** On a title
@@ -64,8 +64,8 @@ and in doing so **discards art the disc authored**. See
 
 **The default is per title (decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
-and HD/Fury `original`; Pure `off` (its craft's hulls are not wired, so `original` would
-draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
+and HD/Fury `original`; Pure `off` (its craft's hulls are not wired, so `original` draws
+only the coverage map, in the wrong place); 2048 `original` since 2026-12-08 (the
 road's sun-occlusion atlas on the hull, matched against 15 pairs); Omega `off` (its road `S`
 is not built - see "2048's and Omega's `original`" below). The answer is
 `oag_title::Title::original_shadows`, applied by the game's per-title render
