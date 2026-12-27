@@ -2099,8 +2099,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
 
         // The spot lights' highlight, under the surface's own gloss as the program's final
         // `spec * albedo.a` is.
+        // The water and Zone programs replace the sum above with their own, so they take no
+        // highlight from it either.
         specular += spots.specular * specular_tint
-            * (specular_mask * rig_on * in.lit_light.x * select(1.0, 0.0, emissive || no_specular));
+            * (specular_mask * rig_on * in.lit_light.x
+                * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
 
         // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
         // reflected about the normal.

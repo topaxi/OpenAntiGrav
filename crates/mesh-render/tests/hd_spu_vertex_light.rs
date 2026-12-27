@@ -366,19 +366,17 @@ fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
         proj: [[0.0; 4], [0.0; 4], [0.0; 4], [0.5, 0.5, 0.0, 1.0]],
     };
     let words = spot_table::words(&[entry], &[255; spot_table::COOKIE_SIZE.pow(2)]);
-    let table = wgpu::util::DeviceExt::create_buffer_init(
-        &device,
-        &wgpu::util::BufferInitDescriptor {
-            label: Some("spot lights"),
-            contents: bytemuck::cast_slice(&words),
-            usage: wgpu::BufferUsages::UNIFORM,
-        },
-    );
     let maps = |table| mesh_render::ShadowMaps {
         spot_table: table,
         ..mesh_render::ShadowMaps::NONE
     };
-    let lit = draw_with(&device, &queue, &listed, black_rig(), maps(Some(&table)));
+    let lit = draw_with(
+        &device,
+        &queue,
+        &listed,
+        black_rig(),
+        maps(Some(&words[..])),
+    );
     assert!(
         lit[0] > lit[1] && lit[1] > lit[2] && lit[2] > 0,
         "a listed light should draw its hue: {lit:?}"
@@ -389,7 +387,13 @@ fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
         (0, 0, 0),
         "no table, no light"
     );
-    let unlisted = draw_with(&device, &queue, &model(), black_rig(), maps(Some(&table)));
+    let unlisted = draw_with(
+        &device,
+        &queue,
+        &model(),
+        black_rig(),
+        maps(Some(&words[..])),
+    );
     assert_eq!(
         (unlisted[0], unlisted[1], unlisted[2]),
         (0, 0, 0),

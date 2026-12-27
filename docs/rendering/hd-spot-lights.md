@@ -45,6 +45,14 @@ never dim a surface**; the cone and the cookie bound the light. The engine does 
 A measured control: with the radius applied as authored, Metropia's lap-83 picture loses the
 right half of the lit road that the original draws; with the distance at 1 it matches.
 
+### What does not fit yet
+
+At Chenghou Project Reverse lap-50 the road tens of units ahead stays brighter than the original's
+(mean grey 62 against 43 far, 32 against 21 mid). Lights 6 and 7 there are about 47 and 86 units
+from the craft and, with the distance at 1, reach the road they are listed on. The program gives no
+distance term to explain the fade; the cookie, the cone and the per-light shadow map are the
+places left to read.
+
 ## What is ours
 
 Vertices carry the chunk's two indices in the `quake` lane (`oag_mesh::mesh::spot_bound`); the
@@ -61,7 +69,11 @@ table is a uniform of up to 32 lights plus the cookie's authored 64x64 mip
 
 ## The other titles
 
-- **2048 and Omega: checked, differs.** Neither executable (`eboot-vita-2048-eu-v104`,
-  `eboot-ps4-omega-eu-v107`) names any `textureSpot*` shader parameter; both keep a `SpotLight`
-  class string. How either uses it is not read, and their circuit model container has no spot-light
-  table reader. Nothing is wired for them.
+- **2048 and Omega: checked, differs.** Their materials name shader parameters as strings, and no
+  `textureSpot*` or `Spot0` name occurs in any of 2048's 2,452 `.rcsmaterial` and 1,174
+  `.rcsmodel` files or Omega's 23,697 and 1,272 (a `fogColour` control is found in them). Both
+  executables (`eboot-vita-2048-eu-v104`, `eboot-ps4-omega-eu-v107`) keep a `SpotLight` class
+  string whose use is not read. Nothing is wired for them.
+
+The craft's own hull takes no spot light here: ship chunks list none. Whether the original's hull
+programs sample them is not read.

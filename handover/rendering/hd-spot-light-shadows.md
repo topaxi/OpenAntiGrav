@@ -15,6 +15,10 @@ The lights are drawn (`docs/rendering/hd-spot-lights.md`).
 - The craft throws no shadow from a spot light. The original renders a shadow map per light
   (`RenderSpotShadowMaps`) in which only craft cast; our `shadow` factor is 1. At Chenghou Project
   Reverse lap-50 and Metropia lap-83 it is the largest visible difference.
+- Chenghou Project Reverse lap-50: the road ahead is brighter than the original's, and the fade
+  with distance has no term in the read program (`docs/rendering/hd-spot-lights.md`).
+- The hull is lit by no spot light here; the original's Chenghou hull looks whiter on the wings.
+  Whether HD's hull programs have `Spot` variants is not read.
 - Metropia lap-83: the glass panel wall on the right is black in ours and shows a brown
   reflection in the original.
 - Metropia lap-83: the inner barrier has a white spot mid-frame, smaller and warmer in the

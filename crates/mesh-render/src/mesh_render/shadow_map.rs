@@ -392,34 +392,28 @@ pub(super) fn resources(
             texture.create_view(&wgpu::TextureViewDescriptor::default())
         }
     };
+    let zeroed = |label, size| {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    };
     // Zeroed, so no row is flagged: no hull names a row without a table bound.
     let sh_probe_buffer = match sh_probes {
         Some(buffer) => buffer.clone(),
-        None => device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("spherical-harmonic probe placeholder"),
-            size: SH_PROBE_BYTES,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }),
+        None => zeroed("spherical-harmonic probe placeholder", SH_PROBE_BYTES),
     };
     let light_select_buffer = match light_select {
         Some(buffer) => buffer.clone(),
-        None => device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("light select placeholder"),
-            size: super::light_select::TABLE_BYTES,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }),
+        None => zeroed("light select placeholder", super::light_select::TABLE_BYTES),
     };
-    let spot_table_buffer = match spot_table {
-        Some(buffer) => buffer.clone(),
-        None => device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("spot light placeholder"),
-            size: super::spot_table::SPOT_TABLE_BYTES,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }),
-    };
+    // The lights do not move, so the block is written here once; zeroed is no light.
+    let spot_table_buffer = zeroed("spot lights", super::spot_table::SPOT_TABLE_BYTES);
+    if let Some(words) = spot_table {
+        queue.write_buffer(&spot_table_buffer, 0, bytemuck::cast_slice(words));
+    }
     Resources {
         view,
         sampler,

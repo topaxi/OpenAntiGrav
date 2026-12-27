@@ -1,12 +1,12 @@
 //! The uniform block of a circuit's spot lights (`oag_mesh_render::mesh_render::spot_table`),
-//! written once at race load: the lights do not move.
+//! laid out once at race load: the lights do not move.
 
 use oag_mesh::mesh::SpotSet;
 use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
 
-/// The block for `set`, or `None` for a circuit that has no spot light.
+/// The block's words for `set`, or `None` for a circuit that has no spot light.
 #[must_use]
-pub fn buffer(device: &wgpu::Device, set: Option<&SpotSet>) -> Option<wgpu::Buffer> {
+pub fn words(set: Option<&SpotSet>) -> Option<Vec<u32>> {
     let set = set?;
     let lights: Vec<SpotEntry> = set
         .lights
@@ -20,13 +20,5 @@ pub fn buffer(device: &wgpu::Device, set: Option<&SpotSet>) -> Option<wgpu::Buff
             proj: light.proj,
         })
         .collect();
-    let words = spot_table::words(&lights, &set.cookie);
-    Some(wgpu::util::DeviceExt::create_buffer_init(
-        device,
-        &wgpu::util::BufferInitDescriptor {
-            label: Some("spot lights"),
-            contents: bytemuck::cast_slice(&words),
-            usage: wgpu::BufferUsages::UNIFORM,
-        },
-    ))
+    Some(spot_table::words(&lights, &set.cookie))
 }
