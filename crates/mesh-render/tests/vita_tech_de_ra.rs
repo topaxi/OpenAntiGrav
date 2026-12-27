@@ -155,12 +155,71 @@ fn rock_floor(parsed: &psp2::Model, model: &Model) {
     }
 }
 
+/// `(picture, second lane, exponent, specular colour, fourth picture, row offset and scale)` of
+/// the three families on the Phong row that carry no shadow-light lobe. Drop one from
+/// `psp2::nova_phong` and this fails.
+fn plain_phong(model: &Model) {
+    let drawn = drawn(model, Program::VitaPhongSpecPow);
+    for (picture, lane, exponent, specular, fourth, lanes, count) in [
+        (
+            "solarstation_main_colour",
+            8.0,
+            100.0,
+            0.1207,
+            "",
+            [0.0, 0.0],
+            6,
+        ),
+        (
+            "solarstation_main_colour",
+            8.0,
+            50.0,
+            0.0341,
+            "",
+            [0.0, 0.0],
+            3,
+        ),
+        (
+            "tunnel_rock_panels_light_emmisive",
+            12.0,
+            32.0,
+            1.0,
+            "",
+            [0.0, 0.0],
+            6,
+        ),
+        (
+            "bluewhite_band_colour_spec",
+            13.0,
+            50.0,
+            1.0,
+            "picture tint",
+            [-1.5, 0.25],
+            4,
+        ),
+    ] {
+        let found = drawn
+            .iter()
+            .filter(|(slot, row, v)| {
+                label(&model.textures, *slot).contains(picture)
+                    && row.program[1] == lane
+                    && v.specular_exponent == exponent
+                    && close(&row.tint, &[specular; 3])
+                    && label(&model.wave_maps, *slot).starts_with(fourth)
+                    && close(&[row.offset, row.scale], &lanes)
+            })
+            .count();
+        assert_eq!(found, count, "{picture} at exponent {exponent}");
+    }
+}
+
 /// Checks `model`, built from `entry`, and returns how many tinted materials it draws.
 pub fn check(entry: &str, parsed: &psp2::Model, model: &Model) -> usize {
     let path = entry.to_ascii_lowercase();
     if path.contains(TECH_DE_RA) {
         clouds_and_haze(model);
         rock_floor(parsed, model);
+        plain_phong(model);
     }
     tints(entry, parsed, model)
 }

@@ -16,6 +16,7 @@
 
 use std::sync::Arc;
 
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
@@ -24,6 +25,7 @@ use crate::mesh::ModelTexture;
 use crate::mesh::material::{Material as Described, PhongPicture, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::census::{self, Outcome};
+use crate::mesh::rcs::picture_tint::tinted;
 
 /// The exponent every program without a uniform for it carries as literal word 2.
 const LITERAL_EXPONENT: f32 = 32.0;
@@ -32,7 +34,8 @@ const LITERAL_EXPONENT: f32 = 32.0;
 struct Family {
     file: &'static str,
     colour: &'static str,
-    normal: &'static str,
+    /// The sampler decoded `2x - 1`, where the program declares one.
+    normal: Option<&'static str>,
     exponent: Option<&'static str>,
     tint: Option<&'static str>,
     /// The sampler on the fourth binding and what the program does with it.
@@ -43,7 +46,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "fc16_phong_alpha_normal_specpow",
         colour: "DiffuseMap",
-        normal: "NormalMap",
+        normal: Some("NormalMap"),
         exponent: Some("SpecPower"),
         tint: None,
         fourth: None,
@@ -51,7 +54,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "fc16_phong_alphaspec_normal_emissive",
         colour: "DiffuseMap",
-        normal: "NormalMap",
+        normal: Some("NormalMap"),
         exponent: Some("SpecPower"),
         tint: None,
         fourth: Some(("EmissiveMap", PhongPicture::Glow)),
@@ -59,7 +62,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "fc18_phong_alpha_tintspec_normal_specpow",
         colour: "DiffuseMap",
-        normal: "NormalMap",
+        normal: Some("NormalMap"),
         exponent: Some("SpecPower"),
         tint: Some("SpecTint"),
         fourth: None,
@@ -67,7 +70,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "diffuse_normal_specular",
         colour: "Texture1",
-        normal: "Texture2",
+        normal: Some("Texture2"),
         exponent: Some("Constant1"),
         tint: None,
         fourth: None,
@@ -75,7 +78,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "01_normal_diffuse_specularonalpha",
         colour: "Texture1",
-        normal: "Texture2",
+        normal: Some("Texture2"),
         exponent: None,
         tint: None,
         fourth: None,
@@ -83,7 +86,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "dc_diffusenormalspecular",
         colour: "Diffuse_SpecularInAlpha",
-        normal: "NormalTexture",
+        normal: Some("NormalTexture"),
         exponent: Some("Constant1"),
         tint: None,
         fourth: None,
@@ -91,7 +94,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "diffuse_normal_specularnew",
         colour: "diff_SpcFromAlpha",
-        normal: "norm",
+        normal: Some("norm"),
         exponent: None,
         tint: None,
         fourth: None,
@@ -99,7 +102,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_surface",
         colour: "DiffuseTexture",
-        normal: "NormalTexture",
+        normal: Some("NormalTexture"),
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
         fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
@@ -107,7 +110,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_surface_no_emissive",
         colour: "DiffuseTexture",
-        normal: "NormalTexture",
+        normal: Some("NormalTexture"),
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
         fourth: None,
@@ -115,7 +118,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_wall",
         colour: "DiffuseTexture",
-        normal: "NormalTexture",
+        normal: Some("NormalTexture"),
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
         fourth: None,
@@ -124,7 +127,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_wall",
         colour: "Texture1",
-        normal: "Texture2",
+        normal: Some("Texture2"),
         exponent: None,
         tint: None,
         fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
@@ -132,7 +135,7 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_coloured_specular",
         colour: "Diffuse",
-        normal: "Normal",
+        normal: Some("Normal"),
         exponent: None,
         tint: None,
         fourth: Some(("Specular", PhongPicture::Specular)),
@@ -140,10 +143,40 @@ const FAMILIES: &[Family] = &[
     Family {
         file: "track_coloured_specular_alpha4glow",
         colour: "Texture1",
-        normal: "NormalMap",
+        normal: Some("NormalMap"),
         exponent: None,
         tint: None,
         fourth: Some(("Specular", PhongPicture::SpecularAlphaGlow)),
+    },
+];
+
+/// Tech De Ra's files of the law without a normal map or the `s.w` terms
+/// (`docs/formats/2048-material-params.md`, "Tech De Ra's own programs"), under names no other
+/// circuit's model carries.
+const PLAIN_FAMILIES: &[Family] = &[
+    Family {
+        file: "lambert_spec_mult",
+        colour: "Texture1",
+        normal: None,
+        exponent: Some("Constant1"),
+        tint: Some("SpecMult"),
+        fourth: None,
+    },
+    Family {
+        file: "lambert_spec_mult_scroll",
+        colour: "Texture1",
+        normal: None,
+        exponent: Some("SpecPower"),
+        tint: Some("SpecMult"),
+        fourth: Some(("Emissive", PhongPicture::Glow)),
+    },
+    Family {
+        file: "tech_de_ra_emissive",
+        colour: "Texture1",
+        normal: None,
+        exponent: None,
+        tint: None,
+        fourth: None,
     },
 ];
 
@@ -162,13 +195,14 @@ fn family(material: &Material) -> Option<&'static Family> {
     let stem = super::circuit_pads::material_stem(&material.name);
     FAMILIES
         .iter()
+        .chain(PLAIN_FAMILIES)
         .filter(|f| stem.eq_ignore_ascii_case(f.file))
-        .find(|f| material.sampler(name_hash(f.normal)).is_some())
+        .find(|f| (material.sampler(name_hash(f.normal.unwrap_or(f.colour)))).is_some())
 }
 
 /// The hash of the sampler `material`'s program decodes `2x - 1`, where it is of this law.
 pub(super) fn normal_sampler(material: &Material) -> Option<u32> {
-    family(material).map(|f| name_hash(f.normal))
+    family(material)?.normal.map(name_hash)
 }
 
 /// The picture `material`'s program squares as its colour: a file may list its normal map first.
@@ -190,11 +224,29 @@ fn reading(material: &Material) -> Option<(f32, Surface, Option<&str>)> {
     let fourth = family
         .fourth
         .and_then(|(sampler, role)| Some((material.sampler(name_hash(sampler))?, role)));
+    let picture = match family.file {
+        "tech_de_ra_emissive" => PhongPicture::SelfGlow,
+        "lambert_spec_mult_scroll" => PhongPicture::ScrolledGlow {
+            stretch: *param(Some("Ustretch"))?.first()?,
+            rate: *param(Some("Time_Mult"))?.first()?,
+        },
+        _ => fourth.map_or(PhongPicture::None, |(_, role)| role),
+    };
     let surface = Surface::VitaPhongSpecPow {
         tint,
-        picture: fourth.map_or(PhongPicture::None, |(_, role)| role),
+        picture,
+        shadow_lobe: family.normal.is_some(),
     };
     Some((exponent, surface, fourth.map(|(path, _)| path)))
+}
+
+/// The colour the scrolled picture is multiplied by, baked into it.
+fn glow_tint(material: &Material) -> Option<[f32; 3]> {
+    if family(material)?.file != "lambert_spec_mult_scroll" {
+        return None;
+    }
+    let value = material.param(name_hash("EmissiveMult"))?;
+    Some([*value.first()?, *value.get(1)?, *value.get(2)?])
 }
 
 /// Per material, the glow-table bits and the fourth picture.
@@ -244,7 +296,7 @@ pub(super) fn plan(
     if ps4 {
         return out;
     }
-    let mut pictures: std::collections::HashMap<&str, Option<Arc<ModelTexture>>> =
+    let mut pictures: std::collections::HashMap<(&str, [u32; 3]), Option<Arc<ModelTexture>>> =
         std::collections::HashMap::new();
     for (index, material) in decoded.materials.iter().enumerate() {
         out.slots.push(0);
@@ -259,10 +311,17 @@ pub(super) fn plan(
         ) {
             continue;
         }
+        let glow = glow_tint(material);
         let fourth = path.and_then(|path| {
             pictures
-                .entry(path)
-                .or_insert_with(|| picture_memo::picture(path, textures, report))
+                .entry((path, glow.unwrap_or([1.0; 3]).map(f32::to_bits)))
+                .or_insert_with(|| {
+                    let picture = picture_memo::picture(path, textures, report)?;
+                    match glow {
+                        Some(tint) => tinted(&picture, tint, SceneStore::Squared).map(Arc::new),
+                        None => Some(picture),
+                    }
+                })
                 .clone()
         });
         let missing = path.is_some() && fourth.is_none();
@@ -331,6 +390,7 @@ mod tests {
             Surface::VitaPhongSpecPow {
                 tint: [1.0, 0.5, 0.25],
                 picture: PhongPicture::None,
+                shadow_lobe: true,
             }
         );
     }
@@ -386,6 +446,7 @@ mod tests {
             Surface::VitaPhongSpecPow {
                 tint: [1.0; 3],
                 picture: PhongPicture::Glow,
+                shadow_lobe: true,
             }
         );
     }
@@ -405,6 +466,7 @@ mod tests {
             Surface::VitaPhongSpecPow {
                 tint: [1.0; 3],
                 picture: PhongPicture::Specular,
+                shadow_lobe: true,
             }
         );
     }
