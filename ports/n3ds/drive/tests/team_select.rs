@@ -30,7 +30,7 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
     let documents = oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
     let desktop: Vec<String> = oag_raceplay::catalogue::raceable_teams(
         &archives,
-        &title.race,
+        title.race,
         oag_raceplay::catalogue::all_teams(&documents),
     )
     .into_iter()
