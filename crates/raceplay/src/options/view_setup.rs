@@ -59,7 +59,7 @@ pub struct ViewSetup {
     ///
     /// A title fact, not a per-craft one - every shield on one source shares
     /// a palette. Resolved from `craft_title`, the same title
-    /// [`oag_livery::entry::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
+    /// [`oag_pulse::race::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
     /// already key their own per-title path off, so a race whose craft model
     /// comes from HD draws HD's own colours rather than Pulse's borrowed
     /// ones. See [`oag_fx::shield::Palette`]'s own doc comment for what

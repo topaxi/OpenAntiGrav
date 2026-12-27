@@ -835,7 +835,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // carrying eight sets nothing reads.
     oag_assets::load_trace::phase("effects library");
     let collision_fx = liveries[0].collision_fx.clone();
-    let absorb_burst = super::absorb::absorb_burst_for(craft_title);
+    let absorb_burst = crate::weapon_fx::absorb::absorb_burst_for(craft_title);
     let absorb_anchors = super::absorb::anchors(absorb_burst, &liveries);
     let mut effects = psys::Library::new();
     // A biased sheet is sampled down every sprite's levels, whoever's sprite it is.
@@ -847,7 +847,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .looks
             .circuit_weather
             .applies(archives.layout.platform);
-
     seams.mark(Seam::Effects, &report);
     effect_library::load(
         effect_library::Sources {
@@ -858,6 +857,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             track: &track,
             vex_geometry,
             mode: options.mode,
+            scenery: true,
         },
         &mut effects,
         &mut report,

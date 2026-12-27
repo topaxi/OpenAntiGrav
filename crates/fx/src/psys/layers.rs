@@ -64,15 +64,20 @@ impl System {
         self.extend_layer(false, additive, alpha_over, effect, right, up, cull);
     }
 
-    /// A particle's age, half size, alpha and palette colour this frame.
-    fn look(&self, spec: &EmitterSpec, particle: &Particle) -> (f32, f32, f32, [f32; 4]) {
+    /// A particle's age and half size this frame: all a view cone needs to drop it.
+    fn extent(&self, spec: &EmitterSpec, particle: &Particle) -> (f32, f32) {
         let age = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
         let half = spec.size_now(particle, age) * self.drawn_scale(spec, particle);
+        (age, half)
+    }
+
+    /// A particle's alpha and palette colour at `age`.
+    fn paint(&self, spec: &EmitterSpec, particle: &Particle, age: f32) -> (f32, [f32; 4]) {
         let alpha = channel_sample(&spec.alpha, age, particle.alpha_sample) / spec.colour_divisor;
         let colour = spec
             .colour_mode
             .colour(&spec.palette, age, particle.colour_index, self.light);
-        (age, half, alpha, colour)
+        (alpha, colour)
     }
 
     /// This frame's quads of the emitters a mod's shader draws, which [`Self::extend_vertices`]
@@ -97,7 +102,8 @@ impl System {
             remaining -= 1;
             let spec = &effect.emitters[usize::from(particle.spec)];
             if let Some(shader) = spec.shader {
-                let (age, half, alpha, colour) = self.look(spec, particle);
+                let (age, half) = self.extent(spec, particle);
+                let (alpha, colour) = self.paint(spec, particle, age);
                 if let Some((half, alpha)) =
                     near::apply(effect, spec, particle, cull.near, half, alpha)
                 {
@@ -131,7 +137,11 @@ impl System {
         if remaining == 0 {
             return;
         }
+        let full = |list: &Vec<GpuVertex>| cull.most.is_some_and(|most| list.len() >= most * 6);
         for particle in &self.particles {
+            if full(additive) && full(alpha_over) {
+                break;
+            }
             if !particle.alive() {
                 continue;
             }
@@ -139,10 +149,20 @@ impl System {
             let spec = &effect.emitters[usize::from(particle.spec)];
             if spec.shader.is_none()
                 && spec.under_alpha == underlay
-                && !matches!(spec.blend, Blend::Distort)
+                && match spec.blend {
+                    Blend::Additive => !full(additive),
+                    Blend::AlphaOver => !full(alpha_over),
+                    Blend::Distort => false,
+                }
             {
-                let (age, half, alpha, colour) = self.look(spec, particle);
-                if let Some(alpha) = guard::depth_law(effect, spec, particle, cull.near, alpha) {
+                let (age, half) = self.extent(spec, particle);
+                let unseen = cull
+                    .seen
+                    .is_some_and(|cone| !cone.sees_particle(particle, half));
+                if !unseen
+                    && let (alpha, colour) = self.paint(spec, particle, age)
+                    && let Some(alpha) = guard::depth_law(effect, spec, particle, cull.near, alpha)
+                {
                     let out: &mut Vec<GpuVertex> = match spec.blend {
                         Blend::Additive => additive,
                         Blend::AlphaOver => alpha_over,

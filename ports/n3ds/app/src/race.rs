@@ -591,6 +591,8 @@ fn run(
     // A test build: one that carries its data, unless a `play` file says it is for playing.
     // It opens on the data's first entries, whatever the card kept.
     let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
+    // ZR takes a picture, in a build for playing too when it carries a `shots` file.
+    let pictures = testing || std::fs::metadata("romfs:/shots").is_ok();
     let mut options = if testing {
         Options::default()
     } else {
@@ -1511,8 +1513,8 @@ fn run(
             y,
             brake: false,
         };
-        // A test build keeps ZL and ZR for its own keys, below.
-        let pad = if testing {
+        // A build that takes pictures keeps ZL and ZR for its own keys, below.
+        let pad = if pictures {
             pad
         } else {
             let (zl, zr) = (keys.contains(KeyPad::ZL), keys.contains(KeyPad::ZR));
@@ -1595,7 +1597,7 @@ fn run(
                 report.push(format!("frame {frames} {what}: {figures}"));
                 report::keep_ends(&mut report, &mut left_out);
             }
-            if testing && down.contains(KeyPad::ZR) {
+            if pictures && down.contains(KeyPad::ZR) {
                 screen.settle();
                 link.shot();
             }
@@ -1775,7 +1777,7 @@ fn run(
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
-        if testing && down.contains(KeyPad::ZR) {
+        if pictures && down.contains(KeyPad::ZR) {
             screen.settle();
             link.shot();
             if still {

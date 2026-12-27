@@ -16,10 +16,12 @@ use oag_weapons::projectile::MAX_PROJECTILES;
 use crate::handles::EffectHandles;
 use crate::{Race, SimRace};
 
+pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
 mod flares;
 mod glow;
+pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
 mod riding;

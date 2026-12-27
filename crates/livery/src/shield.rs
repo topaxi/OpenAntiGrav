@@ -6,6 +6,7 @@
 //! file from the PSP's. See [`shell`].
 
 use super::*;
+use oag_pulse::race::{COCKPIT_SHIELD, shield_entry_names};
 
 /// One `.vex` by name, from whichever of the two geometry layouts the source
 /// uses, or a sentence saying why not.
@@ -195,7 +196,7 @@ fn psp2_alpha_from_texture_alpha(geometry: &[u8]) -> bool {
 const HALF_MIN_NORMAL: f32 = 6.103_515_6e-5;
 
 /// The shell a fired Shield pickup raises, from the first of
-/// [`entry::shield_entry_names`] the source actually carries.
+/// [`oag_pulse::race::shield_entry_names`] the source actually carries.
 ///
 /// **Absence is reported rather than fatal**, exactly as [`plume`]'s is: a
 /// source without either model is a source without a shield visual, which is a
@@ -211,7 +212,7 @@ const HALF_MIN_NORMAL: f32 = 6.103_515_6e-5;
 /// would be a second, invisible place for the look to come from. The PS2
 /// branch in [`shield_model`] touches only which texture a draw binds, never a
 /// vertex, and the PS2 shell is `extrashield.vex`, not the PSP's `shipshield.vex`
-/// (see [`entry::shield_entry_names`]).
+/// (see [`oag_pulse::race::shield_entry_names`]).
 pub(super) fn shell(
     archives: &mut oag_assets::Archives,
     team: &str,
@@ -220,8 +221,7 @@ pub(super) fn shell(
     store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<(Model, Option<[f32; 4]>)> {
-    let names =
-        crate::entry::shield_entry_names(ship_dir, team, archives.layout.platform, team_model);
+    let names = shield_entry_names(ship_dir, team, archives.layout.platform, team_model);
     for (index, name) in names.iter().enumerate() {
         let provenance = if index == 0 {
             "the team's own"
@@ -264,7 +264,7 @@ pub fn cockpit_shield(
     store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> (Option<Model>, f32) {
-    let name = entry.unwrap_or(oag_pulse::race::COCKPIT_SHIELD);
+    let name = entry.unwrap_or(COCKPIT_SHIELD);
     match shield_model(archives, name, store, &mut zone_livery::Reads::new(None)) {
         Ok((model, note, colour)) => {
             report.push(format!(

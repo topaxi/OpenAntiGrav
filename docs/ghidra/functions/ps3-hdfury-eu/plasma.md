@@ -484,7 +484,7 @@ direction. That corroborates the confidence-80 reading above from the data
 side. `oag_game`'s shared `billboard_matrix` points `Z` at the camera **and
 is a reflection** (`right = forward x up`, `up = right x forward`, determinant
 `-1`), which under culling would hide exactly the faces the original draws;
-HD's discs now take `blast_models::facing_away`, a right-handed basis with
+HD's discs now take `weapon_fx::plasma::facing_away`, a right-handed basis with
 `X = Y x Z` like `Start`'s own cross at `0x001281b4`..`0x001281cc`.
 
 **Checked by pixels, not by eye.** With the ring and sphere forced to scale 0

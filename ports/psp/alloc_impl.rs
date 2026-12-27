@@ -157,6 +157,7 @@ unsafe fn put(at: *mut u8, list: u32, id: SceUid, back: usize) {
 }
 
 unsafe impl GlobalAlloc for Heap {
+    #[inline(never)]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let align = layout.align().max(HEADER);
         let slot = (layout.size() + HEADER).next_power_of_two().max(2 * HEADER);
@@ -201,6 +202,7 @@ unsafe impl GlobalAlloc for Heap {
         at
     }
 
+    #[inline(never)]
     unsafe fn dealloc(&self, at: *mut u8, _: Layout) {
         let words = at.sub(HEADER).cast::<u32>();
         let list = *words;

@@ -63,6 +63,7 @@
 //! read slightly squat next to their neighbours, which is what a 5x7 cell costs.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use oag_texture::fnt;
 use oag_title::prompts::Prompts;
@@ -602,6 +603,9 @@ pub struct Cell {
 }
 
 /// The glyph atlas: a coverage byte and a body/outline byte per pixel.
+///
+/// The planes are shared: a face a layout does not name is a clone of the value face,
+/// which a clone must not copy.
 #[derive(Debug, Clone)]
 pub struct Atlas {
     /// Width in pixels.
@@ -611,14 +615,14 @@ pub struct Atlas {
     /// Coverage, row-major from the top left.
     ///
     /// The glyph's silhouette, outline included. This is the opacity.
-    pub coverage: Vec<u8>,
+    pub coverage: Arc<Vec<u8>>,
     /// The body/outline mask, row-major, same length as [`Self::coverage`].
     ///
     /// `255` is glyph body, `0` is outline, and the renderer mixes the text colour
     /// toward the border colour by it. A constant `255` - which is what the menu
     /// fonts and the built-in set produce - means "all body", so the border colour
     /// never shows and the result is the plain coloured glyph.
-    pub luma: Vec<u8>,
+    pub luma: Arc<Vec<u8>>,
     /// The fully opaque texel used to draw solid rectangles.
     pub solid: Cell,
     /// Distance between baselines in pixels, for callers laying out rows.
@@ -698,8 +702,8 @@ impl Atlas {
         Self {
             width,
             height,
-            coverage,
-            luma,
+            coverage: Arc::new(coverage),
+            luma: Arc::new(luma),
             solid,
             line_height: CELL as f32,
             glyphs: BTreeMap::new(),
@@ -765,8 +769,8 @@ impl Atlas {
         Self {
             width,
             height,
-            coverage,
-            luma,
+            coverage: Arc::new(coverage),
+            luma: Arc::new(luma),
             solid,
             #[expect(
                 clippy::cast_precision_loss,
@@ -860,8 +864,8 @@ impl Atlas {
         atlas.height = picture.height + 2;
         atlas.solid = solid_patch(&mut coverage, picture.width, 0, picture.height);
         solid_patch(&mut luma, picture.width, 0, picture.height);
-        atlas.coverage = coverage;
-        atlas.luma = luma;
+        atlas.coverage = Arc::new(coverage);
+        atlas.luma = Arc::new(luma);
         atlas.outlined = outlined;
         let factor = fx as f32;
         for cell in atlas.glyphs.values_mut() {

@@ -136,6 +136,10 @@ impl Race {
                     self.view.shield[slot].activate();
                     self.view.play_absorb_feedback(slot, false);
                 }
+                #[cfg(all(feature = "fx", not(feature = "view")))]
+                if !self.quiet {
+                    self.fx.weapons.schedule_absorb(slot);
+                }
             }
         }
     }

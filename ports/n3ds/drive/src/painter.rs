@@ -1,6 +1,8 @@
 //! The race's HUD and the screens laid over it, as corners in the 3DS's own vertex format,
 //! ready for its GPU.
 
+use std::sync::Arc;
+
 use oag_hud::{Assets, Frame};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -83,6 +85,21 @@ pub fn faces(hud: &Assets) -> [&Atlas; 4] {
         &hud.default_font,
         &hud.skin_font,
     ]
+}
+
+/// The pictures `faces` need, and which of them each face reads: a face a layout does not name
+/// shares its planes with another, and is kept once.
+#[must_use]
+pub fn distinct(faces: [&Atlas; 4]) -> (Vec<&Atlas>, [usize; 4]) {
+    let mut kept: Vec<&Atlas> = Vec::with_capacity(faces.len());
+    let at = faces.map(|face| {
+        let same = |other: &&Atlas| Arc::ptr_eq(&other.coverage, &face.coverage);
+        kept.iter().position(same).unwrap_or_else(|| {
+            kept.push(face);
+            kept.len() - 1
+        })
+    });
+    (kept, at)
 }
 
 /// The sides of the texture a page of `width` by `height` is kept in.
@@ -606,5 +623,19 @@ impl Kept {
             }
         }
         self.copies = Copies::of(&self.corners, screen.quads());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Atlas, distinct};
+
+    #[test]
+    fn a_face_that_is_a_clone_of_another_is_kept_once() {
+        let face = Atlas::build();
+        let (copy, other) = (face.clone(), Atlas::build());
+        let (kept, at) = distinct([&face, &copy, &other, &face]);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(at, [0, 0, 1, 0]);
     }
 }

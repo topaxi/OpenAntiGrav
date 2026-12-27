@@ -935,6 +935,7 @@ fn a_spawn_range_bounds_the_spawn_frame() {
         columns: 8,
         rows: 8,
         random_frame: true,
+        sheet_side: 4096,
     };
     let spawned = |spec: &EmitterSpec| {
         let mut rng = oag_core::Rng::new(7);

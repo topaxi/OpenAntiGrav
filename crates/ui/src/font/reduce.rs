@@ -1,6 +1,8 @@
 //! An atlas at a fraction of its size: how a face fits a texture that is smaller than the picture
 //! a texture pack gave it, or smaller than the glyphs added beside it.
 
+use std::sync::Arc;
+
 use super::*;
 
 impl Atlas {
@@ -93,8 +95,8 @@ impl Atlas {
         Self {
             width,
             height,
-            coverage,
-            luma,
+            coverage: Arc::new(coverage),
+            luma: Arc::new(luma),
             solid,
             glyphs,
             kerning: self

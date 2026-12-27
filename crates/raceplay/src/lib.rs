@@ -500,7 +500,6 @@ mod zone_growing;
 pub mod zone_waves;
 
 #[cfg(feature = "view")]
-pub use absorb::absorb_burst_for;
 #[cfg(feature = "view")]
 pub use blast_models::PlasmaBlastModels;
 #[cfg(feature = "view")]
@@ -521,7 +520,6 @@ pub use hit_shake::HitShakeRules;
 pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, splice_assist_indicator};
-pub use load::authored_length;
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
@@ -530,6 +528,7 @@ pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};
+pub use load::{authored_length, circuit_stats};
 #[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]

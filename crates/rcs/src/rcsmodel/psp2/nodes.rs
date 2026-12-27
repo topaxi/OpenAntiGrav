@@ -236,6 +236,12 @@ impl MeshObject {
         !matches!(self.vertex_class(), NODE_BOUND_CLASS | SKINNED_CLASS)
     }
 
+    /// Whether the original draws the shape through its node's matrix.
+    #[must_use]
+    pub const fn is_node_bound(&self) -> bool {
+        self.vertex_class() == NODE_BOUND_CLASS
+    }
+
     /// Whether the original's circuit draw gives the shape any vertex light. 2048 skips the
     /// selection for a node-bound or skinned shape (`0x813b836a`), Omega runs it only for class
     /// 1 (`0x015dbd7f`)

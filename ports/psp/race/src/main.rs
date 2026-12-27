@@ -40,6 +40,7 @@ mod camera;
 mod compact;
 mod countdown;
 mod disc;
+mod effects;
 mod flame;
 mod front;
 mod gantry;
@@ -221,13 +222,16 @@ struct Second {
     lap: u32,
     /// A tick, mean: physics, AI, collision, rest.
     tick: [u32; 4],
+    /// The particles: a tick's advance, a picture's build and submit, the most alive and the
+    /// most quads in a picture.
+    fx: [f32; 5],
 }
 
 impl Second {
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
-            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3}",
+            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3} {:5.2} {:5.2} {:5.2} {:5.0} {:5.0}",
             self.craft,
             self.draws,
             self.vertices,
@@ -244,13 +248,19 @@ impl Second {
             ms(self.tick[COLLISION]),
             ms(self.tick[REST]),
             self.lap,
+            self.fx[0],
+            self.fx[1],
+            self.fx[2],
+            self.fx[3],
+            self.fx[4],
         )
     }
 }
 
 /// The head of the table of [`Second::line`]s.
 const TABLE_HEAD: &str = "ms; frame: start to start; work: ticks+build+wait; last four: one tick\n\
-sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap";
+sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap \
+ part bild subm  live quads";
 
 /// A frame longer than this missed a blank of a 59.94 Hz screen.
 const LATE: u32 = 17_500;
@@ -271,6 +281,11 @@ struct Running {
     ticks: u32,
     /// Those of them whose parts were timed.
     timed: u32,
+    particles: u32,
+    fx_build: u32,
+    fx_submit: u32,
+    fx_live: u32,
+    fx_quads: u32,
 }
 
 impl Running {
@@ -296,6 +311,13 @@ impl Running {
             late: self.late,
             lap,
             tick: self.tick.map(|t| t / timed),
+            fx: [
+                (self.particles / timed) as f32 / 1000.0,
+                (self.fx_build / n) as f32 / 1000.0,
+                (self.fx_submit / n) as f32 / 1000.0,
+                self.fx_live as f32,
+                self.fx_quads as f32,
+            ],
         };
         let mut frames = core::mem::take(&mut self.frames);
         frames.clear();
@@ -985,14 +1007,24 @@ fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
 /// The exhausts and trails of every craft in sight. Out of line, as are the two below: a branch
 /// of this processor reaches 128 kB, and [`race`] is close to that with its callees inlined.
 #[inline(never)]
-fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weight) {
+fn exhaust(
+    screen: &mut gu::Gpu,
+    flame: &mut flame::Flame,
+    session: &Session,
+    weight: &mut scene::Weight,
+) {
     let (look_back, own) = (session.field.race.looking_back(), session.slot);
     let world = &session.field.race.core.sim.world;
-    let Picture3d { view, fov, .. } = session.picture();
+    let Picture3d { view, fov, eye } = session.picture();
     let tan_y = (fov * 0.5).tan();
     flame.draw(
+        screen,
         &session.field.race,
-        &view,
+        &effects::Camera {
+            view,
+            eye,
+            tan: [tan_y * ASPECT, tan_y],
+        },
         |slot, nozzle| {
             !(look_back && slot == own)
                 && camera::sees_in(
@@ -1076,7 +1108,7 @@ fn race(
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
-    let mut painter = match painter::Painter::new(&session.field) {
+    let mut painter = match painter::Painter::new(&mut session.field) {
         Ok(painter) => painter,
         Err(error) => report.stop(&error),
     };
@@ -1090,7 +1122,9 @@ fn race(
         &mut session.field.race,
         &session.field.teams,
         (course.choice.mode, &session.field.slot_hulls),
+        weapons,
         &course.source,
+        report,
     );
     report.say(format!(
         "exhaust textures and spark: {:?}; free {} B",
@@ -1275,8 +1309,12 @@ fn race(
         }
         let before = now();
         let (mut parts, mut parted) = ([0_u32; 4], 0);
+        let mut particles = 0;
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
+            if let Some(since) = script.heavy_since(world_tick(&session)) {
+                session.field.heavy(since);
+            }
             oag_physics::tick_span::count(timed);
             if timed {
                 let _ = oag_physics::tick_span::take();
@@ -1284,6 +1322,7 @@ fn race(
                 let pad = script.press(recorded(&data), world_tick(&session));
                 session.tick(pad);
                 parts = split(now().wrapping_sub(from));
+                particles = oag_physics::tick_span::take_particles();
                 parted = 1;
             } else {
                 let pad = script.press(recorded(&data), world_tick(&session));
@@ -1302,6 +1341,7 @@ fn race(
             *sum += part;
         }
         running.timed += parted;
+        running.particles += particles;
         running.ticks += ticks;
 
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
@@ -1310,7 +1350,7 @@ fn race(
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut flame, &session, &mut weight);
+            exhaust(&mut screen, &mut flame, &session, &mut weight);
         }
         here[8] = lap_of(&mut from);
         let mut from = now();
@@ -1386,6 +1426,10 @@ fn race(
         running.craft += craft;
         running.draws += weight.draws;
         running.vertices += weight.vertices;
+        running.fx_build += weight.fx_build;
+        running.fx_submit += weight.fx_submit;
+        running.fx_live = running.fx_live.max(weight.fx_live);
+        running.fx_quads = running.fx_quads.max(weight.fx_quads);
         running.build += times.build;
         running.wait += times.wait;
         if !pausing.paused() && !session.field.race.core.sim.world.race[session.slot].finished {

@@ -433,6 +433,11 @@ impl Race {
         !self.looking_back() && self.rig().picked().draws_own_ship()
     }
 
+    fn view_now(&self, followed: Followed, looking_back: bool) -> Mat4 {
+        self.rig()
+            .shaken(self.rig().view(followed, looking_back, Lifts::default()))
+    }
+
     /// The camera this tick leaves, on a window `aspect` wide, the player's field of view
     /// setting `fov`.
     #[must_use]
@@ -446,9 +451,7 @@ impl Race {
             steer_lean: ship.steer_lean,
             camera_lean: ship.camera_lean,
         };
-        let view = self
-            .rig()
-            .shaken(self.rig().view(followed, looking_back, Lifts::default()));
+        let view = self.view_now(followed, looking_back);
         let fov = self.rig().vertical_fov(&FovTerms {
             looking_back,
             authored_deg: None,
@@ -505,6 +508,23 @@ mod port {
         /// Holds or releases the player's look back.
         pub fn set_look_back(&mut self, held: bool) {
             self.camera.set_look_back(self.core.player_slot(), held);
+        }
+
+        /// Tells the effects the tick places which way the camera looks, and whether it
+        /// hides the player's own hull.
+        #[inline(never)]
+        pub(crate) fn tell_effects_the_camera(&mut self) {
+            let ship = &self.core.ship().physics;
+            let followed = super::Followed {
+                target: crate::camera::target_of(self.core.ship()),
+                roll_phase: ship.roll_phase,
+                steer_lean: ship.steer_lean,
+                camera_lean: ship.camera_lean,
+            };
+            let view = self.view_now(followed, self.looking_back());
+            let back = oag_core::math::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
+            self.set_effect_camera_back(back);
+            self.set_own_hull_hidden(!self.draws_own_ship());
         }
 
         /// One tick of the camera and the flaps, after the step.

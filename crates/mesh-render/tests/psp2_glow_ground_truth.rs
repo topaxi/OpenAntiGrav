@@ -193,11 +193,94 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     );
 }
 
+/// Behind the craft of Tech De Ra's 67 % place.
+const LAP_67: [f32; 3] = [744.0, 41.0, 55.0];
+/// The glass floor over the clouds there.
+const GLASS: &str = "fc01_emissive_alpha_emistint";
+
+/// The blended draws of `model` far to near from `eye`, as the submesh objects they belong to.
+fn objects_from(model: &oag_mesh::mesh::Model, eye: [f32; 3]) -> Vec<usize> {
+    let view = oag_mesh::mesh::BlendedView {
+        depth_plane: [0.0; 4],
+        eye,
+    };
+    let order = model.blended_order(view).expect("a Vita list is ordered");
+    let chunk = |at: u32| model.transparent_draws[at as usize].chunk;
+    order
+        .into_iter()
+        .filter_map(chunk)
+        .map(|c| c as usize)
+        .collect()
+}
+
+/// 2048 draws its blended list far to near by the distance from the eye to each mesh object's
+/// sphere (`docs/ghidra/functions/vita-2048-eu-v104/draw-order.md`). Two circuits are checked
+/// against what the original shows:
+///
+/// - Queens Mall, the captured grid frame: the eleven draws found in the file, in the captured
+///   order, whether they write depth or not and with the start laser last.
+/// - Tech De Ra at the 67 % place: the two cloud sheets, which write no depth, before the glass
+///   floor over them, which does.
+///
+/// Leave the list in file order, or put the depth writers first, and one of the two fails.
+fn check_blended_order(
+    entry: &str,
+    parsed: &oag_rcs::rcsmodel::psp2::Model,
+    model: &oag_mesh::mesh::Model,
+) {
+    let object = |submesh: usize| parsed.submeshes[submesh].mesh.expect("a mesh object");
+    let entry = entry.to_ascii_lowercase();
+    if entry.ends_with("environments/mall/track.rcsmodel") {
+        // Two pairs are the same size with the same picture, so the capture does not say which
+        // of the two came first: their objects count as one.
+        let twin = |o: usize| match o {
+            o if o == object(1388) => object(1389),
+            o if o == object(1402) => object(1401),
+            o => o,
+        };
+        let captured = [
+            1597, 1392, 1389, 1388, 1160, 1161, 1159, 1162, 1401, 1402, 5336,
+        ]
+        .map(|submesh| twin(object(submesh)));
+        let mut drawn = objects_from(model, [670.0, 262.0, 1290.0]);
+        for o in &mut drawn {
+            *o = twin(*o);
+        }
+        drawn.retain(|o| captured.contains(o));
+        assert_eq!(drawn, captured, "{entry}");
+    }
+    if entry.ends_with("tech_de_ra/track.rcsmodel") {
+        let of = |name: &str| -> Vec<usize> {
+            (0..parsed.submeshes.len())
+                .filter(|&k| {
+                    let material = parsed.submeshes[k].material;
+                    material.is_some_and(|m| parsed.materials[m].name.contains(name))
+                })
+                .map(object)
+                .collect()
+        };
+        let drawn = objects_from(model, LAP_67);
+        let places = |objects: Vec<usize>| -> Vec<usize> {
+            (0..drawn.len())
+                .filter(|&at| objects.contains(&drawn[at]))
+                .collect()
+        };
+        let clouds = places(of("tech_de_ra_cloud_effect"));
+        let glass = places(of(GLASS));
+        assert!(!clouds.is_empty() && !glass.is_empty(), "{entry}");
+        assert!(
+            clouds.iter().max() < glass.iter().max(),
+            "{entry}: {clouds:?} {glass:?}"
+        );
+    }
+}
+
 /// Every Vita circuit model that ships the start-grid laser draws it as the original's captured
 /// draw does (`docs/formats/2048-material-params.md`, "The start beam is unlit"): `SRC_ALPHA`,
 /// `ONE_MINUS_SRC_ALPHA` on colour and alpha, the picture's alpha as coverage, back faces culled,
-/// the depth write its state word asks for, after the blended draws that write depth and before
-/// the ones that do not. Drop the pair or the ordering from `psp2::transparency` and it fails.
+/// the depth write its state word asks for. Drop the pair from `psp2::transparency` and it fails.
+/// The same walk checks the order the blended list is put in ([`check_blended_order`]) and Tech
+/// De Ra's own materials (`vita_tech_de_ra`).
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
@@ -242,7 +325,7 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
                 && (m.textures.iter())
                     .any(|t| t.to_ascii_lowercase().ends_with("/start_grid_laser_da.gxt")))
     };
-    let mut checked = 0;
+    let (mut checked, mut tinted) = (0, 0);
     for entry in &models {
         let Some(blob) = archives.iter_mut().find_map(|a| a.read_path(entry).ok()) else {
             continue;
@@ -285,33 +368,12 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
                 "{entry}: alpha lane"
             );
         }
-        let (first, last) = (lasers[0], lasers[lasers.len() - 1]);
-        assert_eq!(
-            last - first + 1,
-            lasers.len(),
-            "{entry}: the beams are apart"
-        );
-        // A Zone model's fins join the list as additive draws after the routing.
-        for (at, draw) in model.transparent_draws.iter().enumerate() {
-            if draw.blend == Some(oag_vex::vex::BlendClass::Additive) {
-                continue;
-            }
-            if at < first {
-                assert!(
-                    draw.writes_depth,
-                    "{entry}: draw {at} writes no depth, ahead"
-                );
-            }
-            if at > last {
-                assert!(
-                    !draw.writes_depth,
-                    "{entry}: draw {at} writes depth, behind"
-                );
-            }
-        }
+        check_blended_order(entry, &parsed, &model);
+        tinted += crate::vita_tech_de_ra::check(entry, &parsed, &model);
         checked += 1;
     }
     assert_eq!(checked, 21, "circuit models that ship the laser");
+    assert_eq!(tinted, 30, "tinted materials");
 }
 
 /// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of

@@ -44,8 +44,15 @@ sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
 import compare_menu as cm  # noqa: E402
 import pcsx2_state  # noqa: E402
+import tour_rerender  # noqa: E402
 
 BINARY = ROOT / "target/debug/oag-game"
+
+
+def raced_without_weapons(rec, pair_dir):
+    """Whether a pair is a 2048 circuit tour, whose original is a campaign event with NO WEAPONS: its pads are not
+    drawn, and ours' flags name no event to take that from."""
+    return rec["profile"].startswith("2048") and "tours" in pair_dir.parts
 
 
 def hd_flame_clock_flags(rec, flags):
@@ -203,6 +210,8 @@ def rerender(pj, binary):
         # selection a picker highlights) are put back too: without them a picker draws the title's first team.
         safe_area = ce.recorded_safe_area(rec)
         ce.write_ours_settings(plat, tmp / "profile", safe_area)
+        if raced_without_weapons(rec, pair_dir):
+            tour_rerender.weapons_off(tmp / "profile")
         if rec.get("kind") in ("menu", "loading"):
             style = rec["ours"].get("front_end_style")
             # a pair records prose for a title with no styling choice ("the disc's own"): only HD's two values are a setting

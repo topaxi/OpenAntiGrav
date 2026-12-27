@@ -543,7 +543,8 @@ pub struct PauseArt<'a> {
 }
 
 /// `menu`, a pause page, over the race behind it: the disc's own screen where the title authors
-/// one, and otherwise the scrim and the front end's list, with no footer strips.
+/// one, and otherwise the scrim and the front end's list, with no footer strips. Drawn once a
+/// step, it moves the cursor's light on: the disc's screen shows the row picked by nothing else.
 pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
     let PauseArt {
         title,
@@ -556,6 +557,7 @@ pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
         screens,
     } = art;
     let (wide, high) = skin.space().size;
+    menu.tick_focus(skin.blocks().map_or(1.0, |blocks| blocks.ease));
     let table = title.pause_menu;
     let authored = table.and_then(|table| {
         let screen = screens?.on_page(&menu.page().id)?;

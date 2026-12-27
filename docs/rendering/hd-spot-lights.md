@@ -174,10 +174,11 @@ The same switch with the `shade.wesl` change for Tech De Ra's cloud, heat haze a
 | Pure | 6 | 163.8 / 164.7 | 163.2 / 164.1 |
 
 The sessions ran on a loaded machine (load average 5 to 30), so compare within a row. What 2048,
-Pulse and Pure keep above "before" is therefore that later shader change, not the lamps. The
-unused uniform at binding 20 and the `glow` varying's second lane cost nothing that shows. HD is
-unchanged by the switch (788.2 / 790.1 against 785.0 / 793.0 on a build that has the lamps,
-four rounds).
+Pulse and Pure keep above "before" is therefore that later shader change, not the lamps. It now
+compiles out of the pipelines that cannot take it (`docs/architecture/load-time.md`, "A
+circuit-only program compiles out of the other pipelines"). The unused uniform at binding 20 and
+the `glow` varying's second lane cost nothing that shows. HD is unchanged by the switch (788.2 /
+790.1 against 785.0 / 793.0 on a build that has the lamps, four rounds).
 
 The frames of Pulse (PSP and PS2), Pure, HD (two circuits), 2048 and Omega at tick 900 are
 pixel-identical with and without it.

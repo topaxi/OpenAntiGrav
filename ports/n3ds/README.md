@@ -67,6 +67,7 @@ Help, and the footers and prompts follow.
 On a New 3DS, ZL and ZR do what the desktop's L2 and R2 do, by the TRIGGERS row (by default the
 left and right airbrakes). In a test build (the data built in, and no `play` file beside it) they
 are not the triggers: ZR saves the picture on screen, and ZL held as a race begins runs it silent.
+A `play` build that also carries a file `shots` keeps both keys for that too.
 
 `RACE CAMPAIGN` opens Pulse's grids and cells, read off `disc/`, and a confirmed cell is raced
 on the RACE page's TEAM with the cell's own circuit, mode, class, laps and weapons. The race ends

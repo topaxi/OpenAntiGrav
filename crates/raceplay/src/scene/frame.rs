@@ -1031,7 +1031,7 @@ impl Scene {
             section_view.w_axis.w,
         ];
         // The list-B depth the circuit's meshes are keyed at is scaled by `fov / 65`; a flare's
-        // is not. `depth_plane` below carries the scale, `plane` here does not. The scale only
+        // is not. `blended_view` below carries the scale, `plane` here does not. The scale only
         // matters to the picture where the flares are queued among the list-B meshes, so it is
         // applied there alone.
         let list_b_depth_scale = if ribbon_first {
@@ -1184,7 +1184,10 @@ impl Scene {
             block,
             viewport,
             eye: race.view.camera_position(&race.core),
-            depth_plane: plane.map(|row| row * list_b_depth_scale),
+            blended_view: oag_mesh::mesh::BlendedView {
+                depth_plane: plane.map(|row| row * list_b_depth_scale),
+                eye: race.view.camera_position(&race.core).to_array(),
+            },
             foliage_depth: race.writes_foliage_depth() && self.foliage_ready(),
             flare_keys,
             frustum,
