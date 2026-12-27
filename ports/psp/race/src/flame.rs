@@ -275,8 +275,9 @@ impl Flame {
         (mode, hulls): (oag_race::Mode, &[Option<std::string::String>]),
         weapons: bool,
         source: &str,
+        report: &mut crate::report::Report,
     ) -> Self {
-        let mut report = Vec::new();
+        let mut said = Vec::new();
         let mut flame = Self {
             effects: None,
             flare: None,
@@ -309,10 +310,10 @@ impl Flame {
                 n3ds_drive::field::TRACK,
                 (mode, weapons),
                 effects::SIDE,
-                &mut report,
+                &mut said,
             );
             let blasts =
-                weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut report));
+                weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut said));
             flame.effects = effects::Effects::new(&art, blasts);
             if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
@@ -325,11 +326,14 @@ impl Flame {
             drop(art);
             crate::oag_trim_heap();
         }
-        let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut report);
+        let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut said);
         let picture = |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);
         flame.flare = art.flare.map(picture);
         flame.ribbon = art.ribbon.map(picture);
         flame.ps2 = art.ps2_trail;
+        for line in said {
+            report.say(line);
+        }
         flame
     }
 

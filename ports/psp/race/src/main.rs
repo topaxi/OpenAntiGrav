@@ -1150,6 +1150,7 @@ fn race(
         (course.choice.mode, &session.field.slot_hulls),
         weapons,
         &course.source,
+        report,
     );
     report.say(format!(
         "exhaust textures and spark: {:?}; free {} B",
