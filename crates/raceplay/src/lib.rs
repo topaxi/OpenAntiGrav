@@ -105,6 +105,13 @@
 //! `models`, `capture` (the headless path), `held_buttons` (the input a capture
 //! drives).
 
+// Run-once functions are built for size on the consoles (`docs/tools/releases.md`,
+// "What a console build leaves out").
+#![cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    feature(optimize_attribute)
+)]
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -222,6 +229,8 @@ mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;
+#[cfg(feature = "fx")]
+pub mod craft_edges;
 #[cfg(feature = "view")]
 mod craft_flash;
 mod cues;
@@ -510,7 +519,6 @@ pub use hit_shake::HitShakeRules;
 pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, splice_assist_indicator};
-pub use load::authored_length;
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
@@ -519,6 +527,7 @@ pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};
+pub use load::{authored_length, circuit_stats};
 #[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]

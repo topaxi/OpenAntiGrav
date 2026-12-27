@@ -24,7 +24,7 @@ use log::{debug, warn};
 use oag_gameplay::input::Button;
 use oag_raceplay::catalogue;
 use oag_raceplay::ship_select::page::{Offered, Page};
-use oag_ui_screens::picker::{self, Details, Entry, Event, Kind, Picker};
+use oag_ui_screens::picker::{self, Entry, Event, Kind, Picker};
 
 use crate::app::picker_stage::{Distances, LiveryAxis, PickerStage, PreviewSource};
 use crate::app::screen_stage::{Pickers, Screen};
@@ -122,62 +122,34 @@ impl Session {
         let mut layout = shell.track_select.clone()?;
         let mode = self.race_mode();
         let title = shell.title;
-        let hd = layout.hd_track.is_some();
-        let zone = mode == oag_race::Mode::Zone;
-        if zone && let Some(front_end) = title.front_end {
-            layout.override_labels(front_end.track_zone_labels, &shell.strings);
-        }
-        let offered: Vec<_> = shell.tracks_for(mode).to_vec();
+        oag_raceplay::ship_select::tracks::TrackPage::zone_labels(
+            title,
+            mode,
+            &mut layout,
+            &shell.strings,
+        );
         let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = self.pending_race().class;
-        let raced = oag_raceplay::campaign::unlock::Raced {
+        let page = oag_raceplay::ship_select::tracks::TrackPage {
+            title,
+            layout: &layout,
+            records: &self.records,
+            gate,
+            campaign_title: &campaign_title,
             mode,
-            class: class.trim(),
+            class: &class,
         };
-        let offered: Vec<_> = offered
-            .into_iter()
-            .filter(|(track, _)| gate.offers(track, &self.records, &campaign_title, raced))
-            .collect();
-        let (listed, columns) = if hd {
-            catalogue::direction_rows(title, mode, &offered)
-        } else {
-            (offered, 0)
-        };
-        let (entries, sources): (Vec<Entry>, Vec<PreviewSource>) = listed
+        let (listed, columns) = page.listed(shell.tracks_for(mode));
+        let model = page.picker(&listed, columns, &self.settings.race.track);
+        let zone = mode == oag_race::Mode::Zone;
+        let sources = listed
             .iter()
-            .map(|(track, label)| {
-                (
-                    Entry {
-                        id: track.id.clone(),
-                        label: label.clone(),
-                        details: Details::Track {
-                            info: self.track_info(title.name, track, mode),
-                            emblem: catalogue::track_emblem(title, track),
-                            icon: catalogue::track_icon(title, track),
-                            reversed: track.reversed,
-                            model_pose: track.model_pose,
-                        },
-                    },
-                    PreviewSource::Track {
-                        location: track.location.clone(),
-                        reversed: track.reversed,
-                        zone,
-                    },
-                )
+            .map(|(track, _)| PreviewSource::Track {
+                location: track.location.clone(),
+                reversed: track.reversed,
+                zone,
             })
-            .unzip();
-        let model = Picker::new(
-            Kind::Track,
-            entries,
-            Some(self.settings.race.track.as_str()),
-            None,
-        );
-        let refused = (listed.iter())
-            .map(|(track, _)| crate::unlock::refused_hint(title, track, raced))
             .collect();
-        let model = model.with_refused(refused);
-        // HD's circuits step left/right - see `Picker::with_entries_across`.
-        let model = if hd { model.with_rows(columns) } else { model };
         Some(TrackScreen {
             listed,
             model,
@@ -472,59 +444,6 @@ impl Session {
             layout,
             axis,
         })
-    }
-
-    /// The three info rows for a circuit: distance, lap record, race
-    /// record. The records come off this build's own store, keyed the way
-    /// the RECORDS page keys them, and an unset one draws the title's own empty
-    /// value (`oag_title::FrontEnd::track_record_empty`). The distance is read
-    /// off the circuit's file on a worker (`spawn_distance_worker`), so until it
-    /// lands the row holds a dash.
-    fn track_info(
-        &self,
-        title: &str,
-        track: &catalogue::Track,
-        mode: oag_race::Mode,
-    ) -> [String; 3] {
-        let key = oag_records::Key::new(
-            title,
-            Some(&track.entry_name()),
-            mode.name(),
-            self.pending_race().class.trim(),
-        );
-        let record = self.records.get(&key);
-        // HD's screen has no record rows in this slot: its two info rows
-        // are the length and the race distance, both filled once the
-        // circuit is measured, so they hold the dash until then.
-        if self.shell.as_ref().is_some_and(|shell| {
-            shell
-                .track_select
-                .as_ref()
-                .is_some_and(|l| l.hd_track.is_some())
-        }) {
-            return ["-".into(), "-".into(), "-".into()];
-        }
-        let zone_panel = self
-            .shell
-            .as_ref()
-            .and_then(|shell| shell.title.front_end)
-            .is_some_and(|front_end| !front_end.track_zone_labels.is_empty());
-        if mode == oag_race::Mode::Zone && zone_panel {
-            let [zones, score] =
-                crate::scoreboard::zone_panel_rows(title, &track.entry_name(), &self.records);
-            return ["-".to_string(), zones, score];
-        }
-        let empty = self
-            .shell
-            .as_ref()
-            .and_then(|shell| shell.title.front_end)
-            .map_or("-", |front_end| front_end.track_record_empty);
-        [
-            "-".to_string(),
-            oag_ui_screens::records::record_time(record, false)
-                .unwrap_or_else(|| empty.to_string()),
-            oag_ui_screens::records::record_time(record, true).unwrap_or_else(|| empty.to_string()),
-        ]
     }
 
     fn open_picker(

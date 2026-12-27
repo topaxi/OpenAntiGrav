@@ -1187,7 +1187,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
     let Shell {
         title,
         platform,
-        serial: _,
+        serial,
         screens,
         encrypted_dlc: _,
         map_screens: _,
@@ -1307,8 +1307,8 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
             profile.picker_from_loaded_faces,
         ),
         (campaign_events, extra_tiles, tiers, team_ratings),
+        (serial.as_deref(), title),
     );
-    frontend.set_hd_roster(title.race.guest_roster);
     if let Some((_, role)) = &label_face {
         frontend.set_label_face(role);
     }

@@ -36,19 +36,6 @@ use crate::records::{self};
 use oag_raceplay::catalogue::Track;
 use oag_records::Store;
 
-/// The hint widget Track Select shows on `track` where the title's race box refuses it in the
-/// race asked for ([`oag_title::race::ClassRule`]), `None` where the circuit can be confirmed.
-#[must_use]
-pub fn refused_hint(
-    title: &oag_title::Title,
-    track: &Track,
-    raced: Raced<'_>,
-) -> Option<&'static str> {
-    (title.race)
-        .class_refusal(&track.location, raced.mode.name(), raced.class)
-        .map(|rule| rule.hint)
-}
-
 /// The race page's speed class rows ([`oag_raceplay::campaign::unlock::race_page_classes`]).
 #[must_use]
 pub fn race_page_classes(

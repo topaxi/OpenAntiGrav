@@ -14,6 +14,7 @@ pub(super) fn apply(
         Vec<Tier>,
         Vec<TeamRating>,
     ),
+    (serial, title): (Option<&str>, &'static oag_title::Title),
 ) {
     frontend.set_menu_skin(menu_skin);
     if !face_scales.is_empty() {
@@ -31,4 +32,9 @@ pub(super) fn apply(
     }
     frontend.set_tiers(tiers);
     frontend.set_team_ratings(team_ratings);
+    let hidden = title
+        .front_end
+        .map_or(&[][..], |front| front.manual_hidden_serials);
+    frontend.set_release_serial(serial, hidden);
+    frontend.set_hd_roster(title.race.guest_roster);
 }

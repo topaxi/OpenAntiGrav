@@ -24,6 +24,8 @@ use serde_json::{Value, json};
 use crate::manifest::{Parsed, opt};
 use crate::{Error, Loaded, Track};
 
+mod json;
+
 const FLOAT: u32 = 5126;
 const UBYTE: u32 = 5121;
 const USHORT: u32 = 5123;
@@ -260,7 +262,7 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
             .path_props
             .get(i)
             .filter(|props| !props.is_empty())
-            .map(|props| json!({ "oag_props": crate::props::to_json(props) }));
+            .map(|props| json!({ "oag_props": json::to_json(props) }));
         push(
             &name,
             vec![json!({ "attributes": attrs, "mode": POINTS })],
@@ -302,9 +304,8 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
             attrs["_OAG_PAD_SET"] =
                 json!(bin.scalars(&pads.iter().map(|p| pad_set_code(p.set)).collect::<Vec<_>>()));
         }
-        let extras = (!props.is_empty()).then(
-            || json!({ "oag_props": props.iter().map(crate::props::to_json).collect::<Vec<_>>() }),
-        );
+        let extras = (!props.is_empty())
+            .then(|| json!({ "oag_props": props.iter().map(json::to_json).collect::<Vec<_>>() }));
         push(
             name,
             vec![json!({ "attributes": attrs, "mode": POINTS })],
@@ -332,7 +333,7 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
         if t.iter().any(|t| !t.props.is_empty()) {
             extras["oag_props"] = json!(
                 t.iter()
-                    .map(|t| crate::props::to_json(&t.props))
+                    .map(|t| json::to_json(&t.props))
                     .collect::<Vec<_>>()
             );
         }
@@ -588,7 +589,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
             })?;
             *slot = Some(read_spline(name, node, blob)?);
             if let Some(props) = extras.as_ref().and_then(|e| e.get("oag_props")) {
-                path_props[i] = crate::props::from_json(name, props)?;
+                path_props[i] = json::from_json(name, props)?;
             }
         } else if let Some(i) = name.strip_prefix(art::PREFIX) {
             let i: usize = i
@@ -957,7 +958,7 @@ fn props_list(
     same_len(name, "oag_props", list.len(), n)?;
     list.iter()
         .enumerate()
-        .map(|(i, v)| crate::props::from_json(&format!("{name} {i}"), v))
+        .map(|(i, v)| json::from_json(&format!("{name} {i}"), v))
         .collect()
 }
 

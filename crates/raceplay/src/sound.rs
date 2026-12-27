@@ -76,6 +76,7 @@ pub struct SoundRequest<'a> {
 
 /// The banks, announcers and circuit emitters of a race, decoded. A cue that cannot be read is a
 /// line in `report` and silence.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 pub fn load_race_sounds(
     archives: &mut oag_assets::Archives,
     request: &SoundRequest,

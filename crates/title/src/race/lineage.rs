@@ -26,9 +26,9 @@ pub struct CircuitLineage {
     /// (`oag_display::space::Space::of`): 2048's HUD is laid out for the Vita's 960x544 panel
     /// and Omega draws it scaled onto 1920x1080.
     pub grid: Option<oag_disc::Platform>,
-    /// Laps of a single race per speed class, slowest rung first (the order of
-    /// `oag_race::SpeedClass::ALL`), or `None` to keep the engine's table.
-    pub laps_by_class: Option<[u32; 4]>,
+    /// Laps of a single race, tournament leg or time trial per speed class, Venom, Flash,
+    /// Rapier, Phantom and Super Phantom, or `None` to keep the engine's table.
+    pub laps_by_class: Option<[u32; 5]>,
     /// Points of a craft's hull that touch a wall together share the push between them, on a title
     /// whose hull touches the nearest triangle
     /// ([`crate::craft_laws::UpdateLaws::hull_touches_nearest`]).

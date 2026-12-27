@@ -2,8 +2,9 @@
 //! sit at their anchor inside the title's safe area, and in a split only in the view of
 //! the slot that named them.
 
-use oag_game::hud_overlay::{ViewDraw, safe_area_frame, views_frame};
+use oag_game::hud_overlay::{ViewDraw, views_frame};
 use oag_hud::ext_draws::{Anchor, Item, Outputs, What};
+use oag_hud::safe_area::safe_area_frame;
 use oag_hud::{Context, Layout, Placement, Readout, draw_list, ext_draws};
 use oag_ui::frontend::Draw;
 

@@ -10,14 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::art::ArtTable;
 use crate::pads::PadTable;
-use crate::{Error, Track};
-
-/// The schema kind a manifest declares in its `[toml-schema]` header.
-pub const SCHEMA_KIND: &str = "track";
-/// The one schema major this reader reads. A file of another major is refused
-/// by name. There is no minor: a compatible addition goes into the same `v1`
-/// schema, and a reader of this major reports a key it does not know as unread.
-pub const FORMAT_MAJOR: u32 = 1;
+use crate::{Error, FORMAT_MAJOR, SCHEMA_KIND, Track};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Manifest {

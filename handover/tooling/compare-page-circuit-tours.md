@@ -115,9 +115,6 @@ What 2048 taught, for the next titles:
 
 Seen in the Pulse PSP set, in our engine, not fixed:
 
-- DLC circuits: no `stats.xml` is read from the pack (`crates/raceplay/src/load/track_stats.rs` opens the base
-  `FEData.wad`), so the HUD reads `total` for `record`, and whatever else reads `track_stats` (the AI skill scale) has
-  none either. The latter was not measured.
 - Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
 - Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
 - The speed pad on Talon's Junction White 17 % needs ours' scenery clock 0.25 to 0.5 s later to match.

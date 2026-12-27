@@ -70,7 +70,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
-    race_pipelines: Some(include_str!("race_pipelines.tsv")),
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
@@ -481,6 +481,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("pulse"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    manual_hidden_serials: &[],
     menu: Some(frontend::MENU_SKIN),
     // Read off the PS2 pressing's own `Skin.xml`/`MainMenu_Definition.xml`,
     // not scaled from the PSP's - see `frontend::PS2_MENU_SKIN`'s own doc.

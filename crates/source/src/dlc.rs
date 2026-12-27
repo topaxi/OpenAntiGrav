@@ -46,6 +46,15 @@ use anyhow::{Context, Result};
 // player would see their pack quietly not load.
 use oag_assets::dlc::{MAX_DEPTH, Pack};
 
+// The console targets link no zip reader (`dlc/zip_absent.rs`): they are given no zip.
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "dlc/zip_absent.rs"
+)]
+mod unzip;
+
+use unzip::ZipArchive;
+
 /// The one file name Pure's own download check opens for a pack's archive,
 /// compared without case (`docs/formats/dlc-pack.md`, "Pure's packs").
 const PURE_ARCHIVE_NAME: &str = "pi.wad";
@@ -193,7 +202,7 @@ fn holds_encrypted_pure_archive(zip: &Path) -> bool {
     let Ok(file) = std::fs::File::open(zip) else {
         return false;
     };
-    let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+    let Ok(mut archive) = ZipArchive::new(std::io::BufReader::new(file)) else {
         return false;
     };
     for index in 0..archive.len() {
@@ -250,7 +259,7 @@ pub fn probe(zip: &Path) -> Option<Content> {
         return Some(Content::PureEncrypted);
     }
     let file = std::fs::File::open(zip).ok()?;
-    let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+    let mut archive = ZipArchive::new(std::io::BufReader::new(file)).ok()?;
     let mut found = None;
     for index in 0..archive.len() {
         let Ok(mut member) = archive.by_index(index) else {
@@ -371,7 +380,7 @@ pub fn ensure_extracted(zip: &Path, cache_dir: &Path) -> Result<PathBuf> {
     let out = cache_dir.join(&stem);
 
     let file = std::fs::File::open(zip).with_context(|| format!("opening {}", zip.display()))?;
-    let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file))
+    let mut archive = ZipArchive::new(std::io::BufReader::new(file))
         .with_context(|| format!("reading {} as a zip", zip.display()))?;
 
     // Whether flattening to a bare basename is safe. It is for every Pulse

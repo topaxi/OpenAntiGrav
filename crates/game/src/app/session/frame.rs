@@ -723,7 +723,7 @@ impl Session {
                     stage.set_viewport(rect);
                     stage.update(
                         self.controls.buttons_mut(),
-                        crate::prompts::chooser_back(self.settings.controls.menu_back_value()),
+                        oag_ui::roles::chooser_back(self.settings.controls.menu_back_value()),
                     );
                     // The chooser draws in the PSP's grid, having no source
                     // to take one from - see `Stage::launcher`.

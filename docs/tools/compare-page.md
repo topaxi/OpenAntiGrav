@@ -2974,10 +2974,9 @@ About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2
 
 Seen in the set, not fixed here:
 
-- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
-  running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
-  disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
-  `11_Track`), so a pack's circuit has none.
+- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD read `total` where the
+  original reads `record` and a time: ours opened only the base disc's `FEData.wad` (fixed 2026-12-27,
+  [hud.md](../ui/hud.md#a-downloadable-circuits-record)).
 
 Told apart as animation phase on Talon's Junction White: the grid's `GO` letters flash (ours matches six ticks later),
 and the speed pad's orange against white (ours matches with the scenery clock 0.25 to 0.5 s later; why ours needs that

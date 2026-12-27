@@ -1,9 +1,11 @@
 //! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
 //! `[audio]` and `[controls]` keys, and applied to every race it starts.
 
-use oag_display::display::CameraView;
+use oag_display::display::{BoostFovKick, CameraView, ChaseCamera, Fov};
 use oag_gameplay::ControlScheme;
+use oag_gameplay::triggers::TriggerMode;
 use oag_physics::pilot_assist::Level;
+use oag_title::prompts::{MenuBack, MenuButtons, Prompt};
 use oag_ui::menu::{Menu, Value};
 use serde::{Deserialize, Serialize};
 
@@ -26,13 +28,33 @@ pub struct Options {
     pub language: Option<String>,
     #[serde(default)]
     pub graphics: Graphics,
+    #[serde(default)]
+    pub display: Display,
 }
 
-/// The CAMERA VIEW row, the one graphics row a console has a choice on.
+/// The DISPLAY page's rows that are kept under `[display]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Display {
+    /// The HUD STYLE row, the title's skin name or `OFF`; `None` until the row is changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_style: Option<String>,
+}
+
+/// The graphics rows a console has a choice on.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Graphics {
     #[serde(default)]
     pub camera_view: CameraView,
+    /// The SCREEN SIZE row's percent; `None` until the row is changed, and the title's own
+    /// default is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_safe_area: Option<u8>,
+    #[serde(default)]
+    pub chase_camera: ChaseCamera,
+    #[serde(default)]
+    pub fov: Fov,
+    #[serde(default)]
+    pub boost_fov_kick: BoostFovKick,
 }
 
 /// The AUDIO page's rows, the volumes in percent. No master volume: a console has its own
@@ -69,6 +91,12 @@ pub struct Pilot {
     pub scheme: String,
     #[serde(default = "pilot_assist")]
     pub pilot_assist: String,
+    /// The TRIGGERS row, as `oag_gameplay::triggers::TriggerMode` spells it.
+    #[serde(default = "triggers")]
+    pub triggers: String,
+    /// The MENU BACK row, as `oag_title::prompts::MenuBack` spells it.
+    #[serde(default = "menu_back")]
+    pub menu_back: String,
 }
 
 impl Default for Pilot {
@@ -76,6 +104,8 @@ impl Default for Pilot {
         Self {
             scheme: scheme(),
             pilot_assist: pilot_assist(),
+            triggers: triggers(),
+            menu_back: menu_back(),
         }
     }
 }
@@ -92,13 +122,28 @@ fn scheme() -> String {
     ControlScheme::default().name().into()
 }
 
+fn menu_back() -> String {
+    MenuBack::default().name().into()
+}
+
+fn triggers() -> String {
+    TriggerMode::default().name().into()
+}
+
 fn pilot_assist() -> String {
     Level::default().name().into()
 }
 
 impl Options {
-    /// Puts what is kept on the rows that show it.
-    pub fn seed(&self, menu: &mut Menu) {
+    /// The scale `title`'s HUD and menu pages are drawn at about the centre of the screen
+    /// (`oag_title::HudArt::safe_area_scale`).
+    #[must_use]
+    pub fn screen_scale(&self, title: &oag_title::Title) -> f32 {
+        title.hud_art.safe_area_scale(self.graphics.hud_safe_area)
+    }
+
+    /// Puts what is kept on the rows that show it, in a menu of `title`.
+    pub fn seed(&self, menu: &mut Menu, title: &oag_title::Title) {
         for (setting, value) in [
             ("audio.music_volume", self.audio.music_volume.to_string()),
             ("audio.music_order", self.audio.music_order.clone()),
@@ -106,12 +151,33 @@ impl Options {
             ("audio.speech_volume", self.audio.speech_volume.to_string()),
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
+            ("controls.triggers", self.controls.triggers.clone()),
+            (
+                "graphics.chase_camera",
+                self.graphics.chase_camera.name().into(),
+            ),
+            ("graphics.fov", self.graphics.fov.to_string()),
+            (
+                "graphics.boost_fov_kick",
+                self.graphics.boost_fov_kick.to_string(),
+            ),
+            ("controls.menu_back", self.controls.menu_back.clone()),
             (
                 "graphics.camera_view",
                 self.graphics.camera_view.to_string(),
             ),
+            (
+                "graphics.hud_safe_area",
+                title
+                    .hud_art
+                    .safe_area_percent(self.graphics.hud_safe_area)
+                    .to_string(),
+            ),
         ] {
             menu.seed(setting, &Value::Text(value));
+        }
+        if let Some(style) = &self.display.hud_style {
+            menu.seed("display.hud_style", &Value::Text(style.clone()));
         }
         if let Some(language) = &self.language {
             menu.seed("language", &Value::Text(language.clone()));
@@ -127,7 +193,30 @@ impl Options {
             "audio.speech_volume" => set_volume(&mut self.audio.speech_volume, value),
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
+            "controls.triggers" => self.controls.triggers = value.into(),
+            "controls.menu_back" => self.controls.menu_back = value.into(),
             "language" => self.language = Some(value.into()),
+            "display.hud_style" => self.display.hud_style = Some(value.into()),
+            "graphics.hud_safe_area" => {
+                if let Ok(percent) = value.parse() {
+                    self.graphics.hud_safe_area = Some(percent);
+                }
+            }
+            "graphics.chase_camera" => {
+                if let Ok(camera) = value.parse() {
+                    self.graphics.chase_camera = camera;
+                }
+            }
+            "graphics.fov" => {
+                if let Ok(fov) = value.parse() {
+                    self.graphics.fov = fov;
+                }
+            }
+            "graphics.boost_fov_kick" => {
+                if let Ok(kick) = value.parse() {
+                    self.graphics.boost_fov_kick = kick;
+                }
+            }
             "graphics.camera_view" => {
                 if let Ok(view) = value.parse() {
                     self.graphics.camera_view = view;
@@ -136,6 +225,29 @@ impl Options {
             _ => return false,
         }
         true
+    }
+
+    /// What the triggers do; a word that names no mapping leaves the default.
+    #[must_use]
+    pub fn trigger_mode(&self) -> TriggerMode {
+        TriggerMode::from_name(&self.controls.triggers).unwrap_or_default()
+    }
+
+    /// The MENU BACK row's choice; a word that names none leaves the default.
+    #[must_use]
+    pub fn menu_back(&self) -> MenuBack {
+        MenuBack::from_name(&self.controls.menu_back).unwrap_or_default()
+    }
+
+    /// Which buttons leave and help on `title`'s `platform`, under the MENU BACK row
+    /// (`oag_title::Title::menu_buttons`).
+    #[must_use]
+    pub fn menu_buttons(
+        &self,
+        title: &oag_title::Title,
+        platform: oag_title::Platform,
+    ) -> MenuButtons {
+        title.menu_buttons(platform, self.menu_back(), Prompt::Triangle)
     }
 
     /// Gives the race that is about to start the pilot's choices. A word that names no
@@ -188,6 +300,8 @@ mod tests {
         assert_eq!(options.audio.music_order, "sequential");
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
+        assert_eq!(options.trigger_mode(), TriggerMode::Airbrakes);
+        assert_eq!(options.menu_back(), MenuBack::Original);
         assert_eq!(options.graphics.camera_view, CameraView::Close);
     }
 
@@ -204,6 +318,13 @@ mod tests {
         assert!(!options.change("race.class", "FLASH"));
         assert!(options.change("language", "German"));
         assert!(options.change("graphics.camera_view", "far"));
+        assert!(options.change("graphics.hud_safe_area", "96"));
+        assert!(options.change("controls.triggers", "thrust_brake"));
+        assert!(options.change("controls.menu_back", "triangle"));
+        assert!(options.change("graphics.chase_camera", "original"));
+        assert!(options.change("graphics.fov", "125"));
+        assert!(options.change("graphics.boost_fov_kick", "0"));
+        assert!(options.change("display.hud_style", "OFF"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
@@ -212,6 +333,29 @@ mod tests {
         assert_eq!(read.audio.sfx_volume, 25);
         assert_eq!(read.audio.speech_volume, 50);
         assert_eq!(read.audio.music_order, "random");
+        assert_eq!(read.graphics.hud_safe_area, Some(96));
+        assert_eq!(read.trigger_mode(), TriggerMode::ThrustBrake);
+        assert_eq!(read.menu_back(), MenuBack::Triangle);
+        assert_eq!(read.graphics.chase_camera, ChaseCamera::Original);
+        assert_eq!(read.graphics.fov.to_string(), "125");
+        assert_eq!(read.graphics.boost_fov_kick, BoostFovKick::OFF);
+        assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
+    }
+
+    #[test]
+    fn menu_back_reads_as_the_titles_psp_disc_authors_it() {
+        use oag_title::prompts::Prompt;
+        let back = |title, choice: &str| {
+            let mut options = Options::default();
+            options.change("controls.menu_back", choice);
+            let buttons = options.menu_buttons(title, oag_title::Platform::Psp);
+            (buttons.back, buttons.glyph_swap)
+        };
+        let (pulse, pure) = (oag_pulse::TITLE, oag_pure::TITLE);
+        assert_eq!(back(pulse, "original"), (Prompt::Circle, false));
+        assert_eq!(back(pure, "original"), (Prompt::Triangle, false));
+        assert_eq!(back(pulse, "triangle"), (Prompt::Triangle, true));
+        assert_eq!(back(pure, "circle"), (Prompt::Circle, true));
     }
 
     #[test]

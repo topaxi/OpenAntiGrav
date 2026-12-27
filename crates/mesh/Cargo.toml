@@ -21,12 +21,15 @@ oag-title.workspace = true
 oag-display.workspace = true
 oag-thread.workspace = true
 anyhow.workspace = true
-# The own hull file is a glb (`mesh::own_hull`); the version and features `oag-trackfile` uses.
-gltf = { version = "1.4", default-features = false, features = ["extras", "names", "utils"] }
 bytemuck = { workspace = true, features = ["derive"] }
 serde.workspace = true
 thiserror.workspace = true
 log.workspace = true
+
+# No glTF reader on the consoles (`src/mesh/own_hull/read_absent.rs`).
+[target.'cfg(not(any(target_os = "psp", target_os = "horizon")))'.dependencies]
+# The own hull file is a glb (`mesh::own_hull`); the version and features `oag-trackfile` uses.
+gltf = { version = "1.4", default-features = false, features = ["extras", "names", "utils"] }
 
 [lints]
 workspace = true
