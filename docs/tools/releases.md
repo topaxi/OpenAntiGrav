@@ -121,6 +121,12 @@ the race programs of 2026-12-27 by searching their `.rodata` for each file's con
 
 The desktop, web, Android and Vita builds are unchanged.
 
+The 3DS also builds `std` without its `backtrace` feature
+(`-Z build-std-features=panic-unwind`), which drops the symboliser (gimli, addr2line):
+152,000 bytes of code; a panic message keeps its file and line. The PSP's `std` links
+no symboliser, and the same flag made its program 177,000 bytes larger, so it keeps
+the default.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow

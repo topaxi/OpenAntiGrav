@@ -12,8 +12,9 @@ export CARGO_TARGET_ARMV6K_NINTENDO_3DS_LINKER=arm-none-eabi-gcc
 export CARGO_TARGET_ARMV6K_NINTENDO_3DS_RUSTFLAGS="-L native=$DEVKITPRO/libctru/lib -C link-arg=-lctru"
 toolchain=${OAG_CONSOLE_TOOLCHAIN:-nightly-2026-10-08}
 export OAG_VERSION=${OAG_VERSION:-$(git rev-parse --short=10 HEAD)}
+# Without `backtrace` among std's features: no symboliser in the program (`docs/tools/releases.md`).
 cargo "+$toolchain" build -j6 --release -p n3ds-app --target armv6k-nintendo-3ds \
-    -Z build-std=std,panic_abort "$@"
+    -Z build-std=std,panic_abort -Z build-std-features=panic-unwind "$@"
 out=${CARGO_TARGET_DIR:-target}/armv6k-nintendo-3ds/release
 for elf in "$out"/*.elf; do
     extra=()
