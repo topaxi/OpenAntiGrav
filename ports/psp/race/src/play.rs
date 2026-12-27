@@ -238,11 +238,10 @@ fn run(
     (power, dealer): (Power, Dealer),
 ) -> Result<(), String> {
     let mut choice = choice.clone();
-    while let Some(track) = one_race(report, flow, front, source, &choice, (power, dealer))? {
-        report.say(format!("next race: {track}"));
+    while let Some(next) = one_race(report, flow, front, source, &choice, (power, dealer))? {
+        report.say(format!("next race: {}", next.track));
         report.save();
-        choice.track = track;
-        dealer.start(&mut choice, clock());
+        choice = next;
         // As between races from the menu: what the last one cut and no longer holds.
         crate::oag_trim_heap();
     }
@@ -256,7 +255,7 @@ fn run(
     Ok(())
 }
 
-/// One race of `choice`, run again while RACE AGAIN asks; the circuit NEXT RACE runs, where
+/// One race of `choice`, run again while RACE AGAIN asks; the race NEXT RACE runs, where
 /// that was taken. Everything the race loaded is let go on return.
 #[inline(never)]
 fn one_race(
@@ -266,7 +265,7 @@ fn one_race(
     source: &str,
     choice: &Choice,
     (power, dealer): (Power, Dealer),
-) -> Result<Option<String>, String> {
+) -> Result<Option<Choice>, String> {
     let mut report_race = Report::appending(c"result-menu.txt");
     report_race.say(crate::NAME.into());
     report_race.say(format!(
@@ -319,14 +318,25 @@ fn one_race(
         }
     }
     music::hold();
+    if !pausing.take_next() {
+        return Ok(None);
+    }
+    if let Some(mut leg) = pausing.take_leg() {
+        dealer.again(&mut leg, clock());
+        return Ok(Some(leg));
+    }
     Ok(pausing
-        .take_next()
-        .then(|| pausing.next_circuit(&choice.track, choice.mode))
-        .flatten())
+        .next_circuit(&choice.track, choice.mode)
+        .map(|track| {
+            let mut next = choice.clone();
+            next.track = track;
+            dealer.start(&mut next, clock());
+            next
+        }))
 }
 
 /// The system timer: what a race's seed is drawn from.
-fn clock() -> u64 {
+pub(crate) fn clock() -> u64 {
     // SAFETY: reads the system timer.
     unsafe { psp::sys::sceKernelGetSystemTimeWide() as u64 }
 }

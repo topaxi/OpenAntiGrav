@@ -21,7 +21,7 @@ use anyhow::Result;
 
 use oag_ui_screens::endrace::{
     EliminationResults, EndRaceMenu, FieldResults, PeopleResults, Results, Rewards,
-    TournamentResults, TournamentRow, ZoneResults,
+    TournamentResults, ZoneResults,
 };
 
 use crate::render::Renderer;
@@ -800,59 +800,6 @@ impl WatchReplayOffer {
             && !self.networked
             && matches!(dialect, Some(Pulse | Field))
     }
-}
-
-/// Pulse's own Tournament standings, off this project's `oag_race::tournament`
-/// law: [`Board`](oag_raceplay::scoreboard::Board) for this leg's own finish
-/// order and leg points (`oag_race::tournament::points_for_place`, the same
-/// law already folded into the running totals a moment earlier -
-/// `crate::app::session::tournament::record_finished_leg` runs before
-/// `Session::build_endrace` in the same frame), and
-/// `oag_raceplay::tournament::Progress` for the cumulative totals and rank.
-/// `slot_teams` is this leg's own grid roster, in slot order -
-/// `crate::app::session::endrace::build_endrace` reads it off the race
-/// (`SimRace::slot_teams`), since which team flew which slot is not carried on
-/// `Board`/`Progress` themselves. `None` team entries draw the
-/// name absent rather than a placeholder - see
-/// [`oag_ui_screens::endrace::TournamentRow::team_name`]'s own doc.
-#[must_use]
-pub(crate) fn tournament_results(
-    board: Option<&oag_raceplay::scoreboard::Board>,
-    progress: &oag_raceplay::tournament::Progress,
-    slot_teams: Option<&[String]>,
-    last_leg: bool,
-    own: usize,
-) -> Option<TournamentResults> {
-    let board = board?;
-    let team_name = |slot: u8| slot_teams.and_then(|teams| teams.get(usize::from(slot)).cloned());
-    let leg: Vec<TournamentRow> = board
-        .rows
-        .iter()
-        .map(|row| TournamentRow {
-            team_name: team_name(row.slot),
-            points: oag_race::tournament::points_for_place(row.place, row.in_the_race()),
-            player: row.player,
-        })
-        .collect();
-
-    let mut slots: Vec<u8> = board.rows.iter().map(|row| row.slot).collect();
-    slots.sort_by_key(|&slot| progress.rank(usize::from(slot)));
-    let standings: Vec<TournamentRow> = slots
-        .into_iter()
-        .map(|slot| TournamentRow {
-            team_name: team_name(slot),
-            points: progress.points(usize::from(slot)),
-            player: usize::from(slot) == own,
-        })
-        .collect();
-
-    Some(TournamentResults::new(
-        last_leg,
-        progress.leg_number(),
-        progress.leg_count(),
-        leg,
-        standings,
-    ))
 }
 
 pub(crate) use oag_raceplay::campaign::unlock::to_campaign_medal;

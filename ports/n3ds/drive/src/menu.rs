@@ -208,9 +208,10 @@ pub fn cell_choice(
                 .map(|c| c.entry.clone())
         })
         .map_err(|refusal| format!("{}: {refusal}", cell.name))?;
-    if plan.mode == oag_race::Mode::Tournament {
-        return Err(format!("{}: a tournament cannot run here yet", cell.name));
-    }
+    let tournament = (plan.mode == oag_race::Mode::Tournament).then(|| crate::field::Tournament {
+        progress: oag_raceplay::tournament::Progress::new(plan.leg_entries.clone()),
+        skill_scale: None,
+    });
     let mut race = choice(pick, offer);
     race.mode = plan.mode;
     race.track.clone_from(&plan.leg_entries[0]);
@@ -221,6 +222,7 @@ pub fn cell_choice(
         cell: oag_raceplay::campaign::cell::raced_cell(cell, plan.mode, Some(difficulty)),
         difficulty,
         plan,
+        tournament,
     }));
     Ok(race)
 }

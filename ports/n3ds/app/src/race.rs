@@ -1439,6 +1439,7 @@ fn run(
                 // What is held as the line is crossed is not a press on the table.
                 None => board = Some(Finished::of(&session.field, shell, pages.as_ref())),
                 Some(shown) => {
+                    shown.advance((ms((at - last) as f64) / 1e3) as f32);
                     let pressed = down.contains(KeyPad::START);
                     let chosen = shown.press(&session.field, shell, &mut menu_input, pressed);
                     if chosen.again {
@@ -1448,8 +1449,13 @@ fn run(
                     } else if chosen.next {
                         // The race starts as one picked in the menu does.
                         flow.again();
-                        let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
-                        start = Some(finished::next(&shown, &session.pick));
+                        if let Some(leg) = session.field.next_leg() {
+                            cell_race = Some(leg);
+                            start = Some(session.pick.clone());
+                        } else {
+                            let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
+                            start = Some(finished::next(&shown, &session.pick));
+                        }
                     }
                 }
             }
@@ -1549,7 +1555,11 @@ fn run(
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
                 let mut race = cell_race.take().unwrap_or_else(|| choice(&pick, &offer));
-                dealer.start(&mut race, now());
+                if race.later_leg() {
+                    dealer.again(&mut race, now());
+                } else {
+                    dealer.start(&mut race, now());
+                }
                 session = Session::of(&offer, &pick, race)?;
                 keeper.chase(&mut session.field);
                 let pages = world.pages.take();
