@@ -301,6 +301,9 @@ impl Flame {
                 .map(|(position, _)| position);
             race.set_nozzle(slot, nozzle);
         }
+        // Pulse's alone: Pure's effects leave its large circuits under the memory a race
+        // needs (`ports/psp/README.md`, "Memory"), so its races show the wall sparks.
+        let weapons = weapons && disc.title.name == oag_pulse::TITLE.name;
         let player = race.core.player_slot();
         let hull = entry(disc.title, player).and_then(|entry| disc.archives.read_name(&entry).ok());
         if let Some(hull) = hull {

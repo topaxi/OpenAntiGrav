@@ -53,6 +53,12 @@ Open: Pure's largest circuits have the least room. `08_Sinucit` flown by one cra
 console's memory had 5.3 MB free at its lowest; a Single Race of eight there is unmeasured. A
 restart there may reload its pictures.
 
+Weapon effects (every particle and the bomb's two blast models) are Pulse's only. With Pure's
+loaded, `03_Modesto_Heights` had 2.5 MB free at its lowest (8.8 MB without), against 6.5 MB on
+Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.7 MB at the load
+against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
+wall sparks.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
