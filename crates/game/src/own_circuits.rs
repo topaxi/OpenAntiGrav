@@ -6,9 +6,12 @@ use oag_ui_screens::picker::{Details, Entry};
 
 use crate::app::picker_stage::PreviewSource;
 use crate::custom_tracks::Scan;
+use oag_raceplay::foreign::survey::Listing;
 
 pub(crate) mod outline;
 pub(crate) mod stills;
+#[cfg(test)]
+mod tests;
 
 /// One own circuit as Track Creation lists it.
 pub(crate) struct Row {
@@ -35,18 +38,34 @@ pub(crate) fn screen_takes_own(
     front_end: Option<&oag_title::FrontEnd>,
     layout: &oag_ui_screens::picker::Layout,
 ) -> bool {
+    title_takes_own(front_end) && layout.hd_track.is_none()
+}
+
+fn title_takes_own(front_end: Option<&oag_title::FrontEnd>) -> bool {
     front_end.is_some_and(|f| f.preview_meshes && f.circuit_models.is_empty())
-        && layout.hd_track.is_none()
+}
+
+/// Whether `listing` is one of the rows `title`'s Track Creation lists.
+fn hosted_by(listing: &Listing, title: &oag_title::Title) -> bool {
+    listing.kind == oag_raceplay::foreign::survey::Kind::Own
+        && listing.host.as_deref() == Some(oag_source::layers::slug(title).as_str())
+}
+
+/// Whether a launch off `title`'s Track Creation may race `listing`: a row it lists that is not
+/// dimmed. A stored pick from another title's list races nothing.
+pub(crate) fn raceable(listing: &Listing, title: &oag_title::Title) -> bool {
+    title_takes_own(title.front_end)
+        && hosted_by(listing, title)
+        && listing.problem.is_none()
+        && crate::custom_tracks::not_offered(listing, Some(title)).is_none()
 }
 
 /// The finished scan's own-format files whose host is the screen's title, in the scan's order.
 /// Nothing until the scan has finished.
 pub(crate) fn rows(scan: &Scan, listed: &Listed<'_>) -> Vec<Row> {
-    let slug = oag_source::layers::slug(listed.title);
     scan.listed()
         .iter()
-        .filter(|l| l.kind == oag_raceplay::foreign::survey::Kind::Own)
-        .filter(|l| l.host.as_deref() == Some(slug.as_str()))
+        .filter(|l| hosted_by(l, listed.title))
         .map(|listing| {
             let reason = listing
                 .problem

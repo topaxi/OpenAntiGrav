@@ -47,9 +47,10 @@ impl Session {
         if self.picks_for_a_room() {
             return None;
         }
+        let title = self.shell.as_ref()?.title;
         self.custom_tracks
             .by_key(&self.settings.race.track)
-            .filter(|listing| listing.problem.is_none())
+            .filter(|listing| crate::own_circuits::raceable(listing, title))
             .map(|listing| listing.path.clone())
     }
 
