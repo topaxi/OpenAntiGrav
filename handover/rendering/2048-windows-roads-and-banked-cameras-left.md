@@ -20,6 +20,10 @@ categories: [rendering]
   draw no sun highlight (same page, "The decal road's sun highlight").
 - Places on banked road sit several pixels off the original's (`docs/tools/compare-page.md`,
   "2048 tour places on banked road").
+- Subway and Sol lap 33 %: blue sparks and dark wisps beside the craft in the original, none in
+  ours. Both are magstrip floor, so the likely effect is `WO_MAGSTRIP_SPARKS`, triggered by the
+  craft being over a magstrip and already wired (`oag_raceplay::magstrip_wake`); not confirmed.
+  Ours' compare shots are taken at tick 0; one Sol render at 120 ticks showed none either.
 - Omega ships the window and decal-road names; its programs are unread.
 
 ## Next Steps
