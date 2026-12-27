@@ -174,7 +174,15 @@ impl Stage {
                 continue;
             };
             capacity = Some(pool);
-            debug_assert_eq!(instance.system.live, instance.system.alive_count());
+            debug_assert_eq!(
+                instance.system.live,
+                instance
+                    .system
+                    .particles
+                    .iter()
+                    .filter(|p| p.alive())
+                    .count()
+            );
             used += instance.system.live;
         }
         capacity.map(|capacity| capacity.saturating_sub(used))

@@ -1051,7 +1051,7 @@ impl System {
     /// How many particles are currently live.
     #[must_use]
     pub fn alive_count(&self) -> usize {
-        self.particles.iter().filter(|p| p.alive()).count()
+        self.live
     }
 
     /// Whether any emitter is still running - the part of an effect that
