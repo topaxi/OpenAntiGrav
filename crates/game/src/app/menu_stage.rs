@@ -244,12 +244,9 @@ impl MenuStage {
     /// The tint over a parked race behind the page on screen: the pause screen's own, or on a page
     /// opened from it the title's [`oag_title::PauseMenu::page_scrim_argb`] where it has one.
     fn frozen_scrim(&self) -> [f32; 4] {
-        let page_tint = self
-            .pause_view
-            .as_ref()
-            .filter(|_| self.pause_screen_on_page().is_none())
-            .and_then(|view| view.table.page_scrim_argb)
-            .map(oag_ui::screen::argb_to_rgba);
+        let page_tint = self.pause_view.as_ref().and_then(|view| {
+            oag_ui_screens::pause::page_tint(view.table, self.pause_screen_on_page().is_some())
+        });
         page_tint.unwrap_or_else(|| self.pause_scrim.unwrap_or(PAUSE_OVERLAY))
     }
 
