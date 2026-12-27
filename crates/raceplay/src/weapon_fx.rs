@@ -25,6 +25,8 @@ mod glow;
 pub(crate) mod leach;
 pub mod plasma;
 #[cfg(not(feature = "view"))]
+pub mod placed;
+#[cfg(not(feature = "view"))]
 pub(crate) mod port;
 pub(crate) mod quake;
 pub(crate) mod repulsor;

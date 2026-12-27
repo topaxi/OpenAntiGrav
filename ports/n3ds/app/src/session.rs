@@ -12,6 +12,7 @@ use oag_display::display::CameraView;
 use oag_gameplay::MAX_SHIPS;
 use oag_raceplay::front::{Offer, Pick};
 use oag_raceplay::race_camera::Picture;
+use oag_raceplay::weapon_fx::placed::Camera;
 
 use crate::{LEARNED, light, ms, now};
 
@@ -128,6 +129,17 @@ impl Session {
     /// The camera this tick leaves on the top screen.
     pub(crate) fn picture(&self) -> Picture {
         self.field.race.camera_picture(self.field.fov, TOP_ASPECT)
+    }
+
+    /// The camera the effects' quads are built for.
+    pub(crate) fn camera(&self) -> Camera {
+        let picture = self.picture();
+        let tan = (picture.fov * 0.5).tan();
+        Camera {
+            view: picture.view,
+            eye: picture.eye,
+            tan: [tan * TOP_ASPECT, tan],
+        }
     }
 
     /// Takes a view, as the desktop's `set_camera_view`.

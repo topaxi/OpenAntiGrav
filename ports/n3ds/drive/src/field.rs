@@ -491,9 +491,7 @@ impl Field {
         let view = picture.view;
         let back = oag_core::math::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let hidden = !self.race.draws_own_ship();
-        self.race.set_effect_camera_back(back);
-        self.race.set_effect_camera_eye(picture.eye);
-        self.race.set_own_hull_hidden(hidden);
+        self.race.set_port_eye(back, picture.eye, hidden);
     }
 
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The

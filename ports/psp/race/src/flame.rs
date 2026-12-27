@@ -7,6 +7,7 @@ use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
 use oag_fx::exhaust::{Ribbon, TRAIL_FINS, TRAIL_SAMPLES, TrailHead, TrailLaw};
+use oag_raceplay::weapon_fx::placed::Camera;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
     self, BlendFactor, BlendOp, GuPrimitive, GuState, GuTexWrapMode, MatrixMode, MipmapLevel,
@@ -372,7 +373,7 @@ impl Flame {
         &mut self,
         screen: &mut gu::Gpu,
         race: &Race,
-        camera: &effects::Camera,
+        camera: &Camera,
         seen: impl Fn(usize, Vec3) -> bool,
         weight: &mut Weight,
     ) {

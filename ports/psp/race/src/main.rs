@@ -26,6 +26,7 @@ use oag_mesh::craft_shadow::HullScratch;
 use oag_raceplay::flow::{Flow, Step};
 use oag_raceplay::front::options::Options;
 use oag_raceplay::race_camera::Picture as Picture3d;
+use oag_raceplay::weapon_fx::placed::Camera;
 use oag_ui::frontend::Draw;
 use power::Power;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
@@ -1028,7 +1029,7 @@ fn exhaust(
     flame.draw(
         screen,
         &session.field.race,
-        &effects::Camera {
+        &Camera {
             view,
             eye,
             tan: [tan_y * ASPECT, tan_y],

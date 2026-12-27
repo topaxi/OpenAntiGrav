@@ -7,9 +7,9 @@ use alloc::vec::Vec;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
-use oag_fx::psys::guard::GuardBand;
-use oag_fx::psys::{self, Cull, NearEye, ViewCone};
+use oag_fx::psys::{self, ViewCone};
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
 use oag_raceplay::weapon_fx::shield::Shell;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{self, GuPrimitive};
@@ -239,17 +239,7 @@ pub struct Effects {
     /// The LeachBeam ribbon's texture, `None` where it did not load.
     beam: Option<Picture>,
     psp_strips: bool,
-    underlay: Vec<GpuVertex>,
-    additive: Vec<GpuVertex>,
-    over: Vec<GpuVertex>,
-}
-
-/// The camera a picture's quads are built for.
-pub struct Camera {
-    pub view: Mat4,
-    pub eye: Vec3,
-    /// The tangent of half the field of view, across and down.
-    pub tan: [f32; 2],
+    quads: Quads,
 }
 
 /// The rows the GE is given: the placed ones, as a power of two.
@@ -273,9 +263,7 @@ impl Effects {
             spark: art.spark.clone(),
             beam: None,
             psp_strips: art.psp_strips,
-            underlay: Vec::new(),
-            additive: Vec::with_capacity(LIST_QUADS * 6),
-            over: Vec::with_capacity(LIST_QUADS * 6),
+            quads: Quads::with_room(LIST_QUADS),
         })
     }
 
@@ -325,11 +313,8 @@ impl Effects {
         camera: &Camera,
         weight: &mut Weight,
     ) {
-        let view = &camera.view;
-        let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
-        let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
-        let forward = -Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
-        let cone = ViewCone::new(camera.eye, right, up, forward, camera.tan);
+        let (right, up, forward) = (camera.right(), camera.up(), camera.forward());
+        let cone = camera.cone();
         if let Some(blasts) = &mut self.blasts {
             let world = Mat4::from_cols(
                 right.extend(0.0),
@@ -343,72 +328,33 @@ impl Effects {
             shields.draw(screen, race, &cone, weight);
         }
         let from = crate::micros();
-        let guard = self.psp_strips.then_some(GuardBand {
-            eye: camera.eye,
-            right,
-            up,
-            forward,
-        });
-        let near = Cull {
-            guard: None,
-            near: Some(NearEye {
-                eye: camera.eye,
-                forward,
-                draw_alpha: 1.0,
-            }),
-            hidden: &[],
-            seen: Some(&cone),
-            most: Some(LIST_QUADS),
-        };
-        let guarded = Cull {
-            guard: guard.as_ref(),
-            ..near
-        };
-        self.underlay.clear();
-        self.additive.clear();
-        self.over.clear();
-        let stage = race.stage();
-        stage.extend_underlay_vertices(&mut self.underlay, right, up, guarded);
-        stage.extend_vertices(&mut self.additive, &mut self.over, right, up, guarded);
-        if let Some(spark) = &self.spark {
-            race.sparks().extend_vertices(
-                &mut self.additive,
-                &mut self.over,
-                spark,
-                right,
-                up,
-                near,
-            );
-        }
+        self.quads.lay(
+            race,
+            camera,
+            self.spark.as_deref(),
+            (LIST_QUADS, self.psp_strips),
+        );
         weight.fx_build += crate::micros().wrapping_sub(from);
         weight.fx_live = race.stage().alive_count() as u32;
         let from = crate::micros();
         let mut room = MOST_QUADS;
-        for (list, mix) in [
-            (&self.underlay, Mix::Add),
-            (&self.over, Mix::Over),
-            (&self.additive, Mix::Add),
-        ] {
-            if list.is_empty() {
+        for list in self.quads.lists() {
+            if list.vertices.is_empty() {
                 continue;
             }
+            let mix = if list.added { Mix::Add } else { Mix::Over };
             // SAFETY: inside the frame.
             unsafe {
                 self.sheet.bind();
                 // The points' coordinates are of the sheet's side, down as across.
                 sys::sceGuTexScale(1.0, SIDE as f32 / self.sheet.height() as f32);
-                submit(list, mix, &mut room, weight);
+                submit(list.vertices, mix, &mut room, weight);
             }
         }
         self.draw_beam(race, right, up, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
     }
-}
-
-/// How many quads the GE is handed for one of the race's.
-fn quads_of(quad: &[GpuVertex]) -> usize {
-    if psys::streak::is_capped(quad) { 3 } else { 1 }
 }
 
 /// One list of quads, a capped bar split into its three, as far as `room`
@@ -418,17 +364,7 @@ fn quads_of(quad: &[GpuVertex]) -> usize {
 ///
 /// Inside a frame, with the sheet bound.
 unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut Weight) {
-    let mut quads = 0;
-    let mut taken = 0;
-    for quad in list.as_chunks::<6>().0 {
-        let needs = quads_of(quad);
-        if needs > *room {
-            break;
-        }
-        *room -= needs;
-        quads += needs;
-        taken += 6;
-    }
+    let (list, quads) = placed::within(list, room);
     if quads == 0 {
         return;
     }
@@ -453,7 +389,7 @@ unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut We
                     at = at.add(1);
                 }
             };
-            for quad in list[..taken].as_chunks::<6>().0 {
+            for quad in list.as_chunks::<6>().0 {
                 match psys::streak::unfold_capped(quad) {
                     Some(three) => write(&three),
                     None => write(quad),

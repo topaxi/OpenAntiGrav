@@ -345,9 +345,11 @@ fn fly_test(session: &mut Session, asked: &str) {
             _ if word.starts_with("fire@") => once = word[5..].parse().ok(),
             _ if word.starts_with("absorb@") => absorb = word[7..].parse().ok(),
             _ => {
-                session.field.give = word
-                    .strip_prefix("give=")
-                    .and_then(oag_tables::weapons::Weapon::from_type);
+                session.field.give = word.strip_prefix("give=").and_then(|name| {
+                    oag_tables::weapons::Weapon::ALL
+                        .into_iter()
+                        .find(|weapon| weapon.as_type().eq_ignore_ascii_case(name))
+                });
             }
         }
     }
@@ -1651,7 +1653,7 @@ fn run(
         let flaming = now();
         world
             .flame
-            .lay(&session.field.race, &session.picture().view, &seen.craft);
+            .lay(&session.field.race, &session.camera(), &seen.craft);
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

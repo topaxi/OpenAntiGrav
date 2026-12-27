@@ -94,6 +94,8 @@ pub enum Texels {
     Rgba8,
     /// Two: alpha, then luminance.
     La8,
+    /// Two: red in the top four bits, alpha in the bottom.
+    Rgba4,
 }
 
 impl Texture {
@@ -103,6 +105,7 @@ impl Texture {
         let format = match texels {
             Texels::Rgba8 => ctru_sys::GPU_RGBA8,
             Texels::La8 => ctru_sys::GPU_LA8,
+            Texels::Rgba4 => ctru_sys::GPU_RGBA4,
         };
         // SAFETY: `tex` is zeroed, then initialised by citro3d; `tiled` is one level of it.
         unsafe {

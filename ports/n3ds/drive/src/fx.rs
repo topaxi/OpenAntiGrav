@@ -7,77 +7,57 @@ use std::sync::Arc;
 use oag_assets::Archives;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::psys;
+use oag_raceplay::port_arming::{PortArming, PortWeaponArming};
 use oag_raceplay::{Race, craft_fx};
 
-/// The collision spark's sprites cut out of the effects' sheet, which is too wide for a
-/// console to bind.
-pub struct Spark {
-    pub effect: Arc<psys::Effect>,
-    /// The cut, RGBA8, both sides a power of two.
-    pub rgba: Vec<u8>,
-    pub width: u32,
+/// The effects' sprite sheet as the 3DS's GPU takes it.
+pub struct Sheet {
+    /// Rows of `side` texels, red in the top four bits.
+    pub texels: Vec<u16>,
+    /// What the particles' texture coordinates are of, across and down.
+    pub side: u32,
+    /// The rows of `texels`, a power of two.
     pub height: u32,
-    /// The cut's corner on the sheet, in texels.
-    pub corner: [f32; 2],
-    /// The sheet's sides, in texels.
-    pub side: f32,
 }
 
 pub struct Effects {
     pub flare: Option<FlareTexture>,
     pub ribbon: Option<FlareTexture>,
     pub ps2_trail: bool,
-    pub spark: Option<Spark>,
+    pub sheet: Option<Sheet>,
+    /// The person's collision spark, drawn from the race's own pool.
+    pub spark: Option<Arc<psys::Effect>>,
+    /// The LeachBeam ribbon's texture.
+    pub beam: Option<FlareTexture>,
+    /// Whether strips are built screen-parallel, as a PSP source's are.
+    pub psp_strips: bool,
 }
-
-/// The sides a cut may have at most.
-const MOST_SIDE: usize = 512;
 
 /// The sides of the sheet the 3DS's effects are placed on.
 const SHEET_SIDE: u32 = 512;
+
+fn sheet(art: &craft_fx::SparkArt) -> Option<Sheet> {
+    let pixels = art.library.sheet().pixels()?;
+    let side = art.library.sheet().side();
+    let height = art.library.sheet().rows().next_power_of_two().max(8);
+    // Rows past the placed ones are transparent.
+    let mut texels = vec![0; (side * height) as usize];
+    for (to, texel) in texels.iter_mut().zip(pixels.as_chunks::<4>().0) {
+        *to = texel
+            .iter()
+            .fold(0, |packed, &byte| packed << 4 | u16::from(byte >> 4));
+    }
+    Some(Sheet {
+        texels,
+        side,
+        height,
+    })
+}
 
 /// The effects a port holds at once, each 33 KB of particle pool: a normal race was seen
 /// at 16 and a wreck holds some 20 (`ports/psp/README.md`, "Memory"). Past it a play
 /// recycles another instance and never waits.
 const INSTANCES: usize = 40;
-
-fn cut(art: &craft_fx::SparkArt) -> Option<Spark> {
-    let effect = art.spark.clone()?;
-    let sheet = art.library.sheet().pixels()?;
-    let side = art.library.sheet().side() as f32;
-    let (mut low, mut high) = ([side; 2], [0.0_f32; 2]);
-    for [u0, v0, u1, v1] in effect.emitters.iter().filter_map(|e| e.sheet_rect) {
-        low = [low[0].min(u0 * side), low[1].min(v0 * side)];
-        high = [high[0].max(u1 * side), high[1].max(v1 * side)];
-    }
-    let (x, y) = (low[0] as usize, low[1] as usize);
-    let power = |from: f32, to: usize| {
-        (from as usize)
-            .checked_sub(to)
-            .map(|n| n.max(8).next_power_of_two())
-    };
-    let (width, height) = (power(high[0], x)?, power(high[1], y)?);
-    if width > MOST_SIDE || height > MOST_SIDE {
-        return None;
-    }
-    let row = art.library.sheet().side() as usize * 4;
-    let mut rgba = vec![0; width * height * 4];
-    for line in 0..height {
-        let from = (y + line) * row + x * 4;
-        let most = (width * 4).min(row - x * 4);
-        if let Some(texels) = sheet.get(from..from + most) {
-            rgba[line * width * 4..][..most].copy_from_slice(texels);
-        }
-    }
-    Some(Spark {
-        effect,
-        rgba,
-        width: width as u32,
-        height: height as u32,
-        corner: [x as f32, y as f32],
-        side,
-    })
-}
 
 /// A race's grid, as its effects are loaded: one team and hull file a slot.
 pub struct Grid<'a> {
@@ -107,7 +87,7 @@ impl Grid<'_> {
                 .hull(archives, title, slot)
                 .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
                 .map(|(position, _)| position);
-            race.set_nozzle(slot, nozzle);
+            race.set_port_nozzle(slot, nozzle);
         }
     }
 
@@ -127,41 +107,33 @@ impl Grid<'_> {
             return;
         };
         let locators = oag_mesh::locators::collision_fx_locators(&hull);
-        race.set_collision_sparks(art.spark.clone(), locators);
-        if !weapons {
-            return;
-        }
-        race.set_weapon_effects(title, &art.library, INSTANCES);
-        race.set_screen_flash(title, archives.layout.platform);
-        let anchors: Vec<_> = (0..self.teams.len())
-            .map(|slot| {
-                self.hull(archives, title, slot)
-                    .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
-                    .unwrap_or_default()
-            })
-            .collect();
-        // The hit and contact sparks' gates, and the cue each raises.
-        race.set_hull_locators(
-            title,
-            anchors
-                .iter()
-                .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+        let weapons = weapons.then(|| PortWeaponArming {
+            library: &art.library,
+            instances: INSTANCES,
+            platform: archives.layout.platform,
+            anchors: (0..self.teams.len())
+                .map(|slot| {
+                    self.hull(archives, title, slot)
+                        .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
+                        .unwrap_or_default()
+                })
                 .collect(),
-        );
-        race.set_effect_anchors(title, anchors);
-        let wrecks = self
-            .teams
-            .iter()
-            .map(|team| {
-                archives
-                    .read_name(&crate::field::wreck_entry(title, self.mode, team))
-                    .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
-                    .unwrap_or_default()
-            })
-            .collect();
-        race.set_wreck_locators(title, wrecks);
-        let palette = title.looks.shield_palette.on(archives.layout.platform);
-        race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+            wrecks: self
+                .teams
+                .iter()
+                .map(|team| {
+                    archives
+                        .read_name(&crate::field::wreck_entry(title, self.mode, team))
+                        .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
+                        .unwrap_or_default()
+                })
+                .collect(),
+        });
+        race.arm_port_effects(PortArming {
+            title,
+            spark: (art.spark.clone(), locators),
+            weapons,
+        });
     }
 }
 
@@ -193,16 +165,18 @@ pub fn load(
         SHEET_SIDE,
         report,
     );
-    let spark = cut(&art);
-    if spark.is_none() {
-        report.push("no wall sparks: no sprites to cut for them".to_owned());
-    }
     grid.arm(race, archives, title, &art, weapons);
+    let beam = weapons
+        .then(|| craft_fx::leach_beam_art(archives, report))
+        .flatten();
     let exhaust = craft_fx::exhaust_art(archives, title, report);
     Effects {
         flare: exhaust.flare,
         ribbon: exhaust.ribbon,
         ps2_trail: exhaust.ps2_trail,
-        spark,
+        sheet: sheet(&art),
+        spark: art.spark.clone(),
+        beam,
+        psp_strips: art.psp_strips,
     }
 }
