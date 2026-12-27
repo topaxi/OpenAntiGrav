@@ -705,25 +705,22 @@ impl Program {
     /// channel - [`Self::taint`]'s own definition of "the output", seeded
     /// on one register instead of on an interpolator.
     ///
-    /// Half and full registers are merged into one file here, the same
-    /// simplification [`Self::taint`] makes and for the same reason: this is
-    /// a yes/no reachability question, where merging two registers can only
-    /// widen what is found reachable, never narrow it - a safe
-    /// over-approximation. [`Self::output_texels`] keeps them apart because
-    /// that question extracts a specific channel rather than asking whether
-    /// one is reached at all.
+    /// A half register and the full register of the same number are two files, as
+    /// [`Self::has_dot_power`] reads them: `R2` overlaps `H4` and `H5`, not `H2`. Merging them
+    /// let a write to `H2` end the life of `R2`, and the hulls' `nitro_*_new` lost their power.
     fn reaches_output(&self, from: usize) -> bool {
+        let key = |index: u8, half: bool| (usize::from(index) & 63) * 2 + usize::from(half);
         let seed = &self.instructions[from];
-        let mut tainted: [[bool; 4]; 64] = [[false; 4]; 64];
-        for (channel, slot) in tainted[usize::from(seed.dst) & 63].iter_mut().enumerate() {
+        let mut tainted: [[bool; 4]; 128] = [[false; 4]; 128];
+        for (channel, slot) in tainted[key(seed.dst, seed.dst_half)].iter_mut().enumerate() {
             *slot = seed.mask & (1 << channel) != 0;
         }
         let mut reaches = false;
         for insn in &self.instructions[from + 1..] {
             let from_tainted = insn.operands().any(|s| {
-                matches!(s, Source::Register { index, .. } if tainted[usize::from(index) & 63].iter().any(|b| *b))
+                matches!(s, Source::Register { index, half } if tainted[key(index, half)].iter().any(|b| *b))
             });
-            let dst = usize::from(insn.dst) & 63;
+            let dst = key(insn.dst, insn.dst_half);
             for (channel, slot) in tainted[dst].iter_mut().enumerate() {
                 if insn.mask & (1 << channel) != 0 {
                     *slot = from_tainted;

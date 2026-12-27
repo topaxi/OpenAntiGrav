@@ -668,6 +668,34 @@ fn a_pow_chain_that_reaches_the_output_returns_its_exponent() {
     assert_eq!(program.specular_exponent_dp3(), Some(0));
 }
 
+/// A half register and a full register of the same number are two files (`has_dot_power` reads them
+/// that way): writing `H2` after the power does not end `R2`'s life. The hulls' `nitro_body_new`
+/// does exactly this, and lost its exponent to the merged key.
+#[test]
+fn a_write_to_a_half_register_does_not_clobber_the_full_one() {
+    let mut instructions = pow_chain(2, 40.0, 0xf);
+    let mut mov = insn(0x01); // MOV H2.xyzw, f[TC0]
+    mov.dst = 2;
+    mov.dst_half = true;
+    mov.mask = 0b1111;
+    mov.sources = [Source::Input, Source::Input, Source::Input];
+    instructions.push(mov);
+    let mut mad = insn(0x04); // MAD H0.xyz, R2, .. - the colour, END
+    mad.dst = 0;
+    mad.dst_half = true;
+    mad.mask = 0b0111;
+    mad.sources = [reg(2, false), Source::Input, Source::Input];
+    mad.end = true;
+    instructions.push(mad);
+
+    let program = Program {
+        declared: Declared::default(),
+        parameter_patches: Vec::new(),
+        instructions,
+    };
+    assert_eq!(program.specular_exponent(), Some(40.0));
+}
+
 /// A `pow` chain whose result nothing ever reads again is dead code, not the
 /// specular term - `None`, not a guess.
 #[test]
