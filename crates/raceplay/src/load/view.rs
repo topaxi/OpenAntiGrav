@@ -345,12 +345,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             &crate::scene::early::Staged {
                 light,
                 circuit_lighting: options.circuit_lighting,
-                disc_lod_bias: title.looks.every_texture_lod_levels(),
+                looks: title.looks,
                 zone_grade: zone_grade.clone(),
                 hd_bloom,
                 omega_tonemap,
                 wo: wo_composite.is_some(),
-                spot_lamps: title.looks.spot_lamps.applies_everywhere(),
             },
             || crate::scene::early::CraftModels {
                 hulls: liveries.iter().map(|l| l.hull.clone()).collect(),

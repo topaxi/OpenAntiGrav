@@ -247,13 +247,13 @@ pub fn arm(device: &wgpu::Device, queue: &wgpu::Queue, target: SceneTarget) -> O
 pub(crate) struct Staged {
     pub(crate) light: mesh_render::Light,
     pub(crate) circuit_lighting: oag_display::display::CircuitLighting,
-    pub(crate) disc_lod_bias: f32,
+    /// The title's: its texture LOD bias, and whether it has spot lamps (the craft pass runs
+    /// before the circuit's table is read).
+    pub(crate) looks: &'static oag_title::Looks,
     pub(crate) zone_grade: Option<crate::zone_grade::ZoneGrade>,
     pub(crate) hd_bloom: Option<oag_post::hd_bloom::Params>,
     pub(crate) omega_tonemap: Option<oag_post::omega_tonemap::Params>,
     pub(crate) wo: bool,
-    /// `oag_title::Looks::spot_lamps`: the craft pass runs before the circuit's table is read.
-    pub(crate) spot_lamps: bool,
 }
 
 /// Copies of the craft and weapon models whose pipelines the craft pass asks for. Each is final
@@ -372,10 +372,10 @@ fn configure(
     Lighting {
         light: &staged.light,
         scenery_sort: target.scenery_sort,
-        disc_lod_bias: staged.disc_lod_bias,
+        disc_lod_bias: staged.looks.every_texture_lod_levels(),
         circuit_lighting: staged.circuit_lighting,
         zone_grade: staged.zone_grade.as_ref(),
-        spot_lamps: staged.spot_lamps,
+        spot_lamps: staged.looks.spot_lamps.applies_everywhere(),
     }
     .configure(scope);
     Targets::of(
