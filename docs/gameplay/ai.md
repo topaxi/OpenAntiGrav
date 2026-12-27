@@ -274,6 +274,10 @@ shipped cells the two files differ (2026-12-27, the same test): all 53 reversed
 skill cells of Pulse PSP USA and EU, 39 of 49 on PS2 EU, and 16 of 20 on HD/Fury
 and on Omega resolve another scale on at least one rung. No disc here holds a
 Pulse PS2 USA image.
+Omega: ported (the same read, counted above). 2048: ported, its downloadable
+tier cells launch through the same read; all 12 reversed circuits of its `DLC1`
+package ship a `stats_reversed.xml` whose curve differs from the forward one.
+How many of those tier cells move was not counted.
 
 Alongside them sit `AIPackSwapping1..3`, one per skill level, with
 `numAIPositionSwaps`, `numIntermediatePositions` and `intermediateOffsetSize`.
