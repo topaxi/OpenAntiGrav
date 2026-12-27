@@ -581,8 +581,8 @@ impl Front {
     #[inline(never)]
     fn reword(&mut self) -> Result<bool, String> {
         let title = self.offer.title();
-        let mut archives =
-            oag_assets::Archives::open(&self.source, title).map_err(|e| format!("the disc: {e}"))?;
+        let mut archives = oag_assets::Archives::open(&self.source, title)
+            .map_err(|e| format!("the disc: {e}"))?;
         let mut report = Vec::new();
         let from = shell::Worded {
             plugins: &self.plugins,
