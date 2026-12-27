@@ -63,9 +63,14 @@ road and 504 mag strip vertices list it, it passes the view test on the running 
 Painting the lamp (80, 0, 0) there adds no red to the picture. The engine drops the set at load, so
 the circuit builds no lamp map either.
 
-The mag strip has no rule of its own. `mageffect08` ships spot variants and Metropia's strip lists
-its lamps like any other chunk (640 vertices); no original frame with a lit strip was read, so that
-it takes them is 75.
+The mag strip has no rule of its own: Metropia's lists its lamps like any other chunk (640
+vertices) and is lit by them (confidence 90). Mean grey at Metropia lap-50, the strip ahead:
+
+| Patch | Original | Strip unlit | Ours |
+| --- | --- | --- | --- |
+| `900,430-1020,480` | 57.3 | 31.7 | 58.0 |
+| `900,485-1020,535` | 46.2 | 29.9 | 47.1 |
+| `920,310-1000,350` | 86.6 | 38.9 | 87.3 |
 
 ## The program's sum (confidence 85)
 
@@ -128,7 +133,10 @@ The four road patches beside the craft are a disc test (`crates/game/tests/hd_sp
 
 Over the 144 HD tour places, six move by more than 0.3 mean-grey error and none ends further
 from the original than it was without the light by more than 0.05. Metropia lap-83 goes from 32.0 to 8.9,
-Chenghou Project Reverse lap-50 from 17.3 to 3.8.
+Chenghou Project Reverse lap-50 from 17.3 to 3.8. The craft's shadow, its hull light and the lit mag
+strip then move five, all closer: Chenghou Project Reverse lap-50 3.75 to 1.90, Metropia lap-50 7.03
+to 5.64, Metropia lap-83 8.86 to 8.13, Chenghou Project lap-83 2.41 to 2.13, Anulpha Pass Reverse
+lap-83 8.63 to 8.40.
 
 ## What is ours
 
