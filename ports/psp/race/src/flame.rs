@@ -18,11 +18,6 @@ use crate::effects;
 use crate::gu;
 use crate::scene::Weight;
 
-/// The effects the PSP holds at once, each 33 KB of particle pool: a normal race was seen at
-/// 16 and a wreck holds some 20, the desktop's 64 take 2.1 MB (`ports/psp/README.md`,
-/// "Memory"). Past it a play recycles another instance and never waits.
-const INSTANCES: usize = 40;
-
 /// A texture on 16 bytes, as the GE reads it.
 pub(crate) struct Picture {
     format: TexturePixelFormat,
@@ -313,25 +308,16 @@ impl Flame {
         let Ok(mut disc) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
             return flame;
         };
-        let entry = |title, slot: usize| {
-            let own = hulls.get(slot).and_then(Option::as_deref);
-            teams
-                .get(slot)
-                .map(|team| n3ds_drive::field::hull_entry(title, mode, team, own))
-        };
-        for slot in 0..teams.len() {
-            let nozzle = entry(disc.title, slot)
-                .and_then(|entry| disc.archives.read_name(&entry).ok())
-                .and_then(|hull| oag_mesh::locators::engine_flare(&hull))
-                .map(|(position, _)| position);
-            race.set_nozzle(slot, nozzle);
-        }
-        // Pulse's alone: Pure's effects leave its large circuits under the memory a race
-        // needs (`ports/psp/README.md`, "Memory"), so its races show the wall sparks.
-        let weapons = weapons && disc.title.name == oag_pulse::TITLE.name;
+        let grid = n3ds_drive::fx::Grid { mode, teams, hulls };
+        grid.set_nozzles(race, &mut disc.archives, disc.title);
+        let weapons = n3ds_drive::fx::throws_effects(disc.title, weapons);
         let player = race.core.player_slot();
-        let hull = entry(disc.title, player).and_then(|entry| disc.archives.read_name(&entry).ok());
-        if let Some(hull) = hull {
+        let flown = teams.get(player).is_some_and(|team| {
+            let own = hulls.get(player).and_then(Option::as_deref);
+            let entry = n3ds_drive::field::hull_entry(disc.title, mode, team, own);
+            disc.archives.read_name(&entry).is_ok()
+        });
+        if flown {
             let art = craft_fx::console_art(
                 &mut disc.archives,
                 disc.title,
@@ -354,43 +340,7 @@ impl Flame {
                 effects.set_beam(texture);
             }
             if flame.effects.is_some() {
-                let locators = oag_mesh::locators::collision_fx_locators(&hull);
-                race.set_collision_sparks(art.spark.clone(), locators);
-                if weapons {
-                    race.set_weapon_effects(disc.title, &art.library, INSTANCES);
-                    race.set_screen_flash(disc.title, disc.archives.layout.platform);
-                    let anchors: Vec<_> = (0..teams.len())
-                        .map(|slot| {
-                            entry(disc.title, slot)
-                                .and_then(|entry| disc.archives.read_name(&entry).ok())
-                                .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
-                                .unwrap_or_default()
-                        })
-                        .collect();
-                    // The hit and contact sparks' gates, and the cue each raises.
-                    race.set_hull_locators(
-                        disc.title,
-                        anchors
-                            .iter()
-                            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
-                            .collect(),
-                    );
-                    race.set_effect_anchors(disc.title, anchors);
-                    let wrecks = (0..teams.len())
-                        .map(|slot| {
-                            let entry =
-                                n3ds_drive::field::wreck_entry(disc.title, mode, &teams[slot]);
-                            disc.archives
-                                .read_name(&entry)
-                                .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
-                                .unwrap_or_default()
-                        })
-                        .collect();
-                    race.set_wreck_locators(disc.title, wrecks);
-                    let platform = disc.archives.layout.platform;
-                    let palette = disc.title.looks.shield_palette.on(platform);
-                    race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
-                }
+                grid.arm(race, &mut disc.archives, disc.title, &art, weapons);
             }
             // The load's small buffers, before the race cuts its own.
             drop(art);

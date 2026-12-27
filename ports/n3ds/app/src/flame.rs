@@ -8,7 +8,7 @@ use n3ds_drive::fx::Effects;
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3};
 use oag_fx::exhaust::{FlareTexture, TrailHead, TrailLaw, TrailVertex};
-use oag_fx::psys::{self, Cull, sprite::SHEET_SIZE};
+use oag_fx::psys::{self, Cull};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::Race;
 
@@ -48,6 +48,8 @@ struct Spark {
     /// The cut's corner on the sheet and its size, in texels.
     corner: [f32; 2],
     size: [f32; 2],
+    /// The sheet's sides.
+    side: f32,
 }
 
 pub struct Flame {
@@ -98,6 +100,7 @@ impl Flame {
                 texture: texture(s.width, s.height, &s.rgba)?,
                 corner: s.corner,
                 size: [s.width as f32, s.height as f32],
+                side: s.side,
             })
         });
         let empty = vec![0; MOST * pack::PICA_VERTEX];
@@ -130,7 +133,10 @@ impl Flame {
             // Laid as one block, and the colour without `round`, which is a library call
             // on this processor.
             let mut vertex = [0; pack::PICA_VERTEX];
-            for (to, value) in vertex.chunks_exact_mut(4).zip([at[0], at[1], at[2], u, 1.0 - v]) {
+            for (to, value) in vertex
+                .chunks_exact_mut(4)
+                .zip([at[0], at[1], at[2], u, 1.0 - v])
+            {
                 to.copy_from_slice(&value.to_le_bytes());
             }
             vertex[20..].copy_from_slice(&colour.map(|c| (c * 255.0 + 0.5) as u8));
@@ -165,7 +171,7 @@ impl Flame {
                 up,
                 Cull::default(),
             );
-            let (side, corner, size) = (SHEET_SIZE as f32, spark.corner, spark.size);
+            let (side, corner, size) = (spark.side, spark.corner, spark.size);
             let cut = |v: &GpuVertex| {
                 let uv = [0, 1].map(|a| (v.texcoord[a] * side - corner[a]) / size[a]);
                 (v.position, uv, v.colour)

@@ -76,15 +76,7 @@ impl Session {
         // loader.
         let loading = now();
         let mut field = Field::load("disc", &choice)?;
-        let (effects, points) = field.load_effects("disc", &choice)?;
-        for (slot, nozzle) in points.nozzles.into_iter().enumerate() {
-            field.race.set_nozzle(slot, nozzle);
-        }
-        if let Some(spark) = &effects.spark {
-            field
-                .race
-                .set_collision_sparks(Some(spark.effect.clone()), points.spark);
-        }
+        let effects = field.load_effects("disc", &choice)?;
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
@@ -129,6 +121,8 @@ impl Session {
     pub(crate) fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
         self.field.tick(snapshot);
+        let picture = self.picture();
+        self.field.tell_effects(&picture);
     }
 
     /// The camera this tick leaves on the top screen.

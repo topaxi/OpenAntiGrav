@@ -390,12 +390,7 @@ impl Session {
     /// and for the effects the next tick places.
     fn tell_effects(&mut self) {
         let picture = self.picture();
-        let view = picture.view;
-        let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
-        let hidden = !self.field.race.draws_own_ship();
-        self.field.race.set_effect_camera_back(back);
-        self.field.race.set_effect_camera_eye(picture.eye);
-        self.field.race.set_own_hull_hidden(hidden);
+        self.field.tell_effects(&picture);
     }
 
     /// Where the race is heard from: the chase camera's view.
