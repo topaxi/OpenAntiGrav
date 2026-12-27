@@ -10,12 +10,13 @@ use glam::{Mat4, Vec3};
 use oag_fx::psys::guard::GuardBand;
 use oag_fx::psys::{self, Cull, NearEye, ViewCone};
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::weapon_fx::shield::Shell;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys;
 
 use crate::flame::{Mix, Picture, Point, add_with, colour};
 use crate::scene::Weight;
-use crate::{disc, gu};
+use crate::{disc, gu, view};
 
 /// The sheet's sides: what the effects of a race with weapons take.
 pub const SIDE: u32 = 512;
@@ -39,24 +40,12 @@ impl Blasts {
         title: &oag_title::Title,
         report: &mut Vec<String>,
     ) -> Self {
-        let named = title.weapon_models.bomb_blast_pulse;
-        let mut model = |entry: Option<&str>| {
-            let entry = entry?;
-            let loaded = archives
-                .read_name(entry)
-                .map_err(|error| error.to_string())
-                .and_then(|data| disc::Circuit::from_vex(&data, false));
-            match loaded {
-                Ok(model) => Some(model),
-                Err(error) => {
-                    report.push(alloc::format!("{entry}: {error}: not drawn"));
-                    None
-                }
-            }
-        };
+        let named_entry = title.weapon_models.bomb_blast_pulse;
+        let mut named = |entry: Option<&str>| model(archives, entry?, report);
+        let hemisphere = named(named_entry.map(|entries| entries.hemisphere));
         Self {
-            hemisphere: model(named.map(|named| named.hemisphere)),
-            shockwave: model(named.map(|named| named.shockwave)),
+            hemisphere,
+            shockwave: named(named_entry.map(|entries| entries.shockwave)),
         }
     }
 
@@ -95,11 +84,121 @@ impl Blasts {
     }
 }
 
+/// The shells a fired Shield raises: one model a team, and the sphere seen from the cockpit.
+pub struct Shields {
+    models: Vec<disc::Circuit>,
+    /// Each grid slot's model.
+    slots: Vec<Option<usize>>,
+    cockpit: Option<disc::Circuit>,
+}
+
+impl Shields {
+    /// The shells of `teams`, one a grid slot, from the names the desktop asks for
+    /// (`team_model` is the player's own hull file); what does not load is said and not drawn.
+    pub fn load(
+        archives: &mut oag_assets::Archives,
+        title: &oag_title::Title,
+        teams: &[String],
+        team_model: Option<&str>,
+        report: &mut Vec<String>,
+    ) -> Self {
+        let platform = archives.layout.platform;
+        let mut models = Vec::new();
+        let mut loaded: Vec<(&str, Option<usize>)> = Vec::new();
+        let slots = teams
+            .iter()
+            .map(|team| {
+                if let Some((_, at)) = loaded.iter().find(|(named, _)| named == team) {
+                    return *at;
+                }
+                let dir = title.race.ships_for(team).dir;
+                let names = oag_pulse::race::shield_entry_names(dir, team, platform, team_model);
+                let at = names
+                    .iter()
+                    .find_map(|name| model(archives, name, report))
+                    .map(|model| {
+                        models.push(model);
+                        models.len() - 1
+                    });
+                loaded.push((team, at));
+                at
+            })
+            .collect();
+        let cockpit = title
+            .weapon_models
+            .cockpit_shield
+            .unwrap_or(oag_pulse::race::COCKPIT_SHIELD);
+        Self {
+            models,
+            slots,
+            cockpit: model(archives, cockpit, report),
+        }
+    }
+
+    /// The shell of every craft that wears one (`Race::shield_worn`) and is in sight.
+    fn draw(&mut self, screen: &mut gu::Gpu, race: &Race, cone: &ViewCone, weight: &mut Weight) {
+        let world = &race.core.sim.world;
+        let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
+        for slot in 0..usize::from(world.ship_count) {
+            let Some(worn) = race.shield_worn(slot) else {
+                continue;
+            };
+            let shield = race.shield_of(slot);
+            let (model, scale, colour) = match worn {
+                Shell::Hull => (
+                    self.slots
+                        .get(slot)
+                        .copied()
+                        .flatten()
+                        .and_then(|at| self.models.get_mut(at)),
+                    shield.scale(),
+                    shield.shell_colour(),
+                ),
+                Shell::Cockpit => (
+                    self.cockpit.as_mut(),
+                    shield.cockpit_scale(),
+                    shield.colour(),
+                ),
+            };
+            let Some(model) = model else {
+                continue;
+            };
+            let place = view::model(&world.ships[slot].physics);
+            if !cone.sees(place.w_axis.truncate(), model.reach() * scale) {
+                continue;
+            }
+            model.animate(seconds, disc::EVERYWHERE);
+            let place = place * Mat4::from_scale(Vec3::splat(scale));
+            model.draw_tinted(screen, place, colour, weight);
+        }
+    }
+}
+
+/// The model at `entry`, or `None` with why in `report`.
+fn model(
+    archives: &mut oag_assets::Archives,
+    entry: &str,
+    report: &mut Vec<String>,
+) -> Option<disc::Circuit> {
+    let loaded = archives
+        .read_name(entry)
+        .map_err(|error| error.to_string())
+        .and_then(|data| disc::Circuit::from_vex(&data, false));
+    match loaded {
+        Ok(model) => Some(model),
+        Err(error) => {
+            report.push(alloc::format!("{entry}: {error}: not drawn"));
+            None
+        }
+    }
+}
+
 pub struct Effects {
     /// First, so it is dropped before what the GE reads.
     _waits: gu::Waits,
     sheet: Picture,
     blasts: Option<Blasts>,
+    shields: Option<Shields>,
     /// The collision spark, drawn from the race's own pool.
     spark: Option<Arc<psys::Effect>>,
     psp_strips: bool,
@@ -123,11 +222,16 @@ fn height(library: &oag_fx::psys::Library) -> u32 {
 
 impl Effects {
     /// `art`'s sheet in the GE's memory, or `None` where the library placed nothing.
-    pub fn new(art: &craft_fx::SparkArt, blasts: Option<Blasts>) -> Option<Self> {
+    pub fn new(
+        art: &craft_fx::SparkArt,
+        blasts: Option<Blasts>,
+        shields: Option<Shields>,
+    ) -> Option<Self> {
         let pixels = art.library.sheet().pixels()?;
         Some(Self {
             _waits: gu::Waits,
             blasts,
+            shields,
             sheet: Picture::of_4444(SIDE, height(&art.library), pixels),
             spark: art.spark.clone(),
             psp_strips: art.psp_strips,
@@ -153,6 +257,9 @@ impl Effects {
         let cone = ViewCone::new(camera.eye, right, up, forward, camera.tan);
         if let Some(blasts) = &mut self.blasts {
             blasts.draw(screen, race, camera.eye, &cone, weight);
+        }
+        if let Some(shields) = &mut self.shields {
+            shields.draw(screen, race, &cone, weight);
         }
         let guard = self.psp_strips.then_some(GuardBand {
             eye: camera.eye,

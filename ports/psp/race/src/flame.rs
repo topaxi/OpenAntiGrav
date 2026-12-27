@@ -317,12 +317,19 @@ impl Flame {
             );
             let blasts =
                 weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut said));
-            flame.effects = effects::Effects::new(&art, blasts);
+            let shields = weapons.then(|| {
+                let own = hulls.get(player).and_then(Option::as_deref);
+                effects::Shields::load(&mut disc.archives, disc.title, teams, own, &mut said)
+            });
+            flame.effects = effects::Effects::new(&art, blasts, shields);
             if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);
                 if weapons {
                     race.set_weapon_effects(disc.title, &art.library);
+                    let platform = disc.archives.layout.platform;
+                    let palette = disc.title.looks.shield_palette.on(platform);
+                    race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
                 }
             }
             // The load's small buffers, before the race cuts its own.

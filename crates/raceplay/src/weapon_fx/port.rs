@@ -27,7 +27,7 @@ pub(crate) struct PortWeaponFx {
     head: [Option<psys::Playing>; MAX_PROJECTILES],
     orbit: [Option<psys::Playing>; MAX_PROJECTILES],
     faded_mine: [Option<psys::Playing>; MAX_PROJECTILES],
-    own_hull_hidden: bool,
+    pub(super) own_hull_hidden: bool,
     camera_back: Vec3,
     pub(super) bomb_blasts: [Option<BombBlast>; BOMB_BLAST_SLOTS],
     /// Whether `bomb_blasts` holds any: a race seldom has one, and the pool is large.
