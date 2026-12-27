@@ -444,6 +444,12 @@ pub const LOOKS: &Looks = &Looks {
     // target at 1.03 with it and 2.0 without.
     // `docs/ghidra/functions/ps3-hdfury-eu/renderer.md`, "Every lit program
     // ends on a /2 output scale".
+    // The circuit's `.rcsmodel` carries a light table and its programs read `textureSpot`
+    // (`docs/rendering/hd-spot-lights.md`, "What the disc ships").
+    spot_lamps: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     lit_output_halved: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,
@@ -558,6 +564,8 @@ mod tests {
     #[test]
     fn hd_halves_its_lit_output_and_pulse_does_not() {
         assert!(LOOKS.lit_output_halved.applies_everywhere());
+        // Off here, every HD race would compile its lamps out until its circuit's table is read.
+        assert!(LOOKS.spot_lamps.applies_everywhere());
         assert_eq!(LOOKS.lit_output_halved.origin, Origin::Measured);
         assert!(!Looks::unread(SHIELD).lit_output_halved.applies_everywhere());
     }

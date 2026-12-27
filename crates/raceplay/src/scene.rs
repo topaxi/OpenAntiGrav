@@ -678,6 +678,9 @@ pub struct SceneBuild<'a> {
     pub behind_glass: behind_glass::BehindGlassModels,
     /// `oag_title::Looks::every_texture_lod_levels`: 0 leaves each model's own bias.
     pub disc_lod_bias: f32,
+    /// `oag_title::Looks::spot_lamps`: a title with no lamps compiles them out, unless the
+    /// circuit's model carries a table.
+    pub spot_lamps: bool,
     /// The pipelines the load asked for (`Loaded::early_pipelines`), or the default for none.
     pub early: early::EarlyPipelines,
 }
@@ -732,6 +735,7 @@ impl Scene {
             shadows,
             behind_glass,
             disc_lod_bias,
+            spot_lamps,
             early,
         } = args;
         // The shine and caustic passes and the gantry copy the track's vertices before it is a
@@ -756,12 +760,14 @@ impl Scene {
         oag_assets::load_trace::phase("scene: targets and shadow maps");
         // Opened on what the load asked for already (`early`), with the same settings.
         let cache_scope = mesh_render::BuildCacheScope::open_with(early.take());
+        let spot_lamps = spot_lamps || track_model.spot_lights.is_some();
         early::Lighting {
             light: &light,
             scenery_sort,
             disc_lod_bias,
             circuit_lighting,
             zone_grade: zone_grade.as_ref(),
+            spot_lamps,
         }
         .configure(&cache_scope);
         // The far plane comes from the track's own bounding sphere: a track is

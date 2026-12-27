@@ -1314,6 +1314,11 @@ pub struct Looks {
     /// bright against the unscaled sky. Wipeout HD's (read off its microcode's
     /// scale field, and confirmed against the live scene target).
     pub lit_output_halved: Rule,
+    /// The title's circuits author spot lamps its lit programs sum (Wipeout HD's,
+    /// `docs/rendering/hd-spot-lights.md`). Off, a race's pipelines compile the lamps out
+    /// unless the circuit's model carries a table. Read before the circuit is, so it is a
+    /// title's fact and not a circuit's.
+    pub spot_lamps: Rule,
     /// The raised shield shell draws with its own lit fragment program, and with the draw
     /// state read beside it: `ShieldColour * texture * (constant ambient + sun * sat(N.L))`
     /// off the circuit's light, fogged, on the program's `/2`; back faces culled by the
@@ -1480,6 +1485,7 @@ impl Looks {
             sinking_chase_camera: Rule::UNREAD,
             skips_language_picker: Rule::UNREAD,
             lit_output_halved: Rule::UNREAD,
+            spot_lamps: Rule::UNREAD,
             shield_shell_lit: Rule::UNREAD,
             material_lod_bias: Rule::UNREAD,
             every_texture_lod_bias: Rule::UNREAD,

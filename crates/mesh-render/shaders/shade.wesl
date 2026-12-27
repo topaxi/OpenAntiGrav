@@ -1,7 +1,7 @@
 // `lit_texel`, the one fragment shading function every entry point calls.
 
 import package::absorb::{absorb_shading, shield_lit, shield_shading};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_table, uniforms, weapon_glow_rows};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_lamps, spot_table, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
 import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
@@ -847,11 +847,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // table's header, and its programs raise the highlight to the material's own exponent
         // where the road's hold 32 (`docs/rendering/hd-spot-lights.md`, "The craft's hull").
         let hull = receives_shadow != 2.0;
-        spots = spot_sum(
-            in.world, n_lit, normalize(scene.fog.camera - in.world),
-            select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
-            select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
-        );
+        if spot_lamps != 0.0 {
+            spots = spot_sum(
+                in.world, n_lit, normalize(scene.fog.camera - in.world),
+                select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
+                select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
+            );
+        }
         let lit_sum = select(
             hull_ambient + prelit * shadow_light_factor
                 + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
@@ -2139,9 +2141,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // `spec * albedo.a` is.
         // The water and Zone programs replace the sum above with their own, so they take no
         // highlight from it either.
-        specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
-            * (specular_mask * rig_on * in.lit_light.x
-                * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
+        if spot_lamps != 0.0 {
+            specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
+                * (specular_mask * rig_on * in.lit_light.x
+                    * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
+        }
 
         // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
         // reflected about the normal.

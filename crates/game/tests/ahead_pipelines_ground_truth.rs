@@ -63,6 +63,12 @@ fn the_recording_holds_what_a_race_asks_for(
         .map(str::to_string)
         .collect();
     assert!(asked.len() > 20, "a race asks for dozens: {}", asked.len());
+    // Only a title that authors spot lamps keeps their code (`Scope::spot_lamps`).
+    assert_eq!(
+        asked.iter().any(|line| line.contains("spot_lamps=0")),
+        !title.looks.spot_lamps.applies_everywhere(),
+        "{circuit}: the race's pipelines compile the lamps out exactly where none can reach"
+    );
     let recording = Recording::parse(title.race_pipelines.expect("a recorded title"));
     let missing = recording.missing(kind, &circuit_name(circuit, kind), &asked);
     assert!(

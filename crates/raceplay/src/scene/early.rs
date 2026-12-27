@@ -150,6 +150,8 @@ pub(super) struct Lighting<'a> {
     pub(super) disc_lod_bias: f32,
     pub(super) circuit_lighting: oag_display::display::CircuitLighting,
     pub(super) zone_grade: Option<&'a crate::zone_grade::ZoneGrade>,
+    /// Whether a spot lamp can reach a surface of this race (`Scope::spot_lamps`).
+    pub(super) spot_lamps: bool,
 }
 
 impl Lighting<'_> {
@@ -166,6 +168,7 @@ impl Lighting<'_> {
         scope.every_texture_lod_bias(self.disc_lod_bias);
         scope.simplified_lighting(self.circuit_lighting.is_simplified());
         scope.zoned(self.zone_grade.is_some());
+        scope.spot_lamps(self.spot_lamps);
         scope.zone_stage_light(
             self.zone_grade
                 .is_some_and(crate::zone_grade::ZoneGrade::lights_every_stage),
@@ -249,6 +252,8 @@ pub(crate) struct Staged {
     pub(crate) hd_bloom: Option<oag_post::hd_bloom::Params>,
     pub(crate) omega_tonemap: Option<oag_post::omega_tonemap::Params>,
     pub(crate) wo: bool,
+    /// `oag_title::Looks::spot_lamps`: the craft pass runs before the circuit's table is read.
+    pub(crate) spot_lamps: bool,
 }
 
 /// Copies of the craft and weapon models whose pipelines the craft pass asks for. Each is final
@@ -370,6 +375,7 @@ fn configure(
         disc_lod_bias: staged.disc_lod_bias,
         circuit_lighting: staged.circuit_lighting,
         zone_grade: staged.zone_grade.as_ref(),
+        spot_lamps: staged.spot_lamps,
     }
     .configure(scope);
     Targets::of(

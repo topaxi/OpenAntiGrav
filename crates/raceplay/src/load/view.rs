@@ -350,6 +350,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
                 hd_bloom,
                 omega_tonemap,
                 wo: wo_composite.is_some(),
+                spot_lamps: title.looks.spot_lamps.applies_everywhere(),
             },
             || crate::scene::early::CraftModels {
                 hulls: liveries.iter().map(|l| l.hull.clone()).collect(),
