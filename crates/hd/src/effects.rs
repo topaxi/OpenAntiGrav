@@ -444,13 +444,13 @@ pub const LOOKS: &Looks = &Looks {
     // target at 1.03 with it and 2.0 without.
     // `docs/ghidra/functions/ps3-hdfury-eu/renderer.md`, "Every lit program
     // ends on a /2 output scale".
-    // The circuit's `.rcsmodel` carries a light table and its programs read `textureSpot`
-    // (`docs/rendering/hd-spot-lights.md`, "What the disc ships").
-    spot_lamps: Rule {
+    lit_output_halved: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
-    lit_output_halved: Rule {
+    // The circuit's `.rcsmodel` carries a light table and its programs read `textureSpot`
+    // (`docs/rendering/hd-spot-lights.md`, "What the disc ships").
+    spot_lamps: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
