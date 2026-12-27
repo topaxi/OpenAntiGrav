@@ -105,6 +105,13 @@
 //! `models`, `capture` (the headless path), `held_buttons` (the input a capture
 //! drives).
 
+// Run-once functions are built for size on the consoles (`docs/tools/releases.md`,
+// "What a console build leaves out").
+#![cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    feature(optimize_attribute)
+)]
+
 use std::path::PathBuf;
 use std::sync::Arc;
 

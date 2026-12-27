@@ -134,6 +134,11 @@ system menu the way HOME does, from whichever thread panicked. Checked in PPSSPP
 deliberate panic on the main, sound, music decode, music output, records and report
 threads; without the exit the same build stops on a memory fault.
 
+Functions that run once in a race (`Race::start`, `read_sim`, `load_hud`,
+`load_race_sounds`, the world hash) are marked `optimize(size)` on the two console
+targets only, never anything a race step, a picture or the mixer runs: 212,000 bytes off
+the PSP's `EBOOT.PBP`, 51,000 off `race.3dsx`, load and frame times unchanged in PPSSPP.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow
