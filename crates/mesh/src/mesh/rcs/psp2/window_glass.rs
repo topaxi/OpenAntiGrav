@@ -18,6 +18,16 @@
 //! `Texture2_alpha_for_glow` at the second. Without this reading the mask (the material's first
 //! texture) is drawn as the facade. The `pb_` family's mapped specular is not drawn.
 //!
+//! `glasstest`, the glass of Tech De Ra's grandstands ("The grandstands' glass" there), takes the
+//! same bindings and a colour on the reflection:
+//!
+//! ```text
+//! rgb   = fog(M^2 * (G^2 * light + G.a * spec + G.a * ReflectMult * sky(R)))
+//! alpha = G.a * ramp(N.V)^2                         (drawn SrcAlpha/OneMinusSrcAlpha)
+//! ```
+//!
+//! `G` is `Glass_Alpha` at the first pair, `M` `Mult` at the second, `ramp` `fratio`.
+//!
 //! PS4 is left to the generic reading: Omega's programs are not read.
 
 use std::sync::Arc;
@@ -40,6 +50,11 @@ const PICTURE: u32 = 0xc29b_64e4;
 const MASK: u32 = 0x290a_5adb;
 /// `~crc32("Glow_colour_strength2")`: the glow's colour.
 const GLOW_COLOUR: u32 = 0xfc21_467a;
+/// `~crc32` of the grandstand glass's `Glass_Alpha`, `Mult`, `fratio` and `ReflectMult`.
+const STAND_PICTURE: u32 = 0x3e4c_34f2;
+const STAND_MULT: u32 = 0x7bdf_9b36;
+const STAND_RAMP: u32 = 0xaad2_fd79;
+const STAND_REFLECT: u32 = 0xd581_4b74;
 
 /// Per material, what the plan binds.
 #[derive(Default)]
@@ -48,6 +63,8 @@ struct Pane {
     slot: u32,
     picture: String,
     mask: Option<Arc<ModelTexture>>,
+    /// The grandstand glass's facing ramp.
+    ramp: Option<Arc<ModelTexture>>,
 }
 
 /// The plan of one model's window materials.
@@ -82,6 +99,16 @@ impl Plan {
         self.pane(material)?.mask.as_ref()
     }
 
+    /// Whether any material binds a facing ramp.
+    pub(super) fn any_ramp(&self) -> bool {
+        self.panes.iter().flatten().any(|p| p.ramp.is_some())
+    }
+
+    /// The facing ramp of this material, bound fourth.
+    pub(super) fn ramp(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
+        self.pane(material)?.ramp.as_ref()
+    }
+
     /// A window vertex's `(texcoord, texcoord2)`, off the packed `Uv1_Uv2`: the facade's pair and
     /// the mask's. The declaration's own `Uv1` can name the second pair
     /// (`docs/formats/2048-material-params.md`, "The reflective windows").
@@ -106,6 +133,7 @@ fn mode(material: &Material) -> Option<Mode> {
         | "glass_2nduvfor_glow"
         | "pb_glass_2nduv_reflect_specular1_glow" => Some(Mode::Reflective),
         "glass_2uv_rgb_reflect_glow" => Some(Mode::ReflectiveByMask),
+        "glasstest" => Some(Mode::Stand),
         _ => None,
     }
 }
@@ -142,6 +170,7 @@ pub(super) fn plan(
         let Some(mode) = mode(material) else {
             continue;
         };
+        let stand = mode == Mode::Stand;
         // `glass_2nduvfor_glow` compiles to the same program under its own parameter names.
         let named = |hash: u32, other: &str| {
             material
@@ -152,9 +181,30 @@ pub(super) fn plan(
         let glow = material
             .param(GLOW_COLOUR)
             .or_else(|| material.param(name_hash("Glow_colour_strength1")))
+            .or_else(|| material.param(STAND_REFLECT).filter(|_| stand))
             .and_then(|v| Some([*v.first()?, *v.get(1)?, *v.get(2)?]));
-        let bound = named(PICTURE, "texture1")
-            .zip(named(MASK, "Texture2_alpha"))
+        let ramp = material
+            .sampler(STAND_RAMP)
+            .filter(|_| stand)
+            .and_then(|path| {
+                pictures
+                    .entry(path.to_string())
+                    .or_insert_with(|| decode_picture(path, &mut *textures))
+                    .clone()
+                    .ok()
+            })
+            .map(|(ramp, _)| ramp);
+        let (picture, mask) = if stand {
+            (
+                material.sampler(STAND_PICTURE),
+                material.sampler(STAND_MULT),
+            )
+        } else {
+            (named(PICTURE, "texture1"), named(MASK, "Texture2_alpha"))
+        };
+        let bound = picture
+            .zip(mask)
+            .filter(|_| !stand || ramp.is_some())
             .zip(glow)
             .filter(|_| !taken.get(index).copied().unwrap_or(false))
             .and_then(|((picture, mask), glow)| {
@@ -168,13 +218,21 @@ pub(super) fn plan(
                 } else {
                     0.0
                 };
-                let rows = [
-                    Described::of(Surface::Lit).reflecting(Reflection::Window {
+                let layer = if stand {
+                    Reflection::FresnelWindow {
+                        weight: reflection,
+                        mode: [pane, gate],
+                    }
+                } else {
+                    Reflection::Window {
                         weight: reflection,
                         mode: [pane, gate],
                         glow: true,
                         specular_bound: false,
-                    }),
+                    }
+                };
+                let rows = [
+                    Described::of(Surface::Lit).reflecting(layer),
                     Described::of(Surface::Constants {
                         tint: glow,
                         offset: 0.0,
@@ -191,6 +249,7 @@ pub(super) fn plan(
                     slot: u32::try_from(at + 1).ok()?,
                     picture: picture.to_string(),
                     mask: Some(mask),
+                    ramp: ramp.clone(),
                 })
             });
         let outcome = if bound.is_some() {

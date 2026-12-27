@@ -3640,6 +3640,55 @@ of them (the measured +3.4, +0.6, +6.5 above). **Not run:** the HD and 2048 path
 Modesto three valid and one wrong circuit, Moa two, Amphiseum two (one had a single valid sample); one binary (1.07 eboot), HD mode,
 the grid before GO. Raw captures are kept off the tree.
 
+## The glowing edges (2026-12-27)
+
+Queens Mall's start area is a deck cut by slots whose rims glow cyan (`queens-mall-2048`). Ours drew them as lit concrete. The
+material is `fc06_lambert_emmissive_alpha_rt` (`data00.psarc`, the shared object library; picture `track_a_wall_edges_d`, `Tint`
+`(0.175, 1, 0.958)`, `Bloom` 30.44). It names itself Lambert and has no light in it: each of its non-zone picture programs is the
+same 57 instructions (`gcn_dump`, `@0x2e44`, `@0x4124`, `@0x75a4`, `@0x8004`, ...), confidence 92:
+
+```
+w    = Bloom * T.a                                      @0xb0
+rgb  = fog(T.rgb * Tint * w)                            @0xb4 to @0xf0, mrt0
+mrt0.a = w,  mrt1 = (prev uv, view depth, w)            @0xf8 to @0x114
+```
+
+**Wired** as `Surface::AlphaGlow` on the unlit tinted-picture program (`mesh::rcs::psp2::vita_slots::glowing_edges`), PS4 only. The
+submeshes are opaque and leave the light like every fog-only picture. `queens-mall-2048`: rmse 0.2090 to 0.1983, mean grey difference
+26.4 to 25.5; a rim pixel reads 174/255/255 against the original's 232/255/255 (before: concrete). `metro-park-2048` is unchanged to the pixel.
+The same material, with the same two constants, is on `arena`, `bridge`, `mall`, `square` and `tower` (6, 7, 4, 7 and 6 material
+records); `altima`, `cathedral`, `park`, `sol` and `subway` have none.
+
+**What is left at the rims is bloom.** The original's cyan spills about 40 pixels over the deck and the slot (89/175/172 beside
+the rim, ours 3/13/12). The program writes `w`, about 9 on the strip, to `mrt1`'s second half, which is the bright pass's mask
+([`tonemap.md`](../ghidra/functions/ps4-omega-eu/tonemap.md), "The mask, not drawn"): this material is a clean case for that term.
+
+**2048: checked, differs.** No Vita package ships an `_rt` file; its Queens Mall puts the same picture on `fc06_lambert_emmissive_alpha`
+with a white `Tint`, which is lit and already drawn ([`2048-material-params.md`](2048-material-params.md)). Tests:
+`omegas_queens_mall_lights_the_rims_of_its_track_slots`, `a_glowing_edge_is_weighed_by_the_pictures_alpha`.
+
+## The grass, gravel, rock and mud blend (2026-12-27, read, not wired)
+
+Metro Park's ground is `grassmudrock_blend_diffuse_normal_conditional.rcsmaterial` (`data04.psarc`, `Data/environments2048/park/materials/`).
+Ours draws its grass picture alone, so the lower left of `metro-park-2048` is green where the original is brown. Its unlit program at `@0x2e44`
+under the vertex program at `@0x29c4` (`gcn_dump`, confidence 88), with `V` the `VertexColour1`:
+
+```
+c = grass(uv1)
+c = lerp(c, gravel(uv1),           V.r)
+c = lerp(c, rock(Uv2_Uv3.zw),      V.g)
+c = lerp(c, mud(Uv2_Uv3.xy),       V.b)
+c = lerp(c, grass_transition(uv1), 1 - V.a)
+```
+
+A picture is read only where its weight is 0.01 or more and no later one is 0.99 or more. Light and fog follow. The lit programs (from
+`@0x4284`) blend the normal maps too; those were not read in detail.
+
+- **Census:** material records of this file and its `_spec` sibling: park 8, arena 5, cathedral 6, square 1, no other circuit.
+- **The second coordinate sets are independent.** A least-squares fit of `Uv2_Uv3` against `uv1` and against the position leaves an error of 10
+  or more on the largest submeshes, which also use the rock and the mud together. So a vertex needs both sets, the lightmap's and the four weights.
+- **2048: checked, differs.** No Vita package ships the material.
+
 ## See also
 
 - [`omega-frontend.md`](omega-frontend.md) - the front-end census this page's

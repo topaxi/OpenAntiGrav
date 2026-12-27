@@ -674,3 +674,70 @@ fn a_craft_put_back_far_from_a_route_is_found_at_once() {
     assert!(located.offset < 5.0, "{located:?}");
     assert_eq!(Some(located.index), hint_at(&course, put_back));
 }
+
+#[test]
+fn the_shortest_way_round_takes_the_shorter_arm_of_a_fork() {
+    // The square's four sides, the second one forking into a straight chord past it.
+    let base = square_track(4);
+    let path = |from: &Path, entry: usize, exit: usize| Path {
+        entry: Some(entry),
+        exit: Some(exit),
+        ..from.clone()
+    };
+    let chord = {
+        let start = base.paths[1].points[0];
+        let end = base.paths[3].points[0];
+        let points: Vec<_> = (0..=8)
+            .map(|i| {
+                let t = i as f32 / 8.0;
+                oag_vex::track::SplinePoint {
+                    pos: [0, 1, 2].map(|k| start.pos[k] + (end.pos[k] - start.pos[k]) * t),
+                    ..start
+                }
+            })
+            .collect();
+        Path {
+            points,
+            ..base.paths[1].clone()
+        }
+    };
+    let ai = AiTrack {
+        version: 1,
+        paths: vec![
+            path(&base.paths[0], 2, 0),
+            path(&base.paths[1], 0, 1),
+            path(&base.paths[2], 1, 3),
+            path(&chord, 0, 3),
+            path(&base.paths[3], 3, 2),
+        ],
+        junctions: vec![
+            Junction {
+                prev: [Some(0), None],
+                next: [Some(1), Some(3)],
+            },
+            Junction {
+                prev: [Some(1), None],
+                next: [Some(2), None],
+            },
+            Junction {
+                prev: [Some(4), None],
+                next: [Some(0), None],
+            },
+            Junction {
+                prev: [Some(2), Some(3)],
+                next: [Some(4), None],
+            },
+        ],
+    };
+    let course = Course::from_track(&ai, None).expect("a ring");
+    assert_eq!(course.routes().len(), 1, "one way past the fork");
+    // Two 30-unit sides of the square for the diagonal between their far ends.
+    let arm = &course.routes()[0];
+    let replaced = course.distance[arm.merge] - course.distance[arm.split];
+    assert!(replaced - arm.length > 10.0, "the arm cuts the corner");
+    let want = course.length() - replaced + arm.length;
+    let got = course.shortest_length();
+    assert!((got - want).abs() < 0.01, "{got}, want {want}");
+    let plain = Course::from_track(&square_track(4), None).expect("a ring");
+    assert!((plain.shortest_length() - plain.length()).abs() < f32::EPSILON);
+}

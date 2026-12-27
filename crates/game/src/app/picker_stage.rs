@@ -57,6 +57,16 @@ pub(crate) enum PreviewSource {
         reversed: bool,
         zone: bool,
     },
+    /// An own circuit (`crate::own_circuits`): the outline is built from its spline, the stills
+    /// are its pictures, and the screen's layout and camera are `donor`'s.
+    TrackFile {
+        file: std::path::PathBuf,
+        donor: String,
+        pictures: Vec<std::path::PathBuf>,
+        zone: bool,
+    },
+    /// An own circuit that will not read: nothing is drawn for it.
+    Nothing,
     /// The team's front-end hull, and the skins it declares as `(name,
     /// archive entry)` - the paint the livery row cycles. The hull is
     /// `<location>\ship_FE.vex`. **Pulse only**, for the same reason the
@@ -116,6 +126,10 @@ impl PreviewSource {
             Self::Track {
                 location, reversed, ..
             } => oag_raceplay::ship_select::show::track_entry(front_end?, location, *reversed),
+            Self::TrackFile { donor, .. } => {
+                oag_raceplay::ship_select::show::track_entry(front_end?, donor, false)
+            }
+            Self::Nothing => None,
             Self::Ship {
                 own_entry: Some((entry, _)),
                 ..
@@ -225,7 +239,7 @@ pub(crate) struct PickerStage {
     /// The skin folder's watch, on a Ship Select that offers the player's own skins.
     skins: skins::Watch,
     /// The worker's measurements, on a track picker; `None` on a ship one.
-    distances: Option<Distances>,
+    pub(crate) distances: Option<Distances>,
     anisotropy: Anisotropy,
     /// What this title's front end says about previews - see [`Previews`].
     previews: Previews,
@@ -536,6 +550,30 @@ impl PickerStage {
             }
             Some(Ok(preview)) => Some(preview),
         };
+    }
+
+    /// The disc circuit whose screen an own circuit borrows: the first listed.
+    pub(crate) fn donor(&self) -> Option<String> {
+        match self.sources.first()? {
+            PreviewSource::Track { location, .. } => Some(location.clone()),
+            _ => None,
+        }
+    }
+
+    /// Adds own circuits to a screen already open ([`crate::own_circuits`]).
+    pub(crate) fn append_own(
+        &mut self,
+        rows: Vec<crate::own_circuits::Row>,
+        selected: &str,
+        laps: Vec<Option<u32>>,
+    ) {
+        self.laps.resize(self.model.entries().len(), None);
+        self.laps.extend(laps);
+        for row in rows {
+            self.sources.push(row.source);
+            self.model
+                .append(vec![(row.entry, row.reason)], Some(selected));
+        }
     }
 
     /// Copies whatever the distance worker has measured so far onto the
@@ -881,13 +919,20 @@ pub(crate) fn read_preview(
         let entry = variant_name.as_deref().unwrap_or(&name);
         let race_hull = match &source {
             PreviewSource::Ship { race_hull, .. } => race_hull.as_ref(),
-            PreviewSource::Track { .. } => None,
+            PreviewSource::Track { .. }
+            | PreviewSource::TrackFile { .. }
+            | PreviewSource::Nothing => None,
         };
         let livery = livery_of(&source, variant);
         crate::preview::variant::model_or_default(archives, entry, Some(&name), race_hull, livery)
             .with_context(|| format!("{entry} did not resolve as a preview mesh"))?
             .0
     };
+    if let PreviewSource::TrackFile { file, .. } = &source {
+        let (track, _) = oag_raceplay::foreign::read_any(file)?;
+        model = crate::own_circuits::outline::build(&model, &track.ai)
+            .with_context(|| format!("{}: no outline from its spline", file.display()))?;
+    }
     // The chosen paint over the hull's own texture slots - the same
     // swap a race makes (`oag_livery::ship_skin`), and the same
     // rule when it fails: the hull keeps its own paint, and the log

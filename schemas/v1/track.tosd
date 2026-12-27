@@ -435,3 +435,17 @@ optional = true
 [elements.loading]
 type = "types.loading"
 optional = true
+
+# Stills of the circuit, PNG files inside the track's own folder, relative to this manifest (no
+# `..`, never absolute): the loader's rule, not this schema's.
+[types.preview]
+type = "table"
+
+[types.preview.pictures]
+type = "array"
+itemtype = "string"
+optional = true
+
+[elements.preview]
+type = "types.preview"
+optional = true

@@ -70,13 +70,18 @@ impl Session {
         let in_menus = self.stack.menus().is_some();
         let racing = !in_menus || self.stack.paused_race().is_some();
         self.custom_tracks.hold(racing);
-        if on_screen.is_some() && !racing {
+        let race_page = self
+            .stack
+            .menus()
+            .is_some_and(|stage| stage.menu.page().id == "race");
+        if (on_screen.is_some() || race_page) && !racing {
             self.custom_tracks.begin();
         }
-        if self.custom_tracks.poll()
-            && let Some(setting) = anywhere
-        {
-            self.resupply_queries(Some(&setting));
+        if self.custom_tracks.poll() {
+            if let Some(setting) = anywhere {
+                self.resupply_queries(Some(&setting));
+            }
+            self.append_own_circuits();
         }
     }
 }

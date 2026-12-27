@@ -263,8 +263,8 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
     // The circuit's pieces cast onto craft, so a hull is shaded by the circuit in its light
     // column and by itself (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`, "The
-    // circuit's pieces cast onto craft").
-    hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 },
+    // circuit's pieces cast onto craft"). The reach is the nearest craft's.
+    hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 755.0 },
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
