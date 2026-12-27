@@ -4,7 +4,7 @@
 //! A build with `view` loads and places these itself, so here they do nothing: a host tool
 //! that shares a port's loader, to record what the port reads, builds that way.
 
-use crate::craft_edges::{self, CraftModel};
+use crate::craft_edges::{self, CraftModel, Dressing};
 use std::sync::Arc;
 
 use oag_core::math::Vec3;
@@ -88,6 +88,12 @@ impl Race {
         } else {
             CraftModel::Wreck
         }
+    }
+
+    /// What a port draws around that model: [`craft_edges::dressing`].
+    #[must_use]
+    pub fn craft_dressing(&self, slot: usize, has_wreck: bool) -> Dressing {
+        craft_edges::dressing(has_wreck, &self.core.sim, slot)
     }
 
     /// Whether the big blast squashed `slot`'s wreck

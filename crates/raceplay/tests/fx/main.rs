@@ -1325,6 +1325,12 @@ fn a_pulse_craft_becomes_its_wreck_and_the_big_blast_takes_it_away() {
         race.tick(&PlayerInputs::none());
         assert_eq!(race.craft_model(slot, false), CraftModel::Hull);
         let model = race.craft_model(slot, true);
+        let dressing = race.craft_dressing(slot, true);
+        let wreck = model != CraftModel::Hull;
+        assert_eq!(dressing.flare, !wreck, "a wreck has no engine flare");
+        assert!(dressing.ribbon, "a wreck keeps its trail");
+        assert!(dressing.shield, "a wreck keeps a raised shield's shell");
+        assert_eq!(dressing.flaps, !wreck, "a wreck has no flaps");
         if shown.last() != Some(&model) {
             shown.push(model);
         }

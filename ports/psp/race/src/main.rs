@@ -589,6 +589,12 @@ struct Picture {
 }
 
 impl Picture {
+    /// The wreck read off the disc for `slot`'s craft, if it has one.
+    fn wreck_of(&self, slot: usize) -> Option<&disc::Circuit> {
+        let at = self.slots.get(slot).copied().unwrap_or(0);
+        self.disc_wrecks.get(at).and_then(Option::as_ref)
+    }
+
     #[inline(never)]
     fn load(report: &mut Report, teams: &[String]) -> Self {
         let mut video_at = gu::TEXTURES_AT;
@@ -882,7 +888,7 @@ impl Picture {
             let at = self.slots.get(slot).copied().unwrap_or(0);
             let place = hull_place(&world.ships[slot]);
             if from_disc && let Some(hull) = self.disc_hulls.get(at) {
-                let wreck = self.disc_wrecks.get(at).and_then(Option::as_ref);
+                let wreck = self.wreck_of(slot);
                 let hull = match (session.field.race.craft_model(slot, wreck.is_some()), wreck) {
                     (CraftModel::Gone, _) => continue,
                     (CraftModel::Wreck, Some(wreck)) => wreck,
@@ -891,7 +897,11 @@ impl Picture {
                 craft += 1;
                 let far = hull.far.is_some_and(|f| f.beyond(view * place, fov));
                 let race = &session.field.race;
-                let swing = hull.swing(race.flap_levels(slot), race.flap_amount());
+                let levels = match race.craft_dressing(slot, wreck.is_some()).flaps {
+                    true => race.flap_levels(slot),
+                    false => [0.0; 2],
+                };
+                let swing = hull.swing(levels, race.flap_amount());
                 hull.draw_at(screen, place, &swing, far, &mut weight);
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
@@ -1031,6 +1041,7 @@ fn exhaust(
     screen: &mut gu::Gpu,
     flame: &mut flame::Flame,
     session: &Session,
+    picture: &Picture,
     weight: &mut scene::Weight,
 ) {
     let (look_back, own) = (session.field.race.looking_back(), session.slot);
@@ -1055,6 +1066,7 @@ fn exhaust(
                     TRAIL_RADIUS,
                 )
         },
+        |slot| picture.wreck_of(slot).is_some(),
         weight,
     );
 }
@@ -1377,7 +1389,7 @@ fn race(
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut screen, &mut flame, &session, &mut weight);
+            exhaust(&mut screen, &mut flame, &session, &picture, &mut weight);
         }
         here[8] = lap_of(&mut from);
         let mut from = now();

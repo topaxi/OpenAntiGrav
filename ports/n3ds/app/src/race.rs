@@ -1670,9 +1670,12 @@ fn run(
         world.cast_shadows(session, &seen);
         let shadowed = ms((now() - casting) as f64);
         let flaming = now();
+        let wrecks = &world.wrecks;
         world
             .flame
-            .lay(&session.field.race, &session.camera(), &seen.craft);
+            .lay(&session.field.race, &session.camera(), &seen.craft, |slot| {
+                wrecks.get(slot).is_some_and(Option::is_some)
+            });
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;

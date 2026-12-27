@@ -375,6 +375,7 @@ impl Flame {
         race: &Race,
         camera: &Camera,
         seen: impl Fn(usize, Vec3) -> bool,
+        has_wreck: impl Fn(usize) -> bool,
         weight: &mut Weight,
     ) {
         let view = &camera.view;
@@ -391,7 +392,8 @@ impl Flame {
                 continue;
             }
             let exhaust = race.exhaust_of(slot);
-            if let Some(ribbon) = &self.ribbon {
+            let dressing = race.craft_dressing(slot, has_wreck(slot));
+            if let Some(ribbon) = self.ribbon.as_ref().filter(|_| dressing.ribbon) {
                 let head = TrailHead {
                     position: nozzle,
                     alpha: 1.0,
@@ -405,7 +407,7 @@ impl Flame {
                     }
                 }
             }
-            if let Some(flare) = &self.flare {
+            if let Some(flare) = self.flare.as_ref().filter(|_| dressing.flare) {
                 let quad = exhaust.vertices(nozzle, right, up);
                 weight.draws += 1;
                 weight.vertices += quad.len() as u32;

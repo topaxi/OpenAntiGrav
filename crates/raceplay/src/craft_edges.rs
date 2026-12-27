@@ -50,6 +50,32 @@ pub fn wrecked(present: bool, sim: &RaceSim, slot: usize) -> bool {
         ) == Live::Wreck
 }
 
+/// What is still drawn around a craft's model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dressing {
+    /// The engine flare. A wreck shows none on a running original (`scene::wreck`).
+    pub flare: bool,
+    /// The trail ribbon, which a wreck keeps.
+    pub ribbon: bool,
+    /// The shield's shell, when the shield is up.
+    pub shield: bool,
+    /// The air brake flaps, which a wreck model has none of.
+    pub flaps: bool,
+}
+
+/// The [`Dressing`] of `slot`, which has a wreck to show when `present`.
+#[must_use]
+pub fn dressing(present: bool, sim: &RaceSim, slot: usize) -> Dressing {
+    let here = sim.world.ships[slot].in_world();
+    let whole = here && !wrecked(present, sim, slot);
+    Dressing {
+        flare: whole,
+        ribbon: here,
+        shield: here,
+        flaps: whole,
+    }
+}
+
 /// What a port draws for a craft.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CraftModel {

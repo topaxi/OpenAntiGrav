@@ -35,7 +35,7 @@ pub(crate) struct World {
     pub(crate) hulls: Vec<Scene>,
     pub(crate) slots: Vec<usize>,
     /// Each grid slot's wreck among `hulls`, `None` where the folder holds none.
-    wrecks: Vec<Option<usize>>,
+    pub(crate) wrecks: Vec<Option<usize>>,
     pub(crate) shadows: shadow::Shadows,
     pub(crate) hud: hud::Hud,
     /// Whether this picture has one of the disc's menu pages over it.
@@ -213,14 +213,13 @@ impl World {
         }
     }
 
-    /// The entry of `hulls` `slot` draws and whether it is the wreck; `None` for a wreck
-    /// that is gone.
-    fn model_of(&self, session: &Session, slot: usize) -> Option<(usize, bool)> {
+    /// The entry of `hulls` `slot` draws; `None` for a wreck that is gone.
+    fn model_of(&self, session: &Session, slot: usize) -> Option<usize> {
         let wreck = self.wrecks.get(slot).copied().flatten();
         match (session.field.race.craft_model(slot, wreck.is_some()), wreck) {
             (CraftModel::Gone, _) => None,
-            (CraftModel::Wreck, Some(at)) => Some((at, true)),
-            _ => Some((self.slots[slot], false)),
+            (CraftModel::Wreck, Some(at)) => Some(at),
+            _ => Some(self.slots[slot]),
         }
     }
 
@@ -231,7 +230,7 @@ impl World {
             .craft
             .iter()
             .filter_map(|&slot| self.model_of(session, slot))
-            .flat_map(|(at, _)| &self.hulls[at].draws);
+            .flat_map(|at| &self.hulls[at].draws);
         let sky = self.sky.iter().flat_map(|sky| &sky.draws);
         // The cards', drawn once a frame.
         let cards = self.cards.draws();
@@ -340,7 +339,8 @@ impl World {
                 // in front of one is drawn over it.
                 let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
-                    let Some((at, wrecked)) = self.model_of(session, slot) else {
+                    let has_wreck = self.wrecks.get(slot).is_some_and(Option::is_some);
+                    let Some(at) = self.model_of(session, slot) else {
                         continue;
                     };
                     let craft = craft::Craft {
@@ -349,10 +349,9 @@ impl World {
                         slot,
                         before: session.before[slot],
                         model: model_matrix_of(&world.ships[slot]),
-                        // A wreck has no flaps to swing.
-                        levels: match wrecked {
-                            true => [0.0; 2],
-                            false => session.field.race.flap_levels(slot),
+                        levels: match session.field.race.craft_dressing(slot, has_wreck).flaps {
+                            true => session.field.race.flap_levels(slot),
+                            false => [0.0; 2],
                         },
                         amount: session.field.race.flap_amount(),
                     };

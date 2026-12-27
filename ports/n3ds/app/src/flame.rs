@@ -237,7 +237,13 @@ impl Flame {
 
     /// Lays this frame's triangles: the particles and beams, the ribbon and flare of each
     /// craft in `seen`, and the screen wash. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, race: &Race, camera: &Camera, seen: &[usize]) {
+    pub fn lay(
+        &mut self,
+        race: &Race,
+        camera: &Camera,
+        seen: &[usize],
+        has_wreck: impl Fn(usize) -> bool,
+    ) {
         self.bytes.clear();
         self.runs.clear();
         let (right, up) = (camera.right(), camera.up());
@@ -248,7 +254,8 @@ impl Flame {
                 continue;
             };
             let exhaust = race.exhaust_of(slot);
-            if self.ribbon.is_some() {
+            let dressing = race.craft_dressing(slot, has_wreck(slot));
+            if dressing.ribbon && self.ribbon.is_some() {
                 let mut trail = std::mem::take(&mut self.trail);
                 trail.clear();
                 let head = TrailHead {
@@ -264,7 +271,7 @@ impl Flame {
                 );
                 self.trail = trail;
             }
-            if self.flare.is_some() {
+            if dressing.flare && self.flare.is_some() {
                 let quad = exhaust.vertices(nozzle, right, up);
                 self.run(
                     Which::Flare,
