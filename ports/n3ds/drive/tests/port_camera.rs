@@ -94,3 +94,39 @@ fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
     });
     assert!(shook, "a wall left it still");
 }
+
+/// Red if the flight is lost, moves the world, shows the HUD, keeps the chase camera, or cannot
+/// be skipped with Cross once the lock has passed.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_race_flies_over_the_grid_and_cross_skips_it() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let chase = picture(&mut field);
+    field.flyby = true;
+    assert!(field.race.intro_to_play(), "Pulse flies the grid");
+    for _ in 0..300 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert_eq!(field.race.core.sim.world.tick, 0, "the world moved");
+    let flying = picture(&mut field);
+    assert!(
+        flying.eye.distance(chase.eye) > 10.0,
+        "the eye stayed behind the craft: {}",
+        flying.eye
+    );
+    assert!(field.hud_frame().is_none(), "the HUD drew over the flight");
+
+    let mut cross = InputSnapshot::EMPTY;
+    cross.buttons.inject_press(n3ds_drive::Button::Cross);
+    field.tick(cross);
+    assert!(!field.race.intro_to_play(), "Cross did not skip");
+    for _ in 0..120 {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert!(field.race.core.sim.world.tick > 0);
+    assert!(field.hud_frame().is_some(), "the HUD never came back");
+}

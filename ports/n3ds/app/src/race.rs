@@ -639,12 +639,14 @@ fn run(
         fitted(&opening, &shown)
     };
     // A marker file's run, and the desktop's race flown again, keep the test seed.
+    let marked = ["autopilot", "fly", "still", "figures", "mix", "compare"]
+        .iter()
+        .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok());
     let dealer = Dealer {
-        fixed: testing
-            || ["autopilot", "fly", "still", "figures", "mix", "compare"]
-                .iter()
-                .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok()),
+        fixed: testing || marked,
     };
+    // A marker file's run starts on the grid; a `flyby` file asks for the flight before it.
+    let flyby = !marked || std::fs::metadata("romfs:/flyby").is_ok();
     // A test file: a number of ticks whose sound is written to a file instead of played.
     let mix: Option<u32> = std::fs::read_to_string("romfs:/mix")
         .ok()
@@ -702,6 +704,7 @@ fn run(
     if let Some(Loaded { session, .. }) = &mut race {
         report.extend(audio.load(session));
         apply_options(&options, session, &mut audio);
+        session.field.flyby = flyby;
         if let Some(ticks) = mix {
             report.push(audio.mix_test(session, ticks)?);
         }
@@ -1474,6 +1477,7 @@ fn run(
                 dealer.again(&mut again, now());
             }
             *session = Session::of(&offer, &session.pick.clone(), again)?;
+            session.field.flyby = flyby;
             keeper.chase(&mut session.field);
             for line in audio.load(session) {
                 link.line(&line);
@@ -1493,6 +1497,7 @@ fn run(
             // The finished race's screen is not over the new one's first picture.
             board = None;
             apply_options(&options, session, &mut audio);
+            session.field.flyby = flyby;
             view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
             // In a test build, ZL held as a race begins runs it silent.

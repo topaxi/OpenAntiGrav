@@ -1111,6 +1111,8 @@ fn race(
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
+    // A scripted or autopilot run starts on the grid; the `flyby` word asks for the flight.
+    session.field.flyby = !script::fixed_luck() || has_word("flyby");
     start_sound(report, picture, &mut session, course, &choice, silent);
     apply_options(&mut session, picture, &course.options);
     let view = pausing

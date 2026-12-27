@@ -251,6 +251,9 @@ pub struct Field {
     scored: Option<Progress>,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
+    /// Whether the flight over the grid plays before the start: a player's race, or a test
+    /// that asks for it. A test run on the autopilot starts on the grid.
+    pub flyby: bool,
 }
 
 impl Field {
@@ -352,6 +355,7 @@ impl Field {
             skill_scale,
             scored: None,
             give: None,
+            flyby: false,
         })
     }
 
@@ -378,6 +382,9 @@ impl Field {
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
+        if !self.race.hud_shown() {
+            return None;
+        }
         let hud = &self.hud;
         let layout = hud.layout.as_ref()?;
         let cx = oag_hud::Context {
@@ -620,6 +627,13 @@ impl Field {
         self.looking_back = self.race.looking_back();
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
+        // The flight steps instead of the world, as the desktop's does: the countdown starts
+        // when it ends.
+        if self.flyby && self.race.intro_to_play() {
+            self.race.begin_intro();
+            self.race.tick_intro(&inputs);
+            return;
+        }
         if let Some(weapon) = self.give {
             let pickup = &mut self.race.core.sim.world.ships[slot].pickup;
             pickup.weapon.get_or_insert(weapon);
