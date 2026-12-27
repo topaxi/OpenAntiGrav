@@ -57,7 +57,10 @@
 //! effect yet.
 
 use super::*;
+use crate::handles::EffectHandles;
+use oag_fx::psys;
 use oag_mesh::locators::SparkAnchor;
+use oag_title::Trigger;
 
 /// How far below the craft's model origin the big blast is placed, in the
 /// model's own rows: `FUN_088407b0` subtracts `DAT_08ab0de8` (`4.0`, read in
@@ -73,6 +76,7 @@ const BIG_BLAST_NODES: usize = 8;
 
 /// Each slot's wreck locators, empty for a slot with no wreck and on every
 /// title whose wreck is not read.
+#[cfg(feature = "view")]
 pub(super) fn anchors(
     title: &oag_title::Title,
     liveries: &[oag_livery::Livery],
@@ -96,6 +100,13 @@ pub(super) fn anchors(
                 .unwrap_or_default()
         })
         .collect()
+}
+
+/// Whether `title` throws the ship shockwave with its big blast: Pulse's goes with its blast,
+/// HD's is thrown on a different edge and its shockwave is unread.
+pub(super) fn shockwave(title: &oag_title::Title) -> bool {
+    title.effect_on(Trigger::WreckExplosion).is_some()
+        && title.destroyed.value.blast_at == oag_title::destroyed::BlastAt::DwellEnd
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -133,6 +144,18 @@ impl WreckFx {
         }
     }
 
+    /// The state for `title`'s own blast: the desktop's and a port's.
+    #[cfg(not(feature = "view"))]
+    pub(super) fn for_title(title: &oag_title::Title, anchors: Vec<Vec<SparkAnchor>>) -> Self {
+        let anchors = anchors
+            .into_iter()
+            .map(|nodes| nodes.into_iter().take(MAX_NODES).collect())
+            .collect();
+        Self::new(anchors)
+            .with_shockwave(shockwave(title))
+            .with_blast_carry(title.effects.wreck_blast_carry.map(|carry| carry.factor))
+    }
+
     /// Whether the big blast is thrown when a wreck's state times out.
     pub(super) fn with_shockwave(mut self, on: bool) -> Self {
         self.shockwave = on;
@@ -146,6 +169,7 @@ impl WreckFx {
     }
 }
 
+#[cfg(feature = "view")]
 impl Race {
     /// How many are still riding a locator, for tests.
     #[doc(hidden)]
@@ -169,13 +193,20 @@ impl Race {
     }
 }
 
-#[cfg(feature = "view")]
-impl RaceView {
+impl WreckFx {
     /// `FUN_0883e064`'s node loop for `slot`, on the tick it reaches state 5.
-    pub(super) fn throw_wreck_fx(&mut self, core: &SimRace, slot: usize) {
+    pub(super) fn throw_nodes(
+        &mut self,
+        stage: &mut psys::Stage,
+        handles: &EffectHandles,
+        core: &SimRace,
+        slot: usize,
+    ) {
         // The explosion first and the sparks second, per node, as the
         // original's loop spawns them.
-        self.ride_wreck_nodes(
+        self.ride_nodes(
+            stage,
+            handles,
             core,
             slot,
             &[Trigger::WreckNode, Trigger::WreckSparks],
@@ -184,30 +215,36 @@ impl RaceView {
     }
 
     /// Each of `triggers` at the first `cap` wreck locators of `slot`, node by node.
-    fn ride_wreck_nodes(&mut self, core: &SimRace, slot: usize, triggers: &[Trigger], cap: usize) {
-        let nodes = self.wreck_fx.anchors.get(slot).map_or(0, Vec::len);
+    fn ride_nodes(
+        &mut self,
+        stage: &mut psys::Stage,
+        handles: &EffectHandles,
+        core: &SimRace,
+        slot: usize,
+        triggers: &[Trigger],
+        cap: usize,
+    ) {
+        let nodes = self.anchors.get(slot).map_or(0, Vec::len);
         let model = model_matrix_of(&core.sim.world.ships[slot]);
         for node in 0..nodes.min(cap) {
             for &trigger in triggers {
-                let Some(effect) = self.handles.get(trigger).cloned() else {
+                let Some(effect) = handles.get(trigger).cloned() else {
                     continue;
                 };
-                let anchor = self.wreck_fx.anchors[slot][node];
+                let anchor = self.anchors[slot][node];
                 let at = model.transform_point3(anchor.position);
                 let up = model.transform_vector3(anchor.up).normalize_or(Vec3::Y);
-                let Some(playing) = self.stage.play_riding(&effect, at, 1.0) else {
+                let Some(playing) = stage.play_riding(&effect, at, 1.0) else {
                     continue;
                 };
-                self.stage.orient(playing, up);
-                self.stage
-                    .set_frame_scale(playing, oag_fx::exhaust::CRAFT_ROW_SCALE);
-                let fx = &mut self.wreck_fx;
-                fx.riding.push(Riding {
+                stage.orient(playing, up);
+                stage.set_frame_scale(playing, oag_fx::exhaust::CRAFT_ROW_SCALE);
+                self.riding.push(Riding {
                     slot,
                     node,
                     playing,
                 });
-                fx.started += 1;
+                self.started += 1;
             }
         }
     }
@@ -215,83 +252,112 @@ impl RaceView {
     /// What the wreck throws when its state times out, `model` being the matrix the craft was
     /// wrecked with (a wreck lies still, so it is the one the original reads 1.5 s on; a craft
     /// put back on the track in between is not where the blast goes). A source with no wreck
-    /// read throws nothing.
+    /// read throws nothing. Returns where the ship shockwave starts and its up, if it has one.
     ///
     /// Pulse (`FUN_088407b0`): `WO_SHIP_EXPLOSION` in the world, `EXPLOSION_DROP` rows below the
     /// origin, and the ship shockwave. Pure (`FUN_089258b8`): the big blast at each of the first
     /// eight locators, and the debris and smoke at the matrix itself, no drop and no shockwave
     /// read. Each is thrown when its title's table names it.
-    pub(super) fn throw_wreck_explosion(&mut self, core: &SimRace, slot: usize, model: Mat4) {
-        if self.wreck_fx.anchors.get(slot).is_none() {
-            return;
-        }
-        if self.wreck_fx.shockwave {
-            // The shockwave is built from the matrix before its translation is moved, and is
-            // its own `.vex`, so it does not wait on the particle effect having loaded.
-            self.spawn_ship_shockwave(
-                model.w_axis.truncate(),
-                model.transform_vector3(Vec3::Y).normalize_or(Vec3::Y),
-            );
-        }
+    pub(super) fn explode(
+        &mut self,
+        stage: &mut psys::Stage,
+        handles: &EffectHandles,
+        core: &SimRace,
+        slot: usize,
+        model: Mat4,
+    ) -> Option<(Vec3, Vec3)> {
+        self.anchors.get(slot)?;
+        // The shockwave is built from the matrix before its translation is moved, and is
+        // its own `.vex`, so it does not wait on the particle effect having loaded.
         let up = model.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+        let shockwave = self.shockwave.then(|| (model.w_axis.truncate(), up));
         let zone = (core.sim.world.mode() == oag_race::Mode::Zone)
-            .then(|| self.handles.get(Trigger::ZoneWreckExplosion))
+            .then(|| handles.get(Trigger::ZoneWreckExplosion))
             .flatten();
-        let blast = zone.or_else(|| self.handles.get(Trigger::WreckExplosion));
+        let blast = zone.or_else(|| handles.get(Trigger::WreckExplosion));
         if let Some(effect) = blast.cloned() {
             let at = model.transform_point3(Vec3::new(0.0, -EXPLOSION_DROP, 0.0));
             // Chosen, not measured: scale `1.0`, as for the node effects.
-            if let Some(playing) = self.play_wreck_world_effect(&effect, at, up) {
-                self.wreck_fx.last_explosion_at = Some(at);
-                if let Some(factor) = self.wreck_fx.blast_carry {
+            if let Some(playing) = self.play_world(stage, &effect, at, up) {
+                self.last_explosion_at = Some(at);
+                if let Some(factor) = self.blast_carry {
                     let velocity = core.sim.world.ships[slot].physics.body.linear_velocity;
-                    self.stage.carry(playing, &effect, velocity * factor);
+                    stage.carry(playing, &effect, velocity * factor);
                 }
             }
         }
-        self.ride_wreck_nodes(core, slot, &[Trigger::WreckBigNode], BIG_BLAST_NODES);
+        self.ride_nodes(
+            stage,
+            handles,
+            core,
+            slot,
+            &[Trigger::WreckBigNode],
+            BIG_BLAST_NODES,
+        );
         for trigger in [Trigger::WreckDebris, Trigger::WreckSmoke] {
-            if let Some(effect) = self.handles.get(trigger).cloned() {
-                self.play_wreck_world_effect(&effect, model.w_axis.truncate(), up);
+            if let Some(effect) = handles.get(trigger).cloned() {
+                self.play_world(stage, &effect, model.w_axis.truncate(), up);
             }
         }
+        shockwave
     }
 
     /// One wreck effect placed in the world and let go, and the instance if it started.
-    fn play_wreck_world_effect(
+    fn play_world(
         &mut self,
+        stage: &mut psys::Stage,
         effect: &std::sync::Arc<psys::Effect>,
         at: Vec3,
         up: Vec3,
     ) -> Option<psys::Playing> {
-        let playing = self.stage.play(effect, at, 1.0)?;
-        self.stage.orient(playing, up);
-        self.stage
-            .set_frame_scale(playing, oag_fx::exhaust::CRAFT_ROW_SCALE);
-        self.wreck_fx.started += 1;
+        let playing = stage.play(effect, at, 1.0)?;
+        stage.orient(playing, up);
+        stage.set_frame_scale(playing, oag_fx::exhaust::CRAFT_ROW_SCALE);
+        self.started += 1;
         Some(playing)
     }
 
     /// Keeps every emitting wreck effect on its locator, letting go once it
     /// stops emitting. Before `Stage::advance`, like the hit sparks.
-    pub(super) fn advance_wreck_fx(&mut self, core: &SimRace) {
-        let mut riding = std::mem::take(&mut self.wreck_fx.riding);
+    pub(super) fn advance(&mut self, stage: &mut psys::Stage, core: &SimRace) {
+        let mut riding = std::mem::take(&mut self.riding);
         riding.retain(|fx| {
             let ship = &core.sim.world.ships[fx.slot];
-            if !ship.active || !self.stage.is_emitting(fx.playing) {
-                self.stage.detach(fx.playing);
+            if !ship.active || !stage.is_emitting(fx.playing) {
+                stage.detach(fx.playing);
                 return false;
             }
-            let anchor = self.wreck_fx.anchors[fx.slot][fx.node];
+            let anchor = self.anchors[fx.slot][fx.node];
             let model = model_matrix_of(ship);
-            self.stage
-                .follow(fx.playing, model.transform_point3(anchor.position));
-            self.stage.orient(
+            stage.follow(fx.playing, model.transform_point3(anchor.position));
+            stage.orient(
                 fx.playing,
                 model.transform_vector3(anchor.up).normalize_or(Vec3::Y),
             );
             true
         });
-        self.wreck_fx.riding = riding;
+        self.riding = riding;
+    }
+}
+
+#[cfg(feature = "view")]
+impl RaceView {
+    pub(super) fn throw_wreck_fx(&mut self, core: &SimRace, slot: usize) {
+        self.wreck_fx
+            .throw_nodes(&mut self.stage, &self.handles, core, slot);
+    }
+
+    /// See [`WreckFx::explode`].
+    pub(super) fn throw_wreck_explosion(&mut self, core: &SimRace, slot: usize, model: Mat4) {
+        if let Some((position, up)) =
+            self.wreck_fx
+                .explode(&mut self.stage, &self.handles, core, slot, model)
+        {
+            self.spawn_ship_shockwave(position, up);
+        }
+    }
+
+    pub(super) fn advance_wreck_fx(&mut self, core: &SimRace) {
+        self.wreck_fx.advance(&mut self.stage, core);
     }
 }

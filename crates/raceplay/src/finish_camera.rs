@@ -19,7 +19,7 @@
 //! | the subject is re-picked every [`SUBJECT_PERIOD_TICKS`] frames: the player, unless that is the previous subject, then a random live craft | measured, and the previous-subject rule read |
 //! | a cut when the subject is [`NODE_RADIUS`] or more from the node's aim point: a random node within [`NODE_RADIUS`] of the subject, then a mode roll of `3` 26 %, `2` 25 %, `6` 25 %, `7` 24 % | read from the decompile; the cut instants are random and cannot be matched frame for frame |
 //! | modes `6` and `7` (and `5`): eye at the node, aimed at a smoothed subject, the fov easing to `2 atan(width / 2 / distance)` | read from the decompile |
-//! | mode `2`, a rigid rear view 6 behind and 2.5 above the craft, and mode `3`, a rigid front view 12 ahead and 3 above, looking back; both at a fixed 65 degrees | read from the decompile and **measured** on PPSSPP, 407 frames to `6e-5` ([`oag_render::camera::craft_view`]) |
+//! | mode `2`, a rigid rear view 6 behind and 2.5 above the craft, and mode `3`, a rigid front view 12 ahead and 3 above, looking back; both at a fixed 65 degrees | read from the decompile and **measured** on PPSSPP, 407 frames to `6e-5` ([`oag_mesh::camera::craft_view`]) |
 //! | on `Race End Photo` the d-pad drives it: up and down step the mode through `1 -> 4 -> 3 -> 2 -> 7 -> 1` (the width kept), left and right watch the previous and next grid slot | read from the decompile and **measured** (the button mapping, live); see [`FinishCamera::cycle`] |
 //! | modes `1` (5 ahead of the nose) and `4` (12 behind, 3 above), both looking the way the craft flies, 65 degrees | read and **measured**, 379 frames to `5.4e-5` |
 //! | the craft the view shows is the *previous* subject (`cam+0x1e4`), which takes the subject's place only when the director cuts to a new node | read from the decompile and seen in the capture (the 600 frame re-pick lands on a cut) |
@@ -34,8 +34,8 @@
 
 use super::*;
 
-use oag_render::camera::craft_view;
-use oag_render::camera::destroy::{self, Destroy, Station};
+use oag_mesh::camera::craft_view;
+use oag_mesh::camera::destroy::{self, Destroy, Station};
 
 /// Frames after the finishing frame on which the director starts.
 ///

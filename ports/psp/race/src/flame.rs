@@ -32,7 +32,7 @@ pub(crate) struct Picture {
 }
 
 impl Picture {
-    fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
+    pub(crate) fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
         let mut texels = vec![0_u128; rgba.len().div_ceil(16)];
         // SAFETY: the blocks hold at least `rgba.len()` bytes.
         unsafe {
@@ -139,6 +139,21 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
 ///
 /// As [`add`]; `fill` writes every one of the `count` points it is handed.
 pub(crate) unsafe fn add_with(mix: Mix, count: usize, fill: impl FnOnce(*mut Point)) {
+    // SAFETY: the caller's.
+    unsafe { add_as(GuPrimitive::Triangles, mix, count, fill) }
+}
+
+/// [`add_with`] for another primitive.
+///
+/// # Safety
+///
+/// As [`add_with`].
+pub(crate) unsafe fn add_as(
+    primitive: GuPrimitive,
+    mix: Mix,
+    count: usize,
+    fill: impl FnOnce(*mut Point),
+) {
     if count == 0 {
         return;
     }
@@ -150,7 +165,7 @@ pub(crate) unsafe fn add_with(mix: Mix, count: usize, fill: impl FnOnce(*mut Poi
         fill(block.cast::<Point>());
         blend(mix);
         sys::sceGuDrawArray(
-            GuPrimitive::Triangles,
+            primitive,
             POINT,
             count as i32,
             core::ptr::null(),
@@ -332,25 +347,46 @@ impl Flame {
                 effects::Shields::load(&mut disc.archives, disc.title, teams, own, &mut said)
             });
             flame.effects = effects::Effects::new(&art, blasts, shields);
+            if weapons
+                && let Some(effects) = &mut flame.effects
+                && let Some(texture) = craft_fx::leach_beam_art(&mut disc.archives, &mut said)
+            {
+                effects.set_beam(texture);
+            }
             if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);
                 if weapons {
                     race.set_weapon_effects(disc.title, &art.library, INSTANCES);
-                    let anchors = (0..teams.len())
+                    race.set_screen_flash(disc.title, disc.archives.layout.platform);
+                    let anchors: Vec<_> = (0..teams.len())
                         .map(|slot| {
                             entry(disc.title, slot)
                                 .and_then(|entry| disc.archives.read_name(&entry).ok())
-                                .map(|hull| {
-                                    oag_mesh::locators::collision_fx_locators(&hull)
-                                        .iter()
-                                        .map(|locator| locator.position)
-                                        .collect()
-                                })
+                                .map(|hull| oag_mesh::locators::collision_fx_locators(&hull))
                                 .unwrap_or_default()
                         })
                         .collect();
-                    race.set_absorb_anchors(anchors);
+                    // The hit and contact sparks' gates, and the cue each raises.
+                    race.set_hull_locators(
+                        disc.title,
+                        anchors
+                            .iter()
+                            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+                            .collect(),
+                    );
+                    race.set_effect_anchors(disc.title, anchors);
+                    let wrecks = (0..teams.len())
+                        .map(|slot| {
+                            let entry =
+                                n3ds_drive::field::wreck_entry(disc.title, mode, &teams[slot]);
+                            disc.archives
+                                .read_name(&entry)
+                                .map(|wreck| oag_mesh::locators::collision_fx_locators(&wreck))
+                                .unwrap_or_default()
+                        })
+                        .collect();
+                    race.set_wreck_locators(disc.title, wrecks);
                     let platform = disc.archives.layout.platform;
                     let palette = disc.title.looks.shield_palette.on(platform);
                     race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
@@ -436,5 +472,57 @@ impl Flame {
                 }
             }
         }
+        if let Some(colour) = race.screen_flash_colour() {
+            // SAFETY: inside the frame.
+            unsafe { wash(colour, weight) };
+        }
+    }
+}
+
+/// `colour` over the whole screen, added by its alpha, as `ScreenFlash` draws it.
+///
+/// # Safety
+///
+/// Inside a frame.
+unsafe fn wash(rgba: [f32; 4], weight: &mut Weight) {
+    #[repr(C)]
+    struct Corner {
+        colour: u32,
+        at: [i16; 3],
+    }
+    let colour = colour(rgba);
+    weight.draws += 1;
+    weight.vertices += 2;
+    // SAFETY: the block comes from the open list, which outlives the draw.
+    unsafe {
+        let block = sys::sceGuGetMemory((2 * size_of::<Corner>()) as i32).cast::<Corner>();
+        block.write(Corner {
+            colour,
+            at: [0, 0, 0],
+        });
+        block.add(1).write(Corner {
+            colour,
+            at: [480, 272, 0],
+        });
+        sys::sceGuDisable(GuState::DepthTest);
+        sys::sceGuDisable(GuState::AlphaTest);
+        sys::sceGuDisable(GuState::Texture2D);
+        sys::sceGuEnable(GuState::Blend);
+        sys::sceGuBlendFunc(
+            BlendOp::Add,
+            BlendFactor::SrcAlpha,
+            BlendFactor::Fix,
+            0,
+            0xff_ffff,
+        );
+        sys::sceGuDrawArray(
+            GuPrimitive::Sprites,
+            VertexType::COLOR_8888 | VertexType::VERTEX_16BIT | VertexType::TRANSFORM_2D,
+            2,
+            core::ptr::null(),
+            block.cast_const().cast(),
+        );
+        sys::sceGuEnable(GuState::Texture2D);
+        sys::sceGuEnable(GuState::DepthTest);
     }
 }

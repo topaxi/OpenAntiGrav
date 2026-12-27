@@ -8,7 +8,7 @@
 //! stage that a port does not.
 
 use oag_core::Rng;
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
 use oag_weapons::projectile::MAX_PROJECTILES;
@@ -20,12 +20,17 @@ pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
 mod flares;
+pub(crate) mod flash;
 mod glow;
+pub(crate) mod leach;
 pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
+pub(crate) mod quake;
+pub(crate) mod repulsor;
 mod riding;
 pub mod shield;
+pub(crate) mod sparks;
 
 pub(crate) use flares::*;
 pub(crate) use glow::up_of;
@@ -176,5 +181,73 @@ impl Race {
             .zip(orbit)
             .map(|(&head, &orbit)| [head, orbit])
             .collect()
+    }
+
+    /// The Quake fire's handles, one a front, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn quake_handles_for_tests(&self) -> [Option<psys::Playing>; 2] {
+        #[cfg(feature = "view")]
+        return self.view.quake_effect;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.quake_handles();
+    }
+
+    /// Each Repulsor's field model this tick: matrix, alpha and age.
+    #[must_use]
+    pub fn repulsor_field_draws(
+        &self,
+    ) -> [Option<(Mat4, f32, f32)>; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.repulser_field_draws();
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_draws(&self.core);
+    }
+
+    /// Each Repulsor pool slot's effect instances, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn repulsor_handles_for_tests(
+        &self,
+    ) -> [[Option<psys::Playing>; 4]; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.view.repulsors.effects;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_handles();
+    }
+
+    /// Every locked LeachBeam's ribbon for this picture, one triangle strip, widened along the
+    /// camera's `right` and `up` - see [`oag_fx::beam::build`].
+    #[must_use]
+    pub fn leach_ribbon_vertices(&self, right: Vec3, up: Vec3) -> Vec<oag_mesh::mesh::GpuVertex> {
+        #[cfg(feature = "view")]
+        return self.leach_beam_ribbon_vertices(right, up);
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.leach_vertices(&self.core, right, up);
+    }
+
+    /// Each grid slot's charge effect, then each beam's energy effect, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn leach_handles_for_tests(&self) -> Vec<Option<psys::Playing>> {
+        #[cfg(feature = "view")]
+        let leeches = &self.view.leeches;
+        #[cfg(not(feature = "view"))]
+        let leeches = self.fx.weapons.leeches();
+        leeches
+            .charge
+            .iter()
+            .chain(&leeches.energy)
+            .copied()
+            .collect()
+    }
+
+    /// The screen wash this picture, if one runs: rgba, added over the picture.
+    #[must_use]
+    pub fn screen_flash_colour(&self) -> Option<[f32; 4]> {
+        #[cfg(feature = "view")]
+        return self.view.screen_flash.as_ref().and_then(|f| f.colour());
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.flash_colour();
     }
 }

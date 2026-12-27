@@ -198,6 +198,29 @@ pub(crate) fn spawn(
     });
 }
 
+/// A ship explosion's shockwave at `position` (the craft's own, not the explosion effect's
+/// dropped one) with the craft's up as `dir`. Dropped silently when every slot is live, like
+/// [`spawn`]. Returns whether one started.
+pub(crate) fn spawn_ship_shockwave(
+    slots: &mut [Option<BombBlast>; BOMB_BLAST_SLOTS],
+    position: Vec3,
+    up: Vec3,
+) -> bool {
+    let Some(slot) = slots.iter().position(Option::is_none) else {
+        return false;
+    };
+    slots[slot] = Some(BombBlast {
+        kind: BlastKind::ShipExplosion,
+        position,
+        dir: up.try_normalize().unwrap_or(Vec3::Y),
+        age: 0.0,
+        hemisphere_scale: HEMISPHERE_SCALE.start,
+        shockwave_scale: SHIP_SHOCKWAVE_SCALE.start,
+        shockwave_alpha: SHIP_SHOCKWAVE_ALPHA.start,
+    });
+    true
+}
+
 /// Ages every live blast one tick, steps its three eases and retires whichever just crossed its
 /// life. `fades` is whether the title's shockwave fades.
 pub(crate) fn advance(slots: &mut [Option<BombBlast>; BOMB_BLAST_SLOTS], fades: bool, dt: f32) {

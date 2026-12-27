@@ -125,24 +125,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         zone_file_read,
         &mut report,
     );
-    // The title's view matrix: a shear where the original's camera node is one. The lock-on's
-    // rig below never draws, so it keeps the flag off.
-    let (chase, chase_close) = {
-        let sheared = craft_title
-            .race
-            .craft_laws
-            .is_some_and(|laws| laws.chase_view_sheared.value);
-        (
-            ChaseParams {
-                view_sheared: sheared,
-                ..chase
-            },
-            ChaseParams {
-                view_sheared: sheared,
-                ..chase_close
-            },
-        )
-    };
     debug_assert_eq!(
         chase, setup.chase,
         "the drawn far view and the simulation's lock-on rig are the same rig"
@@ -1255,12 +1237,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .first()
             .and_then(|livery| livery.ship_debris.clone()),
         ship_debris_spec: craft_title.destroyed.value.ship_debris,
-        // Pulse's ship shockwave goes with its blast; HD's is thrown on a different edge and its
-        // shockwave is unread.
-        wreck_shockwave: craft_title
-            .effect_on(oag_title::Trigger::WreckExplosion)
-            .is_some()
-            && craft_title.destroyed.value.blast_at == oag_title::destroyed::BlastAt::DwellEnd,
+        wreck_shockwave: super::wreck_fx::shockwave(craft_title),
         wreck_blast_carry: craft_title
             .effects
             .wreck_blast_carry

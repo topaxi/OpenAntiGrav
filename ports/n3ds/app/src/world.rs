@@ -5,12 +5,14 @@ use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field;
 use oag_console_pack as pack;
 use oag_core::math::{Vec3, Vec4};
+use oag_raceplay::hull_pose::model_matrix_of;
+use oag_raceplay::race_camera::Picture;
 
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
     camera, cards, countdown, craft, flame, gpu, hud, menu_gpu, moving, scene::Scene, shadow, ship,
-    view, weapons,
+    weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
@@ -126,7 +128,11 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
 
 impl World {
     pub(crate) fn visible(&self, session: &Session) -> Seen {
-        let (view, fov, eye_at) = session.view();
+        let Picture {
+            view,
+            fov,
+            eye: eye_at,
+        } = session.picture();
         let world = &session.field.race.core.sim.world;
         let slot = session.field.race.core.player_slot();
         let visible_from = |p: Vec3| {
@@ -147,7 +153,7 @@ impl World {
             })
             .collect();
         let craft = (0..usize::from(world.ship_count))
-            .filter(|&i| i != slot || session.views.draws_own_ship(session.look_back))
+            .filter(|&i| i != slot || session.field.race.draws_own_ship())
             .filter(|&i| {
                 let at = world.ships[i].physics.body.position.to_array();
                 camera::sees_at(&view, at, CRAFT_RADIUS, fov)
@@ -189,10 +195,10 @@ impl World {
         // The desktop casts the person's own where the hull is hidden too (rear view,
         // cockpit).
         let mut craft = seen.craft.clone();
-        if !session.views.draws_own_ship(session.look_back) {
+        if !session.field.race.draws_own_ship() {
             craft.push(me);
         }
-        let (.., eye_at) = session.view();
+        let eye_at = session.picture().eye;
         self.shadows.cast(
             &session.field,
             &craft,
@@ -200,7 +206,7 @@ impl World {
                 let at = world.ships[slot].physics.body.position;
                 slot == me || at.distance_squared(eye_at) < FITTED_WITHIN * FITTED_WITHIN
             },
-            |slot| view::model(&world.ships[slot].physics),
+            |slot| model_matrix_of(&world.ships[slot]),
         );
     }
 
@@ -213,7 +219,11 @@ impl World {
         over: Over<'_>,
     ) {
         let Over { mut pages, ship } = over;
-        let (view, fov, eye_at) = session.view();
+        let Picture {
+            view,
+            fov,
+            eye: eye_at,
+        } = session.picture();
         let world = &session.field.race.core.sim.world;
         let eyes: &[(usize, f32)] = if slider > 0.0 {
             &[(0, 1.0), (1, -1.0)]
@@ -275,9 +285,9 @@ impl World {
                         race: &session.field.race,
                         slot,
                         before: session.before[slot],
-                        model: view::model(&world.ships[slot].physics),
-                        levels: session.flaps[slot],
-                        amount: session.airbrakes.amount,
+                        model: model_matrix_of(&world.ships[slot]),
+                        levels: session.field.race.flap_levels(slot),
+                        amount: session.field.race.flap_amount(),
                     };
                     let hull = &mut self.hulls[self.slots[slot]];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));

@@ -455,7 +455,7 @@ pub mod keyed;
 pub use keyed::{KeyTrack, Keyed, Start, slerp};
 
 mod flap;
-pub use flap::Flap;
+pub use flap::{Flap, swing_about};
 
 mod batch_placement;
 pub use batch_placement::{BatchPlacement, batch_placements};

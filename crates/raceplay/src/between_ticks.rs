@@ -248,7 +248,7 @@ pub fn blend_transform(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
 /// untouched, wherever [`blend_transform`] would return its own.
 ///
 /// A view need not be a rotation: Wipeout Pure's chase view is sheared
-/// (`oag_render::camera::chase::sheared_look_at`). Decomposing one into scale,
+/// (`oag_mesh::camera::chase::sheared_look_at`). Decomposing one into scale,
 /// rotation and translation drops the shear and invents a roll that jumps as
 /// the camera turns, so those are blended shear and all
 /// (`docs/rendering/between-ticks.md`, "A view that is not a rotation").
@@ -652,7 +652,7 @@ impl RaceView {
     fn camera_key(&self, core: &SimRace) -> CameraKey {
         CameraKey {
             cuts: self.camera_cuts(core),
-            view: self.camera_view,
+            view: self.rig.view,
             overridden: self.camera_override.is_some(),
         }
     }
@@ -745,7 +745,7 @@ impl RaceView {
                 view: self.tick_view(core),
                 unshaken: self.tick_view_unshaken(core),
                 forward_speed: core.tick_forward_speed(),
-                boost_kick: self.boost_kick,
+                boost_kick: self.rig.boost_kick,
                 fov_offset: core.sim.extension_fov_offset(core.player_slot()),
                 key: self.camera_key(core),
             },

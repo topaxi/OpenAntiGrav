@@ -140,6 +140,10 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
+#[cfg(feature = "view")]
+use oag_mesh::camera::chase::Chase;
+#[cfg(feature = "view")]
+use oag_mesh::camera::internal::InternalParams;
 #[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
@@ -159,10 +163,6 @@ use oag_race::chase_rig::{ChaseParams, Target};
 use oag_race::recovery::{PLAYER_RESCUE_HALF_WIDTHS, RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP};
 use oag_race::sight;
 use oag_race::{Course, Mode, RaceState};
-#[cfg(feature = "view")]
-use oag_render::camera::chase::Chase;
-#[cfg(feature = "view")]
-use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
 #[cfg(feature = "view")]
@@ -204,6 +204,8 @@ pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
+#[cfg(feature = "camera")]
+pub mod race_camera;
 mod repeat_falls;
 #[cfg(feature = "fx")]
 mod sections;
@@ -392,7 +394,7 @@ mod readout;
 mod rear_markers;
 mod reconcile;
 pub mod replay;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod repulser_field;
 mod respawn;
 mod results;
@@ -473,7 +475,7 @@ mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
 pub mod wingtip;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod wreck_fx;
 mod wrong_way_kill;
 pub use wrong_way_kill::WRONG_WAY_DOT;
@@ -515,7 +517,7 @@ pub use handles::EffectHandles;
 pub use held_buttons::HeldButtons;
 pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
-pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
+pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, splice_assist_indicator};
 #[cfg(feature = "view")]
@@ -574,6 +576,8 @@ pub use viewpoint::WindowViews;
 #[cfg(feature = "view")]
 pub use visibility::TrackVisibility;
 #[cfg(feature = "view")]
+pub use weapon_fx::sparks::HIT_SPARK_SEVERITY;
+#[cfg(feature = "view")]
 pub use worker::{LoadProgress, LoadWorker, PlansAhead};
 
 // `pub`, not `pub(crate)`: the selection screens' previews are built by the
@@ -590,7 +594,7 @@ pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
 use assets::{unrecovered_or_absent, untextured_note};
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 use camera::target_of;
 #[cfg(all(test, feature = "view"))]
 pub(crate) use drawable::Uniforms;
@@ -602,8 +606,10 @@ use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "fx")]
+use hull_pose::model_matrix_of;
 #[cfg(feature = "view")]
-use hull_pose::{model_matrix_of, shaken_model_matrix_of};
+use hull_pose::shaken_model_matrix_of;
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
@@ -997,6 +1003,9 @@ pub struct Race {
     /// The exhausts of a race with no view, see [`craft_fx`].
     #[cfg(all(feature = "fx", not(feature = "view")))]
     fx: Box<craft_fx::CraftFx>,
+    /// The follow camera of a race with no view, see [`race_camera`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    camera: Box<race_camera::RaceCamera>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].

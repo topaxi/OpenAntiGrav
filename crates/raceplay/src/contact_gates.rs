@@ -159,7 +159,11 @@ impl Race {
             crate::stage::stage!(self).throw_hit_sparks(&self.core, hits, &shown, leach);
         }
         #[cfg(not(feature = "view"))]
-        let _ = (fired, leach, draw);
+        if draw && self.draws() {
+            self.fx
+                .weapons
+                .throw_hit_sparks(&self.core, hits, &fired, leach);
+        }
     }
 
     /// A craft-to-craft contact on `slot` at `point`.
@@ -177,7 +181,11 @@ impl Race {
             crate::stage::stage!(self).draw_contact_spark(&self.core, slot, node, impulse, damaged);
         }
         #[cfg(not(feature = "view"))]
-        let _ = (fired, impulse, damaged, draw);
+        if draw && let Some(node) = fired {
+            self.fx
+                .weapons
+                .throw_contact_spark(&self.core, (slot, node), impulse, damaged);
+        }
     }
 
     /// The collision cage's contacts on `slot` this tick, each through the ring loop's dispatch
@@ -227,6 +235,29 @@ impl Race {
 }
 
 impl Race {
+    /// Lands a weapon hit on `slot` without a weapon, for `--force-hit`: the
+    /// same calls a real one makes, on the shield the craft has now. A running
+    /// Shield swallows it, so the shell flashes and no sparks are thrown. A
+    /// verification aid and nothing else.
+    pub fn force_weapon_hit(&mut self, slot: usize) {
+        let shielded = self
+            .core
+            .sim
+            .world
+            .ships
+            .get(slot)
+            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0);
+        if shielded {
+            self.shield_hit(slot);
+            return;
+        }
+        let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
+        if let Some(hit) = hits.get_mut(slot) {
+            hit.landed = true;
+        }
+        self.hit_sparks(&hits, false, true);
+    }
+
     /// Hands the race each slot's `Ship Collision Fx` locator positions, in the hull's model space
     /// (`oag_mesh::locators::collision_fx_locators`), so it raises their contact cues. A title
     /// whose hit sparks are unread gets none. A drawn race has them from its liveries; without

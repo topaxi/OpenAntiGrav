@@ -15,6 +15,7 @@ oag-display = { path = "../../../crates/display" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-pulse = { path = "../../../crates/pulse" }
 oag-hud = { path = "../../../crates/hud" }
+oag-mesh = { path = "../../../crates/mesh" }
 oag-physics = { path = "../../../crates/physics" }
 oag-title = { path = "../../../crates/title" }
 oag-race = { path = "../../../crates/race" }

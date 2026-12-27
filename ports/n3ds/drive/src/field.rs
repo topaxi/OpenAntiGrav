@@ -163,6 +163,20 @@ pub fn hull_entry(
     ships.hull_entry_name(team, craft, hull)
 }
 
+/// The `.vex` of the wreck `team`'s hull becomes in a race of `mode`
+/// (`docs/ghidra/functions/psp-pulse-usa/ship-wreck-model.md`): Pulse's Zone craft has its own.
+#[must_use]
+pub fn wreck_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -> String {
+    use oag_pulse::race::ships::{WRECK, ZONE_WRECK};
+    let ships = title.race.ships_for(team);
+    let own = ships.own_craft(
+        mode == oag_race::Mode::Zone,
+        mode == oag_race::Mode::Detonator,
+    );
+    let stem = if own.is_some() { ZONE_WRECK } else { WRECK };
+    ships.hull_entry_name(team, None, Some(stem))
+}
+
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
 pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
@@ -203,8 +217,8 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
     screen_scale: f32,
-    /// The camera's GRAPHICS rows.
-    pub lens: crate::lens::Lens,
+    /// The FIELD OF VIEW row, which a draw composes into the camera.
+    pub fov: oag_display::display::Fov,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
     /// the player's own best once [`Self::chase`] has run.
     pub(crate) record: Option<oag_hud::RecordTarget>,
@@ -322,7 +336,7 @@ impl Field {
             filing,
             hud,
             screen_scale: 1.0,
-            lens: crate::lens::Lens::default(),
+            fov: Default::default(),
             hulls,
             slot_hulls,
             race,
@@ -394,12 +408,16 @@ impl Field {
 
     /// Takes the camera rows that apply to this race while it runs.
     pub fn follow_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.lens.follow(graphics, self.title);
+        self.fov = graphics.fov;
+        let sinks = self.title.looks.sinking_chase_camera.applies_everywhere();
+        self.race
+            .set_chase_camera(graphics.chase_camera.flown(sinks));
     }
 
     /// Takes the camera rows a race reads once, as it loads.
     pub fn load_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.lens.load(graphics, self.title);
+        self.follow_camera(graphics);
+        self.race.set_boost_fov_kick(graphics.boost_fov_kick);
     }
 
     /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
@@ -532,6 +550,27 @@ impl Field {
         crate::plans::save(path, key, &plans).map_err(|e| e.to_string())
     }
 
+    /// Destroys the nearest craft ahead of the person, for a test run: what a depleted shield
+    /// does, so the wreck's effects and washes play as in a race.
+    pub fn wreck_ahead(&mut self) {
+        let player = self.race.core.player_slot();
+        let world = &self.race.core.sim.world;
+        let own = world.ships[player].physics;
+        let nearest = (0..usize::from(world.ship_count))
+            .filter(|&slot| slot != player && world.ships[slot].in_world())
+            .map(|slot| {
+                (
+                    slot,
+                    world.ships[slot].physics.body.position - own.body.position,
+                )
+            })
+            .filter(|(_, to)| to.dot(own.body.forward()) > 0.0)
+            .min_by(|(_, a), (_, b)| a.length_squared().total_cmp(&b.length_squared()));
+        if let Some((slot, _)) = nearest {
+            self.race.core.sim.force_destroy(slot);
+        }
+    }
+
     /// The heaviest moment of weapon effects a race really has, for a test run: `since` ticks
     /// after its start the nearest craft ahead drops a Bomb, then the person and the two
     /// nearest craft each fire their rockets, half a second apart.
@@ -576,8 +615,9 @@ impl Field {
 
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
-        self.looking_back = player.buttons.is_held(crate::Button::Triangle)
-            && !self.race.core.sim.world.race[slot].finished;
+        self.race
+            .set_look_back(player.buttons.is_held(crate::Button::Triangle));
+        self.looking_back = self.race.looking_back();
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         if let Some(weapon) = self.give {
@@ -587,8 +627,6 @@ impl Field {
         self.race.tick(&inputs);
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
-        self.lens
-            .step(ship.physics.pad_timer > 0.0, self.race.core.sim.dt());
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
         let absorbing = self.race.absorb_window_active(slot);

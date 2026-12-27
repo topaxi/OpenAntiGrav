@@ -557,7 +557,7 @@ up.
 The renderer does not rely on it. A field of view in a data file is only defined at
 the shape it was authored for, and the original renders into 480x272 and nothing
 else, so any other window shape needs a choice. The choice, in
-`oag_render::camera::fit_vertical_fov`: at the PSP's aspect and anything wider the
+`oag_mesh::camera::fit_vertical_fov`: at the PSP's aspect and anything wider the
 authored value is used unchanged, and below it the vertical field opens up by
 exactly enough to hold the horizontal field the authored shape would have had.
 Without it a portrait window crops the sides away - the track edges leave the frame

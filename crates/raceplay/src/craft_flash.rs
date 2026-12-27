@@ -52,7 +52,7 @@ use crate::craft_edges::CraftEdges;
 use crate::craft_edges::Edges;
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::MAX_SHIPS;
-use oag_render::camera::shake::Side;
+use oag_mesh::camera::shake::Side;
 
 /// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
 /// (magnitude, duration in seconds, side).
@@ -87,10 +87,10 @@ impl RaceView {
             } = self.craft_flashes.edges.step(&core.sim, slot);
             let blast_at = core.sim.destroyed.blast_at;
             if wrecked {
-                if let Some(fx) = self.seat_contact_mut(core, slot) {
+                if let Some((shake, _)) = self.seat_shake_mut(core, slot) {
                     // `Ship_SetState` case 4, the local player's half: it zeroes
                     // the camera's shake duration, cancelling a running one.
-                    fx.shake.cancel();
+                    shake.cancel();
                 }
                 if blast_at == oag_title::destroyed::BlastAt::Explosion {
                     // `Ship_PlayDestroyExplosion`, on the entry to state 4.
@@ -119,12 +119,7 @@ impl RaceView {
                 self.arm_player_blast_shake(core, slot, STATE_5_SHAKE);
             }
             if blew_up && let Some((at, model)) = self.craft_flashes.wrecked_at[slot].take() {
-                let kind = if slot == player {
-                    oag_fx::flash::PLAYER_DESTROYED
-                } else {
-                    oag_fx::flash::BLAST
-                };
-                self.start_flash(kind, at);
+                self.start_flash(crate::weapon_fx::flash::blown_kind(slot, player), at);
                 self.throw_wreck_explosion(core, slot, model);
                 self.throw_gaseous_flash(core, at);
                 if slot == player {
@@ -143,9 +138,8 @@ impl RaceView {
         slot: usize,
         (magnitude, duration, side): (f32, f32, Side),
     ) {
-        if let Some(fx) = self.seat_contact_mut(core, slot) {
-            fx.shake
-                .arm_with(magnitude, duration, side, &mut fx.shake_rng);
+        if let Some((shake, rng)) = self.seat_shake_mut(core, slot) {
+            shake.arm_with(magnitude, duration, side, rng);
         }
     }
 

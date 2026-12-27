@@ -15,7 +15,7 @@ section "2026-10-26: what a Quake does to the craft it reaches".
 Landed: each craft carries `Ship::quake_lift` (`h += (raw - h) * 8 * dt`, every tick, kept
 decaying after the wave expires); the hit lands on the rising edge of `h > 0.1` in place of the
 flat `radius` test; a laid mine trips on the raw height `> 0.1`; the cockpit eye rises by `h`
-along the ship's up (`oag_render::camera::internal::eye`). Per title as
+along the ship's up (`oag_mesh::camera::internal::eye`). Per title as
 `oag_title::weapons::Weapons::quake_hit` (`QuakeHit::WaveHeight`, Pulse measured, the rest
 inherited, see the "Checked axes" row in `docs/gameplay/weapon-lineage.md`). No kick and no
 body ride: the original does neither. **Pure holds the eye level** (2026-10-26,

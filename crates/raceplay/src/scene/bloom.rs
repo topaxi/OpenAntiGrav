@@ -52,7 +52,7 @@ pub(super) struct Lanes<'a> {
 /// tangents: what `oag_post::bloom::lane_extent` scales the original's buffer by.
 ///
 /// The cameras keep the authored vertical field at or above the authored aspect and
-/// widen it below ([`oag_render::camera::fit_vertical_fov`]), so the tangent of the
+/// widen it below ([`oag_mesh::camera::fit_vertical_fov`]), so the tangent of the
 /// horizontal half angle is `max(aspect, authored)` times the authored vertical one
 /// and the vertical is `max(1, authored / aspect)` times it. Exactly `(1, 1)` for a
 /// view that is the whole area.

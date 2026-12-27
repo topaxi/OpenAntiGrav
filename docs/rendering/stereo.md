@@ -608,7 +608,7 @@ followed.
   fraction of every view's width: a two-column or four-view split shows half as
   many pixels of it as a single view. Where the eyes agree is `m00 * A / B`
   ahead of the camera, and `m00` follows the view's shape
-  (`oag_render::camera::fit_vertical_fov`): a two-row split's view is twice as
+  (`oag_mesh::camera::fit_vertical_fov`): a two-row split's view is twice as
   wide as the screen's shape and shows a wider field, so its screen depth falls at
   half the distance; two columns and four quadrants keep a single view's (within
   1%).

@@ -5,7 +5,7 @@
 //! anywhere about the craft (`oag_raceplay::photo`). It reproduces nothing from
 //! the original game and claims nothing about it.
 //!
-//! Angles use the same convention as `oag_mesh::orbit`: yaw sweeps around the
+//! Angles use the same convention as `crate::orbit`: yaw sweeps around the
 //! world Y axis and pitch lifts out of the XZ plane, so yaw and pitch both zero
 //! looks along +X with world +Y up. Roll turns the view about its own axis. The
 //! camera converts to and from the `-Z` is forward, `Y` is up orientation every
@@ -15,7 +15,7 @@ use oag_core::math::{Mat3, Mat4, Quat, Vec3, camera};
 
 // Reuses the orbit camera's limit, for the same reason: at exactly straight up
 // or down the `look_at` up vector degenerates and the view flips.
-use oag_mesh::orbit::PITCH_LIMIT;
+use crate::orbit::PITCH_LIMIT;
 
 /// How fast a free camera is being asked to move, this frame.
 ///
@@ -32,7 +32,7 @@ pub struct Motion {
     /// along the rolled up, so it is the same axis the picture shows as up.
     pub lift: f32,
     /// Radians per second, positive turning the same way as
-    /// `oag_mesh::orbit::Held::yaw_pos`.
+    /// `crate::orbit::Held::yaw_pos`.
     pub yaw: f32,
     /// Radians per second, positive tilting the view upwards.
     pub pitch: f32,

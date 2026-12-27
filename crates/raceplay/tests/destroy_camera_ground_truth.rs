@@ -21,8 +21,8 @@
 //! units from a craft on the start line, 4.1018 degrees).
 
 use oag_gameplay::PlayerInputs;
+use oag_mesh::camera::destroy;
 use oag_raceplay as race;
-use oag_render::camera::destroy;
 
 const TRACK: &str = r"Data\Environments\16_Track\track.vex";
 

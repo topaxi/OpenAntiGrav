@@ -12,11 +12,11 @@ use oag_fx::psys::{self, Cull, NearEye, ViewCone};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::weapon_fx::shield::Shell;
 use oag_raceplay::{Race, craft_fx};
-use psp::sys;
+use psp::sys::{self, GuPrimitive};
 
-use crate::flame::{Mix, Picture, Point, add_with, colour};
+use crate::flame::{Mix, Picture, Point, add_as, add_with, colour};
 use crate::scene::Weight;
-use crate::{disc, gu, view};
+use crate::{disc, gu};
 
 /// The sheet's sides: what the effects of a race with weapons take.
 pub const SIDE: u32 = 512;
@@ -27,8 +27,11 @@ const MOST_QUADS: usize = 1024;
 /// and 2.2 MB (`ports/psp/README.md`, "Memory"). A race without one stays under it.
 const LIST_QUADS: usize = 384;
 
-/// The two models a Bomb's blast stands as, out of the title's own entries.
+/// The models a Bomb's and a Plasma's blast and the Repulsor's ring stand as, out of the title's
+/// own entries.
 pub struct Blasts {
+    /// The Repulsor's field model, placed by `Race::repulsor_field_draws`.
+    repulsor: Option<disc::Circuit>,
     hemisphere: Option<disc::Circuit>,
     shockwave: Option<disc::Circuit>,
     /// The Plasma's halo and two hemispheres, in the order `Race::plasma_blast_draws` places
@@ -49,6 +52,7 @@ impl Blasts {
         let shockwave = named(named_entry.map(|entries| entries.shockwave));
         let plasma = title.weapon_models.plasma_blast_pulse;
         Self {
+            repulsor: named(title.weapon_models.repulser_field),
             hemisphere,
             shockwave,
             plasma: [
@@ -77,6 +81,14 @@ impl Blasts {
                 .fold(0.0, f32::max);
             stretch > 0.0 && cone.sees(place.w_axis.truncate(), model.reach() * stretch)
         };
+        for (place, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
+            if let Some(model) = &mut self.repulsor
+                && shown(model, place)
+            {
+                model.animate(age, disc::EVERYWHERE);
+                model.draw_faded(screen, place, alpha, weight);
+            }
+        }
         for draw in race.live_plasma_blasts(camera) {
             for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
             {
@@ -186,7 +198,7 @@ impl Shields {
             let Some(model) = model else {
                 continue;
             };
-            let place = view::model(&world.ships[slot].physics);
+            let place = oag_raceplay::hull_pose::model_matrix_of(&world.ships[slot]);
             if !cone.sees(place.w_axis.truncate(), model.reach() * scale) {
                 continue;
             }
@@ -224,6 +236,8 @@ pub struct Effects {
     shields: Option<Shields>,
     /// The collision spark, drawn from the race's own pool.
     spark: Option<Arc<psys::Effect>>,
+    /// The LeachBeam ribbon's texture, `None` where it did not load.
+    beam: Option<Picture>,
     psp_strips: bool,
     underlay: Vec<GpuVertex>,
     additive: Vec<GpuVertex>,
@@ -257,11 +271,49 @@ impl Effects {
             shields,
             sheet: Picture::of_4444(SIDE, height(&art.library), pixels),
             spark: art.spark.clone(),
+            beam: None,
             psp_strips: art.psp_strips,
             underlay: Vec::new(),
             additive: Vec::with_capacity(LIST_QUADS * 6),
             over: Vec::with_capacity(LIST_QUADS * 6),
         })
+    }
+
+    /// The LeachBeam ribbon's texture, drawn once it is here.
+    pub fn set_beam(&mut self, texture: oag_fx::exhaust::FlareTexture) {
+        self.beam = Some(Picture::of(texture.width, texture.height, &texture.rgba));
+    }
+
+    /// The LeachBeams' ribbons as one triangle strip, added to what is drawn
+    /// (`LeachBeam_SubmitStrip`'s own blend).
+    fn draw_beam(&self, race: &Race, right: Vec3, up: Vec3, weight: &mut Weight) {
+        let Some(picture) = &self.beam else {
+            return;
+        };
+        let ribbon = race.leach_ribbon_vertices(right, up);
+        if ribbon.is_empty() {
+            return;
+        }
+        weight.draws += 1;
+        weight.vertices += ribbon.len() as u32;
+        // SAFETY: inside the frame; the block holds every vertex.
+        unsafe {
+            picture.bind();
+            add_as(
+                GuPrimitive::TriangleStrip,
+                Mix::Add,
+                ribbon.len(),
+                |block| {
+                    for (i, vertex) in ribbon.iter().enumerate() {
+                        block.add(i).write(Point {
+                            uv: vertex.texcoord,
+                            colour: colour(vertex.colour),
+                            at: vertex.position,
+                        });
+                    }
+                },
+            );
+        }
     }
 
     /// Everything playing, seen by `camera`. Call after what writes depth.
@@ -348,6 +400,7 @@ impl Effects {
                 submit(list, mix, &mut room, weight);
             }
         }
+        self.draw_beam(race, right, up, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
     }

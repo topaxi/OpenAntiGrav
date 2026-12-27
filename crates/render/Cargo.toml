@@ -21,7 +21,6 @@ oag-fx-render.workspace = true
 oag-mesh.workspace = true
 oag-mesh-render.workspace = true
 oag-pulse.workspace = true
-oag-race.workspace = true
 oag-weapons.workspace = true
 anyhow.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
@@ -46,6 +45,7 @@ oag-shader-check.workspace = true
 workspace = true
 
 [dev-dependencies]
+oag-race.workspace = true
 oag-tables.workspace = true
 oag-pure.workspace = true
 oag-rcs.workspace = true

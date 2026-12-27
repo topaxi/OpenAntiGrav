@@ -24,7 +24,7 @@
 //! wrong matrices (the texels outside the surface move), and a shader that never gets the
 //! texture (it matches the procedural frame). The reference camera is the view's own, off its
 //! log, so a wrong camera agrees with itself here: that it is the right camera is
-//! `oag_raceplay`'s `tests::portal_view` and `oag_render::camera::portal`'s tests.
+//! `oag_raceplay`'s `tests::portal_view` and `oag_mesh::camera::portal`'s tests.
 //!
 //! What fails the first half: dropping the beam's or the fill's draw from `Recorder::draw_effects` or from
 //! `Scene::effects_drawn`, not attaching the stage, a stage built for a target the race pass

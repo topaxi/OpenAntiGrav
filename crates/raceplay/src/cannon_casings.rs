@@ -63,7 +63,7 @@ impl RaceView {
         projectile: &oag_weapons::projectile::Projectile,
     ) -> Option<(Vec3, Vec3)> {
         let slot = usize::from(projectile.owner);
-        if slot == 0 && self.camera_view == oag_display::display::CameraView::Internal {
+        if slot == 0 && self.rig.view == oag_display::display::CameraView::Internal {
             let body = &core.sim.world.ships.get(slot)?.physics.body;
             let model = self.ship_model_matrix_of(core, slot);
             let side = if (projectile.position - body.position).dot(body.right()) < 0.0 {

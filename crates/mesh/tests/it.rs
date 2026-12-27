@@ -30,6 +30,7 @@ mod psp2_texture_dedupe_ground_truth;
 mod psp2_window_glass_ground_truth;
 mod pure_no_fog_ground_truth;
 mod rcs_siblings_ground_truth;
+mod shake_ground_truth;
 mod track_albedo;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

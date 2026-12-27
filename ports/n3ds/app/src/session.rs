@@ -1,21 +1,22 @@
-//! A race as the simulation holds it: the field, the chase eye, the pad's state and the
-//! speed plans still to be learned. The pictures drawn of it are [`crate::world`]'s.
+//! A race as the simulation holds it: the field, the pad's state and the speed plans still to
+//! be learned. The pictures drawn of it are [`crate::world`]'s.
 
 use std::path::{Path, PathBuf};
 
+use n3ds_drive::Input;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::menu::{choice, flown, plans_file, plans_parts};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
-use n3ds_drive::{Button, Input, TICK_SECONDS};
-use oag_core::math::{Mat4, Vec3};
 use oag_display::display::CameraView;
 use oag_gameplay::MAX_SHIPS;
-use oag_raceplay::airbrake_flaps;
 use oag_raceplay::front::{Offer, Pick};
-use oag_tables::handling;
+use oag_raceplay::race_camera::Picture;
 
-use crate::{LEARNED, chase, light, ms, now, view};
+use crate::{LEARNED, light, ms, now};
+
+/// The top screen's shape.
+const TOP_ASPECT: f32 = 400.0 / 240.0;
 
 /// Takes the race's plans from the converter's file or from the one saved earlier. Where there
 /// is neither, gives where to save what is learned.
@@ -49,14 +50,7 @@ pub(crate) struct Session {
     /// mode.
     pub(crate) flown: Pick,
     pub(crate) field: Field,
-    pub(crate) views: view::Views,
-    pub(crate) camera: chase::Chase,
     pub(crate) buttons: Input,
-    pub(crate) look_back: bool,
-    /// Each craft's airbrake flaps, `0..=100`, and the player's team's authored angle and
-    /// rates, which the desktop gives the whole field.
-    pub(crate) flaps: [[f32; 2]; MAX_SHIPS],
-    pub(crate) airbrakes: oag_gameplay::AirbrakeGraphics,
     /// Where each craft stood before the first tick (`light::located`).
     pub(crate) before: [Option<usize>; MAX_SHIPS],
     pub(crate) effects: n3ds_drive::fx::Effects,
@@ -77,9 +71,6 @@ impl Session {
 
     /// The race `choice` asks for, the RACE page left on `pick`.
     pub(crate) fn of(offer: &Offer, pick: &Pick, choice: Choice) -> Result<Self, String> {
-        let file = format!("handling/{}.xml", pick.team);
-        let camera = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
-        let stats = handling::from_blob(&camera).map_err(|e| format!("{file}: {e}"))?;
         let title = offer.title();
         // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
         // loader.
@@ -100,10 +91,6 @@ impl Session {
         let flown = flown(pick, offer, &choice);
         let unsaved = saved_plans(&mut field, &flown, &choice);
         let learned = ms((now() - learning) as f64);
-        let views = view::Views::new(&stats, title.race.look_back_rig);
-        let slot = field.race.core.player_slot();
-        let ship = &field.race.core.sim.world.ships[slot].physics;
-        let camera = chase::Chase::snapped(view::target_of(ship), views.chase());
         Ok(Self {
             title,
             before: light::located(&field.race),
@@ -113,15 +100,10 @@ impl Session {
             flown,
             language: choice.language.clone(),
             choice,
-            flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
-            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
             unsaved,
             field,
-            views,
-            camera,
             buttons: Input::default(),
-            look_back: false,
         })
     }
 
@@ -146,46 +128,16 @@ impl Session {
 
     pub(crate) fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
-        let slot = self.field.race.core.player_slot();
-        self.look_back = snapshot.buttons.is_held(Button::Triangle)
-            && !self.field.race.core.sim.world.race[slot].finished;
-        let before = self.field.race.core.sim.world.ships[slot]
-            .physics
-            .body
-            .position;
         self.field.tick(snapshot);
-        let core = &self.field.race.core;
-        let phase = airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
-        airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
-        let ship = &self.field.race.core.sim.world.ships[slot].physics;
-        let target = view::target_of(ship);
-        // Farther than a craft flies in a tick: it was put back on the track.
-        if ship.body.position.distance_squared(before) > 100.0 {
-            self.camera = chase::Chase::snapped(target, self.views.chase());
-        } else {
-            self.camera
-                .advance(target, self.views.chase(), TICK_SECONDS);
-        }
     }
 
-    pub(crate) fn view(&self) -> (Mat4, f32, Vec3) {
-        let slot = self.field.race.core.player_slot();
-        self.views.of(
-            &self.field.race.core.sim.world.ships[slot].physics,
-            &self.camera,
-            self.look_back,
-            &self.field.lens,
-        )
+    /// The camera this tick leaves on the top screen.
+    pub(crate) fn picture(&self) -> Picture {
+        self.field.race.camera_picture(self.field.fov, TOP_ASPECT)
     }
 
-    /// Takes a view and snaps the chase eye to it, as the desktop's `set_camera_view`.
+    /// Takes a view, as the desktop's `set_camera_view`.
     pub(crate) fn look_from(&mut self, view: CameraView) {
-        if view == self.views.picked() {
-            return;
-        }
-        self.views.pick(view);
-        let slot = self.field.race.core.player_slot();
-        let ship = &self.field.race.core.sim.world.ships[slot].physics;
-        self.camera = chase::Chase::snapped(view::target_of(ship), self.views.chase());
+        self.field.race.set_camera_view(view);
     }
 }
