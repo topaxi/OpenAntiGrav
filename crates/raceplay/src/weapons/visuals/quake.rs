@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::quake_road::{nearest_flash, wave_sections};
+#[cfg(feature = "view")]
+use crate::weapon_fx::quake::{release_front, ride_front};
 
 /// How far from the wave's midpoint the road still lifts, in world units:
 /// `quakePointA.w`, read live off Wipeout HD's `StaticQuake` registers at two
@@ -133,47 +135,12 @@ impl RaceView {
 
 #[cfg(feature = "view")]
 impl RaceView {
-    /// Keeps [`Trigger::Quake`] and its own transform riding the travelling
-    /// wave, one instance for the whole race.
+    /// Keeps the fire of each front of the Quake wave riding it ([`weapon_fx::quake`]), with the
+    /// desktop's road lift, rings and screen flash.
     ///
-    /// Needs `core.sim.course` (to place the wave along the ring) and
-    /// `core.sim.spline` (to read the track's own width there), which is why this
-    /// cannot live in `oag_weapons::projectile::quake` at all - see that
-    /// module's own doc comment on the split.
-    ///
-    /// **Recovered position, scale and orientation.** `Quake_Update`
-    /// builds its transform from two edge points sampled across the track at
-    /// the wave's own position: position is their midpoint, scale is their
-    /// separation divided by `50.0` -
-    /// `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`'s "What
-    /// `Quake_Update` builds from those two points" section. This engine has
-    /// no per-progress edge-point record of its own the way the original's
-    /// `SplinePt` does; it recovers the same two points from
-    /// [`Spline`]'s own sample at the ring point nearest the wave's own
-    /// progress - `pos`/`lateral`/`half_width_left`/`half_width_right`, the
-    /// same fields [`oag_render::track::build_model`] already draws the
-    /// ribbon's own edges from.
-    ///
-    /// **What the `/ 50` scales, read:** the instance's extent
-    /// co-factor (`+0x2c`) and nothing else, so `WO_QUAKE`'s line emitters
-    /// spread their fire edge to edge while each fireball keeps its authored
-    /// size - see `oag_fx::psys::spawn`. Until then this fed the value
-    /// in as severity, which made every fireball `width / 50` too big and
-    /// stacked all of them on the midpoint. **Pulse on the PSP, and HD's
-    /// `WO_QUAKE`** (`oag_title::Effects::extents`, matched to a film of the
-    /// original, not read): every other source still feeds it in as severity,
-    /// by choice, until its own executable is read
-    /// (`oag_fx::psys::Effect::without_extents`). **The frame's `X` is measured**,
-    /// `normalize(B - A)`; its `Y` is the track's own up at the midpoint on
-    /// Pulse, read (see the `orient` call below), and world `+Y` on
-    /// Pure, whose anchor also sits `10` units above the road
-    /// (`oag_title::QuakeLook`, `psp-pure-usa/quake.md`).
-    ///
-    /// Releases the instance the tick the wave goes away
-    /// (`core.sim.world.quake` becomes `None`), as `Quake_Update` does
-    /// (`Psys_ReleaseHandle`, `now != 0`): the same "hand the slot back, free
-    /// the templates, let the particles fade" shape
-    /// [`crate::RaceView::advance_projectile_flares`] takes.
+    /// Needs `core.sim.course` (to place the wave along the ring) and `core.sim.spline` (to read
+    /// the track's own width there), which is why this cannot live in
+    /// `oag_weapons::projectile::quake` at all - see that module's own doc comment on the split.
     pub(crate) fn advance_quake_visual(&mut self, core: &SimRace) {
         // Where the hulls ride the wave (the title's own law, or QUAKE LIFTS SHIPS drawing
         // HD's), the road and fire sit on the line that rise is measured from.
@@ -188,9 +155,7 @@ impl RaceView {
                 if wave.is_none() || front > 0 {
                     self.quake_point[front] = None;
                     self.quake_surface[front] = None;
-                    if let Some(playing) = self.quake_effect[front].take() {
-                        self.stage.release(playing);
-                    }
+                    release_front(&mut self.stage, &mut self.quake_effect[front]);
                 }
                 continue;
             };
@@ -225,56 +190,12 @@ impl RaceView {
         if let Some(pool) = &mut self.shockwaves {
             pool.advance_quake(front, left, right, track_up, core.sim.dt);
         }
-        let scale = (right - left).length() / 50.0;
-        // The frame's `X` runs edge to edge: `Quake_Update`'s basis starts
-        // from `normalize(B - A)` as its first row (`0x0891da08`).
-        let across = right - left;
-
-        let effect = self.handles.get(Trigger::Quake).cloned()?;
-        // Where the extent law is on (Pulse on the PSP), severity stays
-        // `1.0` and the `/ 50` lands on the instance's extent co-factor, not
-        // on size or speed - see `oag_fx::psys::spawn`. Everywhere else
-        // the effect keeps what it did before that law was read: the `/ 50`
-        // as severity, by the lead's choice until those executables are read
-        // (`psys::Effect::without_extents`).
-        let stretches = effect.has_extents();
-        let severity = if stretches { 1.0 } else { scale };
-        let frame = self.handles.quake_look();
-        let frame_up = match frame.up {
-            oag_title::QuakeUp::Track => track_up,
-            oag_title::QuakeUp::World => Vec3::Y,
-        };
-        // The anchor above the road: `lift` along `frame_up` made
-        // perpendicular to the wave's across, unnormalised as the original's
-        // `(across x up) x across` is.
-        let anchor = match across.try_normalize() {
-            Some(a) if frame.lift != 0.0 => {
-                midpoint + (frame_up - a * a.dot(frame_up)) * frame.lift
-            }
-            _ => midpoint,
-        };
-        let playing = match self.quake_effect[front] {
-            None => {
-                self.quake_effect[front] = self.stage.attach(&effect, anchor, severity);
-                self.quake_effect[front]
-            }
-            Some(playing) => {
-                self.stage.follow(playing, anchor);
-                self.stage.rescale(playing, severity);
-                Some(playing)
-            }
-        };
-        // `Quake_Update` (`0x0891d268`) takes row 1 from the track record
-        // `AiTrack_LocatePosition` fills at the midpoint: `-(+0x20)`, the
-        // interpolated `down` axis negated (`vneg.q` at `0x0891daac`). Row 2
-        // is `across x Y`, row 0 `Y x row 2` - the frame `frame_x` builds.
-        // Wherever the extent law is on (Pulse's PSP, and each title that
-        // lists `WO_QUAKE` in `Effects::extents`): `frame_up` is the title's
-        // own, the track's up on Pulse and world up on Pure.
-        if let (true, Some(playing)) = (stretches, playing) {
-            self.stage.stretch(playing, scale, across);
-            self.stage.orient(playing, frame_up);
-        }
-        playing.map(|_| (midpoint, left))
+        ride_front(
+            &mut self.stage,
+            &self.handles,
+            &mut self.quake_effect[front],
+            (left, right, track_up),
+        )
+        .then_some((midpoint, left))
     }
 }

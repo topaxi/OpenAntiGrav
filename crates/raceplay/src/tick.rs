@@ -504,6 +504,10 @@ impl Race {
         let shields = self.core.sim.shields();
         self.advance_quake();
         self.core.sim.charge_weapon_damage(&shields);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if self.draws() {
+            self.fx.weapons.advance_quake(&self.core);
+        }
         #[cfg(feature = "view")]
         self.view.advance_quake_fx(&self.core);
         #[cfg(feature = "view")]

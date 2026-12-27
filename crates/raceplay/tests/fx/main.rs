@@ -987,3 +987,53 @@ fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() 
     }
     assert!(played > 100, "{played} ticks with particles");
 }
+
+const QUAKE_DIGEST: &str = "47a585e0d13691d3a2711676879553eea89be57dfbc49d3b6ebd4f28b93ea56c";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_quake_fire_rides_the_road_where_it_does_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut fires = 0;
+    for tick in 0..WEAPON_TICKS {
+        let press = tick % 900 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Quake);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for playing in race.quake_handles_for_tests().into_iter().flatten() {
+            let stage = race.stage();
+            let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) else {
+                continue;
+            };
+            fires += 1;
+            for value in at.to_array().into_iter().chain(up.to_array()) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(fires > 0, "no Quake fire");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        QUAKE_DIGEST,
+        "{fires} fire ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}

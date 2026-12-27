@@ -24,6 +24,7 @@ mod glow;
 pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
+pub(crate) mod quake;
 mod riding;
 pub mod shield;
 
@@ -176,5 +177,15 @@ impl Race {
             .zip(orbit)
             .map(|(&head, &orbit)| [head, orbit])
             .collect()
+    }
+
+    /// The Quake fire's handles, one a front, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn quake_handles_for_tests(&self) -> [Option<psys::Playing>; 2] {
+        #[cfg(feature = "view")]
+        return self.view.quake_effect;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.quake_handles();
     }
 }

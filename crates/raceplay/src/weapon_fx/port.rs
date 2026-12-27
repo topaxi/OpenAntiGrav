@@ -16,6 +16,7 @@ use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
 use super::plasma::PlasmaBlasts;
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
 use crate::handles::EffectHandles;
+use crate::quake_road::wave_sections;
 use crate::{Race, STAGE_SEED, SimRace};
 
 /// What [`Race::set_weapon_effects`] arms: everything a port's weapon effects play from.
@@ -40,6 +41,7 @@ pub(crate) struct PortWeaponFx {
     hd_bomb_blast: bool,
     pub(super) plasma: PlasmaBlasts,
     absorb: AbsorbBursts,
+    quake: [Option<psys::Playing>; 2],
     pub(super) shields: [ShipShield; MAX_SHIPS],
 }
 
@@ -70,6 +72,7 @@ impl Default for PortWeaponFx {
             hd_bomb_blast: false,
             plasma: PlasmaBlasts::default(),
             absorb: AbsorbBursts::default(),
+            quake: [None; 2],
             shields: std::array::from_fn(|_| ShipShield::default()),
         }
     }
@@ -87,6 +90,10 @@ impl PortWeaponFx {
         &[Option<psys::Playing>; MAX_PROJECTILES],
     ) {
         (&self.head, &self.orbit)
+    }
+
+    pub(super) fn quake_handles(&self) -> [Option<psys::Playing>; 2] {
+        self.quake
     }
 
     fn weapon_stage(&mut self) -> (WeaponStage<'_>, Riders<'_>) {
@@ -170,6 +177,34 @@ impl PortWeaponFx {
             let projectile = &core.sim.world.projectiles.slots[slot];
             if bounced_this_tick(projectile.kind, before.bounces[slot], projectile.bounces) {
                 self.weapon_stage().0.play_bounce(projectile);
+            }
+        }
+    }
+
+    /// The fire riding the Quake wave's fronts, after the simulation has moved the wave.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn advance_quake(&mut self, core: &SimRace) {
+        if !self.armed {
+            return;
+        }
+        let rides = core.sim.quake_hit.rides_wave();
+        let wave = core.sim.world.quake;
+        let sections = wave.map_or([None; 2], |wave| wave_sections(core, &wave, rides));
+        for (front, section) in sections.into_iter().enumerate() {
+            match section {
+                Some(section) => {
+                    super::quake::ride_front(
+                        &mut self.stage,
+                        &self.handles,
+                        &mut self.quake[front],
+                        section,
+                    );
+                }
+                None if wave.is_none() || front > 0 => {
+                    super::quake::release_front(&mut self.stage, &mut self.quake[front]);
+                }
+                None => {}
             }
         }
     }
