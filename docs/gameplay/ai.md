@@ -9592,6 +9592,48 @@ not traced: craft that used to lose ground on the walls now stay in the pack and
 more of its weapons and bumps. Omega's pool is refilled during a race, so there the
 losses exceed the pool's fall.
 
+### A craft put down on a route (2026-12-27)
+
+A put-back or a jump tells the driver where the craft now is (`RaceSim::reseat`). It read the
+ring's nearest sample alone, so a craft put back on the other arm of a fork, or on a deck over
+or under the ring, was told it was on the ring and steered for that road, some of the time back
+down the lap.
+
+`RaceSim::route_under` now names the route when a route's road holds the position and the
+ring's does not. A road holds a position when it is within that sample's width, within 16 units
+of its surface and within 12 units along it (both chosen; the test is the re-commit's placement
+test). The craft is then seated on the route's line as `seat_on_route` seats it. Everything
+else, shared mouths included, is read as before: the ring's nearest sample. The route is taken
+whether or not it has a verified speed plan, since the craft is already on it.
+
+Callers: both put-backs (the `Reset` state and our rescues) and `move_to` (jumps), for our
+driver and the original's alike, since both fly `line_of`. A network correction does not come
+through here: it adopts the server's whole driver state, route included.
+
+Measured 2026-12-27, Phantom, slot 0 put back with a 200 units/s latch at every tenth sample of
+each arm that is 24 units or more from the ring, then watched for 300 ticks. Ticks moving
+against the lap, wall contact ticks and further put-backs, before and after:
+
+| Circuit | Places | Against | Wall | Put-backs |
+| --- | ---: | --- | --- | --- |
+| A track file of ours with four forks on two levels (not in this repository) | 229 | 14453 to 0 | 19669 to 0 | 13 to 0 |
+| 2048 `mall` | 642 | 63 to 12 | 382 to 1 | 39 to 0 |
+| HD Anulpha Pass | 85 | 142 to 16 | 57 to 5 | 26 to 0 |
+| Pulse `05_Track` | 67 | 0 to 0 | 36 to 0 | 3 to 0 |
+| Pulse `07_Track` | 50 | 0 to 0 | 2310 to 1394 | 1 to 0 |
+| Pulse `14_Track` | 44 | 0 to 0 | 22 to 0 | 0 to 0 |
+
+The disc rows read "against" through the lap tracker's road, which after a teleport can still
+match the place the craft left, so their small remainders are upper bounds. The first row
+reads it off the spline's nearest tangent, and its ring put-backs (124 places) show 0 against
+and no wall contact both before and after. `07_Track`'s arm has no verified plan, so our driver
+flies it on the corner model and still touches its walls.
+
+Pinned by `tests::put_back_road` (Pulse `05_Track`, `07_Track`, `14_Track`, HD Anulpha Pass,
+2048 `mall` and a forked copy of our own oval). On the disc circuits the fix shows in the seat;
+their three tested places each did not drive backwards without it. 2048 is checked here; Omega
+runs the same code on the same circuit layouts and was not run.
+
 ### A route's plan learned on its driven stretch only: built, measured, not adopted (2026-10-31)
 
 **Today's law stands**: a route's plan is learned over a whole lap of its line
