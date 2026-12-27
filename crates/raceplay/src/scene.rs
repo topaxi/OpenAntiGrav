@@ -99,6 +99,8 @@ pub(crate) struct FrameWork {
 #[derive(Debug)]
 pub struct Scene {
     track: Drawable,
+    /// The frustum-test sphere of each of the circuit's spot lights (`crate::spot_lights`).
+    spot_spheres: Vec<(oag_core::math::Vec3, f32)>,
     /// The buffer every drawable the frame writes a scene block into reads it from, a block
     /// per view and per kind - see [`SceneBlocks`] and `scene_blocks.rs`.
     scene_blocks: SceneBlocks,
@@ -857,6 +859,7 @@ impl Scene {
             .map(|hull| crate::sh_probes::ShAmbient::new(device, hull));
         let light_select = crate::light_select::LightSelect::new(device, &track_model.light_bounds);
         let spot_lights = crate::spot_lights::words(track_model.spot_lights.as_deref());
+        let spot_spheres = crate::spot_lights::cull_spheres(track_model.spot_lights.as_deref());
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
@@ -1351,6 +1354,7 @@ impl Scene {
             split_logs: std::cell::RefCell::default(),
             split_upload: std::cell::RefCell::default(),
             track,
+            spot_spheres,
             visibility,
             ships,
             boost,

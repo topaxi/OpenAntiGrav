@@ -9,6 +9,10 @@ pub const COOKIE_SIZE: usize = 64;
 
 const VEC4S_PER_LIGHT: usize = 7;
 
+/// Byte offset of the word whose bit `i` says light `i` passes this view's frustum test; a light
+/// with a clear bit lights nothing.
+pub const VISIBILITY_OFFSET: u64 = 4;
+
 /// Bytes of the block: the count, [`MAX_SPOTS`] lights and the cookie.
 pub const SPOT_TABLE_BYTES: u64 =
     (16 + MAX_SPOTS * VEC4S_PER_LIGHT * 16 + COOKIE_SIZE * COOKIE_SIZE) as u64;
@@ -38,6 +42,8 @@ pub fn words(lights: &[SpotEntry], cookie: &[u8]) -> Vec<u32> {
     let mut out = vec![0u32; SPOT_TABLE_BYTES as usize / 4];
     let count = lights.len().min(MAX_SPOTS);
     out[0] = count as u32;
+    // Every light in view until a race says otherwise (`VISIBILITY_OFFSET`).
+    out[VISIBILITY_OFFSET as usize / 4] = u32::MAX;
     for (k, light) in lights.iter().take(count).enumerate() {
         let [x, y, z] = light.position;
         let [r, g, b] = light.colour;

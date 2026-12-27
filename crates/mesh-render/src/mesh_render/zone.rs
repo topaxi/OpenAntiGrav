@@ -407,6 +407,18 @@ pub struct RebindResources {
     stage: [wgpu::TextureView; 2],
 }
 
+impl RebindResources {
+    /// Says which spot lights this view's frustum holds, a bit per light
+    /// (`super::spot_table::VISIBILITY_OFFSET`).
+    pub fn write_spot_visibility(&self, writes: &dyn oag_gpu::writes::Writes, mask: u32) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::VISIBILITY_OFFSET,
+            &mask.to_le_bytes(),
+        );
+    }
+}
+
 /// Bind group 2 itself, from the stage's two arrays and everything
 /// [`RebindResources`] keeps underneath them. The one assembly
 /// [`scene_bind_group`]'s initial build and [`rebind`]'s later one share, so

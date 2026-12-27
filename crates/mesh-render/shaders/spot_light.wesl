@@ -41,6 +41,9 @@ fn spot_sum(world: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, pair: u32) -
             continue;
         }
         let i = entry - 1u;
+        if ((spot_table.count.y >> i) & 1u) == 0u {
+            continue;
+        }
         let rows = spot_table.lights[i].rows;
         let q = rows[0] * world.x + rows[1] * world.y + rows[2] * world.z + rows[3];
         if q.w <= 0.0 {

@@ -42,6 +42,8 @@ pub struct SpotLight {
     /// `1 / (outer - inner)`: the light's strength is
     /// `saturate((outer - distance) * inverse_range)`.
     pub inverse_range: f32,
+    /// The cone's full angle in radians.
+    pub cone_angle: f32,
     /// The gobo texture the file names.
     pub cookie: String,
     /// The `.vex` `wospot` node's ID word.
@@ -93,6 +95,7 @@ pub fn spot_lights(data: &[u8]) -> Result<Vec<SpotLight>> {
                 colour: vec3(r + COLOUR),
                 outer: big.f32(data, r + FALLOFF),
                 inverse_range: big.f32(data, r + FALLOFF + 4),
+                cone_angle: big.f32(data, r + FALLOFF + 8),
                 cookie: String::from_utf8_lossy(&data[path..end]).into_owned(),
                 id: big.u32(data, r + ID),
             })

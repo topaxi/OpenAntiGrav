@@ -45,6 +45,28 @@ never dim a surface**; the cone and the cookie bound the light. The engine does 
 A measured control: with the radius applied as authored, Metropia's lap-83 picture loses the
 right half of the lit road that the original draws; with the distance at 1 it matches.
 
+### Which lights a draw takes
+
+Read on 2026-12-27 from the HD EU executable, confidence 85.
+
+- A chunk's render block lists at most two lights on every circuit that has any (census of all
+  ten `.rcsmodel` files with a table: lists of one or two, none longer).
+- Once a frame `0x00410f70` tests a sphere for each light against the view frustum
+  (`0x005bd0d8`) and sets bit 0 of the record's `+0xf4` where it passes. The sphere is centred on
+  the light with radius `outer / cos(angle / 2)`, `outer` and `angle` being words 0 and 2 of
+  `+0xe0` (`cos` is `0x0042fbf0` with `r4 = 1`, the 0.5 is at `0x007b4560`).
+- `0x003fdae8` then walks the chunk's list and skips a light whose bit is clear
+  (`0x003ff2a0`-`0x003ff2ac`), stopping at two.
+
+So a light behind the camera lights nothing, even on road ahead that lists it, which matters
+because no distance term would otherwise dim it (below). The same function has a second path for
+chunks whose light-block flag has bit `0x80` or `0x40`, testing spheres against the chunk's
+bounds; none of the 41 lit chunks checked on Moa Therma Reverse sets either. Not read further.
+
+Wired as a per-view mask. On the 144 HD tour poses it changes no pixel (2026-12-27): no light
+whose sphere misses the view reaches anything drawn at those poses. A mask forced to zero does
+remove the light, so the word reaches the shader.
+
 ### What does not fit yet
 
 At Chenghou Project Reverse lap-50 the road tens of units ahead stays brighter than the original's
@@ -52,6 +74,11 @@ At Chenghou Project Reverse lap-50 the road tens of units ahead stays brighter t
 from the craft and, with the distance at 1, reach the road they are listed on. The program gives no
 distance term to explain the fade; the cookie, the cone and the per-light shadow map are the
 places left to read.
+
+Moa Therma Reverse lap-50 is worse with the light than without (mean grey 7.07 to 11.12): ours
+lights a wall panel and a strip of road beside the craft that the original leaves dark. The one
+light there is 78 units away, inside its radius and the view. The per-light shadow map, not drawn
+here, is the unread candidate.
 
 ## What is ours
 

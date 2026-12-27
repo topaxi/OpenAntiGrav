@@ -399,6 +399,20 @@ fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
         (0, 0, 0),
         "a chunk that lists no light takes none"
     );
+    let mut hidden = words.clone();
+    hidden[spot_table::VISIBILITY_OFFSET as usize / 4] = 0;
+    let culled = draw_with(
+        &device,
+        &queue,
+        &listed,
+        black_rig(),
+        maps(Some(&hidden[..])),
+    );
+    assert_eq!(
+        (culled[0], culled[1], culled[2]),
+        (0, 0, 0),
+        "a light outside the view lights nothing"
+    );
 }
 
 /// Identity camera and model, so clip space is model space.
