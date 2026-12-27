@@ -262,6 +262,34 @@ mod tests {
     use super::*;
     use oag_title::save_icon::ProgramPicture;
 
+    #[test]
+    fn a_race_takes_its_own_colour_through_to_the_draw() {
+        let entry = |src| image(src, vec![255; 4 * 4 * 4], 4, 4);
+        let front = Sheet::build_with(&[], vec![entry(PROFILE), entry(RACE)], &mut Vec::new());
+        let sheet = Sheet::build_with(&[], overlay_images(Some(&front)), &mut Vec::new());
+        let sampled = |racing| {
+            let drawn = draw(
+                &sheet,
+                Source::Records,
+                racing,
+                (960.0, 544.0),
+                Spot::PSP,
+                1.0,
+            );
+            let Some(Draw::Sprite { uv, .. }) = drawn else {
+                panic!("a picture: {drawn:?}");
+            };
+            uv
+        };
+        let of = |src: &str| {
+            let placed = sheet.get(src).expect(src);
+            let (width, height) = (placed.width as f32, placed.height as f32);
+            placed.sheet_rect([0.0, 0.0, width, height])
+        };
+        assert_eq!(sampled(false), of(PROFILE));
+        assert_eq!(sampled(true), of(RACE));
+    }
+
     /// Pure's picture with a check that no disc's bytes pass.
     static REFUSED: ProgramPicture = ProgramPicture {
         crc32: !oag_pure::save_icon::PICTURE.crc32,

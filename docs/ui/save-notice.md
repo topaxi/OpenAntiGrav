@@ -113,7 +113,7 @@ the same pulse, under our own wording.
 
 **The PlayStation 2's Pulse is not measured.** Its disc ships no entry `0x075EFED6` and no
 picture with those pixels. It ships `data/hud/textures/memstick` (128x128, a white Memory Stick
-with a label window, also on the PSP), and its text speaks of a memory card, so either stick may
+with a label window, also on the PSP), and its `MC_AUTOSAVING` string speaks of a "memory card (PS2)", so either stick may
 be the wrong picture there. Ours keeps the model's texture until the original is seen saving.
 
 **Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
