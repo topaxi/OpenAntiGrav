@@ -20,8 +20,18 @@ code lines (tests, docs and comment lines left out):
   each other), and a bonus where it pins a count;
 - a file the branch itself changed goes first.
 
-The best are taken while the estimate (`gpu-vram` seconds over the cap, the rest over 8) is
-under 180 s; the rest that matched are named. Times come from the newest
+A change to `crates/mesh/src/`, `crates/mesh-render/src/` or a `.wesl`/`.wgsl` shader there
+takes every test file that calls `model_digest::` first, over the budget if need be: the
+digests of `model_digests.tsv` move with what a build hands the renderer, and such a test
+shares little text with the diff. Before this (2026-12-27) a one-line change to
+`mesh/material.rs` left `hd_water_ground_truth` among the matches that did not fit. A change
+in `crates/rcs` or `crates/vex` alone does not force them.
+
+The best of the rest are taken while the estimate (`gpu-vram` seconds over the cap, the rest over 8) is
+under 180 s; the rest that matched are named. `--run` with nothing to run (an empty diff, as
+when the base contains `HEAD`, or no matching test) exits 3 and says which. It runs at most 8
+tests at once (`NEXTEST_TEST_THREADS` overrides): at the machine's default count the picks
+outgrew a 20 GiB memory scope. Times come from the newest
 `target/test-data*.log` of any worktree. A test file left out below a taken one is left out
 of the filter too.
 
