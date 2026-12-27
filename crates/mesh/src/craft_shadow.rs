@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use oag_core::math::{Mat4, Quat, Vec3};
+use oag_core::math::{Mat4, Vec3};
 use oag_vex::shadow_occluder::Occluder;
 
 use crate::mesh::GpuVertex;
@@ -24,6 +24,15 @@ use crate::mesh::GpuVertex;
 /// Applied along the *surface normal*, not world up, so it keeps its meaning
 /// on a banked corner and inside a loop.
 pub const LIFT: f32 = 0.15;
+
+/// How many units nearer the eye than it stands a hull's polygon is depth-tested
+/// (`shadow.wesl` reads it from the vertex's `lit`).
+///
+/// The polygon is laid on the collision floor and the road a player sees stands proud of that
+/// by more than [`LIFT`] on parts of every Pure circuit. The original marks its shadow against
+/// the drawn road's own depth, so it cannot be buried. **Chosen, not measured**
+/// (`docs/rendering/shadows.md`, "The drawn road stands above the collision floor").
+pub const DEPTH_PULL: f32 = 2.0;
 
 /// How far above its own ride height a craft keeps any shadow at all, as a
 /// multiple of that height.
@@ -86,8 +95,16 @@ pub struct Placement {
 /// then draws one clip-space quad (`Shadow_DrawWipe`) that blends black over the marked
 /// pixels by a fixed factor: the float `0.38` times 255, truncated to `96`, so a marked
 /// pixel keeps `159/255` of its colour. Read in both Pulse builds and seen in a GE dump of
-/// a live frame (`docs/ghidra/functions/psp-pulse-usa/shadow-wipe.md`, "The law").
+/// a live frame (`docs/ghidra/functions/psp-pulse-usa/shadow-wipe.md`, "The law"). A circuit's
+/// `shadow` locator puts its own number in place of the `0.38` ([`Occluder::darkness`]).
 pub const HULL_DARKNESS: f32 = 1.0 - 159.0 / 255.0;
+
+/// What the quad takes from a pixel for a shadow `darkness` dark: truncated to a byte, as
+/// [`HULL_DARKNESS`] is from `0.38`.
+#[must_use]
+pub fn quad_darkness(darkness: f32) -> f32 {
+    1.0 - (255.0 - (darkness.clamp(0.0, 1.0) * 255.0).trunc()) / 255.0
+}
 
 /// One craft's authored hull, and where its shadow lands.
 ///
@@ -101,23 +118,16 @@ pub struct Cast<'a> {
     pub hull: &'a Occluder,
     /// Model to world for the craft the hull belongs to.
     pub model: Mat4,
-    /// The axis to project along on level ground: `oag_pulse::shadow::WORLD_AXIS`
-    /// on Pulse. Not turned by [`Self::model`], so a craft's heading does not
-    /// change where its shadow falls; the hull's silhouette is found against
-    /// the same direction in the hull's own space.
-    ///
-    /// **Measured on level ground only.** [`hull_triangles`] carries it with
-    /// the road's tilt (the rotation taking up to [`Self::normal`]), which is
-    /// the identity on a level road and **chosen, not measured** on a bank: a
-    /// world-down axis thrown at a 52 degree wall slides the shadow five units
-    /// down the slope, over road the polygon is not conformed to. See that
-    /// constant for what was measured.
+    /// The world direction the shadow is thrown: what the circuit's `shadow` locator gives,
+    /// or `oag_pulse::shadow::WORLD_AXIS` where it has none. Neither [`Self::model`] nor the
+    /// road's bank turns it (`docs/rendering/shadows.md`, "The direction is the world's on a
+    /// bank too"); the hull's silhouette is found against the same direction in its own space.
     pub axis: Vec3,
-    /// Where the craft's own downward cast hit the surface.
+    /// Where the ray along [`Self::axis`] from the craft meets the road.
     pub contact: Vec3,
     /// That surface's normal.
     pub normal: Vec3,
-    /// [`fade`]'s result, as for a blob.
+    /// How much of [`Self::darkness`] is drawn, `0..=1`: 1 for a hull at any height.
     pub strength: f32,
 }
 
@@ -125,7 +135,7 @@ impl Cast<'_> {
     /// How much of the light under it the shadow takes, `0..=1`.
     #[must_use]
     pub fn darkness(&self) -> f32 {
-        self.strength * HULL_DARKNESS
+        self.strength * quad_darkness(self.hull.darkness)
     }
 }
 
@@ -180,7 +190,7 @@ pub fn hull_triangles_with(
             // the shape is the polygon rather than an image. See
             // `Pipeline::new`.
             texcoord: [0.5, 0.5],
-            lit: 0.0,
+            lit: DEPTH_PULL,
             ..bytemuck::Zeroable::zeroed()
         });
     })
@@ -198,15 +208,8 @@ pub fn hull_corners(cast: &Cast, scratch: &mut HullScratch, mut corner: impl FnM
         ..
     } = scratch;
     let normal = cast.normal.normalize_or_zero();
-    // The direction in world space is the axis, carried with the road's tilt
-    // (see [`Cast::axis`]); the hull's own space sees it through the craft's
-    // inverse rotation.
-    let tilt = if normal == Vec3::ZERO {
-        Quat::IDENTITY
-    } else {
-        Quat::from_rotation_arc(Vec3::Y, normal)
-    };
-    let direction = (tilt * cast.axis).normalize_or_zero();
+    // The hull's own space sees the world's axis through the craft's inverse rotation.
+    let direction = cast.axis.normalize_or_zero();
     let local_axis = cast
         .model
         .inverse()

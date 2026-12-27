@@ -137,8 +137,8 @@ const FALLOFF_SIZE: u32 = 64;
 /// One craft's authored shadow hull per grid slot, where its model carries one.
 ///
 /// **The `original` tier's geometry**, read out of the same `.vex` the hull
-/// mesh comes from: a `Dynamic Shadow Occluder` `0x3c3` node, which 119 of the
-/// Pulse disc's 129 are. A model with none contributes `None` and the report
+/// mesh comes from: a `Dynamic Shadow Occluder` node (`0x3c3` on Pulse, `0x375` on Pure), which 119 of
+/// the Pulse disc's 129 are. A model with none contributes `None` and the report
 /// says so - a craft with no authored hull casts no `original` shadow rather
 /// than borrowing another team's.
 ///
@@ -238,6 +238,27 @@ pub fn assets(
     }
 }
 
+/// Points and darkens `shadows`' craft hulls as the circuit in `track_blob` says: its `shadow`
+/// locator, which four of Pure's circuits carry and none of Pulse's. A circuit without one leaves the
+/// direction and the darkness every hull starts with (`docs/rendering/shadows.md`, "Pure's
+/// craft").
+pub fn take_circuit_light(shadows: &mut Assets, track_blob: &[u8], report: &mut Vec<String>) {
+    if shadows.hulls.iter().all(Option::is_none) {
+        return;
+    }
+    let Some(light) = oag_vex::track_shadow::ShadowLight::of_model(track_blob) else {
+        return;
+    };
+    shadows.ship_axis = Some(light.direction.map(|axis| -axis));
+    for hull in shadows.hulls.iter_mut().flatten() {
+        hull.darkness = light.darkness;
+    }
+    report.push(format!(
+        "craft shadows: {:.2} dark along {:?}, the circuit's own",
+        light.darkness, light.direction
+    ));
+}
+
 /// What a race's shadows are built from: what [`assets`] read off the craft, how many
 /// texels the maps get, and how the craft's title shades a hull.
 #[derive(Debug, Default)]
@@ -250,9 +271,11 @@ pub struct Assets {
     /// own model carries one. `None` where it does not, and the load report says which: a
     /// craft with no `Dynamic Shadow Occluder` casts no `original` shadow.
     pub hulls: Vec<Option<Occluder>>,
-    /// The axis the craft maps are cast along where the circuit authors one apart from its
-    /// sun: 2048's `Lighting.Ship shadow direction`, towards the light, unit length. `None`
-    /// casts along the circuit's sun.
+    /// The axis the craft's shadows are cast along where the circuit authors one apart from its
+    /// sun, towards the light, unit length: 2048's `Lighting.Ship shadow direction` for the craft
+    /// maps, a PSP circuit's `shadow` locator for the hulls ([`take_circuit_light`]). `None`
+    /// casts the maps along the circuit's sun and the hulls along
+    /// [`oag_pulse::shadow::WORLD_AXIS`].
     pub ship_axis: Option<[f32; 3]>,
     /// The player's `graphics.shadow_resolution` ([`crate::Options::shadow_resolution`]).
     pub resolution: oag_display::display::ShadowResolution,

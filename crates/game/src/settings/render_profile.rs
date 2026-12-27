@@ -210,14 +210,14 @@ pub struct RenderProfile {
     /// of the reasons this table exists. It is render-cost-sensitive the way
     /// [`Self::msaa`] is - a quad per craft on a grid of eight is eight extra
     /// blended draws - and, unlike a shutter fraction, *what a value means
-    /// depends on the title*: the `original` tier still to come is 129
-    /// authored occluder hulls on Pulse, a shadow-map pipeline on HD/Fury,
-    /// a track-proximity projection on 2048, and honest absence on Pure. One
-    /// shared value could not carry that.
+    /// depends on the title*: the `original` tier is authored occluder hulls
+    /// on Pulse and Pure, a shadow-map pipeline on HD/Fury and a
+    /// track-proximity projection on 2048. One shared value could not carry
+    /// that.
     ///
     /// **Defaults per title, from [`oag_title::Title::original_shadows`]:**
-    /// `original` where that tier is built and draws (Pulse, HD/Fury, 2048),
-    /// `off` where it is not (Pure authors no shadow; Omega is unbuilt).
+    /// `original` where that tier is built and draws (Pulse, Pure, HD/Fury,
+    /// 2048), `off` where it is not (Omega).
     /// A generated falloff is never a default - see
     /// [`oag_display::display::Shadows::Off`]. The serde default of an absent
     /// key is `off`; [`seed_shadow_defaults`] and [`RenderProfile::for_title`]

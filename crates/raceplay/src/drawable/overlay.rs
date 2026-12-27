@@ -2,7 +2,7 @@
 //! `oag_fx::hull_overlay` and `race::scene::absorb_overlay` - plus the
 //! every-list draw loop it shares with [`Drawable::draw_additive`].
 
-use oag_mesh::mesh::{self, DrawCall};
+use oag_mesh::mesh;
 
 use super::{ChunkSet, DrawSections, Drawable, Frustum, SceneStats, ViewBlock, VisibleSet};
 
@@ -19,6 +19,7 @@ pub(crate) struct TrackCull<'a> {
 /// Which of the circuit's draw lists an extra pass's `sources` index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SourceList {
+    /// The opaque list and, past its end, the blended one ([`oag_render::shine::TrackPass`]).
     Opaque,
     Blended,
 }
@@ -229,26 +230,27 @@ impl Drawable {
         (list, sources): (SourceList, &'a [usize]),
         cull: TrackCull<'a>,
     ) -> impl Iterator<Item = usize> + 'a {
-        let (draws, mask): (&[DrawCall], &[u64]) = match list {
-            SourceList::Opaque => (
-                &track.model.draws,
-                cull.sections.map_or(&[], |s| &s.opaque[..]),
-            ),
-            SourceList::Blended => (
-                &track.model.transparent_draws,
-                cull.sections.map_or(&[], |s| &s.transparent[..]),
-            ),
+        let opaque = match list {
+            SourceList::Opaque => &track.model.draws[..],
+            SourceList::Blended => &[],
         };
+        let blended = &track.model.transparent_draws[..];
+        let (solid_mask, blended_mask): (&[u64], &[u64]) = cull
+            .sections
+            .map_or((&[], &[]), |s| (&s.opaque, &s.transparent));
         let shows = track.shows(block);
         sources
             .iter()
             .enumerate()
             .filter_map(move |(index, &source)| {
-                let circuit = &draws[source];
+                let (circuit, sections) = match source.checked_sub(opaque.len()) {
+                    None => (&opaque[source], DrawSections::at(solid_mask, source)),
+                    Some(past) => (&blended[past], DrawSections::at(blended_mask, past)),
+                };
                 let shown = shows.draw(circuit)
                     && oag_mesh::pvs::visible(
                         circuit,
-                        DrawSections::at(mask, source),
+                        sections,
                         cull.set,
                         cull.chunks,
                         cull.frustum,

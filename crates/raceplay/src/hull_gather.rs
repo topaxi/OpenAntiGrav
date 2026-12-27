@@ -68,7 +68,8 @@ impl HullGather {
         slots.clear();
         vertices.clear();
         if hulls.iter().any(Option::is_some) {
-            let placements = race.core.sim.shadow_placements_of(
+            let placements = race.core.sim.hull_placements_of(
+                axis,
                 |slot| race.view.ship_tick_body(&race.core, slot),
                 |slot| race.view.wreck_gone(slot),
             );
@@ -103,7 +104,11 @@ impl HullGather {
         if !hulls.iter().any(Option::is_some) {
             return Vec::new();
         }
-        let placements = race.shadow_placements();
+        let placements = race.core.sim.hull_placements_of(
+            axis,
+            |slot| race.view.body_between(&race.core, slot),
+            |slot| race.view.wreck_gone(slot),
+        );
         let mut vertices = Vec::new();
         project(
             race,

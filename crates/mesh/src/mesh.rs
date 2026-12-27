@@ -468,6 +468,7 @@ pub mod ship_skin;
 pub mod sky_cube;
 pub mod sky_paraboloid;
 pub mod sun_occlusion;
+pub mod track_shadow;
 pub mod vex_sea;
 pub mod vex_water;
 pub mod water_normal;

@@ -1601,20 +1601,14 @@ values = ["full", "half"]
 # can read worse than a soft circle on a track whose floor curves under the
 # craft.
 #
-# Two of the design's four tiers are missing on purpose. `original` - Pulse's
-# 129 `Dynamic Shadow Occluder` hulls, HD's shadow-map jobs - and `mapped`, an
-# opt-in cascaded shadow map, are designed and unbuilt, and a row for
-# infrastructure that is not there is worse than no row (ADR-0013).
-#
 # `blob` plays the disc's own silhouette where there is one: Wipeout HD ships
 # nine `ambient_shadow.gtf`, one per team. Every other title gets a generated
-# falloff, which is this project's and is why `off` is the default.
+# falloff, which is this project's.
 #
-# `original` is the craft's own authored `Dynamic Shadow Occluder` hull,
-# projected along the direction the executable authors - and it is built **on
-# Pulse only**. On a title with nothing built it draws nothing and the load
-# report says so, rather than quietly becoming `blob`; on Wipeout Pure that is
-# also the correct picture, since it authors no shadow class at all.
+# `original` is what the title itself draws: on Pulse and Pure the craft's own
+# authored `Dynamic Shadow Occluder` hull along the circuit's direction, on HD
+# and 2048 their own maps. It is the default where `Title::original_shadows` says
+# it is built.
 #
 # `mapped` is this project's own: a shadow map everything casts into and
 # everything reads, offered on every title because it asks the disc for nothing

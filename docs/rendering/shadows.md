@@ -3,11 +3,10 @@
 > **Design, and now mostly status.** Steps 1-6 of [the plan](#the-plan-in-order)
 > have landed: the census, the setting (`graphics.shadows`), the `blob` tier,
 > the occluder's record arrays and its runtime reader, the 2048 measurement,
-> and - on **Pulse only** - `original`. **`mapped` (step 7) is still design
-> **All four tiers are built.** `original` draws on Pulse, HD/Fury and 2048 by
+> and - first on Pulse - `original`. **`mapped` (step 7) is still design
+> **All four tiers are built.** `original` draws on Pulse, Pure, HD/Fury and 2048 by
 > each title's own mechanism - authored occluder hulls, a coverage map, the
-> road's sun-occlusion atlas on the hull - and on Pure it draws nothing and the
-> load report says so.
+> road's sun-occlusion atlas on the hull.
 > `mapped` is this project's own and works on every title. How many texels the
 > maps get is its own setting, [Shadow resolution](#shadow-resolution).
 > The page was written before any of it, so the setting's shape was agreed
@@ -53,7 +52,7 @@ fraction of one tick.
 | --- | --- | --- | --- |
 | `off` | nothing | - | - |
 | `blob` | each craft | HD: the disc's own `ambient_shadow.gtf`; 2048 and Omega: theirs for the Zone craft. Elsewhere: a generated radial falloff, **as a substitute for a missing asset only** | the track ribbon under the craft |
-| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: **nothing, and it says so** | per title |
+| `original` | what the title itself authors | Pulse and Pure: `Dynamic Shadow Occluder` hulls (`0x3c3` and `0x375`), a craft's own ("Pure's craft") and, on Pure, a circuit's ("A circuit's own shadows"). HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). | per title |
 | `mapped` | what moves: craft, wrecks, weapon bodies, the circuit's animated parts (since 2026-10-25; every mesh before) | a two-layer depth map rendered from the light | every mesh in the scene |
 
 **`mapped` is a change of *scope*, not a promotion over `original`.** On a title
@@ -64,8 +63,7 @@ and in doing so **discards art the disc authored**. See
 
 **The default is per title (decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
-and HD/Fury `original`; Pure `off` (it authors no shadow, so `original` would
-draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
+and HD/Fury `original`; Pure `original` since 2026-12-27; 2048 `original` since 2026-12-08 (the
 road's sun-occlusion atlas on the hull, matched against 15 pairs); Omega `off` (its road `S`
 is not built - see "2048's and Omega's `original`" below). The answer is
 `oag_title::Title::original_shadows`, applied by the game's per-title render
@@ -98,20 +96,80 @@ Measured across all 382 version-6 `.vex` files in every `.wad` on
 | `lensflare` `0x3de` | **0** | inert |
 | `DirectionalLight` `0x131` | 142 | already a converged negative; see the roadmap |
 
-Wipeout Pure authors **none of the seven**, across all 222 of its `.vex` files
-on `pure-psp-eu.chd`. Its shadow tier is honest absence, stated in the loader
-report and not substituted for.
+Wipeout Pure authors the first two under its own class ids: `Dynamic Shadow Occluder` is `0x375` and `shadow`
+`0x37d`, 133 hulls and 4 locators across the 222 `.vex` files of `pure-psp-eu.chd`. **A sweep for Pulse's ids
+reads zero of both**, which is how this page once called Pure's shadow tier absent: the ids follow each title's
+own class table ([`pure-status.md`](../formats/pure-status.md)), so read them off `oag_vex::vex::classes_of`. The
+test pins the file count per disc as well, because a walk that covers less also returns a plausible zero.
 
-**That zero took a version filter to earn, and the first attempt at it was a
-false negative.** Pulse is version 6 throughout; Pure is version 4 with 15
-version-3 files ([`pure-status.md`](../formats/pure-status.md)), so a sweep
-hard-coded to version 6 walks **zero** Pure files and reports zero occluders -
-which reads exactly like the finding. Searching Pure for *Pulse's* class ids is
-sound because the exporter's 22 class names are one contiguous run in `BOOT.BIN`
-that is identical string for string and index for index on both titles, with
-ids running consecutively along it. The test pins the file count per disc for
-this reason: a walk that covers less now fails on the count rather than
-returning a plausible zero.
+### A circuit's own shadows
+
+Six Pure circuits author hulls that stand on the track and shade it: Sol 2 (9), Sebenco Climb (5), Citta Nuova
+(10), Chenghou Project (20), Modesto Heights (2) and Vineta K (4). Sol 2's throw the wide band across the road a
+third of the way round. The law and its evidence are in
+[shadow-occluder.md](../ghidra/functions/psp-pure-usa/shadow-occluder.md): a volume per hull along the locator's
+direction, then one black quad at the locator's darkness over the scene layer.
+
+Hulls and light both stand still, so ours cuts the shadow into the circuit once, at load:
+`oag_vex::track_shadow` reads the hulls, and `oag_mesh::mesh::track_shadow::darken` splits every scene-layer
+triangle at each volume's sides and multiplies the vertex colours inside by what the quad leaves. No pass and no
+shader is added, so a frame costs only the extra triangles (8,209 on Sebenco Climb, the most of any circuit). It
+is the circuit's art, not a craft's shadow: the SHADOWS setting does not switch it off, and the title rule is
+`Looks::circuit_shadow_hulls`.
+
+Three things differ from the original:
+
+1. The quad darkens the fogged colour; ours fogs the darkened one. They agree where the fog is thin.
+2. A craft inside the shadow is darkened by the original and not by ours, and the craft's own shadow on road
+   the circuit already shades darkens it a second time in ours. The original's one quad darkens a pixel once
+   however many volumes mark it.
+3. A hull under an `Anim Transform` casts nothing (Chenghou's train, Modesto's monorail). The loader line counts them.
+
+Pulse authors such hulls on four circuit files. That rule is unread there: checked, applies, not wired.
+
+### Pure's craft
+
+Every Pure craft authors two hulls, near and far (`shadowShape`, `shadow_lodShape`), and the original draws the
+craft's shadow with Pulse's own function and constants. It is visible under the craft in nearly every original of
+the 72-place Pure tour. An earlier search concluded that Pure authors no shadow; it looked for Pulse's class ids.
+
+- **Direction and darkness** are the circuit's where it has a `shadow` locator and Pulse's defaults elsewhere, the
+  same pair its own hulls use (`crates/raceplay/src/shadow.rs`, `take_circuit_light`).
+- **Strength does not depend on height.** The volume reaches the craft's height plus 10 units and the quad's
+  darkness is one constant, so ours casts at full strength within that reach and nothing beyond
+  (`RaceSim::hull_placements_of`). The fade of the `blob` tier is this project's own. For a craft in the air the
+  height the original adds is taken as the ride height: chosen, not measured.
+- Every craft of a field casts. That is read (`ShadowOccluder_Submit` queues each hull), not photographed.
+
+Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals, both sides
+drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its default was `off`):
+
+| Tour | Before | After | Best place | Worst place |
+| --- | ---: | ---: | --- | --- |
+| Pure, 72 places | 3.790 | 3.594 | `mandrashee/lap-33`, rmse 0.044 to 0.034 | none worse |
+| Pulse PSP, 192 places | 2.686 | 2.597 | `the-amphiseum-white/lap-50`, rmse 0.046 to 0.026 | `orcus-white/lap-50`, rmse +0.0013 |
+| Pulse PS2, 192 places | 6.132 | 6.093 | `moa-therma-white/lap-33`, rmse 0.093 to 0.088 | `orcus-white/lap-50`, rmse +0.0003 |
+
+Against Pure's old default, no craft shadow at all, no place is worse either (rmse +0.0001 at most).
+
+Cost of the new default on Pure, a whole race of 8 craft (6,199 frames), two alternating pairs on a loaded machine:
+CPU 0.49 to 0.82 ms a frame at the median and 1.2 to 1.7 at the 99th percentile, in recording the frame, where the
+hulls are cast; GPU unchanged. Pulse, which cast its hulls before, does not change.
+
+**Open:** the original of `orcus-white/lap-50` shows no craft shadow where ours draws one, before and after.
+
+### The drawn road stands above the collision floor
+
+The hull's polygon is laid on the collision floor. Measured 2026-12-27 as the height of each drawn near-level
+triangle's centre over that floor: Pulse's default circuit stays within 0.075 at the 95th percentile, and the
+eight Pure circuits measured reach 0.16 to 0.69. The polygon's `LIFT` is 0.15, so on Pure parts of it, and at two
+Citta Nuova places all of it, lay under the road and did not draw. The original's volumes are tested against the
+drawn road's depth and cannot be buried.
+
+`oag_mesh::craft_shadow::DEPTH_PULL` depth-tests the polygon two units nearer the eye and leaves its place on
+screen alone; a higher `LIFT` would have moved the shadow. Two is **chosen, not measured**: at the chase camera's
+angle it covers the largest of those heights. The pass draws before the hulls, so it cannot put a shadow on a craft.
+`shadow_hull_depth.rs` counts the pixels.
 
 ### The occluder payload closes at `0x50 + 32n + 16m`
 
@@ -270,12 +328,19 @@ Basilico Black, Moa Therma Black, Outpost 7 Black), and the shadow-box mean
 falls from 4.86 to 2.69 (Moa Therma White 4.80 to 1.66). What the node matrix
 holds for a craft's shadow node is not read; the instruction page stays as
 written and the open question is which matrix `self+0xb0` is for that node.
-Craft pitch and bank were not exercised (all grids are level), so on a banked
-road the axis is carried with the road's tilt, the identity on level ground and
-**chosen, not measured** elsewhere: a plain world axis thrown at a 52 degree
-wall slid the shadow five units down the slope and left the polygon 0.9 under
-the road (`shadow_stability_ground_truth`, single race at tick 5,400). The two
-Zone pairs are flat (Moa z50 4.327 to 4.332, Talon's z8 8.807 to 8.767).
+Those grids are all level; a bank is the next section.
+
+### The direction is the world's on a bank too
+
+The axis is not turned with the road. Ours once carried it with the road's tilt, a choice made because a plain
+world axis thrown at a 52 degree wall slid the shadow five units down the slope. The tour's banked places decide
+it (2026-12-27): with the world's axis no Pure place is worse and Pulse's `the-amphiseum-white/lap-50` lands on the
+original's shadow, rmse 0.046 to 0.026.
+
+The slide was a wrong ground, not a wrong axis. The contact now comes from a ray along the shadow's own direction
+instead of straight down the craft, so a craft on a steep wall shades what lies below it, and **a craft upside down
+in a loop shades nothing**: the direction points away from the road it flies on. The originals agree.
+`shadow_stability_ground_truth` holds the polygon to the floor over the same windows.
 
 ### Two populations, and they are not the same feature
 
@@ -922,7 +987,7 @@ Each step is a landing that can be reviewed on its own.
    [`skycube_ground_truth.rs`](../../crates/vex/tests/skycube_ground_truth.rs),
    pinning the counts above, the `0x50 + 32n + 16m` closure on 129/129, the two
    constants, the unit-vector record heads, the 97/129 padded box, the 119/10
-   split and Pure's zero. Every number on this page is asserted there, so the
+   split and Pure's two classes. Every number on this page is asserted there, so the
    design below rests on something `just test-data` can re-check rather than on
    a survey nobody can reproduce.
 2. **The setting, with only `off` and `blob` live - done, 2026-09-04.**
@@ -1066,6 +1131,8 @@ Each step is a landing that can be reviewed on its own.
    with the shadow direction read straight out of `.EnvSettings`. Pure:
    absence, reported - and now with evidence on the *direction* too, since the
    three immediates that make Pulse's axis appear in neither Pure build.
+   (Both halves were wrong: Pure's ids differ and it writes the same three
+   immediates. See "Pure's craft".)
 
 ### HD's `original` is a coverage map, and the microcode is what says so
 

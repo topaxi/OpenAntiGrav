@@ -66,7 +66,12 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
     };
     for _ in 0..WINDOW {
         race.tick(&PlayerInputs::none());
-        let placements = race.shadow_placements();
+        let axis = Vec3::from_array(oag_pulse::shadow::WORLD_AXIS);
+        let placements = race.core.sim.hull_placements_of(
+            axis,
+            |slot| race.core.sim.world.ships[slot].physics.body,
+            |_| false,
+        );
         let Some(p) = placements.iter().find(|p| p.silhouette == 0) else {
             continue;
         };
@@ -75,7 +80,7 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
             &oag_mesh::craft_shadow::Cast {
                 hull: &hull,
                 model: race.view_state().ship_model_matrix_of(&race.core, 0),
-                axis: Vec3::from_array(oag_pulse::shadow::WORLD_AXIS),
+                axis,
                 contact: p.contact,
                 normal: p.normal,
                 strength: p.strength,
@@ -120,6 +125,8 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
 #[ignore = "needs a real disc image under data/images/"]
 fn the_shadow_polygon_is_not_buried_under_the_road() {
     let mut raw_worst = 0.0f32;
+    // A window inside a loop has no shadow at all: the road is above the craft there.
+    let mut cast = 0;
     // Zone and an ordinary race over the same circuit: since the autopilot
     // flies the original's player driver (2026-10-19) the deep raw windows are
     // in the single race rather than in Zone, so the sensitivity check reads
@@ -135,7 +142,7 @@ fn the_shadow_polygon_is_not_buried_under_the_road() {
                 raw.deepest, raw.ticks_buried, raw.ticks, fit.deepest, fit.ticks_buried, fit.ticks
             );
             raw_worst = raw_worst.max(raw.deepest);
-            assert!(fit.ticks > 0, "{mode:?}: no shadow in the window at {warm}");
+            cast += fit.ticks;
             assert!(
                 fit.deepest <= CLEAR_ENOUGH,
                 "{mode:?} @{warm}: the conformed polygon is {:.3} under the road, past {CLEAR_ENOUGH}",
@@ -143,6 +150,7 @@ fn the_shadow_polygon_is_not_buried_under_the_road() {
             );
         }
     }
+    assert!(cast > 180, "only {cast} ticks of the windows had a shadow");
     assert!(
         raw_worst > 0.3,
         "the unconformed polygon went only {raw_worst:.3} under the road: the probe has lost the \
