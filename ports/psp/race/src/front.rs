@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use std::format;
 use std::string::String;
 
+use crate::gu;
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::{self, Power};
 use crate::records::Keeper;
@@ -33,7 +34,7 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_records::Store;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
-use oag_ui::language::StringTable;
+use oag_ui::language::{Language, StringTable};
 use oag_ui::menu::{
     Action, Choice as MenuChoice, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource,
 };
@@ -97,6 +98,7 @@ pub enum Finished {
 /// `RACE CAMPAIGN`'s screens while they are up, with their own sheet's pages: the menu's and
 /// the hex grid's.
 struct CampaignPages {
+    _chip: gu::Waits,
     campaign: Campaign,
     sheet: Vec<Band>,
     placed: Vec<(String, Placed)>,
@@ -108,6 +110,7 @@ struct CampaignPages {
 /// The faces in the order their pages are kept: rows, body, title.
 
 pub struct Front {
+    _chip: gu::Waits,
     sheet: Vec<Band>,
     atlases: [Option<Atlas>; 3],
     faces: [Vec<Band>; 3],
@@ -124,6 +127,8 @@ pub struct Front {
     strings: StringTable,
     languages: Vec<MenuChoice>,
     language: String,
+    /// Every language of the source, which a change of language is worded from.
+    plugins: Vec<Language>,
     support: String,
     /// Where each picture sits on the sheet, for the widgets that name one.
     placed: Vec<(String, Placed)>,
@@ -180,6 +185,7 @@ impl Front {
         let Shell {
             mut archives,
             title: _,
+            plugins,
             sheet,
             placed,
             mut atlases,
@@ -266,6 +272,7 @@ impl Front {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
         let mut front = Self {
+            _chip: gu::Waits,
             sheet,
             atlases,
             faces,
@@ -281,6 +288,7 @@ impl Front {
             strings,
             languages,
             language,
+            plugins,
             support: support.into(),
             placed,
             board: end_race,
@@ -380,6 +388,7 @@ impl Front {
                 ));
                 self.note = None;
                 self.campaign = Some(Box::new(CampaignPages {
+                    _chip: gu::Waits,
                     campaign,
                     sheet,
                     placed,
@@ -409,6 +418,11 @@ impl Front {
     pub fn say_loading(&mut self) {
         let word = self.strings.get("OAG_LOADING_GENERIC").unwrap_or("LOADING");
         self.say(word.into());
+    }
+
+    /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
+    pub fn opening(&self) -> bool {
+        self.opening || self.choosing.is_some()
     }
 
     /// A line drawn over the page until the next press.
@@ -523,13 +537,22 @@ impl Front {
         None
     }
 
-    /// Loads the disc's pages again in the LANGUAGE row's pick, the player left standing on
-    /// it. A language that does not load is said on the page, and the old one stays.
+    /// Words the pages in the LANGUAGE row's pick, the player left standing on it: the text
+    /// alone where the faces stay, and the whole front end otherwise. A language that does not
+    /// load is said on the page, and the old one stays.
     #[inline(never)]
     fn relanguage(&mut self) {
         let trail = self.menu.trail();
         self.pick
             .store(&mut self.settings.race, &mut self.settings.ai);
+        match self.reword() {
+            Ok(true) => {
+                self.menu.restore_trail(&trail);
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => return self.say(error),
+        }
         let settings = core::mem::take(&mut self.settings);
         let kept = settings.clone();
         let mut report = Vec::new();
@@ -552,6 +575,71 @@ impl Front {
                 self.say(error);
             }
         }
+    }
+
+    /// Rewords the loaded front end in the LANGUAGE row's pick; `false` where its faces differ
+    /// and it has to be loaded again.
+    #[inline(never)]
+    fn reword(&mut self) -> Result<bool, String> {
+        let title = self.offer.title();
+        let mut archives = oag_assets::Archives::open(&self.source, title)
+            .map_err(|e| format!("the disc: {e}"))?;
+        let mut report = Vec::new();
+        let from = shell::Worded {
+            plugins: &self.plugins,
+            language: &self.language,
+            layout: &self.layout,
+        };
+        let Some(words) = shell::reword(
+            &mut archives,
+            &self.support,
+            title,
+            &from,
+            self.settings.options.language.as_deref(),
+            &mut report,
+        )?
+        else {
+            return Ok(false);
+        };
+        let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices_from(
+            &mut archives,
+            title,
+            &words.strings,
+        )?)?;
+        offer.language = Some(words.language.clone());
+        offer.tuning = core::mem::take(&mut self.offer.tuning);
+        let kept = Pick::kept(&offer, &self.settings.race, &self.settings.ai);
+        let shown = self.locks.offer(&offer, &self.records, &kept.class);
+        let pick = Pick {
+            driver: String::new(),
+            ..fitted(&kept, &shown)
+        };
+        let mut definition = words.definition;
+        n3ds_drive::menu::hide_racebox(&mut definition, title, &self.support, &shown)?;
+        self.menu = front_menu(
+            &definition,
+            &shown,
+            &pick,
+            &self.settings,
+            &words.strings,
+            (&self.languages, &words.language),
+        );
+        self.definition = definition;
+        self.strings = words.strings;
+        self.language = words.language;
+        self.board = words.end_race;
+        self.legend = words.legend;
+        if let Some(legend) = &mut self.legend {
+            legend.set_tag(self.naming.player().footer_tag(&title.profile));
+        }
+        self.offer = offer;
+        self.shown = shown;
+        self.pick = pick;
+        self.pure_loaded = None;
+        self.reading = None;
+        self.note = None;
+        self.resume_campaign = None;
+        Ok(true)
     }
 
     /// Writes an answered name or tag to the card and puts the tag on the footer.

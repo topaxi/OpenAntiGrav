@@ -20,9 +20,11 @@ use oag_ui::menu::Value;
 
 use super::Front;
 use crate::Power;
+use crate::gu;
 use crate::pages::{Band, sheet_bands};
 
 pub(super) struct TeamPages {
+    _chip: gu::Waits,
     for_cell: ForCell,
     pub(super) sheet: Vec<Band>,
     pub(super) placed: Vec<(alloc::string::String, Placed)>,
@@ -165,6 +167,7 @@ impl Front {
             free.saturating_sub(crate::free().1)
         ));
         Ok(Box::new(TeamPages {
+            _chip: gu::Waits,
             for_cell: ForCell::new(page, Box::new(cell.clone()), difficulty),
             sheet,
             placed,
