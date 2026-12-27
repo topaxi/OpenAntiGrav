@@ -100,7 +100,7 @@ impl Maps {
             self.staged.stage(slot, draw.matrix * draw.caster.model);
         }
         self.staged.write(queue, &self.uniforms);
-        let stamp = oag_gpu::timing::stamp("lamp shadow maps");
+        let stamp = oag_gpu::timing::stamp("shadow map");
         let mut pass = begin_depth_pass(encoder, "lamp shadow maps", &self.view, stamp.as_ref());
         oag_gpu::perfprobe::marks::mark(&mut pass, "lamp shadow maps");
         pass.set_pipeline(&self.pipeline);
