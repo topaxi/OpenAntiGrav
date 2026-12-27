@@ -14,6 +14,7 @@
 use oag_title::weapons::{CannonBody, CannonLook};
 
 use super::*;
+use crate::cannon_quads::Style;
 
 /// The Cannon's loaded textures and its title's own reading, in one value:
 /// `crate::load::weapon_models::cannon_quads`' result, unnamed as a
@@ -93,28 +94,7 @@ impl Race {
             .collect()
     }
 
-    /// This frame's vertices for every live Cannon round's two hand-built
-    /// quads: the bolt streak into `bolt`, the muzzle flash into `flash`
-    /// while the round's age is under
-    /// [`oag_fx::weapon_quads::geometry::FLASH_WINDOW_SECONDS`].
-    ///
-    /// `right`/`up` are the camera's own basis vectors, the same ones
-    /// [`Self::projectile_sprites`] takes. **The flash's rotation, size and
-    /// alpha are rolled from [`oag_fx::weapon_quads::random`], seeded from
-    /// the round's own slot index and [`World::tick`] - not from
-    /// `self.core.sim.world.rng`.** Rolling it from the simulation's own seeded
-    /// stream would advance that stream once per live round per tick for a
-    /// value nothing in `oag_gameplay` ever reads back, moving every committed
-    /// determinism hash for a purely cosmetic reason.
-    ///
-    /// The previous tick's position - the bolt's other endpoint - is derived
-    /// as `position - velocity * dt` rather than stored on `Projectile`, since
-    /// both are already there and adding a field for one draw call would be
-    /// new simulation state for a render-only need.
-    ///
-    /// On HD the streak takes the title's own half-width and runs the whole
-    /// segment, and the flash is centred on the muzzle rather than the round,
-    /// drawing nothing for a craft with no `cannon_flash` locator.
+    /// [`crate::cannon_quads`] on this title's terms: all of them, none culled.
     pub(crate) fn cannon_quad_vertices(
         &self,
         draw: &CannonDraw,
@@ -123,60 +103,17 @@ impl Race {
         bolt: &mut Vec<oag_mesh::mesh::GpuVertex>,
         flash: &mut Vec<oag_mesh::mesh::GpuVertex>,
     ) {
-        use oag_fx::weapon_quads::{geometry, random};
-        let dt = TickRate::DEFAULT.dt();
-        let tick = self.core.sim.world.tick as u32;
-        let (bolt_start, flash_start) = (bolt.len(), flash.len());
-        for projectile in &self.core.sim.world.projectiles.slots {
-            if projectile.kind != Some(oag_tables::weapons::Weapon::Cannon) {
-                continue;
-            }
-            let curr = projectile.position;
-            let prev = curr - projectile.velocity * dt;
-            bolt.extend(match draw.look {
-                Some(look) => geometry::shaped_bolt_vertices(
-                    prev,
-                    curr,
-                    right,
-                    up,
-                    look.bolt_half_width,
-                    look.bolt_near_fraction,
-                ),
-                None => geometry::bolt_vertices(prev, curr, right, up),
-            });
-        }
-        for round in self.detonator_rounds_drawn_as_cannon() {
-            bolt.extend(geometry::bolt_vertices(round.prev, round.pos, right, up));
-            if round.age < geometry::FLASH_WINDOW_SECONDS {
-                let (rotation, half_size, alpha) = random::flash_roll(u32::from(round.slot), tick);
-                flash.extend(geometry::flash_vertices(
-                    round.pos, right, up, half_size, rotation, alpha,
-                ));
-            }
-        }
-        for (slot, projectile) in self.core.sim.flashing_cannon_rounds() {
-            let (centre, (rotation, half_size, alpha)) = match draw.look {
-                Some(look) => {
-                    let Some((position, _)) = self.cannon_muzzle_matrix(draw, projectile) else {
-                        continue;
-                    };
-                    let range = self.core.sim.flash_size_range(&look, projectile.owner);
-                    let roll = random::ranged_flash_roll(slot as u32, tick, range);
-                    (position, roll)
-                }
-                None => (projectile.position, random::flash_roll(slot as u32, tick)),
-            };
-            flash.extend(geometry::flash_vertices(
-                centre, right, up, half_size, rotation, alpha,
-            ));
-        }
-        if let Some(look) = draw.look {
-            geometry::scale_rgb(&mut bolt[bolt_start..], look.quad_rgb_scale);
-            geometry::scale_rgb(&mut flash[flash_start..], look.quad_rgb_scale);
-            if look.bolt_u_from_rear {
-                geometry::mirror_u(&mut bolt[bolt_start..]);
-            }
-        }
+        let style = Style {
+            look: draw.look,
+            detonator: self.view.detonator_rounds_as_cannon,
+            muzzle: |projectile: &oag_weapons::projectile::Projectile| {
+                self.cannon_muzzle_matrix(draw, projectile)
+                    .map(|(position, _)| position)
+            },
+        };
+        self.core
+            .sim
+            .cannon_quads(&style, (right, up), |_| true, bolt, flash);
     }
 }
 
@@ -216,35 +153,6 @@ impl Race {
                 )
             })
             .collect()
-    }
-}
-
-impl RaceSim {
-    /// The flash's size range for a round `owner` fired: the gifted magazine's where the title
-    /// reads one.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn flash_size_range(&self, look: &CannonLook, owner: u8) -> (f32, f32) {
-        look.gift_flash_size_range
-            .filter(|_| self.gift_cannon_of(usize::from(owner)).is_some())
-            .unwrap_or(look.flash_size_range)
-    }
-
-    /// Every live Cannon round still inside the flash window, with its slot.
-    pub(crate) fn flashing_cannon_rounds(
-        &self,
-    ) -> impl Iterator<Item = (usize, &oag_weapons::projectile::Projectile)> {
-        use oag_fx::weapon_quads::geometry::FLASH_WINDOW_SECONDS;
-        self.world
-            .projectiles
-            .slots
-            .iter()
-            .enumerate()
-            .filter(|(_, projectile)| {
-                projectile.kind == Some(oag_tables::weapons::Weapon::Cannon)
-                    && oag_weapons::projectile::MAX_FLIGHT_SECONDS - projectile.lifetime
-                        < FLASH_WINDOW_SECONDS
-            })
     }
 }
 
