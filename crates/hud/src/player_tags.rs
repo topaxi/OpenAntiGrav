@@ -26,6 +26,7 @@
 
 use crate::draw::{Context, Frame};
 use crate::{Readout, VertAlign};
+use oag_title::hud::TagLaw;
 use oag_ui::frontend::Draw;
 
 /// Whether a craft in track section `section` is tagged in a view whose visible-section row is
@@ -43,10 +44,15 @@ pub fn in_view_row(section: Option<u8>, row: u64) -> bool {
 pub const FADE_IN_PER_SECOND: f32 = 1.2;
 /// How far above the craft a fully faded-in tag sits, in world units.
 pub const RAISE: f32 = 2.0;
-/// Up to this distance a tag is fully opaque.
-pub const FULL_RANGE: f32 = 20.0;
-/// Past [`FULL_RANGE`], the distance over which it falls to nothing (gone at 60).
-pub const FADE_RANGE: f32 = 40.0;
+/// The law a single-player look back draws rivals' tags by: Pure's reach, fade and shrink
+/// with the whole name.
+pub const LOOK_BACK: TagLaw = TagLaw {
+    near: Some([10.0, 20.0]),
+    full_to: 200.0,
+    gone_at: 300.0,
+    end_scale: 0.5,
+    name_chars: None,
+};
 
 /// One tag, already projected into the grid the view's reticle uses.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,6 +63,8 @@ pub struct PlayerTag {
     pub alpha: f32,
     /// What the tag says.
     pub name: String,
+    /// The label's scale as a multiple of its authored one.
+    pub scale: f32,
 }
 
 /// The fade after one more step of `dt` seconds.
@@ -79,18 +87,40 @@ pub fn anchor(position: [f32; 3], fade: f32) -> [f32; 3] {
     [position[0], position[1] + raise(fade), position[2]]
 }
 
+/// How much of the distance term is left at `distance`: 1 up to [`TagLaw::full_to`], 0 from
+/// [`TagLaw::gone_at`].
+fn far_term(law: TagLaw, distance: f32) -> f32 {
+    if distance <= law.full_to {
+        1.0
+    } else {
+        (1.0 - (distance - law.full_to) / (law.gone_at - law.full_to)).max(0.0)
+    }
+}
+
 /// The tag's alpha at `distance` world units from the camera. `on` is the option: off forces 0.
 #[must_use]
-pub fn alpha(fade: f32, distance: f32, on: bool) -> f32 {
+pub fn alpha(law: TagLaw, fade: f32, distance: f32, on: bool) -> f32 {
     if !on {
         return 0.0;
     }
-    let range = if distance <= FULL_RANGE {
-        1.0
-    } else {
-        ((FADE_RANGE - (distance - FULL_RANGE)) / FADE_RANGE).max(0.0)
-    };
-    fade.min(range).clamp(0.0, 1.0)
+    let near = law.near.map_or(1.0, |[gone, full]| {
+        ((distance - gone) / (full - gone)).max(0.0)
+    });
+    fade.min(far_term(law, distance)).min(near).clamp(0.0, 1.0)
+}
+
+/// The label's scale multiple at `distance`.
+#[must_use]
+pub fn scale(law: TagLaw, distance: f32) -> f32 {
+    law.end_scale + (1.0 - law.end_scale) * far_term(law, distance)
+}
+
+/// `name` cut to the law's length.
+#[must_use]
+pub fn printed(law: TagLaw, name: &str) -> String {
+    name.chars()
+        .take(law.name_chars.unwrap_or(usize::MAX))
+        .collect()
 }
 
 /// Draws `readout`'s tags into `frame` in the `PlrTag` label's face, in the grid they were
@@ -119,7 +149,7 @@ pub fn append(frame: &mut Frame, cx: &Context<'_>, readout: &Readout) {
         let draw = Draw::Text {
             x: sitting.x,
             y: crate::text_rules::top_edge(cx.art, &sitting, line_height),
-            scale: label.scale,
+            scale: label.scale * tag.scale,
             color: crate::draw::lit_colour(cx, [1.0, 1.0, 1.0, tag.alpha]),
             border: Some(border),
             align: label.align,

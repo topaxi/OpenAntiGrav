@@ -11,7 +11,8 @@ use crate::SimRace;
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_hud::PlayerTag;
-use oag_hud::player_tags::{alpha, anchor, in_view_row, step_fade};
+use oag_hud::player_tags::{LOOK_BACK, alpha, anchor, in_view_row, printed, scale, step_fade};
+use oag_title::hud::TagLaw;
 
 use crate::Race;
 
@@ -21,20 +22,47 @@ impl Race {
     pub fn set_player_tags(&mut self, on: bool) {
         self.view.player_tags_on = on;
     }
+
+    /// The title's tag law (`oag_title::HudLayouts::player_tags`).
+    pub fn set_player_tag_law(&mut self, law: Option<TagLaw>) {
+        for hud in &mut self.view.huds {
+            hud.tag_law = law;
+        }
+    }
 }
 
 impl RaceSim {
-    /// Whether `target` is tagged in `viewer`'s view: another person's craft on the grid.
-    /// **Chosen, not measured:** an AI craft is not tagged.
+    /// Whether one person flies this race: the rear tags' case.
+    fn single_player(&self) -> bool {
+        self.people <= 1
+    }
+
+    /// Whether `target` can be tagged in `viewer`'s view: another person's craft, or in a
+    /// single player race any other craft.
     fn tagged_for(&self, viewer: usize, target: usize) -> bool {
         target != viewer
             && target < MAX_SHIPS
-            && self.world.person_flown(target)
+            && (self.single_player() || self.world.person_flown(target))
             && self.world.ships[target].active
     }
 }
 
 impl SimRace {
+    /// Whether this is one person's race against the computer, here and not over a network.
+    fn single_player(&self) -> bool {
+        self.sim.single_player() && self.outcome.seat.is_none()
+    }
+
+    /// The name the results call the craft nobody flew: its team's.
+    fn craft_name(&self, slot: usize) -> String {
+        self.outcome
+            .craft_names
+            .get(slot)
+            .filter(|name| !name.is_empty())
+            .cloned()
+            .unwrap_or_else(|| self.tag_name(slot))
+    }
+
     /// The name over `slot`'s craft: the one [`Self::set_person_names`] gave it (the lobby's in a
     /// network race, the stored player name for seat 1 in a local one), else `Player N` (a stop
     /// gap; the original's own fallback string is one shared `PLAYER`).
@@ -60,9 +88,25 @@ impl Race {
     /// ([`RaceView::tag_gate`]). The anchor is raised along the world's Y, as the original adds the
     /// raise to the second float of the craft's translation row.
     pub(super) fn player_tags_for(&self, viewer: usize) -> Vec<PlayerTag> {
-        if !self.view.player_tags_on || viewer >= MAX_SHIPS {
+        if viewer >= MAX_SHIPS {
             return Vec::new();
         }
+        let Some(own_law) = self.view.huds[viewer].tag_law else {
+            return Vec::new();
+        };
+        // One person: rivals are tagged only while this view looks back, by the rear law.
+        // More: the other people, by the title's own law, under its setting.
+        let single = self.core.single_player();
+        let law = if single {
+            if !self.looks_back_from(viewer) {
+                return Vec::new();
+            }
+            LOOK_BACK
+        } else if self.view.player_tags_on {
+            own_law
+        } else {
+            return Vec::new();
+        };
         let primary = viewer == self.core.player_slot();
         let screen = if primary {
             self.view.sight.screen()
@@ -83,13 +127,24 @@ impl Race {
                 let body = self.view.body_between(&self.core, target);
                 let anchor = Vec3::from_array(anchor(body.position.to_array(), fade));
                 let projected = self.view.project_for_sight(&self.core, anchor, screen)?;
-                let alpha = alpha(fade, projected.distance, true);
+                let alpha = alpha(law, fade, projected.distance, true);
+                let name = if single {
+                    self.core.craft_name(target)
+                } else {
+                    self.core.tag_name(target)
+                };
+                log::debug!(
+                    "tag {target} in view {viewer}: distance {}, alpha {alpha}, at {:?}",
+                    projected.distance,
+                    projected.screen
+                );
                 (alpha > 0.0).then(|| PlayerTag {
                     screen: self
                         .view
                         .hud_point(&self.core, anchor, screen, projected.screen),
                     alpha,
-                    name: self.core.tag_name(target),
+                    name: printed(law, &name),
+                    scale: scale(law, projected.distance),
                 })
             })
             .collect();
@@ -129,7 +184,7 @@ impl RaceView {
     /// the gate and holds where it was while it does not (the original leaves the fade alone
     /// then); a craft that is not tagged at all is held at zero.
     pub(super) fn advance_tag_fades(&mut self, core: &SimRace) {
-        if !self.player_tags_on {
+        if !self.player_tags_on && !core.single_player() {
             return;
         }
         let dt = core.sim.dt;

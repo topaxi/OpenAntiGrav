@@ -973,6 +973,7 @@ pub(crate) fn race_launch(
                 dynamic_hud: settings.display.dynamic_hud,
                 ghost_visible: settings.display.ghost_ship_shown(title),
                 player_tags: settings.display.multiplayer_tags_shown(title),
+                player_tag_law: title.hud.player_tags.map(|tags| tags.law),
                 player: settings.player.clone(),
                 shadows: render_profile.shadows,
                 model_detail: render_profile.model_detail,

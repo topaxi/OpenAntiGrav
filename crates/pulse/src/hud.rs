@@ -40,7 +40,16 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
     zone_battle: layouts::TIME_TRIAL,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_Pulse.toml"),
-    player_tags: Some(layouts::MP_TAG),
+    player_tags: Some(oag_title::hud::PlayerTags {
+        layout: layouts::MP_TAG,
+        law: oag_title::hud::TagLaw {
+            near: None,
+            full_to: 20.0,
+            gone_at: 60.0,
+            end_scale: 1.0,
+            name_chars: None,
+        },
+    }),
     skins: &[],
 };
 

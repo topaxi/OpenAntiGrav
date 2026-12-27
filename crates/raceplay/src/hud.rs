@@ -574,7 +574,7 @@ pub(super) fn load_hud(
         report,
     );
 
-    let tag_label = load_tag_label(archives, hud, views.people, report);
+    let tag_label = load_tag_label(archives, hud, report);
 
     let mut assets = oag_hud::Assets {
         tag_label,
@@ -624,16 +624,15 @@ fn read_layout(
     }
 }
 
-/// `PlrTag0` of the title's player-tag layout, for a race with more than one person. The eight
+/// `PlrTag0` of the title's player-tag layout. The eight
 /// labels share a face, so the first stands for them. Reported when the layout is named and does
 /// not read, in which case no tag draws.
 fn load_tag_label(
     archives: &mut oag_assets::Archives,
     hud: &oag_title::HudLayouts,
-    people: usize,
     report: &mut Vec<String>,
 ) -> Option<oag_hud::Label> {
-    let entry = hud.player_tags.filter(|_| people > 1)?;
+    let entry = hud.player_tags?.layout;
     let composed = oag_hud::compose(entry, |path| archives.read_name(path).ok());
     let label = composed.and_then(|composed| {
         composed

@@ -35,6 +35,30 @@
 mod raster_text;
 pub use raster_text::RasterText;
 
+/// A title's multiplayer name tags: the layout that faces them and the reach law.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerTags {
+    pub layout: &'static str,
+    pub law: TagLaw,
+}
+
+/// How a name tag fades and shrinks with its craft's distance from the camera.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TagLaw {
+    /// Gone under `[0]`, full from `[1]`; `None` draws a near craft's tag in full.
+    pub near: Option<[f32; 2]>,
+    /// Full opacity up to this distance.
+    pub full_to: f32,
+    /// Gone at this distance.
+    pub gone_at: f32,
+    /// The label's scale at [`Self::gone_at`], as a multiple of its authored one.
+    pub end_scale: f32,
+    /// How many characters of the name are printed; `None` prints all of it.
+    pub name_chars: Option<usize>,
+}
+
+impl Eq for TagLaw {}
+
 /// The in-race HUD root a title authors for each mode.
 ///
 /// A **root**, not a whole layout: HD composes a mode's HUD from a shell plus up
@@ -75,7 +99,7 @@ pub struct HudLayouts {
     pub split_layout: Option<&'static str>,
     /// The layout whose `PlrTag` text is the face of a multiplayer race's player tags
     /// (Pulse's `MPTag_HUD.xml`; `Multiplayer Tags`). `None` where the tags are not wired.
-    pub player_tags: Option<&'static str>,
+    pub player_tags: Option<PlayerTags>,
     /// The `HUD STYLE` list, one entry per skin, default first: the disc's own where it
     /// authors one (HD, Omega), ours otherwise (Pure's one skin, 2048's three). The row
     /// adds [`HUD_STYLE_OFF`] after it. Empty drops the row (Pulse, whose `DYNAMIC HUD`

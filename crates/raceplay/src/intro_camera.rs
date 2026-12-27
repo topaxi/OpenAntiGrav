@@ -487,6 +487,24 @@ impl Race {
         if self.view.look_back_hides_hud && self.looks_back() {
             return false;
         }
+        self.hud_shown_looking_ahead()
+    }
+
+    /// Whether only looking back takes the HUD off: the name tags, an object of their own in
+    /// the original, stay up (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "The
+    /// multiplayer tags stay on").
+    #[must_use]
+    pub fn tags_outlive_hud(&self) -> bool {
+        self.view.look_back_hides_hud && self.looks_back() && self.hud_shown_looking_ahead()
+    }
+
+    fn hud_shown_looking_ahead(&self) -> bool {
+        if self.core.sim.zone_end().is_some() && self.view.zone_end_age().is_some() {
+            return false;
+        }
+        if self.core.sim.detonator_ending(self.core.player_slot()) {
+            return false;
+        }
         if self.view.hud_waits_for_go
             && self.view.capture_hud.is_none()
             && oag_race::RaceState::thrust_gated(self.core.sim.world.tick)

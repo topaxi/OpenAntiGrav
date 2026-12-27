@@ -80,6 +80,11 @@ pub struct ViewDraw<'a> {
 /// view shows.
 #[must_use]
 pub fn views_frame(views: &[ViewDraw<'_>]) -> Frame {
+    views_frame_of(views, false)
+}
+
+/// [`views_frame`], or with `tags_only` each view's name tags alone.
+fn views_frame_of(views: &[ViewDraw<'_>], tags_only: bool) -> Frame {
     let mut frame = Frame::default();
     for view in views {
         let sight_draws =
@@ -101,6 +106,9 @@ pub fn views_frame(views: &[ViewDraw<'_>]) -> Frame {
                 start: [0; 5],
             });
             frame.extend(mine);
+        }
+        if tags_only {
+            continue;
         }
         if let Some(grid) = view.items {
             let mut mine = Frame::default();
@@ -200,6 +208,8 @@ pub struct Overlay {
     /// Whether the HUD is drawn: `false` under Pulse's `Dynamic HUD` set to off
     /// ([`Self::set_dynamic_hud`]). The resume countdown is the host's own and still draws.
     hud_shown: bool,
+    /// Whether only the name tags draw: the HUD is off while its view looks back.
+    tags_only: bool,
     /// The race was loaded with `HUD STYLE` off ([`Assets::hidden`]); wins over
     /// [`Self::set_dynamic_hud`].
     style_off: bool,
@@ -343,6 +353,7 @@ impl Overlay {
             tag_label: assets.tag_label.clone(),
             safe_area_scale: assets.art.safe_area_scale(None),
             hud_shown: !assets.hidden,
+            tags_only: false,
             style_off: assets.hidden,
             song_line_held: false,
             bent: false,
@@ -403,6 +414,11 @@ impl Overlay {
         let (shown, bent) = dynamic_hud(self.art, choice, cockpit);
         self.hud_shown = shown && !self.style_off;
         self.bent = bent && !self.style_off;
+    }
+
+    /// Draw the name tags alone (`oag_raceplay::Race::tags_outlive_hud`).
+    pub fn set_tags_only(&mut self, on: bool) {
+        self.tags_only = on;
     }
 
     /// Whether the HUD is drawn bent, [`Self::set_dynamic_hud`].
@@ -640,7 +656,12 @@ impl Overlay {
         viewport: (f32, f32, f32, f32),
     ) -> (Frame, Vec<oag_ui::frontend::Draw>) {
         let mut flat = Vec::new();
-        let mut frame = if self.hud_shown {
+        let mut frame = if self.hud_shown && self.tags_only {
+            let cx = self.context();
+            let mut list = Frame::default();
+            oag_hud::player_tags::append(&mut list, &cx, readout);
+            self.safe_area(list)
+        } else if self.hud_shown {
             let cx = self.context();
             // The reticle is a model in the original and the warp never reaches it, so a bent
             // HUD draws it after the rest, flat.
@@ -679,7 +700,7 @@ impl Overlay {
         if let Some(marquee) = readout
             .now_playing
             .as_ref()
-            .filter(|_| self.hud_shown && !self.song_line_held)
+            .filter(|_| self.hud_shown && !self.tags_only && !self.song_line_held)
         {
             let at = self.safe_area_placement();
             let marquee = at.map_or_else(|| marquee.clone(), |at| marquee.placed(&at));
@@ -719,16 +740,19 @@ impl Overlay {
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
         let mut frame = if self.hud_shown {
-            views_frame(&crate::hud_views::view_draws(
-                self.context(),
-                self.split.as_ref(),
-                self.split_columns.as_ref(),
-                self.split_hud.as_ref(),
-                readouts,
-                cut,
-                viewport,
-                self.space,
-            ))
+            views_frame_of(
+                &crate::hud_views::view_draws(
+                    self.context(),
+                    self.split.as_ref(),
+                    self.split_columns.as_ref(),
+                    self.split_hud.as_ref(),
+                    readouts,
+                    cut,
+                    viewport,
+                    self.space,
+                ),
+                self.tags_only,
+            )
         } else {
             Frame::default()
         };

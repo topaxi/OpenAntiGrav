@@ -884,8 +884,10 @@ impl RaceStage {
     ) {
         if let Some(hud) = &mut self.hud
             && let Some(scene) = self.scene.as_deref()
-            && self.race.hud_shown()
+            && (self.race.hud_shown() || self.race.tags_outlive_hud())
         {
+            let tags_only = self.race.tags_outlive_hud();
+            hud.set_tags_only(tags_only);
             // A title with no countdown art says a resume's count in its own HUD
             // face (`oag_title::hud::ResumeCountdown::Text`), and a start with no
             // gantry shows its word (`oag_hud::start_countdown`), both inside the HUD's
@@ -910,7 +912,8 @@ impl RaceStage {
             // `FirstPass`, drawn before the HUD's own text.
             let rects = crate::hud_countdown::view_rects(&self.race, window, viewport);
             let mut start_drawn = false;
-            if self.resume_art.is_none()
+            if !tags_only
+                && self.resume_art.is_none()
                 && let Some(models) = &mut self.countdown
             {
                 for &rect in &rects {
@@ -955,7 +958,7 @@ impl RaceStage {
             // The HUD's models: Detonator's medal (the best the score has reached) and Zone
             // Battle's bar effects, each in its widget's rectangle, where the HUD's safe area
             // puts it. One view only: a split screen runs neither mode.
-            if let Some(medals) = &mut self.medals {
+            if !tags_only && let Some(medals) = &mut self.medals {
                 let shown = self.race.hud_models_shown();
                 let lean = self.race.steer_lean_follower();
                 medals.draw(

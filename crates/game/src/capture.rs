@@ -564,6 +564,7 @@ pub fn run(
                 // The front-end capture path races nothing.
                 ghost_visible: true,
                 player_tags: false,
+                player_tag_law: None,
                 player: oag_ui_screens::player::Player::default(),
                 shadows: render_profile.shadows,
                 model_detail: render_profile.model_detail,

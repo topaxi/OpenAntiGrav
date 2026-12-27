@@ -74,12 +74,15 @@ pub(super) fn draw(
             Err(why) => warn!("the scoreboard did not build ({why}); capturing without one"),
         },
         // A demo draws no HUD (measured on Pulse PSP), as the window's draw does not.
-        None if !race.hud_shown() || options.demo || options.shot.no_hud => {}
+        None if !(race.hud_shown() || race.tags_outlive_hud())
+            || options.demo
+            || options.shot.no_hud => {}
         None => {
             match crate::hud_overlay::Overlay::new(device, queue, format, parts.hud, scale).map(
                 |built| {
                     built.map(|mut o| {
                         o.set_text_rows_down(options.hud_text_rows_down);
+                        o.set_tags_only(race.tags_outlive_hud());
                         if let Some(art) = options.hud_art {
                             o.set_art(art);
                         }

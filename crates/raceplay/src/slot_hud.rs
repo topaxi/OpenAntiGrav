@@ -18,6 +18,9 @@ pub(super) struct SlotHud {
     /// Each other craft's multiplayer-tag fade as this view sees it, `0..=1`
     /// (`oag_hud::player_tags::step_fade`). Display only.
     pub(super) tag_fade: [f32; oag_gameplay::MAX_SHIPS],
+    /// The title's multiplayer-tag law, set with the tags' switch; `None` for a title with
+    /// none.
+    pub(super) tag_law: Option<oag_title::hud::TagLaw>,
     /// The shield bar's post-hit flash and blink timers.
     pub(super) flash: oag_hud::shield_flash::ShieldFlash,
     /// The running Shield's seconds left last tick, and what it started with: a rise of the
