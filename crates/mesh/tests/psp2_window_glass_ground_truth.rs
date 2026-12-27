@@ -68,6 +68,15 @@ fn windows(model: &Model) -> Vec<(&ModelTexture, Option<&ModelTexture>)> {
         .collect()
 }
 
+/// Whether a vertex's entry is a window with a lit-pane glow.
+fn is_window(model: &Model, bits: u32) -> bool {
+    let entry = (bits >> oag_mesh::mesh::slots::MATERIAL_SHIFT) as usize & 0xffff;
+    entry
+        .checked_sub(1)
+        .and_then(|at| model.materials.get(at))
+        .is_some_and(|m| matches!(m.reflection, Reflection::Window { glow: true, .. }))
+}
+
 /// Metropia's shop signs name no picture: each is its `Colour` uniform, unlit
 /// (`docs/formats/rcsmaterial.md`, "2048's signs without a picture").
 #[test]
@@ -121,6 +130,16 @@ fn metropias_windows_draw_their_picture_with_a_mask_and_a_baked_sky() {
         ),
         "no draw shows wes_windows_d over its strip mask"
     );
+    // The programs weigh the sky by one minus the picture's alpha; an opaque draw's coverage is the
+    // picture's red otherwise, which reflects the sky off the walls between the panes too.
+    let mut panes = 0;
+    for v in &model.vertices {
+        if is_window(&model, v.slots) {
+            assert_eq!((v.slots >> 3) & 3, 3, "a pane reads its picture's alpha");
+            panes += 1;
+        }
+    }
+    assert!(panes > 300, "{panes}");
     let map = model.sky_reflection.as_deref().expect("skyParaboloid.gxt");
     assert_eq!(map.len(), 512 * 256 * 4);
     assert!(map.iter().step_by(4).any(|&r| r > 200), "a dim map");

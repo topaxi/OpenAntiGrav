@@ -807,6 +807,7 @@ fn build_scanned(
         // The diffuse alpha gates a window's reflection (`emissive_add`) and the glass's grab.
         let role = if emissive_add.alpha_gated(submesh.material)
             || glass.reads_picture_alpha(submesh.material)
+            || panes.picture(submesh.material).is_some()
         {
             role | crate::mesh::slots::DEFAULT
         } else {

@@ -2561,6 +2561,11 @@ The same `Uv1` entry points at the second pair in 27 more material families of t
 reads at which pair is per program and is not swept here; the decal roads and Tech De Ra's clouds
 already take theirs from the packed input.
 
+**The weight is the picture's own alpha** (2026-12-27, `2048-obvious`). `1 - T.a` was drawn as `1 - T.r`: an opaque Vita draw hands the
+shader the picture's red lane as its coverage unless the slot word names the alpha, so the walls between the panes reflected the sky
+as well. The loader now sets the alpha lane on every window. Mean grey on Metropia lap 17 %, original / before / after: the right-hand
+office tower 97 / 130 / 98, its left neighbour 75 / 94 / 75, the white tower 128 / 144 / 126.
+
 Not explained: Vineta K's liner slats come out darker than the original's.
 
 **The map ships on the disc**: `<circuit>/skyParaboloid.gxt`, a 512x256 dual paraboloid with the
