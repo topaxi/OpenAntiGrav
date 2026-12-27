@@ -47,7 +47,8 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (SCREEN SIZE, and on
-Pure HUD STYLE), GRAPHICS (CAMERA VIEW),
+Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
+FOV KICK),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
 3DS TRIGGERS, PILOT ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
 `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
@@ -109,7 +110,8 @@ The pause page's tree is built as the race loads and copied at each pause
 (`n3ds_drive::shell::PauseTrees`), on both consoles. The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast). As on the
 desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
-and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the disc's song picker (no in-race
+and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the disc's song picker (no in-race
 music buttons yet) and PHOTO MODE (no photo mode).
 
 Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the
