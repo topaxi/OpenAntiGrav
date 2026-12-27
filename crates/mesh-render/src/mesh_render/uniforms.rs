@@ -937,6 +937,9 @@ pub struct ShadowMaps<'a> {
     /// Which engine lights each static draw of the circuit keeps (`light_select::TABLE_BYTES`),
     /// a uniform buffer the vertex stage reads: 2048's per-draw selection.
     pub light_select: Option<&'a wgpu::Buffer>,
+    /// Wipeout HD's spot lights (`spot_table::SPOT_TABLE_BYTES`), a uniform buffer the fragment
+    /// stage reads.
+    pub spot_table: Option<&'a wgpu::Buffer>,
 }
 
 impl ShadowMaps<'_> {
@@ -951,6 +954,7 @@ impl ShadowMaps<'_> {
         sky_probe: None,
         sh_probes: None,
         light_select: None,
+        spot_table: None,
     };
 }
 

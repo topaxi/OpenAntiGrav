@@ -16,6 +16,7 @@ mod glow_mask;
 mod hull_lights;
 mod hull_points;
 pub mod light_select;
+pub mod spot_table;
 mod spu_light;
 mod stamp;
 pub mod stepped;

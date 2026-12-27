@@ -410,6 +410,8 @@ struct Geometry<'a> {
     /// exactly this number - see [`oag_rcs::hd_pvs`]. `None` for geometry
     /// that is not a chunk of the model the PVS was authored against.
     chunk: Option<u32>,
+    /// [`crate::mesh::spot_bound`] of the chunk's listed spot lights.
+    spot_bound: Option<usize>,
 }
 
 /// What [`surface`] decided, carried into [`emit`].
@@ -549,6 +551,7 @@ fn emit(
         tangents,
         indices,
         chunk,
+        spot_bound,
     } = mesh;
     let flip_v = surface.flip_v;
     let first_vertex = u32::try_from(out.vertices.len()).unwrap_or(u32::MAX);
@@ -637,7 +640,7 @@ fn emit(
             },
             specular_exponent: surface.specular_exponent,
             glow: 0.0,
-            quake: f32::from(u8::from(surface.quake)),
+            quake: crate::mesh::pack_quake(surface.quake, spot_bound),
             tangent: tangents
                 .and_then(|t| t.get(k))
                 .filter(|_| surface.tangent.carried())
@@ -821,16 +824,31 @@ fn build_with_options(
         material_anim,
         anim_tracks,
     } = match setup {
-        Setup::Decode(textures, store, water) => material_setup(
-            &model,
-            model_blob,
-            textures,
-            store,
-            water,
-            true,
-            &mut report,
-        ),
-        Setup::Copy(from) => MaterialSetup::of(from),
+        Setup::Decode(textures, store, water) => {
+            match super::spot_set::read(model_blob, textures) {
+                Ok(set) => {
+                    report.spot_lights = set.as_ref().map_or(0, |s| s.lights.len());
+                    out.spot_lights = set.map(std::sync::Arc::new);
+                }
+                Err(error) => {
+                    log::warn!("{label}: {error}");
+                    report.spots_undrawn = true;
+                }
+            }
+            material_setup(
+                &model,
+                model_blob,
+                textures,
+                store,
+                water,
+                true,
+                &mut report,
+            )
+        }
+        Setup::Copy(from) => {
+            out.spot_lights = from.spot_lights.clone();
+            MaterialSetup::of(from)
+        }
     };
     out.pad_masks = mag_emissive;
     out.wave_maps = wave_maps;
@@ -1088,6 +1106,7 @@ fn build_with_options(
                         tangents: tangents.as_deref(),
                         indices: &indices,
                         chunk: u32::try_from(chunk_index).ok(),
+                        spot_bound: crate::mesh::spot_bound(mesh.spot_lights),
                     },
                     &place,
                     u32::try_from(index).ok(),

@@ -500,6 +500,10 @@ fn bind_group(
                 binding: 19,
                 resource: kept.shadow.light_select_buffer.as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 20,
+                resource: kept.shadow.spot_table_buffer.as_entire_binding(),
+            },
         ],
     })
 }

@@ -113,6 +113,7 @@ fn model() -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -335,6 +336,67 @@ fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
     }
 }
 
+/// HD's authored spot lights (`docs/rendering/hd-spot-lights.md`): a chunk that lists one is lit
+/// by it, one that lists none is not, and the authored radius does not dim it, since the program
+/// measures the length of the normalised direction.
+#[test]
+fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
+    use oag_mesh::mesh::{pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let mut listed = model();
+    for v in &mut listed.vertices {
+        v.quake = pack_quake(false, spot_bound([Some(0), None]));
+    }
+    // 100 units in front, far past the light's own 40, with a cookie the matrix samples at its
+    // middle wherever the point is.
+    let entry = SpotEntry {
+        position: [0.0, 0.0, 100.0],
+        outer: 40.0,
+        inverse_range: 1.0 / 15.0,
+        colour: COLOUR,
+        specular_scale: 0.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [0.5, 0.5, 0.0, 1.0]],
+    };
+    let words = spot_table::words(&[entry], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+    let table = wgpu::util::DeviceExt::create_buffer_init(
+        &device,
+        &wgpu::util::BufferInitDescriptor {
+            label: Some("spot lights"),
+            contents: bytemuck::cast_slice(&words),
+            usage: wgpu::BufferUsages::UNIFORM,
+        },
+    );
+    let maps = |table| mesh_render::ShadowMaps {
+        spot_table: table,
+        ..mesh_render::ShadowMaps::NONE
+    };
+    let lit = draw_with(&device, &queue, &listed, black_rig(), maps(Some(&table)));
+    assert!(
+        lit[0] > lit[1] && lit[1] > lit[2] && lit[2] > 0,
+        "a listed light should draw its hue: {lit:?}"
+    );
+    let unbound = draw_with(&device, &queue, &listed, black_rig(), maps(None));
+    assert_eq!(
+        (unbound[0], unbound[1], unbound[2]),
+        (0, 0, 0),
+        "no table, no light"
+    );
+    let unlisted = draw_with(&device, &queue, &model(), black_rig(), maps(Some(&table)));
+    assert_eq!(
+        (unlisted[0], unlisted[1], unlisted[2]),
+        (0, 0, 0),
+        "a chunk that lists no light takes none"
+    );
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
@@ -366,6 +428,21 @@ fn draw_selected(
     scene: Scene,
     select: Option<&wgpu::Buffer>,
 ) -> [u8; 4] {
+    let maps = mesh_render::ShadowMaps {
+        light_select: select,
+        ..mesh_render::ShadowMaps::NONE
+    };
+    draw_with(device, queue, model, scene, maps)
+}
+
+/// [`draw`], with the scene group's buffers as given.
+fn draw_with(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    shadow_maps: mesh_render::ShadowMaps<'_>,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
@@ -373,10 +450,7 @@ fn draw_selected(
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
             receives_shadow: mesh_render::ShadowReceiver::Never,
-            shadow_maps: mesh_render::ShadowMaps {
-                light_select: select,
-                ..mesh_render::ShadowMaps::NONE
-            },
+            shadow_maps,
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )

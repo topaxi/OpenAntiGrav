@@ -856,6 +856,7 @@ impl Scene {
             .sh
             .map(|hull| crate::sh_probes::ShAmbient::new(device, hull));
         let light_select = crate::light_select::LightSelect::new(device, &track_model.light_bounds);
+        let spot_lights = crate::spot_lights::buffer(device, track_model.spot_lights.as_deref());
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
@@ -888,6 +889,7 @@ impl Scene {
                 .as_ref()
                 .map(crate::light_select::LightSelect::buffer),
             sky_probe: sky_probe.as_ref(),
+            spot_table: spot_lights.as_ref(),
         };
         crate::stages::checkpoint()?;
         // Single-sampled whatever the race draws at: the target is its own attachment.

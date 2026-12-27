@@ -19,6 +19,7 @@ import oag_shaders::colour::{srgb_decode, srgb_encode};
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
+import package::spot_light::{SpotSum, spot_sum};
 import package::water::{enhanced_water, reflective_sea_weight, water_kind, water_normal, water_specular_colour, water_tap_uv};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
@@ -604,6 +605,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // The sun's share of `authored`, kept apart so the track's shadowed redraw
     // can take exactly that out - see `sun_removed` below.
     var sun_light = vec3<f32>(0.0);
+    var spots = SpotSum(vec3<f32>(0.0), vec3<f32>(0.0));
     var mask = 0.0;
     var emissive = false;
     if rig_on != 0.0 {
@@ -839,10 +841,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 + scene.light.shadow_light_specular.y
                     * pow(clamp(dot(r, sl), 0.0, 1.0), scene.light.shadow_light_specular.x);
         }
+        // **Wipeout HD's authored spot lights**, in the pre-albedo sum beside the SPU term
+        // (`spot_light.wesl`); the chunk's list is zero on every other title.
+        spots = spot_sum(in.world, n_lit, normalize(scene.fog.camera - in.world), u32(in.glow.y + 0.5));
         let lit_sum = select(
             hull_ambient + prelit * shadow_light_factor
                 + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
-                + sun_diffuse + spu,
+                + sun_diffuse + spu + spots.diffuse,
             in.colour.rgb * (hull_ambient + sun_diffuse + spu),
             colour_factor,
         );
@@ -2091,6 +2096,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                     * highlight;
             }
         }
+
+        // The spot lights' highlight, under the surface's own gloss as the program's final
+        // `spec * albedo.a` is.
+        specular += spots.specular * specular_tint
+            * (specular_mask * rig_on * in.lit_light.x * select(1.0, 0.0, emissive || no_specular));
 
         // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
         // reflected about the normal.

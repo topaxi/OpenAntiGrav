@@ -240,6 +240,13 @@ pub const BILLBOARD_BRIGHTNESS: &str = "Lighting.Billboard brightness";
 /// The executable's own `Lighting.Billboard brightness`, what a file without the key takes.
 pub const BILLBOARD_BRIGHTNESS_DEFAULT: f32 = 0.8;
 
+/// What HD multiplies every spot light's authored colour by (`EnvSettings+0x490` xyz), and the
+/// scale of its highlight (`+0x49c`); the registrar's own defaults, read at `0x003a9520`.
+pub const SPOTLIGHT_COLOUR_SCALE: &str = "Lighting.Spotlight colour scale";
+pub const SPOTLIGHT_COLOUR_SCALE_DEFAULT: [f32; 3] = [2.0; 3];
+pub const SPOTLIGHT_SPECULAR_SCALE: &str = "Lighting.Spotlight specular scale";
+pub const SPOTLIGHT_SPECULAR_SCALE_DEFAULT: f32 = 1.0;
+
 /// `"Water.Water plane height"`. One number: Wipeout HD's planar reflection mirrors the
 /// camera by `y' = h - y` for this `h` (the plane at `h / 2`), and draws the reflection
 /// only while the eye is above `h`. -50 on every circuit with a planar sea, and the

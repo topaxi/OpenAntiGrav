@@ -84,6 +84,8 @@ fn a_pad_pass_with_no_addressed_node_reports_the_chunks_the_scene_draws() {
 #[test]
 fn the_report_names_both_kinds_of_absence() {
     let report = Report {
+        spot_lights: 0,
+        spots_undrawn: false,
         nodes: 126,
         addressed: 70,
         world_baked: 5,
