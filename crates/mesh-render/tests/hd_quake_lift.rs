@@ -66,6 +66,7 @@ fn model() -> Model {
     vertices.extend(PLAIN.iter().map(|&p| vertex(p, 0.0)));
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

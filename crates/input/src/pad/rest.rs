@@ -6,8 +6,9 @@
 //! axis that has reported nothing, and trusting that would let the stuck value through when it
 //! arrives. See `docs/tools/gamepads.md`, "An axis that rests off centre".
 
-use super::{Reading, TRIGGER_THRESHOLD, larger};
+use super::{Reading, larger};
 use crate::view::ViewRaw;
+use oag_gameplay::triggers::TRIGGER_THRESHOLD;
 
 /// A stick axis is believed once a reading of it is within this of centre. **Chosen, not
 /// measured**: an axis inside it presses no menu direction ([`crate::repeat::STICK_ENTER`] is

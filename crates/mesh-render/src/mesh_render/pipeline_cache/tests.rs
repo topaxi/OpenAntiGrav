@@ -7,6 +7,7 @@
 
 use super::{Kept, Scope, shared_shader_module};
 use crate::mesh_render::{self, Anisotropy};
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -60,6 +61,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 pub(in crate::mesh_render) fn triangle_model() -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -387,6 +389,47 @@ fn zoned_compiles_the_recolour_out_only_outside_a_zone_race() {
     assert_eq!(super::scope_constants(), vec![("zone_race", 0.0)]);
 }
 
+/// A race no spot lamp can reach compiles the lamps out, one that a lamp can reach keeps the
+/// table deciding, and the mesh shader reads the override.
+#[test]
+fn spot_lamps_compiles_the_lamps_out_only_where_none_can_reach() {
+    let scope = Scope::open();
+    scope.spot_lamps(true);
+    assert_eq!(super::scope_constants(), Vec::new());
+    drop(scope);
+
+    let scope = Scope::open();
+    scope.spot_lamps(false);
+    assert_eq!(super::scope_constants(), vec![("spot_lamps", 0.0)]);
+    assert!(
+        super::OVERRIDE_READS
+            .iter()
+            .flat_map(|table| table.iter())
+            .any(|(_, reads)| reads.contains(&"spot_lamps")),
+        "no entry point reads it"
+    );
+}
+
+/// A craft's build keys its pipelines as any other's where the scope already compiles Zone out,
+/// whatever constants the scope added after that one.
+#[test]
+fn a_craft_shares_the_pipelines_of_a_scope_with_later_constants() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+
+    let scope = Scope::open();
+    scope.zoned(false);
+    scope.spot_lamps(false);
+    build_once(&device, &queue, &model);
+    let (_, _, distinct) = scope.pipeline_counts();
+    scope.craft(true);
+    build_once(&device, &queue, &model);
+    assert_eq!(scope.pipeline_counts().2, distinct, "a second copy");
+}
+
 /// A PS3 model whose draw carries `culled` gets the culling twin of the opaque,
 /// prepass and cutout pipelines, and so does a `.vex` model whose loader said to
 /// honour its batches' own bit (`Model::per_batch_cull`); a `.vex` model left at
@@ -691,4 +734,46 @@ fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
         set.iter().all(|(_, ready)| *ready),
         "all created once waited for"
     );
+}
+
+/// A craft whose rows name a program, but none of the circuit-only ones, is told which three to
+/// compile out (`specialise::late_codes_off_circuit`).
+#[test]
+fn a_craft_with_program_rows_is_told_the_circuit_only_programs_are_absent() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let mut model = triangle_model();
+    for vertex in &mut model.vertices {
+        vertex.slots |= 1 << oag_mesh::mesh::slots::MATERIAL_SHIFT;
+    }
+    model.materials = vec![Material::of(Surface::BwGlass)];
+
+    let scope = Scope::open();
+    scope.craft(true);
+    build_once(&device, &queue, &model);
+    let gone = 1 << (59 - 32) | 1 << (62 - 32) | 1 << (63 - 32);
+    let told = f64::from(!gone as u32).to_bits();
+    let (with, all) = super::with_open_cache(|cache| {
+        let keys = cache.pipelines.keys();
+        let reading = keys.filter(|key| {
+            super::OVERRIDE_READS
+                .iter()
+                .flat_map(|table| table.iter())
+                .any(|(entry, reads)| {
+                    *entry == key.fragment_entry && reads.contains(&"program_codes_hi")
+                })
+        });
+        reading.fold((0, 0), |(with, all), key| {
+            let has = key
+                .constants
+                .iter()
+                .any(|&(name, value)| name == "program_codes_hi" && value == told);
+            (with + u32::from(has), all + 1)
+        })
+    });
+    drop(scope);
+    assert!(all > 0, "no pipeline reads the mask");
+    assert_eq!(with, all);
 }

@@ -1185,6 +1185,43 @@ def read_body_pose(pid, body):
     return f[12:15], [f[0:3], f[4:7], f[8:11]], vel
 
 
+#: A held pose is "at rest" when a guest tick moves the body less than this along its up axis, in world units.
+REST_TOL = 0.02
+#: How long each rest try holds the pose before it samples, and then samples what the guest does to it. A body left unheld
+#: (while ours' attitude is worked out) shows a few stray moves as it settles.
+REST_SAMPLE_S = 1.0
+#: The fewest sampled moves that count as the guest putting the craft somewhere: a settled height moves it on every tick.
+REST_MIN_MOVES = 8
+#: A step past this is the guest putting the craft back somewhere (a pull), not the height it keeps: the pose is left alone.
+REST_LIMIT = 5.0
+
+
+def rest_pose(pid, body, pos, rows, rows_at, tries=8):
+    """The pose near `pos` whose height the guest keeps: `(pos, rows, steps)`. 2048 moves a craft to a height over its floor
+    within a tick, so a written pose can stay a fixed distance off however often it is written
+    (`docs/reverse-engineering/vita3k-capture.md`, "The guest sets the height of a held craft"). Each try holds `pos` and
+    moves it along the craft's up axis by the median of the moves the hold saw, until that is under `REST_TOL`; only up,
+    since a move along the track is motion the next write undoes. `rows_at(pos)` gives the attitude at the moved pose."""
+    import statistics
+    steps = []
+    for _ in range(tries):
+        probe = PoseHold(pid, body, pos, rows).start()
+        time.sleep(REST_SAMPLE_S)
+        probe.moves = []
+        time.sleep(REST_SAMPLE_S)
+        probe.stop()
+        up = rows[1]
+        seen = [sum(a * b for a, b in zip(v, up)) for v in probe.moves]
+        seen = [k for k in seen if REST_TOL <= abs(k) < REST_LIMIT]
+        step = statistics.median(seen) if len(seen) >= REST_MIN_MOVES else 0.0
+        steps.append(step)
+        if not step:
+            break
+        pos = tuple(a + step * u for a, u in zip(pos, up))
+        rows = rows_at(pos)
+    return pos, rows, steps
+
+
 #: How far under the player's pose `--hide-rivals` holds the AI craft.
 RIVAL_DROP = 3000.0
 
@@ -1206,6 +1243,8 @@ class PoseHold:
         self.window_drift = 0.0
         self.pulled = []
         self.pulled_to = []
+        #: Every move the guest made between two writes, past `REST_TOL` (the first write's own jump left out).
+        self.moves = []
         self.t0 = time.monotonic()
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -1224,6 +1263,8 @@ class PoseHold:
                     d = sum((a - b) ** 2 for a, b in zip(now, self.pos)) ** 0.5
                     self.max_drift = max(self.max_drift, d)
                     self.window_drift = max(self.window_drift, d)
+                    if d > REST_TOL:
+                        self.moves.append([a - b for a, b in zip(now, self.pos)])
                     if d > 2.0:
                         self.pulled.append(round(time.monotonic() - self.t0, 2))
                         self.pulled_to.append([round(v, 1) for v in now])
@@ -1374,9 +1415,12 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     scratch = out / "ours-profile"
     for sub in ("cfg", "data", "state"):
         (scratch / "profile" / sub).mkdir(parents=True, exist_ok=True)
-    fwd, up = rpcs3_place.our_attitude(args.oag_game, args.source, args.track, [x, y, z, yaw], scratch)
-    rows = rpcs3_place.basis_rows(fwd, up)
+    def rows_at(at):
+        fwd, up = rpcs3_place.our_attitude(args.oag_game, args.source, args.track, [*at, yaw], scratch)
+        return rpcs3_place.basis_rows(fwd, up)
+
     pos = (x, y, z)
+    rows = rows_at(pos)
     if s is None:
         s = Session(args.display, out / "frames")
         boot_and_walk(s, args)
@@ -1407,8 +1451,25 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
               for r in census if args.hide_rivals and r.get("body") and r.get("ai_flag") == 1]
     try:
         time.sleep(args.place_settle)
+        # The guest sets the height itself, so the pose is moved to where it keeps the craft and held there again.
+        requested = pos
+        hold.stop()
+        pulled_before = bool(hold.pulled)
+        pos, rows, steps = rest_pose(pid, body, pos, rows, rows_at)
+        x, y, z = pos
+        hold = PoseHold(pid, body, pos, rows).start()
+        if pos != requested:
+            print("rested the pose %s by %s" % (["%.2f" % v for v in requested], ["%.3f" % (a - b) for a, b in zip(pos, requested)]), file=sys.stderr, flush=True)
+            time.sleep(args.place_settle)
         found = scan_scenery_clock(pid)
         clock_cache = pick_advancing_clock(pid, found) if found else None
+        if pulled_before or hold.pulled:
+            # The guest puts some poses back on a period (`PLACE_PULL_PERIOD_S`): grab just after one, once the camera is back.
+            seen = len(hold.pulled)
+            until = time.monotonic() + PLACE_PULL_PERIOD_S + 1.0
+            while len(hold.pulled) == seen and time.monotonic() < until:
+                time.sleep(0.05)
+            time.sleep(1.5)
         hold.mark()
         frames = []
         clock_series = []
@@ -1449,7 +1510,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     read_back = next(r["pos"] for r in stops[-1]["rows"] if r["player"]) if args.field else held[0]
     pair.check("the player's body was written and read back at the pose", math.dist(read_back, pos) < 0.05,
                "read back %s against %s" % (["%.2f" % v for v in read_back], ["%.2f" % v for v in pos]))
-    pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 2.0,
+    pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 0.05,
                "%.3f units over the grabs; %.3f over all %d writes; %d reads pulled off the pose, the last at %s s of %.1f s" % (
                    hold.window_drift, hold.max_drift, hold.writes, len(hold.pulled), hold.pulled[-1] if hold.pulled else "-", time.monotonic() - hold.t0))
     pair.check("a drawn-hull matrix of the frame's stop is at the pose (the camera and hull follow the body)", bool(near),
@@ -1473,6 +1534,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
                                                  "%g units under the player's pose, velocity zeroed, for the settle and the grabs" % RIVAL_DROP}
     pair.rec["original"]["placed"] = {
         "pose": {"position": list(pos), "yaw_deg": yaw, "rows_right_up_forward": [list(r) for r in rows]},
+        "pose_requested": list(requested), "rest_steps": steps,
         "player": {"ship": ship, "body": body, "slot": next(r["slot"] for r in census if r["ship"] == ship),
                    "census_at_read": census, "role_words_at_read": [r.get("role") for r in census], "ai_flags_at_read": [r.get("ai_flag") for r in census], "before": {"position": list(before[0]), "velocity": list(before[2])},
                    "held": {"position": list(held[0]), "velocity": list(held[2])}},

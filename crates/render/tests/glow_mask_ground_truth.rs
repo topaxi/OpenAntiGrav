@@ -77,7 +77,10 @@ fn moa_therma_blended_meshes_are_ordered_by_view_depth_as_the_original_drew_them
 
     let plane = [0.015_162_944, -0.107_353_21, -0.994_094_85, -161.343_75];
     let order = model
-        .blended_order(plane)
+        .blended_order(oag_mesh::mesh::BlendedView {
+            depth_plane: plane,
+            eye: [0.0; 3],
+        })
         .expect("a circuit's list-B meshes carry a depth point");
     let recorded = [261u32, 267, 878, 258, 875, 293, 294];
     let mut seen: Vec<u32> = Vec::new();

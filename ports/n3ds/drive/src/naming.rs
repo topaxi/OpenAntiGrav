@@ -23,6 +23,8 @@ pub struct Naming {
     asked: bool,
     /// The pad's button names for the prompt's hint; the disc's words without them.
     buttons: Option<ButtonNames>,
+    /// The button the hint says leaves; the circle unless the host says otherwise.
+    back: Option<Button>,
 }
 
 impl Naming {
@@ -40,6 +42,16 @@ impl Naming {
     pub fn with_button_names(mut self, names: ButtonNames) -> Self {
         self.buttons = Some(names);
         self
+    }
+
+    /// The pad's own names for the next prompt's hint.
+    pub fn set_button_names(&mut self, names: ButtonNames) {
+        self.buttons = Some(names);
+    }
+
+    /// Words the next prompt's hint with `back` as the button that leaves.
+    pub fn set_back(&mut self, back: Button) {
+        self.back = Some(back);
     }
 
     /// The line under the open prompt.
@@ -83,7 +95,7 @@ impl Naming {
             self.rows.as_ref(),
             field.stored(&self.player),
             Some(strings),
-            Button::Circle,
+            self.back.unwrap_or(Button::Circle),
         )
         .map(|mut opened| {
             if let Some(names) = self.buttons {

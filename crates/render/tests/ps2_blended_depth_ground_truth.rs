@@ -41,8 +41,11 @@ fn check(image: &str, entry: &str) {
         keyed(&model) > 0,
         "{image} {entry}: no blended draw carries a depth point"
     );
-    let near = [0.0, 0.0, 1.0, 0.0];
-    let far = [0.0, 0.0, -1.0, 0.0];
+    let along = |z| oag_mesh::mesh::BlendedView {
+        depth_plane: [0.0, 0.0, z, 0.0],
+        eye: [0.0; 3],
+    };
+    let (near, far) = (along(1.0), along(-1.0));
     assert_ne!(
         model.blended_order(near),
         model.blended_order(far),

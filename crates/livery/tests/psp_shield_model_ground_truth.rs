@@ -38,7 +38,7 @@ fn every_team_carries_a_concept_shell_distinct_from_its_ordinary_one() {
         oag_pulse::open(&image.display().to_string()).expect("opening the PSP archives");
     for team in TEAMS {
         let name = |model| {
-            oag_livery::entry::shield_entry_names(
+            oag_pulse::race::shield_entry_names(
                 oag_title::race::SHIP_DIR,
                 team,
                 oag_assets::Platform::Psp,

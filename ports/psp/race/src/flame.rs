@@ -1,14 +1,12 @@
 //! Each craft's exhaust flare and ribbon: the race's own `oag_fx` state and vertices
-//! (`oag_raceplay::craft_fx`), handed to the GE with the disc's two textures.
+//! (`oag_raceplay::craft_fx`), handed to the GE with the disc's two textures; and the race's
+//! particles ([`crate::effects`]), loaded with them.
 
 use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
 use oag_fx::exhaust::{Ribbon, TRAIL_FINS, TRAIL_SAMPLES, TrailHead, TrailLaw};
-use oag_fx::psys::sprite::SHEET_SIZE;
-use oag_fx::psys::{self, Cull};
-use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
     self, BlendFactor, BlendOp, GuPrimitive, GuState, GuTexWrapMode, MatrixMode, MipmapLevel,
@@ -16,11 +14,18 @@ use psp::sys::{
     VertexType,
 };
 
+use crate::effects;
 use crate::gu;
 use crate::scene::Weight;
 
+/// The effects the PSP holds at once, each 33 KB of particle pool: a normal race was seen at
+/// 16 and a wreck holds some 20, the desktop's 64 take 2.1 MB (`ports/psp/README.md`,
+/// "Memory"). Past it a play recycles another instance and never waits.
+const INSTANCES: usize = 40;
+
 /// A texture on 16 bytes, as the GE reads it.
-struct Picture {
+pub(crate) struct Picture {
+    format: TexturePixelFormat,
     width: i32,
     height: i32,
     texels: Vec<u128>,
@@ -33,12 +38,42 @@ impl Picture {
         unsafe {
             core::ptr::copy_nonoverlapping(rgba.as_ptr(), texels.as_mut_ptr().cast(), rgba.len());
         }
-        crate::texels::into_blocks(&mut texels, width as usize * 4 / 16);
+        Self::upload(TexturePixelFormat::Psm8888, width, height, texels)
+    }
+
+    /// RGBA8888 texels kept as four bits a channel, half the memory and the bus.
+    pub(crate) fn of_4444(width: u32, height: u32, rgba: &[u8]) -> Self {
+        // Rows past `rgba`'s are transparent.
+        let mut texels = vec![0_u128; (width * height * 2 / 16) as usize];
+        for (i, texel) in rgba.chunks_exact(4).enumerate() {
+            let nibble = |byte: u8| u16::from(byte >> 4);
+            let packed = nibble(texel[0])
+                | nibble(texel[1]) << 4
+                | nibble(texel[2]) << 8
+                | nibble(texel[3]) << 12;
+            // SAFETY: the blocks hold two bytes a texel.
+            unsafe { texels.as_mut_ptr().cast::<u16>().add(i).write(packed) };
+        }
+        Self::upload(TexturePixelFormat::Psm4444, width, height, texels)
+    }
+
+    pub(crate) fn height(&self) -> u32 {
+        self.height as u32
+    }
+
+    fn upload(format: TexturePixelFormat, width: u32, height: u32, mut texels: Vec<u128>) -> Self {
+        let bytes = if matches!(format, TexturePixelFormat::Psm8888) {
+            4
+        } else {
+            2
+        };
+        crate::texels::into_blocks(&mut texels, width as usize * bytes / 16);
         // SAFETY: the texture's own bytes.
         unsafe {
             sys::sceKernelDcacheWritebackRange(texels.as_ptr().cast(), texels.len() as u32 * 16);
         }
         Self {
+            format,
             width: width as i32,
             height: height as i32,
             texels,
@@ -46,11 +81,11 @@ impl Picture {
     }
 
     /// Inside a frame.
-    unsafe fn bind(&self) {
+    pub(crate) unsafe fn bind(&self) {
         // SAFETY: the caller's; the texels outlive the list.
         unsafe {
             sys::sceGuEnable(GuState::Texture2D);
-            sys::sceGuTexMode(TexturePixelFormat::Psm8888, 0, 0, 1);
+            sys::sceGuTexMode(self.format, 0, 0, 1);
             sys::sceGuTexImage(
                 MipmapLevel::None,
                 self.width,
@@ -70,13 +105,13 @@ impl Picture {
 }
 
 #[repr(C)]
-struct Point {
-    uv: [f32; 2],
-    colour: u32,
-    at: [f32; 3],
+pub(crate) struct Point {
+    pub(crate) uv: [f32; 2],
+    pub(crate) colour: u32,
+    pub(crate) at: [f32; 3],
 }
 
-fn colour(c: [f32; 4]) -> u32 {
+pub(crate) fn colour(c: [f32; 4]) -> u32 {
     u32::from_le_bytes(c.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
@@ -88,6 +123,22 @@ fn colour(c: [f32; 4]) -> u32 {
 /// Inside a frame, with a texture bound; `source` is how the colour is weighted.
 unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
     let count = points.len().min(65_535);
+    // SAFETY: the caller's; the fill writes `count` points.
+    unsafe {
+        add_with(mix, count, |block| {
+            for (i, point) in points.take(count).enumerate() {
+                block.add(i).write(point);
+            }
+        });
+    }
+}
+
+/// [`add`] with the `count` points written straight into the list by `fill`.
+///
+/// # Safety
+///
+/// As [`add`]; `fill` writes every one of the `count` points it is handed.
+pub(crate) unsafe fn add_with(mix: Mix, count: usize, fill: impl FnOnce(*mut Point)) {
     if count == 0 {
         return;
     }
@@ -96,10 +147,7 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
         let Some(block) = gu::memory(count * size_of::<Point>()) else {
             return;
         };
-        let block = block.cast::<Point>();
-        for (i, point) in points.take(count).enumerate() {
-            block.add(i).write(point);
-        }
+        fill(block.cast::<Point>());
         blend(mix);
         sys::sceGuDrawArray(
             GuPrimitive::Triangles,
@@ -209,7 +257,7 @@ unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
 
 /// How a list of triangles is weighted against what is behind it.
 #[derive(Clone, Copy)]
-enum Mix {
+pub(crate) enum Mix {
     /// Both whole: the exhaust ribbon.
     Plus,
     /// By the fragment's alpha, added.
@@ -218,96 +266,9 @@ enum Mix {
     Over,
 }
 
-/// The title's collision spark: its sprites cut out of the effects' 4096 wide sheet, which
-/// the GE cannot bind.
-struct Spark {
-    effect: std::sync::Arc<psys::Effect>,
-    sprites: Picture,
-    /// The cut's corner on the sheet and its size, in texels.
-    corner: [f32; 2],
-    size: [f32; 2],
-    additive: Vec<GpuVertex>,
-    over: Vec<GpuVertex>,
-}
-
-impl Spark {
-    fn cut(art: &craft_fx::SparkArt) -> Option<Self> {
-        let effect = art.spark.clone()?;
-        let sheet = art.library.sheet().pixels()?;
-        let side = SHEET_SIZE as f32;
-        let (mut low, mut high) = ([side; 2], [0.0_f32; 2]);
-        for [u0, v0, u1, v1] in effect.emitters.iter().filter_map(|e| e.sheet_rect) {
-            low = [low[0].min(u0 * side), low[1].min(v0 * side)];
-            high = [high[0].max(u1 * side), high[1].max(v1 * side)];
-        }
-        let (x, y) = (low[0] as usize, low[1] as usize);
-        let width = (high[0] as usize)
-            .checked_sub(x)?
-            .max(8)
-            .next_power_of_two();
-        let height = (high[1] as usize)
-            .checked_sub(y)?
-            .max(8)
-            .next_power_of_two();
-        if width > 512 || height > 512 {
-            return None;
-        }
-        let row = SHEET_SIZE as usize * 4;
-        let mut rgba = vec![0; width * height * 4];
-        for line in 0..height {
-            let from = (y + line) * row + x * 4;
-            let most = (width * 4).min(row - x * 4);
-            if let Some(texels) = sheet.get(from..from + most) {
-                rgba[line * width * 4..][..most].copy_from_slice(texels);
-            }
-        }
-        Some(Self {
-            effect,
-            sprites: Picture::of(width as u32, height as u32, &rgba),
-            corner: [x as f32, y as f32],
-            size: [width as f32, height as f32],
-            additive: Vec::new(),
-            over: Vec::new(),
-        })
-    }
-
-    fn draw(&mut self, race: &Race, right: Vec3, up: Vec3, weight: &mut Weight) {
-        self.additive.clear();
-        self.over.clear();
-        race.sparks().extend_vertices(
-            &mut self.additive,
-            &mut self.over,
-            &self.effect,
-            right,
-            up,
-            Cull::default(),
-        );
-        let side = SHEET_SIZE as f32;
-        let (corner, size) = (self.corner, self.size);
-        for (list, mix) in [(&self.additive, Mix::Add), (&self.over, Mix::Over)] {
-            if list.is_empty() {
-                continue;
-            }
-            weight.draws += 1;
-            weight.vertices += list.len() as u32;
-            // SAFETY: inside the frame.
-            unsafe {
-                self.sprites.bind();
-                add(
-                    mix,
-                    list.iter().map(|v| Point {
-                        uv: [0, 1].map(|a| (v.texcoord[a] * side - corner[a]) / size[a]),
-                        colour: colour(v.colour),
-                        at: v.position,
-                    }),
-                );
-            }
-        }
-    }
-}
-
 pub struct Flame {
-    spark: Option<Spark>,
+    /// The race's particles, `None` where their sprites did not load.
+    effects: Option<effects::Effects>,
     flare: Option<Picture>,
     ribbon: Option<Picture>,
     /// The craft's ribbon being drawn.
@@ -322,11 +283,13 @@ impl Flame {
         race: &mut Race,
         teams: &[std::string::String],
         (mode, hulls): (oag_race::Mode, &[Option<std::string::String>]),
+        weapons: bool,
         source: &str,
+        report: &mut crate::report::Report,
     ) -> Self {
-        let mut report = Vec::new();
+        let mut said = Vec::new();
         let mut flame = Self {
-            spark: None,
+            effects: None,
             flare: None,
             ribbon: None,
             trail: Ribbon::default(),
@@ -348,26 +311,63 @@ impl Flame {
                 .map(|(position, _)| position);
             race.set_nozzle(slot, nozzle);
         }
+        // Pulse's alone: Pure's effects leave its large circuits under the memory a race
+        // needs (`ports/psp/README.md`, "Memory"), so its races show the wall sparks.
+        let weapons = weapons && disc.title.name == oag_pulse::TITLE.name;
         let player = race.core.player_slot();
         let hull = entry(disc.title, player).and_then(|entry| disc.archives.read_name(&entry).ok());
         if let Some(hull) = hull {
-            let art = craft_fx::collision_spark_art(
+            let art = craft_fx::console_art(
                 &mut disc.archives,
                 disc.title,
                 n3ds_drive::field::TRACK,
-                &mut report,
+                (mode, weapons),
+                effects::SIDE,
+                &mut said,
             );
-            flame.spark = Spark::cut(&art);
-            if flame.spark.is_some() {
+            let blasts =
+                weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut said));
+            let shields = weapons.then(|| {
+                let own = hulls.get(player).and_then(Option::as_deref);
+                effects::Shields::load(&mut disc.archives, disc.title, teams, own, &mut said)
+            });
+            flame.effects = effects::Effects::new(&art, blasts, shields);
+            if flame.effects.is_some() {
                 let locators = oag_mesh::locators::collision_fx_locators(&hull);
                 race.set_collision_sparks(art.spark.clone(), locators);
+                if weapons {
+                    race.set_weapon_effects(disc.title, &art.library, INSTANCES);
+                    let anchors = (0..teams.len())
+                        .map(|slot| {
+                            entry(disc.title, slot)
+                                .and_then(|entry| disc.archives.read_name(&entry).ok())
+                                .map(|hull| {
+                                    oag_mesh::locators::collision_fx_locators(&hull)
+                                        .iter()
+                                        .map(|locator| locator.position)
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        })
+                        .collect();
+                    race.set_absorb_anchors(anchors);
+                    let platform = disc.archives.layout.platform;
+                    let palette = disc.title.looks.shield_palette.on(platform);
+                    race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+                }
             }
+            // The load's small buffers, before the race cuts its own.
+            drop(art);
+            crate::oag_trim_heap();
         }
-        let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut report);
+        let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut said);
         let picture = |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);
         flame.flare = art.flare.map(picture);
         flame.ribbon = art.ribbon.map(picture);
         flame.ps2 = art.ps2_trail;
+        for line in said {
+            report.say(line);
+        }
         flame
     }
 
@@ -376,23 +376,25 @@ impl Flame {
         (
             self.flare.is_some(),
             self.ribbon.is_some(),
-            self.spark.is_some(),
+            self.effects.is_some(),
         )
     }
 
-    /// Every craft's, but those `seen` says are out of the picture. Call after what writes
-    /// depth.
+    /// The race's particles and every craft's exhaust, but those `seen` says are out of the
+    /// picture. Call after what writes depth.
     pub fn draw(
         &mut self,
+        screen: &mut gu::Gpu,
         race: &Race,
-        view: &Mat4,
+        camera: &effects::Camera,
         seen: impl Fn(usize, Vec3) -> bool,
         weight: &mut Weight,
     ) {
+        let view = &camera.view;
         let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
         let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
-        if let Some(spark) = &mut self.spark {
-            spark.draw(race, right, up, weight);
+        if let Some(effects) = &mut self.effects {
+            effects.draw(screen, race, camera, weight);
         }
         for slot in 0..usize::from(race.core.sim.world.ship_count) {
             let Some(nozzle) = race.nozzle_of(slot) else {

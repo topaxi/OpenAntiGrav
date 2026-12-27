@@ -144,6 +144,45 @@ Vertices carry the chunk's two indices in the `quake` lane (`oag_mesh::mesh::spo
 table is a uniform of up to 32 lights plus the cookie's authored 64x64 mip
 (`oag_mesh_render::mesh_render::spot_table`). The level is chosen, not measured.
 
+## A race no lamp can reach compiles the lamps out
+
+`spot_sum` sits in the shared mesh shader behind a run-time count, so a title without lamps paid
+for it. The `spot_lamps` override (on by default) is off where the title has no lamps
+(`oag_title::Looks::spot_lamps`, HD's alone) and the circuit's model carries no table. It is a
+title's fact and not a circuit's: the load asks for the craft pipelines before the circuit is
+read, and both passes must ask for the same ones. So HD's lampless circuits and Moa Therma keep
+the code.
+
+Whole-race `gpu_us` p50 at 1280x720, 3000 ticks, RX 7800 XT (RADV), 2026-12-27, lowest / median
+of rounds alternating the binaries. "Before" is `d1b2bce39c` (no lamps), "lamps" is
+`eeefcc1fbc`, "compiled out" adds the switch:
+
+| Title | Rounds | Before | Lamps | Compiled out |
+| --- | --- | --- | --- | --- |
+| Omega | 4 | 432.6 / 441.4 | 458.6 / 462.1 | 434.1 / 443.9 |
+| 2048 | 15 | 502.8 / 532.8 | 531.6 / 567.6 | 519.3 / 542.8 |
+| Pulse | 6 | 239.2 / 241.6 | 243.1 / 243.4 | 243.2 / 243.5 |
+| Pure | 6 | 164.1 / 164.9 | 166.0 / 166.1 | 165.8 / 166.0 |
+
+The same switch with the `shade.wesl` change for Tech De Ra's cloud, heat haze and
+`lambert_spec` programs also reverted, in separate sessions:
+
+| Title | Rounds | Before | Compiled out, that change reverted |
+| --- | --- | --- | --- |
+| 2048 | 15 | 499.5 / 517.9 | 500.3 / 516.9 |
+| Pulse | 6 | 241.3 / 241.8 | 241.4 / 242.0 |
+| Pure | 6 | 163.8 / 164.7 | 163.2 / 164.1 |
+
+The sessions ran on a loaded machine (load average 5 to 30), so compare within a row. What 2048,
+Pulse and Pure keep above "before" is therefore that later shader change, not the lamps. It now
+compiles out of the pipelines that cannot take it (`docs/architecture/load-time.md`, "A
+circuit-only program compiles out of the other pipelines"). The unused uniform at binding 20 and
+the `glow` varying's second lane cost nothing that shows. HD is unchanged by the switch (788.2 /
+790.1 against 785.0 / 793.0 on a build that has the lamps, four rounds).
+
+The frames of Pulse (PSP and PS2), Pure, HD (two circuits), 2048 and Omega at tick 900 are
+pixel-identical with and without it.
+
 ## The craft's shadow from a lamp
 
 The `shadow` factor in the sum is a depth map of the craft under the lamp, drawn from the lamp. The

@@ -1,7 +1,7 @@
 // `lit_texel`, the one fragment shading function every entry point calls.
 
 import package::absorb::{absorb_shading, shield_lit, shield_shading};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_table, uniforms, weapon_glow_rows};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_lamps, spot_table, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
 import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
@@ -847,11 +847,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // table's header, and its programs raise the highlight to the material's own exponent
         // where the road's hold 32 (`docs/rendering/hd-spot-lights.md`, "The craft's hull").
         let hull = receives_shadow != 2.0;
-        spots = spot_sum(
-            in.world, n_lit, normalize(scene.fog.camera - in.world),
-            select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
-            select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
-        );
+        if spot_lamps != 0.0 {
+            spots = spot_sum(
+                in.world, n_lit, normalize(scene.fog.camera - in.world),
+                select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
+                select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
+            );
+        }
         let lit_sum = select(
             hull_ambient + prelit * shadow_light_factor
                 + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
@@ -908,7 +910,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
         // 2048's own water compiles the same light (`docs/rendering/water.md`, "The Altima light").
         if (program_in(row_scale.z, 40u, 40u) || (vita_water && !omega_sea)) && !emissive {
-            let baked_light = nova_vertex || (in.slots & 1u) != 0u;
+            // A program without the `s.w` terms carries 8 in its second lane.
+            let baked_light = (nova_vertex || (in.slots & 1u) != 0u)
+                && !(program_in(row_scale.z, 40u, 40u) && row_scale.w > 7.5);
             let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
@@ -1028,9 +1032,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // **Tech De Ra's clouds** (mode 62, `mesh::rcs::layered_ground`): two pictures scrolled at
     // their own rates along `u` and one shared rate along `v`, the mask as the cloud plate's.
     let cloud_overlay = material_row(in.slots) != 0u && program_in(row_scale.z, 62u, 62u);
-    let overlay_drift = select(vec2<f32>(0.0), vec2<f32>(row_scale.x, row_tint.w), cloud_overlay);
     // `y` is the engine's `time`, which this program declares.
-    let base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0) + overlay_drift * scene.time.y;
+    var base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
+    if cloud_overlay {
+        base_uv += vec2<f32>(row_scale.x, row_tint.w) * scene.time.y;
+    }
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -1691,11 +1697,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             emissive_add *= first.a;
         }
     }
-    // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.
+    // Program 40's own add: the fourth binding's `EmissiveMap`, still or scrolled along `u`, or the
+    // picture, by its own alpha or whole.
+    let phong_kind = select(row_scale.w, row_scale.w - 8.0, row_scale.w > 7.5);
     if program_in(glow_program, 40u, 40u) {
-        if row_scale.w > 2.5 {
+        if phong_kind > 4.5 {
+            let glow_at = in.texcoord * vec2<f32>(row_scale.x, 1.0)
+                + vec2<f32>(row_tint.w * scene.time.y, 0.0);
+            emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, glow_at).rgb);
+        } else if phong_kind > 3.5 {
+            emissive_add = decode(picture.rgb);
+        } else if phong_kind > 2.5 {
             emissive_add = decode(picture.rgb) * first.a;
-        } else if row_scale.w > 0.5 && row_scale.w < 1.5 {
+        } else if phong_kind > 0.5 && phong_kind < 1.5 {
             emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
         }
     }
@@ -2139,9 +2153,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // `spec * albedo.a` is.
         // The water and Zone programs replace the sum above with their own, so they take no
         // highlight from it either.
-        specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
-            * (specular_mask * rig_on * in.lit_light.x
-                * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
+        if spot_lamps != 0.0 {
+            specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
+                * (specular_mask * rig_on * in.lit_light.x
+                    * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
+        }
 
         // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
         // reflected about the normal.
@@ -2373,7 +2389,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             let r = reflect(-to_eye, n_lit);
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
             var gloss = vec3<f32>(first.a);
-            if row_scale.w > 1.5 {
+            if phong_kind > 3.5 && phong_kind < 4.5 {
+                gloss = decode(picture.rgb);
+            } else if phong_kind > 1.5 && phong_kind < 3.5 {
                 gloss = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
             }
             specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss

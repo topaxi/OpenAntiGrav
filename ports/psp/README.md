@@ -54,6 +54,18 @@ Open: Pure's largest circuits have the least room. `08_Sinucit` flown by one cra
 console's memory had 5.3 MB free at its lowest; a Single Race of eight there is unmeasured. A
 restart there may reload its pictures.
 
+Weapon effects (every particle and the bomb's two blast models) are Pulse's only. With Pure's
+loaded, `03_Modesto_Heights` had 2.5 MB free at its lowest (8.8 MB without), against 6.5 MB on
+Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.7 MB at the load
+against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
+wall sparks.
+
+The PSP builds each particle quad list to 384 quads (`oag_fx::psys::Cull::most`). Unbounded, a
+player firing rockets without end on `16_Track` grew the lists past 1,900 quads and the lowest
+free fell to 4.49 MB; bounded it is 6.56 MB, and the same race without weapons given keeps its
+state hash and picture times (PPSSPP at a console's memory). Past the bound a particle is not
+drawn.
+
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
 
@@ -260,8 +272,10 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
 instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
-OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
-ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a
+OPTIONS holds DISPLAY (SCREEN SIZE, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
+and on ADVANCED FIELD OF VIEW and BOOST FOV KICK), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
+ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST, MENU
+BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a
 person drives, `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no
 MASTER VOLUME row: the console has its own volume control, so the master stays at full. SELECT in
 a race cycles the camera view
@@ -272,7 +286,8 @@ there); this draws it flat, and its painter keeps the draws that did not change.
 The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast) and POWER MODE
 (a device setting). As on the desktop, the volumes and MUSIC ORDER act on the race as it resumes,
-and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the
+and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the
 disc's song picker (no in-race music buttons yet) and PHOTO MODE (no photo mode).
 
 Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the

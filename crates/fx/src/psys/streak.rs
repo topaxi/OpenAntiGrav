@@ -459,6 +459,50 @@ fn extend_at_tick(
     out.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
 }
 
+/// Whether `quad`, six vertices of one, is a class-7 capped bar, which [`unfold_capped`] splits.
+#[must_use]
+pub fn is_capped(quad: &[GpuVertex]) -> bool {
+    quad.first().is_some_and(|v| v.normal[0] == CAPPED)
+}
+
+/// A class-7 capped bar, one quad of [`extend`]'s, as the three quads its piecewise `v` is linear
+/// on: for a renderer with no fragment program to fold the along-coordinate. `None` for any other
+/// quad. The result is sampled quads with final texture coordinates, in the order [`extend`] writes.
+#[must_use]
+pub fn unfold_capped(quad: &[GpuVertex]) -> Option<[GpuVertex; 18]> {
+    let &[a0, a1, b0, a11, b1, _] = quad else {
+        return None;
+    };
+    if !is_capped(quad) {
+        return None;
+    }
+    let (v0, v1, share) = (a0.normal[1], a0.normal[2], a0.lit.min(0.5));
+    let cuts = [
+        (0.0, v0),
+        (share, (v0 + v1) * 0.5),
+        (1.0 - share, (v0 + v1) * 0.5),
+        (1.0, v1),
+    ];
+    let at = |from: GpuVertex, to: GpuVertex, (s, v): (f32, f32)| {
+        let position = Vec3::from(from.position).lerp(Vec3::from(to.position), s);
+        GpuVertex {
+            position: position.to_array(),
+            texcoord: [from.texcoord[0], v],
+            normal: [1.0, 0.0, 0.0],
+            ..from
+        }
+    };
+    debug_assert_eq!(a1.position, a11.position);
+    let mut out = [a0; 18];
+    for (span, six) in out.as_chunks_mut::<6>().0.iter_mut().enumerate() {
+        let (near, far) = (cuts[span], cuts[span + 1]);
+        let (p0, p1) = (at(a0, b0, near), at(a1, b1, near));
+        let (q0, q1) = (at(a0, b0, far), at(a1, b1, far));
+        six.copy_from_slice(&[p0, p1, q0, p1, q1, q0]);
+    }
+    Some(out)
+}
+
 /// A strip's two ends and its frame: `(position, origin, dir, perp)`, the ends
 /// on one depth when the camera is known ([`at_one_depth`]), `dir` along the
 /// strip and `perp` across it with length `half`.
@@ -517,3 +561,6 @@ fn procedural(
         alpha,
     )
 }
+
+#[cfg(test)]
+mod tests;

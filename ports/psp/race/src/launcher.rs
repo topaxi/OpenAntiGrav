@@ -252,6 +252,9 @@ impl Shown {
         // The titles turn into one another once this is done, a few rows a picture.
         let (began, mut ready) = (now(), false);
         let mut timed = TIMED + 1;
+        let back = oag_ui::roles::chooser_back(
+            crate::settings::Settings::kept().options.menu_back(),
+        );
         let picked = loop {
             let data = pad();
             if data.buttons.bits() != held.bits() {
@@ -263,7 +266,7 @@ impl Shown {
                 self.chooser.tick_clock();
             }
             let cursor = self.chooser.cursor();
-            let mut picked = self.chooser.update(&mut input, Button::Circle);
+            let mut picked = self.chooser.update(&mut input, back);
             if self.chooser.cursor() != cursor {
                 self.change = Change::default();
                 timed = 0;

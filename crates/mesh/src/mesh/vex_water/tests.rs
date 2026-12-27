@@ -269,7 +269,7 @@ fn a_blended_batch_of_a_listed_texture_is_water_too() {
     let blended = |model: &mut Model| {
         let mut draw = model.draws.pop().expect("the sheet's one draw");
         draw.blend = Some(oag_vex::vex::BlendClass::AlphaOver);
-        draw.depth_point = Some([100.0, 0.0, 100.0]);
+        draw.depth_point = Some(crate::mesh::DepthPoint::ViewDepth([100.0, 0.0, 100.0]));
         model.transparent_draws.push(draw);
     };
     let mut model = sheet(|x, z| [x, z], None);

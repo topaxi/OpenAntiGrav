@@ -206,7 +206,7 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
         .circuit_lineage("Data/Environments2048/Altima/track.vex")
         .expect("a 2048-era circuit");
     assert_eq!(found.layouts.arcade, r"Data\XML\2048_hud\Arcade_HUD.xml");
-    assert_eq!(found.laps_by_class, Some([4, 4, 5, 5]));
+    assert_eq!(found.laps_by_class, Some([3, 4, 4, 5, 6]));
     assert_eq!(found.grid, Some(oag_title::Platform::Vita));
     for hd in [
         r"Data\environments\tech_de_ra\track.vex",

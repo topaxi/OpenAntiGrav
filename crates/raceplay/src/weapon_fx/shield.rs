@@ -1,6 +1,8 @@
 //! A fired Shield's shell: each craft's `ShipShield` state, one tick at a time, for the view and
 //! for a race with no view. The law and its evidence are `oag_fx::shield`'s; a port draws the
-//! title's `shipshield.vex` with [`ShipShield::scale`] and [`ShipShield::shell_colour`].
+//! shell [`worn`] names: the title's `shipshield.vex` with [`ShipShield::scale`] and
+//! [`ShipShield::shell_colour`], or the cockpit sphere with [`ShipShield::cockpit_scale`] and
+//! [`ShipShield::colour`].
 //!
 //! **Zone Battle's absorb also raises a shell in the view and is not here.**
 
@@ -8,6 +10,27 @@ use oag_fx::shield::{Palette, ShipShield};
 use oag_gameplay::MAX_SHIPS;
 
 use crate::{Race, SimRace};
+
+/// The model a craft's shield shows as in one view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shell {
+    /// The hull-shaped shell, seen from outside.
+    Hull,
+    /// The sphere the original draws **instead** when the camera is inside the craft.
+    Cockpit,
+}
+
+/// Which shell a shield that is `up` shows as, in a view that leaves this craft's hull out
+/// (`hull_hidden`); `own` for the viewed craft, the only one that can have the sphere
+/// (`ShipShield_Update` branches on `craft+0x6d`, set for the local player alone).
+#[must_use]
+pub fn worn(up: bool, hull_hidden: bool, own: bool) -> Option<Shell> {
+    match (up, hull_hidden, own) {
+        (false, ..) | (true, true, false) => None,
+        (true, false, _) => Some(Shell::Hull),
+        (true, true, true) => Some(Shell::Cockpit),
+    }
+}
 
 /// One tick of every shell.
 ///
@@ -72,6 +95,19 @@ impl Race {
         }
     }
 
+    /// The shell `slot` shows in a race with no view ([`worn`]), from what the port last told
+    /// [`Race::set_own_hull_hidden`].
+    #[cfg(not(feature = "view"))]
+    #[must_use]
+    pub fn shield_worn(&self, slot: usize) -> Option<Shell> {
+        let own = slot == self.core.player_slot();
+        worn(
+            self.core.sim.world.ships[slot].in_world() && self.shield_of(slot).visible(),
+            own && self.fx.weapons.own_hull_hidden,
+            own,
+        )
+    }
+
     /// The palette of a port's shells, and each slot's own settled colour where its livery
     /// gives one.
     #[cfg(not(feature = "view"))]
@@ -86,5 +122,20 @@ impl Race {
                 ..palette
             })
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Shell, worn};
+
+    /// The cockpit sphere is the viewed craft's alone, in place of its shell.
+    #[test]
+    fn a_shield_shows_as_the_shell_or_the_sphere_and_never_both() {
+        assert_eq!(worn(false, false, true), None);
+        assert_eq!(worn(true, false, false), Some(Shell::Hull));
+        assert_eq!(worn(true, false, true), Some(Shell::Hull));
+        assert_eq!(worn(true, true, true), Some(Shell::Cockpit));
+        assert_eq!(worn(true, true, false), None);
     }
 }

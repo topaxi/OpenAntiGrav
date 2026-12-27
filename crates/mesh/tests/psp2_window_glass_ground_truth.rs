@@ -11,12 +11,18 @@ use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{Model, ModelTexture};
 
 const DLC1: &str = "vita/PCSF00007/dlc1/PSP2/dlc1.psarc";
+/// The base package, which holds the pictures of Chenghou Project.
+const BASE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
 const TRACK: &str = "data/art/published/dlc1/environments/metropia/track.rcsmodel";
 
 fn open() -> Option<oag_assets::psarc::Archive> {
+    open_package(DLC1)
+}
+
+fn open_package(package: &str) -> Option<oag_assets::psarc::Archive> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/extracted")
-        .join(DLC1);
+        .join(package);
     match oag_assets::psarc::Archive::open_file(&path) {
         Ok(archive) => Some(archive),
         Err(_) => {
@@ -127,4 +133,53 @@ fn sebenco_climbs_twin_of_the_window_binds_too() {
     let (_, report) =
         psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
     assert_eq!(report.windows_unread, 0, "{}", report.describe());
+}
+
+/// Every window vertex carries the packed `Uv1_Uv2` in order: the facade's pair, then the mask's.
+/// The file's `Uv1` entry points at the second pair on most of them.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_window_reads_its_picture_at_the_packed_inputs_first_pair() {
+    let (Some(mut first), Some(mut second)) = (open(), open_package(BASE)) else {
+        return;
+    };
+    let mut read = |p: &str| first.read_path(p).or_else(|_| second.read_path(p)).ok();
+    for circuit in ["chenghou_project", "metropia"] {
+        let entry = format!("data/art/published/dlc1/environments/{circuit}/track.rcsmodel");
+        let blob = read(&entry).expect("ships");
+        let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+        let window = |s: &&oag_rcs::rcsmodel::psp2::SubMesh| {
+            s.material.is_some_and(|m| {
+                let name = decoded.materials[m].name.to_ascii_lowercase();
+                name.contains("glass_2nduv_reflect") || name.contains("glass_2uv_rgb_reflect_glow")
+            })
+        };
+        let bits = |uv: [f32; 4]| uv.map(f32::to_bits);
+        let packed: std::collections::BTreeSet<_> = decoded
+            .submeshes
+            .iter()
+            .filter(window)
+            .flat_map(|s| s.packed_texcoords.iter().copied().map(bits))
+            .collect();
+        assert!(!packed.is_empty(), "{circuit}");
+        let (model, _) = psp2::build(&entry, &blob, None, &mut read).expect("builds");
+        let mut seen = 0;
+        for v in &model.vertices {
+            let entry = (v.slots >> oag_mesh::mesh::slots::MATERIAL_SHIFT) as usize & 0xffff;
+            let glass = entry
+                .checked_sub(1)
+                .and_then(|at| model.materials.get(at))
+                .is_some_and(|m| matches!(m.reflection, Reflection::Window { glow: true, .. }));
+            let [a, b] = v.texcoord;
+            let [c, d] = v.texcoord2;
+            seen += usize::from(glass && packed.contains(&bits([a, b, c, d])));
+            assert!(
+                !glass || packed.contains(&bits([a, b, c, d])),
+                "{circuit}: {:?} {:?}",
+                v.texcoord,
+                v.texcoord2
+            );
+        }
+        assert!(seen > 300, "{circuit}: {seen}");
+    }
 }

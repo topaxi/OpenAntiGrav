@@ -21,6 +21,8 @@
 //! writes, which is what lets a prepare run beside a recording) travel beside the pass in
 //! [`ViewHandles`].
 
+use oag_mesh::mesh::BlendedView;
+
 use super::draw_ids::Drawables;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
@@ -582,7 +584,7 @@ impl<'a> Recorder<'a> {
                         chunks,
                         frustum,
                         track_blended(
-                            pass.depth_plane,
+                            pass.blended_view,
                             (!pass.flare_keys.is_empty()).then_some(Interleave {
                                 keys: &pass.flare_keys,
                                 draw: &flare,
@@ -734,16 +736,15 @@ pub(crate) const TRACK_STAGES: [TrackStage; 4] = [
     TrackStage::Blended,
 ];
 
-/// The circuit's blended list for a view whose `depth_plane` is the fourth row of its
-/// view-projection matrix: list-B meshes far to near by view depth
+/// The circuit's blended list as `view` sees it: far to near
 /// ([`oag_mesh::mesh::Model::blended_order`]), with `between` drawn among them by queue key.
 pub(crate) fn track_blended<'a>(
-    depth_plane: [f32; 4],
+    view: BlendedView,
     between: Option<Interleave<'a>>,
     foliage_depth: bool,
 ) -> Lists<'a> {
     Lists::Blended {
-        depth_plane: Some(depth_plane),
+        view: Some(view),
         between,
         foliage_depth,
     }

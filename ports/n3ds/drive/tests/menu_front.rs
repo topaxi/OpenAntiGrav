@@ -87,9 +87,11 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
     press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS: GRAPHICS, then AUDIO; SFX VOLUME is that page's second row.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS: DISPLAY, GRAPHICS, then AUDIO; SFX VOLUME is that page's
+    // second row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     assert_eq!(front.menu_mut().page().id, "audio");
@@ -112,9 +114,11 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     assert_eq!(changed.audio.music_volume, 100);
     assert!(front.take_options().is_none(), "one save");
     assert!(front.flush_options().is_none(), "nothing left over");
-    // CONTROLS, both rows, then the program is closed with the page open.
+    // CONTROLS, all three rows, then the program is closed with the page open.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Right);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Right);
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);
@@ -122,6 +126,7 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let changed = front.flush_options().expect("unwritten");
     assert_eq!(changed.controls.scheme, "novice");
     assert_eq!(changed.controls.pilot_assist, "normal");
+    assert_eq!(changed.controls.triggers, "thrust_brake");
     assert_eq!(
         changed.audio.sfx_volume, 25,
         "what was changed before stays"
@@ -149,10 +154,11 @@ fn a_language_step_is_handed_to_the_host_to_reload_in() {
         .expect("the menu")
         .with_languages(&languages, "English");
     press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS, AUDIO, CONTROLS, PLAYER NAME, PLAYER TAG, LANGUAGE.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; DISPLAY, GRAPHICS, AUDIO, CONTROLS, PLAYER NAME,
+    // PLAYER TAG, LANGUAGE.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    for _ in 0..5 {
+    for _ in 0..6 {
         press(&mut front, Button::Down);
     }
     assert!(front.take_language().is_none(), "nothing picked yet");
@@ -168,15 +174,145 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
     press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS is its first row.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS is its second row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     assert_eq!(front.menu_mut().page().id, "graphics");
     press(&mut front, Button::Right);
     press(&mut front, Button::Circle);
     let changed = front.take_options().expect("the page was left");
     assert_eq!(changed.graphics.camera_view, CameraView::Far);
+}
+
+#[test]
+fn the_screen_size_row_is_taken_and_scales_the_hud_and_the_pages() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    press(&mut front, Button::Down);
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; DISPLAY is its first row and holds SCREEN SIZE alone.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "display");
+    press(&mut front, Button::Left);
+    press(&mut front, Button::Circle);
+    let changed = front.take_options().expect("the page was left");
+    let percent = changed.graphics.hud_safe_area.expect("a picked percent");
+    assert!(percent < 100, "{percent}");
+    assert!((changed.screen_scale(oag_pulse::TITLE) - f32::from(percent) / 100.0).abs() < 1e-4);
+}
+
+#[test]
+fn a_menu_reads_the_triangle_and_the_circle_as_each_other_under_menu_back() {
+    use n3ds_drive::replay::Pad;
+    let held = |raw: Button, triangle_leaves: bool| {
+        let pad = Pad {
+            held: raw.bit() | Button::Cross.bit(),
+            ..Pad::default()
+        };
+        pad.for_menu(triangle_leaves).held & !Button::Cross.bit()
+    };
+    assert_eq!(held(Button::Triangle, true), Button::Circle.bit());
+    assert_eq!(held(Button::Circle, true), Button::Triangle.bit());
+    assert_eq!(held(Button::Triangle, false), Button::Triangle.bit());
+    assert_eq!(held(Button::Square, true), Button::Square.bit());
+}
+
+#[test]
+fn the_3ds_names_its_own_buttons_and_follows_menu_back() {
+    use n3ds_drive::buttons;
+    use oag_title::prompts::Prompt;
+    let prompts = oag_pulse::TITLE.prompts;
+    let mut options = oag_raceplay::front::options::Options::default();
+    for (choice, back, drawn) in [
+        (
+            "original",
+            "B",
+            [Prompt::Circle, Prompt::Cross, Prompt::Triangle],
+        ),
+        (
+            "circle",
+            "B",
+            [Prompt::Circle, Prompt::Cross, Prompt::Triangle],
+        ),
+        (
+            "triangle",
+            "X",
+            [Prompt::Circle, Prompt::Triangle, Prompt::Cross],
+        ),
+    ] {
+        options.controls.menu_back = choice.to_owned();
+        let menu = buttons::menu_buttons(&options, oag_pulse::TITLE);
+        assert_eq!(buttons::back_name(menu), back, "{choice}");
+        assert_eq!(buttons::button_names(menu).back, back, "{choice}");
+        let substitution = buttons::substitution(prompts, menu.glyph_swap);
+        // The disc's cross, circle and triangle stand-ins, each as the art of one Nintendo
+        // button: the cross glyph is the south button (B), the circle the east (A).
+        let shown = ['\u{3b5}', '\u{3b3}', '\u{3b2}']
+            .map(|stand_in| substitution.button_drawn(stand_in, true));
+        assert_eq!(shown, drawn.map(Some), "{choice}");
+    }
+}
+
+#[test]
+fn the_menu_back_row_reads_as_the_3dss_buttons() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
+        .expect("the menu")
+        .in_3ds_buttons();
+    // RACE CAMPAIGN, RACEBOX, OPTIONS, then CONTROLS.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "controls");
+    let labels: Vec<String> = front
+        .menu_mut()
+        .page()
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            oag_ui::menu::Entry::Choice {
+                setting, values, ..
+            } if setting == "controls.menu_back" => Some(values),
+            _ => None,
+        })
+        .flatten()
+        .map(|choice| choice.label.clone())
+        .collect();
+    assert_eq!(labels, ["original", "B", "X"]);
+}
+
+#[test]
+fn the_new_3dss_triggers_do_what_the_desktops_do() {
+    use n3ds_drive::replay::Pad;
+    use oag_gameplay::triggers::TriggerMode;
+    let pressed = |mode, left, right| {
+        let pad = Pad::default().with_triggers(mode, left, right);
+        let at = pad.snapshot(&mut Input::default());
+        let held = [Button::Cross, Button::L, Button::R].map(|b| at.buttons.is_held(b));
+        (held, at.airbrake_left, at.airbrake_right)
+    };
+    // By default each trigger is its own airbrake, as the shoulder beside it.
+    assert_eq!(
+        pressed(TriggerMode::Airbrakes, true, false),
+        ([false, true, false], 1.0, 0.0)
+    );
+    assert_eq!(
+        pressed(TriggerMode::Airbrakes, false, true),
+        ([false, false, true], 0.0, 1.0)
+    );
+    // The other mapping: ZR thrusts, ZL brakes with both and presses neither shoulder.
+    assert_eq!(
+        pressed(TriggerMode::ThrustBrake, true, true),
+        ([true, false, false], 1.0, 1.0)
+    );
 }
 
 #[test]
@@ -216,11 +352,11 @@ fn the_player_name_row_opens_the_prompt_instead_of_starting_a_race() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; PLAYER NAME is its fourth row.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; PLAYER NAME is its fifth row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    for _ in 0..3 {
+    for _ in 0..4 {
         press(&mut front, Button::Down);
     }
     assert!(press(&mut front, Button::Cross).is_none(), "no race");

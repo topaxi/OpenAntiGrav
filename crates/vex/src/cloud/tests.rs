@@ -8,6 +8,13 @@ fn le_f32(v: f32) -> [u8; 4] {
     v.to_le_bytes()
 }
 
+/// The file header's version word, which picks the class table.
+fn version_six_header() -> [u8; 0x10] {
+    let mut h = [0u8; 0x10];
+    h[..4].copy_from_slice(&le_u32(6));
+    h
+}
+
 /// A 16-byte `cloudCube` payload, byte for byte the shape every one of the ten
 /// shipped instances is.
 fn shipped_cloud_cube_payload() -> Vec<u8> {
@@ -117,7 +124,7 @@ fn a_nested_cloud_group_composes_both_matrices() {
 
     let mut data = Vec::new();
     let world_off = data.len();
-    data.extend_from_slice(&[0u8; 0x10]);
+    data.extend_from_slice(&version_six_header());
     let outer_off = data.len();
     data.extend_from_slice(&outer_payload);
     let inner_off = data.len();
@@ -200,7 +207,8 @@ fn a_nested_cloud_group_composes_both_matrices() {
 /// shipped file authors; [`clouds`] must not invent parameters for it.
 #[test]
 fn a_cloud_cube_with_no_owning_group_is_skipped() {
-    let data = vec![0u8; 0x10 + CLOUD_CUBE_PAYLOAD_LEN];
+    let mut data = vec![0u8; 0x10 + CLOUD_CUBE_PAYLOAD_LEN];
+    data[..0x10].copy_from_slice(&version_six_header());
     let nodes = vec![
         Node {
             class_id: vex::CLASS_MESH,

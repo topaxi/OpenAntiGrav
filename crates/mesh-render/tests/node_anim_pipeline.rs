@@ -49,6 +49,7 @@ fn moving_quad(xform: u32) -> Model {
     );
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         label: "moving quad".to_string(),
         vertices: vec![

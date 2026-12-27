@@ -334,6 +334,7 @@ impl Audio {
                 held: n3ds_drive::Button::Cross.bit(),
                 x: 0,
                 y: 0,
+                brake: false,
             });
             self.tick(session);
             tape.take_tick(&mixer);

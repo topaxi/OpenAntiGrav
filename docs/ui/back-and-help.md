@@ -132,6 +132,15 @@ title, pressing and choice) and `oag_title::prompts::tests`.
 - **The keyboard's keys** stay bound to the buttons they always were (Backspace, `Z` and `Y` are the
   circle, `V` the triangle), so on the PS2 under `original` `V` leaves.
 
+## The consoles
+
+The PSP and 3DS menus read `[controls] menu_back` through the same
+`oag_raceplay::front::options::Options::menu_buttons`, and the pad is read with the two buttons
+exchanged (`n3ds_drive::replay::Pad::for_menu`), so every page keeps leaving on its own Back. The
+3DS names B for circle and X for triangle in the row, the footers and the name prompt
+(`n3ds_drive::buttons`, the one table of names and glyphs). Its disc chooser takes the chosen
+button physically, as `oag-game --launcher`'s does.
+
 ## Footers
 
 A footer's glyph is a stand-in codepoint inside the disc's own prompt string (`oag_title::Prompts`),

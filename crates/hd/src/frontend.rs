@@ -467,6 +467,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("hd"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    manual_hidden_serials: &[],
     menu: Some(MENU_SKIN),
     menu_ps2: None,
     back_button_ps2: None,

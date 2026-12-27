@@ -400,6 +400,14 @@ impl Scope {
         }
     }
 
+    /// Every pipeline built in this scope draws a race no spot lamp can reach (`on` false): the
+    /// `spot_lamps` override compiles the lamps out of it. The same rules as [`Self::lit_by`].
+    pub fn spot_lamps(&self, on: bool) {
+        if !on {
+            self.constant("spot_lamps");
+        }
+    }
+
     /// Every circuit built in this scope shades its plain draws with the player's CIRCUIT
     /// LIGHTING `simplified` (`oag_display::display::CircuitLighting`), where its rig is on: the
     /// `simplified_lighting` override on those pipelines alone. Call it before the first
