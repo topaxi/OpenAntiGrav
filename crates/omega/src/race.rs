@@ -318,19 +318,17 @@ pub const ENVIRONMENTS_2048: &str = r"Data\environments2048\";
 /// The 2048-era circuits (`Data\Environments2048\`) are raced under 2048's rules: its HUD set,
 /// its layout grid and its Race Box lap counts.
 ///
-/// **Measured on the original** (the `wipeout_pc` port, Race Box, `GAME MODE` WipEout 2048,
-/// `docs/tools/compare-page.md`, "Omega"): the HUD reads `LAP 1/4` at C CLASS on seven circuits
-/// and `LAP 1/5` at A CLASS on Sol; the HUD is 2048's, laid out on the Vita's 960x544 grid and
-/// scaled to 1920x1080. **Chosen, not measured**: that the circuit's directory stands in for
-/// the Race Box's `GAME MODE`, and A+'s count (equal to A's). B reads 4 on one boot, confidence 55.
-/// The Race Box authors no lap count (`racebox.xml`'s `m_numOfLaps` is `0` for every 2048-mode
-/// entry), so the numbers are the executable's own.
+/// The lap counts are the executable's own table by class word, D to A+ (v1.07 `0x018a3b90`,
+/// read by the race setup `0x0158dae0`, `docs/formats/omega-status.md`, "Laps."): the Race Box
+/// authors no count (`racebox.xml`'s `m_numOfLaps` is `0` for every 2048-mode entry). The HUD is
+/// 2048's, laid out on the Vita's 960x544 grid and scaled to 1920x1080. **Chosen, not
+/// measured**: that the circuit's directory stands in for the Race Box's `GAME MODE`.
 pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::CircuitLineage {
     prefix: ENVIRONMENTS_2048,
     layouts: crate::hud::LAYOUTS_2048,
     art: crate::hud::ART_2048,
     grid: Some(oag_title::Platform::Vita),
-    laps_by_class: Some([4, 4, 5, 5]),
+    laps_by_class: Some([3, 4, 4, 5, 6]),
     // As on the Vita: `docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`, "Omega".
     free_lap_turbo: false,
     // `0x16 < mode` in the box-against-mesh test (v1.07 `0x01260d20`), which every race of the

@@ -1168,6 +1168,19 @@ read), which is the HD law they inherit; not measured on either, no capture path
 the race's archives, so it keeps `TOTAL` (checked, differs: unmeasured here).
 `crates/raceplay/tests/hd_record_target_ground_truth.rs` pins 599 s on Ubermall and on `DEFAULT_TRACK`.
 
+### A downloadable circuit's RECORD
+
+A Pulse pack keeps its circuit's `stats.xml` or `stats_reversed.xml` in `PACKn.edat`, beside the geometry
+(`docs/formats/dlc-pack.md`), one direction per pack: Mirage `08`/`11` forward, Harimau `12`/`15` forward,
+Icaras `11`/`12` reversed, Auricom `08`/`15` reversed. On the PSP disc the loader read `FEData.wad` only, so
+all eight read `TOTAL`; it now falls back to the race's archives (`load/track_stats.rs`). PS2 reads the race's
+archives already and was right. The original counts **down** on Vostok Reef White (Auricom's `08_Track`
+reversed): `1.41.6` at race clock `11.36` s from that file's Venom figure of 113 s (one frame, confidence 80).
+The same record feeds the AI's ambient skill where the craft's title reads the circuit's curve, so opponents on a
+pack circuit fly its authored curve, and `Track Creation`'s distance prints its `<Physical Length>`. No campaign
+cell of the disc names a pack circuit (the campaign reader is unchanged).
+`crates/raceplay/tests/pulse_dlc_record_ground_truth.rs` reads every circuit of both pressings.
+
 ### Medal messages, 2026-10-06
 
 **The report from play: a Zone run or a Speed Lap goes on after

@@ -284,6 +284,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: None,
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: Some("CUSA-05670"),
+    manual_hidden_serials: &[],
     menu: Some(MENU_SKIN),
     menu_ps2: None,
     back_button_ps2: None,
