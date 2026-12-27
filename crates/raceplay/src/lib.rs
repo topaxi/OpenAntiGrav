@@ -229,6 +229,8 @@ mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;
+#[cfg(feature = "fx")]
+pub mod craft_edges;
 #[cfg(feature = "view")]
 mod craft_flash;
 mod cues;
