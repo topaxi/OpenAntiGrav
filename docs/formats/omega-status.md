@@ -314,17 +314,20 @@ with the same count.
   `Platform::Vita` and `load_hud` takes `Space::of` it. Omega's `2048HUD` font role resolves and draws at
   the right size with no extra scale (the glyph run `LAP` is 90 px wide in the original's frame and ours).
 - **Laps.** The Race Box authors none (`racebox.xml`: `m_numOfLaps` is `0` on all nine `* 2048` entries, so
-  the count is the executable's). Measured on the original (the `wipeout_pc` port): `LAP 1/4` at C CLASS on
-  seven circuits, `LAP 1/5` at A CLASS on Sol (confidence 70, `gallery-omega-2048`), `LAP 1/4` at B CLASS on
-  Altima (one boot, confidence 55: the pair was refused on its name-crop check, which fired during the walk
-  and not on the HUD; the Race Box frame shows B CLASS selected). **A+ CLASS is unmeasured**: the one boot
-  stalled before the race, its Race Box frame reads C CLASS, so the walk's class presses had been lost.
-  The table is `[4, 4, 5, 5]`, A+ **chosen** equal to A. Single race only; the Time Trial and Speed Lap
-  counts of 2048 mode are not measured. **Class mapping, corrected 2026-12-26 (confidence 85):** C CLASS is the ladder's Flash, not Venom. Omega
-  `0x013da0b0` and the room's class area `0x01471920` take `Speed_Class_D_0` for class word 0, then C, B and A
-  ([track-selection.md](../ghidra/functions/ps4-omega-eu/track-selection.md#what-a-screen-calls-a-class)). So the measured
-  counts are Flash 4 (C), Rapier 4 (B) and Phantom 5 (A), and Venom (D) and Superphantom (A+) are unmeasured. The wired
-  table was built on C = Venom and gives Rapier 5 where B CLASS measured 4; it is not changed here.
+  the count is the executable's. **Read 2026-12-27 (confidence 90):** the race setup (v1.07
+  `0x0158dae0`) writes `m_numOfLaps` (`+0x214`) from a five-word table at `0x018a3b90`, `3 4 4 5 6`,
+  indexed by the speed-class word, which is D, C, B, A, A+
+  ([track-selection.md](../ghidra/functions/ps4-omega-eu/track-selection.md#what-a-screen-calls-a-class)):
+  Venom 3, Flash 4, Rapier 4, Phantom 5, Super Phantom 6. Every 2048-era race mode reads it except
+  Zone and Elimination (0 laps). The HD-era branch of the same function switches `3, 4, 4, 5, 6`
+  too. The value of the laps argument is -1 by default, so the table is what the Race Box runs. The
+  original agrees where measured (the `wipeout_pc` port): `LAP 1/4` at C CLASS on seven circuits,
+  `LAP 1/4` at B CLASS on Altima, `LAP 1/5` at A CLASS on Sol (`gallery-omega-2048`); D and A+ were
+  not measured.
+  Wired for a single race, a tournament leg and a time trial. Speed Lap keeps no lap end.
+  **2048 (Vita): checked, differs.** Its events author their own `m_numOfLaps`
+  ([speed-lap-end.md](../ghidra/functions/vita-2048-eu-v104/speed-lap-end.md)) and the five-word
+  table is not in the v1.04 executable (byte search), so nothing to port.
 - **Sway.** `ART_2048` inherits Omega's `sway` (`x_per_lean: -15`, itself HD's literal), which now acts on the 960-wide grid, so the slide on screen is twice HD's; 2048's own art records the same caveat. Unread.
 - **2048's text builder (2026-12-07, `hud-2048`): checked, applies, not wired.** On the Vita the HUD's strings are kerned, aligned on their ink and drawn from whole-pixel pens (`oag_title::HudArt::whole_pixel_text`, [2048-hud.md](2048-hud.md#the-text-builder-2026-12-07-hud-2048)). Omega's `2048_hud\font\2048_hud.fnt` is the same face at twice the size with the same kerning (395 pairs, 170 glyphs, line height 68), but its text builder is HD's engine and was not read for the cut or the pairs, and no trusted Omega frame shows the HUD, so `ART_2048` keeps `whole_pixel_text: None`.
 - **Sight.** The lock-on grid is simulation state: a 2048-era circuit locks in the Vita's 960x544 (the HUD's authored grid), in the view build and in `Sighting::without_view` (the `oag-server` build) alike, asserted in the ground-truth test.
