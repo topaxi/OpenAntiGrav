@@ -40,9 +40,19 @@ impl Pixels<'_> {
     }
 }
 
+/// How many texels in from the outside a disc card's frame reaches: its white and the
+/// anti-aliasing of its slopes.
+const FRAME: i64 = 2;
+
+/// A mask texel is frame white when every channel is above this.
+const WHITE: u8 = 180;
+
 /// `picture` in the shape of `mask`, the size of `mask`: it covers the box the mask's opaque
-/// texels span (cropped about its centre, not stretched), takes the mask's alpha, and its outer
-/// ring of texels is white, the border a disc still has baked in.
+/// texels span (cropped about its centre, not stretched). Within [`FRAME`] texels of the outside
+/// the card keeps the mask's alpha, which anti-aliases the slopes, and the mask's own colour
+/// wherever that is white, which is the frame a disc still has baked in; a disc still has white
+/// only in part of its slopes. Everywhere else the picture is opaque: a disc still's alpha also
+/// dips there with its own content, not with the card's shape.
 ///
 /// `None` when either is empty or the mask has no opaque texel.
 #[must_use]
@@ -54,7 +64,7 @@ pub fn cut(mask: Pixels<'_>, picture: Pixels<'_>) -> Option<Vec<u8>> {
     if !holds(&mask) || !holds(&picture) {
         return None;
     }
-    let opaque = |x: i64, y: i64| {
+    let shaped = |x: i64, y: i64| {
         x >= 0
             && y >= 0
             && x < i64::from(mask.width)
@@ -83,23 +93,47 @@ pub fn cut(mask: Pixels<'_>, picture: Pixels<'_>) -> Option<Vec<u8>> {
     let mut out = vec![0; (mask.width as usize) * (mask.height as usize) * 4];
     for y in lo[1]..hi[1] {
         for x in lo[0]..hi[0] {
-            let alpha = mask.at(x, y)[3];
+            let [mr, mg, mb, alpha] = mask.at(x, y);
             if alpha == 0 {
                 continue;
             }
             let (ix, iy) = (i64::from(x), i64::from(y));
-            let rim = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-                .iter()
-                .any(|(dx, dy)| !opaque(ix + dx, iy + dy));
-            let [r, g, b] = if rim {
-                [0xff; 3]
+            let frame =
+                (-FRAME..=FRAME).any(|dx| (-FRAME..=FRAME).any(|dy| !shaped(ix + dx, iy + dy)));
+            let [r, g, b] = if frame && mr.min(mg).min(mb) > WHITE {
+                [mr, mg, mb]
             } else {
                 let at = |v: u32, axis: usize| origin[axis] + (v - lo[axis]) as f32 * step;
                 let (sx, sy) = (at(x, 0), at(y, 1));
                 picture.mean(sx, sx + step, sy, sy + step)
             };
+            let alpha = if frame { alpha } else { u8::MAX };
             let i = ((y * mask.width + x) * 4) as usize;
             out[i..i + 4].copy_from_slice(&[r, g, b, alpha]);
+        }
+    }
+    Some(out)
+}
+
+/// `picture` covering a `width` by `height` card (cropped about its centre), with no shape of
+/// its own: for a disc circuit whose still will not read, so there is no card to take one from.
+#[must_use]
+pub fn plain(width: u32, height: u32, picture: Pixels<'_>) -> Option<Vec<u8>> {
+    let needed = (picture.width as usize) * (picture.height as usize) * 4;
+    if width == 0 || height == 0 || needed == 0 || picture.rgba.len() < needed {
+        return None;
+    }
+    let step = (picture.width as f32 / width as f32).min(picture.height as f32 / height as f32);
+    let origin = [
+        (picture.width as f32 - width as f32 * step) * 0.5,
+        (picture.height as f32 - height as f32 * step) * 0.5,
+    ];
+    let mut out = Vec::with_capacity((width as usize) * (height as usize) * 4);
+    for y in 0..height {
+        for x in 0..width {
+            let (sx, sy) = (origin[0] + x as f32 * step, origin[1] + y as f32 * step);
+            let [r, g, b] = picture.mean(sx, sx + step, sy, sy + step);
+            out.extend([r, g, b, u8::MAX]);
         }
     }
     Some(out)

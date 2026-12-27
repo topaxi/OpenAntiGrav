@@ -334,9 +334,6 @@ fn read_slideshow(
         &previews.strings,
         &mut report,
     );
-    for line in report {
-        warn!("{line}");
-    }
     match loaded {
         Ok((show, blobs)) => {
             let hull = painted.and_then(|painted| {
@@ -347,11 +344,18 @@ fn read_slideshow(
             let mut show = show;
             let mut blobs = blobs;
             let cards = match source {
-                PreviewSource::TrackFile { pictures, .. } => {
-                    crate::own_circuits::stills::take(&mut show, &mut blobs, &location, pictures)
-                }
+                PreviewSource::TrackFile { pictures, .. } => crate::own_circuits::stills::take(
+                    &mut show,
+                    &mut blobs,
+                    &location,
+                    pictures,
+                    &mut report,
+                ),
                 _ => Vec::new(),
             };
+            for line in report {
+                warn!("{line}");
+            }
             Some(Stills {
                 cards,
                 ship: matches!(source, PreviewSource::Ship { .. }),
@@ -362,6 +366,9 @@ fn read_slideshow(
             })
         }
         Err(error) => {
+            for line in report {
+                warn!("{line}");
+            }
             warn!("{error:#} - the hexagonal window draws nothing");
             None
         }
