@@ -155,6 +155,16 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// What a report calls the mode's own craft: `"Detonator"`, else `"Zone"`.
+    #[must_use]
+    pub const fn craft_label(self) -> &'static str {
+        if matches!(self, Self::Detonator) {
+            "Detonator"
+        } else {
+            "Zone"
+        }
+    }
+
     /// Whether a run of this mode counts zones: what advances the zone counter, and so what
     /// can raise a zone announcement.
     #[must_use]
