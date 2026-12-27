@@ -62,6 +62,7 @@ mod texture_stream_ground_truth;
 mod track_audio_hd_ground_truth;
 mod track_pads_ground_truth;
 mod track_props_ground_truth;
+mod track_shader_ground_truth;
 mod track_ship_handling_ground_truth;
 mod trackfile_ground_truth;
 mod trail_hits_mod_ground_truth;
