@@ -1435,7 +1435,7 @@ struct nor `+0x60`'s exact meaning ("local player index", guessed) is
 corroborated anywhere else, so it is left as `FUN_0883e37c` rather than
 renamed on one reading.
 
-**Ported 2026-10-30 (`pulse-plasma-craft-hit`).** `RaceView::plasma_craft_hit_blast_point`
+**Ported 2026-10-30 (`pulse-plasma-craft-hit`).** `PlasmaBlasts::craft_hit_point`
 (`crates/raceplay/src/weapons/visuals.rs`) returns the struck craft's body position for a
 Plasma impact with `struck: Some(_)`, and `Race::tick` plays a second `note_blast` there on top
 of the bolt's own: each is a model blast plus its `WO_PLASMA_FLASH` and screen flash. A wall hit

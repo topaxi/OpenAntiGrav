@@ -291,18 +291,32 @@ fn armed(options: &Options) -> Race {
         options.mode,
         &mut Vec::new(),
     );
-    let (mut race, _) = started(options);
+    let (mut race, teams) = started(options);
     #[cfg(feature = "view")]
-    let _ = (art, &mut race);
+    let _ = (art, teams, &mut race);
     #[cfg(not(feature = "view"))]
     {
-        race.set_weapon_effects(disc.title, &art.library);
+        race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
         let palette = disc
             .title
             .looks
             .shield_palette
             .on(disc.archives.layout.platform);
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+        let anchors = teams
+            .iter()
+            .map(|team| {
+                let blob = disc
+                    .archives
+                    .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                    .expect("hull");
+                oag_mesh::locators::collision_fx_locators(&blob)
+                    .iter()
+                    .map(|locator| locator.position)
+                    .collect()
+            })
+            .collect();
+        race.set_absorb_anchors(anchors);
     }
     race
 }
@@ -643,6 +657,112 @@ fn a_pulse_races_boost_phase_and_absorb_window_are_the_same_with_and_without_the
     );
 }
 
+const PLASMA_DIGEST: &str = "8440267808dbd9179e38e35f33ad3ef356439165a75de300a5079225337b1b4d";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_plasma_blast_stands_where_it_does_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let camera = oag_core::math::Mat4::IDENTITY;
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut blasts = 0;
+    for tick in 0..WEAPON_TICKS {
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Plasma);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for draw in race.plasma_blast_draws(camera).into_iter().flatten() {
+            blasts += 1;
+            for value in draw
+                .matrices
+                .iter()
+                .flat_map(|matrix| matrix.to_cols_array())
+                .chain(draw.tints)
+                .chain([draw.clock])
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(blasts > 0, "no Plasma blast");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        PLASMA_DIGEST,
+        "{blasts} draws, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const ABSORB_DIGEST: &str = "efbe539bc06cb7aa3fcef29358f660cfe313556e1199b0a926efde1672f47de0";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_absorb_bursts_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut bursts = 0;
+    for tick in 0..TICKS {
+        let press = tick % 300 == 250;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Rocket);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Circle.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let (now, claimed) = race.stage().claimed_after(claims);
+        claims = now;
+        for (name, at, _) in claimed {
+            if !name.contains("WEAPON_ABSORB") {
+                continue;
+            }
+            bursts += 1;
+            digest.update(tick.to_le_bytes());
+            for value in at.to_array() {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(bursts > 0, "no absorb burst");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        ABSORB_DIGEST,
+        "{bursts} instances, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
 /// The craft effects' state: every exhaust and the player's spark vertices.
 fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
     let exhausts = (0..race.core.sim.world.ship_count as usize)
@@ -776,4 +896,94 @@ fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
         "state hash {:?}",
         race.core.sim.state_hash()
     );
+}
+
+/// Where a race's stage stands this tick, without the places of its sprites on the sheet.
+#[cfg(not(feature = "view"))]
+fn stage_shape(race: &Race) -> String {
+    let (mut additive, mut alpha_over) = (Vec::new(), Vec::new());
+    race.stage()
+        .extend_vertices(&mut additive, &mut alpha_over, Vec3::X, Vec3::Y, Cull::NONE);
+    additive
+        .iter()
+        .chain(&alpha_over)
+        .map(|v| format!("{:?}{:?}", v.position, v.colour))
+        .collect()
+}
+
+/// A console draws a race's effects from a sheet of its own size, loading only what the craft
+/// can throw.
+#[cfg(not(feature = "view"))]
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::console_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        (options.mode, true),
+        512,
+        &mut Vec::new(),
+    );
+    let full = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    assert!(art.spark.is_some() && art.psp_strips);
+    let pixels = art.library.sheet().pixels().expect("a sheet");
+    let wide = full.library.sheet().pixels().expect("a sheet");
+    let at = |u: f32, v: f32, side: usize| {
+        let (x, y) = ((u * side as f32) as usize, (v * side as f32) as usize);
+        (y * side + x) * 4
+    };
+    for name in art.library.names() {
+        assert!(!name.contains("RAIN") && !name.contains("SNOW"), "{name}");
+        let there = full.library.get(name).expect("the full load has it");
+        for (spec, other) in art
+            .library
+            .get(name)
+            .expect("named")
+            .emitters
+            .iter()
+            .zip(&there.emitters)
+        {
+            assert!(spec.sprite.is_none(), "{name} {}", spec.name);
+            let [u0, v0, u1, v1] = spec.sheet_rect.expect("placed");
+            let [a0, b0, ..] = other.sheet_rect.expect("placed");
+            assert!(u1 <= 1.0 && v1 <= 1.0 && u0 >= 0.0 && v0 >= 0.0);
+            let here = at(u0, v0, 512);
+            let want = at(a0, b0, oag_fx::psys::sprite::SHEET_SIZE as usize);
+            assert_eq!(
+                pixels[here..here + 4],
+                wide[want..want + 4],
+                "{name} {}",
+                spec.name
+            );
+        }
+    }
+
+    let mut played = 0;
+    let (mut race, _) = started(&options);
+    race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
+    let mut desktop = armed(&options);
+    for tick in 0..3600 {
+        race.tick(&PlayerInputs::none());
+        desktop.tick(&PlayerInputs::none());
+        let shape = stage_shape(&race);
+        assert_eq!(shape, stage_shape(&desktop), "tick {tick}");
+        played += usize::from(!shape.is_empty());
+    }
+    assert!(played > 100, "{played} ticks with particles");
 }

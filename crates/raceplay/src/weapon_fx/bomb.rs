@@ -9,7 +9,7 @@ use oag_core::math::{Mat4, Quat, Vec3};
 /// How many render-side Bomb-blast instances can be live at once.
 ///
 /// [`oag_weapons::projectile::MAX_PROJECTILES`], the same bound
-/// [`blast_models::PLASMA_BLAST_SLOTS`] takes and for the same reason: it is
+/// [`crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS`] takes and for the same reason: it is
 /// this engine's own projectile-pool cap, not a measured figure for how many
 /// the original itself keeps around (its own object is heap-allocated per
 /// detonation, with no fixed pool this project has found).

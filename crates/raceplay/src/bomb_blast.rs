@@ -194,7 +194,7 @@ impl RaceView {
     /// Starts a render-side blast at `position`, oriented by `orientation` -
     /// dropped silently if all [`BOMB_BLAST_SLOTS`] are already live, the
     /// same "no evicting a running effect" rule
-    /// [`crate::RaceView::spawn_plasma_blast_model`] takes.
+    /// [`crate::weapon_fx::plasma::PlasmaBlasts::spawn`] takes.
     ///
     /// Called from [`crate::RaceView::ignite_blast`] for every Bomb detonation.
     pub(crate) fn spawn_bomb_blast_model(&mut self, position: Vec3, orientation: Quat) {

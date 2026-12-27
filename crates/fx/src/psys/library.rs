@@ -37,6 +37,15 @@ impl Library {
         Self::default()
     }
 
+    /// An empty library whose sheet is `side` texels square ([`Sheet::sized`]).
+    #[must_use]
+    pub fn with_sheet_side(side: u32) -> Self {
+        Self {
+            sheet: Sheet::sized(side),
+            ..Self::default()
+        }
+    }
+
     /// [`Sheet::chain_every_sprite`] on this library's sheet, before the first insert.
     pub fn chain_every_sprite(&mut self) {
         self.sheet.chain_every_sprite();
@@ -50,6 +59,7 @@ impl Library {
         for spec in &mut effect.emitters {
             if let (true, Some(sprite)) = (spec.samples_sprite(), &spec.sprite) {
                 spec.sheet_rect = self.sheet.place(sprite);
+                spec.atlas.sheet_side = self.sheet.side() as u16;
             }
         }
         let effect = std::sync::Arc::new(effect);
@@ -88,6 +98,18 @@ impl Library {
                 sheet.place(&sprite);
         }
         self.sheet = sheet;
+    }
+
+    /// Lets every emitter's decoded sprite go, for a caller that has read the sheet and draws
+    /// from it: the sheet and each emitter's rectangle on it stay. Call it after the last
+    /// [`Self::repack_if_unplaced`] and before taking a [`Self::get`] handle.
+    pub fn release_sprites(&mut self) {
+        for (_, effect) in &mut self.effects {
+            for spec in &mut std::sync::Arc::make_mut(effect).emitters {
+                spec.sprite = None;
+            }
+        }
+        self.sheet.forget_placed();
     }
 
     /// Places a sprite of this project's own on the sheet, after every effect's, and

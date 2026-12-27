@@ -1216,7 +1216,11 @@ impl Race {
                 leach_balls: crate::leach_balls::Balls::default(),
                 leach_bursts: crate::leach_bursts::Bursts::default(),
                 leach_ball_elapsed: [0.0; oag_weapons::projectile::leach_beam::POOL_SIZE],
-                plasma_blasts: [None; blast_models::PLASMA_BLAST_SLOTS],
+                plasma: crate::weapon_fx::plasma::PlasmaBlasts {
+                    hd: hd_plasma_blast,
+                    law: plasma_blast_law,
+                    ..Default::default()
+                },
                 bomb_blasts: [None; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
                 hd_bomb_blasts: [None; bomb_blast::hd::SLOTS],
                 hd_bomb_blast,
@@ -1237,10 +1241,8 @@ impl Race {
                 ammo_gauge_shown: std::sync::Mutex::new(None),
                 ammo_gauge_speed: std::sync::Mutex::new(None),
                 hull_charge_shown: std::sync::Mutex::new(None),
-                hd_plasma_blast,
-                plasma_blast_law,
                 disruptor_halo_law,
-                disruptor_halos: [None; blast_models::PLASMA_BLAST_SLOTS],
+                disruptor_halos: [None; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS],
                 disruptor_craft_law,
                 disruptor_craft: [None; MAX_SHIPS],
                 screen_flash: if screen_flash {
@@ -1266,10 +1268,7 @@ impl Race {
                     destroy_stations,
                     destroy_focus_rate,
                 ),
-                absorb_burst,
-                absorb_anchors,
-                absorb_bursts: Vec::new(),
-                absorb_started: 0,
+                absorb: crate::weapon_fx::absorb::AbsorbBursts::new(absorb_burst, absorb_anchors),
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
                     .with_weapon_anchors(weapon_spark_anchors),
                 cockpit_hit: cockpit_hit_noise

@@ -498,7 +498,6 @@ mod zone_growing;
 pub mod zone_waves;
 
 #[cfg(feature = "view")]
-pub use absorb::absorb_burst_for;
 #[cfg(feature = "view")]
 pub use blast_models::PlasmaBlastModels;
 #[cfg(feature = "view")]
