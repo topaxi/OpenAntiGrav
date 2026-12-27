@@ -1,6 +1,7 @@
 //! The TOML manifest: names, version, integer structure and the counts the glb
-//! is checked against. Holds no `f32` the simulation reads (a decimal round trip
-//! is not guaranteed bit-exact); a float that is not an integer lives in the glb.
+//! is checked against. A float the simulation reads lives in the glb, since a decimal
+//! round trip is not guaranteed bit-exact; `[props]` and `track.air_seconds` are the
+//! exceptions, each written as its `f32` widened to `f64`, which reads back the same.
 
 use std::collections::BTreeMap;
 
@@ -102,6 +103,8 @@ pub(crate) struct TrackTable {
     pub host: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_seconds: Option<f64>,
     pub glb: String,
     #[serde(default)]
     pub notes: Vec<String>,
@@ -170,6 +173,7 @@ pub(crate) struct Parsed {
     pub title: String,
     pub host: Option<String>,
     pub titles: Vec<String>,
+    pub air_seconds: Option<f32>,
     pub notes: Vec<String>,
     pub point_version: u32,
     pub paths: Vec<PathRow>,
@@ -181,6 +185,26 @@ pub(crate) struct Parsed {
     pub channels: Vec<String>,
     pub loading: Option<crate::Loading>,
     pub unread: Vec<String>,
+}
+
+/// `track.air_seconds` as the race runs it, or why it is refused.
+fn air_seconds(given: Option<f64>) -> Result<Option<f32>, String> {
+    let allowed = crate::AIR_SECONDS;
+    given
+        .map(|seconds| {
+            let seconds_f32 = seconds as f32;
+            if allowed.contains(&seconds_f32) {
+                Ok(seconds_f32)
+            } else {
+                Err(format!(
+                    "track.air_seconds is {seconds}; the time in the air before a craft is put \
+                     back is {} to {} seconds, or leave the key out for the game's own",
+                    allowed.start(),
+                    allowed.end()
+                ))
+            }
+        })
+        .transpose()
 }
 
 /// `track.host` is required when the art borrows from a disc and never empty;
@@ -229,6 +253,8 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
     host_rule(track.host.as_deref(), track.art.as_ref(), &track.titles)
         .map_err(Error::Unwritable)?;
     track.pads.check().map_err(Error::Unwritable)?;
+    let air = track.air_seconds.map(f64::from);
+    air_seconds(air).map_err(Error::Unwritable)?;
     if let Some(loading) = &track.loading {
         loading
             .validate()
@@ -244,6 +270,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
             title: track.title.clone(),
             host: track.host.clone(),
             titles: track.titles.clone(),
+            air_seconds: air,
             glb: glb_name.to_string(),
             notes: track.notes.clone(),
             extra: BTreeMap::new(),
@@ -378,6 +405,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         title: m.track.title,
         host: m.track.host,
         titles: m.track.titles,
+        air_seconds: air_seconds(m.track.air_seconds).map_err(Error::Manifest)?,
         notes: m.track.notes,
         point_version: m.spline.point_version,
         paths: m.spline.path,

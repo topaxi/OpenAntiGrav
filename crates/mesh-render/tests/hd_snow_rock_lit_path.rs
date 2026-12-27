@@ -187,6 +187,67 @@ fn the_mask_mixes_the_rock_into_the_snow() {
     );
 }
 
+/// Tech De Ra's rock on the same fixture: a white sand picture, a black rock, and the
+/// vertex's second pair as the program's own input (`mesh::rcs::rock_blend`).
+fn rock_blend(floor: bool, second: [f32; 2], blue: f32) -> Model {
+    let mut model = model(0, true);
+    model.materials[0] = Material::of(Surface::RockBlend {
+        tint: [1.0; 3],
+        spec_power: 30.0,
+        floor,
+    });
+    model.materials[1] = Material::of(Surface::Constants {
+        tint: [1.0; 3],
+        offset: 0.0,
+        scale: 0.0,
+    });
+    for v in &mut model.vertices {
+        v.texcoord2 = second;
+        v.lightmap_texcoord = [blue, 0.0];
+    }
+    if floor {
+        // The floor binds its picture alone.
+        model.pad_masks = vec![None];
+        model.wave_maps = vec![None];
+        model.fifth_maps = vec![None];
+        model.sixth_maps = vec![None];
+    }
+    model
+}
+
+#[test]
+fn the_vertex_weight_picks_the_rock_and_the_floors_vertex_colour_tints_it() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("rock blend", &adapter)),
+    )
+    .expect("requesting the device");
+    let at = |model: &Model| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.6, 0.6, 0.6];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        draw(&device, &queue, model, scene)
+    };
+    let sand = at(&rock_blend(false, [0.0, 0.0], 0.0));
+    let rock = at(&rock_blend(false, [1.0, 0.0], 0.0));
+    assert!(
+        sand[0] > rock[0] && sand[1] > rock[1] && sand[2] > rock[2],
+        "a weight of 1 must draw the black rock where 0 draws the white sand: {sand:?} then {rock:?}"
+    );
+    let red = at(&rock_blend(true, [1.0, 0.0], 0.0));
+    let white = at(&rock_blend(true, [1.0, 1.0], 1.0));
+    assert!(
+        red[0] > red[1] && red[0] > red[2] && white[1] > red[1] && white[2] > red[2],
+        "the floor's picture takes the vertex colour: {red:?} then {white:?}"
+    );
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [

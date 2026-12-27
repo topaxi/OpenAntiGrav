@@ -84,7 +84,7 @@ pub fn load(
             return None;
         }
     };
-    let mut textures = zone_livery::Reads::new(livery).named(entry::craft_label(mode));
+    let mut textures = zone_livery::Reads::new(livery).named(mode.craft_label());
     // A PS3 wreck is a `.vex` header over a `.rcsmodel`, as the hull and the shield shell are,
     // so it takes the layout branch they share ([`shield::shield_model`]).
     let built = if oag_vex::vex::geometry_is_external(&blob) {

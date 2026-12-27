@@ -256,7 +256,7 @@ impl Session {
             ship_select: None,
             ship_select_split: None,
             team_details: Vec::new(),
-            model_gate: crate::unlock::ModelGate::none(),
+            model_gate: oag_raceplay::campaign::unlock::model_gate::ModelGate::none(),
             map: None,
             strings,
         });

@@ -96,6 +96,12 @@ pub const TITLE: &Title = &Title {
     photo_shot: None,
     // Pure's own recovery is unread; Pulse's law.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout Pulse"),
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::inherited(
+            oag_title::recovery::ResetClocks::PULSE,
+            "Wipeout Pulse",
+        ),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PURE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
     floor_contact_sparks: false,

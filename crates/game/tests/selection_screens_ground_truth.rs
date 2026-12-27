@@ -16,6 +16,7 @@
 use std::path::PathBuf;
 
 use oag_game::boot;
+use oag_raceplay::ship_select::show;
 use oag_ui::language::StringTable;
 use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
 
@@ -190,7 +191,7 @@ fn every_craft_is_placed_by_its_own_screen_xml_and_sways_on_its_own_anim_transfo
     assert!(shell.teams.len() >= 8, "{}", shell.teams.len());
     for team in &shell.teams {
         let mut report = Vec::new();
-        let (show, _) = oag_game::preview::slideshow(
+        let (show, _) = show::slideshow(
             &mut archives,
             &team.location,
             false,
@@ -219,8 +220,7 @@ fn every_craft_is_placed_by_its_own_screen_xml_and_sways_on_its_own_anim_transfo
             team.location
         );
         assert!(
-            oag_game::preview::mode3d_view_projection(model, oag_display::space::Space::PSP)
-                .is_some(),
+            show::mode3d_view_projection(model, oag_display::space::Space::PSP).is_some(),
             "{}: the camera is usable with farZ defaulted",
             team.location
         );
@@ -335,7 +335,7 @@ fn the_circuits_own_screen_xml_is_the_slideshow_behind_the_window() {
     let mut archives = oag_assets::Archives::open(&path.to_string_lossy(), oag_pulse::TITLE)
         .expect("the archives open");
     let mut report = Vec::new();
-    let (show, blobs) = oag_game::preview::slideshow(
+    let (show, blobs) = show::slideshow(
         &mut archives,
         r"Data\Environments\16_Track",
         false,
@@ -381,7 +381,7 @@ fn the_circuits_own_screen_xml_is_the_slideshow_behind_the_window() {
     assert_eq!(model.src, r"Data\Environments\16_Track\FE\forward.vex");
     assert_eq!(model.position, [0.0, -300.0, -3700.0]);
     // Zone mode has its own file and its own chain.
-    let (zone, _) = oag_game::preview::slideshow(
+    let (zone, _) = show::slideshow(
         &mut archives,
         r"Data\Environments\16_Track",
         true,
@@ -480,7 +480,7 @@ fn the_ps2_pressing_reads_the_same_screens_on_its_own_grid() {
         );
     }
     let mut report = Vec::new();
-    let (show, blobs) = oag_game::preview::slideshow(
+    let (show, blobs) = show::slideshow(
         &mut archives,
         r"Data\Environments\16_Track",
         false,
@@ -492,7 +492,7 @@ fn the_ps2_pressing_reads_the_same_screens_on_its_own_grid() {
     assert!(report.is_empty(), "{report:?}");
     assert_eq!(show.at(9.0).name, "Info5", "five cards on the PS2");
     assert_eq!(blobs.len(), 6, "{:?}", show.sources());
-    let (zone, _) = oag_game::preview::slideshow(
+    let (zone, _) = show::slideshow(
         &mut archives,
         r"Data\Environments\16_Track",
         true,
@@ -526,7 +526,7 @@ fn the_ps2s_ship_select_places_every_hull_left_of_the_stat_panel_from_its_own_mo
     assert!(shell.teams.len() >= 8, "{}", shell.teams.len());
     for team in &shell.teams {
         let mut report = Vec::new();
-        let (show, _) = oag_game::preview::slideshow(
+        let (show, _) = show::slideshow(
             &mut archives,
             &team.location,
             false,
@@ -540,10 +540,10 @@ fn the_ps2s_ship_select_places_every_hull_left_of_the_stat_panel_from_its_own_mo
             .as_ref()
             .unwrap_or_else(|| panic!("{}: no Mode3D model on the PS2", team.location));
         check_the_shared_pages_halves(&shell, &show, &team.location);
-        let placed = oag_game::preview::placed_mode3d(authored, Kind::Ship, space);
+        let placed = show::placed_mode3d(authored, Kind::Ship, space);
         assert_eq!(placed.origin, [0.0, 0.0], "{}", team.location);
         let (view_projection, model) =
-            oag_game::preview::mode3d_view_projection(&placed, space).expect("usable camera");
+            show::mode3d_view_projection(&placed, space).expect("usable camera");
         let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
         let x = (clip.x / clip.w + 1.0) * 0.5 * space.size.0;
         assert!(
@@ -578,9 +578,9 @@ fn check_the_shared_pages_halves(
         );
         let picked = layout.mode3d_model(show).expect("a pose");
         assert_eq!(&picked, authored, "{team}: half {seat} takes its own state");
-        let placed = oag_game::preview::placed_mode3d(&picked, Kind::Ship, space);
+        let placed = show::placed_mode3d(&picked, Kind::Ship, space);
         let (view_projection, model) =
-            oag_game::preview::mode3d_view_projection(&placed, space).expect("usable camera");
+            show::mode3d_view_projection(&placed, space).expect("usable camera");
         let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
         let y = (1.0 - clip.y / clip.w) * 0.5 * space.size.1;
         let [_, top, _, height] = layout.preview;
@@ -673,7 +673,7 @@ fn pure_reads_its_own_screen_names_and_previews_with_stills() {
         ),
     ] {
         let mut report = Vec::new();
-        let (show, blobs) = oag_game::preview::slideshow(
+        let (show, blobs) = show::slideshow(
             &mut archives,
             location,
             false,
@@ -706,7 +706,7 @@ fn pure_reads_its_own_screen_names_and_previews_with_stills() {
     // Zone circuits name the chain `screen_z.xml` and still start it at
     // `Info`, where Pulse's Zone chain is a `Zone` state in `screen_zone.xml`.
     let mut report = Vec::new();
-    let (zone, blobs) = oag_game::preview::slideshow(
+    let (zone, blobs) = show::slideshow(
         &mut archives,
         r"Data\Zone\01_Zone",
         true,

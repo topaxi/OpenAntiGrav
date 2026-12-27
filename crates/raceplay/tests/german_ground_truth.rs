@@ -11,6 +11,7 @@
 use oag_ui::language::{Language, StringTable, load};
 
 struct Opened {
+    title: &'static oag_title::Title,
     languages: Vec<Language>,
     raw_languages: Vec<Language>,
     archives: oag_assets::Archives,
@@ -30,6 +31,7 @@ fn open(source: &str) -> Opened {
     );
     let raw_languages = load::load_languages(&mut archives, plugins, None, &mut Vec::new());
     Opened {
+        title: opened.title,
         languages,
         raw_languages,
         archives,
@@ -75,6 +77,14 @@ fn check(source: &str, ids: &[&str], expect_filled: bool) {
                 "{source}: {id} must stay the disc's own"
             );
         }
+    }
+    // The title's own speed class names come off the disc, never from the English stand-in.
+    for name in opened.title.race.class_names.iter().flat_map(|c| c.names) {
+        assert!(
+            non_empty(&raw, name.id).is_some(),
+            "{source}: {} is not in the disc's strings",
+            name.id
+        );
     }
     for id in ["OAG_RACE_TRACK", "OAG_MENU_BACK"] {
         assert!(non_empty(&table, id).is_some(), "{source}: {id} missing");

@@ -23,7 +23,7 @@ use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
 use oag_ui_screens::picker::slideshow::Slideshow;
 
-use crate::preview::Still;
+use oag_raceplay::ship_select::show::Still;
 
 /// What to show: the focused row's art, by what it names.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,8 +73,9 @@ pub fn load(
 ) -> Result<Art> {
     match key {
         Key::Entry { location, zone, .. } => {
-            let (show, stills) =
-                crate::preview::slideshow(archives, location, *zone, globals, strings, report)?;
+            let (show, stills) = oag_raceplay::ship_select::show::slideshow(
+                archives, location, *zone, globals, strings, report,
+            )?;
             Ok(Art { show, stills })
         }
         Key::Class(class) => {
@@ -99,7 +100,8 @@ pub fn load(
                 })?;
             let images: Vec<_> = screen.images.iter().chain(&watch.images).cloned().collect();
             let show = Slideshow::still(images);
-            let stills = crate::preview::read_stills(archives, show.sources(), report);
+            let stills =
+                oag_raceplay::ship_select::show::read_stills(archives, show.sources(), report);
             Ok(Art { show, stills })
         }
     }

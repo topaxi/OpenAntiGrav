@@ -66,7 +66,7 @@ pub(crate) fn table_for(
         shell.title,
         store,
         &shell.strings,
-        &crate::scoreboard::speed_class_choices(shell.title),
+        crate::class_names::on_circuit(shell.title, &shell.strings),
         |mode, track_id| {
             shell
                 .tracks_for(mode)

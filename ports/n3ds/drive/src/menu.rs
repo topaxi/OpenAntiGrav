@@ -177,8 +177,9 @@ pub fn records_table(
     strings: &StringTable,
     circuits: &Circuits,
 ) -> Vec<(String, String)> {
-    let classes = records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
-    records::records_table(menu, title, store, strings, &classes, |mode, id| {
+    let classes =
+        |_: &str| records::class_choices(oag_raceplay::campaign::unlock::speed_class_names(title));
+    records::records_table(menu, title, store, strings, classes, |mode, id| {
         circuits
             .of(mode)
             .iter()
@@ -372,6 +373,20 @@ impl Front {
     #[must_use]
     pub fn pick(&self) -> &Pick {
         &self.pick
+    }
+
+    /// Puts `team` on the RACE page's TEAM row, as Team Selection's pick does.
+    pub fn pick_team(&mut self, team: &str) {
+        self.menu.seed("race.team", &Value::Text(team.into()));
+        self.pick.change(
+            &mut self.menu,
+            self.title,
+            &self.circuits,
+            "race.team",
+            team.into(),
+        );
+        self.menu.settle();
+        self.offer_variants();
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where

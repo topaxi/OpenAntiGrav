@@ -29,6 +29,9 @@ pub(super) const PROGRAM_CHEVRON: f32 = 3.0;
 /// map (fourth and sixth), the rock fifth; the entry and the two after it carry
 /// the program's constants. See `oag_mesh::mesh::rcs::snow_rock`.
 pub(super) const PROGRAM_SNOW: f32 = 4.0;
+/// `Emissive::program`'s mode for Tech de Ra's rock: tint the sand's (or the floor's) colour,
+/// offset the specular exponent, scale 1 for the floor. See `oag_mesh::mesh::rcs::rock_blend`.
+pub(super) const PROGRAM_ROCK_BLEND: f32 = 61.0;
 
 /// `Emissive::program`'s mode for `nr_twinblend`: the first and second textures
 /// cross-faded by `(1 - wipe)^4`, the wipe (third binding, at `lightmap_texcoord`) scrolled

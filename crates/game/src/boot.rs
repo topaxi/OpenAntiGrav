@@ -245,7 +245,7 @@ pub struct Shell {
     /// The raceable teams, for the menus.
     pub teams: Vec<oag_raceplay::catalogue::Team>,
     /// What gates [`Self::teams`]' models on Ship Select, read off this source's campaign grids.
-    pub model_gate: crate::unlock::ModelGate,
+    pub model_gate: oag_raceplay::campaign::unlock::model_gate::ModelGate,
     /// The text atlas.
     pub font: oag_ui::font::Atlas,
     /// The front-end sprite sheet.
@@ -979,7 +979,8 @@ pub fn load_shell(
         title.campaign.flow.map(|flow| f32::from(flow.row_pitch)),
         &mut report,
     );
-    let model_gate = crate::unlock::ModelGate::read(title, &mut archives);
+    let model_gate =
+        oag_raceplay::campaign::unlock::model_gate::ModelGate::read(title, &mut archives);
     let map_reads = (!campaign_events.is_empty())
         .then(|| std::sync::Arc::new(reveals2048::MapReads::read(&mut archives, title)));
     let pure = oag_raceplay::campaign::pure_list::PureDisc::read(&mut archives, title)

@@ -28,7 +28,8 @@ fn reach(model: &oag_ui::screen::Model, turn: [f32; 2]) -> ([f32; 2], [f32; 2]) 
 #[test]
 fn a_craft_at_rest_is_where_the_authored_pose_puts_it() {
     let model = authored();
-    let (rest_vp, rest_model) = crate::preview::mode3d_view_projection(&model, Space::PSP).unwrap();
+    let (rest_vp, rest_model) =
+        oag_raceplay::ship_select::show::mode3d_view_projection(&model, Space::PSP).unwrap();
     let (vp, placed) = refit(&bounds(), &model, Space::PSP, [0.0; 2]).unwrap();
     assert_eq!(placed, rest_model);
     for (a, b) in vp.to_cols_array().into_iter().zip(rest_vp.to_cols_array()) {
@@ -43,13 +44,14 @@ fn a_craft_at_rest_is_where_the_authored_pose_puts_it() {
 fn a_turned_craft_stays_inside_its_frame() {
     let model = authored();
     let space = Space::PSP;
-    let (rest_vp, rest_model) = crate::preview::mode3d_view_projection(&model, space).unwrap();
+    let (rest_vp, rest_model) =
+        oag_raceplay::ship_select::show::mode3d_view_projection(&model, space).unwrap();
     let (low, high) = extents(&bounds(), rest_vp, rest_model).unwrap();
     let side_on = [0.0, std::f32::consts::FRAC_PI_2];
     let (turned_vp, turned_model) = {
         let mut turned = model.clone();
         turned.rotation[1] += side_on[1];
-        crate::preview::mode3d_view_projection(&turned, space).unwrap()
+        oag_raceplay::ship_select::show::mode3d_view_projection(&turned, space).unwrap()
     };
     let (ulow, uhigh) = extents(&bounds(), turned_vp, turned_model).unwrap();
     assert!(

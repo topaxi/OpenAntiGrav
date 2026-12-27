@@ -3,7 +3,8 @@
 use oag_race::Mode;
 
 use super::PendingRace;
-use crate::{livery_row, preview};
+use crate::preview;
+use oag_raceplay::ship_select::livery_row;
 
 const TITLES: [&oag_title::Title; 5] = [
     oag_pulse::TITLE,
@@ -40,11 +41,19 @@ fn ship_screen(
         None,
         &oag_ui::language::StringTable::default(),
         &oag_records::Store::default(),
-        &crate::unlock::ModelGate::none(),
-        (pending.mode, None),
+        &oag_raceplay::campaign::unlock::model_gate::ModelGate::none(),
+        oag_raceplay::ship_select::livery_row::RaceOn {
+            mode: pending.mode,
+            pictures: &crate::player_pictures::listed(title, "Feisar", (pending.mode, None)),
+        },
     );
     (
-        livery_row::fixed_row(title, "Feisar", pending.mode),
+        livery_row::fixed_row(
+            title,
+            "Feisar",
+            pending.mode,
+            &crate::player_pictures::listed(title, "Feisar", (pending.mode, None)),
+        ),
         preview::own_hull_file(title, pending.mode),
         livery.variants.len(),
     )

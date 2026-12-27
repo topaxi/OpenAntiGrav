@@ -31,6 +31,7 @@ pub mod shell;
 pub mod sound;
 #[cfg(feature = "sound")]
 pub mod soundtest;
+pub mod team_select;
 pub mod ui;
 pub mod variants;
 #[cfg(feature = "sound")]

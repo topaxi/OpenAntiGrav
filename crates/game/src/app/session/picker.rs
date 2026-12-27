@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex};
 use log::{debug, warn};
 use oag_gameplay::input::Button;
 use oag_raceplay::catalogue;
+use oag_raceplay::ship_select::page::{Offered, Page};
 use oag_ui_screens::picker::{self, Details, Entry, Event, Kind, Picker};
 
 use crate::app::picker_stage::{Distances, LiveryAxis, PickerStage, PreviewSource};
@@ -374,75 +375,58 @@ impl Session {
         let mode = self.race_mode();
         // A room's Ship Select offers only what every member can fly.
         let flies = self.room_ship_list();
-        let (entries, sources): (Vec<Entry>, Vec<PreviewSource>) = shell
+        let page = Page {
+            title,
+            layout: &layout,
+            details: &shell.team_details,
+            strings: &shell.strings,
+            records,
+            gate: &shell.model_gate,
+            mode,
+            shows_loyalty,
+        };
+        let (rows, sources): (Vec<(Entry, String, String)>, Vec<PreviewSource>) = shell
             .teams
             .iter()
             // The disc's own gates on a team (Pure's `Zone` and `Medievil`).
             .filter(|choice| !locked_teams.contains(&choice.value))
             .filter_map(|choice| {
+                let craft = |id: &str| {
+                    crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
+                };
+                // Nobody else in a room has the player's own file.
+                let keeps = |id: &str| {
+                    oag_net::wire::can_fly(&flies, &craft(id))
+                        && !(self.picks_for_a_room() && oag_title::player_skin::is_player_skin(id))
+                };
+                let row = page.row(
+                    &choice.value,
+                    &choice.label,
+                    &crate::player_pictures::listed(
+                        title,
+                        &choice.value,
+                        (mode, self.circuit_hull()),
+                    ),
+                    &Offered {
+                        keeps: &keeps,
+                        bare: oag_net::wire::can_fly(&flies, &craft("")),
+                        own_craft: crate::preview::own_craft_entry(title, &choice.value, mode)
+                            .is_some(),
+                    },
+                )?;
                 let details = shell
                     .team_details
                     .iter()
                     .find(|team| team.id == choice.value);
-                // The livery row, one rule with the `--menu-page` still: see
-                // `crate::livery_row`.
-                let crate::livery_row::Livery {
-                    skins,
-                    mut variants,
-                    ..
-                } = crate::livery_row::ship_livery(
+                let preview = ship_source(
                     title,
-                    &choice.value,
                     details,
-                    &shell.strings,
-                    records,
-                    &shell.model_gate,
-                    (mode, self.circuit_hull()),
+                    &choice.value,
+                    mode,
+                    row.skins,
+                    &row.variants,
                 );
-                let craft = |id: &str| {
-                    crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
-                };
-                variants.retain(|(id, _)| oag_net::wire::can_fly(&flies, &craft(id)));
-                // Nobody else in a room has the file.
-                if self.picks_for_a_room() {
-                    variants.retain(|(id, _)| !oag_title::player_skin::is_player_skin(id));
-                }
-                if variants.is_empty() && !oag_net::wire::can_fly(&flies, &craft("")) {
-                    return None;
-                }
-                let preview = ship_source(title, details, &choice.value, mode, skins, &variants);
-                let join = title.race.join_for(&choice.value);
-                let stats = details
-                    .map(|team| {
-                        team.variant_stats(join, variants.iter().map(|(id, _)| id.as_str()))
-                    })
-                    .unwrap_or_default();
-                // The mode's own craft is not any of the team's own models, and the grid's
-                // thumbnails are theirs: see `crate::livery_row::own_craft_model_cells`.
-                let own_entry = crate::preview::own_craft_entry(title, &choice.value, mode);
-                let models = if own_entry.is_some() {
-                    crate::livery_row::own_craft_model_cells()
-                } else {
-                    details
-                        .map(|team| crate::livery_row::model_cells(title, team, &variants, mode))
-                        .unwrap_or_default()
-                };
-                Some((
-                    Entry {
-                        id: choice.value.clone(),
-                        label: choice.label.clone(),
-                        details: Details::Ship {
-                            rating: crate::livery_row::ship_rating(title, details, mode),
-                            variants,
-                            stats,
-                            models,
-                            logo: details.map(|team| picker::hd::logo_src(&team.location)),
-                            loyalty: shows_loyalty
-                                .then(|| records.loyalty_total(title, &choice.value)),
-                        },
-                    },
-                    preview,
-                ))
+                Some(((row.entry, row.help, row.description), preview))
             })
             .unzip();
         // One axis per screen, decided by the selected team's own entry so
@@ -451,13 +435,14 @@ impl Session {
         // themselves, not on the row's first id being empty - HD's own
         // variant table opens on the classic hull's empty suffix too, which
         // read as a skin row and sent `_c1`/`_n1` to `race.skin`.
+        let entries: Vec<Entry> = rows.iter().map(|(entry, ..)| entry.clone()).collect();
         let (team_id, seat_livery) = self.seat_opening(seat, &entries);
         // Decided by what the team **declares**, not by what is left after its locked skins are
         // cut: a fresh profile's list is empty, and that read as the variant axis, which offered
         // a locked Concept hull until the first skin unlocked.
         let axis = if self.shell.as_ref().is_some_and(|shell| {
             let team = shell.team_details.iter().find(|team| team.id == team_id);
-            crate::livery_row::skin_row(shell.title, team)
+            oag_raceplay::ship_select::livery_row::skin_row(shell.title, team)
         }) {
             LiveryAxis::Skin
         } else {
@@ -474,59 +459,9 @@ impl Session {
             }
             (None, _, LiveryAxis::Variant) => self.settings.race.opening_variant(title).to_string(),
         };
-        // Each team's own description for `Team Help`, worded: `TeamSelection_Update` writes the
-        // overlay's `Team Ship Help` from the selected team's `HelpText` on every change, so a
-        // team that authors none (every PS2 team) writes an empty string and the paragraph is
-        // blank (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`, "`Team Ship Help` is
-        // set per team", and the PS2's `0x001bd368`).
-        // Each team's footer description (Pure's `Text->Team Selection->Team->Feisar`), typed
-        // while it is selected.
-        let descriptions = entries
-            .iter()
-            .map(|entry| {
-                let team = shell.team_details.iter().find(|team| team.id == entry.id);
-                team.map_or_else(
-                    || vec![entry.id.as_str()],
-                    |team| team.string_ids().collect(),
-                )
-                .into_iter()
-                .filter_map(|id| picker::description_key(&layout, id))
-                .find_map(|key| shell.strings.get(&key))
-                .unwrap_or_default()
-                .to_string()
-            })
-            .collect();
-        let help_texts = entries
-            .iter()
-            .map(|entry| {
-                Some(
-                    shell
-                        .team_details
-                        .iter()
-                        .find(|team| team.id == entry.id)
-                        .and_then(|team| team.help_text.as_deref())
-                        .and_then(|id| shell.strings.get(id))
-                        .map(str::to_string)
-                        .unwrap_or_default(),
-                )
-            })
-            .collect();
-        let model = Picker::new(
-            Kind::Ship,
-            entries,
-            Some(team_id.as_str()),
-            Some(livery.as_str()),
-        )
-        .with_help_texts(help_texts)
-        .with_descriptions(descriptions)
-        .with_fixed_livery(|team| crate::livery_row::fixed_row(title, team, mode));
-        // HD's screen lays the teams out across - see
-        // `Picker::with_entries_across`.
-        let model = if layout.hd.is_some() {
-            model.with_entries_across()
-        } else {
-            model
-        };
+        let model = page.picker(rows, &team_id, &livery, &|team| {
+            crate::player_pictures::listed(title, team, (mode, None))
+        });
         Some(ShipScreen {
             model,
             sources,
@@ -807,6 +742,11 @@ impl Session {
             return;
         }
         self.play_navs(event.nav());
+        // Backing out returns to the RACE page, whose SPEED CLASS names follow the circuit the
+        // screen left picked.
+        if event == Event::Back {
+            self.resupply_speed_classes();
+        }
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();

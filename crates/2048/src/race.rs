@@ -45,6 +45,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
     class_rules: CLASS_RULES,
+    class_names: CLASS_NAMES,
     zone: oag_title::ZoneCircuit::SameCircuit,
     zone_craft: oag_title::ZoneCraft::PlayerShip {
         livery_key: "textures_1",
@@ -155,6 +156,13 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         union_only: &[oag_title::SpeedClasses::SUPER_PHANTOM],
     }),
 };
+
+/// 2048's own circuits are raced in its D to A+ classes; the DLC's HD and Fury circuits
+/// (`Data\art\published\DLC1\environments\`) keep HD's names.
+pub const CLASS_NAMES: &[oag_title::race::ClassNames] = &[oag_title::race::ClassNames {
+    circuits: OWN_CIRCUITS,
+    names: oag_title::race::ClassNames::WIPEOUT_2048,
+}];
 
 /// Sol is raced in PHANTOM and SUPERPHANTOM alone, **Omega's Racebox rule** (`oag_omega`'s
 /// `CLASS_RULES`), chosen for this title: 2048 has no race box, and its campaign's events, which
