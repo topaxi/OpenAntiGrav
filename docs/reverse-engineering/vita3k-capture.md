@@ -358,9 +358,39 @@ So the guest places the craft at a height over its floor in one tick. That it is
 This was the constant drift `window_drift` 0.96 of seven tour places, and a shift of the whole picture (the original's camera follows the raised
 craft, ours did not): at `pose + 0.96 * up` ours' Moa lap-33 goes from mean grey 33.2 with the best shift at (-2, 18) px to 8.0 with no shift.
 
-`place_main` therefore moves the pose to where the guest keeps it (`rest_pose`: the median step of three one-tick probes, applied until it is under
-0.02) and renders ours at that same pose. `pair.json` `original.placed` records `pose_requested`, `rest_steps` and the held `pose`. A place with
-no step keeps its pose. The 0.96 is between our line-derived place and the original's ride height there, not evidence about our physics.
+`place_main` therefore moves the pose to where the guest keeps it (`rest_pose`): it holds the pose, lets it settle for a second, takes
+the moves the hold sees over the next second, and shifts the pose by their median along the craft's up axis until nothing past 0.02 is left.
+Ours renders at that same pose. `pair.json` `original.placed` records `pose_requested`, `rest_steps` and the held `pose`; the hold check is
+`window_drift` under 0.05 (it was 2.0). A place with no step keeps its pose. The offset is between our line-derived place and the original's
+ride height there, not evidence about our physics.
+
+Two traps, both seen: reading a probe a fixed 0.3 s after one write (nine ticks, no rewrite) takes in the craft's own forward creep, and one
+pose walked 27 units down the track; and working out ours' attitude at the moved pose leaves the body unheld for some seconds, after which the
+first moves are stray (-0.21 where the settled answer is 0), which made the pose alternate between two heights for ever.
+
+The eleven places taken again with it (2026-12-27, one Vita3K v0.2.1 4285 boot per circuit; mean absolute grey difference against ours, best
+whole-picture shift in px; ours built at `2bd5089`):
+
+| Place | Drift before | Moved along up | Grey before | Grey after | Shift before (x, y) |
+| --- | --- | --- | --- | --- | --- |
+| Queens Mall lap-67 | 731.8 (refused) | -0.624 | 17.7 | 5.6 | 0, -26 |
+| Moa Therma lap-33 | 0.96 | 0.960 | 32.8 | 9.1 | -2, 17 |
+| Sol lap-33 | 0.96 | 0.962 | 24.0 | 13.3 | 0, -3 |
+| Subway lap-33 | 0.96 | 0.960 | 19.5 | 14.1 | 0, 1 |
+| Empire Climb lap-67 | 0.96 | 0.960 | 16.7 | 7.0 | 0, 2 |
+| Metropia lap-50 | 0.96 | 0.960 | 16.4 | 10.5 | 0, 2 |
+| Empire Climb lap-83 | 0.96 | 0.960 | 13.7 | 4.6 | 0, -6 |
+| Moa Therma lap-17 | 0.96 | 0.960 | 13.6 | 6.6 | 0, 0 |
+| Rockway Stadium lap-67 | 0.65 | 1.103 | 20.0 | 13.6 | 0, 3 |
+| Capital Reach lap-83 | 0.40 | 0.877 | 19.2 | 18.3 | 0, 0 |
+| Rockway Stadium lap-83 | 0.33 | 0.785 | 20.7 | 18.5 | 0, 0 |
+
+After: drift at most 0.0002 and shift (0, 0) at all eleven. So the camera needed no separate fix. The pairs before had a different grab time and
+world clock each, so a grey change mixes the pose with the animation phase where the shift was already 0.
+
+**Booting Vita3K for this**: it hangs on the Sony card or stops at 56 % of a race load on many boots, far more under a load average past 25;
+one circuit took four boots. Keeping `$XDG_CACHE_HOME/Vita3K` between boots is right for the load stall: with it deleted each time, Subway
+stopped at the load three boots running.
 
 **Omega**: not checkable (shadPS4 has no guest memory readout).
 
