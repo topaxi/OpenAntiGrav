@@ -1207,7 +1207,7 @@ same way (its ambient GCN program read; **ported**).
 
 ## The files that compile the program-40 law (2026-12-22, `2048-scenery-light`)
 
-Nine lit material files of the 2048 circuits run one lightmapped fragment program, apart from register allocation and what each
+Eleven lit material files of the 2048 circuits run one lightmapped fragment program, apart from register allocation and what each
 line of the table changes. Read off `scripts/vita-usse.py disasm <archive>:<file> 16` of each (confidence 88: the listing is
 complete and three circuits' pictures agree with it; no register was read out live):
 
@@ -1222,6 +1222,8 @@ rgb   = fog(light * D^2 + E + liveLighting0specular * T * G * L.a * max(0, R.Ldi
 | `fc16_phong_alpha_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | - |
 | `fc16_phong_alphaspec_normal_emissive` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | `EmissiveMap^2` |
 | `fc18_phong_alpha_tintspec_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | `SpecTint` | `D.a` | - |
+| `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | `SpecTint` | `D.a` | - |
+| `fc16_effects_cg_reflection` | base | `DiffuseTexture`, none | 32 | 1 | `D.a` | `D.a E(R)^2` |
 | `diffuse_normal_specular` | DLC1 | `Texture1`, `Texture2` | `Constant1` or 32 | 1 | `D.a` | - |
 | `track_surface` (Modesto, Tech De Ra) | DLC2 | `DiffuseTexture`, `NormalTexture` | `SpecularPower` | `SpecularColour` | `D.a` | - |
 | `track_surface` (Amphiseum) | DLC2 | the same | `SpecularPower` | `SpecularColour` | `D.a` | `EmissiveTexture^2` |
@@ -1274,6 +1276,47 @@ on `2048` `chenghou-project/lap-67` the left road (box x 0-250, y 230-330 of 960
 displacement copies) in `data02.psarc` and the `fc` files in `data00.psarc`; the lightmapped pixel programs of `Track_Surface` (`0x9d64`) and
 `Track_Coloured_Specular` (`0x9c24`) name the same samplers and the same `SpecularColour`, `SpecularPower`, `novaScaleBiasPower` and
 `shadowLightSpecularDiffuse` (`gcn_dump --summary`). Their instructions were not read, and Omega's lightmap takes a power 2048's does not.
+
+## The run-off strip covers by its normal map (2026-12-27, `2048-obvious`)
+
+Sol's start straight is bordered by a deck that ours did not show: open sky to the right of the road. The geometry loads
+(`tracksurface:wohdtrack_drivable204Shape` and its neighbours). Its material, `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow`
+(ten materials on Sol, state word 61, blended), was drawn with the coverage of the picture's red lane and without its light.
+
+The colour permutations (`vita-usse.py disasm data.psarc:<file> 14` and `16`, confidence 92) are the program-40 law with `SpecTint`
+and `SpecPower`, as `fc18_phong_alpha_tintspec_normal_specpow` is, and end with
+
+```text
+pck.f16.f16 pa0.---w, pa6.---w        pa6 = the texel of sampler 1, NormalMap
+```
+
+so the surface covers by its **normal map's alpha**; the picture's own alpha is the gloss. `oag_rcs::gxp::output_alpha` reads sampler 0
+alone, which is why the census above lists the file under "output alpha not the sampler-0 copy".
+
+**Wired:** `nova_phong`'s family table and `PhongPicture::NormalAlphaCovers` (second lane 6). **Omega: checked, applies, not wired.**
+It ships the file in `data00.psarc`; its GCN programs are unread.
+
+## The balloon mirrors its own picture (2026-12-27, `2048-obvious`)
+
+The pale tower behind Sol's start gantry is a floating platform's balloon (`fc16_effects_cg_reflection`, state 124, no lightmap, no
+vertex colour), tan in ours and a glossy white in the original. Its lit permutation without a baked light (#3, confidence 92):
+
+```text
+N, V normalised;  R = 2 (N.V) N - V
+E   = REFECT_TEXTURE(R.xy * 0.5 + 0.5)            the file's own spelling; level 0
+rgb = fog((ambient + sunDiffuse * max(0, N.L)) * D^2 + D.a * E^2 + sunSpecular * D.a * max(0, R.L)^32)
+```
+
+32, 0.5 and 2 are the program's literal words 6, 8 and 9. #12 (`NOVAColor`) and #16 (lightmapped) differ in the light alone and have no
+`s.w` term. The Zone permutations (#33, #34) declare neither picture, so a Zone frame drops the term. It is the program-40 law without
+a normal map plus one picture: `PhongPicture::Mirror` (second lane 7).
+
+It is drawn on seven circuits: Altima, Rockway Stadium (`arena`), `bridge`, `cathedral`, `mall`, `park` and Sol.
+**Omega: checked, applies, not wired.** It ships the file in `data00.psarc` (`mall` and `shared`); its GCN programs are unread.
+
+**The balloon's place is its clock.** It drifts on a scenery clip. On `sol/grid` ours stands as the original does at a scenery clock of
+about 10 s, not at the pair's fitted 17.58 s: the recorded clock was read after the grab and dated back. The pair's box therefore holds a
+displaced balloon whatever its material does.
 
 ## The lit walls' own emissive (2026-12-22, `2048-scenery-light`)
 
@@ -2518,6 +2561,11 @@ The same `Uv1` entry points at the second pair in 27 more material families of t
 reads at which pair is per program and is not swept here; the decal roads and Tech De Ra's clouds
 already take theirs from the packed input.
 
+**The weight is the picture's own alpha** (2026-12-27, `2048-obvious`). `1 - T.a` was drawn as `1 - T.r`: an opaque Vita draw hands the
+shader the picture's red lane as its coverage unless the slot word names the alpha, so the walls between the panes reflected the sky
+as well. The loader now sets the alpha lane on every window. Mean grey on Metropia lap 17 %, original / before / after: the right-hand
+office tower 97 / 130 / 98, its left neighbour 75 / 94 / 75, the white tower 128 / 144 / 126.
+
 Not explained: Vineta K's liner slats come out darker than the original's.
 
 **The map ships on the disc**: `<circuit>/skyParaboloid.gxt`, a 512x256 dual paraboloid with the
@@ -2532,6 +2580,65 @@ map second, which on 2048 is the lightmap), and the tangent-space normal map on 
 **Omega: names checked, not wired.** It ships the three names on Metropia; its programs are GCN
 and were not read, so whether this law applies there is unknown, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
 the `/2`; HD already draws all three (`mesh::rcs::window_glass`).
+
+## The grandstands' glass (2026-12-27, `2048-obvious`)
+
+The start grid's orange boards on Tech De Ra are the grandstands' glass showing the sky. `glasstest` (two instances, 16 submeshes;
+its lit programs #3 and #5 agree, confidence 92) reads
+
+```text
+rgb   = fog(M^2 * (G^2 * light + G.a * liveSpecular * sat(N.H)^Constant1 + G.a * ReflectMult * sky(R)))
+alpha = G.a * ramp(N.V)^2                                   (state 57, SrcAlpha/OneMinusSrcAlpha)
+```
+
+`G` is `Glass_Alpha` (`darkglass` or `orangeglass`) at `Uv1_Uv2.xy`, `M` is `Mult` (`bwgradient`) at `.zw`, `ramp` is `fratio`, a
+one-dimensional picture, and `sky(R)` is the map and address of "The reflective windows". `ReflectMult` (`0xd5814b74`) is
+`(1.5, 0.70, 0.16)` on the orange instance and `(0.75, 1.13, 1.5)` on the dark one. Block #1 (ambient only) has no reflection.
+
+Ours drew the generic picture times the light, so the panes were near black. They now bind the three pictures
+(`mesh::rcs::psp2::window_glass`, `Mode::Stand`), and `shade.wesl` runs the law under program 37 with `tint.z` 4, a code only
+Omega's Fresnel glass used, so no other circuit's pipeline carries it. The specular is weighted as above where the surface has a
+lobe; the exponent `Constant1` is not read.
+
+Tour place `tech-de-ra/grid`: 0.0823 to 0.0806, and the boards' bands sit where the original's do.
+
+**HD: checked, applies, not wired.** The same law by the same names ([rcsmaterial.md](rcsmaterial.md), "Scenery that is a constant, and
+the booth glass", `glasstest`), whose reflection and ramp are listed there as not drawn. **Omega: names checked, not wired.** It ships
+`GlassTest` with `_1` and `_2` re-cooks on Tech De Ra and Talon's Junction; its GCN programs were not read, and the loader skips PS4.
+
+## The trackside lamps (2026-12-27, `2048-obvious`)
+
+`diffuse_texture_emissivealphascalar_colourtint` dresses the rail and gantry lamps (`mr_tracklamp`) of Modesto Heights (3,146
+triangles), Amphiseum (376), Tech De Ra (212) and Talon's Junction (168). Its lit programs add, after the light and before the fog,
+
+```text
+rgb = fog(D^2 * light + D.a * Constant2 * ColourTint1 [+ D.a * spec])
+```
+
+`Constant2` (`0xef18f362`) is 1 on all 14 instances, so the add is `fc06_lambert_emmissive_alpha`'s law with `ColourTint1`
+(`0x63617681`) for `Tint`, and it is drawn as that (`psp2::emissive_add`, `AddKind::PictureAlpha`). Confidence 92. The specular is
+not drawn. Ours drew the lamps by the light alone, near black: Amphiseum's start grid goes from 0.0903 to 0.0849 rmse, its lap 67 %
+from 0.0688 to 0.0655, Tech De Ra's grid from 0.0806 to 0.0793.
+
+**`uvanim_diffuse_emissive_coltint` and `_bloom`** (Tech De Ra, Modesto Heights) are the scrolling glow layer
+(`D.a * GlowTint * E^2`) with the lit picture times `Diffusecolourtint` (`0xa9335f0c`), so they join "A picture times its colour".
+Tech De Ra's instances are white; Modesto's are not, and stand outside its six tour places. `_bloom` writes `E.a` as its alpha,
+which is not read here.
+
+**`nr_tvarray_02`** (Tech De Ra only, 312 triangles) is read and **not wired** (confidence 90):
+
+```text
+cell = TvCellTexture(uv * CellUV)          k = (cell.x^2 - parallaxOffset) * parallaxScale
+D    = DiffuseTexture((uv + V_tangent.xy * k) * (DiffuseUstretch, 1))
+G    = glintTexture(u + 2.5 * sat(2 - 2 N.V) - 1.5)
+rgb  = fog(cell.a * (D^2 + G^2))                                                       unlit
+```
+
+It covers 77 pixels of the lap 50 % place and none of the grid's or lap 17 %'s.
+
+**Omega: names checked, not wired.** It ships all four files, re-cooked, on Tech De Ra; their GCN programs were not read and the
+loader skips PS4. **HD: checked, differs:** its lamps are `diffusetextureemissivealphascalar` through `mesh::rcs::alpha_emissive`,
+and its scrolling layer is drawn already.
 
 ## The decal road's sun highlight (2026-12-27, `vita-worst`)
 
@@ -2558,7 +2665,7 @@ Vita programs and HD draws these roads through its own materials.
 ## A picture times its colour (2026-12-27, `tdr-2048`)
 
 `fc06_lambert_simple_coltint` (Tech De Ra, Metropia, Ubermall, Altima), `lambert_coltint` (`square` and
-`subway`) and Amphiseum's `diffuse_colourtint` are one law under three names. The five lit fragment programs (#3, #5, #12,
+`subway`) and Amphiseum's `diffuse_colourtint` are one law under three names (two more join them in "The trackside lamps"). The five lit fragment programs (#3, #5, #12,
 #14, #16) of all seven files disassemble to the same instructions (`scripts/vita-usse.py disasm`):
 
 ```text

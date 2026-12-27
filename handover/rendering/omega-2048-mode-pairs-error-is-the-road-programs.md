@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [omega]
-updated: 2026-11-20
-summary: "2048-mode pairs: tarmac Fsl wired; left: track shadow (read; blocked on hull sun occlusion), lobe, panel-road Fsl, crowd lights, Metro Park terrain"
+updated: 2026-12-27
+summary: "2048-mode pairs: left: panel-road Fsl, lobe, crowd lights, sky, and Metro Park's ground (law read, wiring open)"
 difficulty: medium (40)
 ---
 
@@ -88,11 +88,16 @@ a correct detail fix can raise it).
 
 ## Next Steps
 
-1. Metro Park's terrain (new, `omega-road-programs`): `grassmudrock_blend_diffuse_normal_conditional` (about 100,000
-   triangles over eight submesh groups, ten textures: grass, gravel, rock, mud, grass-transition diffuse and their
-   normals, program `Cg_ConditionalBlender1NormalMap`) draws grass in ours where the original draws brown mud and
-   dirt in the lower left, the largest scenery area of that pair. Nothing in the tree reads the material. Read the
-   program's blend weights (vertex colour or a mask), then wire (half a day RE, then a day to wire).
+1. **Metro Park's terrain: the law is read, not wired** (2026-12-27).
+   `docs/formats/omega-status.md`, "The grass, gravel, rock and mud blend". Ours draws the grass picture alone; the original shows
+   brown mud and dirt in the lower left of `metro-park-2048`. Wire it in this order (about a day):
+   a. `psp2.rs`: read `Uv2_Uv3` (`0x2a48af62`, four halves). `VertexColour1` is read already (`Submesh::colours`).
+   b. A vertex needs two pairs, two more coordinate sets and four weights, and `GpuVertex` has room for one of the two sets
+      (`texcoord2`). It cannot be folded: the largest submeshes use the rock and the mud, and neither set is a linear function of
+      `uv1` or of the position. Decide between a new attribute and a submesh split by which weight is live (the grass at the
+      player's slot, submesh 1849, has no rock at all).
+   c. The 64 surface codes are full: take a subcode of a program only Omega draws, or widen the mask.
+   d. The four normal maps blend by the same weights in the lit programs (from `@0x4284`), not read in detail.
 2. ~~Item 1's remainder: one live read of the crowd draw's constant block on Sol.~~ **Done** (`omega-crowd-live`, 2026-11-20, [`omega-status.md`](../../docs/formats/omega-status.md), "Crowd and scene light inputs, read live"): the bound `constantAmbientColour`, `liveLighting0diffuse`, direction, `Shadowed` and `Ambient` equal the file's authored values (ratio 1.000, two boots), with no per-draw light. The Sol plain sprite's all-or-nothing `N.L` is therefore the normal, not the light: next read the crowd draw's vertex block (`world`, `worldScaleInv`) and the 1,287 white pixels that skip every debug return (half a day, same rig as `scripts/wipeout-pc-crowd-light-live.py`).
 3. **The track as a shadow receiver: RE done** (`omega-shadow-map`, 2026-11-20,
    [`track-shadow.md`](../../docs/ghidra/functions/ps4-omega-eu/track-shadow.md), [`shadows.md`](../../docs/rendering/shadows.md),

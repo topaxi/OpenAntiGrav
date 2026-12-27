@@ -859,13 +859,13 @@ sun-occlusion pass off by title data, which **will** move the Omega pairs, the h
 caster list. Until then the default stays `off`.
 
 **Omega's hull shade: built (2026-11-27, lane `hull-shadow-wire`).** `Title::hull_shade` on Omega is
-`HullShade::CircuitAndSelf { reach: 377.0 }`. Under `--shadows original` each craft's hull compares against a depth map of its own, with nine taps. The map
-holds the circuit's pieces near the craft and the craft. It is orthographic along the sun and reaches 377 units toward it. This
+`HullShade::CircuitAndSelf { reach: 755.0 }`. Under `--shadows original` each craft's hull compares against a depth map of its own, with nine taps. The map
+holds the circuit's pieces near the craft and the craft. It is orthographic along the sun and reaches 755 units toward it. This
 replaces HD's road mask times the craft's map for the hull on Omega. The numbers, the chosen values and the open items are in
 [track-shadow.md](../ghidra/functions/ps4-omega-eu/track-shadow.md), "Wired: Omega's hull takes the shade of the circuit".
 Chosen, not measured: the box (7 units each way) and the far plane 7 units past the craft. The original's far plane is at the
 craft, and its exact offset is unread. Also chosen, not measured: the no-cull cast, the rule that transparent draws do not cast,
-solid cutouts and the bias `0.0002`. The craft casts with no face culling on this path too. That is chosen, not measured. With
+solid cutouts and the bias `0.0001`. The craft casts with no face culling on this path too. That is chosen, not measured. With
 its front faces culled, ours' housing bay on slot 8 had less shade than the original's. With no culling, all five slot 8 boxes
 agree with the original ([track-shadow.md](../ghidra/functions/ps4-omega-eu/track-shadow.md), "The craft's own faces in the
 map").

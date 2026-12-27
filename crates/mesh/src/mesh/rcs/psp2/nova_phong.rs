@@ -50,6 +50,12 @@ const EMISSIVE_TEXTURE: u32 = 0xb1f2_a176;
 const SPECULAR: u32 = 0xf476_bff0;
 /// `~crc32("Emissive")`.
 const SCROLLED_GLOW: u32 = 0xfa79_b1cd;
+/// `~crc32("REFECT_TEXTURE")`, the file's own spelling.
+const REFLECTION: u32 = 0xc6b8_6da8;
+
+/// The blended strip beside a road: its programs output the normal map's alpha
+/// (`docs/formats/2048-material-params.md`, "The run-off strip covers by its normal map").
+const RUN_OFF: &str = "fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow";
 
 const FAMILIES: &[Family] = &[
     Family {
@@ -70,6 +76,14 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "fc18_phong_alpha_tintspec_normal_specpow",
+        colour: "DiffuseMap",
+        normal: Some("NormalMap"),
+        exponent: Some("SpecPower"),
+        tint: Some("SpecTint"),
+        fourth: None,
+    },
+    Family {
+        file: RUN_OFF,
         colour: "DiffuseMap",
         normal: Some("NormalMap"),
         exponent: Some("SpecPower"),
@@ -164,6 +178,14 @@ const FAMILIES: &[Family] = &[
 /// circuit's model carries.
 const PLAIN_FAMILIES: &[Family] = &[
     Family {
+        file: "fc16_effects_cg_reflection",
+        colour: "DiffuseTexture",
+        normal: None,
+        exponent: None,
+        tint: None,
+        fourth: Some((REFLECTION, PhongPicture::Mirror)),
+    },
+    Family {
         file: "lambert_spec_mult",
         colour: "Texture1",
         normal: None,
@@ -239,6 +261,7 @@ fn reading(material: &Material) -> Option<(f32, Surface, Option<&str>)> {
             stretch: *param(Some("Ustretch"))?.first()?,
             rate: *param(Some("Time_Mult"))?.first()?,
         },
+        RUN_OFF => PhongPicture::NormalAlphaCovers,
         _ => fourth.map_or(PhongPicture::None, |(_, role)| role),
     };
     let surface = Surface::VitaPhongSpecPow {

@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh-render/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01; eight 2048 programs and Omega's `fc06_lambert_emmissive_alpha_rt` 2026-12-27, the tables below not regenerated) by `crates/mesh-render/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means

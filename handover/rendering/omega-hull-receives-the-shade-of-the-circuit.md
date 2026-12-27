@@ -1,14 +1,14 @@
 ---
 status: measure
 titles: [omega]
-updated: 2026-12-08
+updated: 2026-12-27
 summary: "Omega's hull shade is wired under original. Open: sunlit-panel term, fit rule, bias, default tier"
 categories: [rendering]
 ---
 
 # Omega's hull takes the shade of the circuit from a map of its own
 
-2026-11-27, lane `hull-shadow-wire`. The wiring is complete: `HullShade::CircuitAndSelf { reach: 377.0 }` on Omega,
+2026-11-27, lane `hull-shadow-wire`. The wiring is complete: `HullShade::CircuitAndSelf { reach: 755.0 }` on Omega,
 under `--shadows original` only. The values, the chosen constants and the measurement are in
 [track-shadow.md](../../docs/ghidra/functions/ps4-omega-eu/track-shadow.md), "Wired: Omega's hull takes the shade of the
 circuit". On the pole slot the acceptance holds. On slot 8 the sunlit panels agree with the original once its leftover term is
@@ -35,9 +35,12 @@ subtracted. The housing bay agrees too, now that the craft casts into the map wi
 - Ours' sun term on the hull is larger than the original's. On the slot 8 nose the original's sun term is about
   `(.180, .156, .074)`. Ours reaches the same shipped value with no neutral term.
 - The fit of the box and of its first two axes to the craft is not read. Ours' 7 units each way is chosen, not measured.
-- Ours' far plane is 7 units past the craft (depth 384). That is chosen, not measured. The original's far plane is at the
+- **The reach is the nearest craft's, 755 units, for every craft.** The original ranks craft by distance and gives the third and later
+  ones 305 to 155 units and smaller maps ([track-shadow.md](../../docs/ghidra/functions/ps4-omega-eu/track-shadow.md), "How far the
+  map reaches"). Ours needs the rank at `Scene::render_sun_occlusion`.
+- Ours' far plane is 7 units past the craft (depth 762). That is chosen, not measured. The original's far plane is at the
   craft, and its exact offset is unread.
-- The hull draw's own `shadowCoeffs` values (map size, three bias terms) are not read. Ours' bias of 0.0002 is chosen,
+- The hull draw's own `shadowCoeffs` values (map size, three bias terms) are not read. Ours' bias of 0.0001 is chosen,
   not measured.
 - Whether the original queues circuit nodes for every craft or for the first alone is not read. Ours draws every craft.
 - The two floats that choose between caster bits `0x2000` and `0x4000` are not named. Modesto uses `0x2000`, and
