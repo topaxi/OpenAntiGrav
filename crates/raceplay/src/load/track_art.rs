@@ -20,6 +20,7 @@ pub(super) fn foreign_drawn(
     speedup_pads: &[oag_vex::pads::PadVolume],
     weapon_pads: &[oag_vex::pads::PadVolume],
     armed: &super::PadsArmed,
+    water: oag_display::display::Water,
     title: &'static oag_title::Title,
     archives: &mut Archives,
     report: &mut Vec<String>,
@@ -47,6 +48,7 @@ pub(super) fn foreign_drawn(
             if art.draw_collision && !model.indices.is_empty() {
                 model = art::under_collision(&flat, model, report);
             }
+            super::water::apply_own(&mut model, &art, water, report);
             if model.indices.is_empty() {
                 report.push("art: no mesh drawn; the collision is drawn flat-shaded".into());
                 model = flat;

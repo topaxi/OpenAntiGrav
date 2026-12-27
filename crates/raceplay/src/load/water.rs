@@ -47,10 +47,54 @@ pub(super) fn apply(
     }
 }
 
+/// The law a track file's water is drawn with: this engine's own water, unless the player's
+/// setting is `off`. A track of ours has no original water for `original` to mean, and none of
+/// another title's surfaces for a borrowed law.
+fn own_law(law: Water) -> Water {
+    match law {
+        Water::Off => Water::Off,
+        _ => Water::Enhanced,
+    }
+}
+
+/// The law `options`' circuit draws its water with: the player's, or [`own_law`] on a track file.
+pub(super) fn law_of(options: &super::Options) -> Water {
+    match options.foreign_track {
+        Some(_) => own_law(options.water),
+        None => options.water,
+    }
+}
+
+/// Draws the surfaces a track file's `art` calls water (`oag_water`) with [`own_law`]. The
+/// art's texture slots are the last of `model`'s.
+pub(super) fn apply_own(
+    model: &mut Model,
+    art: &oag_trackfile::art::Art,
+    law: Water,
+    report: &mut Vec<String>,
+) {
+    if own_law(law) == Water::Off || !art.meshes.iter().any(|m| m.material.water) {
+        return;
+    }
+    let mut wanted = vec![false; model.textures.len()];
+    let first = wanted.len().saturating_sub(art.textures.len());
+    for mesh in art.meshes.iter().filter(|m| m.material.water) {
+        if let Some(slot) = mesh
+            .material
+            .texture
+            .and_then(|t| wanted.get_mut(first + t))
+        {
+            *slot = true;
+        }
+    }
+    let tagged = mesh::vex_water::enhanced_slots(model, &wanted);
+    report.push(line("art", "the track's own water", &tagged));
+}
+
 /// The planar reflection `enhanced` water samples, where `track_model` has water: the
 /// circuit above the water mirrored into HD's reflection target (`scene::behind_glass`,
 /// [`crate::scene::behind_glass::Mirror::enhanced`]).
-pub(super) fn reflection(
+fn reflection(
     track_model: &Model,
     law: Water,
     track: &str,
@@ -79,6 +123,20 @@ pub(super) fn reflection(
         sky_floor: None,
         resolution,
     })
+}
+
+/// Gives `loaded` the [`reflection`] of its circuit's water, where it has one.
+pub(super) fn attach_reflection(loaded: &mut super::Loaded, options: &super::Options, track: &str) {
+    let mirrored = reflection(
+        &loaded.track_model,
+        law_of(options),
+        track,
+        options.reflection_resolution,
+        &mut loaded.report,
+    );
+    if let Some(mirrored) = mirrored {
+        loaded.behind_glass = mirrored;
+    }
 }
 
 /// Hands the model the title's underwater fog where a vertex of it is flagged for one. It is
@@ -121,4 +179,73 @@ fn line(track: &str, what: &str, tagged: &mesh::vex_water::Report) -> String {
             format!(" ({} not bound here)", tagged.missing.join(", "))
         }
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, ShadowRole, TextureSource};
+
+    fn sheet(texture: usize, water: bool) -> ArtMesh {
+        ArtMesh {
+            name: String::new(),
+            positions: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 9.0], [9.0, 0.0, 0.0]],
+            normals: vec![[0.0, 1.0, 0.0]; 3],
+            texcoords: vec![[0.0, 0.0], [0.0, 1.0], [1.0, 0.0]],
+            colours: vec![[1.0; 4]; 3],
+            indices: vec![0, 1, 2],
+            material: ArtMaterial {
+                texture: Some(texture),
+                blend: Blend::Opaque,
+                culled: true,
+                lit: false,
+                alpha_ref: None,
+                glow: None,
+                shine: None,
+                water,
+            },
+            shadow: ShadowRole::None,
+            layer: 0,
+            scroll: Some([0.5, 0.0]),
+            transform: None,
+            pad: None,
+            pad_index: None,
+        }
+    }
+
+    /// A surface the file calls water is this engine's water under every setting but `off`,
+    /// `original` included, and the surface beside it stays a plain one.
+    #[test]
+    fn a_track_file_s_water_is_ours_unless_the_player_turned_water_off() {
+        let source = |name: &str| TextureSource::Image(name.into());
+        let art = Art {
+            meshes: vec![sheet(0, false), sheet(1, true)],
+            textures: vec![source("road"), source("pool")],
+            ..Art::default()
+        };
+        let texel = |label: &str| {
+            Some(std::sync::Arc::new(mesh::ModelTexture {
+                label: label.into(),
+                width: 1,
+                height: 1,
+                texels: mesh::Texels::Rgba8(vec![10, 60, 70, 255]),
+                mip_count: None,
+                lod_code: 0.0,
+            }))
+        };
+        for (law, wet) in [
+            (Water::Off, false),
+            (Water::Original, true),
+            (Water::Enhanced, true),
+            (Water::Hd, true),
+        ] {
+            let textures = vec![texel("road"), texel("pool")];
+            let mut model = crate::foreign::art::model("t", &art, textures, &mut Vec::new());
+            apply_own(&mut model, &art, law, &mut Vec::new());
+            assert_eq!(mesh::vex_water::is_tagged(&model), wet, "{law:?}");
+            let plain = oag_mesh::mesh::slots::DEFAULT;
+            assert_eq!(model.vertices[0].slots, plain, "{law:?}: the road");
+            assert_eq!(model.vertices[3].slots != plain, wet, "{law:?}: the pool");
+        }
+    }
 }

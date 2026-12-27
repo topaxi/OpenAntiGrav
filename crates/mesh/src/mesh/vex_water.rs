@@ -103,7 +103,7 @@ fn taps(flow: [f32; 2]) -> [Tap; 2] {
     [scaled(a), scaled(b)]
 }
 
-/// The steady rate, in texture units a second, of an authored texture-offset track: `None`
+/// The steady rate, in texture units a second, of a texture-offset track: `None`
 /// for a surface with no track, one that scales its coordinate, steps, or changes its pace.
 ///
 /// A track that runs a ramp and stops a few frames before its loop wraps (every one on a water
@@ -112,8 +112,10 @@ fn taps(flow: [f32; 2]) -> [Tap; 2] {
 /// (`docs/rendering/water.md`, "Enhanced: the water flows").
 #[must_use]
 pub fn steady_rate(track: &super::AnimTrack) -> Option<[f32; 2]> {
-    let super::AnimTrack::Psp(transform) = track else {
-        return None;
+    let transform = match track {
+        super::AnimTrack::Psp(transform) => transform,
+        super::AnimTrack::Scroll(rate) => return Some(*rate),
+        _ => return None,
     };
     let offset = &transform.offset;
     let unit = if transform.seconds_per_key > 0.0 {
@@ -293,6 +295,12 @@ pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
         missing,
         ..lay_on(model, &wanted, &SHEETS)
     }
+}
+
+/// Draws every batch of `model` whose texture slot `wanted` marks as enhanced water, for a
+/// track that says itself which of its surfaces are water.
+pub fn enhanced_slots(model: &mut Model, wanted: &[bool]) -> Report {
+    lay_on(model, wanted, &SHEETS)
 }
 
 /// Draws the open sea of `model` (`super::vex_sea`) as enhanced water in place of the

@@ -100,6 +100,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
                 &setup.speedup_pads,
                 &setup.weapon_pads,
                 &pads_armed,
+                options.water,
                 title,
                 &mut archives,
                 &mut report,
@@ -1415,16 +1416,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         }
         track_shine
     };
-    if vex_geometry
-        && let Some(mirrored) = water::reflection(
-            &loaded.track_model,
-            options.water,
-            &track,
-            options.reflection_resolution,
-            &mut loaded.report,
-        )
-    {
-        loaded.behind_glass = mirrored;
+    if own_surfaces {
+        water::attach_reflection(&mut loaded, options, &track);
     }
     caustic::attach(
         &mut loaded,

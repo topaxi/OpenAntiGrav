@@ -138,6 +138,10 @@ pub struct ArtMaterial {
     /// an environment map (a reflection), on a host title with that pass.
     /// `oag_shine`.
     pub shine: Option<usize>,
+    /// A water surface: drawn as this engine's own water where the player's water
+    /// setting is not `off`, and as its texture where it is. Goes by the texture, so
+    /// every mesh with the same one is water too. `oag_water`.
+    pub water: bool,
 }
 
 /// The blend classes `oag_vex::vex::BlendClass` and the alpha-test pass name.

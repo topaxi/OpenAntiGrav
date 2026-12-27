@@ -56,6 +56,9 @@ pub(super) fn write(
         if let Some(t) = m.material.shine {
             extras["oag_shine"] = json!(t);
         }
+        if m.material.water {
+            extras["oag_water"] = json!(true);
+        }
         if let Some(rate) = m.scroll {
             extras["oag_scroll"] = json!(rate);
         }
@@ -231,6 +234,7 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
             alpha_ref,
             glow,
             shine,
+            water: flag("oag_water", false),
         },
         shadow,
         layer,

@@ -28,6 +28,7 @@ fn quad(name: &str, texture: Option<usize>) -> ArtMesh {
             alpha_ref: None,
             glow: None,
             shine: None,
+            water: false,
         },
         shadow: ShadowRole::Cast,
         layer: 0,
