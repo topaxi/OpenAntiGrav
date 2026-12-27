@@ -938,8 +938,8 @@ fn omega_lights_its_craft_from_its_own_front_end_file() {
 /// Ship Select's model row on HD and Omega follows each `PI_TeamModel`'s own `<Unlock>` row
 /// (`oag_game::unlock::ModelGate`, the boot's own gate): Feisar on a fresh profile offers
 /// `concept1` (`_c1`) and `normal` (`""`) alone; its own loyalty of 4000 adds `SKIN1`
-/// (`livery2`), 8000 `SKIN2` (`livery3`); gold on all 87 cells of the `HD` campaign's grids adds
-/// `chrome` (`livery4`), gold on all 80 of `Fury`'s adds `chrome_c1` and (`grid8`'s points met)
+/// (`livery2`), 8000 `SKIN2` (`livery3`); a medal of any colour on all 87 cells of the `HD` campaign's grids adds
+/// `chrome` (`livery4`), a medal on all 80 of `Fury`'s adds `chrome_c1` and (`grid8`'s points met)
 /// `nitro`. Every one of the twelve HD-era teams carries the same seven rows.
 fn the_model_row_follows_the_discs_unlock_rows(
     shell: &oag_game::boot::Shell,
@@ -1024,7 +1024,7 @@ fn the_model_row_follows_the_discs_unlock_rows(
     )
     .expect("the campaign grids read");
     let campaign = oag_records::campaign_title(title, archives.layout.platform);
-    let golds = |which: &str| {
+    let medals = |which: &str, medal: Medal| {
         let mut records = Store::default();
         let mut cells = 0;
         for grid in grids.iter().filter(|grid| {
@@ -1033,16 +1033,18 @@ fn the_model_row_follows_the_discs_unlock_rows(
                 .is_some_and(|c| c.eq_ignore_ascii_case(which))
         }) {
             for cell in &grid.cells {
-                records.record_campaign(&campaign, &cell.name, Some(Medal::Gold), None);
+                records.record_campaign(&campaign, &cell.name, Some(medal), None);
                 cells += 1;
             }
         }
         (records, cells)
     };
-    let (hd, cells) = golds("HD");
-    assert_eq!(cells, 87, "{}: the HD campaign's cells", title.name);
-    assert_eq!(offered(&hd), ["_c1", "", "@livery4"], "{}", title.name);
-    let (fury, cells) = golds("Fury");
+    for medal in [Medal::Gold, Medal::Bronze] {
+        let (hd, cells) = medals("HD", medal);
+        assert_eq!(cells, 87, "{}: the HD campaign's cells", title.name);
+        assert_eq!(offered(&hd), ["_c1", "", "@livery4"], "{}", title.name);
+    }
+    let (fury, cells) = medals("Fury", Medal::Gold);
     assert_eq!(cells, 80, "{}: the Fury campaign's cells", title.name);
     assert_eq!(
         offered(&fury),

@@ -769,7 +769,7 @@ therefore an authored difference and not a decode miss; it is a question for
 Most of HD's `PI_Team` nodes carry `<Unlock purchase="1">` and most of its `PI_Track` nodes carry
 `<Unlock grid="gridN">`; 69 `Unlock` elements in all. **The `PI_TeamModel` rows are read and gate Ship
 Select since 2026-11-14** (`loyalty`, `MedalCountHD`, `MedalCountFURY`, `grid`; Feisar's `SKIN1` at
-4000 loyalty, `chrome` at 87 HD golds): [race-setup.md](race-setup.md#hd-era-model-unlocks), evidence
+4000 loyalty, `chrome` at a medal in all 87 HD cells): [race-setup.md](race-setup.md#hd-era-model-unlocks), evidence
 [model-unlock.md](../ghidra/functions/ps3-hdfury-eu/model-unlock.md). The team rows (`purchase`) and
 the circuit rows are still not read, so every team and circuit is offered; what `purchase` selects has
 not been read.
