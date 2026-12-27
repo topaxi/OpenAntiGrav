@@ -451,6 +451,8 @@ pub enum Surface {
     VitaPhongSpecPow {
         tint: [f32; 3],
         picture: PhongPicture,
+        /// The program carries the shadow light's `s.w`: its cut of the sun and its lobe.
+        shadow_lobe: bool,
     },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
     /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
@@ -539,7 +541,7 @@ pub enum ChevronCombine {
 }
 
 /// What the fourth binding is to a [`Surface::VitaPhongSpecPow`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PhongPicture {
     /// Not bound: the gloss is the diffuse alpha.
     None,
@@ -549,6 +551,11 @@ pub enum PhongPicture {
     Specular,
     /// [`Self::Specular`], and the diffuse picture's own `D^2 D.a` added after the light.
     SpecularAlphaGlow,
+    /// Not bound: the diffuse's own square is both the specular's colour and added after the
+    /// light.
+    SelfGlow,
+    /// [`Self::Glow`], read at `(stretch u + rate time, v)`.
+    ScrolledGlow { stretch: f32, rate: f32 },
 }
 
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.

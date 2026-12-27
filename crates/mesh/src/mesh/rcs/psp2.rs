@@ -57,6 +57,7 @@ mod crowd;
 mod crowd_rigs;
 mod cube;
 mod decal_lerp;
+mod draw_order;
 mod electricity;
 mod emissive_add;
 mod eq;
@@ -80,6 +81,7 @@ pub mod refraction;
 pub mod refraction_only;
 mod report;
 mod road;
+mod rock_floor;
 mod shield_lightning;
 mod sky_reflection;
 mod snow;
@@ -608,6 +610,7 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let floor = rock_floor::plan(&decoded, ps4, &mut glow.emissive);
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
@@ -818,7 +821,9 @@ fn build_scanned(
             lighting = Lighting::UNLIT;
             report.unlit_picture_submeshes += usize::from(ps4 && !place.hidden);
         }
-        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
+        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit)
+            || clocked.unlit(submesh.material)
+        {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
@@ -975,9 +980,9 @@ fn build_scanned(
             };
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
-            let texcoord2 = panes
-                .texcoord2(submesh.material, submesh, i)
-                .unwrap_or(texcoord2);
+            let (texcoord, texcoord2) = panes
+                .coordinates(submesh.material, submesh, i)
+                .unwrap_or((texcoord, texcoord2));
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (
@@ -1057,6 +1062,12 @@ fn build_scanned(
                     submesh.uv4_texcoords.get(i),
                 )
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
+            let (texcoord, texcoord2) = clocked
+                .cloud_coordinates(submesh.material, submesh.packed_texcoords.get(i))
+                .unwrap_or((texcoord, texcoord2));
+            let (lightmap_texcoord, texcoord2) = floor
+                .pairs(submesh.material, submesh.vita_vertex_colour1.get(i))
+                .unwrap_or((lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
                 .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))
@@ -1114,6 +1125,7 @@ fn build_scanned(
                     | snow.role(submesh.material)
                     | weapon_glow.role(submesh.material)
                     | phong.role(submesh.material)
+                    | floor.role(submesh.material)
                     | holo.role(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))
@@ -1257,6 +1269,9 @@ fn build_scanned(
     );
     transparency::route(&decoded, &cones, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
+    if !ps4 {
+        draw_order::key(&decoded, &plan, &mut model);
+    }
     Ok((model, report))
 }
 

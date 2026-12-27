@@ -168,6 +168,30 @@ pub(super) fn row_codes(model: &Model) -> (u64, u32) {
     codes_in(&super::Emissives::of(model))
 }
 
+/// The programs only circuits name: Tech De Ra's heat haze, clouds and `lambert_spec`
+/// (`docs/architecture/load-time.md`, "A circuit-only program compiles out of the other pipelines").
+const CIRCUIT_ONLY: [Program; 3] = [Program::HeatHaze, Program::CloudOverlay, Program::SpecMult];
+
+/// `program_codes_hi` for a model that is no circuit, or `None` to leave the default, every bit:
+/// all bits but those of the [`CIRCUIT_ONLY`] programs its table carries no row of. Its other
+/// bits stay set so these models still share pipelines. `present` is its `slots_present`; a model
+/// whose rows fold anyway is left alone, so its pipeline key does not move.
+pub(super) fn late_codes_off_circuit(model: &Model, present: u32) -> Option<u32> {
+    (emissive_rows(present) != 0 && programs_present(model))
+        .then(|| late_codes_in(&super::Emissives::of(model)))
+}
+
+/// [`late_codes_off_circuit`] for a table as uploaded.
+fn late_codes_in(rows: &super::Emissives) -> u32 {
+    let held = codes_in(rows).0;
+    let absent = CIRCUIT_ONLY
+        .iter()
+        .map(|program| program_bit(program.lane()))
+        .filter(|bit| held & bit == 0)
+        .fold(0, |all, bit| all | bit);
+    !((absent >> 32) as u32)
+}
+
 /// [`row_codes`] for a table as uploaded.
 fn codes_in(rows: &super::Emissives) -> (u64, u32) {
     rows.scale.iter().fold((0, 0), |(programs, rates), row| {
@@ -477,6 +501,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A craft's table names none of the circuit-only programs, so their bits (59, 62 and 63)
+    /// go and every other stays; a table holding one keeps that one.
+    #[test]
+    fn a_craft_without_a_circuit_only_program_compiles_it_out() {
+        let with = |program: Program| {
+            late_codes_in(&table([Emissive {
+                rate: 0.0,
+                ..glow([program.lane(), 0.0])
+            }]))
+        };
+        let gone = 1 << (59 - 32) | 1 << (62 - 32) | 1 << (63 - 32);
+        assert_eq!(with(Program::Water), !gone);
+        assert_eq!(with(Program::CloudOverlay), !gone | 1 << (62 - 32));
+        assert_eq!(with(Program::SpecMult), !gone | 1 << (63 - 32));
     }
 
     #[test]

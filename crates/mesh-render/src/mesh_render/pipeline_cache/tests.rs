@@ -7,6 +7,7 @@
 
 use super::{Kept, Scope, shared_shader_module};
 use crate::mesh_render::{self, Anisotropy};
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -733,4 +734,46 @@ fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
         set.iter().all(|(_, ready)| *ready),
         "all created once waited for"
     );
+}
+
+/// A craft whose rows name a program, but none of the circuit-only ones, is told which three to
+/// compile out (`specialise::late_codes_off_circuit`).
+#[test]
+fn a_craft_with_program_rows_is_told_the_circuit_only_programs_are_absent() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let mut model = triangle_model();
+    for vertex in &mut model.vertices {
+        vertex.slots |= 1 << oag_mesh::mesh::slots::MATERIAL_SHIFT;
+    }
+    model.materials = vec![Material::of(Surface::BwGlass)];
+
+    let scope = Scope::open();
+    scope.craft(true);
+    build_once(&device, &queue, &model);
+    let gone = 1 << (59 - 32) | 1 << (62 - 32) | 1 << (63 - 32);
+    let told = f64::from(!gone as u32).to_bits();
+    let (with, all) = super::with_open_cache(|cache| {
+        let keys = cache.pipelines.keys();
+        let reading = keys.filter(|key| {
+            super::OVERRIDE_READS
+                .iter()
+                .flat_map(|table| table.iter())
+                .any(|(entry, reads)| {
+                    *entry == key.fragment_entry && reads.contains(&"program_codes_hi")
+                })
+        });
+        reading.fold((0, 0), |(with, all), key| {
+            let has = key
+                .constants
+                .iter()
+                .any(|&(name, value)| name == "program_codes_hi" && value == told);
+            (with + u32::from(has), all + 1)
+        })
+    });
+    drop(scope);
+    assert!(all > 0, "no pipeline reads the mask");
+    assert_eq!(with, all);
 }

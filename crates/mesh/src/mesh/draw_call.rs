@@ -19,6 +19,28 @@ pub struct Bounds {
     pub radius: f32,
 }
 
+/// The world-space point a blended draw is put in order by, and what of it the title's own sort
+/// compares ([`Model::blended_order`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DepthPoint {
+    /// Pulse: the view depth of the mesh's box centre.
+    ViewDepth([f32; 3]),
+    /// Wipeout 2048: the squared distance from the eye to the centre of the mesh object's sphere
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/draw-order.md`).
+    EyeDistance([f32; 3]),
+}
+
+impl DepthPoint {
+    /// The same kind of point at `centre`.
+    #[must_use]
+    pub const fn moved_to(self, centre: [f32; 3]) -> Self {
+        match self {
+            Self::ViewDepth(_) => Self::ViewDepth(centre),
+            Self::EyeDistance(_) => Self::EyeDistance(centre),
+        }
+    }
+}
+
 /// A draw's [`Model::looks`](super::Model::looks) entry and the vertices it is written into.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Look {
@@ -141,7 +163,10 @@ pub struct DrawCall {
     /// behind it. PS2 batches carry it too, **inherited from PSP**: the PS2
     /// executable's submit is not read.
     /// Shared by every batch of one mesh, so a mesh stays together.
-    pub depth_point: Option<[f32; 3]>,
+    ///
+    /// A Vita draw carries [`DepthPoint::EyeDistance`] instead: 2048 orders by the distance from
+    /// the eye, not by the view depth.
+    pub depth_point: Option<DepthPoint>,
     /// The alpha-test reference this batch's own file authors, normalised to
     /// `0.0..=1.0`, or `None` for a draw whose file authors none.
     ///

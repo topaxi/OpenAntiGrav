@@ -461,3 +461,10 @@ get the PSP's key (`Model::blended_order`), **inherited from PSP, no PS2
 confidence**: the PS2 law itself stays open (read the submit in `SCES_547.48`
 beside `Gfx_BuildBatchStateList` at `0x001e9088`). Pinned by
 `crates/render/tests/ps2_blended_depth_ground_truth.rs`.
+
+## Wipeout 2048: far to near by distance from the eye (2026-12-27)
+
+2048 sorts each pass by class (opaque, alpha tested, blended) and its blended draws by the squared distance from the
+eye to the mesh object's sphere, not by view depth: read, checked on a captured frame and wired
+([draw-order.md](../ghidra/functions/vita-2048-eu-v104/draw-order.md), confidence 92). The flares' place among them is
+unread, so they still draw after the list.
