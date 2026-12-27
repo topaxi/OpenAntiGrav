@@ -604,7 +604,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             &mut report,
         );
         let pre_race = super::intro::rule(title, &archives).filter(|_| !options.ribbon);
-        let intro = super::intro::read(&mut archives, &track, options, pre_race, &mut report);
+        let intro = super::intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
         let intro_voice =
             super::intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
         crate::race_camera::CameraSetup {

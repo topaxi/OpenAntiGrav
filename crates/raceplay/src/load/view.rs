@@ -1087,7 +1087,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         &track_blob,
         &mut report,
     );
-    let intro_camera = intro::read(&mut archives, &track, options, pre_race, &mut report);
+    let intro_camera = intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);

@@ -23,7 +23,7 @@ pub(super) fn rule(
 pub(super) fn read(
     archives: &mut oag_assets::source::Archives,
     track: &str,
-    options: &crate::Options,
+    mode: oag_race::Mode,
     rule: Option<&'static oag_title::pre_race::PreRace>,
     report: &mut Vec<String>,
 ) -> Option<(GridCamera, &'static oag_title::pre_race::PreRace)> {
@@ -35,7 +35,7 @@ pub(super) fn read(
     let (directory, file) = track.rsplit_once('\\')?;
     let reversed = file.to_ascii_lowercase().contains("reversed");
     let mut found = None;
-    for name in rule.grid_files(options.mode.name(), reversed) {
+    for name in rule.grid_files(mode.name(), reversed) {
         let entry = format!(r"{directory}\{name}");
         match archives.read_name(&entry) {
             Ok(blob) => {
@@ -57,6 +57,20 @@ pub(super) fn read(
         None => format!("pre-race flyby: {entry} has no playable gridCamera"),
     });
     grid.map(|grid| (grid, rule))
+}
+
+/// Reads the flight a race of `mode` on `track` plays over the grid, for a converter that
+/// has to keep the file: it builds its races with the `view` feature, so no race it loads
+/// reads it the way a console's does.
+pub fn load_flight(
+    archives: &mut oag_assets::source::Archives,
+    title: &oag_title::Title,
+    track: &str,
+    mode: oag_race::Mode,
+    report: &mut Vec<String>,
+) -> bool {
+    let pre_race = rule(title, archives);
+    read(archives, track, mode, pre_race, report).is_some()
 }
 
 /// The entry of the circuit `track`'s flyby voice-over, or `None` where the title plays none or

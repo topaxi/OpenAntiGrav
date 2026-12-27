@@ -34,6 +34,8 @@ mod global;
 mod glow_mask;
 #[cfg(feature = "camera")]
 mod intro;
+#[cfg(feature = "camera")]
+pub use intro::load_flight;
 #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub use intro::load_panel;
 #[cfg(feature = "view")]

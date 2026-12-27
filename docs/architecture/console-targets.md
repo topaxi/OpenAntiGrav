@@ -114,7 +114,9 @@ The same code gives the consoles:
 - the static a weapon hit throws over the cockpit view;
 - the flight over the grid before the start, skipped by Cross as on the desktop, with the track
   panel over it (`oag_raceplay::track_panel`, placed by `DrawLists::anchored`; its pictures go
-  once it has faded);
+  once it has faded). The 3DS converter keeps the flight's camera file
+  (`oag_raceplay::load_flight`), since its own races do not read it;
+  a data folder converted before that plays no flight and says so;
 - the circuit's own camera on the player's wreck, and the spectator behind the end-race panels.
 
 While the camera stands away from the craft (the last three) a port masks its draws by that
