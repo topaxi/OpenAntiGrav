@@ -2006,9 +2006,9 @@ Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
   ([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"). Wired on the Vita for this material
   name (`psp2::transparency`), see "Wired" below.
 - **State** (confidence 90): depth test less or equal, depth write **off**, back faces culled.
-- **Order** (confidence 90): after the opaque scene and after the eleven alpha-blended draws that write depth (events 6128
-  to 6238); it is the first blended draw with depth write off (6248), before the other depth-write-off blended draws
-  (6258 to 6784, additive, premultiplied and alpha-over) and the bloom.
+- **Order**: the frame's blended draws are far to near by their mesh object's distance from the eye, and the beam is the
+  nearest of them. It has no place of its own
+  ([draw-order.md](../ghidra/functions/vita-2048-eu-v104/draw-order.md), confidence 92).
 - **Program** (confidence 90): fragment program #22 of the material, `rgb = mix(fogColour, tex.rgb^2, visibility)`,
   `a = tex.a`, no lightmap and no light: the inference above, confirmed. At x 500 the sample `(0.937, 0.078, 0.023, 0.31)`
   outputs `(0.876, 0.007, 0.001, 0.31)`. Vertex program #48 writes exactly `viewProj * position` (checked on every index):

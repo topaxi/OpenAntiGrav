@@ -1030,7 +1030,8 @@ fn build_class(
                         // not measured**: whether the original refreshes `mesh+0xb0`
                         // as the node moves turns on the `0x40000` flag, whose
                         // setter was not read.
-                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
+                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)))
+                        .map(DepthPoint::ViewDepth);
                     let draw = DrawCall {
                         // The batch's glow, one value for every vertex it emitted.
                         look: Look::of(
@@ -1334,7 +1335,7 @@ pub mod material;
 pub use material::{Material, MixedDraw, Reflection, Surface, WeaponLook, ZoneRole};
 
 mod draw_call;
-pub use draw_call::{Bounds, DrawCall, Look};
+pub use draw_call::{Bounds, DepthPoint, DrawCall, Look};
 
 mod model_texture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1352,7 +1353,7 @@ pub mod glow;
 mod merge;
 pub use debug_tint::{Unit as DebugTintUnit, requested as debug_tint_requested};
 mod order;
-pub use order::{BlendedOrder, LIST_B_LAYER, flare_key};
+pub use order::{BlendedOrder, BlendedView, LIST_B_LAYER, flare_key};
 pub mod render_state;
 pub use merge::merge;
 

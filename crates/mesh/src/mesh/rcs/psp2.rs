@@ -57,6 +57,7 @@ mod crowd;
 mod crowd_rigs;
 mod cube;
 mod decal_lerp;
+mod draw_order;
 mod electricity;
 mod emissive_add;
 mod eq;
@@ -1257,6 +1258,9 @@ fn build_scanned(
     );
     transparency::route(&decoded, &cones, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
+    if !ps4 {
+        draw_order::key(&decoded, &plan, &mut model);
+    }
     Ok((model, report))
 }
 
