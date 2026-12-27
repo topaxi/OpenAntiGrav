@@ -312,7 +312,8 @@ impl<'a> Recorder<'a> {
         // `Scene::render_viewports`.
         let later = pass.layer == Layer::Next;
         // The multisampled samples are resolved into the target and then dropped:
-        // nothing reads them but a later view of a split.
+        // nothing reads them but a later view of a split. Storing them also draws
+        // a black scene on a Mali-G78 (`docs/rendering/msaa-store.md`).
         let split = matches!(pass.layer, Layer::First | Layer::Next);
         let (attachment_view, resolve_target, colour_store) = match self.attachments.msaa_for(split)
         {

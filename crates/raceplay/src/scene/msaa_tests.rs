@@ -51,3 +51,22 @@ fn a_split_over_a_transient_msaa_target_draws_into_a_stored_one() {
     let error = pollster::block_on(scope.pop());
     assert!(error.is_none(), "{error:?}");
 }
+
+/// Storing the resolved samples draws a black scene on a Mali-G78
+/// (`docs/rendering/msaa-store.md`), so a single view discards them whether or
+/// not its target is transient.
+#[test]
+fn a_single_view_discards_the_samples_of_an_ordinary_msaa_target() {
+    let Some((device, _queue)) = test_gpu() else {
+        return;
+    };
+    let msaa = msaa_color_texture(&device, FORMAT, SIZE, SAMPLES, false);
+    let attachments = Attachments::new(
+        &depth_texture(&device, SIZE, SAMPLES),
+        &velocity_texture(&device, SIZE, SAMPLES),
+        msaa.as_ref(),
+    );
+
+    let (_, store) = attachments.msaa_for(false).expect("multisampled");
+    assert_eq!(store, wgpu::StoreOp::Discard);
+}
