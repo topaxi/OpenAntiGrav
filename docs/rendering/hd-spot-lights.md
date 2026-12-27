@@ -50,15 +50,22 @@ albedo (`0x60710101`). A texel of 148 of 255 therefore throws 0.30 of the light,
 block the shader reads holds the decoded value in 16 bits
 (`oag_mesh_render::mesh_render::spot_table`).
 
-## The mag strip takes none (confidence 75)
+## A circuit can switch its lights off (confidence 92)
 
-At Moa Therma Reverse lap-50 the one light passes the view test (`+0xf4` bit 0) and our reader
-finds it listed by the chunks of the mag strip in view, yet all 49 `mageffect08` draws of the
-original's frame run blocks 7, 12 and 14, none of which samples a cookie, and no program of the
-frame's 900 draws samples one. The material ships spot variants (block 37 among them). Painting the
-lamp (80, 0, 0) on the running game adds no red to the picture. The engine gives `mageffect08` no
-spot light (`oag_mesh::mesh::takes_spots`). What in the original's selection refuses it is not
-read, and no other material was checked this way.
+`Lighting.Enable dynamic lights` is the byte `+0x59b` of the settings block: `EnvSettings_GetOrCreate`
+defaults it to 1 (`0x003a98ac`) and registers it there (`0x003a9b38`, name slot `0x008b7038` ->
+`0x007b04f8`). `Ship_DrawModels` reads it at `0x003ea4a4` and `0x003ea91c` and takes a lamp count of
+zero where it is 0; `Scene_PrepareFrame` branches on it at `0x003abe18`.
+
+Of the disc's circuits only **Moa Therma** authors 0, in both directions. It ships one light, 5,816
+road and 504 mag strip vertices list it, it passes the view test on the running game (`+0xf4` bit
+0), and at Moa Therma Reverse lap-50 no program of the original frame's 900 draws samples a cookie.
+Painting the lamp (80, 0, 0) there adds no red to the picture. The engine drops the set at load, so
+the circuit builds no lamp map either.
+
+The mag strip has no rule of its own. `mageffect08` ships spot variants and Metropia's strip lists
+its lamps like any other chunk (640 vertices); no original frame with a lit strip was read, so that
+it takes them is 75.
 
 ## The program's sum (confidence 85)
 
@@ -190,5 +197,5 @@ sun mask of the hull, not read further here.
   `textureSpot*` or `Spot0` name occurs in any of 2048's 2,452 `.rcsmaterial` and 1,174
   `.rcsmodel` files or Omega's 23,697 and 1,272 (a `fogColour` control is found in them). Both
   executables (`eboot-vita-2048-eu-v104`, `eboot-ps4-omega-eu-v107`) keep a `SpotLight` class
-  string whose use is not read. Nothing is wired for them, and the colour, cookie and mag strip
+  string whose use is not read. Nothing is wired for them, and the colour, cookie and switch
   laws above have no table to act on there.

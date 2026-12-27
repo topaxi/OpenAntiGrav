@@ -247,6 +247,10 @@ pub const SPOTLIGHT_COLOUR_SCALE_DEFAULT: [f32; 3] = [2.0; 3];
 pub const SPOTLIGHT_SPECULAR_SCALE: &str = "Lighting.Spotlight specular scale";
 pub const SPOTLIGHT_SPECULAR_SCALE_DEFAULT: f32 = 1.0;
 
+/// Whether HD draws the circuit's spot lights at all (`EnvSettings+0x59b`, on by default). Moa
+/// Therma authors it off, both ways round, and no other circuit does.
+pub const ENABLE_DYNAMIC_LIGHTS: &str = "Lighting.Enable dynamic lights";
+
 /// `"Water.Water plane height"`. One number: Wipeout HD's planar reflection mirrors the
 /// camera by `y' = h - y` for this `h` (the plane at `h / 2`), and draws the reflection
 /// only while the eye is above `h`. -50 on every circuit with a planar sea, and the

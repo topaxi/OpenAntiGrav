@@ -13,18 +13,12 @@ fn an_hd_race_loads_its_circuits_spot_lights() {
         return;
     };
     for (track, lights, scale, listed) in [
-        (r"Data\Environments\02_Track\track.vex", 3, 2.0, 22656),
+        (r"Data\Environments\02_Track\track.vex", 3, 2.0, 23296),
         (
             r"Data\Environments\04_Chenghou_Project\track_reversed.vex",
             10,
             0.8,
             4544,
-        ),
-        (
-            r"Data\Environments\03_Track\track_reversed.vex",
-            1,
-            2.0,
-            5816,
         ),
     ] {
         let loaded = oag_raceplay::load(&oag_raceplay::Options {
@@ -52,8 +46,24 @@ fn an_hd_race_loads_its_circuits_spot_lights() {
             .iter()
             .filter(|v| unpack_quake(v.quake).1.is_some())
             .count();
-        // Exact, so that a mag strip taking a light again shows: it lists 640 vertices on
-        // Metropia and 504 on Moa.
         assert_eq!(listing, listed, "{track}: vertices naming a light");
     }
+}
+
+/// Moa Therma ships a light and switches it off (`Lighting.Enable dynamic lights`).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn moa_therma_draws_no_spot_light() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        track: Some(r"Data\Environments\03_Track\track_reversed.vex".to_string()),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("Moa Therma loads");
+    assert!(loaded.track_model.spot_lights.is_none());
 }

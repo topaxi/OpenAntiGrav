@@ -1106,7 +1106,7 @@ fn build_with_options(
                         tangents: tangents.as_deref(),
                         indices: &indices,
                         chunk: u32::try_from(chunk_index).ok(),
-                        spot_bound: crate::mesh::spot_set::chunk_bound(&model, mesh),
+                        spot_bound: crate::mesh::spot_bound(mesh.spot_lights),
                     },
                     &place,
                     u32::try_from(index).ok(),

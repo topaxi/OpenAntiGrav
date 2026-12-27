@@ -507,7 +507,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         water::apply(&mut track_model, options.water, title, &track, &mut report);
         geometry::with_batch_cull(track_model, title.looks, archives.layout.platform)
     };
-    environment::scale_spots(&mut archives, &track, &mut track_model, &mut report);
+    environment::settle_spots(&mut archives, &track, &mut track_model, &mut report);
     pads::match_pad_bars(
         &mut track_model,
         &track_blob,

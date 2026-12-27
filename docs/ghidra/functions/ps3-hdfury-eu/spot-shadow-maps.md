@@ -56,7 +56,8 @@ lamps nearest first and takes one where
 - it is not outside the lamp's six planes (skipped where record `+0xf0` is set; it is 0 in every
   record of Metropia and Chenghou Project Reverse),
 
-stopping at **two**. The count goes to model `+0x100` and the lamps to `+0x104`. With flag 2 the
+stopping at **two**, where the circuit has its lights on
+([hd-spot-lights.md](../../../rendering/hd-spot-lights.md), "A circuit can switch its lights off"). The count goes to model `+0x100` and the lamps to `+0x104`. With flag 2 the
 craft is also linked into each taken lamp's caster list. A live craft's flags are `0x1c8b`
 ([shadow-model-maps.md](shadow-model-maps.md)), which has both: **a craft casts into the lamps that
 light it**.

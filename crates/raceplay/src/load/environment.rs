@@ -661,19 +661,31 @@ pub(super) fn water_plane_height(archives: &mut oag_assets::Archives, track: &st
     envsettings_of(archives, track)?.scalar(oag_tables::envsettings::WATER_PLANE_HEIGHT)
 }
 
-/// The circuit's scale of HD's spot lights, onto the model that carries them.
-pub(super) fn scale_spots(
+/// The circuit's settings of HD's spot lights, onto the model that carries them: their scale, or
+/// no light at all where the circuit switches them off.
+pub(super) fn settle_spots(
     archives: &mut oag_assets::Archives,
     track: &str,
     model: &mut oag_mesh::mesh::Model,
     report: &mut Vec<String>,
 ) {
     use oag_tables::envsettings as keys;
+    if model.spot_lights.is_none() {
+        return;
+    }
+    let env = envsettings_of(archives, track);
+    if env
+        .as_ref()
+        .and_then(|env| env.flag(keys::ENABLE_DYNAMIC_LIGHTS))
+        == Some(false)
+    {
+        model.spot_lights = None;
+        report.push(format!("{track}: its spot lights are switched off"));
+    }
     let Some(set) = model.spot_lights.as_mut() else {
         return;
     };
     let set = std::sync::Arc::make_mut(set);
-    let env = envsettings_of(archives, track);
     set.colour_scale = env
         .as_ref()
         .and_then(|env| env.vec3(keys::SPOTLIGHT_COLOUR_SCALE))

@@ -20,22 +20,6 @@ pub struct SpotSet {
     pub specular_scale: f32,
 }
 
-/// Whether a surface of this `.rcsmaterial` can take a spot light at all. The original draws
-/// the mag strip on programs without one, though the material ships them
-/// (`docs/rendering/hd-spot-lights.md`, "The mag strip takes none").
-#[must_use]
-pub fn takes_spots(material: &str) -> bool {
-    material.rsplit('/').next() != Some("mageffect08.rcsmaterial")
-}
-
-/// [`spot_bound`] of a chunk, or `None` where its material takes no spot light.
-pub(crate) fn chunk_bound(model: &rcsmodel::Model, mesh: &rcsmodel::Mesh) -> Option<usize> {
-    let takes = model
-        .material_of(mesh)
-        .is_none_or(|material| takes_spots(&material.name));
-    spot_bound(mesh.spot_lights).filter(|_| takes)
-}
-
 /// The vertex bound a chunk's listed lights encode, `pack_quake`'s second argument:
 /// `(first + 1) + 128 * (second + 1)`, less one. `None` for a chunk that lists none.
 #[must_use]
