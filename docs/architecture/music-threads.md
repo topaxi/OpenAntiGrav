@@ -15,7 +15,7 @@ that buffer (progressive decode was turned down for that reason).
 | Front-end music and HD's mix tables (`Audio::start_music`) | `menu-music` (`menu_music::MenuJob`) | starts the loop on the tick it lands; a race already started keeps it for after the race |
 | A race's first track at launch (`Session::launch_race`) | `race-music` (`MusicFetchWorker`), none when the track is already in `race_cache` (`Audio::race_music_fetch`) | `finish_race_music` applies it, or a later tick does; a cached track is applied by `start_race_music` at the hand-off with no fetch |
 | `start_race_music` (`--race`, a resume from the menus) | `race-music`, unless the track is already decoded | a decoded track (the usual resume) starts at once from `race_cache` |
-| Next track (prefetch) and a track boundary | `race-music` | the prefetch is handed over at the boundary, never joined |
+| Next track (prefetch) and a track boundary | `oag-background` | the prefetch is handed over at the boundary, never joined |
 | The music pool: other titles' discs (`oag_sound::pool`) | `music-discs`, apart from the survey | nothing; the MUSIC page's rows fill in as it lands |
 | A configured music folder (`oag_sound::folders`) | `music-folder`, one per folder, detached | nothing; a status (`SCANNING`, a count, `SLOW OR NO ANSWER`, the error) the MUSIC page polls |
 | `MUSIC SOURCE` switch | `menu-source` / `race-source` | applies a held sound at once, else polls |
@@ -39,6 +39,28 @@ a decoded `Arc<Sound>`, so no worker runs at the green light. See
 dump every music start blocks until its worker lands (`Audio::settle_music`). Waiting does
 no music work on the calling thread; it only blocks it. The browser never waits: its page
 thread polls.
+
+**The song that ends is freed elsewhere** (2026-12-25). Freeing a song is one `munmap` of its samples: 4.9 ms
+for 29.0 MiB (158 s of 48 kHz stereo) under `strace`, on whichever thread lets go last. At a song's natural end that is
+the frame thread, when the next track replaces `Audio`'s `race_cache`; a song stopped part-way is held by its voice
+through the release, so the mixer's render lets go last, with the mixer lock held (read from the code, not measured).
+A `Sound` of 1 MiB or more now hands its samples to `oag_thread::background()` (`mixer/free.rs`).
+`OAG_RENDER_BENCH_RACE`, soundtrack on, the tick the first song ends in: 5.4 ms before, 0.86 and 0.92 ms with the free
+on another thread, against a median of 0.6 ms.
+
+The worker gives the samples back 256 KiB at a time. One `munmap` of 29 MiB stalled a second thread's own map calls
+by 3.7 to 6.1 ms while the kernel released the pages; in steps the longest stall was 0.13 to 0.29 ms (three runs each).
+
+**A song change starts no thread** (2026-12-26). A thread start is code that runs once in minutes, and a page of it
+the kernel no longer holds is read from the drive, which may be asleep (34 ms, [disk-wake.md](disk-wake.md)).
+`oag_thread::background()` is one thread started with the race's music (`Audio::start_race_music`). By a channel it takes
+the free of the song that ended, the fetch ahead of the next one, and the fetch at a boundary the prefetch did not
+cover. A race's launch fetch, a skip and a `MUSIC SOURCE` switch keep a thread of their own: somebody waits for
+them. The worker runs one job at a time, so a boundary fetch behind a stale prefetch waits for it to end.
+Two things still start threads in a race: the save of the soundtrack's place every 10 s (`oag_game::music_state`), and a
+decoder that shares one song out over `oag_thread::par_map` (Omega's stems), which does so from the worker and not from
+the frame. `oag_thread::threads_started()` counts every thread the crate starts;
+`tests::race_song::a_song_change_in_a_race_starts_no_thread` holds it still from a song's start to the free of it.
 
 ## Granular reads
 
