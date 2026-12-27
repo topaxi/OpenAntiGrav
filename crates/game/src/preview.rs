@@ -26,8 +26,7 @@ use oag_mesh::orbit::Orbit;
 use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Emissives, Light, NodeAnims, Scene,
-    ShadowReceiver, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
-    write_uniforms_raw,
+    ShadowReceiver, UNIFORMS_SIZE, build, write_uniforms, write_uniforms_raw,
 };
 
 use crate::render::letterbox_in;
@@ -393,6 +392,8 @@ pub struct Preview {
     /// The craft's batches in the original's order and depth steps, where the title draws it so
     /// ([`stepped_hull`]); needs [`Self::shine`].
     stepped: Option<stepped_hull::Order>,
+    /// See [`Self::set_turned`].
+    turned: bool,
 }
 
 impl std::fmt::Debug for Preview {
@@ -537,6 +538,7 @@ impl Preview {
             shine: None,
             shine_posed: false,
             stepped: None,
+            turned: false,
         })
     }
 
@@ -577,6 +579,14 @@ impl Preview {
             _ => None,
         };
         Ok(self)
+    }
+
+    /// Whether the player has turned the craft off the pose the screen authors. A turned craft
+    /// is drawn at this renderer's own depth: the original's coarse steps ([`stepped_hull`])
+    /// are only ever seen from its authored pose, and from below they tie the two faces of a
+    /// thin wing (`docs/rendering/batch-cull.md`, "Hulls").
+    pub fn set_turned(&mut self, turned: bool) {
+        self.turned = turned;
     }
 
     /// Multiplies every vertex's colour (alpha untouched) by `tint` over the
@@ -950,7 +960,8 @@ impl Preview {
         let [x, y, width, height] = scissor;
         pass.set_scissor_rect(x, y, width, height);
 
-        if let (true, Some(shine), Some(order)) = (self.shine_posed, &self.shine, &self.stepped) {
+        let stepped = self.stepped.as_ref().filter(|_| !self.turned);
+        if let (true, Some(shine), Some(order)) = (self.shine_posed, &self.shine, stepped) {
             let hull = stepped_hull::Side {
                 model: &self.model,
                 built: &self.built,
@@ -973,19 +984,8 @@ impl Preview {
                 0
             }]
         };
-        pass.set_pipeline(&self.built.pipeline);
-        for draw in &self.model.draws {
-            pass.set_bind_group(1, bind(draw), &[]);
-            cursor.draw(&mut pass, &draw.range);
-        }
-        draw_cutout_then_transparent(
-            &mut pass,
-            &mut cursor,
-            &self.model,
-            self.built.cutout_set(),
-            self.built.transparent_set(),
-            bind,
-        );
+        self.built
+            .draw_model(&mut pass, &mut cursor, &self.model, bind);
         if let (true, Some(shine)) = (self.shine_posed, &self.shine) {
             shine.draw(&mut pass);
         }

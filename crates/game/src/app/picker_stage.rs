@@ -693,6 +693,7 @@ impl PickerStage {
         let Some(preview) = self.preview.as_mut().filter(|_| !outdated) else {
             return;
         };
+        preview.set_turned(craft.turn != [0.0; 2]);
         if let Some(widget) = track_model {
             let posing = crate::preview::track_model::Posing::of(
                 circuit_law,
@@ -964,6 +965,13 @@ pub(crate) fn read_preview(
         model.vertices.len(),
         model.indices.len() / 3
     );
+    // Set after every hull, variant and paint swap: the selection screen's craft culls the back
+    // faces its batches author, as the race's does.
+    if matches!(source, PreviewSource::Ship { .. }) {
+        model.per_batch_cull = previews
+            .title
+            .is_some_and(|title| title.looks.culls_batch_back_faces(archives.layout.platform));
+    }
     let craft = previews.title.zip(previews.ship_hull).is_some()
         && matches!(source, PreviewSource::Ship { .. });
     let in_scene = craft && previews.fury_scene;

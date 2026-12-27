@@ -658,6 +658,61 @@ fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
     assert_eq!(moved, 0, "the turned craft ran off the screen's left edge");
 }
 
+/// A craft turned to show its underside is drawn clean on Pulse's Ship Select: the top faces
+/// do not show through, so its bright paint is gone from the frame and only the engine flame
+/// stays lit (`docs/rendering/batch-cull.md`, "Hulls"). Assegai's patches were its
+/// two-sided drawing of single-sided batches; Qirex's thin wings also tie in the original's
+/// 480-step depth, which a turned craft does not use.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn a_pulse_craft_turned_underside_shows_no_patches() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("ship-underside");
+    let shot = |name: &str| shots.join(format!("{name}.png"));
+    let settle = "until background_reads=idle within 3000; ticks 300";
+    let turn = "rstick 0 1 70; ticks 30";
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select; ticks 30; \
+         press cross; until screen.id=ship-select; {settle}; screenshot {}; {turn}; screenshot {}; \
+         press down; ticks 300; {settle}; {turn}; screenshot {}",
+        shot("rest").display(),
+        shot("assegai").display(),
+        shot("qirex").display(),
+    );
+    without_mods(&image, "screens-ship-underside", &script);
+    // Bright pixels in the craft's half of the screen.
+    let lit = |name: &str| {
+        let shot =
+            oag_texture::replacer::decode_png(&std::fs::read(shot(name)).expect("a screenshot"))
+                .expect("a PNG");
+        let (width, height) = (shot.width as usize, shot.height as usize);
+        let mut bright = 0;
+        for y in height / 5..height * 7 / 8 {
+            for x in width / 16..width * 7 / 16 {
+                let at = (y * width + x) * 4;
+                let luma: u32 = (0..3).map(|c| u32::from(shot.rgba[at + c])).sum();
+                if luma > 3 * 64 {
+                    bright += 1;
+                }
+            }
+        }
+        (bright, width * height)
+    };
+    let (rest, area) = lit("rest");
+    assert!(rest > area / 60, "the craft at rest is not drawn: {rest}");
+    for name in ["assegai", "qirex"] {
+        let (under, area) = lit(name);
+        assert!(under > area / 1000, "{name}: nothing is drawn: {under}");
+        assert!(
+            under < area / 150,
+            "{name}: the underside shows paint of the top through it: {under} bright pixels"
+        );
+    }
+}
+
 /// 2048's `VIEW CONFIG` opens our bindings page over the parked front end, and Back from it
 /// returns to `OptionsControls`, from where the options tick and Back still lead where they did.
 #[test]

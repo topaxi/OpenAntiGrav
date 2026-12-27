@@ -1359,6 +1359,15 @@ pub struct Looks {
 pub const MATERIAL_LOD_BIAS: f32 = -1.5;
 
 impl Looks {
+    /// Whether a `.vex` model's batches cull their own back faces on a disc of `platform`:
+    /// [`Self::batch_back_face_cull`], measured or carried. The one test a circuit, a race hull
+    /// and a selection screen's craft share (`docs/rendering/batch-cull.md`).
+    #[must_use]
+    pub fn culls_batch_back_faces(&self, platform: Platform) -> bool {
+        self.batch_back_face_cull.applies(platform)
+            || self.batch_back_face_cull_carried.applies(platform)
+    }
+
     /// Where this title's authored launch boost comes from on a disc of `platform`, or `None`
     /// where the title does not fly one.
     #[must_use]

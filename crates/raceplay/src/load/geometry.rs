@@ -59,8 +59,7 @@ pub(super) fn with_batch_cull(
     looks: &oag_title::Looks,
     platform: oag_title::Platform,
 ) -> Model {
-    let rule = looks.batch_back_face_cull.applies(platform)
-        || looks.batch_back_face_cull_carried.applies(platform);
+    let rule = looks.culls_batch_back_faces(platform);
     if !rule && model.per_batch_cull {
         mesh::vex_sea::keep_only_its_culling(&mut model);
     }
