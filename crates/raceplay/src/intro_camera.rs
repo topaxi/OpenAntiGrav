@@ -484,25 +484,9 @@ impl Race {
         }
         // Looking back clears the HUD's visible bit where the title's `PlayerStatus_Update`
         // does (`oag_title::RaceDefaults::look_back_hides_hud`).
-        if self.view.look_back_hides_hud && self.looks_back() {
-            return false;
-        }
-        self.hud_shown_looking_ahead()
-    }
-
-    /// Whether only looking back takes the HUD off: the name tags, an object of their own in
-    /// the original, stay up (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "The
-    /// multiplayer tags stay on").
-    #[must_use]
-    pub fn tags_outlive_hud(&self) -> bool {
-        self.view.look_back_hides_hud && self.looks_back() && self.hud_shown_looking_ahead()
-    }
-
-    fn hud_shown_looking_ahead(&self) -> bool {
-        if self.core.sim.zone_end().is_some() && self.view.zone_end_age().is_some() {
-            return false;
-        }
-        if self.core.sim.detonator_ending(self.core.player_slot()) {
+        // Under a split each view answers for itself (its readout is the look-back frame), so
+        // one player's look back takes nothing off the others.
+        if self.view.look_back_hides_hud && self.view.viewport_count() <= 1 && self.looks_back() {
             return false;
         }
         if self.view.hud_waits_for_go
