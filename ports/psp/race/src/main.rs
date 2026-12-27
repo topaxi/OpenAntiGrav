@@ -1103,11 +1103,11 @@ fn race(
     session.field.race.core.sim.set_autopilot(!manual);
     start_sound(report, picture, &mut session, course, &choice, silent);
     apply_options(&mut session, picture, &course.options);
-    session.look_from(
-        pausing
-            .camera_view()
-            .unwrap_or(course.options.graphics.camera_view),
-    );
+    let view = pausing
+        .camera_view()
+        .unwrap_or(course.options.graphics.camera_view);
+    session.look_from(view);
+    pausing.race_view(view);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
@@ -1194,6 +1194,7 @@ fn race(
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
     let mut before_buttons = pad().buttons;
+    let mut mix = course.options.audio.clone();
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
@@ -1222,7 +1223,13 @@ fn race(
         );
         restart |= press.restart;
         if let Some(sound) = &mut picture.sound {
+            if let Some(volumes) = &press.mix {
+                sound.set_mix(volumes);
+            }
             sound.follow(pausing.paused());
+        }
+        if let Some(volumes) = press.mix.clone() {
+            mix = volumes;
         }
         music::follow(music::Race {
             tick: session.field.race.core.sim.world.tick,
@@ -1232,8 +1239,8 @@ fn race(
                 .title
                 .music
                 .is_some_and(oag_title::Music::song_waits_for_go),
-            percent: course.options.audio.music_volume,
-            order: course.options.audio.music_order.parse().unwrap_or_default(),
+            percent: mix.music_volume,
+            order: mix.music_order.parse().unwrap_or_default(),
         });
         stopped |= press.stopped;
         confirmed |= press.confirmed;

@@ -19,6 +19,7 @@ use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::{cell_choice, choice};
 use n3ds_drive::naming::Naming;
+use n3ds_drive::pause::{Asked, Pause};
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -418,9 +419,35 @@ impl Front {
         }
     }
 
-    /// The disc's pause screen for a race in `mode`.
-    pub fn pause_menu(&self, mode: &str) -> Result<Menu, String> {
+    /// The disc's pause pages for a race in `mode`, on the options as kept.
+    pub fn pause_menu(&self, mode: &str) -> Result<Pause, String> {
         shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)
+            .map(|menu| Pause::new(menu, &self.settings.options))
+    }
+
+    /// One tick on the pause pages: what was changed stands in the settings, and on the card once
+    /// its page is left.
+    pub fn pause_update(&mut self, pause: &mut Pause, input: &mut Input, start: bool) -> Asked {
+        let asked = pause.update(
+            input,
+            start,
+            &mut self.naming,
+            &mut self.settings.options,
+            self.offer.title(),
+            &self.strings,
+        );
+        if asked.write {
+            self.keep();
+        }
+        self.keep_name();
+        asked
+    }
+
+    /// Writes what the pause pages changed and did not write, as they close.
+    pub fn pause_close(&mut self, pause: &mut Pause) {
+        if pause.take_unwritten() {
+            self.keep();
+        }
     }
 
     /// The word the desktop's loading screen shows, over the page until the next press.
@@ -711,20 +738,21 @@ impl Front {
 
     /// Draws `menu`, a pause screen, over the race in the frame being built.
     #[inline(never)]
-    pub fn draw_pause(&mut self, menu: &mut Menu) {
+    pub fn draw_pause(&mut self, pause: &mut Pause) {
         self.skin.tick_pulse(1.0 / 60.0);
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
-        let list = shell::pause_list(
+        let mut list = shell::pause_list(
             self.offer.title(),
-            menu,
+            pause.menu_mut(),
             &self.skin,
             &self.frame,
             self.legend.as_ref(),
             rows,
             self.pens,
         );
+        list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
     }
 

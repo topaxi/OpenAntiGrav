@@ -19,6 +19,7 @@ pub mod menu;
 pub mod music;
 pub mod naming;
 pub mod painter;
+pub mod pause;
 pub mod plans;
 pub mod pure_results;
 pub mod records;

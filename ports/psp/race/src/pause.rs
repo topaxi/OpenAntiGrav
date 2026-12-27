@@ -3,8 +3,10 @@
 
 use n3ds_drive::Input;
 use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::pause::{Pause, ViewPick};
+use oag_display::display::CameraView;
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
-use oag_ui::menu::{Action, Menu, MenuEvent};
+use oag_raceplay::front::options::Volumes;
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
@@ -20,13 +22,16 @@ pub(crate) struct Press {
     pub confirmed: bool,
     /// RACE AGAIN, on the finished race's menu.
     pub again: bool,
+    /// An audio row was changed on the pause pages: the sound is mixed again.
+    pub mix: Option<Volumes>,
 }
 
 pub(crate) struct Pausing<'a> {
     /// Where the player is: the steps are shared with the other port.
     pub flow: &'a mut Flow,
     front: Option<&'a mut Front>,
-    disc: Option<Menu>,
+    disc: Option<Pause>,
+    view: ViewPick,
     /// The finished race's screens, once it has finished.
     board: Option<Finished>,
     /// The race tick the finished race stands at.
@@ -46,6 +51,7 @@ impl<'a> Pausing<'a> {
             flow,
             front: None,
             disc: None,
+            view: ViewPick::new(CameraView::default()),
             board: None,
             tick: 0,
             next: false,
@@ -55,15 +61,27 @@ impl<'a> Pausing<'a> {
         }
     }
 
+    /// The view the race that is about to run starts on.
+    pub fn race_view(&mut self, started_on: CameraView) {
+        self.view = ViewPick::new(started_on);
+    }
+
     /// The view the person chose with SELECT, where there is a menu to hold it.
-    pub fn keep_camera_view(&mut self, view: oag_display::display::CameraView) {
-        if let Some(front) = &mut self.front {
+    pub fn keep_camera_view(&mut self, view: CameraView) {
+        if let Some(view) = self.view.taken(view)
+            && let Some(front) = &mut self.front
+        {
             front.keep_camera_view(view);
         }
     }
 
+    /// What the menu holds of the OPTIONS rows, a change on the pause pages included.
+    pub fn options(&self) -> Option<oag_raceplay::front::options::Options> {
+        self.front.as_ref().map(|front| front.options())
+    }
+
     /// The menu's view, for a race that starts again.
-    pub fn camera_view(&self) -> Option<oag_display::display::CameraView> {
+    pub fn camera_view(&self) -> Option<CameraView> {
         self.front
             .as_ref()
             .map(|front| front.options().graphics.camera_view)
@@ -182,7 +200,7 @@ impl<'a> Pausing<'a> {
                     .then(|| self.flow.press(Key::Confirm))
                     .flatten()
             }
-        } else if start {
+        } else if start && self.disc.is_none() {
             let command = self.flow.press(Key::Start);
             if command == Some(Command::Pause)
                 && let Some(front) = self.front.as_deref()
@@ -193,18 +211,19 @@ impl<'a> Pausing<'a> {
                 }
             }
             command
-        } else if let Some(menu) = &mut self.disc {
+        } else if let (Some(pause), Some(front)) = (&mut self.disc, &mut self.front) {
             press.confirmed = down.contains(CtrlButtons::CROSS);
-            let mut command = None;
-            for event in menu.update(&mut self.input) {
-                command = match event {
-                    MenuEvent::Fired(Action::RestartRace) => self.flow.choose(flow::Pause::Restart),
-                    MenuEvent::Fired(Action::QuitRace) => self.flow.choose(flow::Pause::Quit),
-                    MenuEvent::Closed => self.flow.press(Key::Back),
-                    _ => continue,
-                };
+            let asked = front.pause_update(pause, &mut self.input, start);
+            press.mix = asked.changed.then(|| front.options().audio);
+            if asked.restart {
+                self.flow.choose(flow::Pause::Restart)
+            } else if asked.quit {
+                self.flow.choose(flow::Pause::Quit)
+            } else if asked.resume {
+                self.flow.press(Key::Back)
+            } else {
+                None
             }
-            command
         } else if self.flow.paused() {
             press.confirmed = down.contains(CtrlButtons::CROSS);
             [
@@ -237,8 +256,11 @@ impl<'a> Pausing<'a> {
             Some(Command::Leave) => press.stopped = true,
             _ => {}
         }
-        if !self.flow.paused() {
-            self.disc = None;
+        if !self.flow.paused()
+            && let Some(mut pause) = self.disc.take()
+            && let Some(front) = &mut self.front
+        {
+            front.pause_close(&mut pause);
         }
         press
     }
@@ -250,8 +272,8 @@ impl<'a> Pausing<'a> {
         };
         if let Some(board) = &self.board {
             front.draw_board(board);
-        } else if let Some(menu) = &mut self.disc {
-            front.draw_pause(menu);
+        } else if let Some(pause) = &mut self.disc {
+            front.draw_pause(pause);
         }
     }
 }

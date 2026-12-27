@@ -157,7 +157,7 @@ With a Wipeout Pulse ISO in `ms0:/ISO` and no `quick.txt` (or `front` in it), th
 opens on the disc's own menu, drawn from the desktop's menu list (`race/src/front.rs`). The
 race page picks the mode, class, weapons, difficulty, kills, team, track and POWER MODE; START
 loads that race from the ISO (`race/src/play.rs`). START in a race opens the disc's pause
-screen (CONTINUE, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
+screen (CONTINUE, GAME OPTIONS, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
 disc's results table and end menu (`race/src/results.rs`). The steps of the walk (menu, loading, race, pause, results) and what each
 press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
 as the race is over, START there advances them like CROSS, and START closes the pause page.
@@ -223,7 +223,15 @@ MASTER VOLUME row: the console has its own volume control, so the master stays a
 a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
-there); this draws it flat, and its painter keeps the draws that did not change. The pause screen has no GAME OPTIONS. LANGUAGE lists what
+there); this draws it flat, and its painter keeps the draws that did not change.
+
+The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
+the menu again beside the race; the row can return when that load is small and fast) and POWER MODE
+(a device setting). As on the desktop, the volumes and MUSIC ORDER act on the race as it resumes,
+and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the
+disc's song picker (no in-race music buttons yet) and PHOTO MODE (no photo mode).
+
+LANGUAGE lists what
 the desktop offers for the disc and reloads the menu in it, with no restart.
 Open: the first-boot language picker (the disc's own screen, which no port runs).
 

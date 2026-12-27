@@ -48,8 +48,7 @@ Circuits, teams and classes are the disc's own ids; the first of each is what th
 on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds GRAPHICS (CAMERA VIEW),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, PILOT
 ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
-`docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES; the pause screen has no GAME
-OPTIONS. There is no MASTER VOLUME row: the console has its own volume control, so the master
+`docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
 stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
@@ -98,7 +97,13 @@ and `[ai]` sections, and the OPTIONS rows in `[audio]`, `[controls]`, `[graphics
 
 The steps of the walk (menu, loading, race, pause, results) and what each press does in them
 are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
-START there advances them like A, and START closes the pause page. A title whose race ends on
+START there advances them like A, and START closes the pause page.
+
+The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
+the menu again beside the race; the row can return when that load is small and fast). As on the
+desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
+and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the disc's song picker (no in-race
+music buttons yet) and PHOTO MODE (no photo mode). A title whose race ends on
 Pure's chain shows its own pages (`drive/src/pure_results.rs`), read off `disc/` as the program
 starts and kept; `Next Race` runs the folder's next circuit, or the same one where it holds one.
 

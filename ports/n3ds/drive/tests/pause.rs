@@ -1,0 +1,129 @@
+//! The pause pages of both ports: GAME OPTIONS opens their OPTIONS page, a row changed there
+//! stands in the options the next race takes, and the race's own view does not undo it.
+
+#[allow(dead_code)]
+mod common;
+
+use common::pause_words;
+use n3ds_drive::naming::Naming;
+use n3ds_drive::pause::{Asked, Pause, ViewPick};
+use n3ds_drive::shell::pause_menu;
+use oag_core::buttons::{Button, Input};
+use oag_display::display::CameraView;
+use oag_raceplay::front::options::Options;
+use oag_ui::language::StringTable;
+
+const CONSOLES: [(&str, &str); 2] = [
+    ("3ds", include_str!("../menu-support.txt")),
+    ("psp", include_str!("../../../psp/race/menu-support.txt")),
+];
+
+fn open(support: &str, options: &Options) -> Pause {
+    let menu = pause_menu(support, &pause_words(), oag_pulse::TITLE, "single_race")
+        .expect("the pause page");
+    Pause::new(menu, options)
+}
+
+struct Host {
+    pause: Pause,
+    naming: Naming,
+    options: Options,
+}
+
+impl Host {
+    fn press(&mut self, button: Button) -> Asked {
+        let mut input = Input::new();
+        input.begin_frame(button.bit());
+        self.pause.update(
+            &mut input,
+            false,
+            &mut self.naming,
+            &mut self.options,
+            oag_pulse::TITLE,
+            &StringTable::default(),
+        )
+    }
+
+    fn labels(&self) -> Vec<String> {
+        let entries = &self.pause.menu().page().entries;
+        entries
+            .iter()
+            .map(|entry| entry.label().to_string())
+            .collect()
+    }
+
+    /// Moves to the row labelled `label` and takes it.
+    fn open_row(&mut self, label: &str) -> Asked {
+        let at = self
+            .labels()
+            .iter()
+            .position(|held| held == label)
+            .unwrap_or_else(|| panic!("no {label} in {:?}", self.labels()));
+        while self.pause.menu().selected() != at {
+            self.press(Button::Down);
+        }
+        self.press(Button::Cross)
+    }
+}
+
+#[test]
+fn game_options_changes_a_row_that_stays() {
+    for (console, support) in CONSOLES {
+        let mut options = Options::default();
+        options.audio.sfx_volume = 50;
+        let mut host = Host {
+            pause: open(support, &options),
+            naming: Naming::default(),
+            options,
+        };
+        host.open_row("OPT_GAME_OPT");
+        assert_eq!(host.pause.menu().page().id, "options", "{console}");
+        let rows = host.labels();
+        assert!(!rows.iter().any(|row| row == "LANGUAGE"), "{rows:?}");
+        assert!(!rows.iter().any(|row| row == "POWER MODE"), "{rows:?}");
+        host.open_row("AUDIO");
+        // Seeded on what is kept, not on the row's default.
+        assert_eq!(
+            host.pause.menu().value_of("audio.sfx_volume"),
+            Some("50"),
+            "{console}"
+        );
+        while host.pause.menu().value_of("audio.sfx_volume").is_some()
+            && host.labels()[host.pause.menu().selected()] != "SFX VOLUME"
+        {
+            host.press(Button::Down);
+        }
+        let asked = host.press(Button::Left);
+        assert!(asked.changed && !asked.write, "{console}: {asked:?}");
+        assert_ne!(host.options.audio.sfx_volume, 50, "{console}");
+        let asked = host.press(Button::Circle);
+        assert!(asked.write, "{console}: the page was left: {asked:?}");
+        assert!(!host.pause.take_unwritten(), "{console}: written once");
+    }
+}
+
+#[test]
+fn restart_quit_and_continue_are_asked_for() {
+    for (console, support) in CONSOLES {
+        let ask = |label: &str| {
+            let mut host = Host {
+                pause: open(support, &Options::default()),
+                naming: Naming::default(),
+                options: Options::default(),
+            };
+            host.open_row(label)
+        };
+        assert!(ask("IG_PAUSE_REST").restart, "{console}");
+        assert!(ask("IG_PAUSE_QUIT").quit, "{console}");
+        assert!(ask("IG_PAUSE_CONT").resume, "{console}");
+    }
+}
+
+#[test]
+fn the_races_view_does_not_write_over_a_picked_one() {
+    let mut pick = ViewPick::new(CameraView::Close);
+    // The row picked another view while the race still has its own.
+    assert_eq!(pick.taken(CameraView::Close), None);
+    assert_eq!(pick.taken(CameraView::Far), Some(CameraView::Far));
+    assert_eq!(pick.taken(CameraView::Far), None);
+}

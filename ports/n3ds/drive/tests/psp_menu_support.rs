@@ -71,7 +71,15 @@ fn the_psp_pause_screen_has_the_rows_it_can_serve() {
         .into_iter()
         .filter_map(|row| row.strip_prefix("pause: ").map(str::to_string))
         .collect();
-    assert_eq!(pause, ["IG_PAUSE_CONT", "IG_PAUSE_REST", "IG_PAUSE_QUIT"]);
+    assert_eq!(
+        pause,
+        [
+            "IG_PAUSE_CONT",
+            "OPT_GAME_OPT",
+            "IG_PAUSE_REST",
+            "IG_PAUSE_QUIT"
+        ]
+    );
 }
 
 #[test]

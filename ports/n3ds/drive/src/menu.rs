@@ -109,11 +109,18 @@ pub fn pause_tree(
     mode: &str,
 ) -> Result<Definition, String> {
     let pause = title.pause_menu.ok_or("the title has no pause screen")?;
-    // The ports' pause loops take no changed row, so the disc's GAME OPTIONS is left out.
-    let support = support.replace(
-        "serves page:options\n",
-        "lacks page:options a parked race takes no changed row\n",
-    );
+    // GAME OPTIONS opens the console's OPTIONS page less two rows. A new language loads the
+    // whole menu again beside the race; the row can return when that load is fast and small.
+    // The PSP's power mode is a device setting.
+    let support = support
+        .replace(
+            "serves setting:language\n",
+            "lacks setting:language a parked race does not load the menu again\n",
+        )
+        .replace(
+            "serves setting:power.mode\n",
+            "lacks setting:power.mode a device setting, taken in the menu\n",
+        );
     let mut definition = tree(&support, strings, title)?;
     definition.open_on_pause_screen(pause, mode, strings);
     definition.adapt_to_host(title, &parsed(&support)?);
