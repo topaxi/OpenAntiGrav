@@ -203,6 +203,8 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
     screen_scale: f32,
+    /// The camera's GRAPHICS rows.
+    pub lens: crate::lens::Lens,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
     /// the player's own best once [`Self::chase`] has run.
     pub(crate) record: Option<oag_hud::RecordTarget>,
@@ -320,6 +322,7 @@ impl Field {
             filing,
             hud,
             screen_scale: 1.0,
+            lens: crate::lens::Lens::default(),
             hulls,
             slot_hulls,
             race,
@@ -387,6 +390,16 @@ impl Field {
         };
         self.append_start_word(&mut frame, &cx);
         Some(frame)
+    }
+
+    /// Takes the camera rows that apply to this race while it runs.
+    pub fn follow_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
+        self.lens.follow(graphics, self.title);
+    }
+
+    /// Takes the camera rows a race reads once, as it loads.
+    pub fn load_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
+        self.lens.load(graphics, self.title);
     }
 
     /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
@@ -532,6 +545,8 @@ impl Field {
         self.race.tick(&inputs);
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
+        self.lens
+            .step(ship.physics.pad_timer > 0.0, self.race.core.sim.dt());
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
         let absorbing = self.race.absorb_window_active(slot);

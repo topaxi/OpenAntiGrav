@@ -53,6 +53,8 @@ fn the_3ds_shows_these_rows() {
             "display: SCREEN SIZE",
             "display: BACK",
             "graphics: CAMERA VIEW",
+            "graphics: CHASE CAMERA",
+            "graphics: ADVANCED",
             "graphics: BACK",
             "audio: MUSIC VOLUME",
             "audio: SFX VOLUME",
@@ -65,6 +67,9 @@ fn the_3ds_shows_these_rows() {
             "controls: BACK",
             "licences: COMPONENT",
             "licences: BACK",
+            "graphics_advanced: FIELD OF VIEW",
+            "graphics_advanced: BOOST FOV KICK",
+            "graphics_advanced: BACK",
         ]
     );
 }

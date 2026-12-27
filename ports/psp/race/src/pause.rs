@@ -6,7 +6,7 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::pause::{Pause, ViewPick};
 use oag_display::display::CameraView;
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
-use oag_raceplay::front::options::Volumes;
+use oag_raceplay::front::options::{Graphics, Volumes};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
@@ -24,8 +24,8 @@ pub(crate) struct Press {
     pub again: bool,
     /// An audio row was changed on the pause pages: the sound is mixed again.
     pub mix: Option<Volumes>,
-    /// The SCREEN SIZE row, where a row of the pause pages changed.
-    pub screen: Option<Option<u8>>,
+    /// The GRAPHICS rows, where a row of the pause pages changed.
+    pub graphics: Option<Graphics>,
 }
 
 pub(crate) struct Pausing<'a> {
@@ -221,9 +221,7 @@ impl<'a> Pausing<'a> {
             press.confirmed = down.contains(CtrlButtons::CROSS);
             let asked = front.pause_update(pause, &mut self.input, start);
             press.mix = asked.changed.then(|| front.options().audio);
-            press.screen = asked
-                .changed
-                .then(|| front.options().graphics.hud_safe_area);
+            press.graphics = asked.changed.then(|| front.options().graphics);
             if asked.restart {
                 self.flow.choose(flow::Pause::Restart)
             } else if asked.quit {

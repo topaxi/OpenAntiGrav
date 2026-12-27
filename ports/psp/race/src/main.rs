@@ -397,7 +397,7 @@ impl Session {
     #[inline(never)]
     fn listener(&self) -> oag_audio::Listener {
         let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back);
+        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back, &self.field.lens);
         oag_raceplay::sound::listener_of_view(view)
     }
 
@@ -465,6 +465,7 @@ fn start_sound(
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
     options.apply(&mut session.field.race.core.sim);
     session.field.set_screen_size(options.graphics.hud_safe_area);
+    session.field.load_camera(&options.graphics);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
     }
@@ -763,7 +764,7 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let (view, fov, eye) = session.views.of(ship_state, &session.camera, session.look_back);
+        let (view, fov, eye) = session.views.of(ship_state, &session.camera, session.look_back, &session.field.lens);
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
@@ -1024,7 +1025,7 @@ fn exhaust(flame: &mut flame::Flame, session: &Session, weight: &mut scene::Weig
     let (look_back, own) = (session.look_back, session.slot);
     let world = &session.field.race.core.sim.world;
     let ship = &world.ships[session.slot].physics;
-    let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back);
+    let (view, fov, _) = session.views.of(ship, &session.camera, session.look_back, &session.field.lens);
     let tan_y = (fov * 0.5).tan();
     flame.draw(
         &session.field.race,
@@ -1232,8 +1233,9 @@ fn race(
             }
             sound.follow(pausing.paused());
         }
-        if let Some(percent) = press.screen {
-            session.field.set_screen_size(percent);
+        if let Some(graphics) = &press.graphics {
+            session.field.set_screen_size(graphics.hud_safe_area);
+            session.field.follow_camera(graphics);
         }
         if let Some(volumes) = press.mix.clone() {
             mix = volumes;

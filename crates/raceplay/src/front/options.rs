@@ -1,7 +1,7 @@
 //! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
 //! `[audio]` and `[controls]` keys, and applied to every race it starts.
 
-use oag_display::display::CameraView;
+use oag_display::display::{BoostFovKick, CameraView, ChaseCamera, Fov};
 use oag_gameplay::ControlScheme;
 use oag_gameplay::triggers::TriggerMode;
 use oag_physics::pilot_assist::Level;
@@ -49,6 +49,12 @@ pub struct Graphics {
     /// default is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hud_safe_area: Option<u8>,
+    #[serde(default)]
+    pub chase_camera: ChaseCamera,
+    #[serde(default)]
+    pub fov: Fov,
+    #[serde(default)]
+    pub boost_fov_kick: BoostFovKick,
 }
 
 /// The AUDIO page's rows, the volumes in percent. No master volume: a console has its own
@@ -146,6 +152,15 @@ impl Options {
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
             ("controls.triggers", self.controls.triggers.clone()),
+            (
+                "graphics.chase_camera",
+                self.graphics.chase_camera.name().into(),
+            ),
+            ("graphics.fov", self.graphics.fov.to_string()),
+            (
+                "graphics.boost_fov_kick",
+                self.graphics.boost_fov_kick.to_string(),
+            ),
             ("controls.menu_back", self.controls.menu_back.clone()),
             (
                 "graphics.camera_view",
@@ -185,6 +200,21 @@ impl Options {
             "graphics.hud_safe_area" => {
                 if let Ok(percent) = value.parse() {
                     self.graphics.hud_safe_area = Some(percent);
+                }
+            }
+            "graphics.chase_camera" => {
+                if let Ok(camera) = value.parse() {
+                    self.graphics.chase_camera = camera;
+                }
+            }
+            "graphics.fov" => {
+                if let Ok(fov) = value.parse() {
+                    self.graphics.fov = fov;
+                }
+            }
+            "graphics.boost_fov_kick" => {
+                if let Ok(kick) = value.parse() {
+                    self.graphics.boost_fov_kick = kick;
                 }
             }
             "graphics.camera_view" => {
@@ -291,6 +321,9 @@ mod tests {
         assert!(options.change("graphics.hud_safe_area", "96"));
         assert!(options.change("controls.triggers", "thrust_brake"));
         assert!(options.change("controls.menu_back", "triangle"));
+        assert!(options.change("graphics.chase_camera", "original"));
+        assert!(options.change("graphics.fov", "125"));
+        assert!(options.change("graphics.boost_fov_kick", "0"));
         assert!(options.change("display.hud_style", "OFF"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
@@ -303,6 +336,9 @@ mod tests {
         assert_eq!(read.graphics.hud_safe_area, Some(96));
         assert_eq!(read.trigger_mode(), TriggerMode::ThrustBrake);
         assert_eq!(read.menu_back(), MenuBack::Triangle);
+        assert_eq!(read.graphics.chase_camera, ChaseCamera::Original);
+        assert_eq!(read.graphics.fov.to_string(), "125");
+        assert_eq!(read.graphics.boost_fov_kick, BoostFovKick::OFF);
         assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
     }
 

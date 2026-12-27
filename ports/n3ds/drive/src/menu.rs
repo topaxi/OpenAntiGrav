@@ -94,6 +94,7 @@ pub fn tree(
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
     definition.drop_unavailable_hud_style(title);
+    definition.drop_unavailable_chase_camera(title);
     Ok(definition)
 }
 

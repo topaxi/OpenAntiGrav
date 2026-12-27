@@ -502,6 +502,7 @@ fn held_languages(shell: &Shell) -> Vec<oag_ui::menu::Choice> {
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
     options.apply(&mut session.field.race.core.sim);
     session.field.set_screen_size(options.graphics.hud_safe_area);
+    session.field.load_camera(&options.graphics);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }
@@ -1082,6 +1083,7 @@ fn run(
                 audio.set_mix(&options.audio);
                 if let Some(Loaded { session, .. }) = &mut race {
                     session.field.set_screen_size(options.graphics.hud_safe_area);
+                    session.field.follow_camera(&options.graphics);
                 }
                 let mix = &options.audio;
                 link.line(&format!(
