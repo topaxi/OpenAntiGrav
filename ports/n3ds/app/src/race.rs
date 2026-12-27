@@ -85,7 +85,7 @@ mod internal;
 
 use session::Session;
 use variant::{Plan, Variant};
-use world::load_world;
+use world::{Over, load_world};
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
 /// A `trace` test file's figures.
@@ -614,9 +614,10 @@ fn run(
         menu_gpu::tag(shell, &player, offer.title());
     }
     let mut world = load_world(&session)?;
-    if let Some(shell) = &disc {
-        world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
-    }
+    let mut menu_pages = match &disc {
+        Some(shell) => Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?),
+        None => None,
+    };
     report.push(format!(
         "loaded in {:.0} ms, speed plans {:.0} ms",
         session.took.0, session.took.1
@@ -798,7 +799,7 @@ fn run(
         if let Some(screens) = &mut campaign {
             if down.contains(KeyPad::START) {
                 if let Some(screens) = campaign.take() {
-                    for line in screens.close(&mut keeper, &mut world.pages) {
+                    for line in screens.close(&mut keeper, &mut menu_pages) {
                         link.line(&line);
                     }
                 }
@@ -817,7 +818,7 @@ fn run(
                         keeper: &keeper,
                     };
                     let (asked, mut lines) =
-                        screens.update(&mut menu_input, &host, &mut world.pages);
+                        screens.update(&mut menu_input, &host, &mut menu_pages);
                     if matches!(asked, Asked::Stay) {
                         lines.extend(screens.turn_ship(&host, &mut screen));
                     }
@@ -838,7 +839,7 @@ fn run(
             {
                 // The screens go with their ship, which the last picture may still read.
                 screen.settle();
-                for line in screens.close(&mut keeper, &mut world.pages) {
+                for line in screens.close(&mut keeper, &mut menu_pages) {
                     link.line(&line);
                 }
             }
@@ -913,7 +914,7 @@ fn run(
                     &offer,
                     shown_menu.pick(),
                     None,
-                    &mut world.pages,
+                    &mut menu_pages,
                 ) {
                     Ok((screens, lines)) => {
                         campaign = Some(screens);
@@ -1113,11 +1114,11 @@ fn run(
             }
             offer = self::offer(root, options.language.as_deref())?;
             let mut lines = Vec::new();
-            world.pages = None;
+            menu_pages = None;
             disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut lines);
             if let Some(shell) = &mut disc {
                 menu_gpu::tag(shell, &player, offer.title());
-                world.pages =
+                menu_pages =
                     Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
             }
             for line in &lines {
@@ -1172,7 +1173,7 @@ fn run(
                     &offer,
                     pick,
                     Some(&cell),
-                    &mut world.pages,
+                    &mut menu_pages,
                 ) {
                     Ok((screens, _)) => campaign = Some(screens),
                     Err(error) => link.line(&error),
@@ -1210,12 +1211,10 @@ fn run(
                 }
                 session = Session::of(&offer, &pick, race)?;
                 keeper.chase(&mut session.field);
-                let pages = world.pages.take();
                 world = screen.loading(|| {
                     drop(world);
                     load_world(&session)
                 })?;
-                world.pages = pages;
                 restart = false;
                 for line in audio.load(&mut session) {
                     link.line(&line);
@@ -1398,14 +1397,18 @@ fn run(
                 menu.is_some() || learning || board.is_some(),
             );
         world.page_up = listed.is_some();
-        if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut world.pages) {
+        if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
             pages.lay(shell, list);
         }
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
         let ship = campaign.as_mut().and_then(campaign::Screens::ship);
-        world.draw(&mut screen, &session, &seen, slider, ship);
+        let over = Over {
+            pages: menu_pages.as_mut(),
+            ship,
+        };
+        world.draw(&mut screen, &session, &seen, slider, over);
         let (processing, drawing, _) = screen.end_frame(true);
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
@@ -1437,13 +1440,11 @@ fn run(
         // times as it says, to see that all is given back.
         if frames % 60 == 30 && reloads > 0 {
             reloads -= 1;
-            let pages = world.pages.take();
             world = screen.loading(|| {
                 drop(world);
                 load_world(&session)
             })?;
-            world.pages = pages;
-            report.extend(machine::memory());
+                        report.extend(machine::memory());
             for line in machine::memory() {
                 link.line(&line);
             }

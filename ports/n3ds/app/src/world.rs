@@ -32,8 +32,7 @@ pub(crate) struct World {
     pub(crate) slots: Vec<usize>,
     pub(crate) shadows: shadow::Shadows,
     pub(crate) hud: hud::Hud,
-    /// The disc's menu pages, and whether this picture has one.
-    pub(crate) pages: Option<menu_gpu::Pages>,
+    /// Whether this picture has one of the disc's menu pages over it.
     pub(crate) page_up: bool,
     /// A test file or a benchmark pass: each eye is recorded by itself, not the second
     /// copied.
@@ -42,6 +41,13 @@ pub(crate) struct World {
     pub(crate) variant: Variant,
     pub(crate) flame: flame::Flame,
     pub(crate) weapons: weapons::Weapons,
+}
+
+/// What [`World::draw`] puts over the race: the disc's pages, and `Team Selection`'s ship,
+/// drawn over its page in place of the race behind it.
+pub(crate) struct Over<'a> {
+    pub(crate) pages: Option<&'a mut menu_gpu::Pages>,
+    pub(crate) ship: Option<&'a mut ship::Ship>,
 }
 
 pub(crate) struct Seen {
@@ -110,7 +116,6 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         slots,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
-        pages: None,
         page_up: false,
         twice: false,
         variant: Variant::Now,
@@ -199,15 +204,15 @@ impl World {
         );
     }
 
-    /// `ship` is `Team Selection`'s, drawn over its page in place of the race behind it.
     pub(crate) fn draw(
         &mut self,
         screen: &mut gpu::Gpu,
         session: &Session,
         seen: &Seen,
         slider: f32,
-        ship: Option<&mut ship::Ship>,
+        over: Over<'_>,
     ) {
+        let Over { mut pages, ship } = over;
         let (view, fov, eye_at) = session.view();
         let world = &session.field.race.core.sim.world;
         let eyes: &[(usize, f32)] = if slider > 0.0 {
@@ -219,7 +224,7 @@ impl World {
             let rows = camera::eye_rows_at(view, 0.0, slider, fov);
             for &(eye, _) in eyes {
                 screen.eye(eye, SKY, rows);
-                if let Some(pages) = &mut self.pages {
+                if let Some(pages) = &mut pages {
                     pages.draw(screen);
                 }
                 ship.draw(screen);
@@ -307,7 +312,7 @@ impl World {
                     countdown.draw(screen);
                 }
                 if self.page_up
-                    && let Some(pages) = &mut self.pages
+                    && let Some(pages) = &mut pages
                 {
                     pages.draw(screen);
                 }
