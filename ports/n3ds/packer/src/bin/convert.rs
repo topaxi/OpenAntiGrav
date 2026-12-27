@@ -362,34 +362,82 @@ fn main() -> Result<()> {
             .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
             // And the Team Selection a cell of it opens, with each team's screen and hull.
             let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
+            // The hulls `Team Selection` may show: each team's ordinary one and the VARIANT
+            // row's others.
+            let stems: Vec<Option<&str>> = std::iter::once(None)
+                .chain(
+                    title
+                        .race
+                        .hull_variants
+                        .into_iter()
+                        .flatten()
+                        .skip(1)
+                        .map(|variant| Some(variant.stem)),
+                )
+                .collect();
+            let mut archives = oag_assets::Archives::open(image, title)?;
             for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
-                let (page, _) =
-                    n3ds_drive::team_select::TeamSelect::open(&n3ds_drive::team_select::Opening {
+                for &stem in &stems {
+                    let hull_of = |_: &str| stem.map(String::from);
+                    let (page, _) = n3ds_drive::team_select::TeamSelect::open(
+                        &n3ds_drive::team_select::Opening {
+                            hull_of: &hull_of,
+                            source: image,
+                            title,
+                            layout: &worded.layout,
+                            strings: &worded.strings,
+                            records: &Default::default(),
+                            teams: &lists.teams,
+                            mode,
+                            selected: &lists.teams[0].id,
+                        },
+                    )
+                    .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
+                    for team in &lists.teams {
+                        let craft = page
+                            .craft_of(
+                                &team.id,
+                                &mut archives,
+                                &worded.strings,
+                                oag_display::space::Space::PSP,
+                            )
+                            .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
+                        if let Some(craft) = craft {
+                            crafts.insert(craft.pack, (craft.entry, craft.race_entry));
+                        }
+                    }
+                }
+            }
+            // And `Track Creation`, with every circuit's stills, outline and length.
+            let (locks, _) = n3ds_drive::locks::Locks::read(image, title);
+            oag_raceplay::campaign::unlock::set_unlock_all(true);
+            let classes = lists.classes.first().map_or("", |item| item.id.as_str());
+            for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
+                let circuits = lists.circuits.of(mode);
+                let (mut page, _) = n3ds_drive::track_select::TrackSelect::open(
+                    &n3ds_drive::track_select::Opening {
                         source: image,
                         title,
                         layout: &worded.layout,
                         strings: &worded.strings,
                         records: &Default::default(),
-                        teams: &lists.teams,
+                        locks: &locks,
+                        circuits,
                         mode,
-                        selected: &lists.teams[0].id,
-                    })
-                    .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
-                let mut archives = oag_assets::Archives::open(image, title)?;
-                for team in &lists.teams {
-                    let craft = page
-                        .craft_of(
-                            &team.id,
-                            &mut archives,
-                            &worded.strings,
-                            oag_display::space::Space::PSP,
-                        )
-                        .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
-                    if let Some(craft) = craft {
-                        crafts.insert(craft.pack, (craft.entry, craft.race_entry));
-                    }
+                        class: classes,
+                        selected: &circuits[0].id,
+                    },
+                )
+                .map_err(|e| anyhow!("the disc's Track Select in {language}: {e}"))?;
+                let (outlines, lines) = page.load_every(&mut archives, image);
+                for line in lines {
+                    println!("{line}");
+                }
+                for (name, entry) in outlines {
+                    crafts.insert(name, (entry, None));
                 }
             }
+            oag_raceplay::campaign::unlock::set_unlock_all(false);
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {

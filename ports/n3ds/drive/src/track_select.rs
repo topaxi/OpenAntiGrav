@@ -267,7 +267,34 @@ impl TrackSelect {
     /// Reads the circuit under the cursor: its stills, outline and length. What does not read
     /// is left out and said in the lines returned.
     pub fn load(&mut self, archives: &mut oag_assets::Archives, source: &str) -> Vec<String> {
-        let index = self.picker.index();
+        self.load_at(self.picker.index(), archives, source)
+    }
+
+    /// Reads every circuit listed, as a converter recording a page's files does. Returns each
+    /// outline's pack name and disc entry, and the loader's lines.
+    pub fn load_every(
+        &mut self,
+        archives: &mut oag_assets::Archives,
+        source: &str,
+    ) -> (Vec<(String, String)>, Vec<String>) {
+        let mut outlines = Vec::new();
+        let mut lines = Vec::new();
+        for index in 0..self.circuits.len() {
+            lines.extend(self.load_at(index, archives, source));
+            if let Some(outline) = &self.cards.outline {
+                outlines.push((outline.pack.clone(), outline.entry.clone()));
+            }
+        }
+        self.drop_cards();
+        (outlines, lines)
+    }
+
+    fn load_at(
+        &mut self,
+        index: usize,
+        archives: &mut oag_assets::Archives,
+        source: &str,
+    ) -> Vec<String> {
         let mut lines = Vec::new();
         self.cards = Cards::default();
         let Some((track, _)) = self.circuits.get(index).cloned() else {
