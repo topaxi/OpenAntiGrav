@@ -223,9 +223,9 @@ pub fn icon_key(icon: &str, step: usize) -> String {
     format!("{icon}@{step}")
 }
 
-/// Between a tile and the one in the row below it: room for the upper tile's word.
-/// **Chosen, not measured**: the disc authors no second row here.
-const ROW_GAP: f32 = 38.0;
+/// What a row too long for the screen at the disc's pitch keeps free at each side.
+/// **Chosen, not measured**: the disc authors no row that long.
+const ROW_MARGIN: f32 = 20.0;
 
 /// Where the column's tiles sit, in the order [`Frontend::set_extra_tiles`]
 /// was given them. **Chosen, not measured** - see the module docs. The
@@ -426,9 +426,9 @@ impl Frontend {
     }
 
     /// Puts each of `ours` after the last labelled tile of the screen, at the pitch of the
-    /// last two, and before the unlabelled tick the pad leaves by. One that would leave the
-    /// screen starts a second row below, centred. A row of fewer than two tiles
-    /// to read a pitch from takes none.
+    /// last two, and before the unlabelled tick the pad leaves by. A row that would then
+    /// leave the screen closes up to fit it. A row of fewer than two tiles to read a pitch
+    /// from takes none.
     fn follow_the_row<'a>(&self, tiles: &mut Vec<Tile>, ours: impl Iterator<Item = &'a ExtraTile>) {
         for extra in ours {
             let row: Vec<usize> = (0..tiles.len())
@@ -442,10 +442,15 @@ impl Frontend {
             if pitch <= 0.0 {
                 continue;
             }
-            let (next, y) = if x + pitch + width <= self.space().size.0 {
-                (x + pitch, y)
+            let next = if x + pitch + width <= self.space().size.0 {
+                x + pitch
             } else {
-                ((self.space().size.0 - width) * 0.5, y + height + ROW_GAP)
+                // The whole row, ours included, closes up to an equal pitch across the screen.
+                let pitch = (self.space().size.0 - 2.0 * ROW_MARGIN - width) / row.len() as f32;
+                for (slot, &at) in row.iter().enumerate() {
+                    tiles[at].rect[0] = ROW_MARGIN + slot as f32 * pitch;
+                }
+                ROW_MARGIN + row.len() as f32 * pitch
             };
             tiles.insert(
                 last + 1,

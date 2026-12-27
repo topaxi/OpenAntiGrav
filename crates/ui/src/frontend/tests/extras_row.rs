@@ -65,16 +65,16 @@ fn without_a_pack_the_four_tiles_are_centred_and_mods_follows_them() {
 }
 
 #[test]
-fn with_a_pack_the_two_manuals_stand_side_by_side_and_mods_takes_a_second_row() {
+fn with_a_pack_all_six_tiles_close_up_into_one_row() {
     assert_eq!(
         row(Some("PCSF-00007"), true),
         at(&[
-            ("FE_MANUAL", 75.0, 190.0),
-            ("FE_MANUAL_DLC1", 237.0, 190.0),
-            ("EXT_TUTORIALS", 399.0, 190.0),
-            ("ONL_CON_EULA", 561.0, 190.0),
-            ("EXT_CREDITS", 723.0, 190.0),
-            ("MODS", 410.0, 368.0),
+            ("FE_MANUAL", 20.0, 190.0),
+            ("FE_MANUAL_DLC1", 176.0, 190.0),
+            ("EXT_TUTORIALS", 332.0, 190.0),
+            ("ONL_CON_EULA", 488.0, 190.0),
+            ("EXT_CREDITS", 644.0, 190.0),
+            ("MODS", 800.0, 190.0),
         ])
     );
 }

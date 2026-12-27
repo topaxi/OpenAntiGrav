@@ -202,7 +202,7 @@ fn the_sub_screens_mark_their_focus_and_back_out_one_step() {
     presses(&mut frontend, &mut input, &[Button::Cross]);
     on(&frontend, w2048::EXTRAS);
     let mut steps = 0;
-    while focus(&frontend) != vec![[723, 190, 140, 140]] {
+    while focus(&frontend) != vec![[644, 190, 140, 140]] {
         presses(&mut frontend, &mut input, &[Button::Right]);
         steps += 1;
         assert!(steps < 8, "the credits tile is reached by Right");
@@ -213,7 +213,7 @@ fn the_sub_screens_mark_their_focus_and_back_out_one_step() {
     on(&frontend, w2048::EXTRAS);
     assert_eq!(
         focus(&frontend),
-        vec![[75, 190, 140, 140]],
+        vec![[20, 190, 140, 140]],
         "a screen entered by Circle starts on its first tile, not the tick it left by"
     );
     presses(&mut frontend, &mut input, &[Button::Circle]);

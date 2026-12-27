@@ -885,7 +885,8 @@ also repoints the HD manual's book at `data/Books/ManualDLC2` (not read here: ne
 campaign being mounted.
 
 **Our MODS tile (chosen, not measured).** It follows the row at its pitch when that fits. With five disc tiles
-there is no room for a sixth, so it starts a second row, centred, 38 below the tiles, and no disc tile moves.
+there is no room for a sixth at 162, so all six close up into one row at a pitch of 156, 20 from each side. That
+narrower pitch is ours; without our tile the row is the executable's.
 Title data (`oag_title::ScreenTile`); it opens the MODS page and BACK returns to the screen with the tile still
 selected (`extras_carries_a_mods_tile_and_comes_back_to_it`). The grey of HD MANUAL, TUTORIALS and EULA is ours
 (screens this build does not load).
