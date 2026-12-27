@@ -26,10 +26,9 @@ fn both_pressings_give_the_picture_and_a_wrong_check_gives_none() {
             .unwrap_or_else(|why| panic!("{name}: {why}"));
         assert_eq!((width, height), (64, 64), "{name}");
         assert_eq!(rgba.len(), 64 * 64 * 4, "{name}");
-        let [r, g, b] = KNOWN.tint;
         assert!(
-            rgba.as_chunks::<4>().0.contains(&[r, g, b, 255]),
-            "{name}: the white of the picture takes the tint whole"
+            rgba.as_chunks::<4>().0.contains(&[255, 255, 255, 255]),
+            "{name}: the picture's white"
         );
 
         let wrong = ProgramPicture {

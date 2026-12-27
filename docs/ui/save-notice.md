@@ -61,18 +61,19 @@ alpha for the icon, and each host supplies the picture.
 
 ## The icon
 
-The same place, size and motion in all five games, taken from 2048's draw: 64/544 of the picture's
-height, pulsing between 16 and 255 of alpha over 96 pulse frames at 30 a second, starting opaque.
-The picture is 2048's 960x544 shape fitted into the window, so a 4:3 window puts it inside the band
-the menus and HUD stand in. In split screen it is drawn once, not per view.
+The PSP originals draw their own Memory Stick (below), and Pure and Pulse on the PSP draw it as
+measured. HD/Fury, 2048, Omega and Pulse on the PS2 share one size and motion, taken from 2048's
+draw: 64/544 of the picture's height, pulsing between 16 and 255 of alpha over 96 pulse frames at
+30 a second, starting opaque. The picture is 2048's 960x544 shape fitted into the window, so a 4:3
+window puts it inside the band the menus and HUD stand in. In split screen it is drawn once, not
+per view.
 
-Pure is the exception to the shared place and motion: its own, measured, below. For the others
-the top edge is 8/544 down and the right edge 96/960 in, except where that covers something. These
-moves are chosen, not measured, from stills of the menus and a race of each game:
+For those four the top edge is 8/544 down and the right edge 96/960 in, except where that covers
+something. These moves are chosen, not measured, from stills of the menus and a race of each game:
 
 | Title | Where | Move | Clears |
 | --- | --- | --- | --- |
-| Pulse | Race | top 72/544 | the record time |
+| Pulse PS2 | Race | top 72/544 | the record time |
 | HD/Fury | Race | top 100/544 | the record panel |
 | Omega | Menus | right 8/960 | the line under the page title and the tab row |
 | Omega | Race | top 76/544 | the record panel |
@@ -81,12 +82,14 @@ Each title's picture and places are [`SaveIcon`](../../crates/title/src/save_ico
 
 | Title | Picture |
 | --- | --- |
-| Pulse | The texture of `memory_stick_anim.vex`, its clear shape drawn white on a dark round backing. The inversion is chosen, not measured: how the original draws the model is not read |
-| Pure | The Memory Stick in its program, read from the player's disc (below) |
+| Pure | The Memory Stick in its program, read from the player's disc (below), RGB(17, 172, 208), 32x32 at (432, 60) of 480x272, the PSP's pulse |
+| Pulse PSP | The Memory Stick of its `Data.wad`, entry `0x075EFED6`: RGB(51, 166, 185) over the menus, RGB(16, 172, 208) over a race (read from video), the same place and pulse, no backing |
+| Pulse PS2 | The texture of `memory_stick_anim.vex`, its clear shape drawn white on a dark round backing. The inversion is chosen, not measured (below) |
 | HD/Fury | The disc's `saveIcons` profile cell, the ghost cell for a ghost, the `_fury` sheet under Fury |
 | 2048, Omega | The disc's `ICON_SAVE` |
 
-A picture that does not read leaves our drawing in its place.
+A picture that does not read leaves our drawing in its place. Our icon shows only for a save
+slower than about half a second, and for a failure always.
 
 ### What the PSP originals draw (measured in PPSSPP, confidence 85)
 
@@ -100,13 +103,18 @@ Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse
 - Its alpha runs 255 down to 15 and back in steps of 20 at 30 a second, a cycle of 0.8 s (30 s
   filmed, 16 cycles).
 - Pulse draws it RGB(51, 166, 185) on the boot notice (32x32 at (107, 104)) and in the profile
-  save dialog, and RGB(16, 172, 208) on the after-race autosave screen (sampled from a video, not
-  dumped), with the same pulse. Its own `Data.wad` holds the picture at entry `0x075EFED6` (name
-  not recovered). `memory_stick_anim.vex` was not on the notice or the dialog: ours draws it
-  still, which is wrong for the PSP. PS2 is not measured.
+  save dialog, and RGB(16, 172, 208) on the after-race autosave screen (sampled from a video of
+  the USA pressing, not dumped), with the same pulse. Its own `Data.wad` holds the picture at
+  entry `0x075EFED6` (name not recovered). `memory_stick_anim.vex` was not on the notice or the
+  dialog.
 
 Our Pure draws the same icon on its boot notice, at the original's (192, 162, 64x64) and with
 the same pulse, under our own wording.
+
+**The PlayStation 2's Pulse is not measured.** Its disc ships no entry `0x075EFED6` and no
+picture with those pixels. It ships `data/hud/textures/memstick` (128x128, a white Memory Stick
+with a label window, also on the PSP), and its text speaks of a memory card, so either stick may
+be the wrong picture there. Ours keeps the model's texture until the original is seen saving.
 
 **Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
 every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave

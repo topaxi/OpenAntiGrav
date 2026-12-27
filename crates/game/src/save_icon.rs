@@ -4,13 +4,15 @@
 //! and copied into the overlay's, which is what draws it.
 
 use oag_hud::sprite::{DecodedImage, Sheet};
-use oag_title::save_icon::{SaveArt, Spot};
+use oag_title::save_icon::{SaveArt, Spot, Stick};
 use oag_ui::frontend::Draw;
 use oag_ui::save_notice::{self, Source};
 use oag_ui_screens::shell::sprites::read_front_end_texture;
 
 /// The sheet entry of the icon for everything but a ghost.
 pub(crate) const PROFILE: &str = oag_ui::save_notice::SHEET_ICON;
+/// The sheet entry of the icon over a race, where its colour is not the menu's.
+const RACE: &str = "save-icon/race";
 /// The sheet entry of a ghost's icon, where the disc tells them apart.
 pub(crate) const GHOST: &str = "save-icon/ghost";
 
@@ -32,14 +34,11 @@ pub(crate) fn disc_images(
 ) -> Vec<DecodedImage> {
     let images = match *art {
         SaveArt::Own => Ok(Vec::new()),
-        // Our drawing stands in here too, for the notice screen that draws from this sheet.
-        SaveArt::Program(known) => Ok(vec![match archives.program_picture(known) {
-            Ok((rgba, width, height)) => image(PROFILE, rgba, width, height),
-            Err(why) => {
-                report.push(format!("save icon: {why}, so the engine's own is drawn"));
-                svg(PROFILE, OWN, SIDE)
-            }
-        }]),
+        SaveArt::Stick {
+            from,
+            menu_tint,
+            race_tint,
+        } => Ok(stick(archives, from, menu_tint, race_tint, report)),
         SaveArt::Picture(name) => picture(archives, name, report)
             .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
         SaveArt::Cells {
@@ -66,10 +65,52 @@ pub(crate) fn disc_images(
     })
 }
 
+/// The stick in the menu's colour and, where it differs, in the race's. Our drawing stands in
+/// for a picture that does not read, for the notice screen that draws from this sheet.
+fn stick(
+    archives: &mut oag_assets::Archives,
+    from: Stick,
+    menu_tint: [u8; 3],
+    race_tint: [u8; 3],
+    report: &mut Vec<String>,
+) -> Vec<DecodedImage> {
+    let read = match from {
+        Stick::Program(known) => archives.program_picture(known),
+        Stick::Disc(name) => picture(archives, name, report),
+    };
+    match read {
+        Ok((rgba, width, height)) => {
+            let tinted = |src, tint| image(src, multiplied(&rgba, tint), width, height);
+            let mut images = vec![tinted(PROFILE, menu_tint)];
+            if race_tint != menu_tint {
+                images.push(tinted(RACE, race_tint));
+            }
+            images
+        }
+        Err(why) => {
+            report.push(format!("save icon: {why}, so the engine's own is drawn"));
+            vec![svg(PROFILE, OWN, SIDE)]
+        }
+    }
+}
+
+/// `rgba` with its colour multiplied by `tint`, its opacity kept.
+fn multiplied(rgba: &[u8], tint: [u8; 3]) -> Vec<u8> {
+    let channel = |value: u8, by: u8| ((u16::from(value) * u16::from(by) + 127) / 255) as u8;
+    let [r, g, b] = tint;
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[red, green, blue, alpha]| {
+            [channel(red, r), channel(green, g), channel(blue, b), alpha]
+        })
+        .collect()
+}
+
 /// The icon's entries for the overlay's sheet: `disc`'s where the front end's sheet holds them,
 /// else the engine's drawing.
 pub(crate) fn overlay_images(disc: Option<&Sheet>) -> Vec<DecodedImage> {
-    let mut images: Vec<DecodedImage> = [PROFILE, GHOST]
+    let mut images: Vec<DecodedImage> = [PROFILE, RACE, GHOST]
         .into_iter()
         .filter_map(|src| copied(disc?, src))
         .collect();
@@ -79,18 +120,22 @@ pub(crate) fn overlay_images(disc: Option<&Sheet>) -> Vec<DecodedImage> {
     images
 }
 
-/// The icon for `source` at `spot` in a `grid` of square units, from the overlay's `sheet`.
+/// The icon for `source` at `spot` in a `grid` of square units, from the overlay's `sheet`;
+/// `racing` takes the race's colour.
 pub(crate) fn draw(
     sheet: &Sheet,
     source: Source,
+    racing: bool,
     grid: (f32, f32),
     spot: Spot,
     alpha: f32,
 ) -> Option<Draw> {
-    let placed = match source {
-        Source::Ghost => sheet.get(GHOST).or_else(|| sheet.get(PROFILE)),
-        _ => sheet.get(PROFILE),
-    }?;
+    let ghost = (source == Source::Ghost)
+        .then(|| sheet.get(GHOST))
+        .flatten();
+    let placed = ghost
+        .or_else(|| racing.then(|| sheet.get(RACE)).flatten())
+        .or_else(|| sheet.get(PROFILE))?;
     let (width, height) = (placed.width as f32, placed.height as f32);
     Some(save_notice::draw_icon(
         save_notice::icon_rect(grid, width / height, spot),
@@ -233,12 +278,12 @@ mod tests {
             oag_assets::Archives::open(&image.display().to_string(), oag_pure::TITLE)
                 .expect("the Pure disc");
         let mut report = Vec::new();
-        let images = disc_images(
-            &mut archives,
-            &SaveArt::Program(&REFUSED),
-            false,
-            &mut report,
-        );
+        let art = SaveArt::Stick {
+            from: Stick::Program(&REFUSED),
+            menu_tint: [0, 0, 0],
+            race_tint: [255, 0, 0],
+        };
+        let images = disc_images(&mut archives, &art, false, &mut report);
         let sizes: Vec<_> = images
             .iter()
             .map(|image| (image.src.as_str(), image.height))

@@ -1,9 +1,9 @@
 //! Pure's save icon: a Memory Stick that its disc ships only inside the program
 //! (`docs/ui/save-notice.md`, "The icon").
 
-use oag_title::save_icon::{ProgramPicture, Spot};
+use oag_title::save_icon::{ProgramPicture, SaveArt, Stick};
 
-/// The picture: 64x64, in the white and grey the original tints blue.
+/// The picture: 64x64, white and grey.
 pub const PICTURE: ProgramPicture = ProgramPicture {
     path: "PSP_GAME/SYSDIR/BOOT.BIN",
     // Europe, then the USA.
@@ -11,11 +11,11 @@ pub const PICTURE: ProgramPicture = ProgramPicture {
     width: 64,
     height: 64,
     crc32: 0x521c_021c,
-    tint: [17, 172, 208],
 };
 
-/// Where the original draws it while the card is busy: 32x32 at (432, 60) of 480x272.
-pub const SPOT: Spot = Spot {
-    top: 120,
-    right: 32,
+/// The picture in the blue the original gives it everywhere.
+pub const ART: SaveArt = SaveArt::Stick {
+    from: Stick::Program(&PICTURE),
+    menu_tint: [17, 172, 208],
+    race_tint: [17, 172, 208],
 };

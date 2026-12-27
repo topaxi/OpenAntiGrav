@@ -12,7 +12,7 @@ use crate::app::overlay::{Prompt, Purpose};
 use crate::app::stage::Stage;
 use crate::save_icon;
 use crate::save_report::{self, Retry};
-use oag_title::save_icon::{Pulse, Spot};
+use oag_title::save_icon::{Pulse, SaveIcon, Spot};
 use oag_title::save_words::SaveWords;
 
 /// The notice's state between ticks.
@@ -99,9 +99,16 @@ impl Session {
         match notice {
             Notice::Saving { source, ticks } => {
                 self.refresh_cursor();
-                let spot = self.save_spot();
-                let alpha = self.save_pulse().alpha(ticks);
-                save_icon::draw(&self.cursor_sheet, source, overlay.size, spot, alpha)
+                let racing = matches!(self.stack.top(), Stage::Race(_));
+                let icon = self.save_icon();
+                let spot = match icon {
+                    Some(icon) if racing => icon.race,
+                    Some(icon) => icon.menu,
+                    None => Spot::CORNER,
+                };
+                let alpha = icon.map_or(Pulse::VITA, |icon| icon.pulse).alpha(ticks);
+                let size = overlay.size;
+                save_icon::draw(&self.cursor_sheet, source, racing, size, spot, alpha)
                     .into_iter()
                     .collect()
             }
@@ -121,20 +128,11 @@ impl Session {
         }
     }
 
-    /// Where the title on screen puts the icon; 2048's corner with no title.
-    fn save_spot(&self) -> Spot {
-        let racing = matches!(self.stack.top(), Stage::Race(_));
-        self.shell.as_ref().map_or(Spot::CORNER, |shell| {
-            let icon = shell.title.save_icon;
-            if racing { icon.race } else { icon.menu }
-        })
-    }
-
-    /// How the title on screen's icon pulses; 2048's with no title.
-    fn save_pulse(&self) -> Pulse {
+    /// The icon of the pressing on screen.
+    fn save_icon(&self) -> Option<SaveIcon> {
         self.shell
             .as_ref()
-            .map_or(Pulse::VITA, |shell| shell.title.save_icon.pulse)
+            .map(|shell| shell.title.save_icon.on(shell.platform))
     }
 
     /// The notice on screen in words, for the drive's report: the failure's line, or `icon`.

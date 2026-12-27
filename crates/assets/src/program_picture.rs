@@ -32,7 +32,7 @@ impl Home {
 }
 
 impl Archives {
-    /// The picture as tinted RGBA rows with its width and height. Each pressing's offset is
+    /// The picture as RGBA rows with its width and height. Each pressing's offset is
     /// read in turn, only as many bytes as the picture has.
     ///
     /// # Errors
@@ -61,26 +61,20 @@ impl Archives {
                 continue;
             };
             if bytes.len() == length && oag_formats::crc32::crc32(&bytes) == picture.crc32 {
-                return Ok((decode(&bytes, row, height, picture.tint), width, height));
+                return Ok((decode(&bytes, row, height), width, height));
             }
         }
         Err(format!("{path} does not hold the picture known of it"))
     }
 }
 
-fn decode(bytes: &[u8], row: usize, height: u32, tint: [u8; 3]) -> Vec<u8> {
+fn decode(bytes: &[u8], row: usize, height: u32) -> Vec<u8> {
     let (palette, texels) = bytes.split_at(PALETTE);
     let texels = oag_formats::swizzle::unswizzle(texels, row, height as usize);
     texels
         .iter()
         .flat_map(|byte| [byte & 0xf, byte >> 4])
-        .flat_map(|index| {
-            let colour = &palette[usize::from(index) * 4..][..4];
-            let tinted = |channel: usize| {
-                let product = u16::from(colour[channel]) * u16::from(tint[channel]);
-                ((product + 127) / 255) as u8
-            };
-            [tinted(0), tinted(1), tinted(2), colour[3]]
-        })
+        .flat_map(|index| &palette[usize::from(index) * 4..][..4])
+        .copied()
         .collect()
 }

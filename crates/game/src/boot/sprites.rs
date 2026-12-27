@@ -93,7 +93,7 @@ pub(super) fn load(
     sources: &[&Screens],
     extra: &[&str],
     front_end: &oag_title::FrontEnd,
-    save_art: &oag_title::save_icon::SaveArt,
+    save_icon: &oag_title::save_icon::SaveIcon,
     report: &mut Vec<String>,
 ) -> oag_hud::sprite::Sheet {
     let canvas = |archives: &mut oag_assets::Archives, report: &mut Vec<String>| {
@@ -127,7 +127,10 @@ pub(super) fn load(
     };
     let sheet = shell::load(archives, sources, extra, front_end, report, canvas);
     let fury = sources.first().is_some_and(|screens| fury_style(screens));
-    let images = crate::save_icon::disc_images(archives, save_art, fury, report);
+    let images = {
+        let art = save_icon.on(archives.layout.platform).art;
+        crate::save_icon::disc_images(archives, &art, fury, report)
+    };
     sheet.extended_with(&[], images, report)
 }
 

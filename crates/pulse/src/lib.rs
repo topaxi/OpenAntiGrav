@@ -30,6 +30,7 @@ pub mod pause_menu;
 pub mod pre_race;
 pub mod prompts;
 pub mod race;
+pub mod save_icon;
 pub mod shadow;
 pub mod tag_input;
 pub mod textures;
@@ -295,13 +296,7 @@ pub const TITLE: &Title = &Title {
         retry_profile: &["TRC_SAVE_PROF_AGAIN", "MC_SAVE_FAIL_RETRY"],
         retry_ghost: &["TRC_SAVE_GHOST_AGAIN", "MC_SAVE_FAIL_RETRY"],
     },
-    // The disc's Memory Stick model, both releases.
-    save_icon: &oag_title::save_icon::SaveIcon {
-        art: oag_title::save_icon::SaveArt::Model("Data\\HUD\\memory_stick_anim.vex"),
-        menu: oag_title::save_icon::Spot::CORNER,
-        race: oag_title::save_icon::Spot::under(72),
-        pulse: oag_title::save_icon::Pulse::VITA,
-    },
+    save_icon: &save_icon::ICON,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: Some(campaign::DEFINITION_ENTRY),

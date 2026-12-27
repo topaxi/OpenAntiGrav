@@ -110,7 +110,7 @@ fn without_and_with(image: &Path, tag: &str, script: &str) -> [Vec<u8>; 2] {
 fn a_slow_save_shows_its_icon_top_right_of_the_menu() {
     let Some(image) = pulse() else { return };
     let [without, with] = without_and_with(&image, "save-menu", "boot; ticks 90");
-    let icon = [800, 8, 64, 64];
+    let icon = [864, 120, 64, 64];
     assert!(
         crop(&without, icon) != crop(&with, icon),
         "the icon is there"
@@ -119,22 +119,22 @@ fn a_slow_save_shows_its_icon_top_right_of_the_menu() {
 
 #[test]
 #[ignore = "needs a Pulse disc image under data/images/"]
-fn pulses_race_icon_stands_under_the_record_time() {
+fn pulses_race_icon_stands_where_the_original_draws_it() {
     let Some(image) = pulse() else { return };
     let script = "boot; select racebox; press cross; until page=race; select launch_race; \
                   press cross; until screen=picker within 600; press cross; \
                   until screen.id=ship-select; press cross; until stage=race within 6000; ticks 90";
     let [without, with] = without_and_with(&image, "save-race", script);
     let record = [800, 8, 64, 60];
-    let under = [800, 76, 64, 56];
+    let icon = [864, 120, 64, 64];
     assert_eq!(
         crop(&without, record),
         crop(&with, record),
         "the record time is clear"
     );
     assert!(
-        crop(&without, under) != crop(&with, under),
-        "the icon is under it"
+        crop(&without, icon) != crop(&with, icon),
+        "the icon is at its place"
     );
 }
 

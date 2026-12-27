@@ -381,10 +381,11 @@ pub const TITLE: &Title = &Title {
     // (`docs/ui/save-notice.md`).
     save_words: &oag_title::save_words::SaveWords::NONE,
     save_icon: &oag_title::save_icon::SaveIcon {
-        art: oag_title::save_icon::SaveArt::Program(&save_icon::PICTURE),
-        menu: save_icon::SPOT,
-        race: save_icon::SPOT,
+        art: save_icon::ART,
+        menu: oag_title::save_icon::Spot::PSP,
+        race: oag_title::save_icon::Spot::PSP,
         pulse: oag_title::save_icon::Pulse::PSP,
+        ps2: None,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,

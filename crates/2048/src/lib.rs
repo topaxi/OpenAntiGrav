@@ -534,6 +534,7 @@ const NATIVE: &Title = &Title {
         menu: oag_title::save_icon::Spot::CORNER,
         race: oag_title::save_icon::Spot::CORNER,
         pulse: oag_title::save_icon::Pulse::VITA,
+        ps2: None,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,

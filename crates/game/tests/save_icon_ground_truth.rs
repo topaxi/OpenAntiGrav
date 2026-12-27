@@ -28,9 +28,10 @@ fn vita() -> Option<std::path::PathBuf> {
     None
 }
 
-/// The size of each icon entry the boot put in the sheet for `source`.
-fn icons(source: Option<std::path::PathBuf>) -> Option<[Option<(u32, u32)>; 2]> {
-    let source = source?;
+const RACE: &str = "save-icon/race";
+
+/// The front end's sheet as the boot builds it for `source`.
+fn sheet(source: std::path::PathBuf) -> oag_hud::sprite::Sheet {
     let options = boot::Options {
         source: source.display().to_string(),
         dlc: Vec::new(),
@@ -44,22 +45,55 @@ fn icons(source: Option<std::path::PathBuf>) -> Option<[Option<(u32, u32)>; 2]> 
     };
     let (shell, _archives, _title) =
         boot::load_shell(&options).unwrap_or_else(|e| panic!("{}: {e:#}", source.display()));
-    Some([PROFILE, GHOST].map(|src| {
-        shell
-            .sprites
-            .get(src)
-            .map(|placed| (placed.width, placed.height))
-    }))
+    shell.sprites
+}
+
+/// The size of each icon entry the boot put in the sheet for `source`.
+fn icons(source: Option<std::path::PathBuf>) -> Option<[Option<(u32, u32)>; 2]> {
+    let sheet = sheet(source?);
+    Some([PROFILE, GHOST].map(|src| sheet.get(src).map(|placed| (placed.width, placed.height))))
+}
+
+/// The pixels of the entry `src`, row by row.
+fn pixels(sheet: &oag_hud::sprite::Sheet, src: &str) -> Vec<[u8; 4]> {
+    let placed = sheet
+        .get(src)
+        .unwrap_or_else(|| panic!("{src} in the sheet"));
+    assert_eq!((placed.width, placed.height), (64, 64), "{src}");
+    (placed.y..placed.y + 64)
+        .flat_map(|y| {
+            let start = (y * sheet.width + placed.x) as usize * 4;
+            sheet.rgba[start..start + 64 * 4].as_chunks::<4>().0
+        })
+        .copied()
+        .collect()
 }
 
 #[test]
-#[ignore = "needs a Pulse disc image under data/images/"]
-fn pulse_psp_draws_its_memory_stick_on_the_backing() {
-    let Some([Some((width, height)), None]) = icons(oag_testdata::image("pulse-psp-eu.chd")) else {
-        panic!("the model's card on the backing, and no ghost's");
+#[ignore = "needs the Pulse and Pure PSP disc images under data/images/"]
+fn pulse_psp_draws_the_stick_its_disc_ships_in_both_colours() {
+    let Some(pure) = oag_testdata::image("pure-psp-eu.chd") else {
+        return;
     };
-    assert_eq!(width, height);
-    assert!(width > 128, "the disc's texels on a backing: {width}");
+    let shape: Vec<u8> = pixels(&sheet(pure), PROFILE).iter().map(|p| p[3]).collect();
+    for name in ["pulse-psp-eu.chd", "pulse-psp-usa.chd"] {
+        let Some(image) = oag_testdata::image(name) else {
+            continue;
+        };
+        let sheet = sheet(image);
+        for (src, white) in [(PROFILE, [51, 166, 185, 255]), (RACE, [16, 172, 208, 255])] {
+            let drawn = pixels(&sheet, src);
+            assert!(
+                drawn.contains(&white),
+                "{name} {src}: the white takes the tint"
+            );
+            assert!(
+                drawn.iter().map(|p| p[3]).eq(shape.iter().copied()),
+                "{name} {src}: the picture Pure's program holds"
+            );
+        }
+        assert!(sheet.get(GHOST).is_none(), "{name}");
+    }
 }
 
 #[test]
