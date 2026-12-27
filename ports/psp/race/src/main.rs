@@ -1230,6 +1230,10 @@ fn race(
         }
         if let Some(volumes) = press.mix.clone() {
             mix = volumes;
+            report.say(format!(
+                "mix: music {} sfx {} speech {} order {}",
+                mix.music_volume, mix.sfx_volume, mix.speech_volume, mix.music_order
+            ));
         }
         music::follow(music::Race {
             tick: session.field.race.core.sim.world.tick,

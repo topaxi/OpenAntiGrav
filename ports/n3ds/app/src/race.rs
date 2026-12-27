@@ -1422,6 +1422,11 @@ fn run(
             );
             if asked.changed {
                 audio.set_mix(&options.audio);
+                let mix = &options.audio;
+                link.line(&format!(
+                    "mix: music {} sfx {} speech {} order {}",
+                    mix.music_volume, mix.sfx_volume, mix.speech_volume, mix.music_order
+                ));
             }
             if let Some(changed) = naming.take_changed() {
                 player = changed;
