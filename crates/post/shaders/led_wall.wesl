@@ -41,8 +41,8 @@ fn wall(uv: vec2<f32>, colour: vec3<f32>) -> vec4<f32> {
     let falloff = mix(0.72, 1.0, smoothstep(0.0, 1.1, min(edge.x, edge.y)));
     // The lamps burn brighter than the scene they show, with a shoulder so that lights keep
     // their shape.
-    let burnt = 1.0 - exp(-2.1 * pow(colour, vec3<f32>(1.1)));
-    return vec4<f32>(burnt * 1.12 * lamp(fract(uv * LAMPS)) * falloff, 1.0);
+    let burnt = 1.0 - exp(-3.2 * pow(colour, vec3<f32>(1.15)));
+    return vec4<f32>(burnt * 1.2 * lamp(fract(uv * LAMPS)) * falloff, 1.0);
 }
 
 fn encode(colour: vec3<f32>) -> vec3<f32> {
