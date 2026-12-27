@@ -110,29 +110,29 @@ override	texlod_frame=-0.6799439787864685
 override	texlod_slope=0.00390625
 override	weapon_glow_rows=0
 override	zone_race=0
-7ffffffffffffffffffffff	fff	0	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	0	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	1	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	1	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	2	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	2	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	3	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	3	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	4	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	4	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	5	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	5	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	6	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	6	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	7	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	7	33 31 32 2 24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	8	24 9 30 3 17 34
-7ffffffffffffffffffffff	fff	8	33 31 32 2 24 9 30 3 17 34
 7ffffffffffffffffffffe0	fc0	13	20 10 24 9 30 3 17 34 8 7 22 35 28
 28ba8b9aeb9ae60baea1ae0	fff	28	3 17 13 15
 6006000000000600018000	6db	28	3 17 13 15
 28ba8b9aeb9ae60baea1ae0	fff	59	3 17 13 15
 6006000000000600018000	6db	59	3 17 13 15
+638e38ce38ce3338e38ce39	fff	0	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	1	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	2	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	3	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	4	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	5	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	6	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	7	33 31 32 2 24 9 30 3 17 34
+638e38ce38ce3338e38ce39	fff	8	33 31 32 2 24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	0	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	1	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	2	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	3	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	4	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	5	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	6	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	7	24 9 30 3 17 34
+1c71c731c731ccc71c731c6	fff	8	24 9 30 3 17 34
 1c71c731c731ccc71c731c6	fff	33	20 25 9 30 3 17 34 8 7 22 35 28
 1c71c731c731ccc71c731c0	fc0	11	20 10 24 9 30 3 17 34 8 7 22 35 28
 1c71c731c731ccc71c731c0	fff	11	20 24 9 30 3 17 34 8 7 22 35 28
