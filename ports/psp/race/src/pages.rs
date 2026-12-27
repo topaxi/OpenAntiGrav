@@ -77,6 +77,19 @@ pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, S
     Ok(bands)
 }
 
+/// A still of its own, `top` rows down where the page's draws name it, in its own palette.
+pub(crate) fn card_band(top: u32, texture: &oag_texture::texture::Texture) -> Option<Band> {
+    let indices = &texture.indices;
+    let picture = painter::picture(
+        u32::from(texture.width),
+        u32::from(texture.height),
+        TexturePixelFormat::PsmT8,
+        1,
+        |at| [indices[at], 0, 0, 0],
+    )?;
+    Some(Band::owned(top, picture.with_palette(&texture.palette)))
+}
+
 /// The sheet read by the GE where it lies, with no copy of it: its pixels are put into the
 /// GE's blocks, so nothing else can read them afterwards. Its width is a multiple of four, so
 /// that a row is one of the GE's.

@@ -407,6 +407,42 @@ pub struct RebindResources {
     stage: [wgpu::TextureView; 2],
 }
 
+impl RebindResources {
+    /// Says which spot lights this view's frustum holds, a bit per light
+    /// (`super::spot_table::VISIBILITY_OFFSET`).
+    pub fn write_spot_visibility(&self, writes: &dyn oag_gpu::writes::Writes, mask: u32) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::VISIBILITY_OFFSET,
+            &mask.to_le_bytes(),
+        );
+    }
+
+    /// Says which two spot lights this craft's hull takes, packed as
+    /// `super::spot_table::HULL_OFFSET` has it, and which have a shadow map.
+    pub fn write_hull_spots(
+        &self,
+        writes: &dyn oag_gpu::writes::Writes,
+        taken: u32,
+        [a, b, c, d]: [u32; 4],
+    ) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::HULL_OFFSET,
+            bytemuck::cast_slice(&[taken, 0, a, b, c, d]),
+        );
+    }
+
+    /// Says which spot lights have a shadow map in this view (`super::spot_table::pack_maps`).
+    pub fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::MAPS_OFFSET,
+            bytemuck::cast_slice(&maps),
+        );
+    }
+}
+
 /// Bind group 2 itself, from the stage's two arrays and everything
 /// [`RebindResources`] keeps underneath them. The one assembly
 /// [`scene_bind_group`]'s initial build and [`rebind`]'s later one share, so
@@ -499,6 +535,10 @@ fn bind_group(
             wgpu::BindGroupEntry {
                 binding: 19,
                 resource: kept.shadow.light_select_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 20,
+                resource: kept.shadow.spot_table_buffer.as_entire_binding(),
             },
         ],
     })

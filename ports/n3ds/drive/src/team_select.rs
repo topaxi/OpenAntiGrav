@@ -21,7 +21,7 @@ use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
 use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
-use oag_ui_screens::shell::selection::{read_ship_select, ship_select_layout};
+use oag_ui_screens::shell::selection::{read_selection, selection_layout};
 
 use crate::campaign::Look;
 
@@ -46,6 +46,9 @@ pub struct Opening<'a> {
     pub mode: Mode,
     /// The team the page opens on.
     pub selected: &'a str,
+    /// The hull a team shows other than its ordinary one, the one its race flies
+    /// ([`crate::variants::Variants::hull_shown`]).
+    pub hull_of: &'a dyn Fn(&str) -> Option<String>,
 }
 
 /// The file name a port's converted front-end hull goes by, from its disc entry.
@@ -71,6 +74,8 @@ struct CraftSource {
     mode: Mode,
     globals: Vec<(String, String)>,
     locations: Vec<(String, String)>,
+    /// The teams that show another hull than their ordinary one, with its stem.
+    hulls: Vec<(String, String)>,
 }
 
 /// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
@@ -98,6 +103,7 @@ impl TeamSelect {
             teams,
             mode,
             selected,
+            hull_of,
         } = *opening;
         let mut report = Vec::new();
         let base = crate::shell::menu_sheet(source, title, &mut report)?;
@@ -115,7 +121,8 @@ impl TeamSelect {
         let race_box = archives
             .read_name(race_box)
             .map_err(|e| format!("Team Selection: {race_box}: {e}"))?;
-        let screen = ship_select_layout(
+        let screen = selection_layout(
+            Kind::Ship,
             &race_box,
             title,
             strings,
@@ -127,7 +134,7 @@ impl TeamSelect {
             layout.grid,
             &globals,
         )
-        .and_then(|layout| read_ship_select(&mut archives, title, layout, strings, &base, &globals))
+        .and_then(|layout| read_selection(&mut archives, title, layout, strings, &base, &globals))
         .map_err(|e| format!("Team Selection: {e:#}"))?;
         let documents =
             oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
@@ -177,6 +184,10 @@ impl TeamSelect {
                     locations: details
                         .iter()
                         .map(|team| (team.id.clone(), team.location.clone()))
+                        .collect(),
+                    hulls: details
+                        .iter()
+                        .filter_map(|team| Some((team.id.clone(), hull_of(&team.id)?)))
                         .collect(),
                 },
             },
@@ -270,13 +281,29 @@ impl TeamSelect {
         else {
             return Ok(None);
         };
-        let hull =
-            oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
-        let entry = oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
+        let ships = source.title.race.ships_for(team);
+        // A mode's own craft is flown whatever the VARIANT row says.
+        let own = ships.own_craft(source.mode == Mode::Zone, source.mode == Mode::Detonator);
+        let variant = source
+            .hulls
+            .iter()
+            .find(|(id, _)| id == team && own.is_none())
+            .map(|(_, stem)| stem.as_str());
+        let preview = variant
+            .map(|stem| (format!(r"{location}\{stem}_FE.vex"), stem))
+            .filter(|(entry, _)| archives.locate(entry).is_some());
+        let (entry, race_entry) = match preview {
+            Some((entry, stem)) => (entry, Some(ships.hull_entry_name(team, None, Some(stem)))),
+            None => (
+                oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode),
+                oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode)
+                    .map(|hull| hull.entry),
+            ),
+        };
         Ok(Some(Craft {
             pack: hull_pack(&entry),
             entry,
-            race_entry: hull.map(|hull| hull.entry),
+            race_entry,
             view_projection,
             place,
         }))
@@ -303,11 +330,7 @@ impl TeamSelect {
         look: &Look<'_>,
         placed: &dyn Fn(&str) -> Option<Placed>,
         measure: &dyn Fn(&str) -> f32,
-        help: (
-            &oag_ui::font::Atlas,
-            Option<&oag_ui::font::Atlas>,
-            oag_ui::font::Pens,
-        ),
+        help: HelpFaces<'_>,
     ) -> Vec<Draw> {
         let mut layers = draw_list(
             &self.picker,
@@ -319,19 +342,9 @@ impl TeamSelect {
             placed,
             measure,
         );
-        if self.picker.help_open()
-            && let Some(layout) = &self.layout.help
-        {
-            let small = self.layout.faces.small_role.zip(help.1);
-            let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
-                role,
-                atlas,
-                pens: help.2,
-            });
-            layers
-                .body
-                .extend(layout.draw(placed, help.0, small, self.picker.help_text()));
-        }
+        layers
+            .body
+            .extend(help_layer(&self.picker, &self.layout, placed, help));
         let mut list = layers.flatten();
         if let Some(legend) = &self.nav_legend {
             let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
@@ -395,4 +408,31 @@ impl ForCell {
             },
         }
     }
+}
+
+/// What the `Help` overlay is set in: the rows' face, the third slot's (the `small` face, as
+/// the desktop sets it) and the pen.
+pub type HelpFaces<'a> = (
+    &'a oag_ui::font::Atlas,
+    Option<&'a oag_ui::font::Atlas>,
+    oag_ui::font::Pens,
+);
+
+/// A selection screen's `Help` over the page, nothing while it is closed.
+pub(crate) fn help_layer(
+    picker: &Picker,
+    layout: &Layout,
+    placed: &dyn Fn(&str) -> Option<Placed>,
+    help: HelpFaces<'_>,
+) -> Vec<Draw> {
+    let Some(overlay) = layout.help.as_ref().filter(|_| picker.help_open()) else {
+        return Vec::new();
+    };
+    let small = layout.faces.small_role.zip(help.1);
+    let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
+        role,
+        atlas,
+        pens: help.2,
+    });
+    overlay.draw(placed, help.0, small, picker.help_text())
 }

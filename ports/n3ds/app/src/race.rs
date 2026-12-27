@@ -44,6 +44,8 @@ mod camera;
 mod math;
 mod cards;
 mod campaign;
+mod racebox;
+mod turning;
 mod countdown;
 mod craft;
 mod figures;
@@ -442,7 +444,8 @@ fn front(
     {
         let support = machine::menu_support();
         let line = rows.line_height;
-        return Front::serving(&support, &shown, &pick, &shell.strings, line).map(|front| {
+        let pages = racebox::converted();
+        return Front::paged(&support, &shown, &pick, &shell.strings, line, pages).map(|front| {
             front
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
@@ -496,6 +499,17 @@ fn held_languages(shell: &Shell) -> Vec<oag_ui::menu::Choice> {
         })
         .cloned()
         .collect()
+}
+
+/// The ship turning on whichever of the disc's pages is up.
+fn turned<'a>(
+    campaign: &'a mut Option<campaign::Screens>,
+    racebox: &'a mut Option<racebox::RaceBox>,
+) -> Option<&'a mut ship::Ship> {
+    match campaign {
+        Some(screens) => screens.ship(),
+        None => racebox.as_mut().and_then(racebox::RaceBox::ship),
+    }
 }
 
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
@@ -761,6 +775,16 @@ fn run(
     let mut menu_input = Input::default();
     // `RACE CAMPAIGN`'s screens while they are up, and the cell a campaign race was taken from.
     let mut campaign: Option<campaign::Screens> = None;
+    // `Track Creation` and `Team Selection` between START and the race.
+    let mut racebox: Option<racebox::RaceBox> = None;
+    if n3ds_drive::menu::pages_pick_circuit_and_team(offer.title())
+        && disc.is_some()
+        && !racebox::converted()
+    {
+        link.line(
+            "the data holds no Track Select: convert it again; the RACE page picks circuit and team",
+        );
+    }
     let mut grid_cell: Option<String> = None;
     // The disc's results screens over a finished race.
     let mut board: Option<Finished> = None;
@@ -867,11 +891,13 @@ fn run(
             }
             let outcome = match (&menu, &disc) {
                 (Some(shown_menu), Some(shell)) => {
+                    let hull_of = |team: &str| shown_menu.hull_shown(team);
                     let host = campaign::Host {
                         shell,
                         offer: &offer,
                         pick: shown_menu.pick(),
                         keeper: &keeper,
+                        hull_of: &hull_of,
                     };
                     let (asked, mut lines) =
                         screens.update(&mut menu_input, &host, &mut menu_pages);
@@ -919,6 +945,57 @@ fn run(
                     Err(error) => link.line(&error),
                 }
             }
+        } else if let Some(pages_up) = &mut racebox {
+            if down.contains(KeyPad::START) {
+                break;
+            }
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            if !hid.keys_held().is_empty() {
+                touched = at;
+            }
+            let asked = match (&mut menu, &disc) {
+                (Some(shown_menu), Some(shell)) => {
+                    let host = racebox::Host {
+                        shell,
+                        offer: &offer,
+                        locks: &locks,
+                        keeper: &keeper,
+                    };
+                    let (asked, mut lines) = pages_up.update(
+                        &mut menu_input,
+                        &host,
+                        shown_menu,
+                        &mut screen,
+                        &mut menu_pages,
+                    );
+                    if matches!(asked, racebox::Asked::Stay) {
+                        lines.extend(pages_up.show(&host, &mut screen, &mut menu_pages));
+                    }
+                    for line in lines {
+                        link.line(&line);
+                    }
+                    asked
+                }
+                _ => racebox::Asked::Closed,
+            };
+            if !matches!(asked, racebox::Asked::Stay)
+                && let Some(pages_up) = racebox.take()
+            {
+                // The pages go with their pictures, which the last one may still read.
+                screen.settle();
+                pages_up.close(&mut menu_pages);
+                if let Some(shown_menu) = &menu {
+                    last_pick = shown_menu.pick().clone();
+                    if !testing {
+                        picks::keep(&last_pick, &options);
+                    }
+                    if matches!(asked, racebox::Asked::Race) {
+                        start = Some(last_pick.clone());
+                        grid_cell = None;
+                        flow.press(Press::Start);
+                    }
+                }
+            }
         } else if let Some(shown_menu) = &mut menu {
             let naming = shown_menu.naming().is_open();
             if down.contains(KeyPad::START) && !naming {
@@ -957,6 +1034,36 @@ fn run(
                 if !testing {
                     picks::keep(&last_pick, &options);
                 }
+            }
+            // START leads through the disc's pages to the race, where the data holds them.
+            if start.is_some()
+                && n3ds_drive::menu::pages_pick_circuit_and_team(offer.title())
+                && racebox::converted()
+                && let Some(shell) = &disc
+            {
+                let host = racebox::Host {
+                    shell,
+                    offer: &offer,
+                    locks: &locks,
+                    keeper: &keeper,
+                };
+                match racebox::RaceBox::open(&host, shown_menu, &mut menu_pages) {
+                    Ok((mut opened, lines)) => {
+                        start = None;
+                        for line in lines {
+                            link.line(&line);
+                        }
+                        for line in opened.show(&host, &mut screen, &mut menu_pages) {
+                            link.line(&line);
+                        }
+                        racebox = Some(opened);
+                        for line in machine::memory() {
+                            link.line(&line);
+                        }
+                    }
+                    Err(error) => link.line(&error),
+                }
+                link.save();
             }
             if start.is_some() {
                 flow.press(Press::Start);
@@ -1435,7 +1542,10 @@ fn run(
             let before = now();
             let listed = match (&campaign, &mut menu, &mut disc) {
                 (Some(screens), _, Some(shell)) => screens.list(shell),
-                (None, Some(shown_menu), Some(shell)) => menu_gpu::page(shown_menu, shell),
+                (None, Some(shown_menu), Some(shell)) => match &racebox {
+                    Some(pages_up) => pages_up.list(shell),
+                    None => menu_gpu::page(shown_menu, shell),
+                },
                 _ => None,
             };
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
@@ -1447,7 +1557,7 @@ fn run(
                 ..meter::Frame::default()
             };
             screen.begin_frame(true);
-            let ship = campaign.as_mut().and_then(campaign::Screens::ship);
+            let ship = turned(&mut campaign, &mut racebox);
             menu_gpu::draw_alone(&mut screen, menu_pages.as_mut(), ship, slider);
             let (processing, drawing, _) = screen.end_frame(true);
             (frame.cpu, frame.gpu) = (processing, drawing);
@@ -1531,6 +1641,8 @@ fn run(
             listed = disc.as_ref().and_then(menu_gpu::learning_page);
         } else if let (Some(screens), Some(shell)) = (&campaign, &mut disc) {
             listed = screens.list(shell);
+        } else if let (Some(pages_up), Some(shell)) = (&racebox, &mut disc) {
+            listed = pages_up.list(shell);
         } else if let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc) {
             listed = menu_gpu::page(shown_menu, shell);
         } else if let (true, Some((page, naming)), Some(shell)) =
@@ -1576,10 +1688,9 @@ fn run(
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
-        let ship = campaign.as_mut().and_then(campaign::Screens::ship);
         let over = Over {
             pages: menu_pages.as_mut(),
-            ship,
+            ship: turned(&mut campaign, &mut racebox),
         };
         world.draw(&mut screen, session, &seen, slider, over);
         let (processing, drawing, _) = screen.end_frame(true);

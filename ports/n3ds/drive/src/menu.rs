@@ -120,6 +120,39 @@ pub fn hide_racebox(
     Ok(())
 }
 
+/// Whether RACE's START on a console leads through the disc's Track Select and Team Selection,
+/// which is where the circuit and team are then picked: a title whose campaign is a grid.
+#[must_use]
+pub fn pages_pick_circuit_and_team(title: &oag_title::Title) -> bool {
+    title.campaign.definition_entry.is_some()
+}
+
+/// Takes TEAM and TRACK off the RACE page of `definition`, a tree built from `support`, where
+/// those pages pick them.
+///
+/// # Errors
+///
+/// The list does not read.
+pub fn drop_picked_rows(
+    definition: &mut Definition,
+    title: &'static oag_title::Title,
+    support: &str,
+) -> Result<(), String> {
+    if pages_pick_circuit_and_team(title) {
+        let without = support
+            .replace(
+                "serves setting:race.team\n",
+                "lacks setting:race.team picked on Team Selection\n",
+            )
+            .replace(
+                "serves setting:race.track\n",
+                "lacks setting:race.track picked on Track Select\n",
+            );
+        definition.adapt_to_host(title, &parsed(&without)?);
+    }
+    Ok(())
+}
+
 /// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
 /// the port serves, as the desktop opens it over a parked race.
 ///
@@ -342,8 +375,28 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
+        Self::paged(support, offer, pick, strings, line_height, false)
+    }
+
+    /// The menu whose RACE page leaves the circuit and team to the pages after START, where
+    /// `pages` says the data holds them and the title is one [`pages_pick_circuit_and_team`].
+    ///
+    /// # Errors
+    ///
+    /// The page does not parse.
+    pub fn paged(
+        support: &str,
+        offer: &Offer,
+        pick: &Pick,
+        strings: &StringTable,
+        line_height: f32,
+        pages: bool,
+    ) -> Result<Self, String> {
         let mut definition = tree(support, strings, offer.title())?;
         hide_racebox(&mut definition, offer.title(), support, offer)?;
+        if pages {
+            drop_picked_rows(&mut definition, offer.title(), support)?;
+        }
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
@@ -428,6 +481,29 @@ impl Front {
         );
         self.menu.settle();
         self.offer_variants();
+    }
+
+    /// Puts `circuit` on the RACE page's TRACK row, as Track Select's cursor does.
+    pub fn pick_circuit(&mut self, circuit: &str) {
+        if self.pick.circuit == circuit {
+            return;
+        }
+        self.menu.seed("race.track", &Value::Text(circuit.into()));
+        self.pick.change(
+            &mut self.menu,
+            self.title,
+            &self.circuits,
+            "race.track",
+            circuit.into(),
+        );
+        self.menu.settle();
+    }
+
+    /// The hull `team` flies on the VARIANT row, as `Team Selection` shows it.
+    #[must_use]
+    pub fn hull_shown(&self, team: &str) -> Option<String> {
+        let variants = self.variants.as_ref()?;
+        variants.hull_shown(team, &self.pick.variant, &self.records)
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where

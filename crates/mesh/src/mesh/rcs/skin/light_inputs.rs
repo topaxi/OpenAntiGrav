@@ -79,6 +79,11 @@ pub(super) fn specular_exponent(
     // slot nothing patches, or a material with no authored value for it, still falls
     // back to `DEFAULT_SPECULAR_EXPONENT`; every other resolved value is wired as read.
     let resolved = program.and_then(|program| {
+        if let Some(value) = super::super::spec_mult::exponent(material)
+            && program.has_dot_power()
+        {
+            return Some(value);
+        }
         let value = program.specular_exponent()?;
         if value != 0.0 {
             return Some(value);

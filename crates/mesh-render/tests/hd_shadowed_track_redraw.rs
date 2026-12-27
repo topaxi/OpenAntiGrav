@@ -113,6 +113,7 @@ fn model(slot_bits: u32) -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -1043,5 +1044,179 @@ fn the_traffic_takes_its_intensity_specular_map_headlights_and_scroll() {
     assert!(
         scrolled < full * 0.5,
         "half a unit on, the darker picture: {scrolled} against {full}"
+    );
+}
+
+/// HD's `tech_de_ra_cloud_effect` (`docs/formats/rcsmaterial.md`, "Tech De Ra's clouds are an
+/// overlay"): both clouds overlaid on each other and then on the tint, scrolled on the engine's
+/// `time`, covered by the mask on the second coordinates. Dropping the `cloud_overlay` branches of
+/// `shade.wesl` draws the first cloud alone, still.
+#[test]
+fn the_cloud_overlay_blends_both_clouds_on_its_tint_and_scrolls_them() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let overlay = |a: f32, b: f32| {
+        if a < 0.5 {
+            2.0 * a * b
+        } else {
+            1.0 - 2.0 * (1.0 - a) * (1.0 - b)
+        }
+    };
+    let decoded = |byte: u8| (f32::from(byte) / 255.0).powf(2.2);
+    let flat = |v: u8| texture("cloud", [v, v, v, 255]);
+    let clouds = |surface: Surface, first: Arc<ModelTexture>, second: u8, mask: u8, time: f32| {
+        let mut model = model(slots::ALPHA_FROM_SECOND | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(first)];
+        model.pad_masks = vec![Some(flat(second))];
+        model.lightmaps = vec![Some(texture_pair(
+            "mask",
+            [0, 0, 0, 255],
+            [mask, 0, 0, 255],
+        ))];
+        model.materials = vec![Material::of(surface)];
+        model.transparent_draws = std::mem::take(&mut model.draws);
+        for vertex in &mut model.vertices {
+            vertex.texcoord = [0.25, 0.5];
+            vertex.texcoord2 = [0.75, 0.5];
+        }
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.3);
+        // Only the `y` lane, the engine's `time`, moves these clouds.
+        scene.time = [0.0, time, 0.0, 0.0];
+        let pixel = draw(&device, &queue, &model, scene, None);
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let surface = |tint: f32, first: f32| Surface::CloudOverlay {
+        tint: [tint; 3],
+        first,
+        second: 0.0,
+        rise: 0.0,
+    };
+    // A tint of 0.5 over a full pair is 1: the light alone.
+    let full = clouds(surface(0.5, 0.0), flat(255), 255, 255, 0.0);
+    assert!(full > 0.05, "the clouds draw nothing: {full}");
+    for (tint, a, b) in [(0.3, 128, 200), (0.3, 220, 160), (0.7, 128, 200)] {
+        let got = clouds(surface(tint, 0.0), flat(a), b, 255, 0.0) / full;
+        let want = overlay(tint, overlay(decoded(a), decoded(b)));
+        assert!(
+            (got - want).abs() < 0.04,
+            "{tint} {a} {b}: drew {got}, the program states {want}"
+        );
+    }
+    let bare = clouds(surface(0.5, 0.0), flat(255), 255, 0, 0.0);
+    assert!(bare < full * 0.1, "a black mask still covers: {bare}");
+    let halves = || texture_pair("cloud", [255, 255, 255, 255], [0, 0, 0, 255]);
+    let still = clouds(surface(0.5, 0.5), halves(), 255, 255, 0.0);
+    let moved = clouds(surface(0.5, 0.5), halves(), 255, 255, 1.0);
+    assert!(
+        still > full * 0.9 && moved < full * 0.1,
+        "half a unit on: {still} then {moved} of {full}"
+    );
+}
+
+/// HD's `emissive_alpha_heathaze_*` (same page, "Tech De Ra's heat haze"): the picture times
+/// the gain under no light, its coordinate moved by the noise. Dropping the mode 59 branch of
+/// `shade.wesl` draws the picture at gain 1 and does not move it.
+#[test]
+fn the_heat_haze_is_its_picture_times_the_gain_shifted_by_the_noise() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let haze = |gain: f32, wobble: f32, noise: u8| {
+        let mut model = model(slots::EMISSIVE | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(texture_pair(
+            "rocks",
+            [150, 150, 150, 255],
+            [0, 0, 0, 255],
+        ))];
+        model.pad_masks = vec![Some(texture("noise", [noise, 0, 0, 255]))];
+        model.materials = vec![Material::of(Surface::HeatHaze {
+            gain: [gain; 3],
+            wobble,
+            tile: 1.0,
+            rate: 0.0,
+        })];
+        for vertex in &mut model.vertices {
+            vertex.texcoord = [0.25, 0.5];
+        }
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.5);
+        let pixel = draw(&device, &queue, &model, scene, None);
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let plain = haze(1.0, 0.0, 255);
+    assert!(plain > 0.05, "the haze draws nothing: {plain}");
+    let gained = haze(1.4, 0.0, 255) / plain;
+    assert!((gained - 1.4).abs() < 0.06, "gain 1.4 draws {gained}");
+    let shifted = haze(1.0, 50.0, 255);
+    assert!(shifted < plain * 0.1, "half a unit on: {shifted}");
+    let calm = haze(1.0, 50.0, 0) / plain;
+    assert!((calm - 1.0).abs() < 0.05, "black noise moves it: {calm}");
+}
+
+/// HD's `lambert_spec_*mult*` (same page, "Tech De Ra's `lambert_spec` family"): the specular and
+/// the sky reflection each times the picture's alpha and their own weight, and the third binding
+/// added. Dropping the mode 63 branches of `shade.wesl` leaves a full white specular and nothing
+/// else.
+#[test]
+fn the_spec_mult_weighs_its_specular_reflection_and_emissive() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let sky = oag_mesh_render::mesh_render::upload_sky_probe(
+        &device,
+        &queue,
+        &vec![255; oag_mesh::mesh::sky_paraboloid::chain_bytes(1)],
+    );
+    let lit = |specular: f32, reflect: f32, emissive: f32, alpha: u8| {
+        let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(texture("rail", [0, 0, 0, alpha]))];
+        model.pad_masks = vec![Some(texture("lamps", [188, 188, 188, 255]))];
+        model.materials = vec![Material::of(Surface::SpecMult {
+            specular: [specular; 3],
+            reflect,
+            emissive,
+        })];
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_output_scale(0.3);
+        scene.light.specular_scale = 1.0;
+        let pixel = draw_with_sky(&device, &queue, &model, scene, None, Some(&sky));
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let nothing = lit(0.0, 0.0, 0.0, 255);
+    assert!(nothing < 0.01, "a black rail with no weight: {nothing}");
+    let gloss = lit(1.0, 0.0, 0.0, 255);
+    assert!(gloss > 0.05, "no specular: {gloss}");
+    let eighth = lit(0.125, 0.0, 0.0, 255) / gloss;
+    assert!((eighth - 0.125).abs() < 0.03, "0.125 draws {eighth}");
+    let sky_full = lit(0.0, 1.0, 0.0, 255);
+    assert!(sky_full > 0.02, "no reflection: {sky_full}");
+    let half_sky = lit(0.0, 0.5, 0.0, 255) / sky_full;
+    assert!((half_sky - 0.5).abs() < 0.08, "0.5 draws {half_sky}");
+    assert!(
+        lit(1.0, 1.0, 0.0, 0) < 0.01,
+        "the picture's alpha gates both"
+    );
+    let glow = lit(0.0, 0.0, 1.0, 0);
+    let want = 0.3 * (188.0f32 / 255.0).powf(2.2);
+    assert!(
+        (glow - want).abs() < 0.02,
+        "the lamps draw {glow} of {want}"
     );
 }

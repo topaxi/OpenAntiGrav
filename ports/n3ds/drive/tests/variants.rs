@@ -52,6 +52,13 @@ fn a_concept_pick_is_offered_when_earned_raced_and_kept() {
     // A folder converted without the second hull offers the first alone.
     let old = Variants::read(&image, title, Box::new(|_, _| false)).expect("the row");
     assert_eq!(old.offered(&team, &loyal).len(), 1);
+    // Team Selection turns the hull the race flies: the pick where the team opens it.
+    assert_eq!(variants.hull_shown(&team, "extra", &fresh), None);
+    assert_eq!(variants.hull_shown(&team, "Ship", &loyal), None);
+    assert_eq!(
+        variants.hull_shown(&team, "extra", &loyal),
+        Some("extra".into())
+    );
 
     let mut wanted = offer.first();
     wanted.mode = oag_race::Mode::SingleRace.name().into();

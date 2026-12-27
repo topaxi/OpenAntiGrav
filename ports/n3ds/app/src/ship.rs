@@ -22,8 +22,18 @@ pub struct Ship {
 impl Ship {
     /// `craft`'s model out of the data folder, on a page of `grid`.
     pub fn load(craft: &Craft, grid: (f32, f32)) -> Result<Self, String> {
+        Self::read(&craft.pack, craft.view_projection, craft.place, grid)
+    }
+
+    /// The converted model `pack` at `place` under `view_projection`, on a page of `grid`.
+    pub fn read(
+        pack_name: &str,
+        view_projection: Mat4,
+        place: Mat4,
+        grid: (f32, f32),
+    ) -> Result<Self, String> {
         let file = |extension| {
-            let name = format!("{}.{extension}", craft.pack);
+            let name = format!("{pack_name}.{extension}");
             std::fs::read(&name).map_err(|e| format!("{name}: {e}"))
         };
         let (packed, moving) = (file("pack")?, file("move")?);
@@ -33,8 +43,8 @@ impl Ship {
         let fit = Fit::of(grid, (400.0, 240.0));
         Ok(Self {
             scene,
-            view_projection: craft.view_projection,
-            place: craft.place,
+            view_projection,
+            place,
             fit: (grid.0 * fit.scale / 400.0, grid.1 * fit.scale / 240.0),
             from: now(),
         })

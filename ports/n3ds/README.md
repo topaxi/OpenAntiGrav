@@ -33,7 +33,9 @@ it fly four laps first and show their figures. A `.3dsx` with a pack inside is g
 results, sounds), and `check/` (`n3ds-check`'s tools) holds it against the desktop race.
 
 `race.3dsx` is the game: a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
-Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. No race is
+Eliminator, Head to Head), speed class, weapons and Eliminator kills; for Pulse, START then leads
+through `Track Creation` and `Team Selection` as on the desktop, and Back goes one page back
+(Pure keeps circuit and team as rows). No race is
 loaded while the menu is open: START loads it and leaving it lets it go (`app/src/loaded.rs`). The
 program holds no game data. It reads data folders that `convert` writes from your own discs,
 from `sdmc:/oag-n3ds/` (or from its RomFS in a test build), and refuses a folder of another
@@ -71,7 +73,7 @@ campaign or before the RACE page's VARIANT row has to be converted again: it pla
 and without the second hulls (about 1.5 MB for all eight teams) its VARIANT row is not shown.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
-Open: Team Selection for a cell, Pure's chain of cells, trophies, the desktop's in-race medal
+Open: Pure's chain of cells, trophies, the desktop's in-race medal
 message.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
@@ -85,6 +87,13 @@ in the log. A folder whose campaign does not read locks nothing and says so ther
 For a test build, a file named `unlockall` in the RomFS root turns every lock off, as the
 desktop's `--unlock-all` does, and `convert` then packs only what it is asked for. A race named
 by the RomFS `mode`, `fly` or `still` files never passes through the page.
+
+`Track Creation` lists what the desktop lists (a locked circuit is absent) and reads the selected
+circuit's stills and outline once the cursor rests; `Team Selection` turns the hull the race will
+fly. One difference from the desktop: with VARIANT on Concept the console's `Team Selection` turns
+the Concept hull, the desktop's keeps the ordinary hull (its cycler is paint skins). A folder
+converted before these pages keeps the RACE page's TRACK and TEAM rows and says so once in the
+log; convert it again.
 
 LANGUAGE lists the languages the desktop offers for the disc and changes the menu, the pages and
 the next race without a restart. `convert` writes `choices-<language>.txt` beside `choices.txt`

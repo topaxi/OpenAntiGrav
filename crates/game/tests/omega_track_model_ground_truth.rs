@@ -75,7 +75,7 @@ fn every_circuit_of_the_table_builds_a_model_and_a_ramp() {
             "Environments"
         };
         let location = format!(r"Data\{folder}\{}", row.environment);
-        let entry = oag_game::preview::track_entry(front_end, &location, false)
+        let entry = oag_raceplay::ship_select::show::track_entry(front_end, &location, false)
             .unwrap_or_else(|| panic!("{location}: no model entry"));
         let mut model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
             .unwrap_or_else(|e| panic!("{entry}: {e:#}"));

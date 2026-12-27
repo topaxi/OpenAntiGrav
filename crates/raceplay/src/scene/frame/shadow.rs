@@ -83,7 +83,8 @@ impl super::super::Scene {
     /// state that outlives the call, so a later view reads what the first view
     /// drew; its picture is the one it drew when it redrew them. **The `mapped`
     /// tier's depth map is fitted on the craft its view follows**, so each later
-    /// view redraws that one, alone.
+    /// view redraws that one, **and the spot lights' maps**, which the view's own eye picks
+    /// ([`super::lamp_shadow`]).
     ///
     /// A 3D frame's second eye runs none of this: both eyes follow one craft, and the first
     /// eye draws what either sees ([`Scene::onlookers`]).
@@ -99,9 +100,13 @@ impl super::super::Scene {
         shadows: oag_display::display::Shadows,
         frustum: Option<&Frustum>,
     ) {
+        let lamps = self.choose_lamp_shadows(queue, race, shadows, frustum);
+        if let Some(mut maps) = self.spot_maps() {
+            maps.render(queue, encoder, &lamps);
+        }
         if !self.does_frame_work() {
             // The `mapped` tier's map is fitted on the craft the view follows, so
-            // it is the one pass a later view does itself. Each view is its own
+            // a later view does it itself. Each view is its own
             // submission, and a queue write lands before the submission that
             // follows it, so this view's fit and caster uniforms cannot reach an
             // earlier view's draws.

@@ -223,6 +223,33 @@ pub enum Surface {
     /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
     /// coordinate, plus `tint`.
     GrassGround { tint: [f32; 3], scale: f32 },
+    /// HD's `tech_de_ra_cloud_effect` (`rcs::layered_ground`): the albedo and the third binding,
+    /// scrolled at `first` and `second` along `u` and both at `rise` along `v` (texture units a
+    /// second), overlaid on each other and then on `tint`; its alpha is the mask on the second
+    /// coordinate set.
+    CloudOverlay {
+        tint: [f32; 3],
+        first: f32,
+        second: f32,
+        rise: f32,
+    },
+    /// HD's `emissive_alpha_heathaze_*` (`rcs::layered_ground`): the picture times `gain`, unlit,
+    /// its coordinate shifted by up to `wobble` hundredths by the noise bound third, read at
+    /// `tile` times the coordinate and scrolling `rate` a second.
+    HeatHaze {
+        gain: [f32; 3],
+        wobble: f32,
+        tile: f32,
+        rate: f32,
+    },
+    /// HD's `lambert_spec_*mult*` (`rcs::spec_mult`): the specular's colour, the sky reflection's
+    /// weight, both gated by the picture's alpha, and the weight of the emissive map bound third
+    /// (`0` where the program has none).
+    SpecMult {
+        specular: [f32; 3],
+        reflect: f32,
+        emissive: f32,
+    },
     /// HD's `animating_traffic` (`rcs::layered_ground`): the picture times `intensity`,
     /// scrolling `rate` a second along `u`, its specular map fourth at `exponent`, and the
     /// headlights third times `lights`.

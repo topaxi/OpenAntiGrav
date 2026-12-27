@@ -14,6 +14,20 @@ use crate::gpu;
 use crate::menu_gpu::Pages;
 use crate::records::Keeper;
 use crate::ship::Ship;
+use crate::turning::Turning;
+
+/// `Team Selection` as it stands, in the faces the menu loaded.
+pub fn team_list(
+    page: &TeamSelect,
+    shell: &Shell,
+    look: &Look<'_>,
+    placed: &dyn Fn(&str) -> Option<Placed>,
+) -> Option<Vec<Draw>> {
+    let rows = shell.atlases[shell::ROWS].as_ref()?;
+    let measure = oag_ui_screens::shell::fonts::text_ink(rows, shell.pens);
+    let small = shell.atlases[shell::TITLE].as_ref();
+    Some(page.draw(look, placed, &measure, (rows, small, shell.pens)))
+}
 
 pub struct Screens {
     campaign: Campaign,
@@ -22,20 +36,14 @@ pub struct Screens {
     menu_pages: Option<Pages>,
     /// `Team Selection`, while a confirmed cell waits on its team.
     team: Option<Box<Team>>,
-    /// Ships no longer shown, held while the GPU may still read them.
-    retired: Vec<(u8, Ship)>,
+    /// The team's ship, kept past the page while the GPU may still read it.
+    turning: Turning,
 }
-
-/// Frames a ship's memory is kept after it was last drawn.
-const HELD: u8 = 2;
 
 struct Team {
     for_cell: ForCell,
     /// The disc the ship's camera and pose are read from.
     archives: Option<oag_assets::Archives>,
-    /// The team the ship below was read for, whether or not it read.
-    shown: String,
-    ship: Option<Ship>,
     placed: Vec<(String, Placed)>,
     /// The campaign's pages, set aside while the team's are up.
     campaign_pages: Option<Pages>,
@@ -62,6 +70,8 @@ pub struct Host<'a> {
     pub offer: &'a Offer,
     pub pick: &'a Pick,
     pub keeper: &'a Keeper,
+    /// The hull a team flies on the RACE page's VARIANT, which `Team Selection` shows.
+    pub hull_of: &'a dyn Fn(&str) -> Option<String>,
 }
 
 impl Screens {
@@ -102,7 +112,7 @@ impl Screens {
                 placed,
                 menu_pages,
                 team: None,
-                retired: Vec::new(),
+                turning: Turning::default(),
             },
             lines,
         ))
@@ -115,10 +125,7 @@ impl Screens {
         host: &Host<'_>,
         pages: &mut Option<Pages>,
     ) -> (Asked, Vec<String>) {
-        self.retired.retain_mut(|(left, _)| {
-            *left = left.saturating_sub(1);
-            *left > 0
-        });
+        self.turning.tick();
         if let Some(team) = &mut self.team {
             let outcome = team.for_cell.update(input);
             return (
@@ -176,6 +183,7 @@ impl Screens {
         let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
         let records = host.keeper.store();
         let (page, lines) = TeamSelect::open(&Opening {
+            hull_of: host.hull_of,
             source: "disc",
             title: shell.title,
             layout: &shell.layout,
@@ -193,72 +201,41 @@ impl Screens {
         self.team = Some(Box::new(Team {
             for_cell: ForCell::new(page, Box::new(cell.clone()), difficulty),
             archives: oag_assets::Archives::open("disc", shell.title).ok(),
-            shown: String::new(),
-            ship: None,
             placed,
             campaign_pages,
         }));
         Ok(lines)
     }
 
-    /// Reads the selected team's ship when the selection has changed. The ship before it is
-    /// freed first, once the GPU is through with it: the linear heap has no room for two.
+    /// Reads the selected team's ship when the selection has changed.
     pub fn turn_ship(&mut self, host: &Host<'_>, screen: &mut gpu::Gpu) -> Vec<String> {
         let Some(team) = &mut self.team else {
             return Vec::new();
         };
-        let Some(selected) = team.for_cell.page().selected() else {
+        let page = team.for_cell.page();
+        let (Some(selected), Some(archives)) = (page.selected(), &mut team.archives) else {
             return Vec::new();
         };
-        if team.shown == selected {
-            return Vec::new();
-        }
-        team.shown = selected.to_string();
-        screen.settle();
-        team.ship = None;
-        self.retired.clear();
-        let Some(archives) = &mut team.archives else {
-            return Vec::new();
-        };
-        let started = std::time::Instant::now();
-        let read = team
-            .for_cell
-            .page()
-            .craft(archives, &host.shell.strings, host.shell.skin.space())
-            .and_then(|craft| {
-                craft
-                    .map(|craft| Ship::load(&craft, host.shell.skin.space().size))
-                    .transpose()
-            });
-        match read {
-            Ok(ship) => {
-                team.ship = ship;
-                vec![format!(
-                    "Team Selection's {} ship read in {} ms",
-                    team.shown,
-                    started.elapsed().as_millis()
-                )]
-            }
-            // A data folder made before the ships were converted shows the page without one.
-            Err(error) => vec![error],
-        }
+        let space = host.shell.skin.space();
+        self.turning.show(selected, screen, || {
+            page.craft(archives, &host.shell.strings, space)?
+                .map(|craft| Ship::load(&craft, space.size))
+                .transpose()
+        })
     }
 
     /// The ship to draw over the page: none under `Ship Help`.
     pub fn ship(&mut self) -> Option<&mut Ship> {
-        let team = self.team.as_mut()?;
-        if team.for_cell.page().help_open() {
+        if self.team.as_ref()?.for_cell.page().help_open() {
             return None;
         }
-        team.ship.as_mut()
+        self.turning.ship()
     }
 
     fn leave_team(&mut self, pages: &mut Option<Pages>) {
         if let Some(mut team) = self.team.take() {
             *pages = team.campaign_pages.take();
-            if let Some(ship) = team.ship.take() {
-                self.retired.push((HELD, ship));
-            }
+            self.turning.leave();
         }
     }
 
@@ -293,21 +270,7 @@ impl Screens {
             color: [0.0, 0.0, 0.0, 1.0],
         }];
         if let Some(team) = &self.team {
-            let measure = oag_ui_screens::shell::fonts::text_ink(rows, shell.pens);
-            list.extend(
-                team.for_cell
-                    .page()
-                    .draw(
-                        &look,
-                        &placed,
-                        &measure,
-                        (
-                            rows,
-                            shell.atlases[n3ds_drive::shell::TITLE].as_ref(),
-                            shell.pens,
-                        ),
-                    ),
-            );
+            list.extend(team_list(team.for_cell.page(), shell, &look, &placed)?);
         } else {
             let footer = self.campaign.footer();
             list.extend(self.campaign.draw(&look, &placed, (rows, None), &footer));

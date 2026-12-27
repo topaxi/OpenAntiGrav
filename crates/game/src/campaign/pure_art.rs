@@ -433,7 +433,7 @@ impl Player {
         let alpha = (since / over).clamp(0.0, 1.0);
         show.draws(since, &|src| self.placed(src))
             .into_iter()
-            .map(|draw| crate::preview::fade_draw(draw, alpha))
+            .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
             .collect()
     }
 }

@@ -349,6 +349,8 @@ mod quake_road;
 #[cfg(feature = "sound")]
 pub mod sound;
 mod sound_edges;
+#[cfg(feature = "view")]
+mod spot_lights;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
