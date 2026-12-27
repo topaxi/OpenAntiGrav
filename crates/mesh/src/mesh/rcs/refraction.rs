@@ -13,7 +13,7 @@
 //! out = fog(C + grab * W)
 //! C   = diffuse * lit + specular      (what every lit material already is)
 //! W   = diffuse.a * 0x78575769        (mt: the picture's alpha, [0.2, 0.6, 0.6])
-//! W   = 2 * 0x78575769                (cl: no picture; [1, 1, 1])
+//! W   = 0x78575769                    (cl: no picture; [1, 1, 1])
 //! ```
 //!
 //! and the output alpha is a constant, so this is not a blended surface in the
@@ -49,9 +49,13 @@
 //!   whose red is zero land on a target texel whose red is zero under it,
 //!   none under the literal one. Where the factor of two goes is not read.
 //!
-//! **Not drawn: the normal map's perturbation of the normal**, so the glass
-//! reads the target at the vertex normal's offset; it is a shimmer over the
-//! sea, and the point it moves is one unit away. Chosen, not measured.
+//! **The grab is the target's stored value, sRGB-encoded** (`refraction.wesl`): the scenery
+//! programs encode on write and the glass's unit has gamma nibble 0, as the sea's has. Read as
+//! light, every pane drew too dark (`docs/formats/rcsmaterial.md`, "The tunnel glass reads
+//! encoded values along a bent normal").
+//!
+//! `mt_tunnelrefraction`'s normal is its unit 0's A/G map, bound third by `super::hull_normal`.
+//! `cl_tunnelrefraction`'s map is RGB and is not drawn: its panes keep the vertex normal.
 //!
 //! # What it reaches
 //!
@@ -66,6 +70,14 @@ use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
+
+/// The unit both glass programs read their normal map on.
+pub(super) const NORMAL_UNIT: u32 = 0;
+
+/// Whether a program declares the engine-bound grab.
+pub(super) fn declares_the_grab(declared: &rcsmaterial::Declared) -> bool {
+    declared.samplers.iter().any(|&(h, _)| h == SCREEN_GRAB)
+}
 
 /// The engine-bound screen-colour sampler.
 pub(super) const SCREEN_GRAB: u32 = 0x88a0_df95;
@@ -96,20 +108,20 @@ fn reads_the_screen(
 
 /// The glass's glow-table entry: `weight` is the record's `W`, `picture` whether the
 /// program weights the grab by the diffuse picture's alpha, `diffuse_colour` the
-/// constant a picture-less program tints its lit term with, and `picture_scale`
-/// the factor the program multiplies a picture-weighted grab by (`refraction.wesl`).
+/// constant a picture-less program tints its lit term with, and `grab_scale`
+/// the factor the program multiplies the grab by (`refraction.wesl`).
 pub(super) fn layer(
     weight: [f32; 3],
     picture: bool,
     diffuse_colour: Option<f32>,
-    picture_scale: f32,
+    grab_scale: f32,
     bent: bool,
 ) -> Material {
     Material::of(Surface::Refraction {
         weight,
         picture,
         diffuse_colour,
-        picture_scale,
+        grab_scale,
         bent,
     })
 }
@@ -157,15 +169,15 @@ pub(super) fn refraction(
             continue;
         };
         // A program that samples a picture weights the grab by the picture's
-        // alpha; one that does not takes the grab doubled and tints its own
-        // lit term by `DiffuseColour` instead.
+        // alpha; one that does not tints its own lit term by `DiffuseColour`
+        // instead. Both double the grab and halve the sum, which leaves it whole.
         let picture = declared.samplers.iter().any(|&(h, _)| h == DIFFUSE);
         let looks = Material::of(Surface::Refraction {
             weight: [weight.value[0], weight.value[1], weight.value[2]],
             picture,
             diffuse_colour: value_of(DIFFUSE_COLOUR).map(|p| p.value[0]),
-            picture_scale: 1.0,
-            bent: false,
+            grab_scale: 1.0,
+            bent: picture && program.samples_as_packed_normal(NORMAL_UNIT as u8),
         });
         let entry = looks;
         let Some(index) = table_index(table, entry) else {

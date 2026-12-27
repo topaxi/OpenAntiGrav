@@ -3114,7 +3114,7 @@ ours was rendered again with its scenery clock shifted; no shift tried rules out
 | --- | --- |
 | Moa Therma, both directions, the glass floor and side windows | ours bright cyan and pulsing once a second; the original is dark blue at each place. Sweeping Reverse 50 % in 0.1 s steps, ours' floor green stays at 69 to 137 of 255 against the original's 38 |
 | Metropia 50 % (both directions) and 83 % | floor and side panels pulse orange or teal in ours, dark blue in the original at 0.7, 1.9 and 3.3 s shifts too; the 83 % right wall black against reflective, floor paint dark against light grey |
-| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing |
+| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing (drawn since; what is left at reverse 67 % is each puff's roll, which the pair does not record: [clouds.md](../ghidra/functions/psp-pulse-usa/clouds.md)) |
 | Sol 2 83 %, Ubermall Reverse 83 % | advert banners show a white hex pattern, or plain magenta, instead of the advert |
 | Anulpha Pass 33 % and 50 %, Reverse 17 % | a phase offset: both sides pulse green, at different times. Forward, ours is green where the original is dark and matches 1.9 s later; Reverse, the original is green where ours is dark |
 | Tech de Ra Reverse 83 % | the orange lettering on the gantry banner is missing in ours at four scenery clocks |

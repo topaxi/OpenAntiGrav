@@ -95,17 +95,64 @@ fn anulphas_chevron_binds_its_emask_wave_normal_and_offset_curve() {
         .chain(&model.alpha_tested_draws)
         .chain(&model.transparent_draws)
         .filter_map(|d| d.texture)
-        .filter(|&slot| label(&model.fifth_maps, slot).is_some())
+        .filter(|&slot| {
+            label(&model.fifth_maps, slot).is_some_and(|emask| emask.contains("chevron_emask"))
+        })
         .collect();
     // 441, 442, 474, 475, 480, 481, 483, 484: the floor's and the wall's chevrons, each
     // copy, every one through the same block.
     assert_eq!(slots_drawn.len(), 8, "drawn chevron slots {slots_drawn:?}");
     for slot in slots_drawn {
-        let emask = label(&model.fifth_maps, slot).unwrap();
-        assert!(emask.contains("chevron_emask"), "fifth: {emask}");
         let wave = label(&model.sixth_maps, slot).expect("the wave beside the emask");
         assert!(wave.contains("ds_wave_c"), "sixth: {wave}");
         let normal = label(&model.pad_masks, slot).expect("the normal map stays bound third");
         assert!(normal.contains("chevron_n"), "third: {normal}");
     }
+}
+
+/// The centre lanes pulse too: `cf_centre_plasma_pulse` masks the wave with its normal map's
+/// alpha, tints it with nothing and lights its own colour
+/// (`docs/rendering/hd-track-tone.md`, "The centre lane's pulse").
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn anulphas_centre_lane_binds_its_masked_wave_and_offset_curve() {
+    let Some((model, _)) = build() else {
+        return;
+    };
+    let rows = oag_mesh_render::mesh_render::encode::rows(&model.materials);
+    let lanes: BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .map(|v| v.slots)
+        .filter(|&w| w & slots::LIT_ALPHA == 0 && slots::material_index(w) > 0)
+        .map(slots::material_index)
+        .filter(|&i| rows[i as usize - 1].program[0] == Program::Chevron.lane())
+        .collect();
+    assert!(
+        !lanes.is_empty(),
+        "no vertex reaches the centre lane's pulse"
+    );
+    for index in lanes {
+        let entry = &rows[index as usize - 1];
+        assert_eq!(entry.tint, [1.0; 3], "the program has no `Colour`");
+        assert_eq!(entry.program[1], 2.0, "the centre lane's combine");
+        let AnimTrack::Param(track) = &model.anim_tracks[entry.offset as usize - 1] else {
+            panic!("row {} is not the offset curve", entry.offset);
+        };
+        assert!((track.sample(1.5) - 0.5).abs() < 2e-3, "fract(t / 3)");
+    }
+    let bound = |maps: &mesh::TextureSlots, needle: &str| {
+        maps.iter()
+            .flatten()
+            .filter(|t| t.label.to_ascii_lowercase().contains(needle))
+            .count()
+    };
+    // Slots 257, 264, 268, 277 and 281.
+    assert_eq!(bound(&model.fifth_maps, "cf_central_n_m"), 5);
+    assert_eq!(bound(&model.sixth_maps, "cf_wave_c"), 5);
+    assert_eq!(
+        bound(&model.pad_masks, "cf_central_n"),
+        5,
+        "the normal map stays third"
+    );
 }

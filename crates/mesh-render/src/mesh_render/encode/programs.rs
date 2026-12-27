@@ -29,6 +29,11 @@ pub(super) const PROGRAM_CHEVRON: f32 = 3.0;
 /// map (fourth and sixth), the rock fifth; the entry and the two after it carry
 /// the program's constants. See `oag_mesh::mesh::rcs::snow_rock`.
 pub(super) const PROGRAM_SNOW: f32 = 4.0;
+
+/// A [`PROGRAM_SNOW`] entry's second lane, in place of the rock's exponent, for `cf_icetunnel`:
+/// the mask counts the snow, the rock is the constant two rows on, and a rim glows on the ice.
+/// See `oag_mesh::mesh::rcs::ice_tunnel`.
+pub(super) const SNOW_ICE_TUNNEL: f32 = -1.0;
 /// `Emissive::program`'s mode for Tech de Ra's rock: tint the sand's (or the floor's) colour,
 /// offset the specular exponent, scale 1 for the floor. See `oag_mesh::mesh::rcs::rock_blend`.
 pub(super) const PROGRAM_ROCK_BLEND: f32 = 61.0;
@@ -147,6 +152,14 @@ pub(super) const PROGRAM_PICTURE_ALPHA_EMISSIVE: f32 = 12.0;
 /// `Emissive::program`'s second lane on a picture-alpha-emissive entry whose
 /// material binds a specular map third. See `oag_mesh::mesh::rcs::psp2::alpha_emissive`.
 pub const ALPHA_EMISSIVE_SPECULAR_MAP: f32 = 1.0;
+
+/// The same lane where the third binding is the material's normal map and the specular map
+/// rides the fourth. Every vertex of such a slot carries a tangent.
+pub const ALPHA_EMISSIVE_SPECULAR_FOURTH: f32 = 2.0;
+
+/// [`ALPHA_EMISSIVE_SPECULAR_FOURTH`] where the glow is the picture's colour times its alpha
+/// (`track_coloured_specular_alpha4glow`).
+pub const ALPHA_EMISSIVE_SELF_GLOW: f32 = 3.0;
 
 /// `Emissive::program`'s mode for HD's Detonator mine (`detonator_mine_normal_alpha`, both the
 /// football and the spikes): an unlit Fresnel rim, `rim^(4 sat(1 - B) + 1) / (1 - 0.9 C)` per

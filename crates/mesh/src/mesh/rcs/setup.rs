@@ -269,12 +269,22 @@ pub(super) fn material_setup(
     super::mag_wave::merge(&mut mag_emissive, ice_masks);
     // Sebenco's snow-capped rock binds six pictures: its mask third, the snow's normal
     // fourth, the rock and its normal fifth and sixth, and three entries.
-    let snow = super::snow_rock::snow_rock(
+    let mut snow = super::snow_rock::snow_rock(
         model,
         &material_variants,
         textures,
         &mut material_slots,
         &mut skins,
+        &mut emissive,
+        report,
+    );
+    // Its ice tunnel takes the same bindings but the rock, on slots of its own.
+    super::ice_tunnel::ice_tunnel(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        (&mut skins, &mut snow),
         &mut emissive,
         report,
     );
@@ -614,16 +624,17 @@ pub(super) fn material_setup(
         super::mag_wave::merge(&mut wave_maps, lit.fourth);
     }
     // `d_s_n_r`'s specular map, on the slots no program above holds.
-    let reflection_maps = super::alpha_emissive::specular_reflection(
+    let (reflection_maps, reflection_fourths) = super::alpha_emissive::specular_reflection(
         model,
         &material_variants,
         textures,
-        &mag_emissive,
+        (&mag_emissive, &wave_maps, &material_tangent),
         &mut material_slots,
         &mut emissive,
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, reflection_maps);
+    super::mag_wave::merge(&mut wave_maps, reflection_fourths);
     // A Detonator medal takes its slot and two entries, its probe as its picture and its normal
     // map third. Last: the water family would otherwise claim its slot and drop its picture.
     let medal_maps = super::medal::medal(

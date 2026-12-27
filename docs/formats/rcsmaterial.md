@@ -3727,6 +3727,8 @@ with a constant output alpha, so it is not a blended surface in the authored sen
 something that includes it. `mt_tunnelhex_d` has alpha 0 on the frame struts and 255 in the panes, which is why the
 frames stay metal and the panes show the sea. Drawn as an ordinary opaque lit surface, `C` alone is black.
 
+**Corrected 2026-12-27:** both programs double the grab and halve the sum, so `cl`'s `W` counts once ([below](#the-tunnel-glass-reads-encoded-values-along-a-bent-normal-2026-12-27-hd-obvious)).
+
 **Superseded 2026-10-07 (`hd-behind-glass`):** the grab is not the frame behind the glass but the behind-the-glass
 target, and the glass is one opaque draw that reads it; see "The behind-the-glass target is drawn" in section 3 below.
 The two-pass reading that follows is kept as the record of what was drawn until then.
@@ -3781,6 +3783,8 @@ first in the file is a map the program reads as a scalar or a normal.**
 | `track_coloured_specular_alpha4glow` (Sebenco, the solar wall, slot 102) | `ds_solarwall_n` (normal map, sampler `0x48f37f5a`, entry 0) as colour: the violet wall | the picture is `ds_solarwall_c_withglow` at unit 0 (`0x3bdc0403`, entry 2) | `0x48f37f5a` joins `skin::NOT_A_PICTURE` (confidence 85: its 5 binds disc-wide are `ds_solarwall_n`, `tracknormal`, `aadc_build_g_window_n`, `jd_chenghou_windowtrans_01_n`) |
 | `sebenco_ice` (Sebenco, the pool, slot 366 and 5 more) | `and_ice1` (purple, mean `(69,25,160)`) | `TEX H1.x ... unit0`: one lane, a specular-power scalar (`H0.w = H1.x * 296.89`). The colour is constants (`(0.0475,0.106,0.147)` deep, `(0.13,0.755,0.872)` cyan, `(0.66,0.76,1.0)` pale) lerped by the pond mask (unit 1, `.x`) and `and_snow3alpha`'s `.xyz` (unit 2), plus the paraboloid reflection (`0x9edd3243`, engine-bound) times parameters that are 0 on this material | `Program::samples_colour(unit)`; the first entry the program reads as a colour wins, then the first declared. Binds `and_snow3alpha` (white). The constant water/ice lerp is drawn since 2026-10-07: see "Water family" below |
 | `and_rocktosand` (Vineta K backdrop terrain, slot 26) | `j_rockblend5`, a red-channel blend mask, as the terrain's colour: the red shape behind the glass | mask at unit 2 (one lane), sand `and_sand_sand` unit 0, rock `and_rock4` unit 1 (colour lane `Mixed`) | opaque materials: the same `declared_picture` rule in `skin::picks`' fallback, so it binds `and_rock4` |
+
+**The solar wall again, 2026-12-27:** its `_alpha4glow` twin had since come to bind the specular map as its picture; see "The solar wall's specular map" below.
 
 **This corrects two earlier readings.** The 2026-10-07 `hd-vineta-floor` section's `sebenco_ice` change (`and_ice2` ->
 `and_ice1`, "no reference frame taken") **was wrong**: `and_ice1` is the purple scalar map; the reference pool is white with
@@ -5871,6 +5875,10 @@ alpha (`MAD H2.xyz, H2, H4.wwww, H3` @0x5e). The albedo's alpha is solid, so the
 gloss-in-alpha mask drew a full-strength lobe: Ubermall Reverse's left road edge was a white
 band over its dark lanes. Confidence 90.
 
+**The normal map was missed** (2026-12-27): the program reads it on unit 2, not unit 1. See
+"Ubermall's road reads its normal map on unit 2" below, which also moves the specular map to the
+fourth binding.
+
 The map now rides the third binding under the entry `dn_diffuse_specular_emiss` uses, with no
 glow colour (`mesh::rcs::alpha_emissive::specular_reflection`); only Ubermall and its reverse
 ship it (83 and 63 material slots, none unread). On the reverse 83 % frame, mean absolute grey
@@ -6075,3 +6083,119 @@ none of those two circuits' places got worse.
 On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
 69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
 masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.
+
+## The solar wall's specular map (2026-12-27, `hd-obvious`)
+
+Sebenco Climb's banked walls (`track_coloured_specular`, and `_alpha4glow` in the shade) drew a white
+band where the sun hits them, and white chevrons where it does not. Fragment block #7 of the first
+(`@0x6b10`) and of the second (`@0x5490`), `scripts/ps3-microcode.py fp-file`, confidence 95:
+
+```text
+N    = unit 1 as a tangent normal                                              @0x00..@0x21
+lobe = (N.H)^32 sat(8 N.L) lightmap.a sun.a sun                                @0x27..@0x3a
+rgb  = fog(light D + [D D.a, _alpha4glow only] + lobe S.rgb) / 2      D unit 0, S unit 2
+```
+
+`S` is the sampler `Specular` (`0xf476bff0`, `ds_solarwall_s` and `ds_solarsurface_s`). Three things
+were wrong, one behind the other:
+
+1. **`S` was not bound**, because the third binding holds the normal map: it now rides the fourth
+   (`LobeMap::Fourth`, the same row as "The specular map of `d_s_n_r`").
+2. **On `_alpha4glow` `S` was the picture.** Its file order is normal, `S`, picture. `Specular` joins
+   `skin::NOT_A_PICTURE`; its 41 binds on the five circuits dumped are the two `_s` maps.
+3. **`D D.a` was not drawn** (`LobeMap::FourthSelfGlow`): the chevrons light themselves in the shade.
+   The Zone variants (blocks #15 to #19) have no such term.
+
+`S`'s gamma is the colour units' decode: **chosen, not measured**. The census moves three program keys
+(233, 53 and 4 chunks), all Sebenco's.
+
+**2048: ported** (`nova_phong`, the same two files in DLC1). **Omega: checked, applies, not wired**:
+it draws `track_coloured_specular_displacement*` (239 chunks) and `mr_coloured_specular` (86) generic.
+
+## Sebenco's ice tunnel (2026-12-27, `hd-obvious`)
+
+`cf_icetunnel` (one slot per direction, 17,133 triangles) drew its first sampler as a flat grey picture.
+The program is the snow-capped rock's combine with the mask turned round and a constant in place of
+the rock; block #5 `@0x30e0`, confidence 93:
+
+```text
+m    = and_snow_ice_transition(second pair).x             1 is snow
+N    = lerp(and_ice_norm(uv 0x591c1bc2), cf_ice2_norm(uv), m)
+snow = lerp(0x4042b6e6, and_snow4alpha(uv).rgb, N.V)
+d    = lerp(0xef8869cd, snow, m)
+rim  = 0.3 sat(1 - N.V)^6 (1 - m)                          unlit
+rgb  = fog(light d + rim + (N.H)^0x244cd369 sat(8 N.L) sun.a snow.a 0x54d8a0ff sun) / 2
+```
+
+The vertex program (`@0x2e30`) sends the light raised to `lightmapPower` and scaled, the prelit alpha as
+the sun mask, and attribute `0x1aefe524`'s two pairs. It draws under the rock's program (`mesh::rcs::ice_tunnel`,
+the row's second lane negative), so no other pipeline compiles it. The rim is the white ripple on every
+ring of the tunnel.
+
+**2048: checked, differs**: DLC1's Sebenco ships `IceCaveTEST` and no `cf_icetunnel`. **Omega:
+checked, differs**: `rt_icetunnel`, a refraction (its page).
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `sebenco-climb/lap-17` | 0.125 | 0.070 |
+| `sebenco-climb/lap-83` | 0.116 | 0.069 |
+| `sebenco-climb/lap-67` | 0.051 | 0.032 |
+| `sebenco-climb-reverse/grid` | 0.141 | 0.085 |
+| `sebenco-climb-reverse/lap-67` | 0.079 | 0.034 |
+| `sebenco-climb-reverse/lap-33` | 0.064 | 0.054 |
+
+All twelve Sebenco places get better. Pinned by `hd_snow_rock_lit_path` (both laws, no game content),
+`hd_snow_rock_ground_truth` and `hd_lightmapped_albedo_ground_truth`.
+
+## Ubermall's road reads its normal map on unit 2 (2026-12-27, `hd-obvious`)
+
+`d_s_n_r` and `d_s_n_r_uvflip`, block #7 (`@0xab10`, `@0x6190`): `@0x00 TEX R3.xyz, f[TC4] unit2`, `2t - 1` on all
+three lanes into the tangent frame, and every light term after it takes that normal. `mesh::rcs::hull_normal`
+looked at unit 1 alone, which here is `D_Specular_A_Reflection`, so 232 submeshes of road and wall (its census
+row) were lit flat. The road's wide grey band, its grooves and its thin bright lines are in `ds_surface_plain_n`: the picture
+holds three plain stripes. The normal map now goes third and the specular map fourth
+(`alpha_emissive::specular_reflection`'s bumped path). Confidence 95: read to the instruction, and the picture agrees.
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `ubermall/lap-67` | 0.093 | 0.057 |
+| `ubermall/lap-17` | 0.094 | 0.080 |
+| `ubermall-reverse/lap-17` | 0.083 | 0.039 |
+| `ubermall-reverse/lap-67` | 0.075 | 0.063 |
+| `ubermall-reverse/lap-33` | 0.065 | 0.056 |
+
+None of the twelve Ubermall places gets worse. Pinned by
+`ubermalls_road_binds_its_normal_map_beside_its_specular_map`. **Omega: checked, applies, not wired** (169 chunks of
+`d_s_n_r` and `d_s_n_r_displacment_2out` draw generic there). **2048: checked, applies, not wired**: DLC1 ships the file; its
+Vita program was not read.
+
+## The tunnel glass reads encoded values along a bent normal (2026-12-27, `hd-obvious`)
+
+Vineta K's panes were too dark, too contrasty and too flat (`vineta-k/lap-67`). Three faults in
+"The behind-the-glass target is drawn", all in how the glass reads its target:
+
+1. **The grab is the stored value, not light (90).** The glass binds the target with address word `0x60030303`, gamma
+   nibble 0 (read live, that section), and the scene's programs encode to sRGB on write (`SET_SHADER_PACKER` 1,
+   [renderer.md](../ghidra/functions/ps3-hdfury-eu/renderer.md)). It is the surface the sea reads raw
+   ([water.md](../rendering/water.md), "The planar reflection, drawn"), which already had this rule. Ours decoded it.
+   The packer word on the 640x360 pass itself was not read; the picture settles it: the sky through the top left
+   pane, `(60, 130, 140)` in the original, was `(25, 75, 90)`.
+2. **The sample point follows the hex normal map (95).** Unit 0's A/G map with `z` rebuilt (`@0x00` to `@0x1a`) bends the
+   normal the point is pushed along, and the light takes it too. This is the rippled look of the panes. HD now sets the flag 2048's
+   glass has (`Surface::Refraction::bent`).
+3. **`cl_tunnelrefraction`'s grab counts once, not twice (90).** Both programs double the grab (`mt` `@0x41`, `cl` `@0x48`) and
+   both halve the sum. The earlier reading took `cl`'s `x2` and missed `mt`'s and the `/2`.
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `vineta-k/lap-67` | 0.088 | 0.052 |
+| `vineta-k/lap-33` | 0.053 | 0.050 |
+| `vineta-k-reverse/lap-17` | 0.093 | 0.057 |
+| `vineta-k-reverse/lap-33` | 0.097 | 0.067 |
+| `vineta-k-reverse/lap-50` | 0.042 | 0.034 |
+| `vineta-k-reverse/lap-69` | 0.058 | 0.047 |
+
+None of the twelve Vineta K places gets worse. Pinned by `only_2048s_glass_squares_the_texel_it_grabs` (the encoded row, no
+game content) and `the_hex_glass_bends_with_its_normal_map`. **Not drawn:** `cl`'s own normal map (an RGB map, 48 triangles) and
+the target's 5-6-5 rounding. **2048: checked, differs**: its glass squares what it reads and already bends. **Omega: checked,
+differs**: it draws 2048's record over a float target.

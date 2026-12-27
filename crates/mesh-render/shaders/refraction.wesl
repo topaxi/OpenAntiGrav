@@ -3,7 +3,7 @@
 // behind-the-glass target read at the point one unit along the surface normal (the
 // normal-mapped one where the program bends it), projected through `scene.refraction`.
 
-import oag_shaders::target::{decode, encode, linear_out, square_decode, target_in};
+import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler, sky_probe_tex};
 import package::fog::{fogged, plus_after_fog};
 import package::pure_sea::{is_enhanced_pure_sea, is_pure_sea, pure_sea, sea_fogged};
@@ -64,7 +64,7 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     let tint = emissive_tint(slot);
     let weight = emissive_scale(slot);
     // `mt_tunnelrefraction` weights the grab by its picture's alpha (rate 1),
-    // `cl_tunnelrefraction` by a constant 2 (scale) and its lit term by
+    // `cl_tunnelrefraction` by a constant (scale) and its lit term by
     // `DiffuseColour` (offset).
     // Omega's `rt_icetunnel` (`Program::IceGlass`, mode 10) weights the grab by the vertex
     // colour's red (carried in `colour.a`) instead, and pushes the sample point
@@ -76,7 +76,7 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // The point the program projects: the surface pushed one unit along its
     // normal (`distortion.z` = -1 negating a negated normal, live on the
     // capture). `mt_tunnelrefraction` takes the normal-mapped normal, so its sample point
-    // waves with the map (`Lit::bent`); HD's map offset is not drawn.
+    // waves with the map (`Lit::bent`).
     let flat = in.normal * inverseSqrt(max(dot(in.normal, in.normal), 1e-12));
     let n = select(flat, lit_pixel.bent, dot(lit_pixel.bent, lit_pixel.bent) > 0.5);
     let clip = scene.refraction * vec4<f32>(in.world + n * reach, 1.0);
@@ -89,6 +89,9 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // (docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md, "The target holds linear
     // light and the glass squares it").
     let clamped = clamp(stored, vec3<f32>(0.0), vec3<f32>(1.0));
-    let grab = select(stored, clamped * clamped, square_decode > 0.5);
+    // HD's target holds sRGB-encoded values and its glass reads them as they are, as its sea does
+    // (docs/formats/rcsmaterial.md, "The tunnel glass reads encoded values along a bent normal").
+    let raw = select(stored, encode(clamped), encoded_out > 0.5);
+    let grab = select(raw, clamped * clamped, square_decode > 0.5);
     return plus_after_fog(fogged(lit * tint.w + grab * w, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog);
 }

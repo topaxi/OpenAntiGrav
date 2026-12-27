@@ -67,10 +67,11 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
         for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
             let v = &model.vertices[i as usize];
             let index = slots::material_index(v.slots) as usize;
-            if index == 0
-                || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
-                    != Program::Snow.lane()
-            {
+            let program = (index > 0).then(|| {
+                oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program
+            });
+            // The ice tunnel draws under the same program, its second lane negative.
+            if program.is_none_or(|p| p[0] != Program::Snow.lane() || p[1] < 0.0) {
                 continue;
             }
             drawn.insert(slot);
@@ -127,4 +128,34 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
             assert!(label(slots, slot).is_some(), "slot {slot}: no {what}");
         }
     }
+}
+
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn sebencos_ice_tunnel_binds_its_law_and_its_masks_pair() {
+    let Some((model, report)) = build() else {
+        return;
+    };
+    assert_eq!((report.ice_tunnel_bound, report.ice_tunnel_unread), (1, 0));
+    let tunnel = |v: &&mesh::GpuVertex| {
+        let index = slots::material_index(v.slots) as usize;
+        index > 0
+            && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program
+                == [Program::Snow.lane(), -1.0]
+    };
+    let drawn: Vec<_> = model.vertices.iter().filter(tunnel).collect();
+    assert!(drawn.len() > 1000, "{} vertices", drawn.len());
+    assert!(
+        drawn.iter().all(|v| v.tangent != 0),
+        "a vertex with no tangent"
+    );
+    let pairs: BTreeSet<_> = drawn
+        .iter()
+        .map(|v| v.texcoord2.map(f32::to_bits))
+        .collect();
+    assert!(
+        pairs.len() > 100,
+        "the mask's pair is missing: {}",
+        pairs.len()
+    );
 }
