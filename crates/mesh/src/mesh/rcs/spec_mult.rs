@@ -10,6 +10,10 @@
 //! the circuit's sky map (`mesh::sky_paraboloid`) at the reflected view. The material lists its
 //! emissive map first, so the picture is bound here by its own sampler. `ColourMult` is
 //! [`super::picture_tint`]'s.
+//!
+//! `outersurround01` weighs the same lobe by `D.a` times its own colour, `0x9fc347ff`, which is
+//! zero on the adverts it also dresses (`docs/formats/rcsmaterial.md`, "The lobe masks the
+//! authored exponents need").
 
 use std::sync::Arc;
 
@@ -23,11 +27,15 @@ use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
 
 /// The families whose lit programs were read.
-const FAMILIES: [&str; 3] = [
+const FAMILIES: [&str; 4] = [
     "lambert_spec_mult",
     "lambert_spec_reflect_mult",
     "lambert_spec_reflect_mult_emissive",
+    SURROUND,
 ];
+const SURROUND: &str = "outersurround01";
+/// `outersurround01`'s specular colour.
+const SURROUND_SPEC: u32 = 0x9fc3_47ff;
 /// `Texture1`.
 const PICTURE: u32 = 0x3bdc_0403;
 const EMISSIVE: u32 = 0xfa79_b1cd;
@@ -35,21 +43,6 @@ const EMISSIVE: u32 = 0xfa79_b1cd;
 const SPEC_MULT: u32 = 0x8ed3_2c39;
 const REFLECT_MULT: u32 = 0xd581_4b74;
 const EMISSIVE_MULT: u32 = 0x464a_c094;
-/// `Constant1`.
-const EXPONENT: u32 = 0x7611_a2d8;
-
-/// The specular exponent of a material whose lit programs were read: `Constant1` patches the
-/// `MUL` between their `LG2` and `EX2`.
-pub(super) fn exponent(material: &rcsmodel::Material) -> Option<f32> {
-    FAMILIES
-        .contains(&super::emissive::family(material))
-        .then_some(())?;
-    material
-        .parameters
-        .iter()
-        .find(|p| p.hash == EXPONENT)
-        .map(|p| p.value[0])
-}
 
 /// Writes each admitted slot's entry and binds its picture, and returns the third bindings: the
 /// emissive maps. A slot whose values are the generic path's own (specular white, no reflection,
@@ -149,11 +142,16 @@ fn read(
         let [r, g, b] = value(hash)?;
         (r == g && g == b).then_some(r)
     };
-    if !fragment.parameters.contains(&SPEC_MULT) {
+    let spec = if super::emissive::family(material) == SURROUND {
+        SURROUND_SPEC
+    } else {
+        SPEC_MULT
+    };
+    if !fragment.parameters.contains(&spec) {
         return None;
     }
     Some(Surface::SpecMult {
-        specular: value(SPEC_MULT)?,
+        specular: value(spec)?,
         reflect: weight(REFLECT_MULT)?,
         emissive: weight(EMISSIVE_MULT)?,
     })

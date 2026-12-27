@@ -345,7 +345,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             &crate::scene::early::Staged {
                 light,
                 circuit_lighting: options.circuit_lighting,
-                disc_lod_bias: title.looks.every_texture_lod_levels(),
+                looks: title.looks,
                 zone_grade: zone_grade.clone(),
                 hd_bloom,
                 omega_tonemap,

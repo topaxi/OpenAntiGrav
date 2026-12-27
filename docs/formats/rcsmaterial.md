@@ -6013,3 +6013,65 @@ the place's mean grey difference:
 All three families ship on Tech De Ra only (every HD/Fury archive listed); no picture of another
 circuit moves, and none of the 144 places gets worse. Pinned by `hd_rock_blend_ground_truth` and
 three pixel tests in `hd_shadowed_track_redraw`.
+
+## The exponent is whatever patches the `MUL` (2026-12-27)
+
+A lit program computes `pow(N.H, e)` as `LG2`, `MUL`, `EX2`. The engine overwrites the `MUL`'s
+constant at draw time with a parameter of the material instance, so `e` is that parameter's
+value whatever its name, and the literal in the file (often `0.0`) only counts where nothing
+patches the slot. `oag_rcs::rcsmaterial::fragment::Program::specular_exponent_parameter` names
+it; `mesh::rcs::skin::light_inputs::specular_exponent` reads it. A list of known hashes is not
+needed. Confidence 85 (static read; no program was traced live).
+
+Finding the chain needs four properties of the microcode, each of which cost materials their
+exponent:
+
+- **A half register and a full one are two files.** A write to `H2` leaves `R2` alone
+  (`nitro_body_new`, `dc_windows_a`, `nr_greyscale2colour`).
+- **`LG2` and `EX2` are scalar: they read lane x of the swizzled source**, whatever they write.
+  A `MUL` belongs to the chain only if it reads a lane the `LG2` wrote (`dc_whiteplastic`,
+  `mageffect08`).
+- **`N.H` of an unnormalised `H` is a saturated `DIVSQ`** of the `DP3` by `|H|`
+  (`jd_simplespecular`'s shape; most hull and circuit materials patch it).
+- **A `MOV` of a register onto itself** between the dot and the `LG2` is nothing
+  (`lambert_spec_reflect_mult`).
+
+Census over every HD/Fury model (15,762 material slots, `scene_from` on each `.vex` with a
+sibling `.rcsmodel`): every slot that moved went from the stand-in 32 to an authored value, none
+the other way. The Nitro hulls draw 260; Amphiseum and Modesto Heights' `base_diffusespecular`
+and `cf_diff_spec` draw 0.01 to 100; Moa Therma's `dc_whiteplastic` 80. One row per thread
+family is pinned by `mesh-render/tests/hd_specular_exponent_ground_truth.rs`.
+
+What still draws 32 with a parameter that looks like an exponent: programs whose power reads an
+`ADD_sat` or a `DIV_sat` rather than a half-vector dot (`flame_test`, `holographic_test`,
+`detonator_*`), which are rims and fades, not Blinn terms (not traced live), and
+`mr_diffuse_emissive_alpha_glow_specular` (below).
+
+2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs. Their
+shader censuses and model digests are unchanged by it.
+
+## The lobe masks the authored exponents need (2026-12-27)
+
+A low authored exponent spreads the lobe over the whole surface, so a mask the program applies
+and ours did not now shows. Each was found as a tour place that got worse, and read in the
+program. Confidence 90 (static reads, scores below).
+
+| Family | Lobe is multiplied by | Where it rides |
+|---|---|---|
+| `mt_diffuse_specular`, `pb_diffusealfa4opacity_specscalar` | the `_s` map, sampler `0x152839b8` | third binding, as `d_s_n_r`'s map |
+| `cf_diff_spec`, `base_diffusespecular` (the same programs) | `SpecularTexture` | the same |
+| `art2_basic` | its own picture's colour | the same |
+| `outersurround01` | the picture's alpha times `0x9fc347ff`, zero on the adverts it also dresses | `spec_mult` |
+
+`mr_diffuse_emissive_alpha_glow_specular` multiplies its lobe by the picture's alpha times
+`0xeca14ca6` (about 0.04), and its slot's glow entry leaves no room for that colour, so it stays
+at 32 (`light_inputs::UNMASKED`): at its authored 1 Vineta K Reverse's 83 % place scored 0.15
+grey worse.
+
+Thirteen slots of that pair of names on Modesto Heights (9) and Amphiseum (4) already hold an
+additive picture entry, so their map cannot bind: they draw their authored exponent unmasked, and
+none of those two circuits' places got worse.
+
+On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
+69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
+masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.

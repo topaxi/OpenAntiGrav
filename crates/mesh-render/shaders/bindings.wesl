@@ -163,6 +163,12 @@ override emissive_rows: u32 = 1u;
 // alone, and so kept every title's program branches. 1.0, the table deciding, by default.
 override programs_present: f32 = 1.0;
 
+// **Whether a spot lamp can reach any surface this pipeline shades** (`Scope::spot_lamps`):
+// 0.0 on a title with no authored lamps and a circuit without a table, so `spot_sum` and the
+// highlight it feeds are constant zeros the driver drops. 1.0, the table's count deciding,
+// by default.
+override spot_lamps: f32 = 1.0;
+
 // **Whether any row of `emissives` is a weapon glow's** (`weapon_glow.wesl`, program 44;
 // `mesh_render::specialise::weapon_glow_rows`). It has a constant of its own because the programs
 // from 63 up share one bit of `program_codes_hi`, and a craft's pipelines keep every bit: without

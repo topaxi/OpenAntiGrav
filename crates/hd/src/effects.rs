@@ -448,6 +448,12 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
+    // The circuit's `.rcsmodel` carries a light table and its programs read `textureSpot`
+    // (`docs/rendering/hd-spot-lights.md`, "What the disc ships").
+    spot_lamps: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     // The RSX texture filter word `0x02063e80` on 2,619 + 3,935 binds of Anulpha
     // Pass and The Amphiseum is trilinear with a `-1.5` bias: the request is read
     // off the original. Applied everywhere on the maintainer's decision
@@ -558,6 +564,8 @@ mod tests {
     #[test]
     fn hd_halves_its_lit_output_and_pulse_does_not() {
         assert!(LOOKS.lit_output_halved.applies_everywhere());
+        // Off here, every HD race would compile its lamps out until its circuit's table is read.
+        assert!(LOOKS.spot_lamps.applies_everywhere());
         assert_eq!(LOOKS.lit_output_halved.origin, Origin::Measured);
         assert!(!Looks::unread(SHIELD).lit_output_halved.applies_everywhere());
     }
