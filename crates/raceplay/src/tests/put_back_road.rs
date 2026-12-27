@@ -54,16 +54,16 @@ fn ticks_against_the_lap(race: &mut Race) -> usize {
     (0..WATCHED)
         .filter(|_| {
             race.tick(&PlayerInputs::none());
-            let ship = &race.core.sim.world.ships[0];
-            let body = &ship.physics.body;
-            let hint = ship.standing.course_index.map(|i| i as usize);
-            let along = race
-                .core
+            let body = &race.core.sim.world.ships[0].physics.body;
+            // The spline's nearest sample rather than the lap tracker's road, whose memory
+            // is still of the place the craft was taken from. Beside an arm it is the arm's.
+            race.core
                 .sim
-                .course
-                .as_deref()
-                .and_then(|c| c.travel_direction(body.position, hint));
-            along.is_some_and(|a| body.linear_velocity.dot(a) < -20.0)
+                .spline
+                .nearest(body.position)
+                .is_some_and(|(_, sample, _)| {
+                    body.linear_velocity.dot(Vec3::from_array(sample.tangent)) < -20.0
+                })
         })
         .count()
 }
