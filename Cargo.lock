@@ -3114,6 +3114,7 @@ dependencies = [
  "oag-mesh",
  "oag-pob",
  "oag-pulse",
+ "oag-pure",
  "oag-schema",
  "oag-testdata",
  "oag-texture",
