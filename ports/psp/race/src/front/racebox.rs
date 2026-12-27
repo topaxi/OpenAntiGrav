@@ -73,6 +73,9 @@ impl Front {
     /// where this data holds none of them.
     pub(super) fn start_racebox(&mut self) -> Option<(Choice, Power)> {
         self.resume_campaign = None;
+        if !n3ds_drive::menu::pages_pick_circuit_and_team(self.offer.title()) {
+            return self.race_picked();
+        }
         self.keep();
         self.say_loading();
         self.entering = Some(Open::Track);

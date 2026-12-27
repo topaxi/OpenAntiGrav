@@ -96,6 +96,39 @@ pub fn hide_racebox(
     Ok(())
 }
 
+/// Whether RACE's START on a console leads through the disc's Track Select and Team Selection,
+/// which is where the circuit and team are then picked: a title whose campaign is a grid.
+#[must_use]
+pub fn pages_pick_circuit_and_team(title: &oag_title::Title) -> bool {
+    title.campaign.definition_entry.is_some()
+}
+
+/// Takes TEAM and TRACK off the RACE page of `definition`, a tree built from `support`, where
+/// those pages pick them.
+///
+/// # Errors
+///
+/// The list does not read.
+pub fn drop_picked_rows(
+    definition: &mut Definition,
+    title: &'static oag_title::Title,
+    support: &str,
+) -> Result<(), String> {
+    if pages_pick_circuit_and_team(title) {
+        let without = support
+            .replace(
+                "serves setting:race.team\n",
+                "lacks setting:race.team picked on Team Selection\n",
+            )
+            .replace(
+                "serves setting:race.track\n",
+                "lacks setting:race.track picked on Track Select\n",
+            );
+        definition.adapt_to_host(title, &parsed(&without)?);
+    }
+    Ok(())
+}
+
 /// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
 /// the port serves, as the desktop opens it over a parked race.
 ///
