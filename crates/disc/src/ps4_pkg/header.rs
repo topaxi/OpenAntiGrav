@@ -3,10 +3,11 @@
 
 use std::path::Path;
 
-use super::crypto::{aes_cbc_decrypt, rsa_decrypt, sha256};
+use super::crypto::{aes_cbc_decrypt, rsa_decrypt};
 use super::keys;
 use super::layers::{FileSource, Source, bad};
 use crate::error::Result;
+use crate::sha256::sha256;
 
 /// The package magic, `\x7fCNT`.
 pub const MAGIC: [u8; 4] = *b"\x7fCNT";

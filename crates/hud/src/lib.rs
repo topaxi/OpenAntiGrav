@@ -89,6 +89,8 @@ pub mod sprite;
 pub mod start_countdown;
 pub mod start_word;
 mod sub_weapon;
+// The console targets link no SVG renderer (`svg_absent.rs`).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), path = "svg_absent.rs")]
 pub mod svg;
 pub mod sway;
 mod text_rules;

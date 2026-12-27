@@ -536,6 +536,8 @@ fn warning_slot(cx: &IconFrame<'_>, side: crate::incoming::Side) -> Option<Slot>
 /// drawn at in the warning slot of `side`, so a loader can rasterise it at exactly that many
 /// pixels. `None` where the layout has no such slot.
 #[must_use]
+// Only `svg.rs` asks, which the console targets replace.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), allow(dead_code))]
 pub fn warning_icon_size(
     cx: IconFrame<'_>,
     side: crate::incoming::Side,
