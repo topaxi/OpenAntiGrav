@@ -6047,7 +6047,8 @@ What still draws 32 with a parameter that looks like an exponent: programs whose
 `detonator_*`), which are rims and fades, not Blinn terms (not traced live), and
 `mr_diffuse_emissive_alpha_glow_specular` (below).
 
-2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs.
+2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs. Their
+shader censuses and model digests are unchanged by it.
 
 ## The lobe masks the authored exponents need (2026-12-27)
 
