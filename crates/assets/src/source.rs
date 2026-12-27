@@ -308,6 +308,8 @@ pub struct Archives {
     /// drains them. Only layer answers are kept: a disc read is the ordinary
     /// case and would drown the line that matters.
     pub layer_hits: Vec<LayerHit>,
+    /// Where the source's own files are ([`Self::program_picture`]).
+    pub(crate) home: crate::program_picture::Home,
 }
 
 impl Archives {
@@ -481,6 +483,10 @@ impl Archives {
             mods: Vec::new(),
             fallback: None,
             layer_hits: Vec::new(),
+            home: crate::program_picture::Home {
+                source: source.to_string(),
+                disc,
+            },
         })
     }
 

@@ -1236,6 +1236,7 @@ impl Session {
                 stage.drawn_ticker_elapsed(),
             ));
         }
+        list.extend(self.save_screen(overlay_space, overlay_rect));
         // The pointer, last of all, so it is over the overlay's own text
         // too. Only where a pointer means something - see
         // `Session::shows_cursor` - and only while there is a mouse over
@@ -1426,8 +1427,14 @@ impl Session {
     /// Puts the current title's cursor on the overlay's sheet, once per
     /// title: the chooser's own until a shell exists, the title's after.
     /// See `crate::cursor`.
-    fn refresh_cursor(&mut self) {
-        let title = self.shell.as_ref().map(|shell| shell.title.name);
+    pub(super) fn refresh_cursor(&mut self) {
+        // The front end's sheet too: a style or a release changes the save icon under one name.
+        let title = self.shell.as_ref().map(|shell| {
+            (
+                shell.title.name,
+                std::sync::Arc::as_ptr(&shell.sprites).addr(),
+            )
+        });
         if title == self.cursor_title {
             return;
         }
@@ -1436,7 +1443,8 @@ impl Session {
             .shell
             .as_ref()
             .map_or(crate::cursor::LAUNCHER, |shell| shell.title.cursor);
-        self.cursor_sheet = crate::cursor::sheet(svg);
+        self.cursor_sheet =
+            crate::cursor::sheet(svg, self.shell.as_ref().map(|shell| &*shell.sprites));
         self.overlay
             .set_sprites(&self.gpu.device, &self.gpu.queue, &self.cursor_sheet);
     }

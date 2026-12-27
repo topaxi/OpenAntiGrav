@@ -12,6 +12,12 @@ that reconstitutes the original.
 What this project distributes is *code* that reads formats, and *documentation*
 that describes them. Users supply their own legally obtained copies.
 
+## What is read from a program
+
+One picture, Wipeout Pure's save icon, is read at run time from the player's own disc's
+`BOOT.BIN`: its bytes only, checked by hash, never code and never committed
+([ADR-0136](../architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md)).
+
 ## No circumvention
 
 **Decision (2026-12-15): We do not break or decrypt any copy protection or

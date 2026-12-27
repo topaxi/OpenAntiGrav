@@ -527,7 +527,7 @@ pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
 pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
-pub use hud::{hud_layout, splice_assist_indicator};
+pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]

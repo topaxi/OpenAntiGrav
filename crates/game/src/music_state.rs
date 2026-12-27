@@ -16,6 +16,8 @@
 //! starts where it normally does. Headless captures call none of this, the way
 //! they never call `records::save`.
 
+use crate::save_report::{self, Retry};
+use oag_ui::save_notice::Source;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -168,17 +170,25 @@ fn restore(audio: &mut Audio, discs: &MusicDiscs, saved: &RaceMusicState) {
 static WRITER: std::sync::Mutex<Option<oag_thread::Task<()>>> = std::sync::Mutex::new(None);
 
 /// [`store_to`] on a thread of its own: the frame that saves never waits on the disk.
-fn write_in_background(path: PathBuf, title: String, state: RaceMusicState) {
+pub(crate) fn write_in_background(path: PathBuf, title: String, state: RaceMusicState) {
     let mut writer = WRITER
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let earlier = writer.take();
+    let pending = save_report::pending(Source::Music);
     *writer = Some(oag_thread::Task::spawn("music-save", move || {
+        let _pending = pending;
         if let Some(mut earlier) = earlier {
             let _joined = earlier.join();
         }
-        if let Err(e) = store_to(&path, &title, &state) {
-            warn!("could not save the race music place: {e:#}");
+        let stored = save_report::testing::check(Source::Music)
+            .and_then(|()| store_to(&path, &title, &state));
+        match stored {
+            Ok(()) => save_report::succeeded(Source::Music),
+            Err(e) => {
+                warn!("could not save the race music place: {e:#}");
+                save_report::failed(Retry::Music { path, title, state });
+            }
         }
     }));
 }

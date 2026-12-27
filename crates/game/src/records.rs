@@ -38,6 +38,8 @@
 //! - **Nothing here ever panics.** [`load`] has no `Result`: every failure it
 //!   can hit degrades to an empty [`Store`] plus a logged line.
 
+use crate::save_report::{self, Retry};
+use oag_ui::save_notice::Source;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -269,6 +271,16 @@ fn write_file(store: &Store) -> Result<()> {
 }
 
 fn write_to(path: &std::path::Path, store: &Store) -> Result<()> {
+    let written = write_text(path, store);
+    match &written {
+        Ok(()) => save_report::succeeded(Source::Records),
+        Err(_) => save_report::failed(Retry::Records),
+    }
+    written
+}
+
+fn write_text(path: &std::path::Path, store: &Store) -> Result<()> {
+    save_report::testing::check(Source::Records)?;
     let text = store.to_text()?;
     if let Some(parent) = path.parent() {
         crate::profile::create_dir_all(parent)
@@ -311,7 +323,9 @@ fn save_in_background_to(path: PathBuf, store: &Store) {
             Ok(mut waiting) => *waiting = Some((path, store.clone())),
             Err(_) => return,
         }
-        let task = oag_thread::Task::spawn("records-save", || {
+        let pending = save_report::pending(Source::Records);
+        let task = oag_thread::Task::spawn("records-save", move || {
+            let _pending = pending;
             let Ok(_writing) = WRITING.lock() else {
                 return;
             };

@@ -238,6 +238,8 @@ pub struct State {
     /// dismissed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
+    /// The save notice's line, when one is up.
+    pub save: Option<String>,
     /// The end-of-race screen on top, `photo` for `Race End Photo` and `other` for the rest,
     /// on `stage=race` once the race has ended with an end-of-race flow built.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -437,6 +439,7 @@ impl State {
             "replay_follow" => one(self.replay_follow.clone()),
             "replay_hud" => one(self.replay_hud.clone()),
             "notice" => one(self.notice.clone()),
+            "save" => one(self.save.clone()),
             "endrace" => one(self.endrace.clone()),
             "standings" => one(self.standings.clone()),
             "demo" => one(self.demo.clone()),
@@ -554,6 +557,7 @@ impl State {
                 | "replay_follow"
                 | "replay_hud"
                 | "notice"
+                | "save"
                 | "endrace"
                 | "standings"
                 | "demo"
