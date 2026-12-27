@@ -69,8 +69,11 @@ pub(super) fn track_entries(
                 (None, _) => ["-".into(), empty(), empty()],
             };
             let info = if zone_panel {
-                let [zones, score] =
-                    crate::scoreboard::zone_panel_rows(title.name, &track.entry_name(), &records);
+                let [zones, score] = oag_raceplay::ship_select::tracks::zone_panel_rows(
+                    title.name,
+                    &track.entry_name(),
+                    &records,
+                );
                 let [distance, _, _] = info;
                 [distance, zones, score]
             } else {

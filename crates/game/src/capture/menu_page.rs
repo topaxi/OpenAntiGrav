@@ -1218,7 +1218,7 @@ pub(super) fn picker_page(
         };
         let hint = |entry: &Entry| {
             let track = tracks.iter().find(|track| track.id == entry.id)?;
-            crate::unlock::refused_hint(title, track, raced)
+            oag_raceplay::ship_select::tracks::refused_hint(title, track, raced)
         };
         let refused = picker.entries().iter().map(hint).collect();
         picker = picker.with_refused(refused);
