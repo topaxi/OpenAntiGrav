@@ -109,7 +109,10 @@ pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
 #[must_use]
 pub fn inset_list(list: &[Draw], scale: f32, space: Space) -> std::borrow::Cow<'_, [Draw]> {
     match placement(space, scale) {
-        Some(at) => list.iter().filter_map(|draw| inset(draw, &at, space)).collect(),
+        Some(at) => list
+            .iter()
+            .filter_map(|draw| inset(draw, &at, space))
+            .collect(),
         None => list.into(),
     }
 }

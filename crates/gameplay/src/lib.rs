@@ -24,6 +24,7 @@ pub mod hash;
 pub mod input;
 pub mod pad_meter;
 pub mod spawn;
+pub mod triggers;
 pub mod weapon_shield;
 pub mod world;
 
