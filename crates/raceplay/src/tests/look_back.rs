@@ -87,7 +87,7 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
     assert!(race.hud_shown());
     race.set_look_back(true);
     assert!(!race.hud_shown());
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     assert!(race.hud_shown());
 }
 

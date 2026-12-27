@@ -107,6 +107,7 @@ fn track_id(
     ids.next().map(|t| t.id)
 }
 
+#[cfg(feature = "view")]
 /// The track-description panel for the circuit `track`, or `None` off Pulse's PSP disc and when
 /// anything it needs will not read. Says which in `report`.
 pub(super) fn read_panel(
@@ -141,6 +142,7 @@ pub(super) fn read_panel(
     crate::track_panel::read(archives, &id, &strings, (menu, default), report)
 }
 
+#[cfg(feature = "view")]
 /// The title's languages and the chosen one's string table, for a screen the race draws.
 pub(super) fn language(
     archives: &mut oag_assets::source::Archives,
@@ -171,6 +173,7 @@ pub(super) fn language(
     (languages, strings)
 }
 
+#[cfg(feature = "view")]
 /// The screen an attract demo draws over its race, when this is a demo and the title authors
 /// one. Says which part will not read in `report`.
 pub(super) fn read_demo_screen(

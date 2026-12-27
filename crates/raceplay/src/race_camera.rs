@@ -32,12 +32,23 @@ pub struct Rigs {
 
 /// What a race with no view loads for its camera and flaps.
 #[cfg(not(feature = "view"))]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct CameraSetup {
     /// The rigs the camera flies.
     pub rigs: Rigs,
     /// `<AirbrakeGraphics>`, the player's team's, which the whole field flies.
     pub airbrakes: oag_gameplay::AirbrakeGraphics,
+    /// The pre-race flyby and the voice-over it starts, where the title and circuit have one.
+    pub intro: Option<(
+        oag_vex::grid_camera::GridCamera,
+        &'static oag_title::pre_race::PreRace,
+    )>,
+    /// The archive entry of the flyby's voice-over.
+    pub intro_voice: Option<String>,
+    /// `oag_title::RaceDefaults::hud_waits_for_go`.
+    pub hud_waits_for_go: bool,
+    /// `oag_title::RaceDefaults::look_back_hides_hud`.
+    pub look_back_hides_hud: bool,
 }
 
 #[cfg(not(feature = "view"))]
@@ -73,6 +84,10 @@ impl CameraSetup {
                 up_speed: 0.0,
                 down_speed: 0.0,
             },
+            intro: None,
+            intro_voice: None,
+            hud_waits_for_go: false,
+            look_back_hides_hud: false,
         }
     }
 }
@@ -129,6 +144,16 @@ pub struct RaceCamera {
     pub(crate) boost_kick: f32,
     /// How strong the kick is, `[graphics] boost_fov_kick`.
     pub(crate) boost_fov_kick: BoostFovKick,
+    /// The pre-race flyby, where the circuit has one.
+    pub(crate) intro: Option<crate::intro_camera::IntroCamera>,
+    /// The pose the flyby imposes this tick. The desktop holds its own, with every other
+    /// override.
+    #[cfg(not(feature = "view"))]
+    pub(crate) intro_pose: Option<crate::CameraOverride>,
+    /// Whether the HUD is held until the race is released.
+    pub(crate) hud_waits_for_go: bool,
+    /// Whether looking back takes the HUD off.
+    pub(crate) look_back_hides_hud: bool,
 }
 
 impl RaceCamera {
@@ -150,6 +175,11 @@ impl RaceCamera {
             shake_rng: Rng::new(SHAKE_SEED),
             boost_kick: 0.0,
             boost_fov_kick: BoostFovKick::default(),
+            intro: None,
+            #[cfg(not(feature = "view"))]
+            intro_pose: None,
+            hud_waits_for_go: false,
+            look_back_hides_hud: false,
         }
     }
 
@@ -405,7 +435,31 @@ pub struct Picture {
 
 /// What every build asks of the race's own camera.
 impl Race {
-    fn rig(&self) -> &RaceCamera {
+    pub(crate) fn rig_mut(&mut self) -> &mut RaceCamera {
+        #[cfg(feature = "view")]
+        {
+            &mut self.view.rig
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            &mut self.camera
+        }
+    }
+
+    /// The pose standing in for the chase camera: the desktop's override, which photo mode
+    /// and the finish director share, or a console's flyby.
+    pub(crate) fn imposed(&mut self) -> &mut Option<crate::CameraOverride> {
+        #[cfg(feature = "view")]
+        {
+            &mut self.view.camera_override
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            &mut self.camera.intro_pose
+        }
+    }
+
+    pub(crate) fn rig(&self) -> &RaceCamera {
         #[cfg(feature = "view")]
         {
             &self.view.rig
@@ -442,12 +496,19 @@ impl Race {
             steer_lean: ship.steer_lean,
             camera_lean: ship.camera_lean,
         };
-        let view = self
-            .rig()
-            .shaken(self.rig().view(followed, looking_back, Lifts::default()));
+        #[cfg(not(feature = "view"))]
+        let imposed = self.camera.intro_pose;
+        #[cfg(feature = "view")]
+        let imposed: Option<crate::CameraOverride> = None;
+        let view = match &imposed {
+            Some(pose) => pose.view(),
+            None => self
+                .rig()
+                .shaken(self.rig().view(followed, looking_back, Lifts::default())),
+        };
         let fov = self.rig().vertical_fov(&FovTerms {
             looking_back,
-            authored_deg: None,
+            authored_deg: imposed.and_then(|pose| pose.fov_deg),
             destroyed_deg: None,
             forward_speed: ship.body.forward().dot(ship.body.linear_velocity),
             offset_deg: 0.0,

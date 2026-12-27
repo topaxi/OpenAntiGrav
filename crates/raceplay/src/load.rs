@@ -32,7 +32,7 @@ mod geometry;
 mod global;
 #[cfg(feature = "view")]
 mod glow_mask;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod intro;
 #[cfg(feature = "view")]
 mod lens_flare;

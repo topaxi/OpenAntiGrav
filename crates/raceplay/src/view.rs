@@ -90,11 +90,6 @@ pub struct RaceView {
     pub(super) fov_override: Option<f32>,
     /// The HUD's race state imposed on the primary readout. See [`crate::CaptureHud`].
     pub(super) capture_hud: Option<crate::CaptureHud>,
-    /// Whether the HUD stays hidden until the race is released
-    /// (`oag_title::RaceDefaults::hud_waits_for_go`).
-    pub(super) hud_waits_for_go: bool,
-    /// Whether looking back takes the HUD off (`oag_title::RaceDefaults::look_back_hides_hud`).
-    pub(super) look_back_hides_hud: bool,
     /// The song-name marquee ([`crate::now_playing`]), when the title authors one.
     pub(super) now_playing: Option<crate::now_playing::View>,
     /// Seconds added to the world meshes' animation clock. See [`crate::Options::world_clock_offset`].
@@ -103,9 +98,6 @@ pub struct RaceView {
     pub(super) gantry_seconds: Option<f32>,
     /// See [`crate::Options::flame_seconds`].
     pub(super) flame_seconds: Option<f32>,
-    /// The circuit's pre-race flyby, `None` where it has none or a pose was imposed. See
-    /// [`super::intro_camera`].
-    pub(super) intro: Option<super::intro_camera::IntroCamera>,
     /// The spectator director that flies the camera behind the end-race panels, `None` on a
     /// title it was not read for. See [`super::finish_camera`].
     pub(super) finish_camera: Option<super::finish_camera::FinishCamera>,

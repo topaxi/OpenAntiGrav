@@ -1104,6 +1104,7 @@ impl RaceView {
             .as_ref()
             .map_or(0, finish_camera::FinishCamera::cuts);
         let intro = self
+            .rig
             .intro
             .as_ref()
             .map_or(0, intro_camera::IntroCamera::cuts);

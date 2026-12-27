@@ -378,7 +378,7 @@ impl PortWeaponFx {
 
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
-    fn flash(&mut self, kind: flash::Kind, at: Vec3) {
+    pub(crate) fn flash(&mut self, kind: flash::Kind, at: Vec3) {
         if let Some(screen) = &mut self.screen_flash {
             screen.start(kind, at);
         }

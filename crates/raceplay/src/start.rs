@@ -744,7 +744,7 @@ impl Race {
         }
 
         #[cfg(feature = "view")]
-        let follow_camera = super::race_camera::RaceCamera::new(
+        let mut follow_camera = super::race_camera::RaceCamera::new(
             super::race_camera::Rigs {
                 far: chase,
                 close: chase_close,
@@ -753,10 +753,30 @@ impl Race {
             },
             target_of(&world.ships[0]),
         );
+        #[cfg(feature = "view")]
+        {
+            follow_camera.intro =
+                intro_camera
+                    .filter(|_| camera_override.is_none())
+                    .map(|(grid, rule)| {
+                        super::intro_camera::IntroCamera::new(grid, rule).with_voice(intro_voice)
+                    });
+            follow_camera.hud_waits_for_go = hud_waits_for_go;
+            follow_camera.look_back_hides_hud = look_back_hides_hud;
+        }
 
         #[cfg(all(feature = "camera", not(feature = "view")))]
-        let follow_camera =
-            super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
+        let follow_camera = {
+            let mut camera =
+                super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
+            camera.intro = camera_setup.intro.map(|(grid, rule)| {
+                super::intro_camera::IntroCamera::new(grid, rule)
+                    .with_voice(camera_setup.intro_voice)
+            });
+            camera.hud_waits_for_go = camera_setup.hud_waits_for_go;
+            camera.look_back_hides_hud = camera_setup.look_back_hides_hud;
+            camera
+        };
 
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
         let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
@@ -1074,16 +1094,9 @@ impl Race {
                 pair_contacts: [None; oag_gameplay::MAX_SHIPS],
                 field_sparks: Default::default(),
                 floor_sparks: Default::default(),
-                intro: intro_camera
-                    .filter(|_| camera_override.is_none())
-                    .map(|(grid, rule)| {
-                        super::intro_camera::IntroCamera::new(grid, rule).with_voice(intro_voice)
-                    }),
                 camera_override,
                 fov_override,
                 capture_hud,
-                hud_waits_for_go,
-                look_back_hides_hud,
                 now_playing,
                 world_clock_offset,
                 gantry_seconds,

@@ -322,7 +322,7 @@ pub mod hull_gather;
 mod hull_shake;
 #[cfg(feature = "hud")]
 mod incoming_warnings;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod intro_camera;
 pub mod lap_messages;
 pub mod launch_hover;
