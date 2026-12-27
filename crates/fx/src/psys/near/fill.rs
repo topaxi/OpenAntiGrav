@@ -37,9 +37,9 @@ impl ViewCone {
         cover(self, quad).area
     }
 
-    /// Drops quads from `lists` (six vertices each) until the screens they cover are within
-    /// `budget`, the faintest and farthest first, and a quad over cells already full whatever
-    /// the budget says. The quads that stay keep their order. Returns how many went.
+    /// Where the quads of `lists` (six vertices each) cover more than `budget` screens, drops the
+    /// quads over cells already full, then the faintest and farthest, until the rest fit. The
+    /// quads that stay keep their order. Returns how many went.
     pub fn keep_within(&self, lists: &mut [&mut Vec<GpuVertex>], budget: f32) -> usize {
         let mut quads = Vec::new();
         for (list, vertices) in lists.iter().enumerate() {
