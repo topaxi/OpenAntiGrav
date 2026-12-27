@@ -287,6 +287,7 @@ pub(super) fn bind_textures(
                 || cells.any()
                 || phong.any_fourth()
                 || sea.any_gradient()
+                || panes.any_ramp()
             {
                 debug_assert_eq!(model.wave_maps.len(), at);
                 model.wave_maps.push(
@@ -297,7 +298,8 @@ pub(super) fn bind_textures(
                         .or_else(|| clocked.fourth(Some(index)).cloned())
                         .or_else(|| cells.mask(Some(index)).cloned())
                         .or_else(|| phong.fourth(Some(index)).cloned())
-                        .or_else(|| sea.gradient(Some(index)).cloned()),
+                        .or_else(|| sea.gradient(Some(index)).cloned())
+                        .or_else(|| panes.ramp(Some(index)).cloned()),
                 );
             }
             if glow.has_layers()

@@ -2581,6 +2581,31 @@ map second, which on 2048 is the lightmap), and the tangent-space normal map on 
 and were not read, so whether this law applies there is unknown, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
 the `/2`; HD already draws all three (`mesh::rcs::window_glass`).
 
+## The grandstands' glass (2026-12-27, `2048-obvious`)
+
+The start grid's orange boards on Tech De Ra are the grandstands' glass showing the sky. `glasstest` (two instances, 16 submeshes;
+its lit programs #3 and #5 agree, confidence 92) reads
+
+```text
+rgb   = fog(M^2 * (G^2 * light + G.a * liveSpecular * sat(N.H)^Constant1 + G.a * ReflectMult * sky(R)))
+alpha = G.a * ramp(N.V)^2                                   (state 57, SrcAlpha/OneMinusSrcAlpha)
+```
+
+`G` is `Glass_Alpha` (`darkglass` or `orangeglass`) at `Uv1_Uv2.xy`, `M` is `Mult` (`bwgradient`) at `.zw`, `ramp` is `fratio`, a
+one-dimensional picture, and `sky(R)` is the map and address of "The reflective windows". `ReflectMult` (`0xd5814b74`) is
+`(1.5, 0.70, 0.16)` on the orange instance and `(0.75, 1.13, 1.5)` on the dark one. Block #1 (ambient only) has no reflection.
+
+Ours drew the generic picture times the light, so the panes were near black. They now bind the three pictures
+(`mesh::rcs::psp2::window_glass`, `Mode::Stand`), and `shade.wesl` runs the law under program 37 with `tint.z` 4, a code only
+Omega's Fresnel glass used, so no other circuit's pipeline carries it. The specular is weighted as above where the surface has a
+lobe; the exponent `Constant1` is not read.
+
+Tour place `tech-de-ra/grid`: 0.0823 to 0.0806, and the boards' bands sit where the original's do.
+
+**HD: checked, applies, not wired.** The same law by the same names ([rcsmaterial.md](rcsmaterial.md), "Scenery that is a constant, and
+the booth glass", `glasstest`), whose reflection and ramp are listed there as not drawn. **Omega: names checked, not wired.** It ships
+`GlassTest` with `_1` and `_2` re-cooks on Tech De Ra and Talon's Junction; its GCN programs were not read, and the loader skips PS4.
+
 ## The decal road's sun highlight (2026-12-27, `vita-worst`)
 
 Capital Reach's paving draws a warm, grainy glare in the original at lap 83 %; ours drew none.

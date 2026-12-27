@@ -4377,6 +4377,9 @@ program samples `Texture1` and the instance carries `0x7611a2d8`, the shape HD's
 sRGB-decoding binding against a raw multiply) is the renderer's, not HD's, but no 2048 frame was compared, so it is
 **checked, applies, not wired**.
 
+**2048's `glasstest` is wired with its reflection and ramp** (2026-12-27, [2048-material-params.md](2048-material-params.md), "The
+grandstands' glass"). What follows predates that reading.
+
 **2048 and Omega, `glasstest` and `cf_vex_billboard`:** **not checkable here** - neither title's materials were opened for these two names this lane, and their
 programs are declared-interface only (no PSSL/GXP decoder), so "same program" cannot be read; the family names appear in neither `omega-status.md` nor
 `2048-material-params.md`. Open: a name census of both packages' material lists.

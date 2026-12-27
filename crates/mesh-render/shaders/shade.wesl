@@ -2300,7 +2300,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             // **Omega's Fresnel glass** (mode 37, `mesh::rcs::psp2::glass_reflect_opacity`): the same
             // entry, read at the mapped normal and at the cube level of the next entry's
             // offset (`2 * ReflectivityBlur`), the weight times `Min + Scale (1 - N.V)^Power`.
-            let glass_fresnel = program_in(row_scale.z, 37u, 37u);
+            let omega_glass = program_in(row_scale.z, 37u, 37u);
+            // **2048's grandstand glass** (mode 37, `tint.z` 4, `mesh::rcs::psp2::window_glass`): the
+            // lit picture, the specular and the reflection all take the second picture's square, the
+            // last two the picture's alpha too, and the reflection the next entry's colour. The
+            // surface's own alpha is taken where the sum is returned.
+            let stand_glass = omega_glass && row_tint.z > 3.5;
+            let glass_fresnel = omega_glass && !stand_glass;
             let r = reflect(-to_eye, select(n, n_lit, glass_fresnel));
             var level = 0.0;
             var sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
@@ -2323,6 +2329,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             var reflect_clear = select(select(1.0, 1.0 - texel.a, gate > 0.5), texel.a, gate > 1.5);
             reflect_clear = select(reflect_clear, 1.0 - decode(glow_mask.rgb).r, gate > 2.5);
             sky_reflection = probe_tint(sky) * (row_tint.x * reflect_clear);
+            if stand_glass {
+                let mult = decode(glow_mask.rgb).g;
+                pane_cover = mult;
+                pane_clear = mult * texel.a;
+                sky_reflection = sky * emissive_tint(sky_entry + 1u).xyz * (row_tint.x * pane_clear);
+            }
             if glass_fresnel {
                 let numbers = emissive_tint(sky_entry + 1u);
                 // `pow(0, y)` is undefined for `y <= 0` and some drivers answer NaN, so the
@@ -3429,6 +3441,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // draw's alpha is the entry's offset (`Charge1`, `Charge2`).
         if program_in(glow_program, 28u, 29u) {
             return vec4<f32>(composed.rgb, glow_tint_offset.w);
+        }
+        // **2048's grandstand glass**: the alpha takes the square of its facing ramp, bound fourth.
+        if program_in(row_scale.z, 37u, 37u) && row_tint.z > 3.5 {
+            let facing = clamp(dot(n, to_eye), 0.002, 0.998);
+            let ramp = material_sample(MATERIAL_WAVE_MAP, vec2<f32>(facing, 0.5)).r;
+            return vec4<f32>(composed.rgb, composed.a * ramp * ramp);
         }
         return composed;
     }

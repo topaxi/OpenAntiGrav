@@ -233,3 +233,58 @@ fn a_window_reads_its_picture_at_the_packed_inputs_first_pair() {
         assert!(seen > 300, "{circuit}: {seen}");
     }
 }
+
+/// Tech De Ra's grandstands are glazed with `glasstest`: every pane binds its glass, its second
+/// picture and its facing ramp, reads the sky, and takes the second picture at the packed input's
+/// second pair.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn tech_de_ras_grandstand_glass_reflects_the_sky_in_its_own_colour() {
+    let Some(mut archive) = open_package("vita/PCSF00007/dlc2/PSP2/dlc2.psarc") else {
+        return;
+    };
+    let entry = "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel";
+    let blob = archive.read_path(entry).expect("ships");
+    let (model, report) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    assert_eq!(report.windows_unread, 0, "{}", report.describe());
+    assert!(model.sky_reflection.is_some(), "the sky map is loaded");
+    let mut colours = Vec::new();
+    for draw in &model.transparent_draws {
+        let Some(&first) = model.indices.get(draw.range.start as usize) else {
+            continue;
+        };
+        let v = &model.vertices[first as usize];
+        let entry = (v.slots >> oag_mesh::mesh::slots::MATERIAL_SHIFT) as usize & 0xffff;
+        let Some(row) = entry.checked_sub(1) else {
+            continue;
+        };
+        let is_stand = matches!(
+            model.materials[row].reflection,
+            Reflection::FresnelWindow { weight, mode } if weight == 1.0 && mode == [0.0, 4.0]
+        );
+        if !is_stand {
+            continue;
+        }
+        let at = draw.texture.expect("a picture");
+        let label = |t: &Option<std::sync::Arc<ModelTexture>>| {
+            t.as_ref().expect("bound").label.to_ascii_lowercase()
+        };
+        assert!(label(&model.textures[at]).contains("glass"));
+        assert!(label(&model.pad_masks[at]).contains("bwgradient"));
+        assert!(label(&model.wave_maps[at]).contains("glass_fratio"));
+        assert_ne!(
+            v.slots & oag_mesh::mesh::slots::DEFAULT,
+            0,
+            "the alpha lane"
+        );
+        let oag_mesh::mesh::material::Surface::Constants { tint, .. } =
+            model.materials[row + 1].surface
+        else {
+            panic!("the reflection's colour follows");
+        };
+        colours.push(tint);
+    }
+    let orange = colours.iter().filter(|c| c[0] > 4.0 * c[2]).count();
+    assert_eq!((colours.len(), orange), (16, 8), "{colours:?}");
+}
