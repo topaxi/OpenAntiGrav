@@ -136,8 +136,8 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
     bright), and the shore's scroll is not checked on a frame.
   - Park's, Queens Mall's, Tower's and Square's seas take the same light and have no original to compare.
 - Pure's caustic pass on Vineta K ([caustic-pass.md](../../docs/ghidra/functions/psp-pure-usa/caustic-pass.md)). Open: a PPSSPP GE list of the tunnel seabed (the picture is confidence 70), and the `(int)(t * 30) & 0xf` binder in Pure's executable.
-- Pulse's caustic pass is read on the PSP code only (PS2 executable checked, ported; a PCSX2 frame open) and reached only by PS2
-  disc data or the PSP download pack.
+- Pulse's caustic pass is read on the PSP code and drawn for the PSP download pack only; the PS2 keeps it
+  switched off (caustic-pass.md, "The PS2 never draws it").
 - Pure's `sea` node: whether a borrowed HD law should replace it on Vineta K is not decided
   (`enhanced` draws it since 2026-11-30). Open on the `enhanced` picture: no sun streak toward the
   horizon. Pulse's `enhanced` seas keep the full glint (water.md, "The pale patches", toned Pure's open sea
@@ -186,9 +186,6 @@ Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane
   cost quoted at 800p, 1080p and 4K.
 - **Lane 5 leftovers (2048 water).** A frame pair on Altima at two times for the ripple scale and scroll, and the
   four items under "Open".
-- **Lane 7: Vostok Reef's caustics on PS2** (`oag-capture`, sonnet, 2 h, then `oag-wire`, sonnet, 4 h). A PCSX2 frame
-  of the underwater floor with and without the pass, batch state `0x202`'s blend, then the pass. PS2 inherits the PSP
-  law where the frame does not contradict it.
 - **Lane 8: borrowed laws on Pulse and Pure** (`oag-wire`, opus, 8 h). Confirm each water texture name on a frame,
   add the per-circuit tables to `oag-pulse` and `oag-pure`, borrow the lender's normal map and per-circuit numbers
   through `oag-source`, sky-only reflection. Acceptance: with no lender image the row offers `off` and `original`

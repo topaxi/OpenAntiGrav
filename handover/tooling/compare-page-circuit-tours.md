@@ -71,8 +71,8 @@ What HD taught, for the next titles:
 - On a loaded machine the main menu is still assembling when the harness reports it (`OAG_HD_MENU_WAIT`).
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
-  set shows the PS2's fog haze (strongest on Talon's Junction), caustics only ours draws on Vostok Reef Black and a weaker
-  engine-nozzle core in ours; the last two causes are not read. Our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
+  set shows the PS2's fog haze (strongest on Talon's Junction), and a weaker
+  engine-nozzle core in ours, its cause not read. Our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
   way" at Platinum Rush White 17 %.
 - PNGs are in LFS in the private repository; the PS2 set adds about 0.8 GB (`side*.png` is ignored).
 

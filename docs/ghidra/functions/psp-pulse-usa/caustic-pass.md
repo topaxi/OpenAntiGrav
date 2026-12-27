@@ -106,7 +106,8 @@ so 16 frames at 30 per second, a 0.533 s loop. `Texture_LoadEffectSurfaces` load
 ## PS2
 
 **Checked in the PS2 executable (`SCES_547.48`, EU, Ghidra `/pulse/SCES_547.48-ps2-pulse-eu`):
-ported, the law is the PSP's** (confidence 80; read from the decompile, not run). Not renamed
+the code is the PSP's and is switched off** (confidence 80 for the code, read from the decompile; see
+"The PS2 never draws it"). Not renamed
 (names.tsv is the PSP program's):
 
 | PS2 address | PSP twin | What matches |
@@ -132,22 +133,39 @@ What the PS2 disc itself shows:
   settles the blend this page listed as not read.
 
 Still open: the quarter turn's axis (read as about the horizontal axis, so the projection is
-top-down: confidence 70, the frames show the pattern lying on the floor), the mesh fog function
-(`FUN_0891eac0`, drawn here with black fog), and a PCSX2 frame.
+top-down: confidence 70, the frames show the pattern lying on the floor) and the mesh fog function
+(`FUN_0891eac0`, drawn here with black fog).
+
+## The PS2 never draws it
+
+Measured 2026-12-27 (confidence 90). The PS2 carries the pass's code and none of it runs:
+
+- **Switch.** Both callers of the pass test `DAT_0028288c` first (`FUN_001f3e20` at `0x001f4780`,
+  `FUN_001dd6f0` at `0x001dd934`). Those two reads are the word's only references; its neighbours
+  `0x282880`, `0x282884`, `0x282888` are the other pass switches. The ELF's data holds `0` there and `1`
+  in the three neighbours, and all 32 minted race states of the PS2 tours read `1, 1, 1, 0`.
+- **Frames.** GS dumps of one frame (two fields) at seven places of Vostok Reef, the grid and laps
+  17, 33, 67 and 83 across both layouts, hold no additive draw of a caustic frame: the additive
+  128x64 draws are the engine trails and HUD sprites. White lap 67 was a written pose; the others
+  replay the very state its tour screenshot was taken from. `scripts/pcsx2-gsdump.py` reads them.
+- **Pictures.** The PCSX2 frames of the same places show a plain road and tunnel.
+
+This engine draws no pass on the PS2 disc (`looks.track_caustic` names the PSP only). Redrawing the
+twelve PS2 tour places of Vostok Reef, six come closer to the PCSX2 frames (white lap 67, RMSE 0.119
+to 0.110; black lap 17, 0.107 to 0.092; black lap 83, 0.097 to 0.084) and none gets worse.
+
+What the writer of the switch was meant to be is not found: no code writes it.
 
 ## What this engine draws
 
-The pass, on the PS2 disc's Vostok Reef (`oag_mesh::mesh::caustic_pass`, `oag_raceplay`'s
-`scene::caustic`): 255 of 257 flagged batches of `track.vex` (the other two sit under an animated
-node and are left undrawn; none is blended), unlit, coloured `tint * byte * vertex colour`,
-additive by the frame's alpha, depth test only, frame `(int)(clock * 30) & 0xf`. `graphics.water = off` skips it. The coordinate is the
-node-local position rotated by the node's rotation (the node translation is dropped, as the matrix
-does), so a vertex moved in height keeps its coordinate.
+The pass, on the PSP download's Vostok Reef (`oag_mesh::mesh::caustic_pass`, `oag_raceplay`'s
+`scene::caustic`): the flagged batches not under an animated node, unlit, coloured
+`tint * byte * vertex colour`, additive by the frame's alpha, depth test only, frame
+`(int)(clock * 30) & 0xf`. `graphics.water = off` skips it. The coordinate is the node-local position
+rotated by the node's rotation (the node translation is dropped, as the matrix does), so a vertex
+moved in height keeps its coordinate.
 
-**The vertex colour is inherited from PSP**: the PSP's pass is lit with no lights and
-`MATERIALUPDATE` 7, read off Pure's GE list
-([Pure's page](../psp-pure-usa/caustic-pass.md), "The pass's colour"); the PS2's VU1 path was not
-read. With it, seven of the twelve places of Vostok Reef's two PS2 tours come closer to the PCSX2
-frames, and six of the twelve of the PSP download's (USA image, 252 batches) come closer to the PPSSPP
-frames; none gets worse (2026-12-26). **Differs, unread:** those frames show no web at all at the
-places looked at, where ours still draws one.
+**The vertex colour is read off Pure's GE list**: the PSP's pass is lit with no lights and
+`MATERIALUPDATE` 7 ([Pure's page](../psp-pure-usa/caustic-pass.md), "The pass's colour"). With it,
+six of the twelve places of the PSP download's (USA image, 252 batches) two tours come closer to the
+PPSSPP frames and none gets worse (2026-12-26).
