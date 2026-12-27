@@ -35,6 +35,8 @@ mod model_livery;
 /// Here rather than in `load.rs` under the 1,000-line rule in
 /// `scripts/check-file-size.py`; a move, with no behaviour change, and this
 /// is the file that already answers "which team".
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn resolve_team(
     asked: Option<&str>,
     craft_title: &'static oag_title::Title,
@@ -90,6 +92,8 @@ pub(super) fn family_pool(title: &oag_title::Title) -> Vec<String> {
 /// Both failures used to read out as `0 team(s)`, which is why the reason is
 /// reported now: an empty roster and an unreadable one are the same grid and
 /// very different bugs.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn available(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
@@ -462,6 +466,8 @@ pub(super) fn shield_target(
 /// off the race seed, then the event's authored grid, the seat picks and the
 /// title's variant family, in that order. What the simulation reads of the
 /// grid (each slot's handling follows its team); [`grid`] paints it.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn teams(
     craft_title: &'static oag_title::Title,
     options: &crate::Options,

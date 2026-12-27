@@ -10,6 +10,8 @@
 /// title has no such axis at all - is reported rather than silently
 /// ignored, the same shape `Options::team`'s own "unrecognised" case takes
 /// elsewhere in `load.rs`.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn resolve(
     asked: Option<&str>,
     title: &oag_title::Title,
@@ -44,6 +46,8 @@ pub(super) fn resolve(
 ///
 /// Every slot flies it, the player's own pick included: the original's hull path is built off the
 /// circuit's flag before the team's (`docs/ghidra/functions/psp-pure-usa/ship-models.md`).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn circuit_hull(
     archives: &mut oag_assets::Archives,
     circuit_title: &oag_title::Title,

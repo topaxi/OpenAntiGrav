@@ -47,6 +47,8 @@ pub(crate) fn circuit_id(
 }
 
 /// This race's laws, said in `report` when the title has a variant.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn resolve(
     archives: &mut oag_assets::source::Archives,
     title: &'static oag_title::Title,

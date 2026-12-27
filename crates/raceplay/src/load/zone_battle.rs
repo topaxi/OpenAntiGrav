@@ -4,6 +4,8 @@ use oag_race::Mode;
 
 /// Zone Battle's tuning, or `None` off the mode, on a title that names none, or where
 /// `DuelStats.xml` is unreadable (the race then runs no Zone Battle rules; the report says why).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn load_zone_battle(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,

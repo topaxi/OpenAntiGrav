@@ -255,6 +255,8 @@ pub(super) fn fly_variant(
 /// The shield slot every craft of the race starts on: [`Options::skill_level`] where the title
 /// reads the difficulty into the slot (`CraftLaws::shield_by_skill`), else the Medium slot, said
 /// in the report when the difficulty would have moved it.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn skill_level(
     options: &super::Options,
     title: &oag_title::Title,
@@ -297,6 +299,8 @@ pub(super) struct OpponentTuning {
 /// player's (the slot's team is the player's, or its file would not load - said
 /// in the report, never invented). The class, pad tunables, `<Special>` and shield slot are the
 /// race's, as they are for the player.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn opponent_handling(
     archives: &mut oag_assets::Archives,
     race: &oag_title::RaceDefaults,
