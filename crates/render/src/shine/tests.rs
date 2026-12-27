@@ -104,7 +104,7 @@ fn circuit() -> Model {
     track.indices = (0..9).collect();
     track.textures = vec![None, None, None];
     track.draws = vec![draw(0..3, 0), draw(3..6, 1), draw(6..9, 0)];
-    // The second names a range no opaque draw has: a cutout or blended one.
+    // The second names a range neither list has: a cutout one.
     track.shine_draws = vec![draw(3..6, 2), draw(9..12, 2)];
     track
 }
@@ -114,7 +114,7 @@ fn a_circuit_pass_keeps_every_opaque_shine_batch_and_says_which_it_left() {
     let pass = build_track(&circuit()).expect("a circuit with a shine batch");
     assert_eq!(pass.model.draws.len(), 1);
     assert_eq!(pass.sources, vec![1], "the circuit draw it redraws");
-    assert_eq!(pass.skipped, 1, "the one outside the opaque list");
+    assert_eq!(pass.skipped, 1, "the one outside both lists");
     assert_eq!(pass.model.draws[0].texture, Some(2), "the second texture");
     assert_eq!(
         pass.model.draws[0].range,
@@ -130,8 +130,22 @@ fn a_circuit_pass_keeps_every_opaque_shine_batch_and_says_which_it_left() {
     );
 }
 
+/// A blended batch's environment pass is drawn too, looked up past the opaque list's end.
 #[test]
-fn a_circuit_with_only_non_opaque_shine_batches_builds_no_pass() {
+fn a_blended_batch_keeps_its_extra_pass() {
+    let mut track = circuit();
+    track
+        .vertices
+        .extend((0..3).map(|_| vertex([0.0, 1.0, 0.0])));
+    track.indices.extend(9..12);
+    track.transparent_draws = vec![draw(0..3, 0), draw(9..12, 1)];
+    let pass = build_track(&track).expect("a circuit with a shine batch");
+    assert_eq!(pass.skipped, 0);
+    assert_eq!(pass.sources, vec![1, 3 + 1], "opaque 1, then blended 1");
+}
+
+#[test]
+fn a_circuit_with_only_cutout_shine_batches_builds_no_pass() {
     let mut track = circuit();
     track.shine_draws.remove(0);
     assert!(build_track(&track).is_none());

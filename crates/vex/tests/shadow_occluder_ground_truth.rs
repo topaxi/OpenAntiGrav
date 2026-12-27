@@ -575,6 +575,39 @@ fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
     }
 }
 
+/// A blended batch's environment pass is **added** on both PSP titles: `Mesh_SetBatchDrawState`
+/// replaces what is behind only for a batch with `header_flags & 0x10`, and none of these has it,
+/// nor the alpha weight
+/// (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`, "Blended batches").
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and pulse-psp-usa.chd; run with `just test-data`"]
+fn no_blended_batch_asks_its_environment_pass_to_replace() {
+    for (name, versions, want) in [
+        ("pure-psp-eu.chd", &PURE_VERSIONS[..], (58, 0, 0)),
+        ("pulse-psp-usa.chd", &PULSE_VERSIONS[..], (395, 0, 0)),
+    ] {
+        let Some(path) = image(name) else { continue };
+        let mut disc = DiscImage::open(&path).expect("open");
+        let (mut blended, mut replacing, mut weighted) = (0, 0, 0);
+        for file in vex_files(&mut disc, versions) {
+            let classes = vex::classes_of(&file.bytes).expect("a known version");
+            for node in vex::nodes_by_class(&file.tree, classes.mesh.unwrap_or(u32::MAX)) {
+                let payload = &file.bytes[node.payload()];
+                let batches =
+                    (0..2).flat_map(|l| vex::mesh_batches(payload, l).unwrap_or_default());
+                for batch in batches {
+                    if batch.pass_mask & 0x2000 != 0 && batch.is_transparent() {
+                        blended += 1;
+                        replacing += usize::from(batch.header_flags & 0x10 != 0);
+                        weighted += usize::from(batch.weights_extra_pass_by_alpha());
+                    }
+                }
+            }
+        }
+        assert_eq!((blended, replacing, weighted), want, "{name}");
+    }
+}
+
 /// The three PSARC packages an EU 2048 install carries, base first (under
 /// `data/extracted/`: 2048 arrives as an encrypted `.pkg`, decrypted in four
 /// steps, see `data/README.md`).

@@ -164,17 +164,29 @@ fn chenghous_sky_cube_draws_unlit_and_its_circuit_shades_itself() {
         "{}",
         loaded.report.join("\n")
     );
-    its_hulls_shade_it(&loaded.report);
+    its_hulls_shade_it_and_its_blended_batches_reflect(&loaded.report);
 }
 
 /// Chenghou authors twenty shadow hulls, one of them on its train, at a darkness of 0.4
-/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`). Dropping
-/// `oag_pure::effects::LOOKS.circuit_shadow_hulls` or the load step loses the line.
-fn its_hulls_shade_it(report: &[String]) {
+/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`), and chrome-map batches in the
+/// blended list as well as the opaque one (`hull-shine.md`, "Blended batches"). Dropping
+/// `oag_pure::effects::LOOKS.circuit_shadow_hulls` or the load step loses the first line; an
+/// opaque-only extra pass leaves batches undrawn in the second.
+fn its_hulls_shade_it_and_its_blended_batches_reflect(report: &[String]) {
+    for line in [
+        "circuit shadows: 19 hull(s) at 0.40 dark over ",
+        "track shine: ",
+    ] {
+        assert!(
+            report.iter().any(|l| l.starts_with(line)),
+            "no {line:?}: {}",
+            report.join("\n")
+        );
+    }
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("circuit shadows: 19 hull(s) at 0.40 dark over ")),
+            .any(|l| l.starts_with("track shine: ") && l.contains(", 0 left undrawn")),
         "{}",
         report.join("\n")
     );

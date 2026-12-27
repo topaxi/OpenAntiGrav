@@ -64,8 +64,8 @@ pub(super) fn finish(
             .report
             .push(match oag_render::shine::build_track(&loaded.track_model) {
                 Some(pass) => format!(
-                    "track shine: {} chrome-map batches drawn, {} left undrawn (animated nodes or \
-                 outside the opaque list)",
+                    "track shine: {} chrome-map batches drawn, {} left undrawn (in the cutout \
+                     list)",
                     pass.model.draws.len(),
                     pass.skipped
                 ),
@@ -73,8 +73,7 @@ pub(super) fn finish(
                     "track shine: off, or the circuit authors none".into()
                 }
                 None => format!(
-                    "track shine: none drawn, {} batches left undrawn (animated nodes or outside \
-                 the opaque list)",
+                    "track shine: none drawn, {} batches left undrawn (in the cutout list)",
                     loaded.track_model.shine_draws.len()
                 ),
             });
