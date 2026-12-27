@@ -19,11 +19,14 @@ oag-texture.workspace = true
 oag-title.workspace = true
 oag-ui.workspace = true
 oag-vex.workspace = true
-resvg.workspace = true
 log.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+
+# No SVG renderer on the consoles (`src/svg_absent.rs`).
+[target.'cfg(not(any(target_os = "psp", target_os = "horizon")))'.dependencies]
+resvg.workspace = true
 
 [lints]
 workspace = true

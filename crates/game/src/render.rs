@@ -24,7 +24,6 @@ mod backdrop;
 mod face;
 mod glow;
 mod hud_scale;
-pub mod inset;
 mod quad;
 mod resources;
 mod scene;
@@ -815,7 +814,7 @@ impl Renderer {
         let warp = self.warp.take();
         let mut warp_end = None;
         let mut segments: Vec<(u32, [u32; 4])> = Vec::new();
-        let inset = inset::placement(self.space, self.inset);
+        let inset = oag_hud::safe_area::placement(self.space, self.inset);
         let inset_clip = |left: f32, right: f32| match &inset {
             Some(p) => (left * p.scale + p.offset[0], right * p.scale + p.offset[0]),
             None => (left, right),
@@ -834,7 +833,7 @@ impl Renderer {
         let moved: Vec<Option<Draw>> = match &inset {
             Some(at) => list
                 .iter()
-                .map(|draw| inset::inset(draw, at, space))
+                .map(|draw| oag_hud::safe_area::inset(draw, at, space))
                 .collect(),
             None => Vec::new(),
         };
@@ -1257,6 +1256,8 @@ mod atlas_limit_tests;
 mod fly_by_tests;
 #[cfg(test)]
 mod glow_tests;
+#[cfg(test)]
+mod inset_tests;
 #[cfg(test)]
 mod magnify_tests;
 #[cfg(test)]

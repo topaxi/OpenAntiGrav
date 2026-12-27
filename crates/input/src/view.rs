@@ -45,7 +45,7 @@ impl ViewRaw {
     }
 
     /// The reading the screens act on: sticks deadzoned, triggers conditioned with the pilot's
-    /// own curve, whatever [`crate::pad::TriggerMode`] is live.
+    /// own curve, whatever [`oag_gameplay::triggers::TriggerMode`] is live.
     #[must_use]
     pub fn read(self, config: TriggerConfig) -> ViewReading {
         ViewReading {

@@ -136,6 +136,7 @@ impl RaceSim {
     /// kick, the airbrake flaps and the blast flashes all have their own
     /// generators and none of them may reach the simulation. See
     /// [`RaceView::boost_kick`].
+    #[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
     #[must_use]
     pub fn state_hash(&self) -> u64 {
         let mut hasher = oag_core::hash::StateHasher::new();

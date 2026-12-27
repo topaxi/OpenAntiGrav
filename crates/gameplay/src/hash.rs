@@ -59,6 +59,7 @@ pub fn hash_world(world: &World) -> u64 {
 /// Separate from [`hash_world`] so a caller with more state of its own - the
 /// composition root, with its pad timers - folds the two into one value rather
 /// than hashing a hash.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 pub fn write_world(hasher: &mut StateHasher, world: &World) {
     let World {
         tick,

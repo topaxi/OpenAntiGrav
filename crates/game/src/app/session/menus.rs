@@ -202,7 +202,7 @@ impl Session {
         // source arrived.
         renderer.set_space(skin.space());
         // The front end's widgets are drawn inside the title's `Safe Area Setting`, as the
-        // original's are (`crate::render::inset`); `1.0` on a title without one.
+        // original's are (`oag_hud::safe_area`); `1.0` on a title without one.
         renderer.set_inset(
             shell
                 .title
