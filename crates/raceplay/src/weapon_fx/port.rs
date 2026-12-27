@@ -397,9 +397,7 @@ impl PortWeaponFx {
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(crate) fn advance_destroyed(&mut self, core: &SimRace) {
-        if !self.armed {
-            return;
-        }
+        // The edges step every tick, armed or not: they are the one holder of them on a port.
         let player = core.player_slot();
         for slot in 0..usize::from(core.sim.world.ship_count) {
             let position = core.sim.world.ships[slot].physics.body.position;
@@ -409,6 +407,9 @@ impl PortWeaponFx {
                 blew_up,
                 ..
             } = self.craft_edges.step(&core.sim, slot);
+            if !self.armed {
+                continue;
+            }
             let model = model_matrix_of(&core.sim.world.ships[slot]);
             if wrecked && core.sim.destroyed.blast_at == BlastAt::Explosion {
                 self.explode(core, slot, model);
