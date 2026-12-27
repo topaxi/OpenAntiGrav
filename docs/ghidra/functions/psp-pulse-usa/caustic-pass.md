@@ -169,3 +169,15 @@ moved in height keeps its coordinate.
 `MATERIALUPDATE` 7 ([Pure's page](../psp-pure-usa/caustic-pass.md), "The pass's colour"). With it,
 six of the twelve places of the PSP download's (USA image, 252 batches) two tours come closer to the
 PPSSPP frames and none gets worse (2026-12-26).
+
+### The web's phase is the track clock's, which free-runs (2026-12-27)
+
+The binder takes `(int)(*(g_ingame + 0x40) * 30) & 0xf` (PS2 `FUN_001dc560` reads exactly that
+word), and `g_ingame + 0x40` is not reset when a race restarts
+([start-gantry.md](../../../rendering/start-gantry.md)), so the web's frame against the race clock
+differs from run to run in the original. There is no phase to match against the race clock. A tour
+pair pins it (`--world-clock-offset`, read from the grab), and ours already draws the best frame:
+all sixteen frames of the PSP Vostok Reef places were rendered (2026-12-27); at white lap 67, the one
+place where the web decides the score, the pair's own frame is best (RMSE 0.071 against 0.151 eight
+frames off), and at black laps 17, 33 and 83 no frame changes the score by more than 0.004. The rest
+of those places' difference is not the web's timing.
