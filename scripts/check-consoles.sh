@@ -13,13 +13,16 @@ toolchain=${OAG_CONSOLE_TOOLCHAIN:-nightly-2026-10-08}
 # 32-bit ARM, both with `std`. The 64-bit Switch target has no `std` and is not listed.
 targets=(armv7-sony-vita-newlibeabihf armv6k-nintendo-3ds)
 
-# `oag-hud` is not listed: it reaches `zip` and C zstd through `oag-mod`.
 crates=(
     core
     physics ai weapons race records gameplay vex tables
     bytes formats rcs pob texture disc assets
     mesh display fx
 )
+
+# Crates with a stand-in for `psp` and `horizon`. On Vita they still reach C zstd, so only the
+# 3DS checks them.
+horizon_crates=(hud mod music source trackfile)
 
 skip() {
     echo "check-consoles: SKIPPED, the console targets are NOT checked: $1" >&2
@@ -39,7 +42,13 @@ done
 # console it has no toolchain for. `false` turns a C dependency into a failure.
 for target in "${targets[@]}"; do
     echo "check-consoles: $target"
+    extra=()
+    if [[ $target == *-3ds ]]; then
+        for crate in "${horizon_crates[@]}"; do
+            extra+=(-p "oag-$crate")
+        done
+    fi
     env "CC_${target//-/_}=false" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/consoles" \
         cargo "+$toolchain" check -Z build-std=std,panic_abort --target "$target" \
-        "${packages[@]}"
+        "${packages[@]}" "${extra[@]}"
 done

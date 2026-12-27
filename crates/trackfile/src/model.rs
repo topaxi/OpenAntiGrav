@@ -44,6 +44,10 @@ pub struct Track {
     /// The titles the author offers the track on, slugs as [`Self::host`];
     /// empty is every title. An optional filter, nothing more.
     pub titles: Vec<String>,
+    /// Seconds a craft may stay in the air before it is put back, within [`AIR_SECONDS`];
+    /// `None` is the rule of the game the track is raced in. For a track with a longer jump
+    /// than that game allows.
+    pub air_seconds: Option<f32>,
     /// The spline graph.
     pub ai: AiTrack,
     /// The start slot (the engine lays its own grid from it).
@@ -77,10 +81,17 @@ pub struct Track {
     /// The track's own loading screen (`[loading]`): what it supplies of it, the rest being
     /// the running title's. `None` is the title's screen as it is.
     pub loading: Option<Loading>,
+    /// Stills of the circuit (`[preview] pictures`), PNG files inside the track's own folder, in
+    /// the order a track screen shows them. Empty when the track supplies none.
+    pub previews: Vec<String>,
     /// Free text the producer recorded: what it chose, ignored or could not map.
     /// Carried through a round trip so a loader report can print it.
     pub notes: Vec<String>,
 }
+
+/// The shortest and the longest [`Track::air_seconds`]: under a second an ordinary crest puts a
+/// craft back, and past a minute a craft that fell off waits that long to race on.
+pub const AIR_SECONDS: std::ops::RangeInclusive<f32> = 1.0..=60.0;
 
 /// What a track supplies of its own loading screen (`[loading]`, `docs/formats/screen-layout.md`).
 ///
@@ -101,6 +112,16 @@ pub struct Loading {
     pub feature_heading: Option<String>,
     /// The paragraph.
     pub feature_text: Option<String>,
+}
+
+/// Whether `file` names a file inside the track's own folder: relative, with no `..`.
+pub(crate) fn is_own_file(file: &str) -> bool {
+    let path = std::path::Path::new(file);
+    !file.is_empty()
+        && path.is_relative()
+        && path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
 }
 
 impl Loading {
@@ -126,13 +147,7 @@ impl Loading {
             ("feature_image", &self.feature_image),
         ] {
             let Some(file) = file else { continue };
-            let path = std::path::Path::new(file);
-            let own = !file.is_empty()
-                && path.is_relative()
-                && path
-                    .components()
-                    .all(|part| matches!(part, std::path::Component::Normal(_)));
-            if !own {
+            if !is_own_file(file) {
                 return Err(crate::Error::Manifest(format!(
                     "loading.{key} {file:?} is not a file inside the track's own folder"
                 )));

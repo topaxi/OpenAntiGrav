@@ -40,7 +40,7 @@ pub struct Mode3dModel {
     /// The `Model`'s own `name` - `g_trophy`/`s_trophy`/`b_trophy`.
     pub name: Option<String>,
     /// Source, pose and camera, in the shape
-    /// `oag_game::preview::mode3d_view_projection` takes.
+    /// `oag_raceplay::ship_select::show::mode3d_view_projection` takes.
     pub model: Model,
     /// `StartPaused="yes"` - the model's own animation holds at its first
     /// frame until code releases it.

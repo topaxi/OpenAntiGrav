@@ -500,6 +500,7 @@ impl Scene {
         self.place_wakes(race, projection, viewport);
         self.place_shockwaves(race, projection);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
+        self.write_spots_in_view(uploads, view_projection);
         // The same unjittered matrix, for the section boxes' view test.
         let section_view = view_projection;
         // Recorded before the offset is applied - see `Scene::record_frame`.
@@ -516,7 +517,7 @@ impl Scene {
         // Swung onto the exit, what stands behind it clipped. The frustum and the section test
         // keep the plain matrix: the swing tilts the far plane.
         let view_projection = portal
-            .and_then(|p| oag_render::camera::portal::oblique_near(p.projection, p.exit_plane))
+            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane))
             .map_or(view_projection, |oblique| {
                 oblique * race.view.view(&race.core)
             });
@@ -1030,7 +1031,7 @@ impl Scene {
             section_view.w_axis.w,
         ];
         // The list-B depth the circuit's meshes are keyed at is scaled by `fov / 65`; a flare's
-        // is not. `depth_plane` below carries the scale, `plane` here does not. The scale only
+        // is not. `blended_view` below carries the scale, `plane` here does not. The scale only
         // matters to the picture where the flares are queued among the list-B meshes, so it is
         // applied there alone.
         let list_b_depth_scale = if ribbon_first {
@@ -1124,6 +1125,7 @@ impl Scene {
             race.core.sim.world.tick,
             &race.view.camera_frame(&race.core),
             visible_set.map_or(oag_vex::pvs::ALL_VISIBLE, |set| set.mask()),
+            race.view.draw_alpha(),
         );
         oag_gpu::perfprobe::mark("exhaust-upload");
         self.upload_particles(race, queue, &vp, right, up, additive, alpha);
@@ -1182,7 +1184,10 @@ impl Scene {
             block,
             viewport,
             eye: race.view.camera_position(&race.core),
-            depth_plane: plane.map(|row| row * list_b_depth_scale),
+            blended_view: oag_mesh::mesh::BlendedView {
+                depth_plane: plane.map(|row| row * list_b_depth_scale),
+                eye: race.view.camera_position(&race.core).to_array(),
+            },
             foliage_depth: race.writes_foliage_depth() && self.foliage_ready(),
             flare_keys,
             frustum,
@@ -1211,6 +1216,7 @@ mod anims;
 mod attachments;
 mod beam;
 mod hull_cache;
+pub(super) mod lamp_shadow;
 mod lod;
 mod particles;
 mod prepare;

@@ -327,6 +327,47 @@ pub struct Projectiles {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Occupied([u32; MAX_PROJECTILES / 32]);
 
+impl Occupied {
+    /// Whether `slot` is one of them.
+    #[must_use]
+    pub fn has(&self, slot: usize) -> bool {
+        self.0[slot / 32] >> (slot % 32) & 1 != 0
+    }
+
+    /// Counts `slot` in or out.
+    pub fn set(&mut self, slot: usize, held: bool) {
+        let bit = 1 << (slot % 32);
+        if held {
+            self.0[slot / 32] |= bit;
+        } else {
+            self.0[slot / 32] &= !bit;
+        }
+    }
+
+    fn first_free(&self) -> Option<usize> {
+        let word = self.0.iter().position(|word| *word != u32::MAX)?;
+        Some(word * 32 + self.0[word].trailing_ones() as usize)
+    }
+
+    /// The slots of either.
+    #[must_use]
+    pub fn or(self, other: Self) -> Self {
+        Self(std::array::from_fn(|word| self.0[word] | other.0[word]))
+    }
+
+    /// Their numbers, in order.
+    pub fn slots(self) -> impl Iterator<Item = usize> {
+        let words = self.0.into_iter().enumerate();
+        words.flat_map(|(word, mut left)| {
+            std::iter::from_fn(move || {
+                let bit = (left != 0).then(|| left.trailing_zeros() as usize)?;
+                left &= left - 1;
+                Some(word * 32 + bit)
+            })
+        })
+    }
+}
+
 impl Default for Projectiles {
     fn default() -> Self {
         Self::new()
@@ -366,17 +407,22 @@ impl Projectiles {
         occupied
     }
 
+    /// Counts in what was put in the air since `occupied` was asked for.
+    ///
+    /// Everything takes the first free slot, so what is new follows on in the first ones
+    /// `occupied` leaves out. One emptied since stays in it.
+    pub fn count_in(&self, occupied: &mut Occupied) {
+        while let Some(slot) = occupied.first_free()
+            && self.slots[slot].kind.is_some()
+        {
+            occupied.set(slot, true);
+        }
+    }
+
     /// The slots `occupied` names, in index order. One emptied since is still handed out,
     /// so test [`Projectile::kind`]; one filled since is not.
     pub fn among(&self, occupied: Occupied) -> impl Iterator<Item = &Projectile> {
-        let words = occupied.0.into_iter().enumerate();
-        words.flat_map(move |(word, mut left)| {
-            std::iter::from_fn(move || {
-                let bit = (left != 0).then(|| left.trailing_zeros() as usize)?;
-                left &= left - 1;
-                Some(&self.slots[word * 32 + bit])
-            })
-        })
+        occupied.slots().map(|slot| &self.slots[slot])
     }
 
     /// How many slots are in use.

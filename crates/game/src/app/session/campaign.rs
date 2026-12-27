@@ -3,8 +3,8 @@
 //! See `oag_ui_screens::campaign` for the model and `crate::app::campaign_stage` for what
 //! this holds open.
 
-use crate::campaign::launch::Refusal;
 use log::warn;
+use oag_raceplay::campaign::launch::Refusal;
 use oag_ui_screens::campaign::Event;
 
 use crate::app::campaign_stage::{CampaignStage, CampaignStageArgs, Screen};
@@ -74,6 +74,8 @@ impl Session {
             );
         }
         let circuit_names = shell.circuit_names.clone();
+        let circuit_folders =
+            crate::class_names::folders(shell.tracks.iter().map(|(track, _)| track));
         let records = self.records.clone();
         if let Some(law) = title_ref
             .front_end
@@ -147,6 +149,7 @@ impl Session {
                 records,
                 flyers: campaign.flyers,
                 circuit_emblems: campaign.circuit_emblems,
+                circuit_folders,
                 custom,
             });
             stage.resume_selector(phases);
@@ -380,10 +383,10 @@ impl Session {
         other_disc: Option<&crate::title_lists::Catalogue>,
         // A mod campaign event's own track file, which is its only circuit.
         track_file: Option<&crate::campaign::custom::TrackFile>,
-    ) -> Option<Result<crate::campaign::launch::CellPlan, Refusal>> {
+    ) -> Option<Result<oag_raceplay::campaign::launch::CellPlan, Refusal>> {
         let shell = self.shell.as_ref()?;
         // The pure half - mode, circuits, class, laps, kill target - is
-        // `crate::campaign::launch::plan_cell`, so a disc-backed test holds
+        // `oag_raceplay::campaign::launch::plan_cell`, so a disc-backed test holds
         // it to every cell a title ships. A `Zone` cell's own `class` is the
         // literal string `"Zone"`, not a speed class: it races Venom, as the
         // race box does. Any other unreadable class races the RACE page's
@@ -393,7 +396,7 @@ impl Session {
             .race
             .speed_classes
             .map_or(&[][..], |classes| classes.names);
-        Some(crate::campaign::launch::plan_cell_for(
+        Some(oag_raceplay::campaign::launch::plan_cell_for(
             cell,
             &self.settings.race.class,
             ladder,
@@ -534,11 +537,7 @@ impl Session {
             return;
         };
         self.inherit_cli_foreign_track(&mut race_options);
-        race_options.track = Some(plan.leg_entries[0].clone());
-        race_options.mode = mode;
-        race_options.class = plan.class;
-        race_options.no_driver_for_class = false;
-        race_options.weapons_override = None;
+        oag_raceplay::campaign::cell::apply_cell(&mut race_options, &cell, &plan, difficulty);
         race_options.grid_teams = Vec::new();
         let preset_team = extras.as_ref().and_then(|e| e.team.clone());
         let mut home = None;
@@ -574,19 +573,17 @@ impl Session {
                 race_options.skin = None;
             }
         }
-        race_options.eliminator_kill_target = plan.eliminator_kill_target;
-        // A disc cell, and a mod event that names none, race the title's own rules.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let kind = self.recorded_kind(mode);
+            self.pipelines_ahead
+                .choose(race_options.track.as_deref(), kind);
+        }
+        // A mod event's own rule set; a disc cell's is the title's, which `apply_cell` left.
         race_options.eliminator_rules = extras
             .as_ref()
             .and_then(|extras| extras.eliminator_rules)
             .unwrap_or_default();
-        // A score Eliminator's cell authors its target per rung, `SPElimination_UpdateTarget`'s
-        // `cell+0xd4 + difficulty * 4` (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`).
-        race_options.eliminator_score_target = cell
-            .nitro_elimination_target_for_difficulty(
-                difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
-            )
-            .and_then(|target| u32::try_from(target).ok());
         // A FURY event of a mod ends on its gold target in points, as a kill event ends on its
         // gold count; with no gold target the rule's own stands.
         if race_options.eliminator_rules == oag_title::eliminator::RuleSet::Fury {
@@ -595,19 +592,6 @@ impl Session {
                 .filter(|target| *target > 0)
                 .or(race_options.eliminator_score_target);
         }
-        // A Zone Battle cell's target is the same per-rung triple: the HD cell screen heads a
-        // `NitroBattle` cell `TARGET 15 (SKILLED)` over `NitroElimSkilled Target="15"`
-        // (`docs/ui/campaign-screens.md`). The cell-to-`g_GameState+0xee` path is unread.
-        race_options.zone_battle_target = (plan.mode == oag_race::Mode::ZoneBattle)
-            .then(|| {
-                cell.nitro_elimination_target_for_difficulty(
-                    difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
-                )
-            })
-            .flatten()
-            .and_then(|target| u16::try_from(target).ok())
-            .filter(|target| *target > 0);
-        race_options.laps_override = plan.laps_override;
         race_options.campaign_board = self.stack.campaign_mut().and_then(|campaign| {
             let grid = campaign
                 .grids()
@@ -630,11 +614,17 @@ impl Session {
         let ours = extras
             .as_ref()
             .is_some_and(|e| e.ai == crate::campaign::custom::Ai::Ours);
+        // A downloadable tier cell opens no campaign screen: `arrange_race` resolves its
+        // scale from the stats the race load reads.
+        let skill_from_load = self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.campaign_add_on.is_some());
         let ai_skill_scale = difficulty
-            .filter(|_| !ours && other_disc.is_none() && track_file.is_none())
+            .filter(|_| !skill_from_load && !ours && other_disc.is_none() && track_file.is_none())
             .and_then(|rung| {
-                let location = shell.track(mode, &first_track)?.location.clone();
-                self.resolve_campaign_ai_skill_scale(&cell, rung, &location)
+                let track = shell.track(mode, &first_track)?;
+                self.resolve_campaign_ai_skill_scale(&cell, rung, track)
             });
         // A mod event flown by the original driver races the load's ambient skill when its cell
         // resolves none (it authors no `skill`, or its circuit is on another disc), and that
@@ -656,17 +646,9 @@ impl Session {
         run.campaign_add_on = add_on;
         run.campaign_home = home;
         // The HUD's pace reads the cell's flat targets, so a timed cell carries its rung's.
-        run.campaign_cell = Some(match difficulty {
-            Some(rung)
-                if matches!(
-                    plan_mode,
-                    oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap
-                ) =>
-            {
-                cell.at_difficulty(rung)
-            }
-            _ => cell,
-        });
+        run.campaign_cell = Some(oag_raceplay::campaign::cell::raced_cell(
+            &cell, plan_mode, difficulty,
+        ));
         run.campaign_custom =
             custom
                 .zip(extras)
@@ -683,6 +665,7 @@ impl Session {
                 });
         run.campaign_difficulty = difficulty;
         run.campaign_ai_skill_scale = ai_skill_scale;
+        run.campaign_skill_from_load = skill_from_load;
         run.tournament = is_tournament
             .then(|| oag_raceplay::tournament::Progress::new(leg_entries).with_rule(grid_rule));
         if matches!(
@@ -770,10 +753,9 @@ impl Session {
 
     /// `AI_ResolveSkillScale`'s campaign-cell branch
     /// (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`,
-    /// `0x08834df4`, confidence 85): `cell`'s own position on `location`'s
-    /// track carries a `stats.xml` in `FEData.wad` reads as, at `rung`.
+    /// `0x08834df4`, confidence 85): `cell`'s own position on `track`'s
+    /// stats file reads as, at `rung`.
     ///
-    /// `None` on any failure to open or read that file - a title with no
     /// The records are the campaign screen's read (`session::campaign_read`). A source with no
     /// `stats.xml` at all, a track missing its own record, or `cell` carrying no
     /// [`oag_tables::race_campaign::Cell::skill`] (a solo-mode cell has no AI to scale) falls
@@ -784,10 +766,10 @@ impl Session {
         &self,
         cell: &oag_tables::race_campaign::Cell,
         rung: oag_tables::race_campaign::Difficulty,
-        location: &str,
+        track: &oag_raceplay::catalogue::Track,
     ) -> Option<f32> {
-        let stats = self.preps.campaign_stats.as_ref()?.get(location);
-        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats)
+        let stats = super::campaign_read::times_of(self.preps.campaign_stats.as_ref()?, track);
+        oag_raceplay::campaign::cell::skill_scale(cell, Some(rung), stats)
     }
 }
 

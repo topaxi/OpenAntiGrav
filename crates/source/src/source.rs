@@ -209,10 +209,8 @@ pub fn resolve(given: Option<&str>, from_settings: Option<&str>) -> Result<Strin
     }
 
     let searched = search_path();
-    for directory in &searched {
-        if let Some(found) = first_image(directory) {
-            return Ok(display(&found));
-        }
+    if let Some(found) = first_searched_image(&searched) {
+        return Ok(display(&found));
     }
 
     // The unpacked 2048 and Omega folders: the same scan `candidates` ends
@@ -226,6 +224,17 @@ pub fn resolve(given: Option<&str>, from_settings: Option<&str>) -> Result<Strin
     }
 
     Err(nothing_found(&searched))
+}
+
+/// The first image in `searched`, else the first game registered under the
+/// virtual root: the order [`candidates`] lists them in, so a lone game read in
+/// place boots without a chooser like any other.
+fn first_searched_image(searched: &[PathBuf]) -> Option<PathBuf> {
+    searched
+        .iter()
+        .cloned()
+        .chain(oag_disc::mount::virtual_folders())
+        .find_map(|directory| first_image(&directory))
 }
 
 /// The first unpacked 2048 folder under `vita_roots`, else the first Omega
@@ -303,7 +312,7 @@ fn stated(
 
     if let Some(from_env) = from_env {
         let path = PathBuf::from(from_env);
-        if path.is_file() {
+        if oag_disc::mount::is_file(&path) {
             return Ok(Some(display(&path)));
         }
         if let Some(found) = first_image(&path).or_else(|| package_at(&path)) {
@@ -343,7 +352,10 @@ pub fn candidates() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
     let mut seen: Vec<PathBuf> = Vec::new();
 
-    for directory in search_path() {
+    for directory in search_path()
+        .into_iter()
+        .chain(oag_disc::mount::virtual_folders())
+    {
         // Two entries can name one directory - a checkout with the AppImage
         // sitting in it, say - and the same image listed twice is a chooser
         // offering the same row twice. `canonicalize` collapses them, and it
@@ -395,10 +407,10 @@ fn drop_base_only_beside_a_patched(found: Vec<PathBuf>) -> Vec<PathBuf> {
 #[must_use]
 pub fn ps4_base_packages() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = search_path()
-        .iter()
-        .flat_map(|directory| std::fs::read_dir(directory).into_iter().flatten().flatten())
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_listed_ps4_package(path))
+        .into_iter()
+        .chain(oag_disc::mount::virtual_folders())
+        .flat_map(|directory| oag_disc::mount::files_in(&directory))
+        .filter(|path| is_listed_ps4_package(path))
         .collect();
     found.sort();
     found.dedup();
@@ -637,7 +649,7 @@ pub fn ps3_update_of(path: &Path) -> Option<oag_assets::UpdateFolder> {
 #[must_use]
 pub fn ps3_updates(source: &str) -> Vec<oag_assets::UpdateFolder> {
     let source = Path::new(source);
-    if !source.is_file() {
+    if !oag_disc::mount::is_file(source) {
         return Vec::new();
     }
     source
@@ -821,17 +833,16 @@ fn images_in(directory: &Path) -> Vec<PathBuf> {
 
     for name in IMAGE_NAMES {
         let candidate = directory.join(name);
-        if candidate.is_file() {
+        if oag_disc::mount::is_file(&candidate) {
             found.push(candidate);
         }
     }
 
-    let mut containers: Vec<PathBuf> = std::fs::read_dir(directory)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_container(path) && is_listed(path))
+    let files = oag_disc::mount::files_in(directory);
+    let mut containers: Vec<PathBuf> = files
+        .iter()
+        .filter(|path| is_container(path) && is_listed(path))
+        .cloned()
         .collect();
     // A PS4 base package is a row only when no unpacked Omega folder with the
     // patch already is one: the folder is something the player prepared and
@@ -841,14 +852,7 @@ fn images_in(directory: &Path) -> Vec<PathBuf> {
         .iter()
         .any(|root| crate::title::ps4_folder_has_patch(root))
     {
-        containers.extend(
-            std::fs::read_dir(directory)
-                .into_iter()
-                .flatten()
-                .filter_map(Result::ok)
-                .map(|entry| entry.path())
-                .filter(|path| path.is_file() && is_listed_ps4_package(path)),
-        );
+        containers.extend(files.into_iter().filter(|path| is_listed_ps4_package(path)));
     }
     containers.sort();
 

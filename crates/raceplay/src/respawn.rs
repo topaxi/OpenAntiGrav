@@ -44,10 +44,13 @@ pub enum RespawnCause {
     Destroyed,
 }
 
-/// The race's trigger table: Pulse's numbers and gates, with the title's enables applied.
+/// The race's trigger table: Pulse's gates and rescues, the title's enables, and the clocks of
+/// the circuit raced. `air_seconds` is a track file's own time in the air.
 #[must_use]
 pub(crate) fn reset_triggers_for(
     enables: &oag_title::recovery::ResetEnables,
+    clocks: oag_title::recovery::ResetClocks,
+    air_seconds: Option<f32>,
 ) -> oag_race::recovery::ResetTriggers {
     let base = oag_race::recovery::ResetTriggers::PULSE;
     oag_race::recovery::ResetTriggers {
@@ -57,6 +60,11 @@ pub(crate) fn reset_triggers_for(
         cage: base.cage.enabled(enables.cage.value),
         beneath: base.beneath.enabled(enables.beneath.value),
         stalled: base.stalled.enabled(enables.stalled.value),
+        airborne_seconds: air_seconds.unwrap_or(clocks.airborne_seconds),
+        distance_units: clocks.distance_units,
+        distance_ticks: clocks.distance_ticks,
+        distance_waits_for: clocks.distance_waits_for,
+        upside_down_after: clocks.upside_down_after,
         ..base
     }
 }
@@ -243,14 +251,37 @@ impl RaceSim {
 
     /// Whether this craft has gone longer without a hover contact than the
     /// original allows, `FUN_088418e0`'s `*(craft+0x94)+0x284 > 4.0` at
-    /// `0x08841d30`. See [`oag_race::recovery::AIRBORNE_RESET_SECONDS`].
+    /// `0x08841d30`. See [`oag_race::recovery::AIRBORNE_RESET_SECONDS`]. On 2048's circuits a
+    /// craft upside down over its road too ([`Self::upside_down_too_long`]).
     ///
     /// No dwell counter of its own: the clock is the physics state's, and
     /// [`Race::respawn`] rebuilds that state, so a craft put back starts again
     /// from zero.
     pub(super) fn airborne_too_long(&self, slot: usize) -> bool {
+        let air = self.world.ships[slot].physics.time_airborne;
         self.armed(slot, self.reset_triggers.airborne)
-            && self.world.ships[slot].physics.time_airborne > self.reset_triggers.airborne_seconds
+            && (air > self.reset_triggers.airborne_seconds
+                || self.upside_down_too_long(&self.world.ships[slot].physics))
+    }
+
+    /// Whether a craft has been in the air for longer than its race lets one be upside down
+    /// ([`oag_race::recovery::ResetTriggers::upside_down_after`]), and is: 2048's
+    /// `dot(craft up, track up) < 0` at `0x812cb6b0`.
+    pub(super) fn upside_down_too_long(&self, state: &oag_physics::ShipState) -> bool {
+        self.reset_triggers
+            .upside_down_after
+            .is_some_and(|after| state.time_airborne > after)
+            && self.upside_down(state)
+    }
+
+    /// Whether a craft's roof faces its road, from a scan of the whole spline.
+    #[inline(never)]
+    fn upside_down(&self, state: &oag_physics::ShipState) -> bool {
+        self.spline
+            .nearest(state.body.position)
+            .is_some_and(|(_, sample, _)| {
+                (state.body.orientation * Vec3::Y).dot(Vec3::from_array(sample.down)) > 0.0
+            })
     }
 
     /// The position of the spline sample opponent `slot` is located on, for
@@ -303,6 +334,10 @@ impl RaceSim {
         };
         self.armed(slot, self.reset_triggers.distance)
             && self.distant_ticks[slot] >= self.reset_triggers.distance_ticks
+            && self
+                .reset_triggers
+                .distance_waits_for
+                .is_none_or(|after| self.world.ships[slot].physics.time_airborne > after)
     }
 }
 

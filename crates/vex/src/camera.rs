@@ -1,4 +1,4 @@
-//! `Camera` `0xf7`: the camera an artist left in a scene.
+//! `Camera` (`0xf7`, `0xf1` in version-4 files): the camera an artist left in a scene.
 //!
 //! Every Wipeout HD front-end flyer (`Data/FE/Flyers/<name>/flyer.vex` and
 //! `flyer_back.vex`) carries one: a `Transform` named `camera1` parenting a
@@ -72,7 +72,7 @@
 use crate::vex::{self, Node};
 use oag_bytes::ByteOrder;
 
-/// Class ID of a `Camera` node.
+/// Class ID of a `Camera` node in a version-6 file; [`vex::classes::Classes::camera`] has each version's.
 pub const CLASS_CAMERA: u32 = 0xf7;
 
 /// Length of a `Camera` payload.
@@ -159,7 +159,7 @@ impl Camera {
     }
 }
 
-/// Every `Camera` in a `.vex`, in tree order.
+/// Every `Camera` in a `.vex`, in tree order, under the class ID of the file's own version.
 ///
 /// A payload that will not decode is left out rather than guessed at; a file
 /// with no camera answers an empty list.
@@ -168,12 +168,18 @@ pub fn cameras(data: &[u8]) -> Vec<Camera> {
     let Ok(nodes) = vex::nodes(data) else {
         return Vec::new();
     };
+    let Some(class) = vex::classes_of(data)
+        .ok()
+        .and_then(|classes| classes.camera)
+    else {
+        return Vec::new();
+    };
     let order = vex::byte_order(data);
     let world = vex::world_transforms(data, &nodes);
     nodes
         .iter()
         .zip(&world)
-        .filter(|(node, _)| node.class_id == CLASS_CAMERA)
+        .filter(|(node, _)| node.class_id == class)
         .filter_map(|(node, to_world)| parse_node(data, node, *to_world, order))
         .collect()
 }

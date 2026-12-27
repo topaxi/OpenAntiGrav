@@ -6,6 +6,7 @@
 //! the first place. Nothing here decides anything - every widget, string and
 //! colour is already resolved by the time [`Overlay::draw`] runs.
 
+use oag_hud::safe_area::safe_area_frame;
 use oag_hud::{Assets, Context, Frame, Layout, Placement, Readout, Span, draw_list};
 
 /// The stretch a title's HUD is drawn with: the player's `[graphics] hud_scale`
@@ -20,22 +21,6 @@ pub fn stretch_for(
     } else {
         oag_display::display::HudScale::Linear
     }
-}
-
-/// `frame` drawn at `scale` about the centre of a `size` grid: the whole HUD moves in toward the
-/// middle of the screen, as a title's `Safe Area Setting` does ([`oag_title::hud::SafeArea`]).
-/// A scale of `1.0` returns the frame as it was.
-#[must_use]
-pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
-    if (scale - 1.0).abs() < f32::EPSILON || frame.is_empty() {
-        return frame;
-    }
-    let placement = Placement {
-        scale,
-        offset: [(1.0 - scale) * size.0 * 0.5, (1.0 - scale) * size.1 * 0.5],
-        clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],
-    };
-    frame.into_placed(&placement)
 }
 
 /// `rect` slid by `slide`, then drawn at `scale` about the centre of a `size` grid

@@ -14,11 +14,14 @@ fn entry(name: &str, kind: &str, colours: &str) -> Entry {
 /// swaps 1 and 0, 5 swaps 2 and 0, 6 swaps 0 and 0.
 #[test]
 fn the_shuffle_is_the_engines_swap_loop() {
-    let pool = Pool::new(vec![
-        entry("a", "portrait", "red"),
-        entry("b", "portrait", "red"),
-        entry("c", "portrait", "red"),
-    ]);
+    let pool = Pool::new(
+        vec![
+            entry("a", "portrait", "red"),
+            entry("b", "portrait", "red"),
+            entry("c", "portrait", "red"),
+        ],
+        Order::Counter,
+    );
     let names: Vec<_> = pool.entries().iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["b", "c", "a"]);
 }
@@ -26,11 +29,14 @@ fn the_shuffle_is_the_engines_swap_loop() {
 /// Dropping the rotation makes two slots of one colour pick the same advert.
 #[test]
 fn a_drawn_entry_goes_to_the_back() {
-    let mut pool = Pool::new(vec![
-        entry("a", "portrait", "blue"),
-        entry("b", "portrait", "blue"),
-        entry("c", "landscape", "blue"),
-    ]);
+    let mut pool = Pool::new(
+        vec![
+            entry("a", "portrait", "blue"),
+            entry("b", "portrait", "blue"),
+            entry("c", "landscape", "blue"),
+        ],
+        Order::Counter,
+    );
     let first = pool.draw("portrait", "blue").map(|e| e.name.clone());
     let second = pool.draw("portrait", "blue").map(|e| e.name.clone());
     assert_ne!(first, second);
@@ -39,7 +45,7 @@ fn a_drawn_entry_goes_to_the_back() {
 
 #[test]
 fn a_draw_needs_the_type_and_a_shared_colour() {
-    let mut pool = Pool::new(vec![entry("a", "landscape", "red white")]);
+    let mut pool = Pool::new(vec![entry("a", "landscape", "red white")], Order::Counter);
     assert!(pool.draw("portrait", "red").is_none());
     assert!(pool.draw("landscape", "blue").is_none());
     assert_eq!(
@@ -89,6 +95,7 @@ fn every_colour_slot_draws_in_manifest_order() {
             entry("a", "portrait", "blue"),
             entry("b", "portrait", "blue"),
         ],
+        Order::Counter,
     );
     let nums: Vec<u32> = fills.iter().map(|(n, _)| *n).collect();
     assert_eq!(nums, [3, 1]);

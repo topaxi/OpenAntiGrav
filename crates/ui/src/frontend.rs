@@ -108,6 +108,7 @@ pub mod canvas_mesh;
 pub mod canvas_prism;
 pub mod canvas_wave;
 mod event_card;
+mod extras_row;
 mod faces;
 mod hosted_map;
 mod map_bounds;

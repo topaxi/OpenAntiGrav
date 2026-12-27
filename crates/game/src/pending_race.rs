@@ -7,6 +7,8 @@
 //! ordinary hull and offered its variants. Every selection screen reads [`PendingRace::resolve`]
 //! instead, so a new entry point gets the right mode and class by being the launch source.
 
+use oag_raceplay::campaign::raced_class;
+
 /// The mode and speed class of the race that is about to launch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingRace {
@@ -14,19 +16,6 @@ pub struct PendingRace {
     pub mode: oag_race::Mode,
     /// The speed class, spelled as the launch options spell it.
     pub class: String,
-}
-
-/// The class a race of `mode` runs when the player picked `picked`: the mode's own where it
-/// fixes one ([`oag_race::Mode::fixed_class`]), else the pick. Every place that turns the
-/// stored `race.class` (or a page's class setting) into a race's goes through this, and none
-/// writes it back. A campaign cell with no readable class does too
-/// ([`crate::campaign::launch::plan_cell_for`]).
-#[must_use]
-pub fn raced_class(mode: oag_race::Mode, picked: &str) -> String {
-    mode.fixed_class().map_or_else(
-        || picked.to_string(),
-        |class| class.as_str().to_ascii_lowercase(),
-    )
 }
 
 impl PendingRace {

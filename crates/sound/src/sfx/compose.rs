@@ -8,7 +8,10 @@
 //!
 //! Composing it into one stereo [`Sound`] keeps one voice on `Bus::Speech` per
 //! announcement, places every grain at a sample rather than a race tick, and
-//! leaves the mixer untouched.
+//! leaves the mixer untouched. A load that keeps the waveforms compressed
+//! ([`super::pcm_memo::Form::Adpcm`], a console's sound chip) has no samples to
+//! lay out, so the same grains are kept as a [`Timeline`] of delayed voices,
+//! which the chip keys on its own grain (`docs/formats/psp-audio.md`).
 //!
 //! Authored: which waveform, when (master ticks at the build's
 //! [`SequenceTick::ticks_per_second`]), pan angle, volume terms. Chosen: a grain
@@ -27,15 +30,25 @@ use oag_formats::sblk::timeline::WalkModel;
 use oag_title::SequenceTick;
 
 use super::banks::{Waveform, decode_waveform};
+use super::layers::{Decoder, Timeline};
+
+/// How a line is played.
+#[derive(Debug, Clone)]
+pub(super) enum Line {
+    /// Every grain laid into one stereo sound.
+    Mixed(Arc<Sound>),
+    /// One delayed voice a grain, for waveforms kept compressed.
+    Voices(Timeline),
+}
 
 /// The finished line and what it was made of, for the load report.
 #[derive(Debug, Clone)]
 pub(super) struct Sequence {
-    pub sound: Arc<Sound>,
+    pub line: Line,
     pub grains: usize,
 }
 
-/// Lays `name`'s timeline out as one stereo sound, when it is a real sequence.
+/// Lays `name`'s timeline out as one line, when it is a real sequence.
 ///
 /// `Ok(None)` keeps the caller's flat pick: the cue is not a complete timeline
 /// (an unmodelled opcode, an unresolved child), the tick is
@@ -86,7 +99,23 @@ pub(super) fn compose_sequence(
 
     // Laying grains out needs their samples; a load that keeps them compressed has none.
     if super::pcm_memo::form() == super::pcm_memo::Form::Adpcm {
-        return Ok(None);
+        let mut decoder = Decoder::default();
+        let mut layers = Vec::with_capacity(timeline.grains.len());
+        for grain in &timeline.grains {
+            let Some(mut layer) = decoder.layer(bank, name, grain, ticks_per_second)? else {
+                return Ok(None);
+            };
+            // The mixed line draws no bend either.
+            layer.bend = None;
+            layers.push(layer);
+        }
+        return Ok(Some(Sequence {
+            grains: layers.len(),
+            line: Line::Voices(Timeline {
+                layers,
+                ..Timeline::default()
+            }),
+        }));
     }
     let mut decoded: BTreeMap<u32, Waveform> = BTreeMap::new();
     for grain in &timeline.grains {
@@ -129,7 +158,7 @@ pub(super) fn compose_sequence(
         .with_pan_volume_gain(gain)
         .with_volume_group(group);
     Ok(Some(Sequence {
-        sound: Arc::new(sound),
+        line: Line::Mixed(Arc::new(sound)),
         grains: timeline.grains.len(),
     }))
 }

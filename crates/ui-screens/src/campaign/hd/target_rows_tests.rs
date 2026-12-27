@@ -172,3 +172,56 @@ fn the_titles_own_gold_silver_bronze_rows_stand_when_the_campaign_names_no_targe
     assert_eq!(texts, ["1.30.00", "1.31.00", "1.32.00"]);
     assert_eq!(medals.len(), 3);
 }
+
+/// An event's `Speed Class` line takes the word its circuit has for the rung, else the file's.
+#[test]
+fn the_speed_class_line_shows_the_events_word() {
+    let line = |word: Option<&str>| {
+        let layout = Layout {
+            screen: Screen {
+                texts: vec![Text {
+                    name: Some("Speed Class".to_string()),
+                    ..Text::default()
+                }],
+                ..Screen::default()
+            },
+            scale: [1.0, 1.0],
+            faces: crate::picker::FaceScales::default(),
+            labels: Vec::new(),
+        };
+        let model =
+            CellSelection::new(vec![timed_cell()]).with_class_words(&|_| word.map(str::to_string));
+        let skin = Skin::new(
+            oag_hd::frontend::MENU_SKIN,
+            oag_display::space::Space::HD,
+            33.0,
+        );
+        let layers = hd_cell_draw_list(
+            &model,
+            &layout,
+            &skin,
+            &Frame::default(),
+            &StringTable::default(),
+            &CircuitNames::default(),
+            0,
+            1,
+            &GridSummary::empty(),
+            &CellArt {
+                next_flyer: None,
+                fury: true,
+                medal_tier_rows: [0, 1, 2],
+                track_emblems: &std::collections::HashMap::new(),
+            },
+            None,
+            false,
+            &|_| None,
+            &[],
+        );
+        layers.body.iter().find_map(|draw| match draw {
+            Draw::Text { text, .. } | Draw::FacedText { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+    };
+    assert_eq!(line(Some("D CLASS")).as_deref(), Some("D CLASS"));
+    assert_eq!(line(None).as_deref(), Some("VENOM"));
+}

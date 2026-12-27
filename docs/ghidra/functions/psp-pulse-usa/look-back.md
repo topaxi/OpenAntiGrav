@@ -64,6 +64,23 @@ Confidence **88** for the branch (every store read as an instruction; Pure's cop
 the same code), **75** for "the HUD is hidden" (the bit's meaning is read off the widgets
 and HD's sibling, not off `g_hud` itself).
 
+### The multiplayer tags stay on
+
+Read 2026-12-27 in `/pulse/BOOT-psp-pulse-usa.BIN`, confidence **80** (static; a multiplayer race was not
+seen running). The branch clears the visible bit of `g_hud` alone. The name tags are another object:
+`MPRace_Construct` (`0x08821f98`) attaches the `Arcade_HUD` object and the `MPTag_HUD` one
+(`MpTagHud_Construct`, `0x0881b86c`) side by side under the race, so hiding the first does not hide the
+second, and `Hud_UpdateMultiplayerTags` (`0x0881ba58`) tests no look-back state. So in a multiplayer race a
+craft behind the player carries its name in the look-back view, by the tags' own law
+([hud-game-options.md](hud-game-options.md)): fading from 20 units and gone at 60, and only in a visible
+track section. There is no distance figure. A single-player race builds no tags.
+
+Pure does the same, with a longer reach (full to 200 units, gone at 300) and three letters of the name:
+[hud-multiplayer-tags.md](../psp-pure-usa/hud-multiplayer-tags.md).
+
+**Ours differs:** `Race::hud_shown` is false while looking back, which drops the whole overlay, the tags with
+it, and Pure has no tags wired (`oag_title::HudLayouts::player_tags` is `None`).
+
 ### The refusal: `0x08ab10d8`
 
 The look-back is refused while the object at `0x08ab10d8` exists and has `+0x2c & 2` set.
@@ -264,7 +281,7 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
 
 ## Ours
 
-- `oag_render::camera::backward`: the rig, the aim `AIM_DISTANCE` behind. The rise and the widen are
+- `oag_mesh::camera::backward`: the rig, the aim `AIM_DISTANCE` behind. The rise and the widen are
   `oag_title::look_back::LookBackRig` (Pulse and Pure `5.0`; HD, 2048, Omega `0`); the Quake's lift axis is
   `QuakeHit::rides_wave`, the one the chase views take.
 - The same data carries what else leaves with the hull: `hides_hull_fx` (the flame, and the magstrip arcs)

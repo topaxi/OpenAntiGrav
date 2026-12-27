@@ -61,6 +61,7 @@ gets. The ground-truth tests assert shapes and signs, never magnitudes.
     <BespokeStats>             <!-- 2048 and Omega's own five teams -->
       <Weapons number_of_rockets number_of_mines weapon_damage_multiplier lockon_speed_multiplier gift_cannon_time/>
       <WeaponSet rocket missile quake turbo shield cannon autopilot plasma bomb mine leechbeam/>
+      <Misc immovability normal_collision_multiplier zone_collision_multiplier/>
     </BespokeStats>
 
     <Class name="VENOM|FLASH|RAPIER|PHANTOM">
@@ -88,7 +89,10 @@ authored only by 2048's and Omega's own five teams (`weapon_damage_multiplier`,
 [gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md); `can_absorb`,
 `weapon_damage_multiplier` and `<Misc regenerate_health>` are
 [read](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md); `lockon_speed_multiplier`
-is unread). Both titles'
+is unread; `<Misc immovability>` is read on Omega: the weight of a craft-against-craft impulse and push, `0.4` on the
+`/1` file of every 2048 team, [the law](../ghidra/functions/ps4-omega-eu/craft-pair-contact.md), measured on a pair; the two
+`*_collision_multiplier` attributes, `0.005` and `0.035`, are parsed and have no reader in the 1.07 text. 2048's own resolver is
+not checkable here: the Vita binary is not on this machine). Both titles'
 executables read the two counts, truncate and clamp them to `1..=3` and `1..=5`, and give a
 craft that omits one three rockets and five mines; Pulse, Pure and HD author and read none
 ([weapon-counts.md](../ghidra/functions/ps4-omega-eu/weapon-counts.md)). Parsed to

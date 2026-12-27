@@ -156,6 +156,16 @@ impl ShipPaths {
         )
     }
 
+    /// The hull files of this project's own a race draws on its hull
+    /// ([`DetonatorCraft::own_hull`]) when `detonator`; empty for none.
+    #[must_use]
+    pub fn own_hull_files(self, detonator: bool) -> &'static [&'static str] {
+        detonator
+            .then_some(self.detonator)
+            .flatten()
+            .map_or(&[][..], |craft| craft.own_hull)
+    }
+
     /// The craft a race flies when it is the mode's own, or `None` for the team's ordinary
     /// hull: Zone's ([`Self::zone`]) when `zone`, Detonator's ([`DetonatorCraft::hull`]) when
     /// `detonator` and this title ships one.
@@ -175,6 +185,8 @@ impl ShipPaths {
 }
 
 mod announcer;
+mod class_names;
+mod class_rule;
 mod fresh;
 mod lineage;
 pub mod sound;
@@ -187,6 +199,8 @@ pub use announcer::{
     CountdownEvent, CountdownVoice, LineStreams, SequenceTick, StartCue, ZoneAnnouncer,
     ZoneClassAnnouncer, ZoneClassTone,
 };
+pub use class_names::{ClassName, ClassNames, class_name};
+pub use class_rule::{ClassRule, class_refusal};
 pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::{CircuitLineage, WeaponTables};
 pub use sound::{
@@ -202,6 +216,21 @@ pub use variants::{
 };
 pub use zone_circuit::ZoneCircuit;
 pub use zone_frame::ZoneFrame;
+
+/// How the original puts a craft down on its grid slot: the slot on the lifted curve is raised
+/// along the road's own up axis, and a ray straight down from there finds the road the craft
+/// stands over (`docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The drop").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridDrop {
+    /// Units the slot is raised along the road's up axis.
+    pub rise: f32,
+    /// The ray's length. A slot with no road inside it stays at the raised height.
+    pub reach: f32,
+    /// Units above the road the craft is placed, or `None` where it stands at the height it hovers
+    /// at while it waits: the fly-by holds the world at its first tick, so a craft that settles
+    /// from its drop on the original has to start settled here.
+    pub clearance: Option<f32>,
+}
 
 /// The circuit and team a race falls back to on one title.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -257,6 +286,12 @@ pub struct RaceDefaults {
     /// Circuit families raced under another game's HUD and lap counts; see
     /// [`Self::circuit_lineage`]. Empty on a title with one game in it.
     pub circuit_lineages: &'static [CircuitLineage],
+    /// The circuits the race box refuses in some speed classes, see [`Self::class_refusal`]. Empty
+    /// on a title whose every circuit is raced in every class.
+    pub class_rules: &'static [ClassRule],
+    /// The names this title's circuit families print for the speed class rungs, see
+    /// [`Self::class_name`]. Empty where every circuit prints the rung's own name.
+    pub class_names: &'static [ClassNames],
     /// How this title names the circuit a Zone race runs on. See [`ZoneCircuit`].
     pub zone: ZoneCircuit,
     /// Where this title keeps the craft a Zone race flies. See [`ZoneCraft`].
@@ -328,6 +363,9 @@ pub struct RaceDefaults {
     /// Whether the record fill blends with a whole 1/6 and the grid takes its frame from the
     /// sample, as 2048's does, rather than with Pulse PSP's rounded sixth.
     pub exact_record_scale: bool,
+    /// How a grid slot is dropped onto the road, or `None` where the title's own was not read:
+    /// the craft then stands at its hover height over the road along its up axis.
+    pub grid_drop: Option<GridDrop>,
     /// Whether a Time Trial and a Speed Lap hand the craft a Turbo on every line crossing.
     /// A race asks [`crate::Title::free_lap_turbo`], which knows the circuit and the campaign.
     pub free_lap_turbo: crate::pre_race::Sourced<bool>,

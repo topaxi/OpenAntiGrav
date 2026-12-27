@@ -238,8 +238,8 @@ impl RaceSim {
 
     /// Sample `index`'s position, unlifted.
     fn original_sample_position(&self, slot: usize, index: usize) -> Option<Vec3> {
-        self.ai_sample_for(slot, index)
-            .map(|s| Vec3::from_array(s.pos))
+        self.sample_index_for(slot, index)
+            .and_then(|index| self.spline.position(index))
     }
 
     /// The craft's own sample: its located line index, projected onto the

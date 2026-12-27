@@ -219,6 +219,21 @@ impl Frame {
         frame
     }
 
+    /// The frame of the pages over a parked race. Where the disc authors the pause screen
+    /// (`authored`), nothing of the front end's frame is drawn and the rows keep its budget:
+    /// the screen's hints sit where that footer does. Otherwise the footer's marks go.
+    #[must_use]
+    pub fn over_parked_race(&self, space: Space, authored: bool) -> Self {
+        if authored {
+            Self {
+                floor: self.content_bottom(space),
+                ..self.without_marks()
+            }
+        } else {
+            self.without_footer(space.size.1)
+        }
+    }
+
     /// This frame without any mark and without its clear: the block art and the inks stay.
     /// A screen that draws its own chrome from the disc (the pause screen) sits on the race and
     /// not on the front end's frame.

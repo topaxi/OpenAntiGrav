@@ -78,8 +78,14 @@ pub(super) fn capture(
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
     let grid = [space.size.0, space.size.1];
-    let screen =
-        crate::endrace::pure::load_reveal(&mut archives, root, strings, faces, grid, &globals)?;
+    let screen = oag_ui_screens::shell::endrace::pure::load_reveal(
+        &mut archives,
+        root,
+        strings,
+        faces,
+        grid,
+        &globals,
+    )?;
     let pages: Vec<String> = sample().iter().map(|entry| entry.words(strings)).collect();
     let count = pages.len();
     let mut reveal = Reveal::new(pages).context("no entries")?;

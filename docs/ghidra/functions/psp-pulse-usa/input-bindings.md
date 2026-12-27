@@ -1150,7 +1150,7 @@ self-validating pointer chain), one binary, one emulator - the same evidence
 shape `camera.md`'s fov law scored 94 with nineteen samples; short of that
 ceiling for fewer points. The internal camera's own site
 (`FUN_088455ec`'s `up = Rot(...) * up`) was **not** independently captured
-this pass; `oag_render::camera::internal` inherits the same
+this pass; `oag_mesh::camera::internal` inherits the same
 `ROLL_DIRECTION`, labelled as an inference rather than a second measurement
 - see its own doc comment.
 
@@ -1169,7 +1169,7 @@ rollsign capture above: the sign, `vmmul.q`'s operand order and
 `[0x002ace1c]`. What is left:
 
 - **The internal camera's own site** (`FUN_088455ec`'s `up = Rot(...) * up`)
-  was not independently captured - `oag_render::camera::internal` inherits
+  was not independently captured - `oag_mesh::camera::internal` inherits
   the ship's measured sign on the argument that the VFPU register-naming
   ambiguity is one binary-wide fact, not a per-call-site choice, but that is
   an inference, not a second measurement. A capture identical in shape to

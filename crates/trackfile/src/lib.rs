@@ -12,10 +12,20 @@
 //! accessor, never as decimal text, so a read is bit-identical on every
 //! platform and a write-read round trip is exact.
 
+// What only the readers and writers use is unused where they are stood in for.
+#![cfg_attr(any(target_os = "psp", target_os = "horizon"), allow(dead_code))]
+
 pub mod art;
 mod error;
 pub mod fixture;
+// The console targets link no glTF reader, so they read and write no track file: the two
+// halves are stood in for. The model types are the race's own and stay.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), path = "glb_absent.rs")]
 mod glb;
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "manifest_absent.rs"
+)]
 mod manifest;
 mod model;
 mod pads;
@@ -23,9 +33,15 @@ pub mod props;
 
 use std::path::{Path, PathBuf};
 
+/// The schema kind a manifest declares in its `[toml-schema]` header.
+pub const SCHEMA_KIND: &str = "track";
+/// The one schema major this reader reads. A file of another major is refused
+/// by name. There is no minor: a compatible addition goes into the same `v1`
+/// schema, and a reader of this major reports a key it does not know as unread.
+pub const FORMAT_MAJOR: u32 = 1;
+
 pub use error::Error;
-pub use manifest::{FORMAT_MAJOR, SCHEMA_KIND};
-pub use model::{ABSENT, Loaded, Loading, Track};
+pub use model::{ABSENT, AIR_SECONDS, Loaded, Loading, Track};
 pub use pads::{MAX_WEAPON_SETS, PadRule, PadRules};
 
 /// A manifest and its glb as bytes: what [`write`] puts on disk.
@@ -107,6 +123,30 @@ pub fn read(manifest: &Path) -> Result<Loaded, Error> {
 pub fn read_loading(manifest: &Path) -> Result<Option<Loading>, Error> {
     let text = std::fs::read_to_string(manifest).map_err(|e| Error::io(manifest, &e))?;
     Ok(manifest::read(&text)?.loading)
+}
+
+/// What the manifest at `manifest` says of the track without its glb: the title, the host and
+/// the titles it is offered on. For a list that must name a file whose geometry will not read.
+///
+/// # Errors
+///
+/// As [`read_loading`].
+pub fn read_heading(manifest: &Path) -> Result<Heading, Error> {
+    let text = std::fs::read_to_string(manifest).map_err(|e| Error::io(manifest, &e))?;
+    let parsed = manifest::read(&text)?;
+    Ok(Heading {
+        title: parsed.title,
+        host: parsed.host,
+        titles: parsed.titles,
+    })
+}
+
+/// [`read_heading`]'s answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heading {
+    pub title: String,
+    pub host: Option<String>,
+    pub titles: Vec<String>,
 }
 
 fn glb_path_beside(manifest: &Path) -> PathBuf {

@@ -48,6 +48,8 @@ pub struct Ended {
     pub reason: String,
     /// The final board, empty when the race ended without placing anyone.
     pub board: Board,
+    /// The race's process died or hung without saying why.
+    pub lost: bool,
 }
 
 impl Ended {
@@ -57,6 +59,16 @@ impl Ended {
         Self {
             reason: reason.into(),
             board: Board::default(),
+            lost: false,
+        }
+    }
+
+    /// An ending of a race whose process died or hung.
+    #[must_use]
+    pub fn lost(reason: impl Into<String>) -> Self {
+        Self {
+            lost: true,
+            ..Self::without_board(reason)
         }
     }
 }
@@ -273,6 +285,7 @@ pub fn run_race(
     Ok(Ended {
         reason: ended,
         board: host.board(),
+        lost: false,
     })
 }
 
@@ -430,12 +443,13 @@ impl ChildHandle {
                 board: last("race-board ")
                     .and_then(|line| Board::from_line(&line).ok())
                     .unwrap_or_default(),
+                lost: false,
             }
         } else {
             let detail = last("error: ").unwrap_or_default();
             log::warn!("lobby: the race process exited with {status}: {detail}");
             // A `race-over` line of a failed race is one the child wrote for the players.
-            Ended::without_board(last("race-over ").unwrap_or_else(|| RACE_FAILED.into()))
+            last("race-over ").map_or_else(|| Ended::lost(RACE_FAILED), Ended::without_board)
         }
     }
 }
@@ -471,7 +485,7 @@ impl Handle for ChildHandle {
             Ok(None) => {}
             Err(e) => {
                 log::warn!("lobby: lost the race process: {e}");
-                let ended = Ended::without_board(RACE_FAILED);
+                let ended = Ended::lost(RACE_FAILED);
                 self.over = Some(ended.clone());
                 return Status::Over(ended);
             }
@@ -483,7 +497,7 @@ impl Handle for ChildHandle {
                     self.quiet_timeout.as_secs()
                 );
                 let _ = self.child.kill();
-                let ended = Ended::without_board(notes::went_quiet(self.quiet_timeout.as_secs()));
+                let ended = Ended::lost(notes::went_quiet(self.quiet_timeout.as_secs()));
                 self.over = Some(ended.clone());
                 return Status::Over(ended);
             }

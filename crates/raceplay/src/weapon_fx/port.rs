@@ -30,6 +30,8 @@ pub(crate) struct PortWeaponFx {
     own_hull_hidden: bool,
     camera_back: Vec3,
     pub(super) bomb_blasts: [Option<BombBlast>; BOMB_BLAST_SLOTS],
+    /// Whether `bomb_blasts` holds any: a race seldom has one, and the pool is large.
+    pub(super) bomb_blasting: bool,
     shockwave_fades: bool,
     /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
     hd_bomb_blast: bool,
@@ -58,6 +60,7 @@ impl Default for PortWeaponFx {
             own_hull_hidden: false,
             camera_back: Vec3::Z,
             bomb_blasts: [None; BOMB_BLAST_SLOTS],
+            bomb_blasting: false,
             shockwave_fades: false,
             hd_bomb_blast: false,
             shields: std::array::from_fn(|_| ShipShield::default()),
@@ -131,6 +134,7 @@ impl PortWeaponFx {
         if kind == Weapon::Bomb {
             if !self.hd_bomb_blast {
                 bomb::spawn(&mut self.bomb_blasts, at, orientation);
+                self.bomb_blasting = true;
             }
             if let Some(law) = self.facts.bomb_effects {
                 let back = self.camera_back;
@@ -144,11 +148,15 @@ impl PortWeaponFx {
         self.weapon_stage().0.play_blast(trigger, at, carried);
     }
 
-    /// The Bomb blasts' own tick, and the wall bursts of what bounced since `bounces` was read.
-    pub(crate) fn advance_blasts(&mut self, core: &SimRace, bounces: &[u8; MAX_PROJECTILES]) {
-        bomb::advance(&mut self.bomb_blasts, self.shockwave_fades, core.sim.dt);
-        for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
-            if bounced_this_tick(projectile.kind, bounces[slot], projectile.bounces) {
+    /// The Bomb blasts' own tick, and the wall bursts of what bounced since `before` was read.
+    pub(crate) fn advance_blasts(&mut self, core: &SimRace, before: &super::BeforeProjectileStep) {
+        if self.bomb_blasting {
+            bomb::advance(&mut self.bomb_blasts, self.shockwave_fades, core.sim.dt);
+            self.bomb_blasting = self.bomb_blasts.iter().any(Option::is_some);
+        }
+        for slot in before.flying.slots() {
+            let projectile = &core.sim.world.projectiles.slots[slot];
+            if bounced_this_tick(projectile.kind, before.bounces[slot], projectile.bounces) {
                 self.weapon_stage().0.play_bounce(projectile);
             }
         }

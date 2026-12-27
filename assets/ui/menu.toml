@@ -1530,6 +1530,20 @@ string_id = "OAG_GRAPHICS_CAMERA_VIEW"
 setting = "graphics.camera_view"
 values = ["internal", "close", "far"]
 
+# Whose far chase camera flies a loop or a steep bank. `openantigrav` is the default: the eye
+# stays along the craft's own up. `original` is the recovered rig, which lifts it by the world
+# height of that axis (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift
+# follows the world height of the craft's up axis"). Only the far view differs. Dropped on a
+# title whose original lifts the eye another way (HD, 2048, Omega). Applies live.
+[[page.entry]]
+kind = "choice"
+label = "CHASE CAMERA"
+string_id = "OAG_GRAPHICS_CHASE_CAMERA"
+setting = "graphics.chase_camera"
+values = ["openantigrav", "original"]
+subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks. Far view only."
+subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
+
 # Everything on this page that is not the original's picture or a performance
 # control: the rows that change how the game looks beyond what the disc drew, and
 # the ones whose values include the original beside this project's own. A

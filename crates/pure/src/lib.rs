@@ -33,6 +33,21 @@
 use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
+/// The cloud draw, read off the original's GE list on Sol 2: the atlas, its cells, the
+/// blend state and each sprite's rotation rate, added 30 times a second
+/// (`docs/ghidra/functions/psp-pure-usa/clouds.md`). No Zone circuit authors a cloud, so
+/// `draws_in_zone` is never reached.
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip",
+    atlas_rows: 2,
+    cells: [(0, 4), (4, 2), (6, 2), (0, 1)],
+    depth_fade: None,
+    linear_vertex_colour: false,
+    erases_glow_mask: false,
+    draws_in_zone: true,
+    draws_per_tick: 0.5,
+};
+
 /// Wipeout Pure, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout Pure",
@@ -51,6 +66,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: true,
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
@@ -95,6 +111,12 @@ pub const TITLE: &Title = &Title {
     photo_shot: None,
     // Pure's own recovery is unread; Pulse's law.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout Pulse"),
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::inherited(
+            oag_title::recovery::ResetClocks::PULSE,
+            "Wipeout Pulse",
+        ),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PURE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
     floor_contact_sparks: false,
@@ -130,6 +152,9 @@ pub const TITLE: &Title = &Title {
     // (`docs/rendering/pure-weather.md`). The WEATHER setting row and a track module's
     // `set-weather` stay off until the enhanced weather has been looked at on Pure.
     weather: oag_title::weather::Weather::Unplayed,
+    // Sol 2 and Citta Nuova V author `cloudGroup` nodes; the draw is measured
+    // (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
+    clouds: Some(CLOUDS),
     // `original` draws Vineta K's caustic pass (`docs/rendering/water.md`, "Pure"); `off` does not.
     water: oag_title::water::Water {
         original_differs: true,
@@ -180,6 +205,10 @@ pub const TITLE: &Title = &Title {
         ),
         // Pure ships no LeachBeam, so this is never read; the value matches the other titles.
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        weapon_shields: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::WeaponShields::NONE,
+            "Wipeout Pulse",
+        ),
         // The gate is Pulse's law, inherited: Pure's own is unread (`psp-pure-usa/quake.md`).
         // The eye stays level, **chosen, not measured**: the maintainer, 2026-10-26, "in Pure this
         // does not exist" - the original Pure's road does not lift under a Quake, so its cockpit
@@ -394,13 +423,36 @@ pub const TITLE: &Title = &Title {
     },
     pressings: Some(frontend::PRESSINGS),
     pre_race: None,
-    // None, checked: Pure ships `trackstartup.xml` (five colour slots on
-    // `01_Vineta_K`) and its own `PI004` catalogue, but the catalogue's adverts are
-    // `3DVexWindow`, `2DVexWindow` and `MusicLicensed` models that carry no `Camera`
-    // node (four of four read), so Pulse's camera-into-a-target pass has nothing to
-    // draw them with. A different mechanism, not read.
     video_screens: None,
-    adverts: None,
+    // Each advert model is drawn through its own `Camera` into a small target the circuit's
+    // `billboardN` quads sample, as on Pulse
+    // (`docs/ghidra/functions/psp-pulse-usa/billboards.md`, "Pure (PSP): the same pass").
+    adverts: Some(&oag_title::adverts::Adverts {
+        // Measured on Pure: the target, both planes, wrap, V negated on the quads and the
+        // unlit card passes.
+        target: (128, 128),
+        near: 1.2,
+        far: 2017.7,
+        flip_v: true,
+        wrap: true,
+        adverts_unlit: true,
+        // The target is 5-6-5 on Pure; its dithering is not reproduced
+        // (`docs/ghidra/functions/psp-pure-usa/billboards.md`, "The card target").
+        colour_pool: oag_title::adverts::ColourPool::Seeded,
+        card_store: oag_title::adverts::CardStore::R5G6B5Gamma,
+        zone_shares_one_texture: false,
+        detonator_shares_one_texture: false,
+        zone_equaliser_bars: false,
+        // No Pure circuit names a slot 8 (`docs/rendering/start-gantry.md`, "Wipeout Pure: no
+        // track-side gantry at all"), so there is no gantry to draw as a card.
+        gantry_card: false,
+        card_unlit: true,
+        countdown_assembly_ticks: None,
+        gantry_boards: None,
+        mode_gantries: &[],
+        gantry_states: &[],
+        origin: oag_title::Origin::Measured,
+    }),
 };
 
 /// Where Pure keeps its music.
@@ -491,6 +543,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("pure"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    manual_hidden_serials: &[],
     menu: Some(frontend::MENU_SKIN),
     menu_ps2: None,
     back_button_ps2: None,

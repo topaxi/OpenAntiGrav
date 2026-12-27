@@ -1072,8 +1072,8 @@ sheets, the mag floors, the pipe family, the ice) read it with their own program
 Pinned by `hd_sky_reflection_ground_truth` (ten texels of the original's map rebuilt from Moa's `sky.gtf` within 8 bytes; Moa's glass slots tagged with weight 0.8).
 
 **Cross-title (2048, Omega).** 2048 authors `skyParaboloid.gxt` per circuit at **699,072 bytes, which is exactly a 512x256 `A8R8G8B8` map with a full mip chain**
-(`512*256*4*4/3 = 699,051` plus a header): the same map HD builds at load, shipped baked. **Checked, applies, not wired**: whether 2048's glass samples it is
-unread (its fragment programs are declared-interface only) and its layout and `z` sign were not compared (its sky is a dome mesh, not a cube).
+(`512*256*4*4/3 = 699,051` plus a header): the same map HD builds at load, shipped baked. **Ported for 2048's own window materials** (2026-12-27): their programs sample it
+as `paraboloidReflectionTex` ([2048-material-params.md](../formats/2048-material-params.md), "The reflective windows").
 Omega: **not checkable** (no capture path; its HD-lineage circuits ship the cube, so the map would build from it, but its materials were not read).
 
 **Open**: the shadows under the craft (the original's is harder), the teal advert wall at the top right (ours 28 grey brighter in its cell, a material not found by slot
@@ -1471,8 +1471,8 @@ entry's `offset`. Eight slots bind (441, 442, 474, 475, 480, 481, 483, 484: the 
 `hd_chevron_pulse_lit_path`.
 
 Chosen, not measured:
-- **The clock.** It is the scenery's animation clock, the race clock unless `--world-clock-offset` moves it, the clock
-  every other HD material curve here runs on. Which clock the original's scenery curves run on is unread.
+- ~~**The clock.**~~ Read 2026-12-27: the frame context's
+  ([gantry-clock.md](../ghidra/functions/ps3-hdfury-eu/gantry-clock.md#the-circuits-material-curves)).
 - **The emask's and the wave's decode.** Both are decoded like every colour unit read live so far (gamma nibble 7 on the
   albedo, the probes and the leach noise). These two units' address words were not read.
 
@@ -1507,6 +1507,39 @@ with it the Zone frame is main's. `sebenco_snow`'s Zone variants declare all six
 **Other titles.** Unchanged from the chevron section above: Omega's `cf_Chevron_Pulse*` programs are GCN and unread, so
 **checked, applies, not wired**. The fifth and sixth bindings are on every title's pipeline, so wiring it needs only the
 GCN program's units. 2048 ships no RSX program for it: **not checkable**.
+
+## The centre lane's pulse (2026-12-27, `hd-obvious`)
+
+Anulpha's blue lanes flash bright green in the original as a band runs down them every 3 s; ours drew them
+steady. The material is `cf_centre_plasma_pulse` (forward slots 257, 264, 268, 277, 281; reversed 52, 54, 85,
+96, 118), and its wave was unbound on HD. Fragment block #7 `@0xf1e0` (`scripts/ps3-microcode.py fp-file`,
+the lightmapped race variant; confidence 92):
+
+```text
+@0x00  TEX R2, f[TC4] unit1                n = cf_central_n_m, n.a the mask
+@0x11  MAD R2.xy, uv, [0x220cf0e6], [0xa6f5352f].xx     uv * k + offset
+@0x39  MUL H0.xyz, H0, H2                  ds_central_cs.rgb * light
+@0x3d  TEX H2.xyz, R2 unit3                w = cf_wave_c
+@0x3e  MAD H2.xyz, R2.wwww, H2, H0         n.a * w + that
+```
+
+It is the chevron's outline with the normal map's alpha as mask and no `Colour`, the combine 2048 and Omega
+already draw. `mesh::rcs::chevron_pulse` now admits it. Every Zone variant (blocks #15 to #34, #45 to #64, #75 to
+#94) declares no wave, so a Zone race draws the lane without it, as it does the chevron. The band's place is
+the material's curve on the frame context's clock (previous section). The mask's and wave's address words
+were not read; both decode like the chevron's.
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `anulpha-pass-reverse/lap-17` | 0.124 | 0.094 |
+| `anulpha-pass-reverse/grid` | 0.046 | 0.034 |
+| `anulpha-pass-reverse/lap-33` | 0.079 | 0.069 |
+| `anulpha-pass/lap-83` | 0.064 | 0.048 |
+| `anulpha-pass/lap-33` | 0.067 | 0.053 |
+| `anulpha-pass/lap-50` | 0.066 | 0.054 |
+
+The other six are better or equal. **2048 and Omega: the lane is ported** (above), its offset is held because
+neither title's curve is read.
 
 ## Moa Therma's trees are cut off by the glass: the trees write depth while blending (2026-10-22, `hd-scenery-materials`)
 

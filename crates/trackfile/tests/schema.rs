@@ -13,6 +13,7 @@ fn parts() -> Parts {
 
 fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
     let cut = |from: &str, to: &str| m.replace(from, to);
+    let air = |value: &str| cut("[track]\n", &format!("[track]\nair_seconds = {value}\n"));
     vec![
         ("as written", m.to_owned(), true),
         (
@@ -62,6 +63,11 @@ fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
             cut("title = \"Fixture Octagon\"", "title = 4"),
             false,
         ),
+        ("six and a half seconds in the air", air("6.5"), true),
+        ("whole seconds in the air", air("12"), true),
+        ("no time in the air", air("0"), false),
+        ("over a minute in the air", air("60.5"), false),
+        ("a time in the air in words", air("\"8\""), false),
         (
             "junction pair of three",
             cut("prev = [", "prev = [0, "),

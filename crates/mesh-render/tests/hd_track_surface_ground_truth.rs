@@ -149,7 +149,7 @@ fn modesto_heights_road_carries_its_authored_tangent() {
 
 /// The two-picture surfaces under the glass floors (`docs/formats/rcsmaterial.md`, "What shows
 /// through the glass floors"): Talon's cloud plate keeps its second coordinate set for the mask,
-/// and The Amphiseum's grass has its smoke map bound third.
+/// its traffic binds its headlights and specular map, and The Amphiseum's grass has its smoke map bound third.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn the_surfaces_under_the_glass_floors_carry_their_own_law() {
@@ -181,6 +181,20 @@ fn the_surfaces_under_the_glass_floors_carry_their_own_law() {
         assert!(
             mask.iter().any(|uv| *uv != [0.0, 0.0]),
             "Talon's slot {slot}: the mask's coordinates are not routed"
+        );
+    }
+    for (slot, intensity) in [(399, 0.3), (400, 1.0), (401, 0.647_86)] {
+        assert!(
+            matches!(
+                surfaces(&talons, slot),
+                Surface::Traffic { intensity: k, .. } if (k - intensity).abs() < 1e-4
+            ),
+            "Talon's slot {slot} is not the traffic at {intensity}"
+        );
+        assert!(
+            talons.pad_masks.get(slot).is_some_and(Option::is_some)
+                && talons.wave_maps.get(slot).is_some_and(Option::is_some),
+            "Talon's slot {slot}: headlights third and specular map fourth"
         );
     }
     let Some(amphiseum) = build("DATA00.PSARC", "/data/environments/amphiseum/track.vex") else {

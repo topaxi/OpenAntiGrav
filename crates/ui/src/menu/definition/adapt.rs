@@ -3,7 +3,8 @@
 
 use super::{Action, Definition, Entry, Page, RowMeta, StringTable};
 use crate::menu::{
-    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW, Shows,
+    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW, Query,
+    Shows, ValueSource,
 };
 
 impl Definition {
@@ -123,6 +124,16 @@ impl Definition {
             return;
         }
         self.drop_setting_row("graphics.own_shield");
+    }
+
+    /// Drops the CHASE CAMERA row on a title whose original lifts its far eye no differently
+    /// from ours (`oag_title::Looks::sinking_chase_camera` unread): HD, 2048 and Omega. Pulse
+    /// and Pure keep it. Same once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
+    pub fn drop_unavailable_chase_camera(&mut self, title: &oag_title::Title) {
+        if title.looks.sinking_chase_camera.applies_everywhere() {
+            return;
+        }
+        self.drop_setting_row("graphics.chase_camera");
     }
 
     /// Drops the 3D rows on a title with no eye law (`oag_title::Looks::stereo`): 2048 and
@@ -417,6 +428,37 @@ impl Definition {
                 }
             }
         }
+    }
+
+    /// Each row listing [`ValueSource::SpeedClassesUnion`] on a page with a `tracks_of` row, as
+    /// (its setting, the setting naming the track's title, the track row's setting).
+    #[must_use]
+    pub fn union_class_rows(&self) -> Vec<(String, String, String)> {
+        let mut rows = Vec::new();
+        for page in &self.pages {
+            let track = page.entries.iter().find_map(|entry| match entry {
+                Entry::Choice {
+                    setting,
+                    query: Some(query),
+                    ..
+                } if query.query == Query::TracksOf => Some((&query.of, setting)),
+                _ => None,
+            });
+            let Some((title, track)) = track else {
+                continue;
+            };
+            for entry in &page.entries {
+                if let Entry::Choice {
+                    setting,
+                    source: Some(ValueSource::SpeedClassesUnion),
+                    ..
+                } = entry
+                {
+                    rows.push((setting.clone(), title.clone(), track.clone()));
+                }
+            }
+        }
+        rows
     }
 
     /// Words every pinned label that names a `disc_string_id` as `strings` has it; the

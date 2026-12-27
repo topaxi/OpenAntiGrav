@@ -159,6 +159,11 @@ pub const EFFECTS: &Effects = &{
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init`'s spawn, `0x001211b8`: no scale write, unit rows, the matrix by pointer.
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `Plasma_Detonate` (`0x0011f6c0`; `docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
     // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
     // wreck's velocity".
@@ -443,6 +448,12 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
+    // The circuit's `.rcsmodel` carries a light table and its programs read `textureSpot`
+    // (`docs/rendering/hd-spot-lights.md`, "What the disc ships").
+    spot_lamps: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     // The RSX texture filter word `0x02063e80` on 2,619 + 3,935 binds of Anulpha
     // Pass and The Amphiseum is trilinear with a `-1.5` bias: the request is read
     // off the original. Applied everywhere on the maintainer's decision
@@ -553,6 +564,8 @@ mod tests {
     #[test]
     fn hd_halves_its_lit_output_and_pulse_does_not() {
         assert!(LOOKS.lit_output_halved.applies_everywhere());
+        // Off here, every HD race would compile its lamps out until its circuit's table is read.
+        assert!(LOOKS.spot_lamps.applies_everywhere());
         assert_eq!(LOOKS.lit_output_halved.origin, Origin::Measured);
         assert!(!Looks::unread(SHIELD).lit_output_halved.applies_everywhere());
     }

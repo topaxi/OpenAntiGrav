@@ -170,11 +170,71 @@ pub(super) fn unlit_emissive(
         .materials
         .iter()
         .map(|material| {
-            !ps4 && (is_vita_unlit_emissive(material)
-                || is_emissive_alpha_board(
-                    material,
-                    super::emissive_add::program_of(material, textures),
-                ))
+            if ps4 {
+                textures(&material.name)
+                    .is_some_and(|file| super::vertex_lit::reads_only_fog(&file))
+            } else {
+                is_vita_unlit_emissive(material)
+                    || super::flat_constant::is_vita_unlit(material)
+                    || is_emissive_alpha_board(
+                        material,
+                        super::emissive_add::program_of(material, textures),
+                    )
+            }
+        })
+        .collect()
+}
+
+/// `~crc32("Tint")` and `~crc32("Bloom")`.
+const TINT_HASH: u32 = 0x71c4_bbb5;
+const BLOOM_HASH: u32 = 0xf8f3_ade0;
+
+/// Omega's glowing wall edges, `fc06_lambert_emmissive_alpha_rt`: every race pixel program is
+/// `fog(T.rgb * T.a * Tint * Bloom)`, with no light term (`docs/formats/omega-status.md`, "The
+/// glowing edges").
+pub(super) fn is_glowing_edge(material: &psp2::material::Material, ps4: bool) -> bool {
+    ps4 && file_is(&material.name, "fc06_lambert_emmissive_alpha_rt")
+}
+
+/// Per material, the vertex bits of its [`Surface::AlphaGlow`] entry; `0` for any other.
+pub(super) fn glowing_edges(
+    decoded: &psp2::Model,
+    ps4: bool,
+    emissive: &mut Vec<crate::mesh::material::Material>,
+) -> Vec<u32> {
+    decoded
+        .materials
+        .iter()
+        .enumerate()
+        .map(|(index, material)| {
+            if !is_glowing_edge(material, ps4) {
+                return 0;
+            }
+            let (Some(tint), Some(bloom)) = (material.param(TINT_HASH), material.param(BLOOM_HASH))
+            else {
+                return 0;
+            };
+            let (&[r, g, b, ..], &[bloom, ..]) = (tint.as_slice(), bloom.as_slice()) else {
+                return 0;
+            };
+            let entry = Described::of(Surface::AlphaGlow {
+                tint: [r * bloom, g * bloom, b * bloom],
+            });
+            let at = emissive.iter().position(|e| *e == entry).or_else(|| {
+                (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+                    emissive.push(entry);
+                    emissive.len() - 1
+                })
+            });
+            let Some(at) = at else {
+                return 0;
+            };
+            crate::mesh::rcs::census::claim(
+                index,
+                "glowing_edge",
+                crate::mesh::rcs::census::Outcome::Drawn,
+            );
+            u32::try_from(at + 1).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT
         })
         .collect()
 }

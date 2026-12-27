@@ -2,6 +2,8 @@
 //! circuit draws through. Split out of `drawable.rs` under the 1,000-line rule
 //! in `scripts/check-file-size.py`; a move, with no behaviour change.
 
+use oag_mesh::mesh::BlendedView;
+
 use super::*;
 
 /// Which of a drawable's lists one [`Drawable::draw_lists`] call draws.
@@ -15,12 +17,11 @@ pub(crate) enum Lists<'a> {
     /// shading always keeps the model's own order, which is what keeps the
     /// picture the original's; without a prepass `order` is ignored.
     Solid { order: Option<&'a [(f32, u32)]> },
-    /// The blended list and the glow stamps over it. `depth_plane`, when given, is
-    /// the fourth row of the view's view-projection matrix and puts list-B meshes
-    /// in the original's back-to-front order ([`oag_mesh::mesh::Model::blended_order`]);
+    /// The blended list and the glow stamps over it. `view`, when given, puts the
+    /// meshes in the original's back-to-front order ([`oag_mesh::mesh::Model::blended_order`]);
     /// without it the list keeps its build order.
     Blended {
-        depth_plane: Option<[f32; 4]>,
+        view: Option<BlendedView>,
         /// Draws of another pipeline queued at keys of their own, put among the list's.
         between: Option<Interleave<'a>>,
         /// Whether the list's foliage lays its own depth down before the list draws
@@ -232,12 +233,12 @@ impl Drawable {
     ) -> SceneStats {
         let solid = !matches!(lists, Lists::Blended { .. });
         let blended = !matches!(lists, Lists::Solid { .. });
-        let (depth_plane, between, foliage_depth) = match lists {
+        let (view, between, foliage_depth) = match lists {
             Lists::Blended {
-                depth_plane,
+                view,
                 between,
                 foliage_depth,
-            } => (depth_plane, between, foliage_depth),
+            } => (view, between, foliage_depth),
             Lists::All | Lists::Solid { .. } => (None, None, false),
         };
         let order = match lists {
@@ -255,7 +256,7 @@ impl Drawable {
                 set,
                 chunks,
                 frustum,
-                (order, depth_plane, between, foliage_depth),
+                (order, view, between, foliage_depth),
                 (solid, blended),
                 shown,
             )
@@ -272,9 +273,9 @@ impl Drawable {
         set: Option<&VisibleSet>,
         chunks: Option<&ChunkSet>,
         frustum: Option<&Frustum>,
-        (order, depth_plane, between, foliage_depth): (
+        (order, view, between, foliage_depth): (
             SolidOrder<'_>,
-            Option<[f32; 4]>,
+            Option<BlendedView>,
             Option<Interleave<'_>>,
             bool,
         ),
@@ -599,9 +600,8 @@ impl Drawable {
                 cursor.draw(pass, &draw.range);
             }
         }
-        // The original's order for list B: far to near by the mesh's view depth,
-        // which depends on this view - `Model::blended_sorted`.
-        let sorted = depth_plane.and_then(|plane| self.model.blended_sorted(plane));
+        // The original's order: far to near, by a depth that depends on this view - `Model::blended_sorted`.
+        let sorted = view.and_then(|view| self.model.blended_sorted(view));
         let blend_order = sorted.as_ref().map(|sorted| sorted.order.as_slice());
         // Where each interleaved draw falls in that order, nearest-last: a draw keyed past
         // every mesh (or a list with no depth to key by) goes after the glow stamps, where

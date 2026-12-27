@@ -29,12 +29,14 @@ impl Race {
     ///
     /// The inertia is the title's box tensor (`crate::launch_hover::craft_inertia`, Pulse's
     /// [`box_inertia`] for `None`); see that function for why a derived tensor is used at all.
+    #[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
     #[must_use]
     #[cfg_attr(not(feature = "view"), allow(unused_variables))]
     pub fn start(setup: SimSetup, view: ViewSetup, modules: crate::extensions::Prepared) -> Self {
         let SimSetup {
             mode,
             eliminator_kill_target,
+            eliminator_time_limit,
             laps_override,
             weapons_override,
             difficulty,
@@ -57,6 +59,8 @@ impl Race {
             armament,
             opponent_armament,
             chase,
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+                camera: camera_setup,
             muzzles,
             cannon_flash,
             zone_stages,
@@ -75,6 +79,7 @@ impl Race {
             blast_push,
             bomb_reach,
             leach_beams,
+            weapon_shields,
             quake_hit,
             autopilot_absorb_cancels,
             cannon_absorb_by_magazine,
@@ -114,6 +119,8 @@ impl Race {
             start_boost,
             pilot_assist,
             wall_restitution,
+            pair_restitution,
+            shares_hull_contacts,
             ai_kill_floor,
             pose_override,
             field_poses,
@@ -123,6 +130,8 @@ impl Race {
             laid_mines_outlive_the_last,
             free_lap_turbo,
             grid_frame_from_sample,
+            grid_drop,
+            grid_holds_whole_pose,
             slot_teams,
             hit_shake,
             row_teams,
@@ -271,6 +280,19 @@ impl Race {
         if let Some(restitution) = wall_restitution {
             physics_laws.wall_restitution = restitution;
         }
+        if let Some(restitution) = pair_restitution
+            && craft_laws.is_some_and(|laws| laws.update.pair_restitution_from_file.value)
+        {
+            physics_laws.pair.restitution_plus_one = 1.0 + restitution;
+        }
+        if let oag_physics::wall::HullContacts::Nearest { shared } = &mut physics_laws.hull_contacts
+        {
+            *shared = shares_hull_contacts;
+        }
+        if mode.on_zone_mask() {
+            physics_laws.wall_friction =
+                craft_laws.and_then(|laws| laws.update.zone_wall_friction.value);
+        }
         // A title whose engine reads the launch multiplier for the player's craft alone (Pure)
         // launches its field unboosted.
         let field_start_boost = if craft_laws
@@ -397,13 +419,7 @@ impl Race {
         let walked = grid_frame_from_sample
             .then_some(start_position.as_ref())
             .flatten()
-            .and_then(|slot| {
-                oag_gameplay::grid_walk::walk(
-                    &ai,
-                    oag_core::math::Vec3::from_array(slot.position),
-                    spline.record_scale(),
-                )
-            });
+            .and_then(|slot| spawn::WalkedGrid::lay(&ai, slot, spline.record_scale(), grid_drop));
         // A solo mode (time trial, speed lap, Zone) grids the player alone, and
         // alone they go on slot 1, not slot 8.
         //
@@ -728,11 +744,19 @@ impl Race {
         }
 
         #[cfg(feature = "view")]
-        let camera_view = oag_display::display::CameraView::default();
-        #[cfg(feature = "view")]
-        let chase_params = super::access::chase_block_for(camera_view, chase, chase_close);
-        #[cfg(feature = "view")]
-        let camera = Chase::snapped(target_of(&world.ships[0]), &chase_params);
+        let follow_camera = super::race_camera::RaceCamera::new(
+            super::race_camera::Rigs {
+                far: chase,
+                close: chase_close,
+                internal,
+                backward,
+            },
+            target_of(&world.ships[0]),
+        );
+
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        let follow_camera =
+            super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
 
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
         let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
@@ -874,6 +898,7 @@ impl Race {
                     breadcrumbs,
                     repeat_falls: Default::default(),
                     weapons_on,
+                    eliminator_time_limit,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
                     respawn_destroyed: false,
@@ -923,9 +948,11 @@ impl Race {
                     eliminator_wrong_way_kill,
                     inertia_frame,
                     physics_laws,
+                    grid_hold: crate::launch_hover::GridHold::of(craft_laws, grid_holds_whole_pose),
                     autopilot_engine,
                     destroyed,
                     weapon_pad_glow,
+                    weapon_shields,
                     leach_beams: leach_beams
                         .min(oag_weapons::projectile::leach_beam::POOL_SIZE as u8),
                     leach_drain,
@@ -1028,20 +1055,8 @@ impl Race {
             },
             #[cfg(feature = "view")]
             view: Box::new(RaceView {
-                chase_params,
-                chase_far: chase,
-                chase_close,
+                rig: follow_camera,
                 viewpoints: Default::default(),
-                internal_params: internal,
-                backward_params: backward,
-                look_back: [false; oag_gameplay::MAX_SHIPS],
-                look_back_cuts: [0; oag_gameplay::MAX_SHIPS],
-                // The default rather than the settings file's value, for the reason
-                // `set_boost_fov_kick` gives: a display preference must not be in front of a caller
-                // with no screen. `set_camera_view` is what applies the player's.
-                camera_view,
-                camera,
-                camera_jumps: 0,
                 transit_seats: [None; oag_gameplay::MAX_SHIPS],
                 poses: Default::default(),
                 correction: [Vec3::ZERO; MAX_SHIPS],
@@ -1168,7 +1183,7 @@ impl Race {
                 projectile_flare_orbit: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 mine_glow_faded: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 plasma_launch: super::plasma_launch::PlasmaLaunch::new(),
-                quake_effect: None,
+                quake_effect: [None; 2],
                 emp_effect: None,
                 emp_fork_effect: None,
                 emp_repulsor: None,
@@ -1184,8 +1199,8 @@ impl Race {
                 }),
                 water_tails: super::water_tail::WaterTails::new(&water),
                 leach_strip: leach_strip.map(crate::leach_strip::Strip::new),
-                quake_point: None,
-                quake_surface: None,
+                quake_point: [None; 2],
+                quake_surface: [None; 2],
                 leach_beam_effect: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
                 leach_charge_effect: [None; MAX_SHIPS],
                 leach_beam_ribbon: std::array::from_fn(|_| None),
@@ -1285,15 +1300,18 @@ impl Race {
                 bomb_pins: Default::default(),
                 scenery_sort: oag_display::display::ScenerySort::default(),
                 weather: oag_display::display::Weather::default(),
-                boost_kick: 0.0,
-                boost_fov_kick: oag_display::display::BoostFovKick::DEFAULT,
                 flaps: [[crate::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
                 grid_flaps: true,
                 flap_phase: crate::airbrake_flaps::FlapPhase::Grid,
                 flap_graphics: airbrake_graphics,
             }),
             #[cfg(all(feature = "fx", not(feature = "view")))]
-            fx: Default::default(),
+            fx: craft_fx::CraftFx::starting(
+                #[cfg(feature = "camera")]
+                camera_setup.airbrakes,
+            ),
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+            camera: Box::new(follow_camera),
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,

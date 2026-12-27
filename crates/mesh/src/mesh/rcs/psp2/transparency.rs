@@ -22,8 +22,7 @@
 //! its mode-2 materials).
 //!
 //! **The start-grid laser** is the one surface read off the original: on the Vita it
-//! blends `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA` on colour and on alpha, and is drawn after
-//! the blended draws that write depth and before the ones that do not. Captured on
+//! blends `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA` on colour and on alpha. Captured on
 //! `fc01_effects_vscroll_emissive_alpha_glow`; **inferred** (confidence 70) for the
 //! material without `_glow` where it paints the same picture
 //! (`docs/formats/2048-material-params.md`, "The start beam is unlit"). On Omega it
@@ -36,31 +35,27 @@
 use oag_rcs::rcsmodel::Factor;
 use oag_rcs::rcsmodel::psp2::{self, lineage_blend, material::Mode};
 
-use super::{Report, vita_slots};
+use super::{Report, light_cone, vita_slots};
 use crate::mesh::Model;
-use crate::mesh::render_state::STATE_DEPTH_WRITE;
 
 /// The alpha test's reference: HD's, `GL_GREATER` against `0.5` - chosen for
 /// Omega, not measured.
 const ALPHA_REF: f32 = 0.5;
 
-/// Where a blended draw stands in the original's order on a circuit with the laser.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Place {
-    WritesDepth,
-    StartLaser,
-    Other,
-}
-
 /// Moves each textured draw of a model whose materials carry a state word into
 /// the alpha-tested or the blended list. Draws and submeshes must still be
 /// one-to-one, which is what [`super::build_planned`] guarantees at this point.
-pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Report, ps4: bool) {
+pub(super) fn route(
+    decoded: &psp2::Model,
+    cones: &light_cone::Plan,
+    model: &mut Model,
+    report: &mut Report,
+    ps4: bool,
+) {
     if decoded.materials.iter().all(|m| m.state.is_none()) {
         return;
     }
     let draws = std::mem::take(&mut model.draws);
-    let mut blended = Vec::new();
     for (mut draw, submesh) in draws.into_iter().zip(&decoded.submeshes) {
         let material = submesh.material.and_then(|i| decoded.materials.get(i));
         let mode = material.and_then(|m| m.mode());
@@ -70,7 +65,9 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
                 let inherited = material
                     .filter(|_| !laser)
                     .and_then(|m| lineage_blend::inherited(&m.name));
+                let cone = cones.of(submesh.material).is_some();
                 draw.blend_state = Some(match inherited {
+                    _ if cone => super::super::blend_state(Factor::SrcAlpha, Factor::One),
                     Some((src, dst)) => super::super::blend_state(src, dst),
                     // The capture's pair covers alpha too, unlike `Blend::ALPHA_OVER`.
                     None if laser => {
@@ -80,15 +77,7 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
                 });
                 report.inherited_blend_draws += usize::from(inherited.is_some());
                 report.blended_draws += 1;
-                let writes = material
-                    .and_then(|m| m.state)
-                    .is_some_and(|s| u32::from(s) & STATE_DEPTH_WRITE != 0);
-                let place = match (laser, writes) {
-                    (true, _) => Place::StartLaser,
-                    (false, true) => Place::WritesDepth,
-                    (false, false) => Place::Other,
-                };
-                blended.push((place, draw));
+                model.transparent_draws.push(draw);
             }
             (Some(Mode::AlphaTest), Some(_)) => {
                 report.cutout_draws += 1;
@@ -98,10 +87,4 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
             _ => model.draws.push(draw),
         }
     }
-    if blended.iter().any(|(place, _)| *place == Place::StartLaser) {
-        blended.sort_by_key(|(place, _)| *place);
-    }
-    model
-        .transparent_draws
-        .extend(blended.into_iter().map(|(_, draw)| draw));
 }

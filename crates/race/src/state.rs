@@ -435,6 +435,18 @@ impl RaceState {
         true
     }
 
+    /// Ends an Eliminator on its clock: `limit_ticks` of [`race_clock_ticks`], counted from GO.
+    ///
+    /// The score ends nothing in a race that has a limit; [`Self::eliminator_finished`] is the
+    /// other rule, for a race without one. Idempotent, returns whether *this* call ended it.
+    pub fn eliminator_time_up(&mut self, tick: u64, limit_ticks: u64) -> bool {
+        if self.finished || self.mode != Mode::Eliminator || race_clock_ticks(tick) < limit_ticks {
+            return false;
+        }
+        self.finished = true;
+        true
+    }
+
     /// Whether the start-line countdown still gates thrust at `tick`.
     ///
     /// `tick` is the caller's own "ticks elapsed since the race began" counter
@@ -469,7 +481,7 @@ impl RaceState {
         // flag and the score before racing starts (`zone-mode.md`, state 1),
         // so nothing accrued on the grid survives to the release. Held here
         // rather than reset there - the same value, with no state to move.
-        if self.mode == Mode::Zone && !Self::thrust_gated(tick) {
+        if self.mode.counts_zones() && !Self::thrust_gated(tick) {
             self.advance_zone(dt, &mut outcome);
         }
 

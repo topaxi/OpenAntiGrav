@@ -12,10 +12,10 @@
 //! race it asks for, the medal law over the real race clock and the real field,
 //! the store, and the gates the new medals open.
 
-use oag_game::campaign::launch::plan_cell_for;
 use oag_game::campaign::pure_chain::{Chain, Chosen, choose, present};
-use oag_game::campaign::pure_list::{self, PureCampaign};
 use oag_raceplay as race;
+use oag_raceplay::campaign::launch::plan_cell_for;
+use oag_raceplay::campaign::pure_list::{self, PureCampaign};
 use oag_records::{Medal, Store};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, EventKind};
@@ -138,10 +138,11 @@ fn fly_to_the_line(race: &mut race::Race, ticks: u32) -> bool {
 /// say nothing of the race.
 mod endrace {
     use oag_game::boot;
-    use oag_game::endrace::pure::{Facts, PureScreens, load, model};
+    use oag_raceplay::pure_pages::{Facts, model};
     use oag_ui::frontend::Draw;
     use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Page};
     use oag_ui_screens::picker::FaceScales;
+    use oag_ui_screens::shell::endrace::pure::{PureScreens, load};
 
     pub struct Screens {
         pub screens: PureScreens,
@@ -314,7 +315,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         .finish_tick
         .expect("a finished race has a finish tick");
     let centiseconds =
-        oag_game::medal_watch::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
+        oag_raceplay::campaign::value::ticks_to_centiseconds(oag_race::race_clock_ticks(tick));
     let medal = event
         .cell
         .evaluate_medal(centiseconds, oag_pure::TITLE.campaign.counting_modes);
@@ -326,7 +327,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         event.cell.bronze
     );
     store.record_campaign(TITLE, &event.name, medal.map(convert), None);
-    let held = oag_game::unlock::campaign_medal_of(
+    let held = oag_raceplay::campaign::unlock::campaign_medal_of(
         &store,
         TITLE,
         oag_tables::race_campaign::MedalTiers::standard(),
@@ -638,7 +639,7 @@ fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
     );
 
     let mut archives = oag_pure::open(&source).expect("open as Pure");
-    let layout = oag_game::endrace::pure::load_reveal(
+    let layout = oag_ui_screens::shell::endrace::pure::load_reveal(
         &mut archives,
         oag_pure::FRONT_END.root,
         &words.strings,
@@ -821,7 +822,8 @@ fn the_packs_add_their_leagues_teams_names_and_blurbs() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit() {
-    use oag_game::unlock::{Gate, Raced, race_page_classes};
+    use oag_game::unlock::race_page_classes;
+    use oag_raceplay::campaign::unlock::{Gate, Raced};
 
     for image in [
         "data/images/pure-psp-usa.chd",

@@ -165,7 +165,7 @@ fn a_real_speed_lap_crossing_raises_the_banner_and_leaves_a_standing_line() {
     let mut opened =
         oag_source::title::open_source(&image.display().to_string(), Vec::new(), Vec::new())
             .expect("opening the source");
-    let cell = oag_game::campaign::read_grids(
+    let cell = oag_raceplay::campaign::read_grids(
         &mut opened.archives,
         oag_pulse::campaign::DEFINITION_ENTRY,
         None,
@@ -245,7 +245,7 @@ fn hd_speed_lap_raises_the_medal_and_its_voice_on_every_new_best_lap() {
     let mut opened =
         oag_source::title::open_source(&image.display().to_string(), Vec::new(), Vec::new())
             .expect("opening HD");
-    let mut cell = oag_game::campaign::read_grids(
+    let mut cell = oag_raceplay::campaign::read_grids(
         &mut opened.archives,
         oag_hd::campaign::DEFINITION_ENTRY,
         opened.title.campaign.grid_archive,

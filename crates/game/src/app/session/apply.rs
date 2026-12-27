@@ -5,8 +5,8 @@ use crate::{input, settings};
 use log::{error, warn};
 use oag_display::display;
 use oag_gameplay::ControlScheme;
+use oag_gameplay::triggers::TriggerMode;
 use oag_input::Controls;
-use oag_input::pad::TriggerMode;
 use oag_mesh_render::mesh_render::Anisotropy;
 use oag_present::drs;
 use oag_present::perf;
@@ -964,6 +964,21 @@ impl Session {
                     return;
                 }
             },
+            "graphics.chase_camera" => match text.parse::<display::ChaseCamera>() {
+                Ok(camera) => {
+                    self.settings.graphics.chase_camera = camera;
+                    let offered = self
+                        .title_raced()
+                        .is_some_and(|t| t.looks.sinking_chase_camera.applies_everywhere());
+                    if let Stage::Race(stage) = self.stack.top_mut() {
+                        stage.race.set_chase_camera(camera.flown(offered));
+                    }
+                }
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             // The scheme the *next* race starts with. Not applied to a race
             // already running: `RaceSim::set_control_scheme` is called once before
             // the first tick, and swapping mid-race would leave a half-finished
@@ -1077,6 +1092,7 @@ impl Session {
             }
             "race.class" => {
                 self.settings.race.class = text;
+                self.resupply_tracks_for_mode();
                 self.resupply_teams();
                 // TARGET follows whether the room is open to the title's family.
                 self.resupply_eliminator_rules();
@@ -1096,6 +1112,7 @@ impl Session {
             }
             "race.track" => {
                 self.settings.race.track = text;
+                self.resupply_speed_classes();
                 self.resupply_teams();
                 self.resupply_eliminator_rules();
                 // A title without a Tournament of its own offers one only to the family.

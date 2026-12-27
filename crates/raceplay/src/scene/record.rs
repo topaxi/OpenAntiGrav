@@ -21,12 +21,14 @@
 //! writes, which is what lets a prepare run beside a recording) travel beside the pass in
 //! [`ViewHandles`].
 
+use oag_mesh::mesh::BlendedView;
+
 use super::draw_ids::Drawables;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
 use super::*;
-use crate::drawable::TrackCull;
 use crate::drawable::draw::{Interleave, Lists};
+use crate::drawable::{SourceList, TrackCull};
 
 /// The handles that draw [`EffectsDrawn`]: each pipeline's `Drawer`, cloned (a few reference
 /// counts) when the view is prepared. The handles never change once a pipeline is built;
@@ -279,7 +281,7 @@ pub(super) struct Recorder<'a> {
     track_shine: Option<(&'a Drawable, &'a [usize])>,
     /// The caustic pass's frame this frame: its drawable, the circuit draws it redraws, and the
     /// index of its first draw.
-    track_caustic: Option<(&'a Drawable, &'a [usize], usize)>,
+    track_caustic: Option<caustic::CausticFrame<'a>>,
     sections: Option<&'a DrawSections>,
     ghost: Option<&'a oag_render::ghost::Pipeline>,
     attachments: &'a motion::Attachments,
@@ -548,22 +550,22 @@ impl<'a> Recorder<'a> {
                             render,
                             block,
                             self.track,
-                            (sources, 0),
+                            (SourceList::Opaque, sources, 0),
                             cull,
                         ));
                     }
-                    if let Some((caustic, sources, first)) = self.track_caustic {
+                    if let Some(caustic) = self.track_caustic {
                         let cull = TrackCull {
                             sections: self.sections,
                             set,
                             chunks,
                             frustum,
                         };
-                        stats.add(caustic.draw_track_shine(
+                        stats.add(caustic.drawable.draw_track_shine(
                             render,
                             block,
                             self.track,
-                            (sources, first),
+                            (SourceList::Opaque, caustic.opaque.0, caustic.opaque.1),
                             cull,
                         ));
                     }
@@ -582,7 +584,7 @@ impl<'a> Recorder<'a> {
                         chunks,
                         frustum,
                         track_blended(
-                            pass.depth_plane,
+                            pass.blended_view,
                             (!pass.flare_keys.is_empty()).then_some(Interleave {
                                 keys: &pass.flare_keys,
                                 draw: &flare,
@@ -590,6 +592,22 @@ impl<'a> Recorder<'a> {
                             pass.foliage_depth,
                         ),
                     ));
+                    // The glass's caustic redraw, after the glass it lies on.
+                    if let Some(caustic) = self.track_caustic {
+                        let cull = TrackCull {
+                            sections: self.sections,
+                            set,
+                            chunks,
+                            frustum,
+                        };
+                        stats.add(caustic.drawable.draw_track_shine(
+                            render,
+                            block,
+                            self.track,
+                            (SourceList::Blended, caustic.blended.0, caustic.blended.1),
+                            cull,
+                        ));
+                    }
                 }
             }
         }
@@ -718,16 +736,15 @@ pub(crate) const TRACK_STAGES: [TrackStage; 4] = [
     TrackStage::Blended,
 ];
 
-/// The circuit's blended list for a view whose `depth_plane` is the fourth row of its
-/// view-projection matrix: list-B meshes far to near by view depth
+/// The circuit's blended list as `view` sees it: far to near
 /// ([`oag_mesh::mesh::Model::blended_order`]), with `between` drawn among them by queue key.
 pub(crate) fn track_blended<'a>(
-    depth_plane: [f32; 4],
+    view: BlendedView,
     between: Option<Interleave<'a>>,
     foliage_depth: bool,
 ) -> Lists<'a> {
     Lists::Blended {
-        depth_plane: Some(depth_plane),
+        view: Some(view),
         between,
         foliage_depth,
     }

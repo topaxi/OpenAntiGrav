@@ -100,6 +100,7 @@ pub use inline_uv::{ELECTRICITY_STRIDE, InlineElectricity};
 pub mod material;
 pub mod psp2;
 mod render_block;
+mod spot_light;
 mod stride;
 mod surface;
 mod tangent;
@@ -109,6 +110,7 @@ pub use render_block::{
     RENDER_ALTERNATE_FOG, RENDER_BEHIND_GLASS, RENDER_BLOCK_LEN, RENDER_REFLECTED, RENDER_TRACK,
     RENDER_ZONE_PLAIN,
 };
+pub use spot_light::{SPOTS_PER_CHUNK, SpotLight, spot_lights};
 pub use surface::Space;
 pub mod vertex_decl;
 
@@ -535,6 +537,9 @@ pub struct Mesh {
     /// 35,913 chunks that author nothing, and on a chunk whose word is zero.
     /// Shared by every surface of a chunk, like [`Self::space`].
     pub render_flags: u16,
+    /// Indices into [`spot_lights`] of the lights the chunk's render block
+    /// lists, the ones this chunk's program samples. Shared by every surface.
+    pub spot_lights: [Option<u8>; SPOTS_PER_CHUNK],
     /// The chunk's surfaces past this one, each a `Mesh` in its own right.
     ///
     /// Empty on the 76 % of chunks that declare a single surface, and on every

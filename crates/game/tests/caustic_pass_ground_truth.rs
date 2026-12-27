@@ -1,7 +1,7 @@
-//! Pulse's caustic pass reaches the frame a player sees, on Vostok Reef's PS2 circuit, and Pure's
-//! on Vineta K (sixteen frames embedded in the circuit's `.vex`, not read off an archive entry).
+//! Pulse's caustic pass reaches the frame a player sees, on Vostok Reef's PSP circuit (and not on
+//! the PS2's), and Pure's on Vineta K (sixteen frames embedded in the circuit's `.vex`, not read off an archive entry).
 //!
-//! **`#[ignore]`d and never run in CI.** It needs the Pulse PS2 EU disc image under
+//! **`#[ignore]`d and never run in CI.** It needs the Pulse and Pure disc images under
 //! `data/images/` and a GPU adapter.
 //!
 //! ```sh
@@ -91,6 +91,12 @@ fn capture_with(
     (water, clock): (&str, &str),
 ) -> Vec<u8> {
     std::fs::create_dir_all(scratch).expect("a scratch directory");
+    let dlc = if profile == "Wipeout Pulse (PSP)" {
+        // Vostok Reef is in the downloadable packs.
+        oag_testdata::repo_root().join("data/dlc")
+    } else {
+        scratch.join("no-dlc")
+    };
     let out = scratch.join(format!("caustic-{water}-{clock}.png"));
     let status = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
@@ -116,6 +122,7 @@ fn capture_with(
         .args(pose)
         .arg("--screenshot")
         .arg(&out)
+        .env("OAG_DLC", dlc)
         .env("XDG_CONFIG_HOME", config(scratch, profile, water))
         .env("XDG_STATE_HOME", scratch.join("state"))
         .env("XDG_DATA_HOME", scratch.join("data"))
@@ -126,15 +133,31 @@ fn capture_with(
 }
 
 #[test]
-#[ignore = "needs the Pulse PS2 EU disc image in data/images/ and a GPU adapter"]
-fn vostok_reefs_floor_draws_its_caustics_and_they_follow_the_clock() {
-    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+#[ignore = "needs the Pulse PSP USA disc image in data/images/ and a GPU adapter"]
+fn vostok_reefs_floor_draws_its_caustics_on_the_psp_and_they_follow_the_clock() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("caustic");
+    let disc = (image.as_path(), "Wipeout Pulse (PSP)");
+    check_pass(disc, &scratch, (VOSTOK, OVER_THE_FLOOR));
+}
+
+#[test]
+#[ignore = "needs the Pulse PS2 EU disc image in data/images/ and a GPU adapter"]
+fn the_ps2_draws_no_caustics_over_vostok_reefs_floor() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("caustic-ps2");
     let disc = (image.as_path(), "Wipeout Pulse (PS2)");
     let at = (VOSTOK, OVER_THE_FLOOR);
-    check_pass(disc, &scratch, at);
+    let off = capture(disc, &scratch, at, ("off", "1.01"));
+    let on = capture(disc, &scratch, at, ("original", "1.01"));
+    let off_later = capture(disc, &scratch, at, ("off", "1.0767"));
+    let later = capture(disc, &scratch, at, ("original", "1.0767"));
+    assert_eq!(off, on, "the PS2 draws no caustic pass at {at:?}");
+    assert_eq!(off_later, later, "and none two frames on at {at:?}");
 }
 
 /// `off` twice is one picture, `original` differs from it, and `original` two frames later differs
@@ -226,6 +249,29 @@ fn check_tunnel_fog(disc: (&Path, &str), scratch: &Path) {
     );
 }
 
+/// The glass overhead carries its own redraw of the caustics (a mean green of 139 against 127
+/// without it), sampled at the register's level bias (a mean step of 2.0 between neighbouring
+/// pixels against 4.0 with none). Both bounds are chosen between the two measurements.
+fn check_glass_caustics(original: &[u8]) {
+    let green = mean_green(original, [0, 0, 480, 100]);
+    assert!(green > 133.0, "the glass is redrawn with caustics: {green}");
+    let step = mean_green_step(original, [0, 0, 120, 120]);
+    assert!(step < 3.0, "the frames take the level bias: {step}");
+}
+
+/// The mean difference in green between horizontal neighbours of `(x, y, width, height)`.
+fn mean_green_step(png: &[u8], [x, y, width, height]: [u32; 4]) -> f32 {
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot decodes");
+    let green = |column: u32, row: u32| image.rgba[((row * image.width + column) * 4 + 1) as usize];
+    let mut sum = 0u64;
+    for row in y..y + height {
+        for column in x..x + width - 1 {
+            sum += u64::from(green(column, row).abs_diff(green(column + 1, row)));
+        }
+    }
+    sum as f32 / ((width - 1) * height) as f32
+}
+
 /// Seen from below, `enhanced` is brighter in the window and darker outside it than the
 /// original's sheet: the sky mirror and glint of its law from above would be brighter in both.
 fn check_underside(disc: (&Path, &str), scratch: &Path) {
@@ -233,6 +279,7 @@ fn check_underside(disc: (&Path, &str), scratch: &Path) {
     pose.push("--no-hud");
     let original = capture_with(disc, scratch, VINETA, &pose, ("original", "1.01"));
     let enhanced = capture_with(disc, scratch, VINETA, &pose, ("enhanced", "1.01"));
+    check_glass_caustics(&original);
     let window = [0, 0, 480, 80];
     let outside = [0, 192, 480, 80];
     let (a, b) = (mean_green(&original, window), mean_green(&enhanced, window));

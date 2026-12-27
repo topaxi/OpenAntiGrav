@@ -1,5 +1,7 @@
 //! Pulse's end-of-race screens off the disc ([`crate::endrace`] draws them).
 
+pub mod pure;
+
 use anyhow::{Context, Result};
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;

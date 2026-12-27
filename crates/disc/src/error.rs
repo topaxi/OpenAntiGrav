@@ -22,7 +22,22 @@ pub enum Error {
     #[error("i/o error")]
     BareIo(#[from] std::io::Error),
 
+    /// A PS4 package on a build that links no reader for one.
+    #[error("{path}: a PS4 package is not read by this build")]
+    Ps4PkgUnread {
+        /// The file.
+        path: PathBuf,
+    },
+
+    /// A CHD on a build that links no CHD reader.
+    #[error("{path}: CHD is not read by this build; use a raw ISO")]
+    ChdUnread {
+        /// The file.
+        path: PathBuf,
+    },
+
     /// The `chd` crate rejected the file.
+    #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
     #[error("chd error")]
     Chd(#[from] chd::Error),
 

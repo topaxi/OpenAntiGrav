@@ -83,6 +83,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: false,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,
@@ -221,6 +222,13 @@ pub const TITLE: &Title = &Title {
     photo_shot: None,
     // Omega's own recovery is unread; HD's, which runs Pulse's.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout HD"),
+    reset_clocks: oag_title::recovery::CircuitClocks {
+        clocks: oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::HD_EVENTS),
+        by_circuit: &[(
+            race::ENVIRONMENTS_2048,
+            oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::OWN_2048),
+        )],
+    },
     // The `Ship_SetState` twin runs HD's cases 4 to 6 with the same timers
     // (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, the 2048 and Omega columns).
     // The destroy camera is mode 9 (`DestroyedCraft::camera`, `destroy-camera.md` rows W1 to W8).
@@ -255,11 +263,12 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
     // The circuit's pieces cast onto craft, so a hull is shaded by the circuit in its light
     // column and by itself (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`, "The
-    // circuit's pieces cast onto craft").
-    hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 },
+    // circuit's pieces cast onto craft"). The reach is the nearest craft's.
+    hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 755.0 },
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water {
         // The reflective seas of its 2048 circuits (`reflectplane_mid` and its siblings) draw
         // their two scrolled taps, highlight and reflection weight under `original`
@@ -300,14 +309,18 @@ pub const TITLE: &Title = &Title {
         ai: Some(r"Data\XML\WeaponAIstats.xml"),
         // HD's law, inherited: Omega's own executable is not checkable here.
         leach_drain: oag_title::weapons::LeachDrain::PerTrip,
-        // Omega's `Rocket_HitCraft` posts HD's falloff into the slot's `+0x120`, but its drain is
-        // unread and HD's posted law reddens `omega_event_xp_ground_truth`, so the push stays
-        // immediate (`rocket-craft-blast.md`, "The other titles").
-        blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
+        // Every blast posts HD's falloff into the slot's `+0x120`, and the ship's weapon update
+        // (v1.07 `0x01322370`) drains it as HD does
+        // (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`, "The push").
+        blast_push: oag_title::pre_race::Sourced::measured(oag_title::weapons::BlastPush::Posted),
         // `0x0132694b` onwards: `vita-2048-eu-v104/missile-endings.md`, "A craft hit: who pays".
         bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
+        // The HD circuits'; the 2048 ones raise it ([`race::LINEAGES`]): `ps4-omega-eu/shield.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::ENDED,
+        ),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
@@ -510,7 +523,7 @@ pub const TITLE: &Title = &Title {
         target: (512, 256),
         near: 0.5,
         far: 5500.0,
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,
@@ -887,6 +900,11 @@ const EFFECTS: oag_title::Effects = {
     // The Plasma's init (`0x0138ab50`) spawns the head and the wind-up effect with no scale write,
     // by pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `PlasmaManager_Update` (1.07 `0x0138c640`; `docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

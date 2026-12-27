@@ -839,7 +839,7 @@ fn the_anisotropy_row_offers_only_levels_that_parse() {
 #[test]
 fn the_two_settings_pages_offer_only_values_that_parse() {
     use oag_display::display::{
-        Aspect, BoostFovKick, Brightness, CameraView, Fov, Gamma, WindowMode,
+        Aspect, BoostFovKick, Brightness, CameraView, ChaseCamera, Fov, Gamma, WindowMode,
     };
     let definition = built_in();
     let values = |setting: &str| -> Vec<String> {
@@ -1057,6 +1057,16 @@ fn the_two_settings_pages_offer_only_values_that_parse() {
         camera_view,
         CameraView::ALL,
         "the camera-view rows and `CameraView::ALL` must be one list, in the cycle's order"
+    );
+
+    let chase_camera: Vec<ChaseCamera> = values("graphics.chase_camera")
+        .iter()
+        .map(|name| name.parse().unwrap_or_else(|e| panic!("{e}")))
+        .collect();
+    assert_eq!(
+        chase_camera,
+        ChaseCamera::ALL,
+        "OPENANTIGRAV first, then ORIGINAL"
     );
 }
 

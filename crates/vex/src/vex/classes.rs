@@ -142,6 +142,8 @@ pub struct Classes {
     /// The track's spot light, the same list's other class
     /// ([`crate::world_lights::CLASS_WOSPOT`] in version 6).
     pub wospot: Option<u32>,
+    /// An artist's `Camera` ([`crate::camera`]): the advert, flyer and wreck camera.
+    pub camera: Option<u32>,
     /// The sun's lens flare anchor ([`crate::lensflare`]). Pure authors it at
     /// `0x390`; Pulse's name table lists `0x3de` and no Pulse file authors one.
     pub lensflare: Option<u32>,
@@ -150,6 +152,11 @@ pub struct Classes {
     /// `lensflare` does, and 12 on Sinucit, 2 on Sebenco Climb are named `weatherPosShape`
     /// under a `weatherPos` transform, as on Pulse.
     pub weather_pos: Option<u32>,
+    /// A `cloudCube` leaf and the `cloudGroup` that draws it ([`crate::cloud`]). Pure's sit
+    /// `0x4e` below Pulse's, as `lensflare` and `weather_pos` do.
+    pub cloud_cube: Option<u32>,
+    /// See [`Self::cloud_cube`].
+    pub cloud_group: Option<u32>,
     /// Pure's open sea: a mesh payload drawn by its own passes ([`crate::sea`]). Pulse ships
     /// no node of it, so its version-6 id (`0x3d6`) is left out.
     pub sea: Option<u32>,
@@ -195,10 +202,13 @@ pub const V6: Classes = Classes {
     point_light: Some(super::CLASS_POINT_LIGHT),
     wopoint: Some(crate::world_lights::CLASS_WOPOINT),
     wospot: Some(crate::world_lights::CLASS_WOSPOT),
+    camera: Some(crate::camera::CLASS_CAMERA),
     // The name table's id, from `class_names.rs`; no Pulse file authors a node of it
     // (`docs/rendering/shadows.md`), so listing it changes nothing Pulse decodes.
     lensflare: Some(0x3de),
     weather_pos: Some(crate::weather::CLASS_WEATHER_POS),
+    cloud_cube: Some(crate::cloud::CLASS_CLOUD_CUBE),
+    cloud_group: Some(crate::cloud::CLASS_CLOUD_GROUP),
     sea: None,
     blob: None,
 };
@@ -341,6 +351,12 @@ pub const V4: Classes = Classes {
     // **90**, as for the lights above.
     wopoint: Some(0x381),
     wospot: Some(0x380),
+    // **`Camera`**, a generic Maya class outside the run: every Pure advert model and circuit
+    // carries it under a `camera1` transform with version 6's 48-byte payload layout, and the
+    // original's advert passes use its projection
+    // (`docs/ghidra/functions/psp-pulse-usa/billboards.md`, "Pure (PSP): the same pass").
+    // Confidence **90**.
+    camera: Some(0xf1),
     // **`lensflare`**, index 35 of the run, `0x390` (the run's gap rule, `0x36b + 34 + 3`).
     // Seven of Pure's 16 circuits author two nodes of it (`lensflare_*` and
     // `lensflare_*shape_`), and the importer `Lensflare_ImportNode` (`0x0888c444`)
@@ -350,6 +366,10 @@ pub const V4: Classes = Classes {
     lensflare: Some(0x390),
     // `0x3da - 0x4e`, the offset `lensflare` (`0x3de` to `0x390`) and `texture` (`0x3c1` to `0x373`) carry.
     weather_pos: Some(0x38c),
+    // `0x3d8 - 0x4e` and `0x3d9 - 0x4e`: Sol 2 authors 29 and 15 nodes named `cloudCube*Shape`
+    // and `cloudGroup*` under them, the shape Pulse's `05_Track` authors.
+    cloud_cube: Some(0x38a),
+    cloud_group: Some(0x38b),
     sea: Some(0x388),
     blob: Some(0x392),
 };
@@ -389,8 +409,11 @@ pub const V3: Classes = Classes {
     point_light: None,
     wopoint: None,
     wospot: None,
+    camera: None,
     lensflare: None,
     weather_pos: None,
+    cloud_cube: None,
+    cloud_group: None,
     sea: None,
     blob: None,
 };

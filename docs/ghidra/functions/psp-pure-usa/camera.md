@@ -37,10 +37,12 @@ The spring state (`craft+0x8f0`, `+0x900`, `+0x910`, `+0x920`) is written before
 scale, so the scale is applied to a copy and the state stays unscaled, the ordering
 Pulse PSP's capture measured. `fov` and the springs are not scaled.
 
-One difference from Pulse: Pulse's close and far eye add `stats[0x74]` (doubled for
-far) to `pos_height`; Pure's decompile has no such term (`vscl_q(up, [params+0x50])`
-alone). Whether that is a real divergence or the decompiler dropping a load is not
-checked, and it does not touch the scale.
+The lift, read as instructions: the close eye adds `up * pos_height`
+(`params+0x50`), the far eye `up * up.y * pos_height` (`params+0x34`, `up.y` taken
+at `0x0892adfc`..`0x0892ae18`). Pure has Pulse's `up.y` on the far block and lacks
+Pulse's `stats[0x74]` term
+([Pulse's table](../psp-pulse-usa/camera.md#what-each-title-does-with-the-lift)).
+Confidence **85**, not run.
 
 Confidence **85** that Pure's external eye and look-at carry `0.75`: one unambiguous
 write of the literal in the constructor and four reads of the same global in the
@@ -116,7 +118,7 @@ re-orthonormalises it), which is what located the cause in the matrix and not in
 **Ported** as `oag_title::craft_laws::CraftLaws::chase_view_sheared` (Pure `measured(true)`,
 HD, Omega and 2048 `inherited(false, "Pulse")`: unread there),
 `oag_race::chase_rig::ChaseParams::view_sheared` and
-`oag_render::camera::chase::sheared_look_at`. Both external views take it (one function builds
+`oag_mesh::camera::chase::sheared_look_at`. Both external views take it (one function builds
 the Close and Far tripods; Far was not read live). The cockpit view is untouched (not read).
 Because the matrix is not a rotation, drawing between ticks blends it shear and all
 ([between ticks](../../../rendering/between-ticks.md#a-view-that-is-not-a-rotation)).

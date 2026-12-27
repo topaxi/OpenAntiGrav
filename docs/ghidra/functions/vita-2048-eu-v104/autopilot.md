@@ -33,7 +33,7 @@ below are instruction addresses in that undelimited body.
     0x8120e888  vldr s0, [r5,#0x148]
     0x8120e89a  bgt  0x8120e8c0              ; timer > 0: keep running
     0x8120e8a8  bfi  r0, r1, #0xb, #0x1      ; timer <= 0: clear bit 0x800 of [r5+0x1f4]
-    0x8120e8b4  str.w r8, [r5,#0x1b8]        ; and store 0 at +0x1b8 (what it is: unread)
+    0x8120e8b4  str.w r8, [r5,#0x1b8]        ; and store 0 at +0x1b8, the Shield's timer (shield.md)
     0x8120e8bc  bne.w 0x8120ee12             ; held voice at [[r5+0xe8]+0x5588] -> stop it, zero it
     0x8120e8c4  vstr s0, [r5,#0x144]         ; previous = timer
 
@@ -83,6 +83,7 @@ the image (`0x8101268e`, `0x8107e046`, ...) are other structures; not read one b
 - A live check. Vita3K was not running (`pgrep -a Vita3K` empty) and its capture recipe
   ([vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md)) needs a race
   state that is not in `data/saves/`; building one is a lane of its own.
-- 2048's absorb cancel, its pad grant under a running stint, and Omega's own update and
+- 2048's absorb cancel is read since (`Craft_AbsorbHeldWeapon` stores `0` at `+0x148`,
+  [shield.md](shield.md#raised-by-an-autopilot-or-a-leech-beam)). Its pad grant under a running stint, and Omega's own update and
   cancel stay unread; both run HD's law, `Origin::InheritedFrom`.
 - Omega: out of scope for this pass (ruling), neither read nor run.

@@ -20,7 +20,9 @@ oag-display.workspace = true
 oag-thread.workspace = true
 anyhow.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
-wgpu.workspace = true
+# `serde`: a recorded pipeline's state (`mesh_render::recorded`).
+wgpu = { workspace = true, features = ["serde"] }
+toml.workspace = true
 serde.workspace = true
 log.workspace = true
 pollster.workspace = true

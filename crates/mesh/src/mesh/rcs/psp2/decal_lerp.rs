@@ -16,6 +16,7 @@
 
 use std::sync::Arc;
 
+use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2;
 
 use super::{Report, picture_memo, tarmac};
@@ -25,6 +26,21 @@ use crate::mesh::rcs::Textures;
 
 /// `~crc32("DecalMap")`.
 const DECAL_MAP: u32 = 0xe1e7_d138;
+
+/// `SpecPower` where the file is the one whose sun highlight is read: the plain
+/// `fc17_blend_tracksurface_decal_lerp`, `0` otherwise (the `_alpha`, `fc18` and `fc20` files
+/// gloss differently).
+fn specular_power(material: &psp2::material::Material) -> f32 {
+    let stem = material.name.rsplit(['/', '\\']).next().unwrap_or("");
+    if !stem.eq_ignore_ascii_case("fc17_blend_tracksurface_decal_lerp.rcsmaterial") {
+        return 0.0;
+    }
+    material
+        .param(name_hash("SpecPower"))
+        .and_then(|v| v.first().copied())
+        .filter(|p| p.is_finite() && *p > 0.0)
+        .unwrap_or(0.0)
+}
 
 /// Admits each decal-family material not already claimed, writing its glow-table entry into
 /// `emissive` and its atlas into `layers`.
@@ -64,6 +80,7 @@ pub(super) fn plan(
         let entry = Described::of(Surface::Tarmac {
             emissive_picture: false,
             dirt_weight: 0.0,
+            specular_power: specular_power(material),
         });
         let slot = emissive
             .iter()
@@ -103,7 +120,6 @@ pub(super) fn plan(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oag_rcs::rcsmaterial::name_hash;
 
     #[test]
     fn the_sampler_constant_is_the_hash_of_its_name() {

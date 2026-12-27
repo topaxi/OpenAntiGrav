@@ -282,3 +282,46 @@ fn the_track_list_follows_the_pages_mode() {
         ]
     );
 }
+
+/// SPEED CLASS lists every title's ladder under one set of names, and takes 2048's while the
+/// page's TRACK row holds one of 2048's own circuits.
+#[test]
+fn the_class_row_is_named_for_the_circuit_on_the_track_row() {
+    let Some(base) = official() else { return };
+    let mut menu = Menu::new(tree(&base, &[], oag_pulse::TITLE, None));
+    let union = [Choice::labelled("venom", "VENOM")];
+    menu.supply(ValueSource::SpeedClassesUnion, &union);
+    menu.supply(ValueSource::Titles, &[Choice::plain("Wipeout 2048")]);
+    menu.supply(ValueSource::CraftTitles, &[Choice::plain("Wipeout 2048")]);
+    title_lists::resolve_queries(&mut menu, None, |query, _| match query {
+        Query::TracksOf => Some(vec![Choice::plain("own"), Choice::plain("reshipped")]),
+        _ => None,
+    });
+    let strings = oag_ui::language::StringTable::default();
+    let circuit = |_: &str, track: &str| {
+        let folder = match track {
+            "own" => r"Data\art\published\environments\altima",
+            _ => r"Data\art\published\DLC1\environments\Vineta_K",
+        };
+        Some((oag_2048::TITLE, folder.to_string()))
+    };
+    for (track, shown) in [
+        ("own", "D CLASS"),
+        ("reshipped", "VENOM"),
+        ("own", "D CLASS"),
+    ] {
+        assert!(menu.seed("mod.oag.remix.track", &Value::Text(track.into())));
+        oag_game::class_names::name_union_rows(&mut menu, &union, &strings, circuit);
+        let page = menu.definition().page(PAGE).expect("the page");
+        let label = page.entries.iter().find_map(|entry| match entry {
+            Entry::Choice {
+                setting,
+                values,
+                current,
+                ..
+            } if setting == "mod.oag.remix.class" => Some(values[*current].label.clone()),
+            _ => None,
+        });
+        assert_eq!(label.as_deref(), Some(shown), "{track}");
+    }
+}

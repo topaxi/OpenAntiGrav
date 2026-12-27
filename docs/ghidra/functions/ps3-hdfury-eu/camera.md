@@ -68,6 +68,12 @@ block, `+0x40` and its neighbours for the far block, the springs at
 000d87b0  lfs   f0, 0x44(r21)     ; the same again for the other block
 ```
 
+**The lift before the scale** is `up * (s * pos_height + stats)`, the stats term
+doubled on the far block, with `s` a sign ramped towards `-1` only while the craft
+is upside down and no hover probe touches. This differs from Pulse's `up.y`; the
+law, its addresses and the 2048 and Omega copies are in
+[Pulse's camera page](../psp-pulse-usa/camera.md#what-each-title-does-with-the-lift).
+
 so each external block scales its eye and its look-at about the body position by
 the global's `+0x44`, which is `ship + (p - ship) * scale`, Pulse's form. The
 spring state is stored before the scale, as in Pulse.

@@ -30,7 +30,7 @@ pub(crate) fn record_finished_leg(stage: &mut RaceStage) {
     progress.record_leg(board);
     // Slot 0 is always the player - see `oag_gameplay::World::race`'s own
     // "per slot, not per human" doc.
-    stage.tournament_final_rank = progress.is_last_leg().then(|| progress.rank(0));
+    stage.tournament_final_rank = progress.final_rank(0);
 }
 
 impl Session {
@@ -84,10 +84,7 @@ impl Session {
     }
 }
 
-/// Advances the finished leg's run to the next leg: its circuit, the field the finished leg
-/// drew, so every leg races leg 1's opponents on the same slots and the standings stay with
-/// their teams, and the standings' own grid order
-/// (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
+/// Advances the finished leg's run to the next leg ([`Progress::set_leg`]).
 /// `false`, with the reason logged, for a run with no leg to relaunch.
 fn set_next_leg(run: &mut RunContext) -> bool {
     let field = run.drawn.as_ref().map(DrawnFor::roster_seed);
@@ -99,17 +96,13 @@ fn set_next_leg(run: &mut RunContext) -> bool {
         warn!("ER_NEXT_RACE pressed on a tournament's own last leg - ignoring");
         return false;
     }
-    let Some(track) = progress.current_track().map(str::to_string) else {
-        warn!("the next leg names no track - cannot continue the tournament");
-        return false;
-    };
     let Some(options) = run.options.as_mut() else {
         return false;
     };
-    options.track = Some(track);
-    options.roster_seed = field.or(options.roster_seed);
-    options.tournament_grid = progress.grid_order().to_vec();
-    options.tournament_grid_places_people = progress.grid_places_people();
+    if !progress.set_leg(options, field) {
+        warn!("the next leg names no track - cannot continue the tournament");
+        return false;
+    }
     true
 }
 

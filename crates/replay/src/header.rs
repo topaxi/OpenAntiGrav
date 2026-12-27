@@ -262,6 +262,9 @@ pub struct Setup {
     /// The Eliminator score target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eliminator_score_target: Option<u32>,
+    /// The Eliminator's clock in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eliminator_time_limit: Option<u32>,
     /// The Zone Battle target a campaign cell set, over the title's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone_battle_target: Option<u16>,

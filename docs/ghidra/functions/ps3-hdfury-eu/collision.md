@@ -71,7 +71,7 @@ anyone working the same range later.
 | `0x00034c48` | `Collision_DestructAndFree` | 80 |
 | `0x00034dc8` | `Collision_Destruct` | 80 |
 | `0x00034f40` | `Collision_TestMeshAabb` | 84 |
-| `0x00038428` | `Collision_ProcessPairs` | 80 |
+| `0x00038428` | `Collision_ProcessPairs` | 88 |
 | `0x000345e0` | `Collision_AddObject` | 80 |
 | `0x00037438` | `Collision_TestMeshObb` | 82 |
 
@@ -360,7 +360,9 @@ symmetry rather than observed directly.
    at each object's `+0x78`: `& 1` clear ends the walk, and `& 4` set runs the
    broadphase update for that object. Two distinct tests on the same word.
 3. Builds a candidate pair list of `u16` pairs into `ctx + 0x38`, capped at
-   `0xffff` entries, and calls `0x00077330` to get the final pair count.
+   `0xffff` entries, and calls `0x00077330` to get the final pair count. Two touching craft are
+   listed from both sides ([craft-pair-contact.md](craft-pair-contact.md), "Resolved from
+   both sides").
 4. When the byte at `collision + 0x19790` is set, Fisher-Yates-shuffles the
    list using `FUN_006762f8` and then quicksorts it through `0x0067ca98`.
 5. **Zeroes `ctx + 0x30` and `ctx + 0x34`** - the per-frame counters.

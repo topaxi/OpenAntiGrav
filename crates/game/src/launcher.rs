@@ -51,8 +51,6 @@ use oag_ui_screens::shell::launcher::{
     Build, Candidate, Chooser, State, cards, depth, package, route, steam,
 };
 
-use oag_display::space::SCREEN;
-
 pub(crate) mod add;
 pub mod dialog;
 pub use add::{
@@ -367,8 +365,8 @@ impl Launcher {
         }
         self.chooser.tick_clock();
         let picked = self.update_add(input, back);
-        let covered = self.add_screen();
-        self.chooser.follow_clock(covered);
+        let over = self.add_screen().then(|| self.add_title());
+        self.chooser.follow_clock(over);
         picked
     }
 
@@ -383,8 +381,8 @@ impl Launcher {
         } else {
             self.pointer_add(pointer)
         };
-        let covered = self.add_screen();
-        self.chooser.follow_clock(covered);
+        let over = self.add_screen().then(|| self.add_title());
+        self.chooser.follow_clock(over);
         picked
     }
 
@@ -408,8 +406,9 @@ impl Launcher {
 /// The list's draw list, or the add flow's where that is up.
 #[must_use]
 pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
+    let sheet = oag_hud::sprite::Sheet::default();
     if launcher.add_screen() {
-        return launcher.with_drop_note(launcher.draw_add(), SCREEN.1 - 34.0);
+        return launcher.with_drop_note(launcher.draw_add(&sheet), &sheet);
     }
     launcher.chooser.draw_list()
 }
@@ -429,7 +428,8 @@ pub fn draw_layered(
     sheet: &oag_hud::sprite::Sheet,
 ) -> (Vec<Draw>, Vec<depth::Layer>) {
     if launcher.add_screen() {
-        return (draw_list(launcher), Vec::new());
+        let list = launcher.with_drop_note(launcher.draw_add(sheet), sheet);
+        return (list, Vec::new());
     }
     launcher.chooser.draw_layered(sheet)
 }

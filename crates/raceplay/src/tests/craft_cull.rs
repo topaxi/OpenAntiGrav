@@ -97,3 +97,19 @@ fn with_culling_off_a_hull_behind_the_camera_is_still_drawn() {
     assert_eq!(off, triangles(false, Vec3::Y * 5.0));
     assert!(off > triangles(true, -Vec3::X * 4000.0));
 }
+
+/// A vertex no triangle uses does not widen the hull's sphere: HD's hulls carry a few, up to 268
+/// units out, and a sphere around them reaches the view from anywhere on the grid.
+#[test]
+fn a_vertex_no_triangle_uses_leaves_the_bound_alone() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let hull = livery().hull;
+    let mut strayed = hull.clone();
+    let mut far = strayed.vertices[0];
+    far.position = [0.0, 500.0, 0.0];
+    strayed.vertices.push(far);
+    let bound = |model| super::bindless::drawable_of(&device, &queue, model, false).bound();
+    assert_eq!(bound(strayed), bound(hull));
+}

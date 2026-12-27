@@ -809,3 +809,134 @@ fn the_boost_lift_needs_the_d_pad_up_button_and_not_the_pitch_axis() {
     };
     assert!(lift(held) > 0.0, "d-pad Up held lifts");
 }
+
+/// One evaluation in the air under `laws`, the craft posed by `edit`.
+fn airborne_under(
+    laws: crate::laws::Laws,
+    edit: impl Fn(&mut ShipState),
+) -> (ShipState, Evaluated) {
+    let mut handling = test_handling();
+    handling.dimensions.weight_distribution = -4.0;
+    handling.antigrav.grip_air = 3.0;
+    let mut state = ship_at(200.0);
+    state.air_pitch_bias = true;
+    edit(&mut state);
+    let env = Environment {
+        laws,
+        ..Environment::default()
+    };
+    let out = evaluate(
+        &mut state,
+        &ShipControls::default(),
+        &handling,
+        &env,
+        &flat_floor(),
+        1.0 / 60.0,
+    );
+    (state, out)
+}
+
+/// Omega's in-air `weight_distribution` torque stops once the craft leans past `0.9` of the
+/// world's up; every other title's runs whatever the pose.
+#[test]
+fn omegas_air_bias_needs_an_upright_craft() {
+    let upright = crate::laws::Laws {
+        air: crate::laws::AirLaws {
+            roll_level: 5.0,
+            bias_needs_upright: true,
+        },
+        ..crate::laws::Laws::PULSE
+    };
+    let lean = |state: &mut ShipState| {
+        let (sin, cos) = oag_core::math::sin_cos(-0.3);
+        state.body.orientation = oag_core::math::Quat::from_xyzw(sin, 0.0, 0.0, cos);
+    };
+    assert_eq!(airborne_under(upright, |_| {}).1.pitch, -4.0);
+    assert_eq!(airborne_under(upright, lean).1.pitch, 0.0);
+    assert_eq!(airborne_under(crate::laws::Laws::PULSE, lean).1.pitch, -4.0);
+}
+
+/// Omega's integrator turns the basis before it reads the body-local force, so the grip of a
+/// yawing, sliding craft leans back against its travel by the angle one step turns.
+#[test]
+fn a_local_force_after_the_turn_leans_by_the_steps_own_angle() {
+    let after = crate::laws::Laws {
+        local_forces_after_turn: true,
+        ..crate::laws::Laws::PULSE
+    };
+    // Nose turning left (`+y`) while the body slides right.
+    let slide = |state: &mut ShipState| {
+        state.body.linear_velocity = Vec3::new(20.0, 0.0, -60.0);
+        state.body.angular_velocity = Vec3::new(0.0, 1.2, 0.0);
+    };
+    let force = |laws| airborne_under(laws, slide).0.body.force;
+    let (before, turned) = (force(crate::laws::Laws::PULSE), force(after));
+    // Grip is `-3 * 20` along the right axis; one step turns that axis by `1.2 / 60` rad.
+    let (sin, _) = oag_core::math::sin_cos(1.2 / 60.0);
+    let lean = (turned - before).z;
+    assert!((lean - 60.0 * sin).abs() < 0.02, "leaned {lean}");
+    assert!(lean > 0.0, "against the travel, which is along -z");
+}
+
+/// A weapon hit slows and stuns at once. Pulse counts the two down together; on Omega the stun
+/// keeps its length until the slowdown has run out, so the grip comes back after the sum.
+#[test]
+fn a_stun_that_waits_follows_the_slowdown() {
+    let world = flat_floor();
+    let dt = 1.0 / 60.0;
+    let ticks_without_grip = |waits: bool| {
+        let env = Environment {
+            laws: crate::laws::Laws {
+                stun_waits_for_slowdown: waits,
+                ..crate::laws::Laws::PULSE
+            },
+            ..Environment::default()
+        };
+        let mut ship = ship_at(4.0);
+        ship.slowdown_timer = 0.8;
+        ship.stun_timer = 0.5;
+        let mut ticks = 0;
+        while ship.slowdown_timer > 0.0 || ship.stun_timer > 0.0 {
+            ship.body.linear_velocity = ship.body.right() * 10.0;
+            let _ = evaluate(
+                &mut ship,
+                &ShipControls::default(),
+                &test_handling(),
+                &env,
+                &world,
+                dt,
+            );
+            ticks += 1;
+        }
+        ticks
+    };
+    assert_eq!(ticks_without_grip(false), 49);
+    // The step that ends the slowdown is the stun's first.
+    assert_eq!(ticks_without_grip(true), 78);
+}
+
+/// A rig damped on the grid damps the roll there at the yaw's rate, and at its own once racing.
+#[test]
+fn a_rig_damped_on_the_grid_rolls_at_the_yaws_damping() {
+    let world = flat_floor();
+    let rate = |grid_damped: bool, on_grid: bool| {
+        let mut ship = ship_at(4.0);
+        ship.on_grid = on_grid;
+        ship.hover_rig.grid_damped = grid_damped;
+        ship.body.angular_velocity = Vec3::new(0.0, 0.0, 0.5);
+        let local = (ship.body.orientation.inverse() * ship.body.angular_velocity).z;
+        let damping = evaluate(
+            &mut ship,
+            &ShipControls::default(),
+            &test_handling(),
+            &Environment::default(),
+            &world,
+            1.0 / 60.0,
+        )
+        .angular_damping;
+        damping.z / (local * ship.body.inertia.z)
+    };
+    assert_eq!(rate(true, true), passive::YAW_DAMPING);
+    assert_eq!(rate(true, false), passive::ROLL_DAMPING);
+    assert_eq!(rate(false, true), passive::ROLL_DAMPING);
+}

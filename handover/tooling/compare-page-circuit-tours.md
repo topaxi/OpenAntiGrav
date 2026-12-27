@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
-updated: 2026-12-25
-summary: "Compare page circuit tours: 2048, Pulse PSP and HD/Fury have pairs; Pulse PS2, Pure next"
+updated: 2026-12-27
+summary: "Compare page circuit tours: 2048, both Pulses, HD/Fury and Pure have pairs; Omega next, Zone circuits open"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -37,10 +37,19 @@ further round the lap, such as 2048's flat water, shows up in play first.
 2048 has its list, batch and pages (`docs/tools/compare-page.md`, "Circuit tours").
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
-- HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
-  Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
-- Pure, Pulse PS2 and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
-  `hold_at` (its body layout is not checked), with its own addresses.
+- HD/Fury has all 144 pairs (`docs/tools/compare-page.md`, "HD/Fury tours"), whose rendering faults are tabled there
+  and are open. Its four Zone circuits have no pair: Track Select offers them in Zone mode only. The set's "ours" comes
+  from two builds until the pairs rendered first are rendered again with the later one (`scripts/tour_rerender.py`).
+- Pure has its list, tool and 72 pairs (`docs/tools/compare-page.md`, "Pure (PSP) tours"). Its four Zone circuits and the
+  Zone craft have none.
+- Omega: no tool that moves the craft was found.
+- Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
+  67 %); a dark rectangle on Vineta K's road at 50 % missing in ours; no shadow band across Sol 2's road at 33 % (Pure
+  authors no shadow occluder; in the original's GE list at that place the road under the band is one opaque prim
+  (`0x199C00` texture, one vertex colour, `222,244,255`, on all 301 vertices) with no overlay seen, so next is a per-prim replay of the dump,
+  or a comparison of that prim's texture with ours). The thin lines in Sol 2's sky are
+  fixed. Its missing clouds are fixed too
+  (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about
@@ -62,7 +71,10 @@ What HD taught, for the next titles:
 - On a loaded machine the main menu is still assembling when the harness reports it (`OAG_HD_MENU_WAIT`).
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
-  blacks are lifted against ours at most places (as in the published PS2 grid pairs); the cause is not read.
+  set shows the PS2's fog haze (strongest on Talon's Junction), and a weaker
+  engine-nozzle core in ours, its cause not read. Our placement fails on Outpost 7 White at `lap-33`; ours shows "wrong
+  way" at Platinum Rush White 17 %.
+- PNGs are in LFS in the private repository; the PS2 set adds about 0.8 GB (`side*.png` is ignored).
 
 What Pulse PS2 taught, for the next titles:
 
@@ -71,8 +83,18 @@ What Pulse PS2 taught, for the next titles:
   values.
 - A translucent HUD icon is matched by its white shape, not its colour.
 
+What Pure taught, for the next titles:
+
+- Read each team's camera from the disc before writing the eye check: one team differed.
+- Set the sink limit from the title's hover height, not ours, and refuse a craft that is not at rest.
+- Look at the view again after the hold: a long hop can switch the camera.
+- Set the emulator window size before loading a state: a remembered 480x272 window left the load never stopping.
+
 What Pulse PSP taught, for the next titles:
 
+- Check the emulator's renderer against upstream before a batch: a skipped alpha test cost a second full take.
+- Refuse any camera view but the tour's own.
+- Hand ours the HUD's clocks, not the RAM race clock.
 - Hold the craft through the settle, keep the game's own value along the surface normal, and put it back when
   it sinks past 2 units: a jump has no ground, and a held craft fell at 46 units/s with the shield hit.
 - One long jump can be thrown back by the game (about 480 units); hop along the line first.
@@ -93,22 +115,23 @@ What 2048 taught, for the next titles:
 
 Seen in the Pulse PSP set, in our engine, not fixed:
 
-- DLC circuits: no `stats.xml` is read from the pack (`crates/raceplay/src/load/track_stats.rs` opens the base
-  `FEData.wad`), so the HUD reads `total` for `record`, and whatever else reads `track_stats` (the AI skill scale) has
-  none either. The latter was not measured.
-- Fort Gale: the soft glows on the rock walls (`fort-gale-black/lap-33`, `fort-gale-white/grid`) are faint or missing.
 - Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
 - Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
-- Arc Prime White 33 %: the road ahead is darker in ours.
-- Vostok Reef White 67 % (water light on the walls), Basilico Black grid (craft brighter in ours): animation phase or a
-  real difference, not told apart.
-- A mint can land in the far camera view; `psp-tour.py` does not check the view at mint time, so a whole circuit is
-  refused and needs a second mint.
+- The speed pad on Talon's Junction White 17 % needs ours' scenery clock 0.25 to 0.5 s later to match.
+- PSP Vostok Reef White 67 %, Black 17/33/83 %: not the caustic web's phase (`caustic-pass.md`, "The web's phase");
+  cause unknown. Next: a GE dump at white 67 %, compare the caustic draw's texture, UVs and vertex colour with ours.
+- Pulse PS2 Edgewinter White grid: the original's green gantry board has faint vertical light streaks, ours is flat
+  green. Next: a GS dump from the grid's grab state, read the draws over the board's quad (additive ones first).
+- Basilico Black grid (craft brighter in ours): phase or a real difference, not told apart.
+- Not explained in the tool: a state or a load coming up in the cockpit view or at 14.5 units.
 
 ## Next Steps
 
-1. Pulse PS2 (next): find the placement (PCSX2 has no tool that moves the craft), then a `tour-places-pulse-ps2.json`,
-   the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`, and a tour script after `rpcs3-hd-tour.py` (cold boot,
-   race, places) or `psp-tour.py` (a saved state per circuit).
-2. Pure, Omega: find the placement, then their sets.
-3. One command that re-renders ours for every tour and lists the places that got worse.
+1. Omega: find the placement, then a `tour-places-omega.json`, the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`,
+   and a tour script.
+2. The Zone circuits of Pure and HD/Fury.
+3. Stage the other tours' pairs as `rpcs3-hd-tour.py` does (`tour_places.commit`): `vita-2048-tour.py`, `psp-tour.py`
+   and `pcsx2-tour.py` still remove a place's pair and write into `--tours` directly, so a run that dies leaves a circuit
+   half replaced.
+4. `compare-rerender-ours.py`'s closing "per title" summary names a tour's pairs by their circuit folder, not by title;
+   `--regressions` groups them correctly, so fold the older summary into it.

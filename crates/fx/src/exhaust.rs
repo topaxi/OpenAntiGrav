@@ -383,7 +383,7 @@ pub const HALF_SIZE_TO_WORLD: f32 = 1.0;
 
 /// Per-frame state of one ship's exhaust.
 ///
-/// Mirrors `oag_render::camera::chase::Chase` in shape and for the same reasons: it
+/// Mirrors `oag_mesh::camera::chase::Chase` in shape and for the same reasons: it
 /// is render-only state that the game crate owns and advances on the simulation's
 /// fixed tick, so it never enters `World` and never touches a determinism hash.
 ///
@@ -608,7 +608,7 @@ impl Exhaust {
     /// For a race start and a respawn, so the flare does not visibly light up
     /// over four seconds from a standing start. The original's own equivalent is
     /// the rising-edge snap in `Exhaust_UpdateEngineSound`, which assigns rather
-    /// than filters when the engine turns on; `oag_render::camera::chase::Chase`
+    /// than filters when the engine turns on; `oag_mesh::camera::chase::Chase`
     /// carries the same idea as `snapped`.
     pub fn snap(&mut self, thrust: f32, speed: f32) {
         self.speed_kmh = speed * SPEED_TO_KMH;
@@ -807,9 +807,35 @@ pub fn trail_stretch(sample: usize) -> f32 {
 /// [`trail_stretch`] at a fractional age, for a ring drawn between ticks.
 #[must_use]
 pub fn trail_stretch_at(age: f32) -> f32 {
+    knot(age).map_or_else(|| stretch_at(age), |knot| knot.stretch)
+}
+
+fn stretch_at(age: f32) -> f32 {
     let t = age * SUBSTEP_DT;
     let w = -(1.0 / TRAIL_EASE) * ((-t / TRAIL_EASE).exp() - 1.0);
     w * TRAIL_DIRECTION_SCALE * CRAFT_ROW_SCALE
+}
+
+/// What the two laws with a power in them answer at a whole age.
+struct Knot {
+    stretch: f32,
+    fade: f32,
+}
+
+/// The laws at `age` when it is a sample's own, as it is in every picture drawn at a tick.
+fn knot(age: f32) -> Option<&'static Knot> {
+    static KNOTS: std::sync::OnceLock<[Knot; TRAIL_SAMPLES]> = std::sync::OnceLock::new();
+    let sample = age as usize;
+    if sample as f32 != age {
+        return None;
+    }
+    let knots = KNOTS.get_or_init(|| {
+        std::array::from_fn(|sample| Knot {
+            stretch: stretch_at(sample as f32),
+            fade: fade_at(sample as f32),
+        })
+    });
+    knots.get(sample)
 }
 
 /// The baked per-sample colour fade: `powf(1 - 0.1 i, 3.333)`.
@@ -826,6 +852,10 @@ pub fn trail_fade(sample: usize) -> f32 {
 /// [`trail_fade`] at a fractional age.
 #[must_use]
 pub fn trail_fade_at(age: f32) -> f32 {
+    knot(age).map_or_else(|| fade_at(age), |knot| knot.fade)
+}
+
+fn fade_at(age: f32) -> f32 {
     (1.0 - TRAIL_FADE_STEP * age)
         .max(0.0)
         .powf(1.0 / TRAIL_FADE_SHAPE)

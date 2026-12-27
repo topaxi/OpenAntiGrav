@@ -2,63 +2,43 @@
 //! drawn as a tinted sprite at any size.
 
 use oag_hud::sprite::{DecodedImage, Placed, Sheet};
-use oag_hud::svg::VectorIcon;
 use oag_ui::frontend::{Align, Draw};
 
-pub type Rgba = [f32; 4];
+use super::super::baked;
+use super::super::icons::{self, PAD, SIZES, key};
+
+pub use super::super::theme::Rgba;
+use super::super::theme::Theme;
+
 pub type Rect = [f32; 4];
 
-/// The raster sizes a primitive is kept at on a screen of [`super::PIXELS`] pixels a grid unit.
-/// The sheet has no mip levels, so a draw takes the smallest that is not magnified there.
-const SIZES: [u32; 5] = [16, 40, 96, 224, 512];
-/// Texels of margin around a primitive, so a sample at its edge never reaches a neighbour.
-const PAD: u32 = 2;
 /// The advance of the built-in font's characters at scale 1.
 pub const CHAR: f32 = 6.0;
 /// The scale small matter is set at: a whole number of pixels per dot at 800 and 1080 rows.
 pub const SMALL: f32 = 0.75;
 
+/// `scale` as the face is set at on a screen of `pixels` pixels a grid unit: under two, on a
+/// whole number of pixels a dot, so that no column of a glyph is lost between two pixels.
+#[must_use]
+pub fn dot(scale: f32, pixels: f32) -> f32 {
+    if pixels < 2.0 {
+        (scale * pixels).round().max(1.0) / pixels
+    } else {
+        scale
+    }
+}
+
 /// The sheet entries: every primitive at every size.
 #[must_use]
 pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
-    let mut out = Vec::new();
-    for size in SIZES.map(|size| super::sized(size, pixels)) {
-        let side = size + 2 * PAD;
-        let (c, r) = (side as f32 / 2.0, size as f32 / 2.0);
-        let ring = r * RING;
-        let shapes = [
-            ("disc", format!("<circle cx='{c}' cy='{c}' r='{r}'/>")),
-            (
-                "ring",
-                format!(
-                    "<circle cx='{c}' cy='{c}' r='{}' fill='none' stroke='#fff' stroke-width='{ring}'/>",
-                    r - ring / 2.0
-                ),
-            ),
-            ("slope", format!("<path d='M0 0H{side}L0 {side}Z'/>")),
-        ];
-        for (name, body) in shapes {
-            let svg = format!(
-                "<svg xmlns='http://www.w3.org/2000/svg' width='{side}' height='{side}' fill='#fff'>{body}</svg>"
-            );
-            out.extend(raster(key(name, size), &svg, side, side));
-        }
-    }
-    out
-}
-
-/// A ring's stroke, as a share of its radius.
-const RING: f32 = 0.34;
-
-fn key(name: &str, size: u32) -> String {
-    format!("route:{name}:{size}")
+    icons::primitives(pixels)
+        .into_iter()
+        .filter_map(|(key, side, svg)| raster(key, &svg, side, side))
+        .collect()
 }
 
 pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
-    let mut rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
-        .inspect_err(|e| log::warn!("launcher art {src}: {e}"))
-        .ok()?
-        .rasterise(width, height)?;
+    let mut rgba = baked::draw(&src, svg, width, height)?;
     // White under the clear texels too: the sampler blends across an edge.
     for texel in rgba.as_chunks_mut::<4>().0 {
         texel[..3].fill(255);
@@ -79,14 +59,16 @@ pub struct Ink<'a> {
     pub sheet: &'a Sheet,
     /// Screen pixels a grid unit covers.
     pub pixels: f32,
+    pub theme: Theme,
     pub out: Vec<Draw>,
 }
 
 impl<'a> Ink<'a> {
-    pub fn new(sheet: &'a Sheet, pixels: f32) -> Self {
+    pub fn new(sheet: &'a Sheet, pixels: f32, theme: Theme) -> Self {
         Self {
             sheet,
             pixels,
+            theme,
             out: Vec::new(),
         }
     }
@@ -120,6 +102,11 @@ impl<'a> Ink<'a> {
         });
     }
 
+    /// Whether the sheet has the shapes yet.
+    pub fn has_shapes(&self) -> bool {
+        self.primitive("disc", 1.0).is_some()
+    }
+
     pub fn disc(&mut self, centre: [f32; 2], radius: f32, color: Rgba) {
         self.whole("disc", centre, radius, color);
     }
@@ -130,11 +117,12 @@ impl<'a> Ink<'a> {
 
     /// A block with its top left corner cut off, `cut` along each side.
     pub fn tag(&mut self, [x, y, w, h]: Rect, cut: f32, color: Rgba) {
-        self.fill([x + cut, y, w - cut, cut], color);
-        self.fill([x, y + cut, w, h - cut], color);
         let Some((placed, texels)) = self.primitive("slope", cut) else {
+            self.fill([x, y, w, h], color);
             return;
         };
+        self.fill([x + cut, y, w - cut, cut], color);
+        self.fill([x, y + cut, w, h - cut], color);
         // The triangle fills the top left of its square: turned over, the bottom right.
         let (left, top) = (placed.x as f32 + PAD as f32, placed.y as f32 + PAD as f32);
         self.out.push(Draw::Sprite {
@@ -142,6 +130,44 @@ impl<'a> Ink<'a> {
             uv: [left + texels, top + texels, -texels, -texels],
             color,
         });
+    }
+
+    /// The mark before the program's name.
+    pub fn mark(&mut self, [x, y]: [f32; 2], color: Rgba) {
+        self.tag([x, y, 5.5, 5.5], 2.0, color);
+    }
+
+    /// A button with its label.
+    pub fn button(&mut self, rect: Rect, scale: f32, label: &str, focused: bool) {
+        let (ground, text) = if focused {
+            (self.theme.focus, self.theme.focus_text)
+        } else {
+            (self.theme.button, self.theme.button_text)
+        };
+        let [x, y, w, h] = rect;
+        self.tag(rect, h * 5.0 / 14.0, ground);
+        let at = [x + w / 2.0, y + (h - 8.0 * scale) / 2.0];
+        self.text(at, scale, Align::Centre, text, label);
+    }
+
+    /// A note across the screen.
+    pub fn band(&mut self, rect: Rect, note: &str) {
+        self.tag(rect, 9.0, self.theme.focus);
+        let at = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0 - 4.0];
+        self.text(at, 1.0, Align::Centre, self.theme.focus_text, note);
+    }
+
+    /// A stop on the route.
+    pub fn station(&mut self, at: [f32; 2], size: f32) {
+        self.disc(at, 5.2 * size, self.theme.text);
+        self.disc(at, 2.6 * size, self.theme.background);
+    }
+
+    /// The signal, where the focus is.
+    pub fn signal(&mut self, at: [f32; 2], size: f32) {
+        self.disc(at, 10.5 * size, self.theme.text);
+        self.disc(at, 7.0 * size, self.theme.line);
+        self.disc(at, 3.0 * size, self.theme.background);
     }
 
     /// `rect` with its corners `[top left, top right, bottom right, bottom left]` rounded by
@@ -255,6 +281,7 @@ impl<'a> Ink<'a> {
 
     /// A line of the built-in font.
     pub fn text(&mut self, at: [f32; 2], scale: f32, align: Align, color: Rgba, body: &str) {
+        let scale = dot(scale, self.pixels);
         self.out.push(Draw::Text {
             x: at[0],
             y: at[1],
@@ -269,7 +296,8 @@ impl<'a> Ink<'a> {
 
     /// [`Self::text`] at [`SMALL`], cut to `width`.
     pub fn small(&mut self, at: [f32; 2], align: Align, color: Rgba, body: &str, width: f32) {
-        self.text(at, SMALL, align, color, &fit(body, SMALL, width));
+        let scale = dot(SMALL, self.pixels);
+        self.text(at, scale, align, color, &fit(body, scale, width));
     }
 }
 
@@ -326,15 +354,4 @@ pub fn ease(seconds: f32, length: f32) -> f32 {
 #[must_use]
 pub fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
-}
-
-/// `color` from its 0xRRGGBB code. The renderer takes display values, so nothing is converted.
-#[must_use]
-pub const fn rgb(code: u32) -> Rgba {
-    [
-        ((code >> 16) & 0xff) as f32 / 255.0,
-        ((code >> 8) & 0xff) as f32 / 255.0,
-        (code & 0xff) as f32 / 255.0,
-        1.0,
-    ]
 }

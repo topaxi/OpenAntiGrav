@@ -33,10 +33,10 @@ directly under `<Stats>`; HD's parser fills **class 0 alone** from such a file (
   into mode 6 (`--rights 5`) that reached Zone; add the breakpoint there.
 - **HD's Zone engine**: `Craft_UpdateThrottle` (`0x000efb50`) tests the mask at `0x000efeb8`; not
   compared with this engine's auto-speed law.
-- **Omega's Zone**: the file is HD's (checked, applies, not wired: Omega's racing hover is Pulse's
-  two-point here, so neither the ray nor the file is wired); its hover selector is unlocated, the
-  mask survives at `0x0150bb28` and two more sites. Omega and 2048 fly Zone bank-to-yaw `30`,
-  inherited from HD. 2048's mask is not found as a literal (ARM `movw`/`movt` not searched).
+- **Omega's Zone**: the file is HD's (checked, applies, not wired). The rig is
+  `oag_omega::race::ZONE_HOVER_RIG` since 2026-12-21, read off its own craft update (four probes, the
+  trailing ray, no brakes, no bank-to-yaw; the ray's pitch torque is not ported) and not flown on the
+  original in Zone. 2048 flies Zone bank-to-yaw `30`, inherited from HD. 2048's mask is not found as a literal (ARM `movw`/`movt` not searched).
 - **HD Zone ride height**: ours rests `0.09` high on the grid (`3.29` against `3.20`) and `0.04` in flight
   (`3.28` against `3.24`), `hd_zone_hover_ground_truth.rs`; not chased.
 - **HD sweep shield**: `hd_zone_hover_sweep` reports the shield unchanged at 100 on every circuit (it

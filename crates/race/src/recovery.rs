@@ -306,6 +306,12 @@ pub struct ResetTriggers {
     pub distance_units: f32,
     /// [`DISTANCE_RESET_TICKS`].
     pub distance_ticks: u32,
+    /// Seconds in the air before [`Self::distance`] may fire at all; `None` lets it fire on the
+    /// ground too.
+    pub distance_waits_for: Option<f32>,
+    /// Seconds in the air after which [`Self::airborne`] also fires on a craft upside down over
+    /// its road; `None` never.
+    pub upside_down_after: Option<f32>,
     /// [`BENEATH_LINE`].
     pub beneath_line: f32,
     /// [`RESCUE_TICKS`].
@@ -344,6 +350,8 @@ impl ResetTriggers {
         airborne_seconds: AIRBORNE_RESET_SECONDS,
         distance_units: DISTANCE_RESET_UNITS,
         distance_ticks: DISTANCE_RESET_TICKS,
+        distance_waits_for: None,
+        upside_down_after: None,
         beneath_line: BENEATH_LINE,
         beneath_ticks: RESCUE_TICKS,
         stall_speed: STALL_SPEED,

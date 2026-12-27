@@ -68,6 +68,28 @@ pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &m
     }
 }
 
+/// The title's collision spark alone, on a single-source race: what [`load`] reads of it.
+pub(crate) fn load_collision_spark(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    effects: &mut psys::Library,
+    report: &mut Vec<String>,
+) {
+    let platform = archives.layout.platform;
+    let names = title.effects.triggered_names_where(platform, |trigger| {
+        trigger == oag_title::Trigger::CollisionSpark
+    });
+    assets::sprite_memo::scoped(|| {
+        Side {
+            owner: title,
+            track,
+            circuit_weather: false,
+        }
+        .read(archives, &names, effects, report);
+    });
+}
+
 /// One title's laws over the effects read out of its own archives.
 struct Side<'a> {
     owner: &'static oag_title::Title,

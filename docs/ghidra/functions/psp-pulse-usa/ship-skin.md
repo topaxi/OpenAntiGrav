@@ -359,7 +359,7 @@ is a `PI_ModelSkin` under `PI_TeamModel name="Normal"`, not a `PI_TeamModel`. It
 craft (the mode is global), is available on a fresh profile, and a picked Concept hull or
 `Alternative` skin does not survive it. Wired as `oag_title::RaceDefaults::eliminator_skin`
 (Pulse `Some("Eliminator")`, every other title `None`): `oag_livery::load` paints every slot
-(`forced_paint`), Ship Select's livery row holds that skin alone (`oag_game::livery_row`).
+(`forced_paint`), Ship Select's livery row holds that skin alone (`oag_raceplay::ship_select::livery_row`).
 Ground truth: `livery_ground_truth::an_eliminator_race_forces_the_plain_hull_and_the_eliminator_skin_on_every_craft`.
 Zone is the same shape: the row holds the one Zone hull.
 

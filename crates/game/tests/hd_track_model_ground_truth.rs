@@ -48,7 +48,7 @@ fn every_circuit_of_the_table_builds_a_model() {
     ));
     for row in front_end.circuit_models {
         let location = format!(r"Data\Environments\{}", row.environment);
-        let entry = oag_game::preview::track_entry(front_end, &location, false)
+        let entry = oag_raceplay::ship_select::show::track_entry(front_end, &location, false)
             .unwrap_or_else(|| panic!("{location}: no model entry"));
         let mut model = oag_game::preview::model(&mut archives, &entry)
             .unwrap_or_else(|e| panic!("{entry}: {e:#}"));

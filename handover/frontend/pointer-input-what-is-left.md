@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pure, 2048]
-updated: 2026-11-27
+updated: 2026-12-27
 summary: "Live pass over Pure's selection screens under the ink-centred band; 2048's PS TV pointer behaviour unread"
 ---
 
@@ -88,6 +88,12 @@ written ahead of them - see `oag_ui_screens::campaign::pointer` and
   "A pointer never moves a list under itself"), checked by unit tests and a
   headless drive on Pulse, not with a real mouse or a finger. For the phone
   pass: tap an edge row of GRAPHICS twice, and make HD's first tap after a pad.
+- **The first tap after a pad acts in a headless drive** (2026-12-27, pad step
+  then `touch tap`): Pulse CAMPAIGNS, Pure's main menu, HD's RECORDS, REPLAYS
+  and RACE CAMPAIGN, and 2048's campaign map and HOME tiles each open on that
+  tap. The one tap that does not open is HD's and Omega's RACEBOX or OPTIONS
+  when the cursor is on another family: it reveals the attached rows first, on
+  purpose (menus.md). No real finger or pad has been checked.
 - **Headless captures cannot click.** `--press` drives buttons through the
   capture's own tick loop, but the pointer arrives only through winit
   events in `app/handler.rs`; a `--click X,Y` would need `capture::run` to

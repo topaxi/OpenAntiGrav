@@ -170,6 +170,43 @@ impl Slideshow {
         }
     }
 
+    /// Shortens the chain to at most `cards` stills on screen at once, for a source that has
+    /// fewer pictures than the file stacks: the states that show more are left out, and the
+    /// deepest one kept goes on to the next state down the file's own chain. A state shows
+    /// `n` stills over `2n - 1` images, each still after the first on a shadow card. No card
+    /// at all leaves the chain's first state with nothing to show.
+    pub fn limit_cards(&mut self, cards: usize) {
+        if cards == 0 {
+            for state in &mut self.states {
+                state.images.clear();
+                state.goto = None;
+            }
+        }
+        let most = 2 * cards.max(1) - 1;
+        let gotos: Vec<Option<String>> = (self.states.iter())
+            .map(|state| {
+                let shown = state.images.len();
+                let mut next = state.goto.clone()?;
+                for _ in 0..self.states.len() {
+                    let target = self.states.iter().find(|s| s.name == next)?;
+                    // A kept state is followed; past the deepest kept one, go down.
+                    if target.images.len() <= most && (shown < most || target.images.len() < shown)
+                    {
+                        return Some(next);
+                    }
+                    next = target.goto.clone()?;
+                }
+                None
+            })
+            .collect();
+        for (state, goto) in self.states.iter_mut().zip(gotos) {
+            state.goto = goto;
+        }
+        let (path, cycle_from) = chain(&self.states, self.path[0]);
+        self.path = path;
+        self.cycle_from = cycle_from;
+    }
+
     /// The `<Mode3D>` model of the state `Info{seat}`, where the file authors one.
     #[must_use]
     pub fn seat_model(&self, seat: usize) -> Option<&Model> {
@@ -350,6 +387,56 @@ impl Slideshow {
 /// every 2 s of the redirect `delay`. Confidence 70: the ramp's end is read off frames 0.17 s
 /// apart.
 pub const STEP_FADE_SECONDS: f32 = 0.7;
+
+/// Seconds the hexagonal window's own stills take to fade in on a fresh
+/// selection: the same linear ramp every later step of the slideshow takes,
+/// [`STEP_FADE_SECONDS`] (0.70 s, measured on Pulse
+/// PSP's Track Select; Pure and the PS2 pressing inherit it unmeasured). The circuit's
+/// own `screen.xml` authors no `transition` for them.
+pub const CARD_FADE_SECONDS: f32 = STEP_FADE_SECONDS;
+
+/// `draw` with every colour it carries multiplied by `alpha` - [`CARD_FADE_SECONDS`]'s
+/// own arrival fade, applied after [`Slideshow::draws`] since that method
+/// reads no fade of its own. Shared by every host that draws the cards, so none draws them differently.
+#[must_use]
+pub fn fade_draw(draw: oag_ui::frontend::Draw, alpha: f32) -> oag_ui::frontend::Draw {
+    use oag_ui::frontend::Draw;
+    if alpha >= 1.0 {
+        return draw;
+    }
+    let scale = |c: [f32; 4]| [c[0], c[1], c[2], c[3] * alpha];
+    match draw {
+        Draw::Sprite { rect, uv, color } => Draw::Sprite {
+            rect,
+            uv,
+            color: scale(color),
+        },
+        Draw::Fill { rect, color } => Draw::Fill {
+            rect,
+            color: scale(color),
+        },
+        Draw::Text {
+            x,
+            y,
+            scale: text_scale,
+            color,
+            border,
+            align,
+            text,
+            wrap_width,
+        } => Draw::Text {
+            x,
+            y,
+            scale: text_scale,
+            color: scale(color),
+            border,
+            align,
+            text,
+            wrap_width,
+        },
+        other => other,
+    }
+}
 
 /// What [`Slideshow::step`] found.
 struct Step {

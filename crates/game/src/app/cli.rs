@@ -35,6 +35,7 @@ mod race_setup;
 mod render;
 mod render_overrides;
 pub(crate) mod steam;
+mod weather;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -176,6 +177,9 @@ pub(crate) struct Cli {
     pub(crate) placement: placement::PlacementArgs,
     #[command(flatten)]
     pub(crate) hud: hud::HudArgs,
+
+    #[command(flatten)]
+    pub(crate) weather: weather::WeatherArgs,
     #[command(flatten)]
     pub(crate) capture_view: capture_view::CaptureViewArgs,
     #[command(flatten)]
@@ -209,6 +213,12 @@ pub(crate) struct Cli {
     /// silently dropped. Refusing it says so instead.
     #[arg(long, value_name = "VIEW", requires = "screenshot")]
     pub(crate) camera_view: Option<display::CameraView>,
+
+    /// `[graphics] chase_camera` for this run: `openantigrav` or `original`. Read by the far
+    /// view of a title that offers it (Pulse, Pure); gated on `--screenshot` like
+    /// `--camera-view`, and not persisted.
+    #[arg(long, value_name = "CAMERA", requires = "screenshot")]
+    pub(crate) chase_camera: Option<display::ChaseCamera>,
 
     /// Hold the look-back button for the whole capture: the frame is the look-back view
     /// (TRIANGLE in a window). Gated on `--screenshot` like `--camera-view`, the one way to

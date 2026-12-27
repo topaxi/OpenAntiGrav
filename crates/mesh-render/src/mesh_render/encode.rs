@@ -18,26 +18,31 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, BombPart, ChevronCombine, GlowWeight, Material, PhongPicture, Reflection, Surface,
-    WaveCombine, ZoneRole,
+    AddKind, BombPart, ChevronCombine, GantryKind, GlowWeight, LobeMap, Material, PhongPicture,
+    Reflection, Surface, WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
-pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
+pub use programs::{
+    ALPHA_EMISSIVE_SELF_GLOW, ALPHA_EMISSIVE_SPECULAR_FOURTH, ALPHA_EMISSIVE_SPECULAR_MAP,
+};
 use programs::{
     PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BUBBLE_FALL, PROGRAM_BULLET_GAUGE,
     PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON,
-    PROGRAM_CLOUD_PLATE, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY,
-    PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK,
-    PROGRAM_GRASS_GROUND, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
-    PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
-    PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL,
-    PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
-    PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
-    PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
-    PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
-    PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
-    PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
+    PROGRAM_CLOUD_OVERLAY, PROGRAM_CLOUD_PLATE, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
+    PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
+    PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_GANTRY_GLOW, PROGRAM_GANTRY_RAMP, PROGRAM_GRASS_GROUND,
+    PROGRAM_GREYSCALE_COLOUR, PROGRAM_HEAT_HAZE, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE,
+    PROGRAM_HUD_RAYS, PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS,
+    PROGRAM_LAYER_OPACITY, PROGRAM_LCD_STRIPS, PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED,
+    PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL, PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL,
+    PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW, PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP,
+    PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON,
+    PROGRAM_REFLECT_MAP, PROGRAM_ROCK_BLEND, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
+    PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_SPEC_MULT,
+    PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TRAFFIC, PROGRAM_TWIN_BLEND,
+    PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND,
+    PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT, PROGRAM_VITA_TINTED_EMISSIVE,
+    PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW, SNOW_ICE_TUNNEL,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -55,9 +60,12 @@ pub enum Program {
     BwGlass,
     Chevron,
     Snow,
+    RockBlend,
     ShineMask,
     TwinBlend,
     StaticHologram,
+    GantryGlow,
+    GantryRamp,
     EmissiveAdd,
     EmissiveAlphaMask,
     /// The light bars of a weapon pad of this class.
@@ -68,6 +76,12 @@ pub enum Program {
     HexLights,
     CloudPlate,
     GrassGround,
+    CloudOverlay,
+    HeatHaze,
+    SpecMult,
+    GreyscaleColour,
+    LcdStrips,
+    Traffic,
     TwoScroll,
     BubbleFall,
     UvDistort,
@@ -122,9 +136,12 @@ impl Program {
             Self::BwGlass => PROGRAM_BW_GLASS,
             Self::Chevron => PROGRAM_CHEVRON,
             Self::Snow => PROGRAM_SNOW,
+            Self::RockBlend => PROGRAM_ROCK_BLEND,
             Self::ShineMask => PROGRAM_SHINE_MASK,
             Self::TwinBlend => PROGRAM_TWIN_BLEND,
             Self::StaticHologram => PROGRAM_STATIC_HOLOGRAM,
+            Self::GantryGlow => PROGRAM_GANTRY_GLOW,
+            Self::GantryRamp => PROGRAM_GANTRY_RAMP,
             Self::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
             Self::EmissiveAlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
             Self::PadBars(class) => PROGRAM_PAD_BARS[class as usize],
@@ -134,6 +151,12 @@ impl Program {
             Self::HexLights => PROGRAM_HEX_LIGHTS,
             Self::CloudPlate => PROGRAM_CLOUD_PLATE,
             Self::GrassGround => PROGRAM_GRASS_GROUND,
+            Self::CloudOverlay => PROGRAM_CLOUD_OVERLAY,
+            Self::HeatHaze => PROGRAM_HEAT_HAZE,
+            Self::SpecMult => PROGRAM_SPEC_MULT,
+            Self::GreyscaleColour => PROGRAM_GREYSCALE_COLOUR,
+            Self::LcdStrips => PROGRAM_LCD_STRIPS,
+            Self::Traffic => PROGRAM_TRAFFIC,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
             Self::BubbleFall => PROGRAM_BUBBLE_FALL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
@@ -427,7 +450,7 @@ fn surface_row(surface: &Surface) -> Emissive {
             weight,
             picture,
             diffuse_colour,
-            picture_scale,
+            grab_scale,
             bent,
         } => Emissive {
             rate: f32::from(u8::from(picture)),
@@ -439,7 +462,7 @@ fn surface_row(surface: &Surface) -> Emissive {
                 } else {
                     diffuse_colour.unwrap_or(1.0)
                 },
-                if picture { picture_scale } else { 2.0 },
+                grab_scale,
             )
         },
         Surface::Constants {
@@ -490,6 +513,21 @@ fn surface_row(surface: &Surface) -> Emissive {
             scale,
             rock_exponent,
         } => program(pale, snow_exponent, scale, [PROGRAM_SNOW, rock_exponent]),
+        Surface::IceTunnel {
+            pale,
+            exponent,
+            scale,
+        } => program(pale, exponent, scale, [PROGRAM_SNOW, SNOW_ICE_TUNNEL]),
+        Surface::RockBlend {
+            tint,
+            spec_power,
+            floor,
+        } => program(
+            tint,
+            spec_power,
+            if floor { 1.0 } else { 0.0 },
+            [PROGRAM_ROCK_BLEND, 0.0],
+        ),
         Surface::TwinBlend { rate } => {
             program([rate, 0.0, 0.0], 0.0, 0.0, [PROGRAM_TWIN_BLEND, 0.0])
         }
@@ -503,16 +541,32 @@ fn surface_row(surface: &Surface) -> Emissive {
             0.0,
             [PROGRAM_STATIC_HOLOGRAM, 0.0],
         ),
+        Surface::Gantry {
+            rates,
+            scroll,
+            kind,
+        } => match kind {
+            GantryKind::Glow { bias, masked } => program(
+                rates,
+                scroll,
+                bias,
+                [PROGRAM_GANTRY_GLOW, f32::from(u8::from(masked))],
+            ),
+            GantryKind::Film { alpha } => program(rates, scroll, alpha, [PROGRAM_GANTRY_GLOW, 2.0]),
+            GantryKind::Ramp => program(rates, scroll, 0.0, [PROGRAM_GANTRY_RAMP, 0.0]),
+        },
+        Surface::GantryColour { tint } => plain(tint, 0.0, 1.0),
         Surface::PictureAlphaEmissive { tint, specular_map } => program(
             tint,
             0.0,
             1.0,
             [
                 PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                if specular_map {
-                    ALPHA_EMISSIVE_SPECULAR_MAP
-                } else {
-                    0.0
+                match specular_map {
+                    LobeMap::None => 0.0,
+                    LobeMap::Third => ALPHA_EMISSIVE_SPECULAR_MAP,
+                    LobeMap::Fourth => ALPHA_EMISSIVE_SPECULAR_FOURTH,
+                    LobeMap::FourthSelfGlow => ALPHA_EMISSIVE_SELF_GLOW,
                 },
             ],
         ),
@@ -521,9 +575,42 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::CloudPlate { specular, rate } => {
             program(specular, rate, 0.0, [PROGRAM_CLOUD_PLATE, 0.0])
         }
+        Surface::CloudOverlay {
+            tint,
+            first,
+            second,
+            rise,
+        } => program(tint, rise, first, [PROGRAM_CLOUD_OVERLAY, second]),
+        Surface::HeatHaze {
+            gain,
+            wobble,
+            tile,
+            rate,
+        } => program(gain, wobble, tile, [PROGRAM_HEAT_HAZE, rate]),
+        Surface::SpecMult {
+            specular,
+            reflect,
+            emissive,
+        } => program(specular, reflect, emissive, [PROGRAM_SPEC_MULT, 0.0]),
+        Surface::GreyscaleColour { vita } => program(
+            [0.0; 3],
+            vita.map_or(0.0, |v| v.power),
+            0.0,
+            [
+                PROGRAM_GREYSCALE_COLOUR,
+                vita.map_or(0.0, |v| if v.grazing { 2.0 } else { 1.0 }),
+            ],
+        ),
+        Surface::LcdStrips { alpha } => program([0.0; 3], 0.0, alpha, [PROGRAM_LCD_STRIPS, 0.0]),
         Surface::GrassGround { tint, scale } => {
             program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])
         }
+        Surface::Traffic {
+            lights,
+            exponent,
+            intensity,
+            rate,
+        } => program(lights, exponent, intensity, [PROGRAM_TRAFFIC, rate]),
         Surface::TwoScroll { first, second, sum } => program(
             [first[0], first[1], second[0]],
             second[1],
@@ -729,6 +816,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }
+        Surface::MagneticShield { squared_coverage } => program(
+            [0.0; 3],
+            0.0,
+            1.0,
+            [
+                PROGRAM_SHIELD_LIGHTNING,
+                if squared_coverage { 2.0 } else { 1.0 },
+            ],
+        ),
         Surface::WeaponGlow {
             glow,
             constant,
@@ -739,20 +835,29 @@ fn surface_row(surface: &Surface) -> Emissive {
             constant,
             [PROGRAM_WEAPON_GLOW, weapon_glow_number(glow)],
         ),
-        Surface::VitaPhongSpecPow { tint, picture } => program(
+        Surface::VitaPhongSpecPow {
             tint,
-            0.0,
-            0.0,
-            [
-                PROGRAM_VITA_PHONG_SPEC_POW,
-                match picture {
-                    PhongPicture::None => 0.0,
-                    PhongPicture::Glow => 1.0,
-                    PhongPicture::Specular => 2.0,
-                    PhongPicture::SpecularAlphaGlow => 3.0,
-                },
-            ],
-        ),
+            picture,
+            shadow_lobe,
+        } => {
+            let (kind, rate, stretch) = match picture {
+                PhongPicture::None => (0.0, 0.0, 0.0),
+                PhongPicture::Glow => (1.0, 0.0, 0.0),
+                PhongPicture::Specular => (2.0, 0.0, 0.0),
+                PhongPicture::SpecularAlphaGlow => (3.0, 0.0, 0.0),
+                PhongPicture::SelfGlow => (4.0, 0.0, 0.0),
+                PhongPicture::ScrolledGlow { stretch, rate } => (5.0, rate, stretch),
+                PhongPicture::NormalAlphaCovers => (6.0, 0.0, 0.0),
+                PhongPicture::Mirror => (7.0, 0.0, 0.0),
+            };
+            let plain = if shadow_lobe { 0.0 } else { 8.0 };
+            program(
+                tint,
+                rate,
+                stretch,
+                [PROGRAM_VITA_PHONG_SPEC_POW, kind + plain],
+            )
+        }
         Surface::VitaShipPaint {
             shiny,
             exponent,
@@ -767,12 +872,18 @@ fn surface_row(surface: &Surface) -> Emissive {
             let vertex = if per_vertex { 1.0 } else { 0.0 };
             program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, vertex])
         }
+        Surface::AlphaGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, 2.0]),
         Surface::VertexBlend => program([0.0; 3], 0.0, 0.0, [PROGRAM_VERTEX_BLEND, 0.0]),
         Surface::Tarmac {
             emissive_picture,
             dirt_weight,
+            specular_power,
         } => program(
-            [if emissive_picture { 1.0 } else { 0.0 }, dirt_weight, 0.0],
+            [
+                if emissive_picture { 1.0 } else { 0.0 },
+                dirt_weight,
+                specular_power,
+            ],
             0.0,
             0.0,
             [PROGRAM_TARMAC, 0.0],

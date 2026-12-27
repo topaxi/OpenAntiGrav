@@ -9,6 +9,7 @@
 use super::RaceDefaults;
 use crate::craft_laws::DamageOffRecovery;
 use crate::hud::{HudArt, HudLayouts};
+use crate::weapons::WeaponShields;
 
 /// What a circuit family draws and runs instead of the title's own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -25,9 +26,16 @@ pub struct CircuitLineage {
     /// (`oag_display::space::Space::of`): 2048's HUD is laid out for the Vita's 960x544 panel
     /// and Omega draws it scaled onto 1920x1080.
     pub grid: Option<oag_disc::Platform>,
-    /// Laps of a single race per speed class, slowest rung first (the order of
-    /// `oag_race::SpeedClass::ALL`), or `None` to keep the engine's table.
-    pub laps_by_class: Option<[u32; 4]>,
+    /// Laps of a single race, tournament leg or time trial per speed class, Venom, Flash,
+    /// Rapier, Phantom and Super Phantom, or `None` to keep the engine's table.
+    pub laps_by_class: Option<[u32; 5]>,
+    /// Points of a craft's hull that touch a wall together share the push between them, on a title
+    /// whose hull touches the nearest triangle
+    /// ([`crate::craft_laws::UpdateLaws::hull_touches_nearest`]).
+    pub shares_hull_contacts: bool,
+    /// The grid hold puts a waiting craft back into its whole spawn pose, its height, pitch and
+    /// roll too ([`crate::craft_laws::UpdateLaws::grid_holds`]).
+    pub grid_holds_whole_pose: bool,
     /// [`RaceDefaults::free_lap_turbo`] on this family's circuits.
     pub free_lap_turbo: bool,
     /// What the pool regains with the Damage option off on this family's circuits, in place of
@@ -37,6 +45,9 @@ pub struct CircuitLineage {
     /// [`crate::weapons::Weapons::race`] and [`crate::weapons::Weapons::elimination`]; `None` keeps
     /// the title's own.
     pub weapon_tables: Option<WeaponTables>,
+    /// [`crate::weapons::Weapons::weapon_shields`] on this family's circuits; `None` keeps the
+    /// title's own.
+    pub weapon_shields: Option<WeaponShields>,
 }
 
 /// The two weapon tables a circuit family reads, as entry names.
@@ -77,6 +88,24 @@ impl crate::Title {
             .add_ons
             .iter()
             .any(|add_on| Some(add_on.campaign) == add_on_campaign)
+    }
+
+    /// What an Autopilot and a LeachBeam do to their firer's Shield in a race on `circuit`: the
+    /// circuit family's answer, else the title's own. An add-on campaign's events run the
+    /// HD-lineage modes, which raise none.
+    #[must_use]
+    pub fn weapon_shields(&self, circuit: &str, add_on_campaign: Option<&str>) -> WeaponShields {
+        let own = self
+            .race
+            .circuit_lineage(circuit)
+            .and_then(|lineage| lineage.weapon_shields)
+            .unwrap_or(self.weapons.weapon_shields.value);
+        let hd_lineage = self.hd_lineage_event(add_on_campaign);
+        WeaponShields {
+            raised: own.raised && !hd_lineage,
+            pickup_lasts_craft_time: own.pickup_lasts_craft_time && !hd_lineage,
+            ..own
+        }
     }
 
     /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:

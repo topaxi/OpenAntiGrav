@@ -123,7 +123,13 @@ impl Race {
                 held_for: hud.held_for,
             });
         let mut readout = oag_hud::Readout {
-            shield_drain_fraction: hud.shield_fraction_left(ship.physics.shield_pickup_timer),
+            // A weapon's Shield keeps the length it was raised with, which may be shorter than what
+            // the one it replaced had left.
+            shield_drain_fraction: if ship.weapon_shield.seconds > 0.0 {
+                (ship.physics.shield_pickup_timer / ship.weapon_shield.seconds).clamp(0.0, 1.0)
+            } else {
+                hud.shield_fraction_left(ship.physics.shield_pickup_timer)
+            },
             zone_target: self.view.zone_target,
             // The colour grade lives on `crate::Scene`, not on the
             // simulation, so the two draw sites that have both fill this in -

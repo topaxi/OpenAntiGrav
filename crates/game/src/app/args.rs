@@ -10,9 +10,9 @@ use log::warn;
 use crate::input;
 use crate::{loading, movie, prefetch, settings};
 use oag_gameplay::ControlScheme;
+use oag_gameplay::triggers::TriggerMode;
 use oag_input::bindings::Bindings;
 use oag_input::music::MusicBindings;
-use oag_input::pad::TriggerMode;
 
 use crate::app::cli::Cli;
 
@@ -550,8 +550,11 @@ pub(crate) fn campaign_cell(
         ),
     };
     let mut opened = oag_source::title::open_source(&options.source, Vec::new(), Vec::new())?;
-    let grids =
-        crate::campaign::read_grids(&mut opened.archives, entry, title.campaign.grid_archive)?;
+    let grids = oag_raceplay::campaign::read_grids(
+        &mut opened.archives,
+        entry,
+        title.campaign.grid_archive,
+    )?;
     let cell = grids
         .into_iter()
         .filter(|grid| add_on.is_none_or(|a| grid.campaign.as_deref() == Some(a.campaign)))

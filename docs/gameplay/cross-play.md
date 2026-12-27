@@ -33,7 +33,7 @@ loads a side).
 | Collision | 2048 ships each circuit's collision as `track_col.col`, HD as `.vex` nodes. No layout is bit-identical; most vertices differ by rounding, up to about 0.01 units. |
 | Collision, larger | Surface-distance gaps above 1 unit on Chenghou Project (forward, maximum 105), Metropia (both, 93), Moa Therma (forward, 4.6), Modesto Heights (both, 340), Sebenco Climb (both, 174), Talon's Junction (forward 12, reverse 1406) and Tech De Ra (both, 898). The cause (authored change, or a gap in one of our two readers) is not established. |
 | Collision, surface tag | Chenghou Project reverse: 540 triangles sit in the same place with a different surface type (MagFloor among them). |
-| Racing line and spline | 2048 is AiTrack version 263, HD 262. Positions differ by rounding (maximum 3e-5, half widths 1.3e-4). 2048 lacks HD's per-point band and speed floor bytes. |
+| Racing line and spline | 2048 is AiTrack version 263, HD 262. Positions differ by rounding (maximum 6e-5, half widths 1.3e-4), except on Moa Therma: forward one stretch differs by up to 0.69 units, and reversed one path has a control point more on one of the two discs. On the original's grid walk that stands the reversed field 0.17 to 0.21 units apart; every other shared circuit's within 0.0001 (`crossplay_rules_ground_truth`). 2048 lacks HD's per-point band and speed floor bytes. |
 | Pads | Counts and pad sets are equal on all 28. Order differs on most, box floats are rarely bit-identical, and some origins move: Sebenco Climb up to 80 units, Moa Therma about 35, Anulpha Pass 13, Chenghou 11. |
 | Muzzles | Differ on all 72 craft loads, up to 2.5 units. |
 | Handling | Identical, parsed, in all 72 loads. The `_c1` `handlingstats.xml` of Assegai, EG-X, Feisar and Icaras differ only by an `<Assist>` block that 2048 adds. |
@@ -94,6 +94,10 @@ off `oag_hd` (`oag_2048::cross_play::RULES`).
   (`RaceSim::rules_hash`), in a Single Race and in a Zone Battle. The Fury Zone
   circuits are left out: a mixed room runs no Zone, and a Zone Battle is flown
   on the racing circuits.
+- Craft against craft is HD's own resolver on every machine: `every_pair_of_seats_in_a_mixed_room_meets_by_hds_law`
+  drives each pair of the eight seats into each other in a room loaded from either disc, five sets of teams, and the two
+  leave the same contact bit for bit (velocity, turn, place, impulse). 2048's own races weigh the craft and
+  resolve a pair once; a mixed room does neither.
 - Pads pair one to one on every layout, nearest centre to nearest centre, at
   most 2.35 units apart. (The census above compared box origins.) The two copies
   list them in different orders, so a state names a pad by its place.

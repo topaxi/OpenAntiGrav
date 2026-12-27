@@ -13,7 +13,7 @@ impl Session {
             .and(self.race_options.as_ref())
             .and_then(|options| options.track.clone())
             .unwrap_or_else(|| self.settings.race.track.clone());
-        crate::livery_row::circuit_hull(
+        oag_raceplay::ship_select::livery_row::circuit_hull(
             shell.title,
             shell.tracks.iter().map(|(track, _)| track),
             &track,

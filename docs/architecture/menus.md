@@ -150,11 +150,11 @@ id loads.
 Select offers a circuit only when its `<Unlock Grid="...">` is met - 3 on a
 fresh profile, as the original's, up to all 24. A locked circuit is **absent**
 from the list rather than greyed (`TrackSelection_PopulateList` filters). The
-mechanism is `oag_game::unlock::Gate`; `--unlock-all` lifts it and is ours, a
+mechanism is `oag_raceplay::campaign::unlock::Gate`; `--unlock-all` lifts it and is ours, a
 developer and capture escape. The original's mode-gated per-track byte
 (`+0x16e`) is not modelled and stays open. Every other title's race box still
 offers everything: HD and Omega are not wired, and Pure's own gates (17 `<Unlock>` rows of other shapes) gate its SINGLE PLAYER chain and its team picker, not the race box ([Pure's SINGLE PLAYER](#pures-single-player-is-the-discs-chain)).
-A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `Zone` and `Medievil` (`oag_game::campaign::pure_list::locked_teams_on`, the live screen and the `--menu-page` still alike). A list longer than the original's on a fresh profile with `unlock_everything = false` is a mounted DLC pack (`data/dlc` is searched from the working directory unless `$OAG_DLC` or `--dlc` says otherwise), not a missing gate: Pulse showed 11 circuits and 12 craft that way, Pure 17 teams.
+A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `Zone` and `Medievil` (`oag_raceplay::campaign::pure_list::locked_teams_on`, the live screen and the `--menu-page` still alike). A list longer than the original's on a fresh profile with `unlock_everything = false` is a mounted DLC pack (`data/dlc` is searched from the working directory unless `$OAG_DLC` or `--dlc` says otherwise), not a missing gate: Pulse showed 11 circuits and 12 craft that way, Pure 17 teams.
 
 **Craft variants (Pulse): gated, since 2026-10-02.** Each `PI_ModelSkin` and
 `PI_TeamModel` carries an own-team and a `Team="any"` `Exclusive` loyalty row;
@@ -162,13 +162,13 @@ A fresh Pure profile's Team Selection holds eight teams: the roster's ten less `
 total, not the sum (`race-box-screens.md`, "Traced 2026-10-02"). Team
 Selection's livery row therefore offers `Classic` plus only the skins the
 profile's loyalty has earned, a locked one **absent** as in the original
-(`oag_game::unlock::loyalty_unlocked`), and the RACE page's VARIANT row drops
+(`oag_raceplay::campaign::unlock::loyalty_unlocked`), and the RACE page's VARIANT row drops
 `Concept` the same way (`gated_variant_choices`). `--unlock-all` lifts both.
 **The livery row decides its axis on what the team declares (2026-10-26).** A Pulse team
 declares skins, so its row is `Classic` plus the earned ones whatever is locked; it used to read
 the unlocked list, and a fresh profile's empty list flipped the row to the variant table, which
 offered a locked Concept hull until the first skin unlocked. One function serves the live screen,
-its `--menu-page` still and the RACE page (`oag_game::livery_row`). In an Eliminator race the
+its `--menu-page` still and the RACE page (`oag_raceplay::ship_select::livery_row`). In an Eliminator race the
 row holds the `Eliminator` skin alone; in Zone it holds the Zone hull alone. Concept as a hull
 choice on Pulse's Ship Select needs a mixed skin-and-hull axis and is not offered there (open).
 
@@ -260,7 +260,7 @@ box anyway).
 team** (**chosen, not measured**). The TEAM row is `teams_of` scoped to the craft
 title with the class as its companion setting, so it is the row that narrows and a
 class change re-lists it. When a `launch_race` row reads that same class key, the
-class its race runs narrows instead (`pending_race::raced_class`): in Zone and
+class its race runs narrows instead (`oag_raceplay::campaign::raced_class`): in Zone and
 Detonator the team list is Venom's whatever the pick, and a mode change re-lists it
 (`official_remix::the_team_row_is_narrowed_by_the_class_the_race_runs`).
 `oag_title::RaceDefaults::team_races_class` answers per team from data: a guest
@@ -355,7 +355,8 @@ physics, exactly as `--ballisticng-track` flies it on `--craft-source`; RACEBOX 
 - **A row** is `NAME (WORKSHOP)` or `NAME (TRACK FILE)`, upper case and cut with `..` to the value
   column's width on Pulse and Pure (28 characters; HD's value boxes are about 20 wide, so a long name there runs past its box's right edge over nothing). An author is printed `BY AUTHOR` when a file
   names one; **neither format carries one today** (a `.wtrk` holds the Workshop title, tags and
-  description, the author is a Steam account), so none is shown. There is no preview yet.
+  description, the author is a Steam account), so none is shown. This row has no preview; Pulse's own
+  Track Creation does ([below](#own-circuits-in-pulses-track-creation)).
 - **The survey is lazy and cached.** Finding the files is a directory read at start-up (it decides
   whether CUSTOM is offered). Reading them (`custom_tracks::Scan::begin`) starts only once a page on screen
   has a `titles_available` row on CUSTOM, never while a race runs or is suspended behind its pause menu, and keeps
@@ -382,6 +383,44 @@ physics, exactly as `--ballisticng-track` flies it on `--craft-source`; RACEBOX 
 - **MODE Zone** with CUSTOM races the file's loop as the Zone circuit (2026-10-29): the title's Zone craft, speed ramp, HUD and sound, and the report names what a file has no Zone variant of ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)).
 - `mod.oag.remix.track` stores the file's path (known before the file is read, unique, survives a restart);
   moved or deleted, the row falls back to the first track.
+
+## Own circuits in Pulse's Track Creation
+
+A `*.track.toml` whose `track.host` is `wipeout-pulse` is a circuit in Pulse's own Track Creation
+(RACEBOX), listed after the disc's circuits and raced from there. RACE REMIX's CUSTOM row stays.
+
+- **Which files**: the CUSTOM survey's own-format files (`oag_game::own_circuits::rows`), with the
+  same search path and mods. A mod that is off adds none. A file with `track.titles` leaving out Pulse, or
+  one that does not load, is listed dimmed with its reason and cannot be confirmed. A file with no
+  `host` is not listed, and neither is a second file with an id already listed (the debug log names it).
+  A disc circuit costs no more than before.
+- **Which screens**: a track screen that draws an outline mesh over its stills
+  (`FrontEnd::preview_meshes` with no `circuit_models`): Pulse, PSP and PS2 alike.
+- **Which modes**: every race-box mode Pulse offers (time trial, speed lap, Zone, single race,
+  eliminator, head to head). The split screen's shared page races the same file. A room being hosted
+  or joined lists none: the other people do not have the files.
+- **Outline**: built from the track's spline, every path and a join at each fork
+  (`oag_game::own_circuits::outline`), with the screen's first circuit's ribbon camera and material.
+  Not mirrored: each Pulse disc spline built this way lies on its own `FE\forward.vex` best in the
+  unflipped orientation
+  (`own_circuits::outline::tests::a_disc_circuits_spline_lies_on_its_outline_the_way_round_it_is_built`).
+- **Stills**: the `[preview] pictures`, cut into the disc's own card (`Data\FE\Images\track_sel_shadow.mip`,
+  the hexagon mask and the white border) read at run time. A disc without that card draws them plain and
+  the load report says so. No pictures: the outline alone, never a stand-in.
+- **Panel**: the lap length is the shortest way round, measured off the file
+  (`oag_race::course::Course::shortest_length`). The disc's screen prints the authored length from
+  `stats.xml`, which on a forked circuit is longer than the primary ring (4488 against 4454 on
+  `05_Track`, 5108 against 4692 on `07_Track`); an own file authors no number. Records are keyed
+  `foreign:<id>`, so two files with one `id` share them and a disc circuit never does.
+- **Launch**: `custom_tracks::apply`, as CUSTOM does. A circuit file holds nothing ahead for the read-ahead.
+- **Rows appear when the survey finishes**, without reopening the screen; the survey starts on the
+  RACE page. A stored pick of an own circuit is kept until then.
+- **Consoles never link this path.** It lives in `oag-game`, which no console program links, and reads
+  track files through `oag-trackfile`, whose `psp` and `horizon` builds are stand-ins that refuse
+  ([console targets](console-targets.md)).
+- **Other titles** are not wired. Pure's screen draws stills alone and no outline, HD and Omega draw an
+  authored model per circuit plus their own fly-by widgets, and 2048's tiles are a different screen:
+  each needs its own row source and art for a file with none of those.
 
 ## The format
 
@@ -956,7 +995,7 @@ shadow copy of `race.track`/`race.mode` would need its own
 reader-visible benefit.
 
 **Which of `best_lap_ticks`/`best_total_ticks` fills the time column depends
-on the mode**, off `scoreboard::show_total`: Speed Lap and Zone never
+on the mode**, off `oag_ui_screens::records::show_total`: Speed Lap and Zone never
 finish a race at all - `oag_game::records`'s own module doc names both by
 name for why `Record::best_total_ticks` is permanently `None` there - so
 their column reads the best single lap instead. Every other mode reads the
@@ -978,10 +1017,10 @@ room a page reserves - the exact AI-PILOTS-preview-on-the-footer mismatch
 this page's own "The general fix has landed" paragraph above already
 records paying for once.
 
-The pure resolution behind the table lives in `oag_game::scoreboard`, not in
-the `main` binary: `scoreboard::records_table` is the page-id guard, row
-resolution and per-class lookup together, and `scoreboard::class_table`/
-`scoreboard::show_total`/`scoreboard::speed_class_choices` are its own
+The pure resolution behind the table lives in `oag_ui_screens::records`, which
+the desktop and both console ports draw through: `oag_ui_screens::records::records_table` is the page-id guard, row
+resolution and per-class lookup together, and `oag_ui_screens::records::class_table`/
+`oag_ui_screens::records::show_total`/`oag_ui_screens::records::speed_class_choices` are its own
 pieces, each unit-tested with a hand-built class list, `Menu` fixture and
 `Store` - no `Shell`, no `'static oag_title::Title` boot and no window to
 fabricate. `crates/game/src/app/records_page.rs` is now a thin wrapper: its
@@ -994,7 +1033,7 @@ drawing half, and `crate::menu_stage::MenuStage::render` wires it in next to
 **`--menu-page records --screenshot` now shows the table too, not only
 MODE/TRACK/BACK.** `crates/game/src/capture/menu_page.rs`'s own
 `records_draws(model, skin, title, tracks, records)` calls the same
-`scoreboard::records_table`, supplying a track lookup over its own
+`oag_ui_screens::records::records_table`, supplying a track lookup over its own
 boot-survey `tracks` list in place of `Shell::tracks_for`, and draws the
 result through `oag_ui_screens::prompt::record_row_draw` the same way
 `MenuStage::render` does - the one
@@ -2167,7 +2206,7 @@ as much across the screen at every starting angle, where scaling the angle would
 mean less and less the wider the field already was.
 
 The setting is applied *before*
-[`fit_vertical_fov`](../../crates/render/src/camera/mod.rs), so the two compose
+[`fit_vertical_fov`](../../crates/mesh/src/camera/mod.rs), so the two compose
 in the order a reader expects: the player widens the field the disc asked for,
 and the result is then fitted to whatever shape the window is. At 100 % - the
 default - nothing is applied at all and the value comes back bit-identical, so

@@ -152,7 +152,7 @@ impl FlyerShot {
     }
 }
 
-use crate::unlock::{campaign_tier, to_campaign_difficulty};
+use oag_raceplay::campaign::unlock::{campaign_tier, to_campaign_difficulty};
 
 /// What the footer of a campaign still shows of the player: the tag in its box and, when the
 /// original's frame is being matched, the one message its ticker had on screen.
@@ -357,13 +357,17 @@ pub(super) fn campaign_page(
     );
     // A mod campaign's `open`/`requires` locks and hidden cells, as
     // `CampaignStage::open_cell_selection` applies them.
+    let folders = crate::class_names::folders(tracks);
     let cell_model = |cells: Vec<oag_tables::race_campaign::Cell>, which: usize| {
         let build = |cells: Vec<oag_tables::race_campaign::Cell>| {
             let model = oag_ui_screens::campaign::CellSelection::with_medals(cells, &|name| {
                 campaign_tier(records.campaign_medal(&campaign_title, name)?, &tiers)
             })
             .with_medal_art(medal_art.clone())
-            .with_tiers(tiers.clone());
+            .with_tiers(tiers.clone())
+            .with_class_words(&|cell| {
+                crate::class_names::event_word(title, &folders, cell, strings)
+            });
             // The earned rung picks the atlas block; the swatch ignores it, and a still of the
             // swatch keeps drawing the row text it always did.
             let model = if medal_art == oag_ui_screens::campaign::MedalArt::Swatch {
@@ -381,7 +385,11 @@ pub(super) fn campaign_page(
                     .with_fixed_locks(&|name| {
                         custom.fixed_lock(
                             name,
-                            &crate::unlock::campaign_medal_of(records, &campaign_title, &tiers),
+                            &oag_raceplay::campaign::unlock::campaign_medal_of(
+                                records,
+                                &campaign_title,
+                                &tiers,
+                            ),
                         )
                     })
                     .with_tier_targets(&|name| {
@@ -578,7 +586,7 @@ pub(super) fn campaign_page(
                 // `oag_ui_screens::campaign::CellSelection::difficulty`'s own doc for
                 // the RPCS3 measurement. Already inside `is_hd` here, so
                 // unconditional.
-                let mut model = crate::campaign::with_opening_difficulty(
+                let mut model = oag_raceplay::campaign::screens::with_opening_difficulty(
                     cell_model(cells, tier).with_difficulty(&difficulty_of),
                     records,
                     &campaign_title,
@@ -656,7 +664,7 @@ pub(super) fn campaign_page(
                     .get(tier)
                     .map(|grid| grid.cells.clone())
                     .unwrap_or_default();
-                let model = crate::campaign::with_opening_difficulty(
+                let model = oag_raceplay::campaign::screens::with_opening_difficulty(
                     cell_model(cells, tier),
                     records,
                     &campaign_title,

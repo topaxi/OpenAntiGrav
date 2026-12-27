@@ -1,13 +1,14 @@
 // `lit_texel`, the one fragment shading function every entry point calls.
 
 import package::absorb::{absorb_shading, shield_lit, shield_shading};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms, weapon_glow_rows};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_lamps, spot_table, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
 import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
-import package::holo::{holo_billboard};
+import package::gantry::{gantry_hologram};
+import package::holo::{holo_billboard, overlay};
 import package::hull_normal::{ag_normal, hull_frame, hull_normal};
 import package::omega_rock::{OmegaRock, omega_rock};
 import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
@@ -18,6 +19,7 @@ import oag_shaders::colour::{srgb_decode, srgb_encode};
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
+import package::spot_light::{SpotSum, spot_sum};
 import package::water::{enhanced_water, reflective_sea_weight, water_kind, water_normal, water_specular_colour, water_tap_uv};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
@@ -333,6 +335,15 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
+    // Tech De Ra's gantry holograms (modes 57 and 58, `gantry.wesl`) are whole programs.
+    if zone_program == 0.0 && program_in(row_scale.z, 57u, 58u) {
+        var reflected = vec3<f32>(0.0);
+        if program_in(row_scale.z, 58u, 58u) {
+            let r = reflect(-normalize(scene.fog.camera - in.world), normalize(in.normal));
+            reflected = probe_tint(textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb);
+        }
+        return gantry_hologram(in, reflected);
+    }
     // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
     //
     //     n      = noise(uv k + rate t).g
@@ -458,12 +469,34 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // normal at the coordinate itself).
     let snow_entry = material_row(in.slots);
     let snow = snow_entry != 0u && program_in(row_scale.z, 4u, 4u);
+    // `cf_icetunnel` (`oag_mesh::mesh::rcs::ice_tunnel`), the same combine.
+    let ice_tunnel = snow && row_scale.w < 0.0;
     var snow_mask = 0.0;
     var rock = vec4<f32>(0.0);
-    if snow {
+    // **Tech de Ra's rock** (mode 61, `oag_mesh::mesh::rcs::rock_blend`): `VertexColour1.x`, in
+    // the second pair, mixes the sand's flat tilted normal with the normal map (third binding) and
+    // the sand with the rock (fifth). The floor (`row_scale.x` set) only tints.
+    let rocks = snow_entry != 0u && program_in(row_scale.z, 61u, 61u);
+    var rock_weight = 0.0;
+    var rock_gloss = 0.0;
+    if rocks && row_scale.x < 0.5 {
+        rock_weight = in.lightmap_texcoord.z;
+        rock = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
+        let map = material_sample(MATERIAL_PAD_MASK, in.texcoord);
+        rock_gloss = map.a * rock_weight;
+        // `(0.2195, 0.2195, 1)` as a raw map texel.
+        let flat_normal = vec4<f32>(0.60976, 0.60976, 1.0, 0.0);
+        n_hull = hull_normal(mix(flat_normal, map, rock_weight), n, in.tangent);
+        n_lit = n_hull;
+    } else if snow {
         let rock_uv = in.texcoord * row_scale.x;
         snow_mask = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).x;
-        rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
+        // The ice tunnel's mask counts the snow, and its ice is a constant.
+        if ice_tunnel {
+            snow_mask = 1.0 - snow_mask;
+        } else {
+            rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
+        }
         let bump = mix(
             material_sample(MATERIAL_WAVE_MAP, in.texcoord),
             material_sample(MATERIAL_SIXTH_MAP, rock_uv),
@@ -579,6 +612,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // The sun's share of `authored`, kept apart so the track's shadowed redraw
     // can take exactly that out - see `sun_removed` below.
     var sun_light = vec3<f32>(0.0);
+    var spots = SpotSum(vec3<f32>(0.0), vec3<f32>(0.0));
     var mask = 0.0;
     var emissive = false;
     if rig_on != 0.0 {
@@ -686,11 +720,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // interpolated result arrives in `lit_light.yzw`. `EMISSIVE` chunks (`no_ambient &&
         // no_sun`) are excluded from the curve below - this is additive to that
         // branch, not a rewrite of it.
-        // A 2048 vertex-lit surface's curve is its vertex program's `scale * rgb + bias`
-        // (no power), the Nova triple the lightmapped programs read as well.
+        // A `NOVAColor` vertex-lit surface's curve is its vertex program's `scale * rgb^power +
+        // bias`, the Nova triple the lightmapped programs read as well: `lit_light` carries the
+        // scale and power, the bias joins here. 2048 reads no power (held at 1).
         let vertex_light_curved = select(
             select(vec3<f32>(0.0), in.lit_light.yzw, colour_is_light > 0.5),
-            scene.light.prelit_scale * vertex_light + vec3<f32>(scene.light.prelit_bias),
+            in.lit_light.yzw + vec3<f32>(scene.light.prelit_bias),
             nova_vertex,
         );
         let vertex_light_term = select(vertex_light, vertex_light_curved, no_ambient && !emissive);
@@ -795,16 +830,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             }
         }
         let spu = select(in.spu_light, vec3<f32>(0.0), simplified_lighting != 0.0);
-        // **The tarmac roads' shadow-light factor on the prelit term** (Omega's lightmapped
-        // programs, `docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`):
+        // **The shadow-light factor on the prelit term** (Omega's tarmac and vertex-lit programs,
+        // `docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`):
         //
         //     Fsl = 0.75 + 0.25 sat(N.SL) + SLSD.y sat(R.SL)^SLSD.x
         //
         // `N` the mapped normal, `R` the view reflected about it, `SL` the circuit's authored
-        // `Lighting.ShadowLight direction`. Applied to the road family read here; the other
-        // lightmapped families carry it too and are unread (`omega-status.md`).
+        // `Lighting.ShadowLight direction`. Applied to the families whose programs are read; the
+        // other lightmapped families carry it too and are unread (`omega-status.md`). Only
+        // Omega's rig sets `shadow_light`, so 2048's vertex-lit surfaces take 1.
         var shadow_light_factor = 1.0;
-        if tarmac && nova && scene.light.shadow_light.w > 0.5 {
+        if ((tarmac && nova) || nova_vertex) && scene.light.shadow_light.w > 0.5 {
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
             let sl = scene.light.shadow_light.xyz;
@@ -812,9 +848,24 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 + scene.light.shadow_light_specular.y
                     * pow(clamp(dot(r, sl), 0.0, 1.0), scene.light.shadow_light_specular.x);
         }
+        // **Wipeout HD's authored spot lights**, in the pre-albedo sum beside the SPU term
+        // (`spot_light.wesl`); the chunk's list is zero on every other title.
+        // **A hull lists no light of its own**: the two its craft takes are the draw's, in the
+        // table's header, and its programs raise the highlight to the material's own exponent
+        // where the road's hold 32 (`docs/rendering/hd-spot-lights.md`, "The craft's hull").
+        let hull = receives_shadow != 2.0;
+        if spot_lamps != 0.0 {
+            spots = spot_sum(
+                in.world, n_lit, normalize(scene.fog.camera - in.world),
+                select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
+                select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
+            );
+        }
         let lit_sum = select(
-            hull_ambient + prelit * shadow_light_factor + vertex_light_term + sun_diffuse + spu,
-            in.colour.rgb * (hull_ambient + sun_diffuse + spu),
+            hull_ambient + prelit * shadow_light_factor
+                + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
+                + sun_diffuse + spu + spots.diffuse,
+            in.colour.rgb * (hull_ambient + sun_diffuse + spu + spots.diffuse),
             colour_factor,
         );
         // An emissive factor chunk is the picture times its `VertexColour1` (HD's one-pair sign).
@@ -866,7 +917,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
         // 2048's own water compiles the same light (`docs/rendering/water.md`, "The Altima light").
         if (program_in(row_scale.z, 40u, 40u) || (vita_water && !omega_sea)) && !emissive {
-            let baked_light = nova_vertex || (in.slots & 1u) != 0u;
+            // A program without the `s.w` terms carries 8 in its second lane.
+            let baked_light = (nova_vertex || (in.slots & 1u) != 0u)
+                && !(program_in(row_scale.z, 40u, 40u) && row_scale.w > 7.5);
             let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
@@ -976,7 +1029,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // plate's picture scrolls along `u` and its mask sits on the second coordinate set.
     let cloud_plate = material_row(in.slots) != 0u && program_in(row_scale.z, 52u, 52u);
     let grass = material_row(in.slots) != 0u && program_in(row_scale.z, 38u, 38u);
-    let base_uv = first_uv + select(vec2<f32>(0.0), vec2<f32>(row_tint.w * scene.time.x, 0.0), cloud_plate);
+    // **HD's curved banners** (modes 55 and 56), `mesh::rcs::banner_art`: the albedo is the art,
+    // the second binding its pattern or noise. Both are read in the domain the textures decode to.
+    let greyscale_art = material_row(in.slots) != 0u && program_in(row_scale.z, 55u, 55u);
+    let lcd_art = material_row(in.slots) != 0u && program_in(row_scale.z, 56u, 56u);
+    // **HD's traffic** (mode 60): every picture scrolls along `u` by the second lane.
+    let traffic = material_row(in.slots) != 0u && program_in(row_scale.z, 60u, 60u);
+    let drift = select(0.0, row_tint.w, cloud_plate) + select(0.0, row_scale.w, traffic);
+    // **Tech De Ra's clouds** (mode 62, `mesh::rcs::layered_ground`): two pictures scrolled at
+    // their own rates along `u` and one shared rate along `v`, the mask as the cloud plate's.
+    let cloud_overlay = material_row(in.slots) != 0u && program_in(row_scale.z, 62u, 62u);
+    // `y` is the engine's `time`, which this program declares.
+    var base_uv = first_uv + vec2<f32>(drift * scene.time.x, 0.0);
+    if cloud_overlay {
+        base_uv += vec2<f32>(row_scale.x, row_tint.w) * scene.time.y;
+    }
     // **Pulse's slope-mode level selection**: `log2(|z| * slope) + bias` off view
     // depth, clamped to the levels the texture has - the GE's rule, in place of
     // the derivatives `textureSample` would use. On only for a model carrying
@@ -1013,7 +1080,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         second = material_sample(
             MATERIAL_LIGHTMAP,
             select(
-                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate),
+                select(in.texcoord, in.lightmap_texcoord.zw, cloud_plate || cloud_overlay),
                 vec2<f32>(overlay_facing),
                 overlay_hull,
             ),
@@ -1155,11 +1222,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     //
     // over the albedo, dirt first. The vertex colour carries the dirt pair here, so the tint
     // below is white on this mode. The taps are mixed in the domain `picture` is sampled in.
+    var tarmac_decal_alpha = 0.0;
     if tarmac {
         let dirt = material_sample(MATERIAL_SIXTH_MAP, in.colour.xy);
         let markings = material_sample(MATERIAL_FIFTH_MAP, in.lightmap_texcoord.zw);
         let laid = mix(mix(picture.rgb, dirt.rgb, dirt.a * row_tint.y), markings.rgb, markings.a);
         picture = vec4<f32>(laid, picture.a);
+        tarmac_decal_alpha = markings.a;
     }
     // **HD's `uvdistortion_*plusoverlay*` banner** (`Emissive::program` mode 13,
     // `oag_mesh::mesh::rcs::uv_overlay`): the grille is the lit albedo and the program adds,
@@ -1226,6 +1295,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             picture = vec4<f32>(first.rgb, first.a * second.a);
         }
     }
+    // **HD's heat-haze backdrops** (mode 59, `mesh::rcs::layered_ground`): the noise's red shifts
+    // the picture's coordinate along the diagonal; the program declares no light.
+    if overlay_entry != 0u && program_in(row_scale.z, 59u, 59u) {
+        let noise_uv = in.texcoord * vec2<f32>(4.0, 1.0) * row_scale.x + vec2<f32>(row_scale.w * scene.time.y);
+        let noise = decode(material_sample(MATERIAL_PAD_MASK, noise_uv).rgb).r;
+        let hazed = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.01 * row_tint.w * noise));
+        picture = vec4<f32>(encode(decode(hazed.rgb) * row_tint.rgb), hazed.a);
+    }
     // **HD's `and_waterfall`** (`Emissive::program` mode 54, `oag_mesh::mesh::rcs::falls`):
     // one picture at `uv + t tint.xy` times itself at `uv + t (0, tint.z)` is the lit diffuse,
     // its alpha at `row_scale.x` times the first coordinate is added after the light, and the
@@ -1254,10 +1331,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // stays the unscrolled tap's, and the lightning is added after the shell's `ShieldColour`
     // multiply below, as the program does not tint it. The Vita's program squares the
     // lightning tap, its gamma-2 scene's decode; Omega's takes it as the sampler gives it.
+    //
+    // 2048's own shell (`2048_magnetic_shield`, second lane above zero) has neither tap. With `a`
+    // the vertex alpha: `colour = a * ShieldColour * diffuse`, `alpha = a * diffuse.r`, the red
+    // squared on the Vita (second lane 2). `magnetic_shell` carries the colour's extra `a`.
     var shield_lightning = vec3<f32>(0.0);
+    var magnetic_shell = 1.0;
+    var magnetic_squares = false;
     var ribbon_view = vec3<f32>(0.0);
     let lightning_entry = material_row(in.slots);
-    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
+    if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) && row_scale.w > 0.5 {
+        magnetic_shell = in.colour.a;
+        magnetic_squares = row_scale.w > 1.5;
+    } else if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
         let row = row_tint;
         let clock_now = scene.time.x;
         let scrolled = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x + row.y * clock_now, in.texcoord.y));
@@ -1317,13 +1403,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     var coverage = select(first, second, (in.slots & 4u) != 0u);
     // The plate's mask is decoded, as its colour taps are. The grass is opaque, and its picture
     // is `G (S + tint)`.
-    if cloud_plate {
+    if cloud_plate || cloud_overlay {
         coverage = vec4<f32>(decode(coverage.rgb), coverage.a);
+    }
+    if cloud_overlay {
+        let blend_uv = in.texcoord + vec2<f32>(row_scale.w, row_tint.w) * scene.time.y;
+        let blend = decode(material_sample(MATERIAL_PAD_MASK, blend_uv).rgb);
+        picture = vec4<f32>(encode(overlay(row_tint.rgb, overlay(decode(first.rgb), blend))), picture.a);
     }
     if grass {
         let smoke = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w);
         picture = vec4<f32>(encode(decode(first.rgb) * (decode(smoke.rgb) + row_tint.rgb)), picture.a);
         coverage = vec4<f32>(1.0);
+    }
+    if traffic {
+        picture = vec4<f32>(encode(decode(picture.rgb) * row_scale.x), picture.a);
     }
     if twin_entry != 0u && program_in(row_scale.z, 7u, 7u) {
         let holo = row_tint;
@@ -1386,6 +1480,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // "2048 (Vita)", "The constant is not squared"). Omega's seas (kinds 9 and 10) keep the
         // decoded constant.
         picture = vec4<f32>(select(encode(row_tint.rgb), row_tint.rgb, omega_sea), picture.a);
+    }
+    if lcd_art {
+        coverage = vec4<f32>(row_scale.x);
+    }
+    if magnetic_squares {
+        coverage *= coverage;
+    }
+    // Program 40's run-off strip writes its normal map's alpha, the picture's own being its gloss
+    // (`docs/formats/2048-material-params.md`, "The run-off strip covers by its normal map").
+    if program_in(row_scale.z, 40u, 40u) && row_scale.w > 5.5 && row_scale.w < 6.5 {
+        coverage = vec4<f32>(material_sample(MATERIAL_PAD_MASK, in.texcoord).a);
     }
     let texel = vec4<f32>(picture.rgb, coverage[(in.slots >> 3u) & 3u]);
 
@@ -1584,6 +1689,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if bubble_alpha >= 0.0 {
         emissive_add = vec3<f32>(bubble_add);
     }
+    // `lambert_spec_reflect_mult_emissive`'s map (mode 63, `mesh::rcs::spec_mult`), ungated.
+    if program_in(glow_program, 63u, 63u) && glow_scale.x > 0.0 {
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb)
+            * (glow_scale.x * (1.0 - zone_program));
+    }
+    if traffic {
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, base_uv).rgb) * row_tint.rgb;
+    }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
@@ -1596,11 +1709,23 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             emissive_add *= first.a;
         }
     }
-    // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.
+    // Program 40's own add: the fourth binding's `EmissiveMap`, still or scrolled along `u`, or the
+    // picture, by its own alpha or whole, or the fourth read at the mirrored view's own x and y.
+    let phong_kind = select(row_scale.w, row_scale.w - 8.0, row_scale.w > 7.5);
     if program_in(glow_program, 40u, 40u) {
-        if row_scale.w > 2.5 {
+        if phong_kind > 6.5 {
+            let mirrored = reflect(normalize(in.world - scene.fog.camera), n_lit);
+            let seen = material_sample(MATERIAL_WAVE_MAP, mirrored.xy * 0.5 + 0.5).rgb;
+            emissive_add = decode(seen) * first.a * (1.0 - zone_program);
+        } else if phong_kind > 4.5 && phong_kind < 5.5 {
+            let glow_at = in.texcoord * vec2<f32>(row_scale.x, 1.0)
+                + vec2<f32>(row_tint.w * scene.time.y, 0.0);
+            emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, glow_at).rgb);
+        } else if phong_kind > 3.5 && phong_kind < 4.5 {
+            emissive_add = decode(picture.rgb);
+        } else if phong_kind > 2.5 && phong_kind < 3.5 {
             emissive_add = decode(picture.rgb) * first.a;
-        } else if row_scale.w > 0.5 && row_scale.w < 1.5 {
+        } else if phong_kind > 0.5 && phong_kind < 1.5 {
             emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
         }
     }
@@ -1671,6 +1796,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // variants of these programs do not declare the colour, so a Zone race adds nothing.
     if program_in(glow_program, 12u, 12u) {
         emissive_add = first.a * glow_tint_offset.rgb * (1.0 - zone_program);
+        // The solar wall's chevrons glow in the picture's own colour.
+        if tangents_present != 0.0 && row_scale.w > 2.5 {
+            emissive_add *= decode(picture.rgb);
+        }
+    }
+    // The ice tunnel's rim: `0.3 sat(1 - N.V)^6` where the mask leaves the ice bare, unlit.
+    if ice_tunnel {
+        let facing = dot(n_lit, normalize(scene.fog.camera - in.world));
+        emissive_add = vec3<f32>(0.3 * pow(clamp(1.0 - facing, 0.0, 1.0), 6.0) * snow_mask)
+            * (1.0 - zone_program);
     }
     // No Zone variant of an `_ne` program on the disc adds its light-bar colour (77 materials,
     // `hd_zone_ne_census_ground_truth`), so a chunk on the Zone surface drops the term; a pad drawn
@@ -1686,15 +1821,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // `e` is the emissive picture (the third binding), `k` the glow-table
     // entry's scale, `Colour` its tint, and the clock is added to both axes with
     // no multiplier - read off the microcode, `mag_wave`'s doc has the listing.
+    // **Both pictures are sRGB-decoded on fetch** (gamma nibble 7 on the live
+    // draw's two units, alpha raw: `docs/formats/rcsmaterial.md`, "The magstrip
+    // taps are decoded on fetch"), and the clock is the engine's frame-context
+    // one, `scene.time.y`.
     // The wave texture repeats, so the band sweeps once a second.
     //
     // **Chosen, not measured: the denominator is floored at 0.05.** `Colour.g`
     // is 1 on Talon's Junction and the wave's bright band reaches 1, so the
     // quotient diverges, and a black emissive texel makes it `0 / 0`. The RSX
     // writes 8 bits and saturates; this floors the divisor and clamps to 1 so
-    // no inf or NaN reaches the bloom's targets. The dodge is also taken on the
-    // sampled (sRGB-decoded) texels rather than raw bytes, the same domain
-    // choice the glow above makes.
+    // no inf or NaN reaches the bloom's targets.
     //
     // **Not in a Zone race.** Every `ZoneMode` variant of the wave family
     // (`mageffect08`, `mageffect08_floor`, `mageffectloop`,
@@ -1709,18 +1846,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // **Omega's** (`row_scale.w` 3): the normal map holds the third binding, so the two
         // pictures ride the fifth and sixth.
         let gcn = row_scale.w > 2.5;
-        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y);
+        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.y * glow_scale.y);
         var e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         var w = material_sample(MATERIAL_WAVE_MAP, wave_uv);
         if gcn {
             e = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
             w = material_sample(MATERIAL_SIXTH_MAP, wave_uv);
         }
-        // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
-        // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
-        let squared = row_scale.w > 0.5;
-        let e_in = select(e.rgb, decode(e.rgb), squared);
-        let w_in = select(w.rgb, decode(w.rgb), squared);
+        // 2048's programs square both pictures and Omega's sample them decoded, which this
+        // decode stands for too. 2048's `mageffect_modded` (`row_scale.w` 2,
+        // `mesh::rcs::psp2::magstrip`) adds the wave, tinted, to the picture instead of dodging.
+        let e_in = decode(e.rgb);
+        let w_in = decode(w.rgb);
         let m = mix(e_in, w_in, e.a);
         mag_glow = min(
             e_in / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
@@ -1884,6 +2021,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var albedo_linear = decode(texel.rgb);
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
+        // **The traffic's specular** takes its map's colour and the material's exponent.
+        if traffic {
+            specular_mask = 1.0;
+            specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, base_uv).rgb);
+            specular_exponent = row_tint.w;
+        }
+        // **`lambert_spec_mult`'s specular** is the picture's alpha times the material's colour.
+        let spec_mult = program_in(row_scale.z, 63u, 63u) && zone_program == 0.0;
+        if spec_mult {
+            specular_tint = row_tint.rgb;
+        }
         // **The cloud plate's specular** is coloured by the material's own colour times its
         // picture, with no gloss mask.
         if cloud_plate {
@@ -1905,6 +2053,66 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 rock.a * emissive_tint(snow_entry + 2u).rgb,
                 snow_mask,
             );
+            if ice_tunnel {
+                albedo_linear = mix(shaded, emissive_tint(snow_entry + 2u).rgb, snow_mask);
+                specular_exponent = snow_c.w;
+                specular_tint = texel.a * emissive_tint(snow_entry + 1u).rgb;
+            }
+        }
+        // **Tech de Ra's rock**: the sand and the rock times their tints, mixed by the weight,
+        // with the specular `VertexColour1.x normal.a` in the entry's colour; the floor's picture
+        // times its constant and the vertex's colour, with no specular.
+        if rocks && row_scale.x < 0.5 {
+            albedo_linear = mix(
+                albedo_linear * row_tint.rgb,
+                decode(rock.rgb) * emissive_tint(snow_entry + 1u).rgb,
+                rock_weight,
+            );
+            specular_exponent = row_tint.w;
+            specular_mask = rock_gloss;
+            specular_tint = emissive_tint(snow_entry + 2u).rgb;
+        } else if rocks {
+            albedo_linear *= row_tint.rgb
+                * vec3<f32>(in.lightmap_texcoord.zw, in.lightmap_texcoord.x);
+            specular_mask = 0.0;
+        }
+        // **HD's curved banners** (`mesh::rcs::banner_art`), from the vertex's own normal and the
+        // eye. Greyscale: the art goes grey and patterned toward the eye (`mix` unsaturated, as the
+        // program's `MAD` is) and the highlight is `1 - cells`. LCD: the art is glinted by its
+        // noise at a coordinate shifted by the facing term, `lit = g * (light * art + 1)`.
+        // The noise is decoded like every colour unit read live: **chosen, not measured**.
+        var lcd_glow = vec3<f32>(0.0);
+        var banner_gloss = vec3<f32>(0.0);
+        // 2048's (`row_scale.w` 1 or 2) take the cells from the third binding at the second
+        // coordinate pair. 2 weighs them toward grazing angles by the program's own literals,
+        // and `row_scale.x` is its sun Phong power, 0 where it declares no specular.
+        if greyscale_art && zone_program == 0.0 {
+            let vita = row_scale.w > 0.5;
+            var tap = material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb;
+            if vita {
+                tap = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).rgb;
+            }
+            let cells = decode(tap);
+            let grey = cells * ((albedo_linear.r + albedo_linear.g + albedo_linear.b) * 0.333008);
+            let facing = dot(n, to_eye);
+            let grazing = clamp(2.998047 - 2.998047 * facing, 0.0, 1.0);
+            albedo_linear = mix(albedo_linear, grey, select(facing, grazing, row_scale.w > 1.5));
+            specular_mask = select(1.0, 0.0, vita);
+            specular_tint = vec3<f32>(1.0) - cells;
+            if vita && row_scale.x > 0.0 {
+                banner_gloss = vec3<f32>(1.0) - cells;
+            }
+        }
+        if lcd_art && zone_program == 0.0 {
+            let facing = dot(n, to_eye);
+            let shift = decode(vec3<f32>(material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xx).r)).r;
+            let glint = decode(vec3<f32>(
+                material_sample(MATERIAL_LIGHTMAP, vec2<f32>(shift - facing)).r,
+            )).r;
+            let spread = abs(vec3<f32>(glint) - albedo_linear);
+            lcd_glow = (first.a + facing) * (albedo_linear - spread) + spread;
+            albedo_linear *= lcd_glow;
+            specular_mask = 0.0;
         }
         // **A pane's specular** is weighted by `1 - a` alone (`pane_clear`, below): the traced
         // `glass_texture_customr` program has no alpha gloss term, so the generic gloss-in-alpha
@@ -1931,7 +2139,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // coordinate. No alpha gates it: the picture's alpha is the glow mask, not a gloss.
         if program_in(glow_program, 12u, 12u) && row_scale.w > 0.5 {
             specular_mask = 1.0;
-            specular_tint = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb);
+            // The fourth binding instead (lane 2) where the third is the slot's normal map.
+            if tangents_present != 0.0 && row_scale.w > 1.5 {
+                specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
+            } else {
+                specular_tint = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb);
+            }
         }
         var specular = vec3<f32>(0.0);
         if rig_specular != 0.0 {
@@ -1970,6 +2183,24 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 specular = scene.light.sun_specular.rgb * (pow(facing, row_scale.x) * mask * rig_on * in.lit_light.x)
                     * highlight;
             }
+        }
+
+        // The spot lights' highlight, under the surface's own gloss as the program's final
+        // `spec * albedo.a` is.
+        // The water and Zone programs replace the sum above with their own, so they take no
+        // highlight from it either.
+        if spot_lamps != 0.0 {
+            specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
+                * (specular_mask * rig_on * in.lit_light.x
+                    * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
+        }
+
+        // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
+        // reflected about the normal.
+        if any(banner_gloss > vec3<f32>(0.0)) {
+            let lobe = clamp(dot(reflect(-to_eye, n), scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb * banner_gloss
+                * (pow(lobe, row_scale.x) * mask * rig_on * in.lit_light.x);
         }
 
         if omega_snow_on {
@@ -2069,7 +2300,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             // **Omega's Fresnel glass** (mode 37, `mesh::rcs::psp2::glass_reflect_opacity`): the same
             // entry, read at the mapped normal and at the cube level of the next entry's
             // offset (`2 * ReflectivityBlur`), the weight times `Min + Scale (1 - N.V)^Power`.
-            let glass_fresnel = program_in(row_scale.z, 37u, 37u);
+            let omega_glass = program_in(row_scale.z, 37u, 37u);
+            // **2048's grandstand glass** (mode 37, `tint.z` 4, `mesh::rcs::psp2::window_glass`): the
+            // lit picture, the specular and the reflection all take the second picture's square, the
+            // last two the picture's alpha too, and the reflection the next entry's colour. The
+            // surface's own alpha is taken where the sum is returned.
+            let stand_glass = omega_glass && row_tint.z > 3.5;
+            let glass_fresnel = omega_glass && !stand_glass;
             let r = reflect(-to_eye, select(n, n_lit, glass_fresnel));
             var level = 0.0;
             var sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
@@ -2092,6 +2329,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             var reflect_clear = select(select(1.0, 1.0 - texel.a, gate > 0.5), texel.a, gate > 1.5);
             reflect_clear = select(reflect_clear, 1.0 - decode(glow_mask.rgb).r, gate > 2.5);
             sky_reflection = probe_tint(sky) * (row_tint.x * reflect_clear);
+            if stand_glass {
+                let mult = decode(glow_mask.rgb).g;
+                pane_cover = mult;
+                pane_clear = mult * texel.a;
+                sky_reflection = sky * emissive_tint(sky_entry + 1u).xyz * (row_tint.x * pane_clear);
+            }
             if glass_fresnel {
                 let numbers = emissive_tint(sky_entry + 1u);
                 // `pow(0, y)` is undefined for `y <= 0` and some drivers answer NaN, so the
@@ -2112,6 +2355,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             if row_tint.w > 0.5 {
                 sky_reflection += emissive_tint(sky_entry + 1u).xyz * (1.0 - glow_mask.a);
             }
+        }
+
+        // `lambert_spec_reflect_mult*` adds the sky at the vertex normal's reflection, weighted by
+        // the picture's alpha and the entry's offset (`mesh::rcs::spec_mult`).
+        if spec_mult && row_tint.w > 0.0 {
+            let r = reflect(-to_eye, n);
+            let sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
+            sky_reflection = probe_tint(sky) * (texel.a * row_tint.w);
         }
 
         // **The tapped water's sky reflection** (`mesh::rcs::water`), at the mapped normal:
@@ -2186,11 +2437,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             let r = reflect(-to_eye, n_lit);
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
             var gloss = vec3<f32>(first.a);
-            if row_scale.w > 1.5 {
+            if phong_kind > 3.5 && phong_kind < 4.5 {
+                gloss = decode(picture.rgb);
+            } else if phong_kind > 1.5 && phong_kind < 3.5 {
                 gloss = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
             }
             specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss
                 * (mask * pow(rdl, in.specular_exponent) * rig_on);
+        }
+
+        // 2048's decal road (`fc17_blend_tracksurface_decal_lerp`, `psp2::decal_lerp`):
+        // `liveLighting0specular * (D.a + Decal.a) * sunVis * sat(R.L)^SpecPower`, `SpecPower`
+        // the tarmac row's `tint.z`.
+        if tarmac && row_tint.z > 0.0 && !emissive {
+            let rdl = clamp(dot(reflect(-to_eye, n_lit), scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb
+                * ((first.a + tarmac_decal_alpha) * mask * pow(rdl, row_tint.z) * rig_on);
         }
 
         // The authored path shades in linear light, as the RSX does: the samples
@@ -2260,8 +2522,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             select(
                 select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),
                 // A tint authored per instance, or (`row_scale.w` set) the vertex's
-                // `VertexColour1`, carried in the colour lane.
-                select(row_tint.rgb, in.colour.rgb, row_scale.w > 0.5),
+                // `VertexColour1`, carried in the colour lane; at 2 the picture's alpha weighs it.
+                select(
+                    row_tint.rgb * select(1.0, picture.a, row_scale.w > 1.5),
+                    in.colour.rgb,
+                    row_scale.w > 0.5 && row_scale.w < 1.5,
+                ),
                 program_in(row_scale.z, 42u, 42u),
             ),
             vec3<f32>(row_scale.w),
@@ -2276,7 +2542,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         );
         let lit_linear = scene.light.output_scale
             * ((surface_linear * program_light * pane_cover + program_specular) * program_multiplier
-                + zone_glow_term + glow_linear + pad_glow + mag_glow + chevron_glow + probe_reflection
+                + zone_glow_term + glow_linear + pad_glow + mag_glow + chevron_glow + lcd_glow + probe_reflection
                 + sky_reflection + vec3<f32>(hull_rim) + hull_overlay);
         let encoded = pow(
             clamp(lit_linear, vec3<f32>(0.0), vec3<f32>(1.0)),
@@ -2563,6 +2829,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let composed_plain = mix(mix(cone_or_floor, flame, flame_shading), absorb, absorb_shading);
     var composed_lit = vec4<f32>(
         composed_plain.rgb * select(vec3<f32>(1.0), in.colour.rgb, shield_shading != 0.0)
+            * magnetic_shell
             + shield_lightning,
         composed_plain.a,
     );
@@ -3178,6 +3445,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // draw's alpha is the entry's offset (`Charge1`, `Charge2`).
         if program_in(glow_program, 28u, 29u) {
             return vec4<f32>(composed.rgb, glow_tint_offset.w);
+        }
+        // **2048's grandstand glass**: the alpha takes the square of its facing ramp, bound fourth.
+        if program_in(row_scale.z, 37u, 37u) && row_tint.z > 3.5 {
+            let facing = clamp(dot(n, to_eye), 0.002, 0.998);
+            let ramp = material_sample(MATERIAL_WAVE_MAP, vec2<f32>(facing, 0.5)).r;
+            return vec4<f32>(composed.rgb, composed.a * ramp * ramp);
         }
         return composed;
     }

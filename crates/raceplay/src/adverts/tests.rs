@@ -1436,3 +1436,27 @@ fn the_2048_board_keeps_its_late_digits_and_fades_its_flash() {
         "the flash is a solid block: {flash} white pixels at 0.35 s"
     );
 }
+
+/// Pure's `advert_010.vex` authors its camera twice, identical but for where it sits in the
+/// tree; the two count as one.
+#[test]
+fn two_identical_cameras_frame_a_card_as_one() {
+    let mut second = auricom_camera();
+    second.name = Some("cameraShape2".to_string());
+    let cameras = [auricom_camera(), second];
+    assert_eq!(one_camera(&cameras).expect("one framing"), &cameras[0]);
+}
+
+#[test]
+fn two_cameras_that_differ_are_refused() {
+    let mut moved = auricom_camera();
+    moved.to_world[14] += 1.0;
+    let mut wider = auricom_camera();
+    wider.fov_value = Some(0x6000);
+    for other in [moved, wider] {
+        let cameras = [auricom_camera(), other];
+        let refusal = one_camera(&cameras).expect_err("two framings").to_string();
+        assert_eq!(refusal, "2 cameras, expected one");
+    }
+    assert!(one_camera(&[]).is_err());
+}

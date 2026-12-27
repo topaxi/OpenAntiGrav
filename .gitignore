@@ -20,6 +20,7 @@
 !/data/traces/
 /data/traces/*
 !/data/traces/pad0-boost.csv
+!/data/traces/talons-junction-loop-chase-far.csv
 !/data/traces/talons-junction-steer-lean.csv
 !/data/traces/talons-junction-steer-left.csv
 !/data/traces/talons-junction-steer-right.csv

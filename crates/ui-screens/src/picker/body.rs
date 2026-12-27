@@ -175,6 +175,7 @@ pub(super) fn body(
         }
         let name = text.name.as_deref().unwrap_or("");
         let content: Option<String> = match name {
+            "Music Button" | "Music Text" if picker.playlist_hidden => None,
             "honey" => Some(format!(
                 "{} / {}",
                 picker.index() + 1,
@@ -237,6 +238,9 @@ pub(super) fn body(
         let mut alpha = fade_in(text.transition, picker.seconds());
         if name == "honey" && picker.is_locked() {
             alpha *= DIM_ALPHA;
+        }
+        if name.starts_with("Info Track ") && picker.unavailable().is_some() {
+            alpha *= UNAVAILABLE_ALPHA;
         }
         out.push(fade(text_draw(text, &content, layout), alpha));
         if matches!(name, "skin" | "skin fixed")
@@ -314,6 +318,9 @@ pub(super) fn body(
 /// counter of a confirmed half of the shared page (`docs/ui/selection-screens.md`, "A confirmed
 /// half").
 const DIM_ALPHA: f32 = 0x1f as f32 / 255.0;
+
+/// How bright the name of an entry that cannot be confirmed stays. Chosen.
+const UNAVAILABLE_ALPHA: f32 = 0.4;
 
 /// The loyalty bar's drawn width in pixels, `FEScreen_SetStatBar`'s own
 /// `(scale * min(value, max)) / max` in integer arithmetic with `scale` 150

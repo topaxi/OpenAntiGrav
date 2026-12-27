@@ -1,4 +1,4 @@
-// Draws `05_Track`'s cloud puffs: a textured, camera-facing, per-instance
+// Draws a circuit's cloud puffs: a textured, camera-facing, per-instance
 // rotating billboard - see `crate::cloud` and
 // `docs/ghidra/functions/psp-pulse-usa/clouds.md`.
 //
@@ -10,7 +10,12 @@
 // additive blend.
 
 import oag_shaders::scene_vertex::{Uniforms, VertexInput, VertexOutput};
-import oag_shaders::target::{linear_out, gamma_to_target, target_out};
+import oag_shaders::target::{decode, encode, linear_out, gamma_to_target, target_out};
+
+// 1.0 where the title's fragment program multiplies the decoded texel by the
+// vertex colour as it stands (Wipeout HD: `TEX; MUL COL0` with no transfer on
+// either output), 0.0 where the two are gamma-authored values multiplied first.
+override linear_vertex_colour: f32 = 0.0;
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(1) @binding(0) var cloud_texture: texture_2d<f32>;
@@ -28,7 +33,15 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let texel = textureSample(cloud_texture, cloud_sampler, in.texcoord);
+    let alpha = texel.a * in.colour.a;
+    if linear_vertex_colour > 0.5 {
+        let light = decode(texel.rgb) * in.colour.rgb;
+        if linear_out > 0.5 {
+            return vec4<f32>(target_out(light), alpha);
+        }
+        return vec4<f32>(encode(light), alpha);
+    }
     let rgb = texel.rgb * in.colour.rgb;
     let decoded = gamma_to_target(rgb, linear_out);
-    return vec4<f32>(target_out(decoded), texel.a * in.colour.a);
+    return vec4<f32>(target_out(decoded), alpha);
 }

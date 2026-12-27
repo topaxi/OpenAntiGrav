@@ -67,8 +67,8 @@ impl Session {
             .unwrap_or(PureClass::Vector);
         let records = self.records.clone();
         let tiers = oag_tables::race_campaign::MedalTiers::standard();
-        let was = crate::unlock::campaign_medal_of(&before, title.name, tiers);
-        let now = crate::unlock::campaign_medal_of(&records, title.name, tiers);
+        let was = oag_raceplay::campaign::unlock::campaign_medal_of(&before, title.name, tiers);
+        let now = oag_raceplay::campaign::unlock::campaign_medal_of(&records, title.name, tiers);
         let opened_by = title
             .campaign
             .classes_at_start
@@ -91,14 +91,19 @@ impl Session {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
-        let layout =
-            match crate::endrace::pure::reveal_layout(xml, &strings, faces, grid, &global_refs) {
-                Ok(layout) => layout,
-                Err(error) => {
-                    warn!("{error:#} - no Show Unlocks reveal");
-                    return;
-                }
-            };
+        let layout = match oag_ui_screens::shell::endrace::pure::reveal_layout(
+            xml,
+            &strings,
+            faces,
+            grid,
+            &global_refs,
+        ) {
+            Ok(layout) => layout,
+            Err(error) => {
+                warn!("{error:#} - no Show Unlocks reveal");
+                return;
+            }
+        };
         let pages = entries.iter().map(|entry| entry.words(&strings)).collect();
         let Some(reveal) = Reveal::new(pages) else {
             return;

@@ -137,6 +137,26 @@ BUNDLED = [
         "with": "atrac9dec",
     },
     {
+        # In the AppImage, for a system without it (`scripts/build-appimage.sh`).
+        "name": "PipeWire client library",
+        "license": "MIT",
+        "copyright": ["Copyright (c) 2018 Wim Taymans"],
+        "notice": "licences/PipeWire-MIT.txt",
+        "texts": [],
+        "with": "oag-game",
+        "only": ["linux"],
+    },
+    {
+        # In the AppImage beside it, likewise.
+        "name": "X11 and keyboard client libraries",
+        "license": "MIT",
+        "copyright": ["The X.Org, XCB and xkbcommon authors named in the notice"],
+        "notice": "licences/X11-client-libraries-NOTICE.txt",
+        "texts": [],
+        "with": "oag-game",
+        "only": ["linux"],
+    },
+    {
         "name": "SDL controller DB",
         "license": "Zlib",
         "copyright": ["Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"],

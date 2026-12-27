@@ -196,6 +196,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.graphics.chase_camera]
+type = "string"
+optional = true
+
 # One [render_profiles."<title> (<platform>)"] table: the render-cost-sensitive slice of the picture.
 [types.render-profile]
 type = "table"

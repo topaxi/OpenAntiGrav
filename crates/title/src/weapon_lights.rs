@@ -100,6 +100,10 @@ pub struct WeaponLights {
     pub muzzle_ahead: f32,
     /// The Leach Beam's travelling point.
     pub leach_beam: Light,
+    /// A raised Shield's shell, in every mode but Zone Battle.
+    pub shield: Light,
+    /// How far above the craft that light sits, along the craft's own up.
+    pub shield_lift: f32,
     /// The Quake's wave.
     pub quake: Quake,
     /// The Bomb's blast.

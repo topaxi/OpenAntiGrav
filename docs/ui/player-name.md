@@ -21,7 +21,7 @@ carries the PSP's values (**inherited from PSP**, not checked on PS2).
 
 ## Where it is stored
 
-`[player] name` and `tag` in `settings.toml` (`oag_game::settings::Player`), validated by
+`[player] name` and `tag` in `settings.toml` (`oag_ui_screens::player::Player`), validated by
 `schemas/v1/settings.tosd`. It is written when a prompt is accepted, through `settings::save`, like
 every other setting: no save slot. An answer with nothing drawable in it changes nothing, so a
 stored name is never blanked (`Player::set_name`, `set_tag`).
@@ -29,7 +29,7 @@ stored name is never blanked (`Player::set_name`, `set_tag`).
 ## What a name may hold
 
 Letters, digits and the hyphen, at most 10 characters; a tag is letters and digits, upper case, at
-most 3 (`settings::player::allowed`, `clean_name`, `clean_tag`). That is the intersection of what
+most 3 (`oag_ui_screens::player::allowed`, `clean_name`, `clean_tag`). That is the intersection of what
 every consumer can show: Pulse's `<TagInput>` alphabet has no underscore, and the online lobby's
 name keys (`a-z0-9-_`) have no space or punctuation. A test checks every allowed character against
 both. A file edited by hand is cleaned the same way when `settings.toml` loads
@@ -46,6 +46,11 @@ rows under OPTIONS (PLAYER NAME, PLAYER TAG) are the way back.
 dry run, prefetch, network flag or `--original-menu` run never gets the prompt. Boot chains carry
 their provenance (ADR-0025) and the prompt is ours, so it hides under `--original-menu` with the
 rest of our additions.
+
+The 3DS and PSP ports ask the same way, with the same words and defaults, on a launch a person
+drives: not under the PSP's `quick.txt`, and not on the 3DS's test marker files. The name and tag
+are the `[player]` table of the port's `settings.toml`. A 3DS data folder converted before the
+prompt carried no `TagInput` row has none, and gets the grid until the disc is converted again.
 
 ## How it is drawn
 

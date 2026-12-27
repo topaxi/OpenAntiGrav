@@ -44,6 +44,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
+    class_rules: CLASS_RULES,
+    class_names: CLASS_NAMES,
     zone: oag_title::ZoneCircuit::SameCircuit,
     zone_craft: oag_title::ZoneCraft::PlayerShip {
         livery_key: "textures_1",
@@ -80,6 +82,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: None,
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     exact_record_scale: true,
+    // `docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles".
+    grid_drop: Some(oag_title::race::GridDrop {
+        rise: 2.0,
+        reach: 20.0,
+        clearance: Some(2.2),
+    }),
     // The mode's update writes no weapon on a crossing, and its craft has no weapon slot
     // (`docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`).
     free_lap_turbo: oag_title::pre_race::Sourced::measured(false),
@@ -148,6 +156,32 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         union_only: &[oag_title::SpeedClasses::SUPER_PHANTOM],
     }),
 };
+
+/// 2048's own circuits are raced in its D to A+ classes; the DLC's HD and Fury circuits
+/// (`Data\art\published\DLC1\environments\`) keep HD's names.
+pub const CLASS_NAMES: &[oag_title::race::ClassNames] = &[oag_title::race::ClassNames {
+    circuits: OWN_CIRCUITS,
+    names: oag_title::race::ClassNames::WIPEOUT_2048,
+}];
+
+/// Sol is raced in PHANTOM and SUPERPHANTOM alone, **Omega's Racebox rule** (`oag_omega`'s
+/// `CLASS_RULES`), chosen for this title: 2048 has no race box, and its campaign's events, which
+/// name circuit, class and craft together, are not bound by the rule. The weaker craft fall short
+/// of Sol's gaps in the slow classes
+/// (`docs/ghidra/functions/ps4-omega-eu/track-selection.md`, "Why Sol").
+pub const CLASS_RULES: &[oag_title::race::ClassRule] = &[oag_title::race::ClassRule {
+    circuit: r"Data\art\published\environments\sol",
+    refused: &["VENOM", "FLASH", "RAPIER"],
+    modes: &[
+        "time_trial",
+        "speed_lap",
+        "single_race",
+        "eliminator",
+        "tournament",
+    ],
+    hint: "",
+    row_reason: "OAG_RACE_SOL_CLASS",
+}];
 
 /// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]) but for the
 /// Zone surface's light and its visualiser glow, which are 2048's own: its HD-lineage Zone
@@ -1046,6 +1080,17 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x811d41c4`) calls the integrator (`0x811d2742`) once per body at
     // `0x811d4242`, and it has no loop: one Euler step, as HD's. Confidence 84.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
+    // The pair resolver (`0x811d38f6`): the file's `shipShipCofR` as `e`, each impulse at the
+    // contact point and the `immovability` weights, term for term Omega's; its broadphase
+    // (`0x81191292`) lists a pair once
+    // (`docs/ghidra/functions/vita-2048-eu-v104/craft-pair-contact.md`).
+    update: oag_title::craft_laws::UpdateLaws {
+        pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
+        pair_spins: oag_title::pre_race::Sourced::measured(true),
+        pair_immovability: oag_title::pre_race::Sourced::measured(true),
+        pair_from_both_sides: oag_title::pre_race::Sourced::measured(false),
+        ..oag_title::craft_laws::UpdateLaws::PULSE
+    },
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),

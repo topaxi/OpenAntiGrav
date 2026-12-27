@@ -6,11 +6,12 @@
 //! a worker the stage owns, and the row shows how far it got.
 
 use oag_disc::vpk::{IndexError, Problem};
-use oag_display::space::SCREEN;
+use oag_hud::sprite::Sheet;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
-use super::{Candidate, Chooser, HIGHLIGHT, MARGIN, SELECTED, State, text};
+use super::route::kit::{Ink, SMALL};
+use super::{Candidate, Chooser, State};
 
 /// Why a `.vpk` cannot be played.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +32,9 @@ pub enum Refusal {
     Encrypted,
     /// It opened and then would not start.
     Boot,
+    /// A file used where it was, which cannot be read any more. The row can be
+    /// picked, to take it off the list.
+    Gone,
 }
 
 impl Refusal {
@@ -53,6 +57,7 @@ impl Refusal {
             Self::NoFiles(_) => "OAG_VPK_NO_FILES",
             Self::Encrypted => "OAG_LAUNCHER_ENCRYPTED",
             Self::Boot => "OAG_VPK_BOOT",
+            Self::Gone => "OAG_SHARED_GONE",
         }
     }
 
@@ -89,6 +94,8 @@ pub(super) struct Indexes {
     wanted: Option<String>,
     running: Option<Indexing>,
     cancel: bool,
+    /// A gone file's row the player picked that the caller has not taken yet.
+    gone: Option<String>,
     pub(super) words: Words,
 }
 
@@ -120,8 +127,8 @@ fn short_name(name: &str) -> String {
     format!("{kept}...")
 }
 
-/// The most characters of the engine's 5x7 face a line holds on the 480-unit screen.
-pub const LINE: usize = 76;
+/// The most characters of the engine's 5x7 face a line holds of a page holds.
+pub const LINE: usize = 72;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
@@ -203,6 +210,10 @@ impl Chooser {
         let Some(row) = self.rows.get(self.cursor) else {
             return false;
         };
+        if matches!(row.state, State::Refused(Refusal::Gone)) {
+            self.indexes.gone = Some(row.source.clone());
+            return true;
+        }
         if !matches!(row.state, State::NeedsIndex { .. }) {
             return false;
         }
@@ -210,6 +221,25 @@ impl Chooser {
             self.indexes.wanted = Some(row.source.clone());
         }
         true
+    }
+
+    /// The gone file the player picked, once.
+    pub fn take_gone_request(&mut self) -> Option<String> {
+        self.indexes.gone.take()
+    }
+
+    /// What a card whose game is read where it is says, else `None`.
+    #[must_use]
+    pub(super) fn shared_label(&self, row: &Candidate) -> Option<String> {
+        let source = std::path::Path::new(&row.source);
+        oag_disc::mount::is_virtual(source).then(|| {
+            let released = source.starts_with(format!("{}/release", oag_disc::mount::VIRTUAL_ROOT));
+            self.indexes.words.say(if released {
+                "OAG_CARD_FROM_RELEASE"
+            } else {
+                "OAG_CARD_NOT_COPIED"
+            })
+        })
     }
 
     /// The pass the stage is to start, once.
@@ -294,6 +324,12 @@ impl Chooser {
     #[must_use]
     pub(super) fn row_title(&self, row: &Candidate) -> String {
         match row.state {
+            // A gone file has no title to read: its name says which it was.
+            State::Refused(Refusal::Gone) => row
+                .name
+                .rsplit_once('.')
+                .map_or(row.name.as_str(), |(stem, _)| stem)
+                .to_string(),
             State::NeedsIndex { .. } => match self.indexing().filter(|u| u.source == row.source) {
                 Some(running) => self
                     .indexes
@@ -316,6 +352,9 @@ impl Chooser {
         let words = &self.indexes.words;
         let name = short_name(&row.name);
         let (what, fix) = match &row.state {
+            State::Refused(Refusal::Gone) => {
+                return wrap(&format!("{name}: {}", words.say("OAG_SHARED_GONE")));
+            }
             State::Refused(Refusal::Encrypted) => {
                 return wrap(&format!("{name}: {}", words.say("OAG_LAUNCHER_ENCRYPTED")));
             }
@@ -360,20 +399,17 @@ impl Chooser {
         if let Some((_, layout)) = self.route_screen() {
             return Some(layout.cancel);
         }
-        let width = self.cancel_word().chars().count() as f32 * 6.0 + 12.0;
-        Some([SCREEN.0 - MARGIN - width, 32.0, width, 14.0])
+        Some(self.edges().cancel)
     }
 
     /// Draws the CANCEL target.
-    pub(super) fn draw_cancel(&self, out: &mut Vec<Draw>) {
-        let Some([x, y, w, h]) = self.cancel_target() else {
+    pub(super) fn draw_cancel(&self, sheet: &Sheet, out: &mut Vec<Draw>) {
+        let Some(rect) = self.cancel_target() else {
             return;
         };
-        out.push(Draw::Fill {
-            rect: [x, y, w, h],
-            color: HIGHLIGHT,
-        });
-        out.push(text(x + 6.0, y + 3.0, 1.0, SELECTED, &self.cancel_word()));
+        let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
+        ink.button(rect, SMALL, &self.cancel_word(), false);
+        out.append(&mut ink.out);
     }
 }
 

@@ -4,7 +4,7 @@
 //!
 //! The lit picture stays on the first binding and the other rides the third, read at the second
 //! coordinate set. The table is read off Vita programs; on a PS4 model only the entries
-//! `super::two_taps` admits from the GCN programs are taken from it.
+//! [`read_on_ps4`] names and those `super::two_taps` admits from the GCN programs are taken.
 
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
@@ -146,6 +146,17 @@ pub(super) struct Reading<'a> {
     pub weight: Option<GlowWeight>,
     /// Added to the second coordinate set's `v`.
     pub phase: f32,
+}
+
+/// Whether Omega's own program takes the family's row: `sign_emissive_glow2uv`'s is
+/// `Texture1 * VertexColour1` scrolled by `time * 0.2` beside the lit `Texture2`
+/// (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`, "The two-pair sign").
+pub(super) fn read_on_ps4(material: &Material) -> bool {
+    material
+        .name
+        .rsplit(['/', '\\'])
+        .next()
+        .is_some_and(|file| file.eq_ignore_ascii_case("sign_emissive_glow2uv.rcsmaterial"))
 }
 
 /// The reading `material` takes, or `None` for a family not in the table, a sampler or uniform

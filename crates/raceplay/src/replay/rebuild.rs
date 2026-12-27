@@ -63,6 +63,7 @@ impl Options {
         self.weapons_override = setup.weapons_override;
         self.eliminator_kill_target = setup.eliminator_kill_target;
         self.eliminator_score_target = setup.eliminator_score_target;
+        self.eliminator_time_limit = setup.eliminator_time_limit;
         self.zone_battle_target = setup.zone_battle_target;
         self.eliminator_rules = setup
             .eliminator_rules
@@ -161,6 +162,7 @@ impl Options {
             weapons_override: self.weapons_override,
             eliminator_kill_target: self.eliminator_kill_target,
             eliminator_score_target: self.eliminator_score_target,
+            eliminator_time_limit: self.eliminator_time_limit,
             zone_battle_target: self.zone_battle_target,
             eliminator_rules: (self.eliminator_rules != oag_title::eliminator::RuleSet::Native)
                 .then(|| self.eliminator_rules.name().to_string()),

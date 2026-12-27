@@ -535,6 +535,9 @@ pub struct Mixer {
     bus_trim: [f32; Bus::COUNT],
     /// See [`Self::music_tap`].
     music_tap: Vec<f32>,
+    /// See [`Self::set_music_stream`].
+    stream: Option<MusicStream>,
+    stream_held: bool,
     master_gain: f32,
     /// A fixed gain a title asks for, ahead of the limiter; see [`Self::set_master_trim`].
     master_trim: f32,
@@ -591,6 +594,8 @@ impl Mixer {
             bus_gain: [1.0; Bus::COUNT],
             bus_trim: [1.0; Bus::COUNT],
             music_tap: Vec::new(),
+            stream: None,
+            stream_held: false,
             master_gain: 1.0,
             master_trim: 1.0,
             sample_rate: sample_rate.max(1),
@@ -675,6 +680,12 @@ impl Mixer {
     #[must_use]
     pub fn bus_gain(&self, bus: Bus) -> f32 {
         self.bus_gain[bus.index()]
+    }
+
+    /// Reads the master gain.
+    #[must_use]
+    pub fn master_gain(&self) -> f32 {
+        self.master_gain
     }
 
     /// Scales everything, after the buses. Used to mute wholesale.
@@ -1197,9 +1208,11 @@ mod modulate;
 mod playhead;
 mod render;
 mod skip;
+mod stream;
 mod voices;
 pub use copies::{CopyId, CopyLimit};
 pub use modulate::{Modulate, Modulation, ModulatorId};
+pub use stream::MusicStream;
 pub use voices::VoiceNow;
 
 use gate::{Gate, voice_gate};

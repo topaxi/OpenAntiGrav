@@ -47,8 +47,167 @@ airborne, distance, cage, beneath, stalled): an `enabled` flag, whether the resp
 holds it back, whether it stops once respawning has given up, and the numbers it fires on.
 Pulse's table is `ResetTriggers::PULSE`; each title carries which rows exist as
 `Title::reset_enables` with provenance (Pulse measured for the original's four, the beneath
-and stall rescues chosen; Pure, HD, Omega and 2048 inherit). The airborne row is not held
+and stall rescues chosen; Pure, HD, Omega and 2048 inherit), and the numbers by circuit as
+`Title::reset_clocks`. The airborne row is not held
 back by the cooldown, as the original's clock is not.
+
+## 2048 waits eight seconds (2026-12-26)
+
+2048's own craft is not put back by the older titles' two clocks. In this engine
+[the circuit decides](#the-circuit-decides) which rule a race runs. The reads are on
+[2048's page](../ghidra/functions/vita-2048-eu-v104/putting-craft-back.md) and
+[Omega's](../ghidra/functions/ps4-omega-eu/putting-craft-back.md).
+
+| Craft | In the air | Too far from the line | Confidence |
+| --- | --- | --- | --- |
+| Pulse, PSP (`FUN_088418e0`) | 4.0 s | 200 units for 0.5 s | see above |
+| HD/Fury (`Ship_UpdateEntity`, `0x000eadb8`) | 4.0 s (`0x000ec1e0`) | 200 units for 0.5 s (`0x000eb244`) | 84 |
+| 2048's own craft (`0x812cb4da`) | **8.0 s** | **200 units for 2.0 s, and only after 2.0 s in the air** | 95 |
+| 2048's craft for the HD and Fury campaigns (`0x811c0c60`) | 4.0 s | 300 units for 0.7 s (`0x811c10e8`) | 95 |
+| Omega's 2048 craft (`FUN_017b1850`) | **8.0 s** (`0x017b2468`) | **as 2048's own** | 84 |
+| Omega's HD craft (`FUN_01304ab0`) | 4.0 s (`0x01305cb6`) | 300 units for 0.7 s (`0x01305c48`) | 82 |
+
+The native block is `0x812cb6b0`-`0x812cb79e`. In the racing state alone, for a person's craft and
+an opponent's alike, with no test of the mode, the class or the circuit:
+
+```text
+far = distance to the located track point > 200 ? far + dt : 0
+if air > 2.0 and (air > 8.0 or far > 2.0 or dot(craft up, track up) < 0): reset
+```
+
+So a craft upside down over its road goes back after two seconds, and one that is upright and
+near its road has eight. `air` is craft `+0x534`, `far` is ship `+0x5f40`, the track's down is ship
+`+0x6e90`, the state is ship `+0x5638` (3 is the reset). The vtable is `0x8151680c` on all eight
+craft of Empire Climb, and `0x81511d00` in the HD Campaign.
+
+### The mode picks the rule
+
+The rule goes with the craft's class, and the race's mode picks the class. Neither the circuit nor
+the team is tested on the way.
+
+| | Modes below `0x17`: the HD and Fury events | Modes from `0x17`: 2048's own | Confidence |
+| --- | --- | --- | --- |
+| 2048 | `RaceManager_ConstructByMode` (`0x8115f3de`) switches on `g_RaceMode` (`0x8153fd24`); its managers build each craft with `0x811b8806` (from `0x81177cd8`, `0x81178072`, `0x81167766`): 4 s | `GameMode_SpawnShip` (`0x812b07d6`) calls the mode object's `+0x8c`, which builds the native craft: 8 s | 92 |
+| Omega | the race managers, the HD craft: 4 s | `0x015c1bd0` calls the mode object's `+0x120` (`0x015c3510`, or the overrides `0x015dd070`, `0x015e2170`, `0x015e4e50`, `0x015e81f0`): 8 s | 84 |
+
+So a 2048 craft in an HD event would run 4 s, and an HD craft in a 2048 event 8 s. The original's
+menus are not known to offer either: a campaign event brings its own era's craft and circuit, and
+Omega's online setup asks for the game first (`MSC_WOHD` or `MSC_WO48` in
+`network_definition.xml`), which picks the list of modes. Whether Omega's team and circuit pages then hide the other era was
+not read. By mode and by circuit therefore agree on every race the original is known to run.
+
+**Measured on running 2048** (Vita3K, Empire Climb, C class, all eight craft held in the air at once
+by writing their bodies, timed on the race clock; one step is 0.067 s):
+
+| Held | Put back after |
+| --- | --- |
+| upright, 60 units up (the player and an opponent) | 8.07 s, 8.00 s |
+| tilted 80 degrees | 8.00 s |
+| 257 units off | 2.07 s, then every 2.0 s, four times |
+| upside down, 60 units up | 2.07 s, then every 2.0 s, four times |
+| 260 units off for 1.5 s, then 60 | 8.00 s |
+| 60 units up, moved 260 off at 5.0 s | 6.93 s |
+| 60 units up, let go at 7.0 s | landed at 7.2 s, not put back; the clock went to 0 |
+
+The same on Vineta K in 2048's HD Campaign (VENOM, vtable `0x81511d00`):
+
+| Held | Put back after |
+| --- | --- |
+| upright, 60 units up (the player and an opponent) | 4.02 s; the player's shield 140 to 135 |
+| upside down, 60 units up | 4.02 s |
+| 250 units off | 4.02 s, so 200 is not the distance here |
+| 330 units off | 0.72 s, with the state word seen at 3 on a later one |
+| 330 units off for 0.5 s, then 60 | 4.02 s |
+
+Both of Omega's craft are read in the executable only. No run on HD either: its read is Pulse's rule.
+
+### The circuit decides
+
+This engine lets a player take an HD craft to a 2048 circuit and the reverse, which the original is not
+known to offer. **Our decision for those races, not the original's: the circuit picks the rule, for every
+craft on it, in every mode, the opponents included.** A jump belongs to the circuit, so its craft all get
+the time that circuit was built for.
+
+| Race | In the air | Too far | Upside down |
+| --- | --- | --- | --- |
+| Pulse, Pure | 4 s | 200 units for 0.5 s | - |
+| HD/Fury | 4 s | 200 units for 0.5 s | - |
+| 2048 and Omega, on a circuit of 2048's own | 8 s | 200 units for 2 s, after 2 s in the air | after 2 s in the air |
+| 2048 (its HD and Fury packs) and Omega, on an HD or Fury circuit | 4 s | 300 units for 0.7 s | - |
+| a room HD/Fury and 2048 race in together | HD/Fury's row | | |
+| a track file | the row of the game it is raced in, or its own `track.air_seconds` | that game's | that game's |
+
+`oag_title::recovery::CircuitClocks` holds the numbers by a circuit's folder and
+`respawn::reset_triggers_for` makes the race's table of them; the speed plan throws its craft no
+further than that table allows. A plan a port stored carries that table in its stamp where it is not Pulse's, so one
+learned under other clocks is refused (`speed_plan/baked.rs`). A mixed room compares the whole table (`RaceSim::rules_hash`). 2048 and
+Omega share the rule: **ported** to both, each with its own disc test (`air_clock_ground_truth.rs`).
+
+**What it changed for a player** (`air_time_sweep`, every take-off of a lap flown in 120 ways, four classes,
+seven craft on 2048 and five on Omega, HD's and 2048's; the same flights before and after). "Wrong" is a
+flight put back that, left alone, comes down on its road. Craft of both eras are counted together:
+
+| Circuit | Longest flight that lands, HD craft / 2048 craft | Wrong before, 2048 | after | Wrong before, Omega | after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Altima | 13.0 s / 12.2 s | 90 | 5 | 192 | 0 |
+| Capital Reach (`bridge`) | 9.5 s / 8.1 s | 124 | 4 | 20 | 4 |
+| Downtown (`cathedral`) | 6.2 s / 7.3 s | 71 | 0 | 22 | 0 |
+| Sol | 7.2 s / 5.9 s | 9 | 0 | 1 | 0 |
+| Subway | 1.4 s / 4.9 s | 5 | 0 | 0 | 0 |
+| `park` | 2.1 s / 10.4 s | 0 | 0 | 8 | 8 |
+| `arena` | 3.5 s / 2.9 s | 0 | 0 | 0 | 1 |
+| the other three | 3.3 s / 3.9 s | 0 | 0 | 0 | 0 |
+| Omega's HD circuits | 13.5 s / 9.8 s | - | - | 66 | 66 |
+
+The 22 left on 2048's circuits are its own rule at work, which would put them back in the original too: 17
+tumble upside down after two seconds in the air, five are up for more than eight. Under a rule by craft
+instead, an HD craft would keep the four seconds, and on 2048's circuits 113 of its flights on 2048 and 82 on
+Omega would still end wrongly. The HD circuits keep the four seconds they had: `04_Track` (26 of the 66)
+and `05_Track` (26) have jumps a Turbo stretches past it.
+
+A craft that is lost for good waits longer where the eight seconds apply. Most still meet an authored reset
+volume; those the old clocks ended were put back after 3.7 s in the air on average on 2048 and are now after
+4.8 s, never later than 8.0 s (Omega 3.3 s and 3.9 s).
+
+**Opponents.** Seven opponents raced to the flag on all 76 circuit-directions of 2048 (its packs included) and
+Omega, FLASH and PHANTOM, two seeds, on Pulse's numbers and on the new ones: 304 races each. On the original
+driver, the default, no finishing time moves by a tick, and no opponent meets either clock. On this project's
+driver two races end differently, both PHANTOM on 2048: on Altima one opponent finishes 26 s later, and on `park`
+one that used to be put back three times by the clock near sample 180 is put back once and does not finish.
+Ten seeds on each of the two, PHANTOM, before and after: on Altima all 70 opponents finish both ways, with 9
+put-backs before and 10 after; on `park` 69 of 70 finished before and 67 after, with 15 put-backs before and 11
+after. The craft that do not finish are wrecked with an empty shield while racing at 180 to 210 units a second,
+one before and three after. None is left standing: outside a wreck no craft stays within 40 units for more than
+5.8 s, the same before and after. Three wrecks are too few to say whether the rule costs this driver anything.
+
+**The older titles do not move.** Pulse on `03_Track`, `07_Track` and `16_Track`, and Pure and HD on their
+default circuits, reach the same state hash at tick 1800 before and after, on either driver, and this
+project's driver learns the same speed plans to the last digit.
+
+### Where the four second clock is wrong for a player
+
+`air_time_sweep` flies each take-off of a lap again in 120 ways (stick, Turbo from a second before
+the lip to half a second after it, Barrel Roll, steering let go). It counts the flights our two
+clocks end although 2048's rule does not and the craft lands on the road by itself. Six craft, four
+classes on 2048; the default craft alone on Omega. Samples are the spline table's.
+
+| Circuit | 2048 | Omega | Lip at sample | Longest such flight |
+| --- | --- | --- | --- | --- |
+| Altima (`altima`) | 63 of 6720 (30 by the distance clock) | 22 of 1320 | 3465, 4490 | 5.0 s |
+| Capital Reach (`bridge`) | 64 of 9960 | 2 of 2040 | 5405, 3930, 1650 | 6.1 s |
+| Downtown (`cathedral`) | 48 of 10440 | 0 | 5655 | 7.3 s, at the road's edge |
+| Sol (`sol`) | 7 of 14160 | 0 | 2290 | 5.9 s |
+| Subway (`subway`) | 5 of 1200 | 0 | 2155 | 4.9 s |
+| the other five | 0 | 0 | - | 3.9 s |
+
+All but two of them used a Turbo; those two are AG Systems' speed craft on Altima
+in the PHANTOM class with the stick half back (4.2 s in the air). A
+Barrel Roll changes nothing in the air. Flown under Pulse's numbers
+the same flights end in an `Airborne` or a `Distance` put-back.
+
+**No second cause.** Over 616 runs of two laps (every circuit of 2048, Omega and HD, four classes, and
+the five further craft on 2048's own), the longest the hover probes lost a floor less than 6 units
+below the craft is 0.27 s, and one contact of one probe clears the clock.
 
 ## The survey
 

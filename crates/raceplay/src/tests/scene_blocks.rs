@@ -323,17 +323,19 @@ fn the_flame_surfaces_close_on_the_circuits_output_scale() {
 }
 
 /// A capture's imposed flame clock (`Options::flame_seconds`, the original's frame context clock at
-/// the grab) reaches the flame surfaces' block and nothing else: the circuit keeps the world
-/// clock. Read the world clock in `flame_scene`'s caller again and the flame block's time is the
-/// circuit's; impose it on the circuit too and the circuit's is the imposed one.
+/// the grab) reaches the flame surfaces' block, the circuit's `time` and the circuit's material
+/// curves, all three of which the original runs on that clock. Hand any of them the world clock
+/// again and its assertion fails.
 #[test]
-fn an_imposed_flame_clock_reaches_the_flame_surfaces_alone() {
+fn an_imposed_flame_clock_reaches_the_flame_and_the_circuits_materials() {
     let Some((device, queue)) = test_gpu() else {
         return;
     };
     let mut craft = livery();
     craft.flare = Some(triangle());
-    let mut scene = bare_scene_of(&device, &queue, &[craft]);
+    let mut circuit = triangle();
+    circuit.anim_tracks = vec![oag_mesh::mesh::AnimTrack::Held(0.0)];
+    let mut scene = super::scene_build::scene_over(&device, &queue, circuit, &[craft]);
     scene.share_scene_blocks_for_tests(&device);
     let view = target(&device);
     let mut race = race_with_a_grid();
@@ -365,12 +367,16 @@ fn an_imposed_flame_clock_reaches_the_flame_surfaces_alone() {
         flame.time, [imposed; 4],
         "the flame rides the imposed clock"
     );
+    assert_ne!(imposed, race.world_clock_seconds());
     assert_eq!(
-        circuit.time,
-        [race.world_clock_seconds(); 4],
-        "the circuit keeps the world clock"
+        circuit.time, [imposed; 4],
+        "the circuit's `time` rides the imposed clock"
     );
-    assert_ne!(flame.time, circuit.time);
+    assert_eq!(
+        scene.track_material_clock_for_tests(),
+        Some(imposed),
+        "the circuit's material curves ride the imposed clock"
+    );
 }
 
 /// A shell under its own lit program reads a block with the craft's light and fog, where the

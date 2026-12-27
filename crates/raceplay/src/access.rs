@@ -336,10 +336,7 @@ impl Race {
 
     #[cfg(feature = "view")]
     pub fn set_boost_fov_kick(&mut self, kick: oag_display::display::BoostFovKick) {
-        self.view.boost_fov_kick = kick;
-        if kick == oag_display::display::BoostFovKick::OFF {
-            self.view.boost_kick = 0.0;
-        }
+        self.view.rig.set_boost_fov_kick(kick);
     }
 
     #[cfg(feature = "view")]
@@ -348,7 +345,7 @@ impl Race {
     /// `Race::start` and does not track the settings file afterwards.
     #[must_use]
     pub fn boost_fov_kick(&self) -> oag_display::display::BoostFovKick {
-        self.view.boost_fov_kick
+        self.view.rig.boost_fov_kick
     }
 
     #[cfg(feature = "view")]
@@ -370,20 +367,31 @@ impl Race {
     /// it keeps a separate previous-eye per rig, so it does neither, and
     /// reproducing that needs a second [`Chase`] rather than a decision here.
     pub fn set_camera_view(&mut self, view: oag_display::display::CameraView) {
-        if view == self.view.camera_view {
-            return;
-        }
-        self.view.camera_view = view;
-        self.view.chase_params = chase_block_for(view, self.view.chase_far, self.view.chase_close);
-        self.view.camera =
-            Chase::snapped(self.view.camera_target(&self.core), &self.view.chase_params);
+        let target = self.view.camera_target(&self.core);
+        self.view.rig.set_view(view, target);
+    }
+
+    #[cfg(feature = "view")]
+    /// Flies the far chase views (the player's and each split-screen seat's) on `camera`'s rig.
+    /// `[graphics] chase_camera`, already passed through
+    /// [`ChaseCamera::flown`](oag_display::display::ChaseCamera::flown): the caller knows the
+    /// title. Render-only, so it may change mid-race.
+    pub fn set_chase_camera(&mut self, camera: oag_display::display::ChaseCamera) {
+        self.view.rig.chase_camera = camera;
+    }
+
+    #[cfg(feature = "view")]
+    /// The far chase rig in force.
+    #[must_use]
+    pub fn chase_camera(&self) -> oag_display::display::ChaseCamera {
+        self.view.rig.chase_camera
     }
 
     #[cfg(feature = "view")]
     /// Which perspective this race is rendering from.
     #[must_use]
     pub fn camera_view(&self) -> oag_display::display::CameraView {
-        self.view.camera_view
+        self.view.rig.view
     }
 
     #[cfg(feature = "view")]
@@ -402,17 +410,7 @@ impl Race {
     /// player's slot, that seat's own view of a split screen for another. A slot past the
     /// grid is ignored.
     pub fn set_seat_look_back(&mut self, slot: usize, held: bool) {
-        let view = &mut *self.view;
-        let (Some(flag), Some(cuts)) = (
-            view.look_back.get_mut(slot),
-            view.look_back_cuts.get_mut(slot),
-        ) else {
-            return;
-        };
-        if *flag != held {
-            *flag = held;
-            *cuts = cuts.wrapping_add(1);
-        }
+        self.view.rig.set_look_back(slot, held);
     }
 
     #[cfg(feature = "view")]
@@ -789,8 +787,8 @@ impl Race {
         // seat that names the craft it already follows is no cut.
         #[cfg(feature = "view")]
         if self.core.player_slot() != followed {
-            self.view.camera =
-                Chase::snapped(self.view.camera_target(&self.core), &self.view.chase_params);
+            self.view.rig.chase =
+                Chase::snapped(self.view.camera_target(&self.core), &self.view.rig.params);
         }
     }
 }
@@ -872,20 +870,20 @@ impl SimRace {
         })
     }
 
-    /// Whether `slot`'s shield pickup is currently up.
+    /// Whether `slot` has a Shield up that is heard: a pickup's, never one a weapon raised
+    /// ([`oag_gameplay::weapon_shield`]).
     ///
     /// A *level*, not an edge, and that is what `~SHIELD` wants:
     /// `Shield_Activate` opens a looping voice with a handle and the shield's
     /// own expiry releases it, so the voice's lifetime is exactly this
-    /// predicate's. The same timer gates the collision sparks - see
-    /// [`Race::tick`] - so "the shell is up" is one fact read in two places.
+    /// predicate's.
     #[must_use]
     pub fn shield_is_up(&self, slot: usize) -> bool {
         self.sim
             .world
             .ships
             .get(slot)
-            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0)
+            .is_some_and(oag_gameplay::Ship::shield_is_heard)
     }
 }
 
@@ -906,6 +904,15 @@ impl RaceSim {
     #[must_use]
     pub fn collision(&self) -> &CollisionWorld {
         &self.collision
+    }
+
+    /// The force-law constants every craft of this race flies, the title's.
+    ///
+    /// For stepping `oag_physics` outside a race under the same laws, as a pose walk against a
+    /// capture of the original does.
+    #[must_use]
+    pub fn physics_laws(&self) -> oag_physics::laws::Laws {
+        self.physics_laws
     }
 }
 
@@ -1044,20 +1051,6 @@ impl RaceSim {
 /// on [`CameraView::default`] holds the block that view names rather than
 /// whichever one the constructor happened to be handed first.
 ///
-/// The cockpit view does not use these, but leaving the *far* block installed
-/// means a cycle back out of the cockpit lands on the block the next external
-/// view will want anyway.
-pub(super) fn chase_block_for(
-    view: oag_display::display::CameraView,
-    far: ChaseParams,
-    close: ChaseParams,
-) -> ChaseParams {
-    match view {
-        oag_display::display::CameraView::Close => close,
-        oag_display::display::CameraView::Internal | oag_display::display::CameraView::Far => far,
-    }
-}
-
 #[cfg(feature = "view")]
 impl RaceView {
     /// Whether the player's own hull should be drawn this frame.
@@ -1094,7 +1087,7 @@ impl RaceView {
         }
         // The flyby is nobody's cockpit: a player who saved the internal view still sees their
         // own craft on the grid from the circuit's camera ([`super::intro_camera`]).
-        self.in_intro() || (self.camera_view.draws_own_ship() && !self.looking_back(core))
+        self.in_intro() || (self.rig.view.draws_own_ship() && !self.looking_back(core))
     }
 
     /// How many times the player's picture has jumped to a different shot: each
@@ -1122,7 +1115,7 @@ impl RaceView {
             .wrapping_add(intro)
             .wrapping_add(photo)
             .wrapping_add(self.restores)
-            .wrapping_add(self.look_back_cuts[core.player_slot()])
+            .wrapping_add(self.rig.look_back_cuts[core.player_slot()])
             .wrapping_add(self.demo_follow_cuts())
     }
 }

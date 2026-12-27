@@ -633,6 +633,8 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("2048"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    // The releases whose executable stores a region mode other than zero.
+    manual_hidden_serials: &["PCSA-00015"],
     menu: None,
     menu_ps2: None,
     back_button_ps2: None,

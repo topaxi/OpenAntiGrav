@@ -228,6 +228,38 @@ impl Instruction {
         }
     }
 
+    /// A `MOV` of a register onto itself, lane for lane and unmodified: it leaves the value as it
+    /// was, so whatever wrote it before still feeds its readers (`lambert_spec_reflect_mult` puts
+    /// one between its `N.H` and the `LG2`).
+    fn copies_itself(&self) -> bool {
+        self.name() == Some("MOV")
+            && !self.saturate
+            && !self.negate[0]
+            && self.source_precision[0] == 0
+            && self.scale == 0
+            && self.sources[0]
+                == (Source::Register {
+                    index: self.dst,
+                    half: self.dst_half,
+                })
+            && (0..4).all(|i| self.mask & (1 << i) == 0 || self.swizzles[0][i] == i as u8)
+    }
+
+    /// Whether any register source of this component-wise instruction reads a lane `writer`
+    /// wrote.
+    fn reads_lanes_of(&self, writer: &Instruction) -> bool {
+        let register = Source::Register {
+            index: writer.dst,
+            half: writer.dst_half,
+        };
+        self.operands().enumerate().any(|(n, source)| {
+            source == register
+                && (0..4).any(|i| {
+                    self.mask & (1 << i) != 0 && writer.mask & (1 << self.swizzles[n][i]) != 0
+                })
+        })
+    }
+
     /// Whether this instruction samples a texture.
     #[must_use]
     pub fn is_texture(&self) -> bool {
@@ -468,9 +500,9 @@ impl Program {
     /// through a shared register, and raise other quantities to a power
     /// reachability alone does not separate from a real specular term. So:
     ///
-    /// - [`Self::dp3_feeding`] requires the `LG2` to read a register a
-    ///   saturated `DP3` most recently wrote - the `N.H`/`N.L` idiom every
-    ///   specular and sun-diffuse read in `renderer.md` shares, which a
+    /// - [`Self::dp3_feeding`] requires the value the `LG2` reads to come from a
+    ///   saturated `DP3`, or a saturated `DIVSQ` of one - the `N.H`/`N.L` idiom
+    ///   every specular and sun-diffuse read in `renderer.md` shares, which a
     ///   texture-fed power curve does not.
     /// - The exponent literal is rejected when it is `log2(e)` (within
     ///   `1e-3`). Re-read 2026-10-12: the identity this was first justified by
@@ -565,13 +597,9 @@ impl Program {
             let Some(dp3_i) = self.dp3_feeding(i) else {
                 continue;
             };
-            let lg2_dst = (self.instructions[i].dst, self.instructions[i].dst_half);
+            let lg2 = &self.instructions[i];
             let Some(mul_i) = self.instructions[i + 1..].iter().position(|insn| {
-                insn.name() == Some("MUL")
-                    && insn.constant.is_some()
-                    && insn
-                        .operands()
-                        .any(|s| matches!(s, Source::Register { index, half } if (index, half) == lg2_dst))
+                insn.name() == Some("MUL") && insn.constant.is_some() && insn.reads_lanes_of(lg2)
             }) else {
                 continue;
             };
@@ -580,12 +608,15 @@ impl Program {
             let exponent = mul
                 .constant
                 .expect("checked by the position() predicate above");
-            let mul_dst = (mul.dst, mul.dst_half);
             let Some(ex2_i) = self.instructions[mul_i + 1..].iter().position(|insn| {
+                // `EX2` is scalar, like `LG2`: it reads lane x of its swizzled source.
                 insn.name() == Some("EX2")
-                    && insn
-                        .operands()
-                        .any(|s| matches!(s, Source::Register { index, half } if (index, half) == mul_dst))
+                    && insn.operands().next()
+                        == Some(Source::Register {
+                            index: mul.dst,
+                            half: mul.dst_half,
+                        })
+                    && mul.mask & (1 << insn.swizzles[0][0]) != 0
             }) else {
                 continue;
             };
@@ -610,52 +641,53 @@ impl Program {
         None
     }
 
-    /// The index of the saturated `DP3` that most recently, lane-soundly
-    /// wrote the register the `LG2` at `at` reads - the `N.H`/`N.L` idiom
-    /// `renderer.md` reads under every specular and sun-diffuse term, and
-    /// the discriminator a bare `LG2`/`MUL`/`EX2` instruction shape does not
-    /// carry on its own: see [`Self::specular_exponent`]'s own doc comment
-    /// for what this excludes and why it has to.
+    /// The index of the `DP3` behind the value the `LG2` at `at` takes the logarithm of - the
+    /// `N.H`/`N.L` idiom `renderer.md` reads under every specular and sun-diffuse term, and the
+    /// discriminator a bare `LG2`/`MUL`/`EX2` instruction shape does not carry on its own: see
+    /// [`Self::specular_exponent`]'s own doc comment for what this excludes and why it has to.
     ///
-    /// **Lane-aware and clobber-checked, not "any nonzero mask" - a naive
-    /// version shipped first and was wrong both ways, disc-wide (renderer.md,
-    /// "Ships have no Lambert diffuse either"): 1,679 of 6,141 then-resolved
-    /// blocks were credited off a wrong-lane `DP3`, and 5,556 missed a real
-    /// one behind an unrelated write to a different lane.** `LG2` always
-    /// reads exactly one lane in practice (`hd_lg2_swizzle_check.rs`).
+    /// **`LG2` is a scalar op: it reads lane x of its swizzled source**, whatever lanes it writes,
+    /// so the lane is `swizzles[0][0]`. Two writers of that lane are accepted, each saturated: a
+    /// `DP3` itself, and a `DIVSQ` whose numerator a `DP3` wrote (the `N.H` of an unnormalised `H`,
+    /// divided by `|H|`, as `jd_simplespecular` computes it).
     ///
-    /// `None` when the `LG2`'s own operand is not a register, when no single
-    /// instruction before it covers every lane it reads in one write, when a
-    /// later partial write to any of those lanes clobbers it before `at`, or
-    /// when the covering writer is not a saturated `DP3`.
+    /// **Lane-aware and clobber-checked, not "any nonzero mask" - a naive version shipped first
+    /// and was wrong both ways, disc-wide (renderer.md, "Ships have no Lambert diffuse either"):
+    /// 1,679 of 6,141 then-resolved blocks were credited off a wrong-lane `DP3`, and 5,556 missed
+    /// a real one behind an unrelated write to a different lane.**
     fn dp3_feeding(&self, at: usize) -> Option<usize> {
-        self.dot_feeding(at, &["DP3"])
-    }
-
-    /// The writer of the register `at`'s first operand reads, when it is one of
-    /// `writers` with saturate set and nothing overwrote the lanes since.
-    fn dot_feeding(&self, at: usize, writers: &[&str]) -> Option<usize> {
         let reader = &self.instructions[at];
         let Some(Source::Register { index, half }) = reader.operands().next() else {
             return None;
         };
-        let reg = (index, half);
-        let sw = reader.swizzles[0];
-        let needed: u8 = (0..4)
-            .filter(|&i| reader.mask & (1 << i) != 0)
-            .fold(0u8, |acc, i| acc | (1 << sw[i]));
-        let (w, writer) = self.instructions[..at]
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, insn)| (insn.dst, insn.dst_half) == reg && insn.mask & needed == needed)?;
-        if !writer.name().is_some_and(|n| writers.contains(&n)) || !writer.saturate {
+        let lane = reader.swizzles[0][0];
+        let w = self.last_write(at, (index, half), lane)?;
+        let writer = &self.instructions[w];
+        if !writer.saturate {
             return None;
         }
-        let clobbered = self.instructions[w + 1..at]
-            .iter()
-            .any(|insn| (insn.dst, insn.dst_half) == reg && insn.mask & needed != 0);
-        (!clobbered).then_some(w)
+        match writer.name()? {
+            "DP3" => Some(w),
+            "DIVSQ" => {
+                let Source::Register { index, half } = writer.sources[0] else {
+                    return None;
+                };
+                let w2 =
+                    self.last_write(w, (index, half), writer.swizzles[0][usize::from(lane)])?;
+                (self.instructions[w2].name() == Some("DP3")).then_some(w2)
+            }
+            _ => None,
+        }
+    }
+
+    /// The last instruction before `at` that changed lane `lane` of `register` - a `MOV` of a
+    /// register onto itself changes nothing and is passed over.
+    fn last_write(&self, at: usize, register: (u8, bool), lane: u8) -> Option<usize> {
+        self.instructions[..at].iter().rposition(|insn| {
+            (insn.dst, insn.dst_half) == register
+                && insn.mask & (1 << lane) != 0
+                && !insn.copies_itself()
+        })
     }
 
     /// Whether any `LG2` in the program takes the logarithm of a value that
@@ -705,25 +737,22 @@ impl Program {
     /// channel - [`Self::taint`]'s own definition of "the output", seeded
     /// on one register instead of on an interpolator.
     ///
-    /// Half and full registers are merged into one file here, the same
-    /// simplification [`Self::taint`] makes and for the same reason: this is
-    /// a yes/no reachability question, where merging two registers can only
-    /// widen what is found reachable, never narrow it - a safe
-    /// over-approximation. [`Self::output_texels`] keeps them apart because
-    /// that question extracts a specific channel rather than asking whether
-    /// one is reached at all.
+    /// A half register and the full register of the same number are two files, as
+    /// [`Self::has_dot_power`] reads them: `R2` overlaps `H4` and `H5`, not `H2`. Merging them
+    /// let a write to `H2` end the life of `R2`, and the hulls' `nitro_*_new` lost their power.
     fn reaches_output(&self, from: usize) -> bool {
+        let key = |index: u8, half: bool| (usize::from(index) & 63) * 2 + usize::from(half);
         let seed = &self.instructions[from];
-        let mut tainted: [[bool; 4]; 64] = [[false; 4]; 64];
-        for (channel, slot) in tainted[usize::from(seed.dst) & 63].iter_mut().enumerate() {
+        let mut tainted: [[bool; 4]; 128] = [[false; 4]; 128];
+        for (channel, slot) in tainted[key(seed.dst, seed.dst_half)].iter_mut().enumerate() {
             *slot = seed.mask & (1 << channel) != 0;
         }
         let mut reaches = false;
         for insn in &self.instructions[from + 1..] {
             let from_tainted = insn.operands().any(|s| {
-                matches!(s, Source::Register { index, .. } if tainted[usize::from(index) & 63].iter().any(|b| *b))
+                matches!(s, Source::Register { index, half } if tainted[key(index, half)].iter().any(|b| *b))
             });
-            let dst = usize::from(insn.dst) & 63;
+            let dst = key(insn.dst, insn.dst_half);
             for (channel, slot) in tainted[dst].iter_mut().enumerate() {
                 if insn.mask & (1 << channel) != 0 {
                     *slot = from_tainted;

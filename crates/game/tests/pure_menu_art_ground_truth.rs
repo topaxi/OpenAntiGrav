@@ -7,11 +7,11 @@
 //! no `Chain::art_key`, no entry `screen.xml` read, no placeholder fill - and
 //! the draw list it checks goes empty or keeps the wrong text.
 
-use oag_game::campaign::launch::plan_cell_for;
 use oag_game::campaign::pure_art::{self, Art, Fills, Key, record_entry};
 use oag_game::campaign::pure_chain::{Chain, Chosen, choose};
-use oag_game::campaign::pure_list;
 use oag_hud::sprite::Sheet;
+use oag_raceplay::campaign::launch::plan_cell_for;
+use oag_raceplay::campaign::pure_list;
 use oag_records::{Record, Store};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_flow::Step;

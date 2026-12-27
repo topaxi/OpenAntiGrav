@@ -23,8 +23,11 @@ oag-texture.workspace = true
 oag-title.workspace = true
 oag-display.workspace = true
 anyhow.workspace = true
+thiserror.workspace = true
 log.workspace = true
 dirs = "7"
+
+[target.'cfg(not(any(target_os = "psp", target_os = "horizon")))'.dependencies]
 # Unpacking a downloaded DLC zip into the cache, and nothing else. Deliberately
 # here rather than in `oag-assets`: `dlc` writes the members out as plain files,
 # so the asset layer only ever opens a `PACKn.edat` off disk and no gameplay

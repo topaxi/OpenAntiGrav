@@ -30,7 +30,7 @@ use oag_core::Rng;
 use oag_formats::sblk;
 
 use super::banks::load_track_cue;
-use super::compose::compose_sequence;
+use super::compose::{Line, compose_sequence};
 use super::layers::{self, CueVoice, Timeline};
 use super::streamed::{LineWalk, loaded_of, read_lines};
 use super::{Loaded, load_named_cue};
@@ -61,6 +61,7 @@ impl Announcer {
         language: Option<&str>,
     ) -> Self {
         let mut lines = BTreeMap::new();
+        let mut timelines = BTreeMap::new();
         let mut report = Vec::new();
 
         let Some(table) = table else {
@@ -105,19 +106,31 @@ impl Announcer {
             // the number and CLEAR on authored delays (`super::compose`). Any other
             // shape keeps the flat pick below.
             match compose_sequence(&bank, &name, table.tick) {
-                Ok(Some(line)) => {
-                    report.push(format!(
-                        "announcer: {name} -> sequence of {} grain(s), {:.2}s",
-                        line.grains,
-                        line.sound.seconds()
-                    ));
-                    lines.insert(
-                        milestone + table.post_offset,
-                        Loaded {
-                            waveforms: vec![(line.sound, false)],
-                            limits: Default::default(),
-                        },
-                    );
+                Ok(Some(sequence)) => {
+                    let zone = milestone + table.post_offset;
+                    let loaded = match sequence.line {
+                        Line::Mixed(sound) => {
+                            report.push(format!(
+                                "announcer: {name} -> sequence of {} grain(s), {:.2}s",
+                                sequence.grains,
+                                sound.seconds()
+                            ));
+                            Loaded {
+                                waveforms: vec![(sound, false)],
+                                limits: Default::default(),
+                            }
+                        }
+                        Line::Voices(timeline) => {
+                            report.push(format!(
+                                "announcer: {name} -> sequence of {} delayed voice(s)",
+                                sequence.grains
+                            ));
+                            let loaded = loaded_of(&timeline);
+                            timelines.insert(zone, timeline);
+                            loaded
+                        }
+                    };
+                    lines.insert(zone, loaded);
                     continue;
                 }
                 Ok(None) => {}
@@ -145,6 +158,7 @@ impl Announcer {
 
         Self {
             lines,
+            timelines,
             report,
             ..Self::default()
         }

@@ -46,6 +46,17 @@ fn held(race: &mut Race, degrees: f32, seconds: f32) -> (Vec<usize>, Vec<usize>)
     (shown, sounded)
 }
 
+/// Puts the player's warning up and in a lit half of its blink, as a turned craft would have.
+pub(super) fn light_the_warning(race: &mut Race) {
+    for _ in 0..600 {
+        race.wrong_way[0].advance(true, oag_race::wrong_way::DELAY, 1.0 / 60.0);
+        if race.wrong_way_lit(0) {
+            return;
+        }
+    }
+    panic!("the warning never lit");
+}
+
 /// What a craft that stays turned round raises.
 pub(super) fn turned_round() -> Option<Cue> {
     let (_, sounded) = held(&mut race(Mode::SingleRace), 180.0, 1.5);

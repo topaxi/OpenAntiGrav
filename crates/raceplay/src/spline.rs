@@ -236,6 +236,8 @@ pub struct Spline {
     controls: Vec<oag_vex::track::Path>,
     /// The table index of each path's first sample.
     starts: Vec<usize>,
+    /// Where paths meet, as the track file joins them.
+    junctions: Vec<oag_vex::track::Junction>,
     /// The collision cage over the same track, where the original runs one
     /// ([`crate::cage`]). `None` from [`Self::from_track`]; the loader sets it.
     cage: Option<oag_gameplay::cage::CageTrack>,
@@ -296,6 +298,7 @@ impl Spline {
             point_ai,
             controls: ai.paths.clone(),
             starts,
+            junctions: ai.junctions.clone(),
             cage: None,
             record_scale: oag_gameplay::grid_walk::RECORD_SCALE,
         }
@@ -426,8 +429,8 @@ impl Spline {
         let from = around.saturating_sub(window);
         let to = around.saturating_add(window).min(last);
         let mut best: Option<(usize, f32)> = None;
-        for (index, sample) in self.samples.iter().enumerate().take(to + 1).skip(from) {
-            let distance = (Vec3::from_array(sample.pos) - position).length();
+        for (index, at) in self.positions.of(from..to + 1) {
+            let distance = (at - position).length();
             if best.is_none_or(|(_, previous)| distance < previous) {
                 best = Some((index, distance));
             }
@@ -494,6 +497,12 @@ impl Spline {
         self.samples.get(index)
     }
 
+    /// Where the sample at `index` is: [`Self::sample`]'s position, without reading the rest of it.
+    #[must_use]
+    pub fn position(&self, index: usize) -> Option<Vec3> {
+        self.positions.at(index)
+    }
+
     /// The AI bytes of the control point sample `index` was evaluated from.
     #[must_use]
     pub fn point_ai(&self, index: usize) -> PointAi {
@@ -541,6 +550,53 @@ impl Spline {
             oag_gameplay::grid_walk::project(path, nearest, position, self.record_scale),
             nearest,
         ))
+    }
+
+    /// How many control points path `path` has.
+    #[must_use]
+    pub fn control_count(&self, path: u16) -> usize {
+        self.controls
+            .get(usize::from(path))
+            .map_or(0, |p| p.points.len())
+    }
+
+    /// Whether any junction splits into two routes.
+    #[must_use]
+    pub fn has_forks(&self) -> bool {
+        self.junctions
+            .iter()
+            .any(|j| j.next[1].is_some() && j.next[1] != j.next[0])
+    }
+
+    /// The two paths leaving the junction `path` leaves from.
+    pub(crate) fn next_of_before(&self, path: u16) -> [Option<u16>; 2] {
+        Self::slots(self.junction_before(path).map(|j| j.next))
+    }
+
+    /// The two paths arriving at the junction `path` arrives at.
+    pub(crate) fn prev_of_after(&self, path: u16) -> [Option<u16>; 2] {
+        Self::slots(self.junction_after(path).map(|j| j.prev))
+    }
+
+    /// A junction's two slots as path ids.
+    pub(crate) fn slots(slots: Option<[Option<usize>; 2]>) -> [Option<u16>; 2] {
+        slots
+            .unwrap_or_default()
+            .map(|slot| slot.and_then(|path| u16::try_from(path).ok()))
+    }
+
+    /// The junction path `path` arrives at (`path[4]` in the original).
+    #[must_use]
+    pub fn junction_after(&self, path: u16) -> Option<&oag_vex::track::Junction> {
+        self.junctions
+            .get(self.controls.get(usize::from(path))?.exit?)
+    }
+
+    /// The junction path `path` leaves from (`path[3]`).
+    #[must_use]
+    pub fn junction_before(&self, path: u16) -> Option<&oag_vex::track::Junction> {
+        self.junctions
+            .get(self.controls.get(usize::from(path))?.entry?)
     }
 
     /// Which path the sample at `index` belongs to.

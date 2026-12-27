@@ -36,11 +36,11 @@ fn check_score(setup: &oag_raceplay::SimSetup, target: u32) {
     assert_eq!(setup.eliminator_kill_target, Some(target));
 }
 
-/// `SP.xml`'s "2048 - Event 4-2" authors score bars of 50 and 100; the race ends on the elite
-/// one.
+/// `SP.xml`'s "2048 - Event 4-2" authors score bars of 50 and 100 and a 180 s limit: the race
+/// ends on the clock, and the elite bar is what the HUD counts towards.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
-fn a_2048_elimination_event_races_to_its_elite_score() {
+fn a_2048_elimination_event_carries_its_clock_and_its_bars() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
@@ -54,6 +54,7 @@ fn a_2048_elimination_event_races_to_its_elite_score() {
     let (sim, progress) = oag_raceplay::load_event_sim(&options, "2048 - Event 4-2")
         .expect("loading a 2048 Elimination event");
     check_score(&sim.setup, 100);
+    assert_eq!(sim.setup.eliminator_time_limit, Some(180));
     let objectives = progress.objectives.expect("the event authors both bars");
     assert_eq!(
         (objectives.pass.target, objectives.elite.target),
@@ -77,7 +78,7 @@ fn hud_text(context: &oag_hud::Context<'_>, readout: &oag_hud::Readout) -> Vec<S
 }
 
 /// The native layout heads the race with the score over the pass bar, then over the elite one
-/// once the pass is met, with `Name (score)` rows and no `POS` or `TIME`.
+/// once the pass is met, with `Name (score)` rows, no `POS`, and the time left under `TIME`.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_2048_elimination_event_heads_its_hud_with_the_score_over_its_bar() {
@@ -101,8 +102,12 @@ fn a_2048_elimination_event_heads_its_hud_with_the_score_over_its_bar() {
     let rows = text.iter().filter(|t| t.ends_with(" (0)")).count();
     assert_eq!(rows, 8, "a row per craft: {text:?}");
     assert!(
-        !text.iter().any(|t| t == "POS" || t == "TIME"),
-        "the bind hides both: {text:?}"
+        !text.iter().any(|t| t == "POS"),
+        "the bind hides it: {text:?}"
+    );
+    assert!(
+        text.iter().any(|t| t == "TIME") && text.iter().any(|t| t == "3.00.00"),
+        "the full 180 s still on the grid: {text:?}"
     );
     race.core.sim.world.ships[0].standing.score = 60.0;
     let text = hud_text(&context, &race.readout());
@@ -211,4 +216,55 @@ fn a_2048_craft_turns_over_its_own_flip_time() {
         ticks += 1;
     }
     assert_eq!(ticks, 30);
+}
+
+/// A replay of a timed event rebuilds with its clock: the rules hash and every stored state hash
+/// agree.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_replay_of_a_timed_event_rebuilds_its_clock() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let source = source.display().to_string();
+    let options = oag_raceplay::Options {
+        source: source.clone(),
+        seed: Some(3),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    };
+    let loaded = oag_raceplay::load_event(&options, "2048 - Event 4-2").expect("loading Event 4-2");
+    let seed = loaded.setup.seed;
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.start_recording(oag_replay::Header::new(
+        "2048",
+        "default",
+        "eliminator",
+        "venom",
+        "default",
+        seed,
+    ));
+    let rules = race.core.sim.rules_hash();
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+        race.core.sim.drain_cues();
+    }
+    let replay = race.recorded().expect("recording");
+    let setup = replay.header.setup.as_ref().expect("setup");
+    assert_eq!(setup.eliminator_time_limit, Some(180));
+    let mut again = oag_raceplay::replay::rebuild(&replay.header, &source).expect("rebuilds");
+    assert_eq!(again.core.sim.rules_hash(), rules);
+    oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
+        for event in events {
+            again
+                .core
+                .sim
+                .apply_event(event)
+                .expect("the event applies");
+        }
+        again.tick(inputs);
+        again.core.sim.drain_cues();
+        again.core.sim.state_hash()
+    })
+    .expect("0 state mismatches");
 }

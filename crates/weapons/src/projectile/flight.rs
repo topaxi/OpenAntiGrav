@@ -67,9 +67,14 @@ impl Projectiles {
         let disruptor_kmh = disruptor.and_then(|stats| stats.speed_for_named(class));
         // Where each projectile started this tick, for the rocket-versus-laid sweep
         // after the loop (the loop overwrites the position).
-        let starts: [Vec3; MAX_PROJECTILES] = std::array::from_fn(|i| self.slots[i].position);
+        let flying = self.occupied();
+        let mut starts = [Vec3::ZERO; MAX_PROJECTILES];
+        for index in flying.slots() {
+            starts[index] = self.slots[index].position;
+        }
 
-        for (index, projectile) in self.slots.iter_mut().enumerate() {
+        for index in flying.slots() {
+            let projectile = &mut self.slots[index];
             let Some(kind) = projectile.kind else {
                 continue;
             };
@@ -658,8 +663,9 @@ impl Projectiles {
             impacts[index] = expire(projectile, kind, missile_endings.life_seconds, dt);
         }
 
-        self.sweep_rockets_through_laid(&starts, trigger_radii, &mut impacts);
+        self.sweep_rockets_through_laid(flying, &starts, trigger_radii, &mut impacts);
         self.sweep_missiles_through_laid(
+            flying,
             &starts,
             trigger_radii,
             missile_endings.laid_charge,
@@ -680,11 +686,12 @@ impl Projectiles {
     /// this tick is not swept.
     fn sweep_rockets_through_laid(
         &mut self,
+        flying: super::Occupied,
         starts: &[Vec3; MAX_PROJECTILES],
         trigger_radii: TriggerRadii,
         impacts: &mut [Option<Impact>; MAX_PROJECTILES],
     ) {
-        for rocket in 0..MAX_PROJECTILES {
+        for rocket in flying.slots() {
             if self.slots[rocket].kind != Some(Weapon::Rocket) || impacts[rocket].is_some() {
                 continue;
             }
@@ -724,12 +731,13 @@ impl Projectiles {
     /// passed, but not with a Bomb it passed.
     fn sweep_missiles_through_laid(
         &mut self,
+        flying: super::Occupied,
         starts: &[Vec3; MAX_PROJECTILES],
         trigger_radii: TriggerRadii,
         laid_charge: LaidCharge,
         impacts: &mut [Option<Impact>; MAX_PROJECTILES],
     ) {
-        for missile in 0..MAX_PROJECTILES {
+        for missile in flying.slots() {
             let Projectile {
                 kind: Some(Weapon::Missile),
                 position: to,

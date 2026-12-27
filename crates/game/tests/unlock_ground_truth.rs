@@ -13,7 +13,8 @@
 //! `grid0`'s own cells earn the points `grid_points_met` compares. Nothing here writes a
 //! circuit or grid name down: the expectations are read off the same definition.
 
-use oag_game::unlock::{self, Gate};
+use oag_raceplay::campaign::unlock;
+use oag_raceplay::campaign::unlock::Gate;
 use oag_raceplay::catalogue::{self, Track};
 use oag_records::{Medal, Store};
 
@@ -37,7 +38,7 @@ fn disc() -> Option<Disc> {
         .expect("the definition");
     let xml = oag_tables::fexml::text(&blob).expect("the definition expands");
     let tracks = catalogue::tracks(&xml);
-    let grids = oag_game::campaign::read_grids(
+    let grids = oag_raceplay::campaign::read_grids(
         &mut opened.archives,
         oag_pulse::campaign::DEFINITION_ENTRY,
         None,
@@ -126,9 +127,9 @@ fn clearing_grid0_opens_exactly_the_circuits_that_name_it() {
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
 fn unlock_all_offers_every_circuit() {
     let Some(disc) = disc() else { return };
-    unlock::set_unlock_all(true);
+    oag_raceplay::campaign::unlock::set_unlock_all(true);
     let all = offered(&disc, &Store::default());
-    unlock::set_unlock_all(false);
+    oag_raceplay::campaign::unlock::set_unlock_all(false);
     assert_eq!(all.len(), 24);
 }
 
@@ -146,7 +147,7 @@ fn fresh_team_ids(image: &str, title: &'static oag_title::Title) -> Option<Vec<S
         .expect("the definition");
     let xml = oag_tables::fexml::text(&blob).expect("the definition expands");
     let roster = catalogue::all_teams(&[xml]);
-    let offered = unlock::teams_offered_on(
+    let offered = oag_game::unlock::teams_offered_on(
         oag_ui_screens::picker::Kind::Ship,
         Some(&mut opened.archives),
         title,

@@ -122,8 +122,40 @@ pub fn listing(title: &Title, archives: &mut Archives) -> Result<Vec<Entry>> {
             .collect());
     }
     match title.music.and_then(|music| music.tracks) {
-        Some(tracks) => Ok(self::declared(archives, tracks)),
+        Some(tracks) => Ok(self::declared(archives, tracks, seconds_of)),
         None => found(archives),
+    }
+}
+
+/// [`listing`] for a player that decodes ATRAC3+ alone, which a console does: the same
+/// entries for Pulse and Pure.
+///
+/// It names no other container's reader, so a program that calls this and not [`listing`]
+/// links none of them: about 1 MB of a PSP's memory
+/// (`docs/formats/psp-audio.md`, "Music on the PSP").
+///
+/// # Errors
+///
+/// As [`listing`].
+pub fn riff_listing(title: &Title, archives: &mut Archives) -> Result<Vec<Entry>> {
+    match title.music.and_then(|music| music.tracks) {
+        Some(tracks) => Ok(self::declared(archives, tracks, riff_seconds)),
+        None => found(archives),
+    }
+}
+
+/// Where the track [`listing`] put at `at` lies in a raw disc image, for a player that
+/// streams it: the byte offset and length. `None` where it has no such range
+/// ([`Archives::stored_in_image`]).
+pub fn stored_in_image(title: &Title, archives: &mut Archives, at: u32) -> Option<(u64, u64)> {
+    match title.music.and_then(|music| music.tracks) {
+        Some(tracks) => {
+            let name = declared_names(archives, tracks)
+                .into_iter()
+                .nth(at as usize)?;
+            archives.stored_in_image(&name)
+        }
+        None => archives.stored_in_image_hashed(at),
     }
 }
 
@@ -138,10 +170,14 @@ pub fn listing(title: &Title, archives: &mut Archives) -> Result<Vec<Entry>> {
 /// [`Entry::at`] is the index into *this* list rather than into the
 /// declaration, so a declared-and-absent track does not leave a hole a later
 /// [`load_entry`] would fall into.
-fn declared(archives: &mut Archives, tracks: oag_title::DeclaredTracks) -> Vec<Entry> {
+fn declared(
+    archives: &mut Archives,
+    tracks: oag_title::DeclaredTracks,
+    seconds_of: fn(&[u8]) -> Option<f64>,
+) -> Vec<Entry> {
     let mut out = Vec::new();
     for name in declared_names(archives, tracks) {
-        let Some(seconds) = measure(archives, &name) else {
+        let Some(seconds) = measure(archives, &name, seconds_of) else {
             continue;
         };
         out.push(Entry {
@@ -233,7 +269,11 @@ fn found(archives: &mut Archives) -> Result<Vec<Entry>> {
 /// used to inflate every track whole: about 75 MiB for HD's fifteen, 305 ms
 /// on the Steam Deck. A head that does not say (an MP3 behind a long ID3 tag)
 /// falls back to the whole entry, so the answer is the one a whole read gives.
-fn measure(archives: &mut Archives, name: &str) -> Option<f64> {
+fn measure(
+    archives: &mut Archives,
+    name: &str,
+    seconds_of: fn(&[u8]) -> Option<f64>,
+) -> Option<f64> {
     if let Ok(head) = archives.peek_name(name, MEDIA_HEADER_PEEK)
         && let Some(seconds) = seconds_of(&head)
     {

@@ -169,7 +169,7 @@ the union of base and patch archives. HD has `detonator_hud`, `duel_hud` and
 
   So **2097 unlocks at 6,000 loyalty and Wip3out at 10,000, on any team**,
   the same `<Unlock team="any" loyalty=...>` rule Pulse's skins use
-  ([selection-screens.md](selection-screens.md), `oag_game::unlock::
+  ([selection-screens.md](selection-screens.md), `oag_raceplay::campaign::unlock::
   loyalty_unlocked`). Read off the data, not off a running game.
   **Confidence 85**; that the picker honours `locked` is inferred from Pulse's
   use of the same element (75).
@@ -464,7 +464,7 @@ moves nothing there (`no_pulse_pure_or_2048_layout_authors_an_rc_kmh_unit_label`
 - **Unlock (2026-10-16, `shared-loyalty`).** The disc's `PI_HUD` rows gate `2097` at loyalty 6000
   and `WIP3OUT` at 10000, `team="any"` (`HudSkin::loyalty`, measured off the data). A skin is
   offered when **the best single team of the title's roster** has reached the figure
-  (`oag_game::unlock::hud_skin_unlocked`, the `any` rule of Pulse's traced `Unlock_LoyaltyMet`);
+  (`oag_raceplay::campaign::unlock::hud_skin_unlocked`, the `any` rule of Pulse's traced `Unlock_LoyaltyMet`);
   loyalty is one total per team shared across titles (`persistence.md`, "Loyalty"), so Feisar's
   points from HD open the skin on Omega. That HD's own executable evaluates `PI_HUD`'s `any` as
   the best team and not a sum is **inherited from Pulse, not measured on HD**: the `Unlock` string

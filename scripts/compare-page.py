@@ -214,7 +214,8 @@ def magick_to(out: Path, *args):
     run (the --serve watcher beside compare-rerender-ours) never reads a half-written PNG."""
     tmp = out.with_name(f".{out.stem}.{os.getpid()}.tmp.png")
     try:
-        magick(*args, f"png:{tmp}")
+        # No dates in the file: an unchanged picture stays byte-identical and is not uploaded again.
+        magick(*args, "-define", "png:exclude-chunks=date,time", f"png:{tmp}")
         os.replace(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
@@ -237,6 +238,19 @@ def trimmed_geometry(p: Path) -> str | None:
     if (w - tw) * h + (h - th) * w < 0.02 * w * h:
         return None
     return out
+
+
+#: What the page says of a tour place on a circuit with weather.
+WEATHER_OFF_NOTE = "Weather is off in both."
+WEATHER_ON_NOTE = "Weather is on. Drops and snow fall at random."
+
+
+def weather_note(record):
+    """The page's weather line for one `pair.json`, from what the pair script recorded (`original.weather.mode`): `off`
+    where the original's weather was written off, `read` where it was left on and read. Empty for anything else: a
+    circuit without weather, and a covered place whose original was not switched off (`covered`)."""
+    mode = ((record.get("original") or {}).get("weather") or {}).get("mode")
+    return {"off": WEATHER_OFF_NOTE, "read": WEATHER_ON_NOTE}.get(mode, "")
 
 
 def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
@@ -269,7 +283,8 @@ def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
             line = compare_circuits.read_line(root, w["title"], w["circuit_id"])
             e["_base"] = out
             e["_tour"] = dict(w, line=line)
-            e["note"] = " ".join(filter(None, [w["note"], e.get("note", "")]))
+            weather = weather_note(json.loads((place_dir / "pair.json").read_text()))
+            e["note"] = " ".join(filter(None, [weather, w["note"], e.get("note", "")]))
             scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png", w["title"])
             e.setdefault("environment", {})["scene_rmse"] = f"{scene:.3f}"
             entries.append(e)
@@ -571,6 +586,9 @@ def selftest():
     assert [r["group"].get("place") or r["group"]["section"] for r in records] == ["50 % of the lap", "Grid pair", "Menus and loading"]
     assert group_of(dict(grid, place="Race start, last place"))["place"] == "Race start, last place"
     assert records[0]["group"]["circuit"] == records[1]["group"]["circuit"] == "queens-mall"
+    pair = lambda mode: {"original": {"weather": {"mode": mode}}}
+    assert weather_note(pair("off")) == WEATHER_OFF_NOTE and weather_note(pair("read")) == WEATHER_ON_NOTE
+    assert weather_note(pair("covered")) == "" and weather_note({"original": {}}) == ""
     print("compare-page selftest: ok")
 
 

@@ -29,14 +29,14 @@ mkdir -p "$root/tmp" "$cache" "$wasi"
 # configure's probe files; /tmp may be a small tmpfs.
 export TMPDIR=$root/tmp
 
-wasi_release=wasi-sdk-34
-wasi_version=34.0
-# The release's own SHA-256 per host (GitHub's asset digests, 2026-11-29).
+wasi_release=wasi-sdk-35
+wasi_version=35.0
+# The release's own SHA-256 per host (GitHub's asset digests, 2026-12-26).
 case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64) wasi_host=x86_64-linux wasi_sha=b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4 ;;
-  Linux-aarch64) wasi_host=arm64-linux wasi_sha=f7e243dff54d60bcc576e94d6166b69f410f2500ae4a9ceef34315be10e77971 ;;
-  Darwin-arm64) wasi_host=arm64-macos wasi_sha=9c59398106b417f8f14913380fdf0097a8cc0ff4af9eb3ce0065a859e88d49e9 ;;
-  Darwin-x86_64) wasi_host=x86_64-macos wasi_sha=87d27fa8adc68dee59bfbf2e22a6d34ef717c34d6bf1d8af2a56fc929d9ce0eb ;;
+  Linux-x86_64) wasi_host=x86_64-linux wasi_sha=92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72 ;;
+  Linux-aarch64) wasi_host=arm64-linux wasi_sha=9f80f1cf1a9fcbcd205a9ac1f0a73b3e979b1f21a91838969429a4fd6401c76d ;;
+  Darwin-arm64) wasi_host=arm64-macos wasi_sha=257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109 ;;
+  Darwin-x86_64) wasi_host=x86_64-macos wasi_sha=6499bc021cfe4d9130505ea54e3fa2334c994db8839051fb400eefbbe55f3b52 ;;
   *) echo "no pinned wasi-sdk for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 wasi_url=https://github.com/WebAssembly/wasi-sdk/releases/download/$wasi_release
@@ -87,7 +87,7 @@ if [[ ! -x $sdk/bin/clang || ! -f $sdk/share/wasi-sysroot/lib/wasm32-wasip1/libc
   tar xzf "$wasi/sdk.tar.gz" -C "$wasi" "${wild[@]}" \
     "$p/bin/clang" "$p/bin/clang-[0-9]*" "$p/bin/clang.cfg" "$p/bin/wasm-ld" "$p/bin/lld" \
     "$p/bin/llvm-ar" "$p/bin/llvm-ranlib" "$p/bin/llvm-nm" "$p/lib/libLLVM*" "$p/lib/libclang-cpp*" \
-    "$p/lib/libxml2*" "$p/lib/libedit.so*" "$p/lib/clang" "$p/share/wasi-sysroot/include/wasm32-wasip1" \
+    "$p/lib/libxml2*" "$p/lib/libedit.so*" "$p/lib/clang" "$p/share/wasi-sysroot/include" \
     "$p/share/wasi-sysroot/lib/wasm32-wasip1"
   rm -f "$wasi/sdk.tar.gz"
 fi

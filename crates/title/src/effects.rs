@@ -35,6 +35,9 @@
 //!
 //! [ADR-0058]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0058-per-title-behaviour-is-title-data-with-provenance.md
 
+mod rule;
+pub use rule::{Platforms, Rule};
+
 use crate::engine_effects;
 use oag_disc::Platform;
 
@@ -530,6 +533,9 @@ pub struct Effects {
     /// that is not Pulse on the PSP. An effect not listed keeps its templates muted; wiring one is a
     /// decision made per effect against a matched capture, never by extension to the title.
     pub templates: &'static [&'static str],
+    /// Effects the original ends with every live particle when their owner lets go of them, where
+    /// Pulse frees only the templates (`oag_fx::psys::Stage::release`).
+    pub ends_whole: &'static [&'static str],
     /// Effects whose emitters' noise force (modifier type `0x11`, `oag_fx::psys::Effect::with_turbulence`)
     /// is applied. Read on Pulse's PSP executable and HD's alike; an effect not listed keeps its
     /// particles off it, and wiring one is a decision made per effect against a matched capture.
@@ -604,11 +610,9 @@ pub struct Effects {
     /// `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The per-particle size
     /// multiplier"). `None` on a title whose init is unread: the size channel alone.
     pub size_ramps: Option<Origin>,
-    /// Whether the original's particle update steps a keyframed size block one baked segment
-    /// per update rather than reading the keys at the particle's age: the segment index moves
-    /// at most once an update and the value grows by the segment's rate times the age step
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
-    /// update is unread.
+    /// Whether the original's particle update steps a keyframed size block at most one baked
+    /// segment per update rather than reading the keys at the particle's age
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None`: update unread.
     pub stepped_size: Option<Origin>,
     /// Whether particles are emitted, moved and drawn once per 30 Hz frame, so one has moved, with
     /// no streak yet, when first drawn (`docs/ghidra/functions/vita-2048-eu-v104/particle-bars.md`).
@@ -616,8 +620,7 @@ pub struct Effects {
     /// Whether the original turns and stretches an emitter's camera-facing particle: a rectangle
     /// of half-width `aspect * size` and half-height `size`, turned by the particle's own roll
     /// (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the
-    /// aspect"). `None` draws an upright square, on a title whose emitters have not been looked
-    /// at with it. Pulse on the PSP has its own law and does not read this.
+    /// aspect"). `None` draws an upright square. Pulse on the PSP has its own law.
     pub rolled_quads: Option<Origin>,
     /// The original's particle pool, shared by every effect it plays. `None` where no pool is
     /// read: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
@@ -625,8 +628,7 @@ pub struct Effects {
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the
     /// spawned tree's every colour table with one entry
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour"). `None`
-    /// on a title whose explode is unread: the tables as authored.
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour").
     pub mine_blast_recolour: Option<Origin>,
 }
 
@@ -781,6 +783,7 @@ impl Effects {
         capped_bars: &[],
         spawn_frames: &[],
         templates: &[],
+        ends_whole: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
         particle_program: None,
@@ -1058,66 +1061,9 @@ impl Effects {
     }
 }
 
-/// On which platforms a title does something, as its own archive's platform
-/// reports them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Platforms {
-    /// Never: unread or not done.
-    Never,
-    /// Whichever platform the disc is.
-    Any,
-    /// Only these.
-    Only(&'static [Platform]),
-}
-
-/// One yes-or-no behaviour of a title, where it applies, and where that came
-/// from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Rule {
-    /// The platforms it applies on.
-    pub on: Platforms,
-    /// Where this entry came from.
-    pub origin: Origin,
-}
-
-impl Rule {
-    /// Not done by this title, because nothing of it has been read there. The
-    /// absence is chosen, and says so.
-    pub const UNREAD: Self = Self {
-        on: Platforms::Never,
-        origin: Origin::Chosen,
-    };
-
-    /// Whether the rule applies whichever platform the disc is - for a behaviour
-    /// no measured title restricts to one.
-    #[must_use]
-    pub fn applies_everywhere(&self) -> bool {
-        self.on == Platforms::Any
-    }
-
-    /// Whether the rule applies to a disc of `platform`.
-    #[must_use]
-    pub fn applies(&self, platform: Platform) -> bool {
-        self.on.applies(platform)
-    }
-}
-
-impl Platforms {
-    /// Whether a disc of `platform` is one of them.
-    #[must_use]
-    pub fn applies(self, platform: Platform) -> bool {
-        match self {
-            Self::Never => false,
-            Self::Any => true,
-            Self::Only(list) => list.contains(&platform),
-        }
-    }
-}
-
-/// The depth a selection screen's craft is drawn into, where the original's coarse range shows:
-/// its viewport's `ZSCALE` and `ZCENTER`, the screen depth being `scale * z_ndc + centre` for an
-/// OpenGL-style `z_ndc` in -1..1, compared as an integer. `2 * |scale|` steps span the whole
-/// near-to-far range, so a craft lands in few of them and batches tie.
+/// The coarse depth a selection screen's craft is drawn into: its viewport's `ZSCALE` and
+/// `ZCENTER`, screen depth `scale * z_ndc + centre` (`z_ndc` in -1..1) compared as an integer,
+/// so `2 * |scale|` steps span near to far and batches tie.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MenuHullDepth {
     /// Where the coarse depth and the original's draw order are reproduced.
@@ -1299,10 +1245,11 @@ pub struct Looks {
     pub track_caustic: Rule,
     /// The shield tint.
     pub shield_palette: ShieldPalettes,
-    /// Our own HD/Fury-style shield, offered as the player's `graphics.own_shield` on a title
-    /// whose original draws a different one: Pulse and Pure. Unread on the titles whose original
-    /// draws the HD-style shield itself (HD, 2048, Omega), which drop the row.
+    /// Our own HD/Fury-style shield (`graphics.own_shield`), for Pulse and Pure, whose original
+    /// draws another. HD, 2048 and Omega draw it themselves and drop the row.
     pub own_shield: Rule,
+    /// The FAR rig sinks its eye with the craft's up (`camera.md`, "What each title does").
+    pub sinking_chase_camera: Rule,
     /// The front end never waits at its language picker on a fresh run: the
     /// original leaves `Language Selection` within milliseconds, so this build
     /// defaults to English instead of stopping there. Not a race look, but the
@@ -1315,6 +1262,11 @@ pub struct Looks {
     /// bright against the unscaled sky. Wipeout HD's (read off its microcode's
     /// scale field, and confirmed against the live scene target).
     pub lit_output_halved: Rule,
+    /// The title's circuits author spot lamps its lit programs sum (Wipeout HD's,
+    /// `docs/rendering/hd-spot-lights.md`). Off, a race's pipelines compile the lamps out
+    /// unless the circuit's model carries a table. Read before the circuit is, so it is a
+    /// title's fact and not a circuit's.
+    pub spot_lamps: Rule,
     /// The raised shield shell draws with its own lit fragment program, and with the draw
     /// state read beside it: `ShieldColour * texture * (constant ambient + sun * sat(N.L))`
     /// off the circuit's light, fogged, on the program's `/2`; back faces culled by the
@@ -1478,8 +1430,10 @@ impl Looks {
             track_caustic: Rule::UNREAD,
             shield_palette,
             own_shield: Rule::UNREAD,
+            sinking_chase_camera: Rule::UNREAD,
             skips_language_picker: Rule::UNREAD,
             lit_output_halved: Rule::UNREAD,
+            spot_lamps: Rule::UNREAD,
             shield_shell_lit: Rule::UNREAD,
             material_lod_bias: Rule::UNREAD,
             every_texture_lod_bias: Rule::UNREAD,

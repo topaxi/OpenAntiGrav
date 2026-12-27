@@ -39,6 +39,7 @@ const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: None,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
         title: "Wipeout Pure",
@@ -74,6 +75,8 @@ const TITLE: &Title = &Title {
         hull_by_track_type: &[],
         circuit_kinds: &["Race"],
         circuit_lineages: &[],
+        class_rules: &[],
+        class_names: &[],
         zone: oag_title::ZoneCircuit::Prefixed("zone_"),
         zone_craft: oag_title::ZoneCraft::ModelsInTeam {
             hull: "Zone",
@@ -126,6 +129,7 @@ const TITLE: &Title = &Title {
         zone_hover_rig: None,
         later_collider_wins_tie: oag_title::pre_race::Sourced::chosen(false),
         exact_record_scale: false,
+        grid_drop: None,
         free_lap_turbo: oag_title::pre_race::Sourced::chosen(false),
         zone_handling: None,
         craft_laws: None,
@@ -187,6 +191,9 @@ const TITLE: &Title = &Title {
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Posted),
         bomb_reach: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BombReach::Everyone),
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        weapon_shields: oag_title::pre_race::Sourced::chosen(
+            oag_title::weapons::WeaponShields::NONE,
+        ),
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Chosen,
         },
@@ -348,6 +355,9 @@ const TITLE: &Title = &Title {
     photo: oag_title::photo::Strings::NONE,
     photo_shot: None,
     reset_enables: oag_title::recovery::ResetEnables::PULSE,
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::PULSE),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PULSE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
     floor_contact_sparks: false,
@@ -373,6 +383,7 @@ const TITLE: &Title = &Title {
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water::NONE,
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,

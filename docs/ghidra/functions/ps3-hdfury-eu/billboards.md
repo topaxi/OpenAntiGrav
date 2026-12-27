@@ -1319,7 +1319,7 @@ whether 2048's executable reads the attribute is unread.
   `Billboard_LoadModelAndBind` bind one shared `"billboard"` texture to every slot but
   8; that texture is unread, `Adverts::zone_shares_one_texture`); a colour slot with a
   quad (`04_chenghou_project` slots 1 and 2): `Billboard_CreateFromColour_q`'s pool order
-  is unread on HD, `Adverts::colour_pool` is false. Circuits whose colour slots have no
+  is unread on HD, `Adverts::colour_pool` is `None`. Circuits whose colour slots have no
   quad (`02_track`, `05_ubermall`, `12_sol_2`, `10_sebenco_climb`) log nothing.
 - **Orientation**: HD's quads author V running down (slot 2: `v` 0.16 at `y` -59.9 and
   0.89 at `y` -82.9), so the target, top row first, is sampled upright with the authored

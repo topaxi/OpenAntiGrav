@@ -5,6 +5,7 @@
 use super::preview_pass::PreviewRequest;
 use anyhow::{Context, Result};
 use oag_mesh_render::mesh_render::Anisotropy;
+use oag_raceplay::ship_select::livery_row;
 
 /// A draw's clip: its index in the flattened list, plus `(left, right)` in
 /// screen space - what [`menu_page`] returns for the footer ticker and
@@ -148,16 +149,11 @@ fn track_choices(
     tracks: &[oag_raceplay::catalogue::Track],
     names: &oag_ui::language::CircuitNames,
     strings: &oag_ui::language::StringTable,
+    (title, raced): (&oag_title::Title, oag_raceplay::campaign::unlock::Raced<'_>),
 ) -> Vec<oag_ui::menu::Choice> {
-    tracks
-        .iter()
-        .map(|track| {
-            oag_ui::menu::Choice::labelled(
-                &track.id,
-                oag_raceplay::catalogue::label(track, names, strings, tracks),
-            )
-        })
-        .collect()
+    let label = |track| oag_raceplay::catalogue::label(track, names, strings, tracks);
+    let named = tracks.iter().map(|track| (track, label(track)));
+    crate::track_rows::choices(title, named, raced, strings)
 }
 
 /// The page a still's marquee reads once the renderer's faces are up.
@@ -345,18 +341,21 @@ pub(super) fn menu_page(
         .filter(|track| crate::title_lists::offers_circuit(title, mode, track))
         .cloned()
         .collect();
-    let track_choices = track_choices(&offered, circuit_names, strings);
+    let class = &settings.race.class;
+    let raced = oag_raceplay::campaign::unlock::Raced { mode, class };
+    let track_choices = track_choices(&offered, circuit_names, strings, (title, raced));
+    let circuit = crate::class_names::circuit_of(&offered, &settings.race.track);
     race_sources::supply(
         &mut model,
         title,
-        &track_choices,
+        (&track_choices, circuit),
         teams,
         race_setup,
         strings,
         settings,
     );
     let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
-    query_sources::supply(
+    let union = query_sources::supply(
         &mut model,
         title,
         &track_choices,
@@ -478,6 +477,11 @@ pub(super) fn menu_page(
     for (key, value) in crate::settings::menu_seeds(settings, anisotropy, title, platform) {
         model.seed(key, &value);
     }
+    // After the seed, which is what puts the saved circuit on a mod page's TRACK row.
+    crate::class_names::name_union_rows(&mut model, &union, strings, |name, id| {
+        let track = offered.iter().find(|track| track.id == id)?;
+        (name == title.name).then(|| (title, track.location.clone()))
+    });
     crate::settings::supply_reset(&mut model, title, platform, strings);
     crate::screen::offer_strength_row(&mut model, &screen_filters);
     crate::water_setting::offer_reflection_row(&mut model, title);
@@ -788,7 +792,7 @@ pub(super) fn menu_page(
 fn prompt_draws(
     kind: &str,
     name: &str,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
 
     strings: &oag_ui::language::StringTable,
     skin: &oag_ui::menu::Skin,
@@ -812,7 +816,7 @@ fn prompt_draws(
                 oag_ui_screens::tag_entry::Labels {
                     title: say("OAG_PILOT_RENAME_TITLE", "RENAME PILOT"),
                     confirm: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::tag_entry_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::tag_entry_hint(Some(strings), back),
                 },
                 oag_ui_screens::prompt::accepts,
                 name,
@@ -843,14 +847,14 @@ fn prompt_draws(
                         "Name",
                         "OAG_PLAYER_NAME_TITLE",
                         "ENTER YOUR NAME",
-                        crate::settings::player::allowed,
+                        oag_ui_screens::player::allowed,
                     )
                 } else {
                     (
                         "Tag",
                         "OAG_PLAYER_TAG_TITLE",
                         "ENTER YOUR TAG",
-                        crate::settings::player::allowed_in_tag,
+                        oag_ui_screens::player::allowed_in_tag,
                     )
                 };
             let mut tag_entry = pulse_tag_entry(
@@ -859,7 +863,7 @@ fn prompt_draws(
                 oag_ui_screens::tag_entry::Labels {
                     title: say(id, english),
                     confirm: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::tag_entry_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::tag_entry_hint(Some(strings), back),
                 },
                 accepts,
                 if kind == "player-name" {
@@ -876,15 +880,15 @@ fn prompt_draws(
                 (
                     "OAG_PLAYER_NAME_TITLE",
                     "ENTER YOUR NAME",
-                    crate::settings::player::NAME_KEYS,
-                    crate::settings::player::MAX_NAME,
+                    oag_ui_screens::player::NAME_KEYS,
+                    oag_ui_screens::player::MAX_NAME,
                 )
             } else {
                 (
                     "OAG_PLAYER_TAG_TITLE",
                     "ENTER YOUR TAG",
-                    crate::settings::player::TAG_KEYS,
-                    crate::settings::player::MAX_TAG,
+                    oag_ui_screens::player::TAG_KEYS,
+                    oag_ui_screens::player::MAX_TAG,
                 )
             };
             let mut keyboard = oag_ui_screens::prompt::Keyboard::with_keys(
@@ -892,7 +896,7 @@ fn prompt_draws(
                     title: say(id, english),
                     delete: say("OAG_KEYBOARD_DELETE", "DEL"),
                     accept: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::keyboard_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::keyboard_hint(Some(strings), back),
                 },
                 if kind == "player-name-grid" {
                     &player.name
@@ -911,7 +915,7 @@ fn prompt_draws(
                     title: say("OAG_PILOT_RENAME_TITLE", "RENAME PILOT"),
                     delete: say("OAG_KEYBOARD_DELETE", "DEL"),
                     accept: say("OAG_KEYBOARD_ACCEPT", "OK"),
-                    hint: crate::app::hints::keyboard_hint(Some(strings), back),
+                    hint: oag_ui_screens::prompt::hints::keyboard_hint(Some(strings), back),
                 },
                 name,
                 oag_raceplay::pilots::MAX_NAME,
@@ -981,24 +985,18 @@ fn pulse_tag_entry(
     text: &str,
 ) -> Result<oag_ui_screens::tag_entry::TagEntry> {
     let mut archives = oag_pulse::open(source).context("this source is not Pulse's own")?;
-    let skin_raw = archives
-        .read_name(oag_pulse::names::FRONTEND_ROOT)
+    let title = oag_pulse::TITLE;
+    let (root, screens) =
+        oag_ui_screens::tag_entry::Rows::sources(title).map_err(anyhow::Error::msg)?;
+    let root = archives
+        .read_name(root)
         .context("no front-end root on this disc")?;
-    let skin_xml = oag_tables::fexml::text(&skin_raw).context("front-end root text")?;
-    let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
-    let entry_raw = archives
-        .read_hash(oag_pulse::hashes::TAG_INPUT_SCREENS)
+    let screens = archives
+        .read_hash(screens)
         .context("no TagInput screens entry on this disc")?;
-    let xml = oag_tables::fexml::text(&entry_raw).context("TagInput entry text")?;
-    let geometry = oag_ui_screens::tag_entry::geometry(&xml, &globals, widget)
-        .with_context(|| format!("the {widget} TagInput was not found in it"))?;
-    let alphabet: String = oag_pulse::tag_input::ALPHABET
-        .chars()
-        .filter(|&c| accepts(c))
-        .collect();
-    Ok(oag_ui_screens::tag_entry::TagEntry::new(
-        labels, geometry, &alphabet, text,
-    ))
+    oag_ui_screens::tag_entry::Rows::parse(title, &root, &screens)
+        .and_then(|rows| rows.row(widget, text, labels, accepts))
+        .map_err(anyhow::Error::msg)
 }
 
 /// Whether a `--menu-page` name asks for the shared two-person ship page
@@ -1037,7 +1035,7 @@ pub(super) struct PickerPageArgs<'a> {
     pub(super) title: &'static oag_title::Title,
     pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
     pub(super) teams: &'a [oag_raceplay::catalogue::Team],
-    pub(super) model_gate: &'a crate::unlock::ModelGate,
+    pub(super) model_gate: &'a oag_raceplay::campaign::unlock::model_gate::ModelGate,
     pub(super) strings: &'a oag_ui::language::StringTable,
     pub(super) backdrop: Option<oag_ui::menu::Picture>,
     pub(super) skin: &'a oag_ui::menu::Skin,
@@ -1121,7 +1119,7 @@ pub(super) fn picker_page(
             (entries, previews)
         }
         Kind::Ship => {
-            let gates = crate::unlock::gates_variants(title);
+            let gates = oag_raceplay::campaign::unlock::gates_variants(title);
             let shows_loyalty = gates || model_gate.gates() || layout.hd.is_some();
             let saved = if shows_loyalty {
                 crate::records::load()
@@ -1138,28 +1136,36 @@ pub(super) fn picker_page(
                 .iter()
                 .map(|team| {
                     // The live screen's own rule: `session::picker::open_ship_picker`.
-                    let variants = crate::livery_row::ship_livery(
+                    let variants = livery_row::ship_livery(
                         title,
                         &team.id,
                         Some(team),
                         strings,
                         &saved,
                         model_gate,
-                        (
+                        livery_row::RaceOn {
                             mode,
-                            crate::livery_row::circuit_hull(title, tracks, &settings.race.track),
-                        ),
+                            pictures: &crate::player_pictures::listed(
+                                title,
+                                &team.id,
+                                (
+                                    mode,
+                                    livery_row::circuit_hull(title, tracks, &settings.race.track),
+                                ),
+                            ),
+                        },
                     )
                     .variants;
                     let join = title.race.join_for(&team.id);
                     let stats =
                         team.variant_stats(join, variants.iter().map(|(id, _)| id.as_str()));
                     // The live screen's rule, `session::picker`.
-                    let own_entry = crate::preview::own_craft_entry(title, &team.id, mode);
+                    let own_entry =
+                        oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode);
                     let models = if own_entry.is_some() {
-                        crate::livery_row::own_craft_model_cells()
+                        livery_row::own_craft_model_cells()
                     } else {
-                        crate::livery_row::model_cells(title, team, &variants, mode)
+                        livery_row::model_cells(title, team, &variants, mode)
                     };
                     (
                         Entry {
@@ -1168,7 +1174,7 @@ pub(super) fn picker_page(
                             details: Details::Ship {
                                 loyalty: shows_loyalty
                                     .then(|| saved.loyalty_total(title, &team.id)),
-                                rating: crate::livery_row::ship_rating(title, Some(team), mode),
+                                rating: livery_row::ship_rating(title, Some(team), mode),
                                 variants,
                                 stats,
                                 models,
@@ -1176,15 +1182,14 @@ pub(super) fn picker_page(
                             },
                         },
                         Some(own_entry.unwrap_or_else(|| {
-                            crate::preview::ship_entry(title, &team.location, mode)
+                            oag_raceplay::ship_select::hull::ship_entry(title, &team.location, mode)
                         })),
                     )
                 })
                 .unzip()
         }
     };
-    let skinned =
-        crate::livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
+    let skinned = livery_row::skin_row(title, teams.iter().find(|t| t.id == settings.race.team));
     let (selected, variant) = match kind {
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (
@@ -1198,8 +1203,26 @@ pub(super) fn picker_page(
     };
     let mut picker =
         Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
-            kind == Kind::Ship && crate::livery_row::fixed_row(title, team, mode)
+            kind == Kind::Ship
+                && livery_row::fixed_row(
+                    title,
+                    team,
+                    mode,
+                    &crate::player_pictures::listed(title, team, (mode, None)),
+                )
         });
+    if kind == Kind::Track {
+        let raced = oag_raceplay::campaign::unlock::Raced {
+            mode,
+            class: settings.race.class.trim(),
+        };
+        let hint = |entry: &Entry| {
+            let track = tracks.iter().find(|track| track.id == entry.id)?;
+            oag_raceplay::ship_select::tracks::refused_hint(title, track, raced)
+        };
+        let refused = picker.entries().iter().map(hint).collect();
+        picker = picker.with_refused(refused);
+    }
     if layout.hd_track.is_some() {
         picker = picker.with_rows(grid_columns);
     }
@@ -1234,10 +1257,13 @@ pub(super) fn picker_page(
     // variant ships none.
     let variant_entry = match kind {
         // Not in a mode that fixes the livery: Zone's one hull has no variant directory.
-        Kind::Ship if crate::preview::draws_hull(title, kind) && !picker.fixed_livery() => {
+        Kind::Ship
+            if oag_raceplay::ship_select::hull::draws_hull(title, kind)
+                && !picker.fixed_livery() =>
+        {
             let chosen = picker.variant().map_or("", |(id, _)| id.as_str());
             teams.get(picker.index()).map(|team| {
-                crate::preview::ship_entry(
+                oag_raceplay::ship_select::hull::ship_entry(
                     title,
                     &crate::preview::variant::variant_location(
                         title.race.team_variants_for(&team.id).map(|v| v.join),
@@ -1258,7 +1284,8 @@ pub(super) fn picker_page(
         .and_then(|fit| {
             let box_of = |index: usize, length: Option<f32>| {
                 let own_craft = teams.get(index).and_then(|team| {
-                    crate::preview::own_craft_entry(title, &team.id, mode).map(|_| mode)
+                    oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode)
+                        .map(|_| mode)
                 });
                 crate::preview::ship_model::box_z(&fit, own_craft, length)
             };
@@ -1316,9 +1343,9 @@ pub(super) fn picker_page(
                 Kind::Track => None,
             },
             race_hull: match kind {
-                Kind::Ship => teams
-                    .get(picker.index())
-                    .and_then(|team| crate::preview::race_hull_entry(title, &team.id, mode)),
+                Kind::Ship => teams.get(picker.index()).and_then(|team| {
+                    oag_raceplay::ship_select::hull::race_hull_entry(title, &team.id, mode)
+                }),
                 Kind::Track => None,
             },
             rect: layout.preview,
@@ -1326,7 +1353,7 @@ pub(super) fn picker_page(
             // Filled in by the caller, which already has `picker_stills`'s own
             // slideshow read - see `capture.rs`.
             mode3d: None,
-            hull_only: crate::preview::draws_hull(title, kind),
+            hull_only: oag_raceplay::ship_select::hull::draws_hull(title, kind),
             ship_model: layout.hd.as_ref().and_then(|screen| screen.ship_model),
             // The live screen's rule, `PickerStage::draw_preview`.
             ship_fit,
@@ -1365,7 +1392,7 @@ pub(super) fn picker_page(
 /// **A team's as well as a circuit's**, or a capture of Pure's `Team
 /// Selection` would show an empty panel where the live screen shows the
 /// craft. `screens` supplies the `FEGlobals` table the per-entity
-/// `screen.xml` tints its stills through. See `oag_game::preview::slideshow`.
+/// `screen.xml` tints its stills through. See `oag_raceplay::ship_select::show::slideshow`.
 #[allow(
     clippy::too_many_arguments,
     reason = "the same argument picker_page makes: each is a separate thing the still needs \
@@ -1416,7 +1443,7 @@ pub(super) fn picker_stills(
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
     let mut report = Vec::new();
-    let (stills, mode3d) = match crate::preview::slideshow(
+    let (stills, mode3d) = match oag_raceplay::ship_select::show::slideshow(
         archives,
         &location,
         zone,
@@ -1426,7 +1453,8 @@ pub(super) fn picker_stills(
     ) {
         Ok((show, blobs)) => {
             *sprites = sprites.extended(&blobs, &mut report);
-            let alpha = (seconds.unwrap_or(SETTLED_SECONDS) / crate::preview::CARD_FADE_SECONDS)
+            let alpha = (seconds.unwrap_or(SETTLED_SECONDS)
+                / oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS)
                 .clamp(0.0, 1.0);
             let draws = show
                 .draws_fading(
@@ -1435,7 +1463,7 @@ pub(super) fn picker_stills(
                     &|src| sprites.get(src),
                 )
                 .into_iter()
-                .map(|draw| crate::preview::fade_draw(draw, alpha))
+                .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
                 .collect();
             (draws, layout.mode3d_model(&show))
         }

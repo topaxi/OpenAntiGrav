@@ -35,10 +35,14 @@ pub struct Evaluations {
 
 impl Evaluations {
     pub(super) fn new(steps: &[Option<PlayerStep>; MAX_PLAYERS], primary: usize) -> Self {
-        Self {
-            slots: std::array::from_fn(|slot| steps[slot].as_ref().map(|step| step.evaluated)),
-            primary,
+        // Filled in rather than mapped: a mapped slot is copied whole, flown or not.
+        let mut slots = [const { None }; MAX_PLAYERS];
+        for (slot, step) in slots.iter_mut().zip(steps) {
+            if let Some(step) = step {
+                *slot = Some(step.evaluated);
+            }
         }
+        Self { slots, primary }
     }
 
     /// What slot `slot`'s step produced, or `None` if no person flew it.
@@ -152,12 +156,13 @@ impl RaceSim {
         // The start-line countdown: measured, not authored - see
         // `RaceState::thrust_gated` for the live capture this reproduces. Only
         // thrust was held and recorded, so only thrust is gated; steering stays
-        // live through the countdown, which is unmeasured either way but costs
-        // nothing to leave alone. Autopilot is gated too - the capture measured
+        // live through the countdown except where a title holds its grid
+        // (`steady_on_the_grid`). Autopilot is gated too - the capture measured
         // the engine's own gate, not a distinction between input sources.
         if RaceState::thrust_gated(self.world.tick) {
             controls.thrust = 0.0;
         }
+        self.steady_on_the_grid(slot, &mut controls);
         controls
     }
 }
@@ -165,6 +170,8 @@ impl RaceSim {
 impl Race {
     /// Steps slot `slot`'s craft: locate it on the track, run the pads, and
     /// run the force law with `controls`.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn step_player(
         &mut self,
         slot: usize,
@@ -643,6 +650,20 @@ impl SimRace {
         slot == self.player_slot()
             || (self.outcome.seat.is_none() && self.sim.world.person_flown(slot))
     }
+}
+
+/// Whether a race of `mode` can raise the zone milestone announcement [`Race::player_step`]
+/// queues.
+#[cfg(feature = "sound")]
+pub(crate) fn raises_milestones(mode: oag_race::Mode) -> bool {
+    mode.counts_zones()
+}
+
+/// Whether it can raise the speed-class one too: on a title whose zone-to-stage ladder is
+/// recovered.
+#[cfg(feature = "sound")]
+pub(crate) fn raises_classes(mode: oag_race::Mode, stages: Option<&oag_title::ZoneStages>) -> bool {
+    raises_milestones(mode) && stages.is_some()
 }
 
 /// Whether this tick's contact sets the original's `0x20` bit of `craft+0x860`

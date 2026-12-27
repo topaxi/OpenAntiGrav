@@ -77,6 +77,7 @@ pub mod radar;
 pub mod retro;
 pub mod reverse_view;
 mod runtime;
+pub mod safe_area;
 mod score_over;
 pub mod score_popup;
 pub mod score_rows;
@@ -89,6 +90,8 @@ pub mod sprite;
 pub mod start_countdown;
 pub mod start_word;
 mod sub_weapon;
+// The console targets link no SVG renderer (`svg_absent.rs`).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), path = "svg_absent.rs")]
 pub mod svg;
 pub mod sway;
 mod text_rules;
@@ -988,6 +991,9 @@ pub struct Readout {
     /// The Eliminator's kill target, resolved: the number in `KILLS (5)`.
     /// Zero in every other mode. See [`kill_tags::header`].
     pub kill_target: u32,
+    /// Ticks left on a timed Eliminator's clock, held at zero once it has run out; `None` for a
+    /// race with no time limit. See [`score_over`].
+    pub time_left_ticks: Option<u64>,
     /// Whether [`Self::kill_tags`] count a score and [`Self::kill_target`] is a score target:
     /// the race's own law, not the title's. See [`score_rows`].
     pub score_rows: bool,

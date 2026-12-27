@@ -223,6 +223,10 @@ pub fn icon_key(icon: &str, step: usize) -> String {
     format!("{icon}@{step}")
 }
 
+/// What a row too long for the screen at the disc's pitch keeps free at each side.
+/// **Chosen, not measured**: the disc authors no row that long.
+const ROW_MARGIN: f32 = 20.0;
+
 /// Where the column's tiles sit, in the order [`Frontend::set_extra_tiles`]
 /// was given them. **Chosen, not measured** - see the module docs. The
 /// 122x96 is the tick's own authored size; the 20-unit gap between them
@@ -256,6 +260,8 @@ pub struct TouchState {
     /// moves or clicks. The original's touch grids draw no focus at all (see
     /// the module docs).
     pub pad_cursor: bool,
+    /// `2048extras` has no base manual, see [`Frontend::set_release_serial`].
+    pub(super) extras_manual_hidden: bool,
     /// Keep the original's own set of controls, for a frame compared against it: no pad focus
     /// and none of this build's additions, see [`Frontend::use_original_controls`].
     pub original_controls: bool,
@@ -420,8 +426,9 @@ impl Frontend {
     }
 
     /// Puts each of `ours` after the last labelled tile of the screen, at the pitch of the
-    /// last two, and before the unlabelled tick the pad leaves by. One that would leave the
-    /// screen, or a row of fewer than two tiles to read a pitch from, is not drawn.
+    /// last two, and before the unlabelled tick the pad leaves by. A row that would then
+    /// leave the screen closes up to fit it. A row of fewer than two tiles to read a pitch
+    /// from takes none.
     fn follow_the_row<'a>(&self, tiles: &mut Vec<Tile>, ours: impl Iterator<Item = &'a ExtraTile>) {
         for extra in ours {
             let row: Vec<usize> = (0..tiles.len())
@@ -431,10 +438,20 @@ impl Frontend {
                 continue;
             };
             let [x, y, width, height] = tiles[last].rect;
-            let next = x + (x - tiles[before].rect[0]);
-            if next <= x || next + width > self.space().size.0 {
+            let pitch = x - tiles[before].rect[0];
+            if pitch <= 0.0 {
                 continue;
             }
+            let next = if x + pitch + width <= self.space().size.0 {
+                x + pitch
+            } else {
+                // The whole row, ours included, closes up to an equal pitch across the screen.
+                let pitch = (self.space().size.0 - 2.0 * ROW_MARGIN - width) / row.len() as f32;
+                for (slot, &at) in row.iter().enumerate() {
+                    tiles[at].rect[0] = ROW_MARGIN + slot as f32 * pitch;
+                }
+                ROW_MARGIN + row.len() as f32 * pitch
+            };
             tiles.insert(
                 last + 1,
                 Tile {
@@ -501,6 +518,7 @@ impl Frontend {
                 })
             })
             .collect();
+        self.lay_out_extras(&mut tiles);
         self.follow_the_row(
             &mut tiles,
             extra.iter().filter(|tile| tile.screen.is_some()).copied(),

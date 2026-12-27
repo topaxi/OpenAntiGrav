@@ -65,7 +65,7 @@ const XP: i64 = 4_000_000;
 /// alone fall short of the pass.
 fn to_the_pass() -> String {
     let fire = "ticks 190; press square; ".repeat(36);
-    format!("{INTO_THE_EVENT}; {fire} ticks 4200; press start; ticks 30")
+    format!("{INTO_THE_EVENT}; {fire} until event_medal=bronze within 4200; press start; ticks 30")
 }
 
 /// Drives `script`, and answers the last state line, the records left and the log.

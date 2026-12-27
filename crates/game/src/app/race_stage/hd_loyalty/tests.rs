@@ -42,16 +42,18 @@ fn the_hd_award_is_not_pulses() {
     };
     // HD: (2 * 15 + 1 * 30 + 3 * 5) * 2 on the missing (easy) rung.
     assert_eq!(hd_award(tallies), 150);
-    let pulse = super::super::endrace::loyalty_award(super::super::endrace::LoyaltyInputs {
-        mode: oag_race::Mode::Eliminator,
-        laps: 2,
-        perfect_laps: 0,
-        kills: 1,
-        zones: 3,
-        perfect_zones: 0,
-        difficulty: None,
-        suggested_ship: false,
-    });
+    let pulse = oag_raceplay::campaign::loyalty::loyalty_award(
+        oag_raceplay::campaign::loyalty::LoyaltyInputs {
+            mode: oag_race::Mode::Eliminator,
+            laps: 2,
+            perfect_laps: 0,
+            kills: 1,
+            zones: 3,
+            perfect_zones: 0,
+            difficulty: None,
+            suggested_ship: false,
+        },
+    );
     assert_eq!(pulse, 2 * 10 + 30 + 3 * 10);
     assert_ne!(hd_award(tallies), pulse);
 }

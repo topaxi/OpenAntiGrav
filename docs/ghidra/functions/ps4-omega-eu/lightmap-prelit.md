@@ -162,7 +162,8 @@ channel.
 
 - **The shadow-light factor.** In the hand-read shader the prelit term is
   multiplied by `0.75 + 0.25 * sat(N . shadowLightDirection) + shadowLightSpecularDiffuse.y *
-  sat(R . shadowLightDirection)^shadowLightSpecularDiffuse.x`. All 4,664 nova
+  sat(R . shadowLightDirection)^shadowLightSpecularDiffuse.x` (wired for the vertex-lit surfaces
+  too). All 4,664 nova
   shaders declare `shadowLightDirection`, but the `0.75` and `0.25` literals
   appear in only 1,780 of them, so the factor is **general in presence and not in
   one fixed form**. The patch's `.EnvSettings` authors `Lighting.ShadowLight
@@ -173,8 +174,63 @@ channel.
   carries the authored `Lighting.ShadowLight direction` and `specular power scale`, which equal the live read
   ([`panel-displacement.md`](panel-displacement.md)). The other lightmapped families (the panel-map road, the
   `diffuse_normal_specular` brick) are not given the factor yet.
-- **Vertex-colour variant** (above): the same curve, on a path whose role bits
-  the PS4 material container does not yet provide.
+- ~~**Vertex-colour variant**~~: wired, "The vertex-lit permutation" below.
+
+## The vertex-lit permutation
+
+2026-12-26, static: the GCN programs inside the circuit `.rcsmaterial` files (`gcn_dump`) against
+frames of the original (the `wipeout_pc` native port). A circuit material's vertex program takes
+`NOVAColor` and lays `novaScaleBiasPower.x * rgb^.z + .y` on it, passing `NOVAColor.a` on. The pixel
+program it pairs with on an unlightmapped surface declares `liveLighting0diffuse` and
+`shadowLightDirection` and **no** `constantAmbientColour`, so
+`colour = albedo * (sun * N.L * a + shadowLightFactor * prelit) + specular`. Confidence 82 (the
+arithmetic is read from the shaders; the pictures agree).
+
+The curve is consumed only where the material's own pixel programs read the light: the emissive,
+sign, video-screen and billboard families compile the same vertex program and ignore it, so the loader
+asks each file for a pixel program that names the sun and neither `constantAmbientColour` nor
+`novaScaleBiasPower` nor the lightmap (`oag_mesh::mesh::rcs::psp2`'s `vertex_lit`). Before, these
+surfaces took the constant ambient, whose colour is violet on several circuits (Modesto Heights
+`0.31 0.26 0.71`, Amphiseum `0.75 0.61 0.93`).
+
+`dc_diffusetexturealphaemissive` (Moa Therma's hoardings) ends its vertex-lit program
+`D * light + D` and writes the texel's alpha out, the add 2048's program has
+([`2048-material-params.md`](../../../formats/2048-material-params.md), "The reflective window and the
+awning"). **Ported** (confidence 80).
+
+**2048**: checked, applies, wired already (no power term); all 27 2048-vita pairs are pixel-identical
+across this change. **HD**: checked, differs: HD draws these circuits from `.gtf`/RSX programs, a
+separate path.
+
+## The fog-only pictures
+
+Signs, billboards, emissive textures and video screens whose picture programs declare only
+`fogColour` and `fadeResCoeffs` draw `rgb = picture` under fog with no light; the loader draws them
+unlit (`vertex_lit::reads_only_fog`, Zone permutations and lightmap or shadow-map passes excluded).
+Confidence 80: the constant lists are read; the arithmetic was read instruction by instruction for
+`sign_emissive_glow` only. The front-end flyers, weapon glows and Zone
+video screens fall under the same rule; those outside the race circuits are **checked by program only,
+not by picture**. 2048 takes its own list (`vita_slots::is_vita_unlit_emissive`): **checked, differs** (Vita
+programs, not GCN).
+
+## The two-pair sign
+
+`sign_emissive_glow2uv` (Modesto's lettering): the vertex program moves `Uv1`'s `v` by `time * 0.2`,
+and the pixel program ends `T1 * VertexColour1 + constantAmbientColour * T2` (the lit variants add the
+sun on `T2`). That is 2048's `pair_scroll` row, taken on PS4 for this stem. Confidence 80.
+**Ported** from 2048.
+
+## The light cone
+
+`dc_lightcone` (Amphiseum, Talon's Junction) is HD's program on the real vertex normal:
+`rgb = noise * EmmColour` under fog, `alpha = Constant1 * noise * ramp(N.V)` with `noise` =
+`Texture1.r`, `ramp` = `Texture2.r`, and no predicate on the ramp tap on either circuit. Amphiseum
+authors no `EmmColour` (1) and `Constant1` 0.49596; Talon's Junction authors `EmmColour` 4.59 and
+`Constant1` 1. Confidence 80 on the arithmetic. **The additive blend (`SRC_ALPHA`, `ONE`) and the sRGB
+decode of both taps are HD's, inherited**: the file authors neither. The shader clamps the colour as
+HD's does, where Omega's target is HDR: **chosen, not measured** ([`rcsmaterial.md`](../../../formats/rcsmaterial.md),
+"HD's light cone was a grey wedge"). 2048: **not checkable**, neither cone name is in the Vita
+`data.psarc` listing ([`rcsmaterial.md`](../../../formats/rcsmaterial.md), "2048 / Omega check").
 
 ## The `Tonemap.*` block: parsed, with no consumer found
 

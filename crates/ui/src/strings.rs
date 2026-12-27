@@ -123,7 +123,9 @@ fn built_in(language: &str) -> Option<&'static str> {
 }
 
 /// The embedded per-title file of disc-keyed translations, for a `namespace`
-/// a title's front end names and a `language`.
+/// a title's front end names and a `language`. A console build opens neither HD
+/// nor 2048, so it leaves their files out (`docs/tools/releases.md`, "What a
+/// console build leaves out").
 fn built_in_disc(namespace: &str, language: &str) -> Option<&'static str> {
     let is = |name: &str| language.eq_ignore_ascii_case(name);
     match namespace {
@@ -136,12 +138,15 @@ fn built_in_disc(namespace: &str, language: &str) -> Option<&'static str> {
         "pure" if is("PortugueseBR") => Some(include_str!(
             "../../../assets/ui/strings/disc/pure/portuguesebr.toml"
         )),
+        #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
         "hd" if is("PortugueseBR") => Some(include_str!(
             "../../../assets/ui/strings/disc/hd/portuguesebr.toml"
         )),
+        #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
         "2048" if is("PortugueseBR") => Some(include_str!(
             "../../../assets/ui/strings/disc/2048/portuguesebr.toml"
         )),
+        #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
         "2048" if is("German") => Some(include_str!(
             "../../../assets/ui/strings/disc/2048/german.toml"
         )),

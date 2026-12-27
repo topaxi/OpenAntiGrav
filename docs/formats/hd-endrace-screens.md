@@ -263,7 +263,7 @@ project's build reuses `MenuOption` unchanged for HD rather than inventing a
 parallel enum. `quit_tournament`/`return_to_lobby`/`view_MP_again` have no
 `MenuOption` variant and are not drawn - Tournament and multiplayer, neither
 implemented by this engine, the same "a cell whose mode maps to nothing must
-not launch" rule [`race_mode_for_cell`](../../crates/game/src/campaign.rs)
+not launch" rule [`race_mode_for_cell`](../../crates/raceplay/src/campaign.rs)
 already applies elsewhere.
 
 There is **no ghost row on this screen at all** (`GhostLine1`/`GhostLine2`/

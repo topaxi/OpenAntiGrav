@@ -90,6 +90,46 @@ fn an_unscaled_heads_particles_ride_the_bolt() {
     }
 }
 
+/// What is left of a head once its bolt is gone: its live particles finish, unless the title
+/// ends the effect whole.
+#[test]
+fn a_gone_bolts_head_leaves_nothing_where_the_title_ends_it_whole() {
+    for whole in [false, true] {
+        let mut race = grid_with_a_head(true);
+        let mut head = race
+            .view
+            .handles
+            .get(Trigger::PlasmaFlare)
+            .cloned()
+            .expect("lent");
+        Arc::make_mut(&mut head).ends_whole = whole;
+        race.view.handles =
+            std::mem::take(&mut race.view.handles).lending(Trigger::PlasmaFlare, Some(head));
+        tick(&mut race);
+        tick(&mut race);
+        race.core.sim.world.projectiles.slots[0].kind = None;
+        tick(&mut race);
+        let (additive, _) = race.view.stage.vertices(Vec3::X, Vec3::Y);
+        assert_eq!(additive.is_empty(), whole, "ends whole: {whole}");
+    }
+}
+
+#[test]
+fn the_titles_whose_plasma_ends_its_effects_whole() {
+    use oag_title::engine_effects::PLASMA_CHARGING_EFFECT;
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert_eq!(
+            title.effects.ends_whole,
+            [PLASMA_FLARE_EFFECT, PLASMA_CHARGING_EFFECT],
+            "{}",
+            title.name
+        );
+    }
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        assert!(title.effects.ends_whole.is_empty(), "{}", title.name);
+    }
+}
+
 /// 2048's own events leave the release effect where it was spawned; its HD and Fury campaigns,
 /// and HD itself, ride the muzzle node.
 #[test]

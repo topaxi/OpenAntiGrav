@@ -59,6 +59,7 @@ pub fn hash_world(world: &World) -> u64 {
 /// Separate from [`hash_world`] so a caller with more state of its own - the
 /// composition root, with its pad timers - folds the two into one value rather
 /// than hashing a hash.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 pub fn write_world(hasher: &mut StateHasher, world: &World) {
     let World {
         tick,
@@ -331,6 +332,7 @@ fn write_ship(hasher: &mut StateHasher, ship: &Ship) {
         standing,
         autopilot_timer,
         handback,
+        weapon_shield,
         pending_slowdown,
         pending_thrust_scale,
         quake_lift,
@@ -387,6 +389,12 @@ fn write_ship(hasher: &mut StateHasher, ship: &Ship) {
     hasher.write_f32(*autopilot_timer);
     if *handback {
         hasher.write_u8(0x68);
+    }
+    if *weapon_shield != crate::weapon_shield::WeaponShield::default() {
+        let crate::weapon_shield::WeaponShield { seconds, heard } = weapon_shield;
+        hasher.write_u8(WEAPON_SHIELD_TAG);
+        hasher.write_f32(*seconds);
+        hasher.write_u8(u8::from(*heard));
     }
     // The same shape as `autopilot_timer` above: zero through every scenario the
     // gate runs, because none of them fires a weapon, so it is a fixed run of
@@ -666,6 +674,8 @@ const QUAKE_ARMED_TAG: u8 = 0xB7;
 const GIFT_TIMER_TAG: u8 = 0x6C;
 /// [`PadMeter`](crate::pad_meter::PadMeter), written only once it has moved.
 const PAD_METER_TAG: u8 = 0x6D;
+/// Written only while a weapon's Shield runs, so a race without one hashes as before.
+const WEAPON_SHIELD_TAG: u8 = 0x73;
 
 fn write_held(hasher: &mut StateHasher, held: &Held) {
     let Held {
@@ -834,6 +844,7 @@ fn write_quake(hasher: &mut StateHasher, quake: &Option<Wave>) {
                 slowdown_time,
                 hit,
                 age,
+                fronts,
             } = wave;
             hasher.write_u8(*owner);
             hasher.write_f32(*progress);
@@ -844,8 +855,26 @@ fn write_quake(hasher: &mut StateHasher, quake: &Option<Wave>) {
             for latch in hit {
                 hasher.write_u8(u8::from(*latch));
             }
+            // Written only on a circuit that forks, so a wave on any other hashes as it did.
+            if let Some(fronts) = fronts {
+                write_quake_front(hasher, &fronts.lead);
+                if let Some(second) = &fronts.second {
+                    write_quake_front(hasher, second);
+                }
+            }
         }
     }
+}
+
+fn write_quake_front(
+    hasher: &mut StateHasher,
+    front: &oag_weapons::projectile::quake::fronts::Cursor,
+) {
+    let oag_weapons::projectile::quake::fronts::Cursor { path, node, past } = front;
+    hasher.write_u8(1);
+    hasher.write_u32(u32::from(*path));
+    hasher.write_u32(u32::from(*node));
+    hasher.write_f32(*past);
 }
 
 /// [`write_quake`]'s shape: a discriminant byte, then every field.

@@ -221,6 +221,16 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, holo_layers);
+    let gantry = super::gantry_hologram::gantry_hologram(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut looks),
+        (&mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, gantry);
     // A screen-grab refraction claims its slots last, for the same reason:
     // it writes an entry into the table.
     super::refraction::refraction(
@@ -259,7 +269,7 @@ pub(super) fn material_setup(
     super::mag_wave::merge(&mut mag_emissive, ice_masks);
     // Sebenco's snow-capped rock binds six pictures: its mask third, the snow's normal
     // fourth, the rock and its normal fifth and sixth, and three entries.
-    let snow = super::snow_rock::snow_rock(
+    let mut snow = super::snow_rock::snow_rock(
         model,
         &material_variants,
         textures,
@@ -268,8 +278,29 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    // Its ice tunnel takes the same bindings but the rock, on slots of its own.
+    super::ice_tunnel::ice_tunnel(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        (&mut skins, &mut snow),
+        &mut emissive,
+        report,
+    );
     super::mag_wave::merge(&mut mag_emissive, snow.mask);
     super::mag_wave::merge(&mut wave_maps, snow.snow_normal);
+    // Tech de Ra's rock binds its normal map third and its rock fifth, with its own entries.
+    let rocks = super::rock_blend::rock_blend(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        &mut skins,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, rocks.normal);
     // `nr_twinblend` binds its wipe third and its bars fourth, and writes one entry.
     let twin = super::twin_blend::twin_blend(
         model,
@@ -293,6 +324,16 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, statics);
+    // The curved banners' art and pattern take the albedo and second bindings.
+    super::banner_art::banner_art(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        (&mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
     // The UV-distortion banner binds its logo third and writes two consecutive entries.
     let overlays = super::uv_overlay::uv_overlay(
         model,
@@ -308,8 +349,11 @@ pub(super) fn material_setup(
     // none of the families above.
     let (hull_maps, mut material_tangent) =
         super::hull_normal::hull_normal(model, &material_variants, textures, &mag_emissive, report);
-    for (tangent, snow) in material_tangent.iter_mut().zip(&snow.tangent) {
-        if *snow && !tangent.carried() {
+    for (tangent, (snow, rock)) in material_tangent
+        .iter_mut()
+        .zip(snow.tangent.iter().zip(&rocks.tangent))
+    {
+        if (*snow || *rock) && !tangent.carried() {
             *tangent = crate::mesh::TangentFrame::Raw;
         }
     }
@@ -500,8 +544,20 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
-    // The cloud plate and the grass under the glass floors, the smoke map third.
-    let smoke_maps = super::layered_ground::layered_ground(
+    // The cloud plate, the cloud overlay, the grass and the traffic under the glass floors.
+    let (under_thirds, under_fourths) = super::layered_ground::layered_ground(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        (&mut material_slots, &mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, under_thirds);
+    super::mag_wave::merge(&mut wave_maps, under_fourths);
+    // The specular colour, sky reflection and emissive of `lambert_spec_mult` and its siblings.
+    let spec_emissives = super::spec_mult::spec_mult(
         model,
         &material_variants,
         textures,
@@ -510,7 +566,7 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    super::mag_wave::merge(&mut mag_emissive, smoke_maps);
+    super::mag_wave::merge(&mut mag_emissive, spec_emissives);
     // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
     let falls = super::falls::falls(
         model,
@@ -567,6 +623,18 @@ pub(super) fn material_setup(
         super::mag_wave::merge(&mut mag_emissive, lit.third);
         super::mag_wave::merge(&mut wave_maps, lit.fourth);
     }
+    // `d_s_n_r`'s specular map, on the slots no program above holds.
+    let (reflection_maps, reflection_fourths) = super::alpha_emissive::specular_reflection(
+        model,
+        &material_variants,
+        textures,
+        (&mag_emissive, &wave_maps, &material_tangent),
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, reflection_maps);
+    super::mag_wave::merge(&mut wave_maps, reflection_fourths);
     // A Detonator medal takes its slot and two entries, its probe as its picture and its normal
     // map third. Last: the water family would otherwise claim its slot and drop its picture.
     let medal_maps = super::medal::medal(
@@ -579,6 +647,7 @@ pub(super) fn material_setup(
     );
     super::mag_wave::merge(&mut mag_emissive, medal_maps);
     let (mut fifth_maps, mut sixth_maps) = (snow.rock, snow.rock_normal);
+    super::mag_wave::merge(&mut fifth_maps, rocks.rock);
     super::mag_wave::merge(&mut fifth_maps, chevron_emasks);
     super::mag_wave::merge(&mut sixth_maps, chevron_waves);
     MaterialSetup {

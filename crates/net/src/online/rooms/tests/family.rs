@@ -298,6 +298,7 @@ fn a_family_ship_is_taken_in_a_shared_room_though_the_servers_list_has_none() {
             classes: vec!["RAPIER".into()],
             absent: Vec::new(),
             modes: vec!["single_race".into()],
+            class_rules: &[],
         }],
         ..Config::default()
     });
@@ -321,6 +322,7 @@ fn a_family_ship_the_servers_image_lacks_is_refused() {
             classes: vec!["RAPIER".into()],
             absent: vec!["Feisar_c1".into()],
             modes: vec!["single_race".into()],
+            class_rules: &[],
         }],
         ..Config::default()
     });

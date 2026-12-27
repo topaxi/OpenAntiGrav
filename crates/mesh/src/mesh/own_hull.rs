@@ -12,6 +12,11 @@ use oag_vex::vex;
 
 use super::{Bounds, DrawCall, Flap, GpuVertex, LodGroups, Model};
 
+// The console targets link no glTF reader.
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "own_hull/read_absent.rs"
+)]
 mod read;
 pub use read::{ReadError, parse};
 
@@ -424,7 +429,7 @@ fn emit(model: &mut Model, transform: Mat4, node: u32, surface: &Surface, templa
             vertices: base..model.vertices.len() as u32,
         },
         bounds: Bounds { centre, radius },
-        depth_point: template.draw.depth_point.map(|_| centre),
+        depth_point: template.draw.depth_point.map(|at| at.moved_to(centre)),
         node: Some(node),
         ..template.draw.clone()
     };
@@ -455,6 +460,7 @@ impl Model {
             pad_bars: Vec::new(),
             airbrakes: [None, None],
             stray_looks: Vec::new(),
+            clamp_textures: false,
             ..self.clone()
         };
         model.caustic.draws.clear();

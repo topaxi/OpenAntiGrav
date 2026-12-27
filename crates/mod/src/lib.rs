@@ -15,21 +15,27 @@
 //! [`docs/tools/mods.md`]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/tools/mods.md
 
 pub mod campaign;
+// The console targets read no mods from files (`container_absent.rs`), only the embedded ones.
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "container_absent.rs"
+)]
 mod container;
 mod discover;
 pub mod extras;
 mod manifest;
-#[cfg(not(target_arch = "wasm32"))]
+mod origin;
+#[cfg(not(any(target_arch = "wasm32", target_os = "psp", target_os = "horizon")))]
 pub mod pack;
 mod revision;
 pub mod rumble;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "psp", target_os = "horizon")))]
 pub mod share;
 mod shipped;
 pub mod texture_file;
 pub mod texture_pack;
 
-pub use container::{Container, Origin, Stamp};
+pub use container::Container;
 pub use discover::{
     EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, candidates, load,
     mods_search_path, register_packaged, search, user_mods_dir,
@@ -39,6 +45,7 @@ pub use manifest::{
     Manifest, MedalSource, ModEffect, PackFormat, Rules, SCHEMA_KIND, SCHEMA_MAJOR, TexturePack,
     Track,
 };
+pub use origin::{Origin, Stamp};
 pub use revision::checkout_head;
 pub use shipped::shipped_files;
 
@@ -54,6 +61,7 @@ pub enum Error {
         source: std::io::Error,
     },
     /// The container is not a readable zip, or an entry in it is not.
+    #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
     #[error("{origin}: {source}")]
     Zip {
         /// The mod's path.

@@ -593,7 +593,11 @@ pub fn hd_cell_draw_list(
             )),
             "Event" => Some(cell_title(cell, strings)),
             "Track" => Some(hd_track_line(cell, circuit_names, strings)),
-            "Speed Class" if cell.mode != Mode::Zone => Some(cell.class.clone()),
+            "Speed Class" if cell.mode != Mode::Zone => Some(
+                model
+                    .class_word()
+                    .map_or_else(|| cell.class.clone(), str::to_string),
+            ),
             "Speed Class" => None,
             "Weapons" => {
                 let id = if cell.weapons { "FE_ON" } else { "FE_OFF" };

@@ -33,6 +33,7 @@ pub mod autopilot_engine;
 pub mod boot;
 pub mod campaign;
 pub mod canvas_shape;
+pub mod clouds;
 pub mod contact_cue;
 pub mod craft_laws;
 pub mod cross_play;
@@ -73,6 +74,7 @@ pub mod profile;
 pub mod prompts;
 pub mod race;
 pub mod race_song;
+mod recorded;
 pub mod recovery;
 pub mod rumble;
 pub mod save_icon;
@@ -183,6 +185,10 @@ pub struct Title {
     /// pack the engine cannot read is news to its player. Only Pure's own: the scan is
     /// title-agnostic and finds the same zips for every start.
     pub mounts_pure_dlc: bool,
+    /// The render pipelines this title's races ask for, recorded from its circuits and compiled
+    /// while the player is in the menus (`docs/architecture/load-time.md`, "A race's shaders
+    /// compile while the player is in the menus"). `None` compiles nothing early.
+    pub race_pipelines: Option<&'static str>,
     /// This title's front end, or `None` when none of it has been recovered. See
     /// [`FrontEnd`] for why layout and boot chain are one field and why `None` is
     /// a measurement.
@@ -250,6 +256,8 @@ pub struct Title {
     pub weapon_pad_sets: Option<pre_race::Sourced<weapon_pad::WeaponPadSets>>,
     /// Which of the ways a craft is put back this title has. See [`recovery::ResetEnables`].
     pub reset_enables: recovery::ResetEnables,
+    /// How long the airborne and distance triggers wait, by circuit. See [`recovery::CircuitClocks`].
+    pub reset_clocks: recovery::CircuitClocks,
     /// How a destroyed craft's sequence runs. See [`destroyed::DestroyedCraft`].
     pub destroyed: pre_race::Sourced<destroyed::DestroyedCraft>,
     /// How a craft's contact with the track or another craft is heard. See
@@ -408,6 +416,9 @@ pub struct Title {
     /// Whether a circuit's rain and snow are played, and so whether the weather
     /// setting is offered. See [`weather::Weather`].
     pub weather: weather::Weather,
+    /// How a circuit's `cloudGroup` nodes are drawn, `None` where the title's
+    /// draw is unread or it has none.
+    pub clouds: Option<clouds::CloudLook>,
     /// Whether the water setting has anything to change here, and the surfaces its
     /// `enhanced` law is drawn on. See [`water::Water`].
     pub water: water::Water,
@@ -605,6 +616,9 @@ pub struct FrontEnd {
     /// the EU base-plus-patch pair is the only one this project holds). **Chosen,
     /// not measured.**
     pub assumed_release: Option<&'static str>,
+    /// The releases, by disc serial, whose executable hides the base MANUAL tile on the
+    /// EXTRAS screen (`docs/formats/2048-frontend.md`, "The EXTRAS row").
+    pub manual_hidden_serials: &'static [&'static str],
     /// The namespace under `assets/ui/strings/disc/` holding this project's
     /// translations of this title's disc text, keyed by its idstrings. `None` for
     /// a title nobody has translated: Pure, HD and Omega reuse id spellings, so a

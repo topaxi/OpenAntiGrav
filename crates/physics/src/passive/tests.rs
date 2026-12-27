@@ -282,3 +282,37 @@ fn pures_grounded_drag_is_half_pulses() {
         quadratic_drag(velocity, 60.0, false, DRAG_GROUND)
     );
 }
+
+/// Omega's in-air levelling turns the higher wing down, about the forward axis alone, and only
+/// while no probe touches and the craft is upright.
+#[test]
+fn the_air_roll_levelling_lowers_the_higher_wing_off_the_ground_only() {
+    let (sin, cos) = oag_core::math::sin_cos(0.15);
+    let roll = oag_core::math::Quat::from_xyzw(0.0, 0.0, sin, cos);
+    let (up, right, forward) = (roll * Vec3::Y, roll * Vec3::X, -Vec3::Z);
+    assert!(right.y > 0.0, "the right wing is the higher one");
+    let torque = air_roll_level(up, right, forward, 0.0, 5.0);
+    assert_eq!(torque, forward * (right.y * 5.0));
+    // `d(right)/dt = torque x right` points down.
+    assert!(torque.cross(right).y < 0.0);
+
+    assert_eq!(air_roll_level(up, right, forward, 0.25, 5.0), Vec3::ZERO);
+    assert_eq!(air_roll_level(-up, right, forward, 0.0, 5.0), Vec3::ZERO);
+    assert_eq!(air_roll_level(up, right, forward, 0.0, 0.0), Vec3::ZERO);
+}
+
+/// Omega's rolling resistance is the constant one from `2` units/s up and the speed itself below,
+/// so it meets at the boundary and vanishes at rest.
+#[test]
+fn the_fading_rolling_resistance_follows_the_speed_below_its_own_size() {
+    let fast = Vec3::new(0.0, 0.0, -30.0);
+    assert_eq!(
+        fading_rolling_resistance(fast, 30.0),
+        rolling_resistance(fast, 30.0)
+    );
+    let slow = Vec3::new(0.5, 0.0, -0.5);
+    assert_eq!(fading_rolling_resistance(slow, 0.5), -slow);
+    let edge = Vec3::new(0.0, 0.0, -ROLLING_RESISTANCE);
+    assert_eq!(fading_rolling_resistance(edge, ROLLING_RESISTANCE), -edge);
+    assert_eq!(fading_rolling_resistance(slow, 0.0), Vec3::ZERO);
+}

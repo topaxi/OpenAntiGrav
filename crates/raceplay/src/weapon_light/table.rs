@@ -211,6 +211,12 @@ impl Race {
             .unwrap_or_else(|| self.projectile_position_between(slot, projectile))
     }
 
+    /// Whether `slot`'s shield shell is drawn: raised, and not seen from inside the hull, where the
+    /// cockpit sphere stands in for it and raises no light.
+    fn draws_shield_shell(&self, slot: usize) -> bool {
+        self.shield_of(slot).visible() && !self.view.hides_hull_of(&self.core, slot)
+    }
+
     /// Every weapon light of a title with a table, but the Cannon muzzle's, which needs the
     /// hulls ([`Self::cannon_muzzle_lights`]).
     pub(super) fn table_weapon_lights(&self, table: &WeaponLights) -> Vec<SpuLight> {
@@ -245,12 +251,29 @@ impl Race {
             self.leach_drain_points()
                 .map(|at| steady(at, table.leach_beam)),
         );
+        if self.core.sim.zone_battle().is_none() {
+            lights.extend(
+                (0..usize::from(self.core.sim.ship_count()))
+                    .filter(|&slot| {
+                        self.core.sim.ship_active(slot) && self.draws_shield_shell(slot)
+                    })
+                    .map(|slot| {
+                        let craft = self.view.ship_model_matrix_of(&self.core, slot);
+                        let up = craft.y_axis.truncate().normalize_or_zero();
+                        steady(
+                            craft.w_axis.truncate() + up * table.shield_lift,
+                            table.shield,
+                        )
+                    }),
+            );
+        }
         if self.core.sim.world.quake.is_some() {
-            let wave = self.view.quake_surface_drawn(&self.core);
-            let point = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
-            let (left, right) = (point(wave.point_a), point(wave.point_b));
-            if left != right {
-                lights.extend(quake_records(table, left, right, point(wave.up)));
+            for wave in self.view.quake_surface_drawn(&self.core) {
+                let point = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
+                let (left, right) = (point(wave.point_a), point(wave.point_b));
+                if left != right {
+                    lights.extend(quake_records(table, left, right, point(wave.up)));
+                }
             }
         }
         lights.extend(

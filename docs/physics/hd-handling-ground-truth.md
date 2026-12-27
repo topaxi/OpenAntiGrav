@@ -151,6 +151,7 @@ one batch of wall runs, the matching `oag-game` traces and a class-block dump. S
 Feisar concept1 (`--team feisar_c1 --variant concept1`), teleported to grid slot 0
 `(6.10, -51.91, -195.92)` facing +x after a 60-frame settle.
 
-**Omega**: no live craft to trace (shadPS4 gives no memory readout). The body damping is read
-off its executable and flown ([body-damping.md](../ghidra/functions/ps3-hdfury-eu/body-damping.md#the-other-titles)). Statically, the four-probe march is HD's (checked, applies, not wired; see
-[hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#omega-and-2048)).
+**Omega**: measured on its own (2026-12-21), step by step against the running original, on
+[omega-handling-ground-truth.md](omega-handling-ground-truth.md). It flies HD's four probes and
+HD's ramp clamp, and differs from HD's law as read in thirteen places
+([craft-update.md](../ghidra/functions/ps4-omega-eu/craft-update.md#what-is-omegas-own)).

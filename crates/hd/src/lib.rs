@@ -73,6 +73,24 @@ pub mod race;
 pub mod shockwave;
 pub mod zone_battle;
 
+/// The cloud draw, read on HD/Fury: the 512x512 `Wipeout_Clouds_C` atlas of
+/// 4x4 cells, `cloudshader`'s `TEX; MUL COL0`, and a fade over depth 10 to 80
+/// (`docs/ghidra/functions/psp-pulse-usa/clouds.md`, "HD/Fury").
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_C.gtf",
+    atlas_rows: 4,
+    cells: [(0, 4), (4, 6), (10, 6), (0, 1)],
+    depth_fade: Some(oag_title::clouds::DepthFade {
+        near: 10.0,
+        span: 70.0,
+    }),
+    linear_vertex_colour: true,
+    // `PartRender`'s blend 3, alpha `(ZERO, ONE_MINUS_SRC_ALPHA)`.
+    erases_glow_mask: true,
+    draws_in_zone: false,
+    draws_per_tick: 1.0,
+};
+
 /// Wipeout HD / Fury, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout HD",
@@ -89,6 +107,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: true,
     mounts_pure_dlc: false,
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     // **A watched order since 2026-09-05.** See `frontend::BOOT`'s provenance
     // and ADR-0025. This field held `None` until the type could carry the
@@ -229,6 +248,9 @@ pub const TITLE: &Title = &Title {
     photo_shot: Some(oag_title::photo::Accumulation::HD),
     // HD's own recovery is unread; Pulse's law.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout Pulse"),
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::PULSE),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::HD),
     contact_cues: oag_title::contact_cue::ContactCues::Impulse(
         oag_title::pre_race::Sourced::measured(HD_IMPULSE_LAW),
@@ -262,6 +284,7 @@ pub const TITLE: &Title = &Title {
     },
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: Some(CLOUDS),
     // The sea's taps are drawn under `original` (`docs/rendering/water.md`).
     water: oag_title::water::Water {
         original_differs: true,
@@ -321,6 +344,11 @@ pub const TITLE: &Title = &Title {
         // **Chosen, not measured**: HD measures one (`LeachBeamManager_Fire`, `weapon-instance-limits.md`);
         // it takes 2048's and Omega's eight as an intended divergence (maintainer, 2026-10-31).
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        // `Autopilot_Fire`, `Autopilot_Update` and `LeachBeamManager_Update` write no Shield timer:
+        // `ps3-hdfury-eu/shield.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::NONE,
+        ),
         // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law" and
         // "Where the wave stands".
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
@@ -437,7 +465,7 @@ pub const TITLE: &Title = &Title {
         near: 0.5,
         far: 5500.0,
         // `Billboard_CreateFromColour_q`'s pool order is not read on HD.
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,

@@ -562,7 +562,7 @@ pub(in crate::sfx) mod pause {
             landing_cue: true,
             speed_class: None,
             internal_view: false,
-            projectiles: oag_weapons::projectile::Projectiles::new().slots,
+            projectiles: &const { oag_weapons::projectile::Projectiles::new() },
             running: true,
             shielded: Default::default(),
             exploding: false,
@@ -570,7 +570,7 @@ pub(in crate::sfx) mod pause {
             autopilot_active: false,
             thrust_gated: false,
             sight: oag_race::sight::State::Absent,
-            quake_point: None,
+            quake_points: [None; 2],
             leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
         }
     }

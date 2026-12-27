@@ -19,6 +19,7 @@ import tomllib
 
 from . import artfile, f32, motionfile, padfile
 from .model import (
+    AIR_SECONDS,
     COLLISION_KINDS,
     HEADER_WORD,
     CollisionMesh,
@@ -449,6 +450,11 @@ def write_manifest(track, glb_name):
         lines.append(f"host = {_quote(track.host)}")
     if track.titles:
         lines.append("titles = [" + ", ".join(_quote(n) for n in track.titles) + "]")
+    if track.air_seconds is not None:
+        low, high = AIR_SECONDS
+        if not low <= track.air_seconds <= high:
+            raise TrackFileError(f"the time in the air is {low:g} to {high:g} seconds, not {track.air_seconds:g}")
+        lines.append(f"air_seconds = {float(track.air_seconds)!r}")
     lines += [
         f"glb = {_quote(glb_name)}",
     ]
@@ -487,6 +493,8 @@ def write_manifest(track, glb_name):
     if track.props:
         lines += ["", "[props]"]
         lines += [f"{_key(k)} = {float(track.props[k])!r}" for k in sorted(track.props)]
+    if track.previews:
+        lines += ["", "[preview]", "pictures = [" + ", ".join(_quote(n) for n in track.previews) + "]"]
     if track.art is not None:
         lines += ["", *artfile.manifest_lines(track.art)]
     else:
@@ -800,4 +808,6 @@ def read(manifest_path):
         triggers,
         list((m.get("channels") or {}).get("publishes", [])),
         _read_pad_rules(m),
+        t.get("air_seconds"),
+        previews=list((m.get("preview") or {}).get("pictures", [])),
     )

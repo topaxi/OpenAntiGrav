@@ -618,6 +618,14 @@ def channel_checks(out_dir):
     else:
         raise AssertionError("a trigger naming an unpublished channel was written")
     ctx.scene.oag_track_channels = channel
+    ctx.scene.oag_track_air_seconds = 0.5
+    try:
+        scene.write_track(ctx, path)
+    except trackfile.TrackFileError as e:
+        assert "1 to 60" in str(e), str(e)
+    else:
+        raise AssertionError("half a second in the air was written")
+    ctx.scene.oag_track_air_seconds = 6.5
     track = scene.write_track(ctx, path)
     assert [t.emits for t in track.triggers] == [channel] and track.channels == [channel]
     assert [a.on for a in track.art.animations] == [channel, None], [a.on for a in track.art.animations]
@@ -632,6 +640,7 @@ def channel_checks(out_dir):
     assert any(o.oag_on == channel for o in bpy.data.objects), "no imported object starts on the channel"
     assert any(o.oag_on_value == "2.0" for o in bpy.data.objects), "no imported object keeps its start value"
     assert bpy.context.scene.oag_track_channels == channel
+    assert again.air_seconds == bpy.context.scene.oag_track_air_seconds == 6.5
     path2 = os.path.join(out_dir, "channels.reexport.track.toml")
     scene.write_track(bpy.context, path2)
     same = open(path).read() == open(path2).read().replace("channels.reexport.glb", "channels.glb")

@@ -399,8 +399,9 @@ Title check: HD, 2048 and Omega: not checkable here, the lens is Pulse-only code
 - **The original updates at its frame rate**: the wind step is not scaled by `dt`, so on the
   PSP's 30 fps the fall is half as fast in time. Ours is 60 Hz.
 - **Other titles.** The PS2 disc authors `<Weather>` on `07`, `11` (not on the PSP disc) and
-  `14`; since 2026-10-17 it is loaded and reported there (`circuit_weather`), not yet seen on a
-  PS2 frame. Wipeout HD carries neither effect.
+  `14`; since 2026-10-17 it is loaded and reported there (`circuit_weather`). Compared on PS2 frames
+  2026-12-26: ours draws no mist on that disc ("Where PS2 keeps it in memory"). Wipeout HD carries
+  neither effect.
 - **The PS2 executable has the same law** (2026-10-04, static, confidence **75**). In
   `SCES_547.48` the `TrackStartup` parser `FUN_00146668` reads the same attribute list
   (`MistInside` at `0x002a46f8`, referenced at `0x00146870`). Under the same gate
@@ -411,3 +412,27 @@ Title check: HD, 2048 and Omega: not checkable here, the lens is Pulse-only code
   `0x5041805`). Nothing PS2-specific was run live. PS2 is corroboration only, so if the
   PS2 weather is wired, it plays the PSP law. Not wired: the PS2 port's circuits
   load no weather here.
+
+## Switching the weather off in a running race (2026-12-26)
+
+`ParticleSystem_DrawEmitterPool` (`0x08918bf8`) keeps the instance in `s0` and reads its resource at
+instance `+0x20`, then switches on resource `+0xb8`. The lens instance is node `+0x84`, the rain or snow instance
+node `+0x88`: writing `9` to each resource's `+0xb8` draws neither. The mist is switched off by writing `0` to
+the node's opacity and target (`+0x450`/`+0x454`) before `Weather_Update` runs, which copies the opacity into the
+overlay's `+0x94`. Checked on PPSSPP (software renderer): between two frames of one state at one stop, with and
+without the writes, the difference is the mist veil and the drops alone (`docs/tools/compare-page.md`, "Weather in
+a pair"). Confidence **90**.
+
+
+## Where PS2 keeps it in memory (2026-12-26)
+
+Read out of the EE RAM of 39 PCSX2 savestates on circuits `07`, `11` and `14` (`SCES_547.48`); `scripts/ps2_weather.py`
+finds it by shape. The overlay is the PSP's (constants `0.02, 1.0, 0.8` at `+0x88`, opacity `+0x94`, the layer fields
+at the PSP offsets), and the node holds the lens at `+0x84`, the rain or snow at `+0x88` and the overlay at `+0x90` as
+on PSP, but the opacity is at `+0x444` and its target at `+0x448`. Under a roof the target reads `0` and the lens is
+dry, as on PSP. Writing both to `0` and each effect resource's draw index to `9` removes the mist, rain, snow and
+drops from the frame. Confidence **85** for the node and the writes.
+
+Every state's two layers still hold what `WeatherMist_Construct` sets (phases `0` and `0.5`, no scroll, no turn), after
+the craft had been flown along the lap. So either the PS2 mist does not move, or its step keeps its state elsewhere;
+not read. The mist itself is very faint in the PS2 frame: about 0.5 of 255 in flat areas at opacity `0.3`.

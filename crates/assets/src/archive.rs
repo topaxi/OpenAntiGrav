@@ -275,6 +275,16 @@ impl Archive {
         }
     }
 
+    /// [`Archives::stored_in_image`](crate::Archives::stored_in_image) for this archive.
+    pub(crate) fn stored_in_image(&self, hash: u32) -> Option<(u64, u64)> {
+        let entry = self.entry(self.index_of_hash(hash)?).ok()?;
+        if !matches!(entry.compression, Compression::None) {
+            return None;
+        }
+        let at = self.source.image_offset()? + u64::from(entry.offset);
+        Some((at, u64::from(entry.size)))
+    }
+
     /// Uncompressed length of an entry, from the directory.
     pub fn entry_len(&self, index: usize) -> Result<u32> {
         Ok(self.entry(index)?.size_uncompressed)

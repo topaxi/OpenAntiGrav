@@ -59,6 +59,7 @@ fn offering() -> Config {
         teams: vec!["Feisar".into(), "Qirex".into()],
         absent: Vec::new(),
         modes: vec!["single_race".into()],
+        class_rules: &[],
     }];
     config
 }

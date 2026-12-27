@@ -50,6 +50,27 @@ impl BombPart {
     }
 }
 
+/// Which of the two gantry hologram programs a [`Surface::Gantry`] head row runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GantryKind {
+    /// The blended halo and strip: `colour` at `(overlay + bias) * mask`.
+    Glow { bias: f32, masked: bool },
+    /// The strip's glass: black at a constant alpha.
+    Film { alpha: f32 },
+    /// The lettering: a facing ramp, its probe reflection and the overlay.
+    Ramp,
+}
+
+/// 2048's own reading of `nr_greyscale2colour`: the cells come from the third binding at the
+/// second coordinate pair.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VitaCells {
+    /// The mix weight is `sat(2.998 (1 - N.V))`; otherwise `N.V`.
+    pub grazing: bool,
+    /// The sun's Phong power, `0.0` for a program with no specular.
+    pub power: f32,
+}
+
 /// A shader program, or the plain additive layer a row without one carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Surface {
@@ -106,7 +127,8 @@ pub enum Surface {
         weight: [f32; 3],
         picture: bool,
         diffuse_colour: Option<f32>,
-        picture_scale: f32,
+        /// The factor on the grab, after the program's closing `/2` where it has one.
+        grab_scale: f32,
         /// Whether the sample point and the light take the program's A/G normal map, bound
         /// third (`psp2::refraction`).
         bent: bool,
@@ -150,17 +172,49 @@ pub enum Surface {
         scale: f32,
         rock_exponent: f32,
     },
+    /// `cf_icetunnel`'s first row (`mesh::rcs::ice_tunnel`); its specular colour and the ice's
+    /// colour follow as [`Self::Constants`].
+    IceTunnel {
+        pale: [f32; 3],
+        exponent: f32,
+        scale: f32,
+    },
+    /// Tech de Ra's rock (`mesh::rcs::rock_blend`): the sand's tint and the specular exponent of a
+    /// blend, or the floor's tint. A blend's rock tint and specular colour follow as
+    /// [`Self::Constants`].
+    RockBlend {
+        tint: [f32; 3],
+        spec_power: f32,
+        floor: bool,
+    },
     /// `nr_twinblend`: the wipe scrolls at `rate` (`mesh::rcs::twin_blend`).
     TwinBlend { rate: f32 },
+    /// `nr_greyscale2colour`: the art, greyed and patterned by the cells (`mesh::rcs::banner_art`).
+    /// `vita` is `None` for HD's program and 2048's own law otherwise.
+    GreyscaleColour { vita: Option<VitaCells> },
+    /// `nr_lcd_strips_alpha`: the art lit and glinted through its noise, blended at `alpha`.
+    LcdStrips { alpha: f32 },
     /// `dc_hologramwithstatic` (`mesh::rcs::static_hologram`).
     StaticHologram {
         advert_rate: f32,
         static_rate: f32,
         alpha: f32,
     },
-    /// HD's emissive-in-alpha families; `specular_map` says the third binding is the specular
-    /// map (`mesh::rcs::alpha_emissive`).
-    PictureAlphaEmissive { tint: [f32; 3], specular_map: bool },
+    /// Tech De Ra's gantry holograms (`mesh::rcs::gantry_hologram`): the head row, its `rates`
+    /// `[stretch, drift, tile]`; the [`Surface::GantryColour`] rows follow it.
+    Gantry {
+        rates: [f32; 3],
+        scroll: f32,
+        kind: GantryKind,
+    },
+    /// One colour of a [`Surface::Gantry`] entry.
+    GantryColour { tint: [f32; 3] },
+    /// HD's emissive-in-alpha families, and the binding of the map that weights their specular
+    /// (`mesh::rcs::alpha_emissive`).
+    PictureAlphaEmissive {
+        tint: [f32; 3],
+        specular_map: LobeMap,
+    },
     /// HD's `uvdistortion_diff_vertexcol`: `VertexColour1 tint clouds diffuse.a` added to the
     /// lit diffuse, sampled at `diffuse_scale` times the coordinate (`mesh::rcs::uv_overlay`).
     UvDistort {
@@ -180,6 +234,42 @@ pub enum Surface {
     /// HD's `wes_grassvariant`: the albedo times the third binding, read at `scale` times the
     /// coordinate, plus `tint`.
     GrassGround { tint: [f32; 3], scale: f32 },
+    /// HD's `tech_de_ra_cloud_effect` (`rcs::layered_ground`): the albedo and the third binding,
+    /// scrolled at `first` and `second` along `u` and both at `rise` along `v` (texture units a
+    /// second), overlaid on each other and then on `tint`; its alpha is the mask on the second
+    /// coordinate set.
+    CloudOverlay {
+        tint: [f32; 3],
+        first: f32,
+        second: f32,
+        rise: f32,
+    },
+    /// HD's `emissive_alpha_heathaze_*` (`rcs::layered_ground`): the picture times `gain`, unlit,
+    /// its coordinate shifted by up to `wobble` hundredths by the noise bound third, read at
+    /// `tile` times the coordinate and scrolling `rate` a second.
+    HeatHaze {
+        gain: [f32; 3],
+        wobble: f32,
+        tile: f32,
+        rate: f32,
+    },
+    /// HD's `lambert_spec_*mult*` (`rcs::spec_mult`): the specular's colour, the sky reflection's
+    /// weight, both gated by the picture's alpha, and the weight of the emissive map bound third
+    /// (`0` where the program has none).
+    SpecMult {
+        specular: [f32; 3],
+        reflect: f32,
+        emissive: f32,
+    },
+    /// HD's `animating_traffic` (`rcs::layered_ground`): the picture times `intensity`,
+    /// scrolling `rate` a second along `u`, its specular map fourth at `exponent`, and the
+    /// headlights third times `lights`.
+    Traffic {
+        lights: [f32; 3],
+        exponent: f32,
+        intensity: f32,
+        rate: f32,
+    },
     /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
     /// moving `first` a second, the third binding `second`. `sum` adds the two
     /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha
@@ -372,6 +462,8 @@ pub enum Surface {
     VitaPhongSpecPow {
         tint: [f32; 3],
         picture: PhongPicture,
+        /// The program carries the shadow light's `s.w`: its cut of the sun and its lobe.
+        shadow_lobe: bool,
     },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
     /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
@@ -382,13 +474,18 @@ pub enum Surface {
     },
     /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
     VitaTintedEmissive { tint: [f32; 3], per_vertex: bool },
+    /// Omega's `fc06_lambert_emmissive_alpha_rt`: the unlit picture times its own alpha times
+    /// `tint`, black where the alpha is (`mesh::rcs::psp2::vita_slots`).
+    AlphaGlow { tint: [f32; 3] },
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
     VertexBlend,
     /// 2048's and Omega's tarmac and decal-lerp programs (`mesh::rcs::psp2::tarmac`): whether an
-    /// emissive picture is bound, and the dirt weight.
+    /// emissive picture is bound, the dirt weight, and `SpecPower` of the decal road's sun
+    /// highlight, `0` for none.
     Tarmac {
         emissive_picture: bool,
         dirt_weight: f32,
+        specular_power: f32,
     },
     /// Omega's snow: the Fresnel tint (strength times colour), its minimum and scale, and the
     /// diffuse wrap. Its two specular and detail rows follow as [`Self::Constants`].
@@ -427,6 +524,10 @@ pub enum Surface {
         noise_rate: f32,
         noise_scale: f32,
     },
+    /// `2048_magnetic_shield`, 2048's own shell (`mesh::rcs::psp2::shield_lightning`): the vertex
+    /// alpha scales the colour as well as the coverage, and on the Vita the coverage is the
+    /// texture's red squared.
+    MagneticShield { squared_coverage: bool },
     /// The picture-add families of 2048 and Omega (`mesh::rcs::psp2::emissive_add`): `scroll` is
     /// the scale lane, where the program has one.
     EmissiveAdd {
@@ -453,8 +554,19 @@ pub enum ChevronCombine {
     Centre,
 }
 
+/// Which binding holds the map a [`Surface::PictureAlphaEmissive`] multiplies its specular by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LobeMap {
+    None,
+    Third,
+    /// The third binding holds the material's normal map.
+    Fourth,
+    /// [`Self::Fourth`], and the glow is the picture times its own alpha (times the tint).
+    FourthSelfGlow,
+}
+
 /// What the fourth binding is to a [`Surface::VitaPhongSpecPow`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PhongPicture {
     /// Not bound: the gloss is the diffuse alpha.
     None,
@@ -464,6 +576,17 @@ pub enum PhongPicture {
     Specular,
     /// [`Self::Specular`], and the diffuse picture's own `D^2 D.a` added after the light.
     SpecularAlphaGlow,
+    /// Not bound: the diffuse's own square is both the specular's colour and added after the
+    /// light.
+    SelfGlow,
+    /// [`Self::Glow`], read at `(stretch u + rate time, v)`.
+    ScrolledGlow { stretch: f32, rate: f32 },
+    /// Not bound: the gloss is the diffuse alpha, and the normal map's alpha is the surface's
+    /// coverage.
+    NormalAlphaCovers,
+    /// The view's mirror image, `E(R.xy / 2 + 1/2)^2 D.a`, added after the light; the gloss is the
+    /// diffuse alpha.
+    Mirror,
 }
 
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.

@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, 2048]
-updated: 2026-12-23
-summary: "Wall contact matches HD's own; 2048 differs, its grind held; seam contacts, floor contacts, pair resolver, Zone friction open"
+updated: 2026-12-26
+summary: "Wall contact matches HD's own; 2048 differs, its grind held; seam contacts, floor contacts, Zone friction open"
 ---
 
 # HD's wall response: what the port left open
@@ -30,8 +30,6 @@ and a minute of HD's wall contact now matches the original's, so HD's grind play
   on Ubermall PHANTOM's 447 autopilot rows and Talon's Junction's 718 grid and ramp rows not one
   step put a floor contact (or a wall contact) through our resolver, and the grounded residual
   closes without one. A floor contact needs a craft that bottoms out.
-- **The two-body resolver is unread.** `Body_ResolveContactPair` (`0x000f7bc0`,
-  confidence 60) and `shipShipCofR = 1.0` drive craft-craft contacts; ours keeps Pulse's.
 - **Mode-masked friction.** `Collision_PairFriction` (`0x000be068`) returns `0.025`
   under game-mode mask `0x206040` (Zone and kin, not run live); ours always uses `0.035`.
   Re-read 2026-10-20 (`hd-zone-handling`): the craft-wall pair `(0 or 1, 3)` takes `*(table + 0x38)`
@@ -55,4 +53,3 @@ and a minute of HD's wall contact now matches the original's, so HD's grind play
    triangle ours drops.
 2. RPCS3: a hit on a Zone run, breakpoint `Collision_PairFriction`'s return, to measure
    the `0.025` branch.
-3. RPCS3: breakpoint `0x000f7bc0` on a craft-craft bump; read restitution and the split.

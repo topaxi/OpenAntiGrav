@@ -162,7 +162,19 @@ impl TrackEmitters {
         track: &str,
         blob: &[u8],
     ) -> Self {
-        let mut parsed = Self::parse(track, blob);
+        Self::parse(track, blob).resolve(archives, banks, track)
+    }
+
+    /// The other half of [`Self::load`], for a caller that lets the `.vex` go between the
+    /// two: it is megabytes, and the banks are read and decoded here.
+    #[must_use]
+    pub fn resolve(
+        mut self,
+        archives: &mut Archives,
+        banks: &oag_title::SoundBanks,
+        track: &str,
+    ) -> Self {
+        let parsed = &mut self;
         parsed.low_pass_off = circuit_low_pass_off(archives, track);
 
         // Read whole, parsed after: `sblk::Bank` borrows the blob.
@@ -353,7 +365,7 @@ impl TrackEmitters {
             ));
         }
 
-        parsed
+        self
     }
 
     /// How many emitters the listener is inside the radius (and cone) of this

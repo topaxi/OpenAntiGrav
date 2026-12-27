@@ -60,6 +60,7 @@ mod pre_race_voice;
 mod song_control;
 pub use now_playing::NowPlaying;
 pub use pause_pick::RacePlaylist;
+pub mod playlist;
 pub mod probe;
 mod race_music;
 mod race_order;
@@ -128,7 +129,7 @@ const PS2_MUSIC_PATH: &str = "54748/PS2MUSIC.WAD";
 /// track ([`oag_title::DeclaredTracks`]), but which one a menu or circuit
 /// plays is unestablished. [`Audio::race_index`] addresses the same order for
 /// the race playlist, starting one past this one ([`Audio::race_music_pick`]).
-const MUSIC_TRACK: usize = 0;
+pub const MUSIC_TRACK: usize = 0;
 
 /// Which release's encode of the soundtrack is played.
 ///
@@ -568,7 +569,7 @@ pub struct Audio {
     /// never reset by a visit to the menus.
     race_index: Option<usize>,
     /// `MUSIC ORDER` and the deck a random order plays by.
-    race_order: race_order::RaceOrder,
+    race_order: playlist::Playlist,
     /// What the now-playing display re-triggers on ([`Audio::now_playing`]): one more for every race
     /// song that starts, and for a source switch that lands another name. A resume, or a switch
     /// to the same name, does not count.
@@ -754,7 +755,7 @@ impl Audio {
             race_voice: None,
             race_from: None,
             race_index: None,
-            race_order: race_order::RaceOrder::new(settings.music_order),
+            race_order: playlist::Playlist::new(settings.music_order, race_order::DEFAULT_SEED),
             song_serial: 0,
             song_starts: 0,
             song: None,
@@ -1131,14 +1132,6 @@ impl Audio {
 /// Fixed at 60 like `oag_core::TickRate`, so a dump's length depends on the tick
 /// count alone.
 const TICK_HZ: u32 = 60;
-
-/// The index one past `index` in a soundtrack of `len` tracks, wrapping.
-///
-/// A free function so the wrap arithmetic is testable without a disc. `len == 0`
-/// leaves `index` alone rather than dividing by zero.
-fn next_race_index(index: usize, len: usize) -> usize {
-    if len == 0 { index } else { (index + 1) % len }
-}
 
 /// Reads one entry of `PS2MUSIC.WAD` off `source` and turns it into a sound.
 ///

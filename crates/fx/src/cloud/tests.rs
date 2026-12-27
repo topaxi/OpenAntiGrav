@@ -1,6 +1,18 @@
 use super::*;
 use oag_core::math::vec3;
+use oag_title::clouds::{CloudLook, DepthFade};
 use oag_vex::pvs::ALL_VISIBLE;
+
+/// Pulse's atlas and no depth fade, under a hand-built layer.
+fn two_rows() -> Layer {
+    Layer {
+        look: CloudLook {
+            atlas_rows: 2,
+            ..CloudLook::default()
+        },
+        ..Layer::default()
+    }
+}
 
 /// A sprite with every field set by hand.
 fn sprite(position: Vec3, phase: f32, rate: f32) -> Sprite {
@@ -36,7 +48,7 @@ fn at_phase_zero_the_quad_is_axis_aligned() {
         phase: 0.0,
         rate: 0.0,
     };
-    let verts = sprite.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0);
+    let verts = sprite.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0, 2);
     // bl, br, tl (the first triangle) at phase zero: centre (1, 2, 3),
     // half_size 2, so the corners are +/- 2 along each camera axis.
     assert_eq!(verts[0].position, [-1.0, 0.0, 3.0]);
@@ -60,7 +72,7 @@ fn a_quarter_turn_swaps_the_quad_s_axes() {
         phase: std::f32::consts::FRAC_PI_2,
         rate: 0.0,
     };
-    let verts = sprite.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0);
+    let verts = sprite.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0, 2);
     // At an angle of minus a quarter turn (cos=0, sin=-1):
     // r = -up; u = right. bl = -r - u = up - right.
     let bl = verts[0].position;
@@ -85,6 +97,7 @@ fn a_layer_advances_every_sprite_and_emits_six_vertices_each() {
             start: 0,
             end: 2,
         }],
+        ..two_rows()
     };
     assert!(!layer.is_empty());
     let phases_before: Vec<f32> = layer.sprites.iter().map(|s| s.phase).collect();
@@ -94,7 +107,7 @@ fn a_layer_advances_every_sprite_and_emits_six_vertices_each() {
     }
 
     let mut out = Vec::new();
-    layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE);
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE, 1.0);
     assert_eq!(out.len(), 2 * 6);
 }
 
@@ -106,7 +119,7 @@ fn an_empty_layer_is_empty_and_draws_nothing() {
     let layer = Layer::default();
     assert!(layer.is_empty());
     let mut out = Vec::new();
-    layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE);
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE, 1.0);
     assert!(out.is_empty());
 }
 
@@ -142,12 +155,13 @@ fn a_cloud_keeps_its_world_orientation_as_the_camera_rolls() {
             start: 0,
             end: 1,
         }],
+        ..two_rows()
     };
     let mut level = Vec::new();
-    layer.extend_vertices(&mut level, &rolled(0.0), ALL_VISIBLE);
+    layer.extend_vertices(&mut level, &rolled(0.0), ALL_VISIBLE, 1.0);
     for angle in [0.3, -0.3] {
         let mut out = Vec::new();
-        layer.extend_vertices(&mut out, &rolled(angle), ALL_VISIBLE);
+        layer.extend_vertices(&mut out, &rolled(angle), ALL_VISIBLE, 1.0);
         for (a, b) in level.iter().zip(&out) {
             for axis in 0..3 {
                 let d = (a.position[axis] - b.position[axis]).abs();
@@ -166,9 +180,9 @@ fn a_cloud_keeps_its_world_orientation_as_the_camera_rolls() {
 /// `kind == 2` draws one of the bottom row's right two.
 #[test]
 fn atlas_cells_are_a_four_by_two_grid() {
-    assert_eq!(field::cell_uv(0), (0.0, 0.0, 0.25, 0.5));
-    assert_eq!(field::cell_uv(6), (0.5, 0.5, 0.75, 1.0));
-    assert_eq!(field::cell_uv(7), (0.75, 0.5, 1.0, 1.0));
+    assert_eq!(field::cell_uv(0, 2), (0.0, 0.0, 0.25, 0.5));
+    assert_eq!(field::cell_uv(6, 2), (0.5, 0.5, 0.75, 1.0));
+    assert_eq!(field::cell_uv(7, 2), (0.75, 0.5, 1.0, 1.0));
 }
 
 /// A sprite's quad samples only its own cell, bottom-left texel on the
@@ -177,7 +191,7 @@ fn atlas_cells_are_a_four_by_two_grid() {
 fn a_sprite_samples_only_its_cell() {
     let mut s = sprite(Vec3::ZERO, 0.0, 0.0);
     s.cell = 7;
-    let verts = s.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0);
+    let verts = s.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0, 2);
     assert_eq!(verts[0].texcoord, [0.75, 1.0]);
     assert_eq!(verts[4].texcoord, [1.0, 0.5]);
 }
@@ -234,6 +248,7 @@ fn gated_layer() -> Layer {
                 end: 3,
             },
         ],
+        ..two_rows()
     }
 }
 
@@ -252,10 +267,10 @@ fn a_group_whose_section_the_row_excludes_neither_draws_nor_advances() {
     assert_eq!(layer.sprites[1].phase, 0.001);
     assert_eq!(layer.sprites[2].phase, 0.0, "section 5 is outside the row");
     let mut out = Vec::new();
-    layer.extend_vertices(&mut out, &Frame::IDENTITY, row);
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, row, 1.0);
     assert_eq!(out.len(), 2 * 6, "only the section 39 group draws");
     out.clear();
-    layer.extend_vertices(&mut out, &Frame::IDENTITY, 0);
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, 0, 1.0);
     assert!(out.is_empty(), "an empty row reaches no group");
 }
 
@@ -269,6 +284,75 @@ fn an_ungated_group_is_always_reached() {
     layer.advance(0);
     assert_eq!(layer.sprites[2].phase, 0.001);
     let mut out = Vec::new();
-    layer.extend_vertices(&mut out, &Frame::IDENTITY, 0);
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, 0, 1.0);
     assert_eq!(out.len(), 3 * 6);
+}
+
+/// HD's draw scales a sprite's alpha by `clamp((depth - 10) / 70, 0, 1)` and
+/// drops one that has faded out: a sprite 80 units ahead is whole, one at 45
+/// is at half, one at 8 is not drawn.
+#[test]
+fn a_depth_fade_scales_alpha_and_drops_the_near_sprites() {
+    let layer = Layer {
+        sprites: vec![
+            sprite(vec3(0.0, 0.0, -80.0), 0.0, 0.0),
+            sprite(vec3(0.0, 0.0, -45.0), 0.0, 0.0),
+            sprite(vec3(0.0, 0.0, -8.0), 0.0, 0.0),
+        ],
+        groups: vec![Span {
+            section: None,
+            start: 0,
+            end: 3,
+        }],
+        look: CloudLook {
+            atlas_rows: 2,
+            depth_fade: Some(DepthFade {
+                near: 10.0,
+                span: 70.0,
+            }),
+            ..CloudLook::default()
+        },
+    };
+    let mut out = Vec::new();
+    layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE, 1.0);
+    assert_eq!(out.len(), 2 * 6);
+    assert_eq!(out[0].colour[3], 1.0);
+    assert_eq!(out[6].colour[3], 127.0 / 255.0);
+}
+
+/// HD's atlas is four by four, and its `kind == 1` cubes draw the six cells
+/// from 4.
+#[test]
+fn a_four_row_atlas_has_quarter_height_cells() {
+    assert_eq!(field::cell_uv(9, 4), (0.25, 0.5, 0.5, 0.75));
+}
+
+/// Two draws inside one tick differ by their alpha: `1.0` is the tick's own
+/// picture and `0.0` the previous tick's.
+#[test]
+fn a_draw_between_ticks_blends_the_drift() {
+    let mut layer = two_rows();
+    layer.sprites.push(sprite(vec3(0.0, 0.0, -50.0), 0.5, 0.25));
+    layer.groups.push(Span {
+        start: 0,
+        end: 1,
+        section: None,
+    });
+    let draw = |layer: &Layer, alpha| {
+        let mut out = Vec::new();
+        layer.extend_vertices(&mut out, &Frame::IDENTITY, ALL_VISIBLE, alpha);
+        out.iter().map(|v| v.position).collect::<Vec<_>>()
+    };
+    let previous = draw(&layer, 1.0);
+    layer.advance(ALL_VISIBLE);
+    let current = draw(&layer, 1.0);
+    assert_ne!(previous, current);
+    let half = draw(&layer, 0.5);
+    assert_ne!(half, previous);
+    assert_ne!(half, current);
+    for (got, want) in draw(&layer, 0.0).iter().zip(&previous) {
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-4, "{g} != {w}");
+        }
+    }
 }

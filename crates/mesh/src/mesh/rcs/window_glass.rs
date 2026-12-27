@@ -109,12 +109,16 @@ pub(super) enum Mode {
     /// `glass_2uv_rgb_reflect_glow`: opaque, the reflection times one minus the glow mask's
     /// red added to the lit picture.
     ReflectiveByMask,
+    /// 2048's `glasstest`: every term times the second picture, the specular and the reflection
+    /// times `a` too (`mesh::rcs::psp2::window_glass`).
+    Stand,
 }
 
 impl Mode {
     /// `tint.y` and `tint.z` of the entry: whether the lit picture is weighted by the coverage
     /// (and the specular by its complement), and what weights the reflection: `0` nothing, `1`
-    /// `1 - a`, `2` `a`, `3` one minus the glow mask's red.
+    /// `1 - a`, `2` `a`, `3` one minus the glow mask's red,
+    /// `4` `a` times the second picture.
     pub(super) fn flags(self) -> [f32; 2] {
         match self {
             Self::Window => [0.0, 0.0],
@@ -122,6 +126,7 @@ impl Mode {
             Self::Reflective => [0.0, 1.0],
             Self::Gated => [0.0, 2.0],
             Self::ReflectiveByMask => [0.0, 3.0],
+            Self::Stand => [0.0, 4.0],
         }
     }
 }

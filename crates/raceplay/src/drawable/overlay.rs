@@ -2,7 +2,7 @@
 //! `oag_fx::hull_overlay` and `race::scene::absorb_overlay` - plus the
 //! every-list draw loop it shares with [`Drawable::draw_additive`].
 
-use oag_mesh::mesh;
+use oag_mesh::mesh::{self, DrawCall};
 
 use super::{ChunkSet, DrawSections, Drawable, Frustum, SceneStats, ViewBlock, VisibleSet};
 
@@ -14,6 +14,13 @@ pub(crate) struct TrackCull<'a> {
     pub(crate) set: Option<&'a VisibleSet>,
     pub(crate) chunks: Option<&'a ChunkSet>,
     pub(crate) frustum: Option<&'a Frustum>,
+}
+
+/// Which of the circuit's draw lists an extra pass's `sources` index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SourceList {
+    Opaque,
+    Blended,
 }
 
 impl Drawable {
@@ -219,20 +226,29 @@ impl Drawable {
         &'a self,
         block: ViewBlock,
         track: &'a Drawable,
-        sources: &'a [usize],
+        (list, sources): (SourceList, &'a [usize]),
         cull: TrackCull<'a>,
     ) -> impl Iterator<Item = usize> + 'a {
-        let opaque: &[u64] = cull.sections.map_or(&[], |s| &s.opaque[..]);
+        let (draws, mask): (&[DrawCall], &[u64]) = match list {
+            SourceList::Opaque => (
+                &track.model.draws,
+                cull.sections.map_or(&[], |s| &s.opaque[..]),
+            ),
+            SourceList::Blended => (
+                &track.model.transparent_draws,
+                cull.sections.map_or(&[], |s| &s.transparent[..]),
+            ),
+        };
         let shows = track.shows(block);
         sources
             .iter()
             .enumerate()
             .filter_map(move |(index, &source)| {
-                let circuit = &track.model.draws[source];
+                let circuit = &draws[source];
                 let shown = shows.draw(circuit)
                     && oag_mesh::pvs::visible(
                         circuit,
-                        DrawSections::at(opaque, source),
+                        DrawSections::at(mask, source),
                         cull.set,
                         cull.chunks,
                         cull.frustum,
@@ -249,7 +265,7 @@ impl Drawable {
         pass: &mut wgpu::RenderPass<'_>,
         block: ViewBlock,
         track: &Drawable,
-        (sources, first): (&[usize], usize),
+        (list, sources, first): (SourceList, &[usize], usize),
         cull: TrackCull<'_>,
     ) -> SceneStats {
         let mut stats = SceneStats::default();
@@ -264,7 +280,7 @@ impl Drawable {
         let mut cursor = self.geometry.cursor(pass);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         let mut current: Option<&oag_mesh_render::mesh_render::Pipeline> = None;
-        for index in self.track_shine_shown(block, track, sources, cull) {
+        for index in self.track_shine_shown(block, track, (list, sources), cull) {
             let draw = &self.model.draws[first + index];
             let pipeline = &self.blend_pipeline[usize::from(draw.culled)];
             if !current.is_some_and(|set| std::ptr::eq(set, pipeline)) {

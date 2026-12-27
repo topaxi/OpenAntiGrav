@@ -37,6 +37,21 @@ pub mod textures;
 use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
+/// The cloud draw, read on the PSP: a 128x64 atlas of 4x2 cells, the vertex
+/// colour and the texel multiplied as gamma-authored values and no depth fade
+/// (`docs/ghidra/functions/psp-pulse-usa/clouds.md`).
+pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
+    texture: "Data\\Tex\\Cloud\\Wipeout_Clouds_D_128x64x4.mip",
+    atlas_rows: 2,
+    cells: [(0, 4), (4, 2), (6, 2), (0, 1)],
+    depth_fade: None,
+    linear_vertex_colour: false,
+    // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
+    erases_glow_mask: false,
+    draws_in_zone: true,
+    draws_per_tick: 1.0,
+};
+
 /// Wipeout Pulse, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
     name: "Wipeout Pulse",
@@ -55,6 +70,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
@@ -118,11 +134,20 @@ pub const TITLE: &Title = &Title {
     // Measured: the six stand-in codepoints and the glyph each draws, read off
     // `pulse_text.fnt`, `Pulse_14.fnt` and `Pulse_20.fnt` - see `prompts`.
     prompts: prompts::PROMPTS,
-    profile: oag_title::profile::Profile::NAME_AND_TAG,
+    profile: oag_title::profile::Profile {
+        tag_input: Some(oag_title::profile::TagInput {
+            screens: hashes::TAG_INPUT_SCREENS,
+            alphabet: tag_input::ALPHABET,
+        }),
+        ..oag_title::profile::Profile::NAME_AND_TAG
+    },
     photo: oag_title::photo::Strings::PULSE,
     photo_shot: None,
     // The reset state `FUN_088418e0` enters (`docs/gameplay/leaving-the-track.md`).
     reset_enables: oag_title::recovery::ResetEnables::PULSE,
+    reset_clocks: oag_title::recovery::CircuitClocks::everywhere(
+        oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::PULSE),
+    ),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PULSE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
     floor_contact_sparks: true,
@@ -165,9 +190,10 @@ pub const TITLE: &Title = &Title {
         // lens); Outpost 7's is snow.
         rain_circuit: Some(r"Data\Environments\14_Track\track.vex"),
     },
+    clouds: Some(CLOUDS),
     water: oag_title::water::Water {
-        // Vostok Reef's caustic pass on the PS2 disc (`looks.track_caustic`); the flag is per
-        // title, and the PSP pressing's row is shown by `enhanced` anyway.
+        // Vostok Reef's caustic pass on the PSP (`looks.track_caustic`); the flag is per title,
+        // so the PS2's row stays, shown by `enhanced` anyway.
         original_differs: true,
         enhanced: race::WATER_CIRCUITS,
         // No batch on either pressing carries the flag (`docs/rendering/water.md`,
@@ -200,6 +226,11 @@ pub const TITLE: &Title = &Title {
         // (`Weapon_FireLeachBeam`'s `pool->live != 0`, `cannon-quake-leachbeam.md`); it takes the
         // later titles' pool of eight as an intended divergence.
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
+        // `Autopilot_Fire` and `Autopilot_Update` write the Autopilot's own timer and bit alone:
+        // `psp-pulse-usa/autopilot.md`.
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::NONE,
+        ),
         // Measured on PPSSPP: `cannon-quake-leachbeam.md`, "2026-10-26: what a Quake does to the craft it reaches".
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Measured,
@@ -307,7 +338,7 @@ pub const TITLE: &Title = &Title {
         target: (128, 128),
         near: 1.2,
         far: 2017.7,
-        colour_pool: true,
+        colour_pool: oag_title::adverts::ColourPool::Counter,
         flip_v: true,
         // Measured (2026-10-18, PPSSPP software GE dumps, two boots, ten circuits): every
         // draw sampling the 128 x 128 target carries `TEXWRAP` 0 (repeat on U and V), where
@@ -462,6 +493,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     disc_strings: Some("pulse"),
     language_manifests: LANGUAGE_MANIFESTS,
     assumed_release: None,
+    manual_hidden_serials: &[],
     menu: Some(frontend::MENU_SKIN),
     // Read off the PS2 pressing's own `Skin.xml`/`MainMenu_Definition.xml`,
     // not scaled from the PSP's - see `frontend::PS2_MENU_SKIN`'s own doc.
@@ -1029,11 +1061,12 @@ mod tests {
         );
     }
 
-    /// Pulse's own water law differs from `off` because it draws the caustic pass on the PS2
-    /// disc, so the WATER row is shown on it under `original`.
+    /// Pulse's own water law differs from `off` because it draws the caustic pass on the PSP,
+    /// which the PS2 never does.
     #[test]
     fn pulses_own_water_differs_from_off_where_the_caustic_pass_draws() {
-        assert!(TITLE.looks.track_caustic.applies(oag_disc::Platform::Ps2));
+        assert!(TITLE.looks.track_caustic.applies(oag_disc::Platform::Psp));
+        assert!(!TITLE.looks.track_caustic.applies(oag_disc::Platform::Ps2));
         assert!(TITLE.water.original_differs);
     }
 

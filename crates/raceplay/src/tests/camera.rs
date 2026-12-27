@@ -57,13 +57,9 @@ fn the_boost_kick_widens_the_view_and_turning_it_off_changes_nothing() {
     // together.
     let body = &off.core.ship().physics.body;
     let expected_deg =
-        off.view.chase_params.fov + SPEED_FOV_GAIN_DEG * body.forward().dot(body.linear_velocity);
-    let expected = oag_render::camera::projection(
-        oag_render::camera::fit_vertical_fov(
-            expected_deg.to_radians(),
-            AUTHORED_ASPECT,
-            16.0 / 9.0,
-        ),
+        off.view.rig.params.fov + SPEED_FOV_GAIN_DEG * body.forward().dot(body.linear_velocity);
+    let expected = oag_mesh::camera::projection(
+        oag_mesh::camera::fit_vertical_fov(expected_deg.to_radians(), AUTHORED_ASPECT, 16.0 / 9.0),
         16.0 / 9.0,
         1.0,
         1000.0,
@@ -114,7 +110,7 @@ fn the_field_widens_with_forward_speed_and_narrows_when_moving_backwards() {
     }
 
     let mut race = race_with_pads(Mode::TimeTrial, enveloping_pad());
-    let authored = race.view.chase_params.fov;
+    let authored = race.view.rig.params.fov;
     assert!(
         (vertical_fov_deg(&race) - authored).abs() < 1.0e-3,
         "at rest the field must be the authored one, got {}",
@@ -228,6 +224,12 @@ fn cycling_the_camera_changes_no_simulation_state() {
         // it started from and the assertions below have something to see.
         if tick > 0 && tick % 20 == 0 {
             cycled.set_camera_view(cycled.camera_view().next());
+            cycled.set_chase_camera(match cycled.chase_camera() {
+                oag_display::display::ChaseCamera::OpenAntiGrav => {
+                    oag_display::display::ChaseCamera::Original
+                }
+                oag_display::display::ChaseCamera::Original => Default::default(),
+            });
         }
         assert_eq!(hash(&control), hash(&cycled), "diverged at tick {tick}");
         // The seeded generator too, by value: a camera that drew a random
@@ -352,7 +354,7 @@ fn a_race_starts_on_the_close_chase_block() {
 
 /// The craft's global `0.75` scale reaches the external rig and none of the
 /// internal one. Both halves are measurements off the original - see
-/// [`chase_params`] and `oag_render::camera::internal` - and both are cheap to
+/// [`chase_params`] and `oag_mesh::camera::internal` - and both are cheap to
 /// undo by accident.
 ///
 /// It reaches the rig as [`ChaseParams::craft_scale`] and **not** as four
@@ -515,9 +517,9 @@ fn the_field_of_view_setting_widens_the_projection_and_defaults_to_the_authored_
     );
 
     // And the untouched setting is the matrix the fit alone produces.
-    let unchanged = oag_render::camera::projection(
-        oag_render::camera::fit_vertical_fov(
-            race.view.chase_params.fov.to_radians(),
+    let unchanged = oag_mesh::camera::projection(
+        oag_mesh::camera::fit_vertical_fov(
+            race.view.rig.params.fov.to_radians(),
             AUTHORED_ASPECT,
             aspect,
         ),
@@ -531,7 +533,7 @@ fn the_field_of_view_setting_widens_the_projection_and_defaults_to_the_authored_
 /// An armed shake must never move the camera's own world position - it is a
 /// rotation of the view, not a translation of the eye, both by the original's
 /// own reading (`collision-shake.md`'s "not a positional jitter") and by this
-/// implementation's own composition side (`oag_render::camera::shake`'s
+/// implementation's own composition side (`oag_mesh::camera::shake`'s
 /// closing paragraph proves left-multiplying a rotation's inverse onto the
 /// view always fixes the eye, for any rotation at all). This is the test
 /// that would have caught composing the shake onto the wrong side of the
@@ -546,11 +548,10 @@ fn an_active_shake_never_moves_the_camera_eye() {
     );
     let before = race.view.camera_position(&race.core);
 
-    race.view.contact.shake.arm(
-        1.0,
-        oag_render::camera::shake::Side::Ahead,
-        &mut Rng::new(1),
-    );
+    race.view
+        .rig
+        .shake
+        .arm(1.0, oag_mesh::camera::shake::Side::Ahead, &mut Rng::new(1));
     let just_armed = race.view.camera_position(&race.core);
     assert!(
         (before - just_armed).length() < 1e-4,
@@ -559,7 +560,7 @@ fn an_active_shake_never_moves_the_camera_eye() {
 
     // And through the decay, not only at the moment of arming.
     for _ in 0..20 {
-        race.view.contact.shake.advance(1.0 / 60.0);
+        race.view.rig.shake.advance(1.0 / 60.0);
         let during = race.view.camera_position(&race.core);
         assert!(
             (before - during).length() < 1e-4,
@@ -580,9 +581,9 @@ fn an_active_shake_does_rotate_the_view() {
     );
     let level = race.view.view(&race.core);
 
-    race.view.contact.shake.arm(
+    race.view.rig.shake.arm(
         1.0,
-        oag_render::camera::shake::Side::Elsewhere,
+        oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
     );
     assert_ne!(race.view.view(&race.core), level);
@@ -620,9 +621,9 @@ fn the_blur_is_given_the_shakes_own_screen_motion() {
     let ndc = |clip: oag_core::math::Vec4| clip.truncate().truncate() / clip.w;
     let mut previous_shake = race.view_shake_rotation();
     assert_eq!(previous_shake, Mat4::IDENTITY);
-    race.view.contact.shake.arm(
+    race.view.rig.shake.arm(
         1.0,
-        oag_render::camera::shake::Side::Elsewhere,
+        oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
     );
     for tick in 0..4 {
@@ -649,7 +650,7 @@ fn the_blur_is_given_the_shakes_own_screen_motion() {
             );
         }
         previous_shake = race.view_shake_rotation();
-        race.view.contact.shake.advance(1.0 / 60.0);
+        race.view.rig.shake.advance(1.0 / 60.0);
     }
 }
 
@@ -725,4 +726,38 @@ fn the_blur_is_given_the_boost_kicks_own_screen_motion() {
             "velocity {velocity} against the map's {predicted} at {point}"
         );
     }
+}
+
+/// `ORIGINAL` moves the FAR view of a craft whose up is off world up, for the player and for a
+/// second split-screen seat, and leaves CLOSE alone.
+#[test]
+fn the_original_chase_camera_moves_only_the_far_view_of_a_banked_craft() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let banked = |view: CameraView, camera: ChaseCamera| {
+        let mut race = crate::tests::race_with_a_grid();
+        race.set_camera_view(view);
+        race.set_chase_camera(camera);
+        for ship in &mut race.core.sim.world.ships {
+            ship.physics.body.orientation = Quat::from_rotation_z(2.0);
+        }
+        race.set_viewport_count(2);
+        let first = race.view.view(&race.core);
+        race.view.set_viewpoint(&race.core, 1);
+        assert!(
+            race.view.extra_viewpoint().is_some(),
+            "the second seat has a view"
+        );
+        let second = race.view.view(&race.core);
+        (first, second)
+    };
+    let ours = banked(CameraView::Far, ChaseCamera::OpenAntiGrav);
+    let original = banked(CameraView::Far, ChaseCamera::Original);
+    assert_ne!(ours.0, original.0, "the player's far view");
+    assert_ne!(ours.1, original.1, "the second seat's view");
+    assert_eq!(
+        banked(CameraView::Close, ChaseCamera::OpenAntiGrav).0,
+        banked(CameraView::Close, ChaseCamera::Original).0,
+        "the close view"
+    );
 }

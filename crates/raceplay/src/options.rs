@@ -345,6 +345,9 @@ pub struct Options {
     /// A campaign cell's score target. A score Eliminator takes this and never the `KILLS`
     /// pick above, which another title's kill count may have stored.
     pub eliminator_score_target: Option<u32>,
+    /// A campaign Eliminator event's clock in seconds: the race ends when it runs out, never on
+    /// the score. `None` for a race with no authored limit.
+    pub eliminator_time_limit: Option<u32>,
     /// The zone a Zone Battle races to: a campaign cell's `NitroElim*` for its rung, or the
     /// title's Racebox default when `None` ([`oag_title::zone_battle::ZoneBattle::default_target`]).
     pub zone_battle_target: Option<u16>,
@@ -491,6 +494,10 @@ pub struct Options {
     /// race (`oag_game::race_seed`), so only `--race`, headless runs and tests ride the fixed
     /// one.
     pub seed: Option<u64>,
+    /// The seed a seeded advert pool is shuffled from, or `None` for the race's own
+    /// ([`crate::adverts::pool_seed`]). **A capture aid**: the original's is in RAM
+    /// at `0x08a8e7d0` (Pure, `docs/ghidra/functions/psp-pure-usa/billboards.md`).
+    pub advert_seed: Option<u32>,
     /// What the grid's roster is drawn from instead of [`Self::seed`], or `None` for the seed
     /// itself. A race started again over a finished race's hulls draws a fresh world seed and
     /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load"), and so does
@@ -534,7 +541,8 @@ pub struct Options {
     /// give, so a pair is only comparable when ours shows the phase the original's RAM held. Read
     /// off the gantry node's `+0xc0`, never derived; `None` is every race.
     pub gantry_seconds: Option<f32>,
-    /// The engine flame surfaces' clock in seconds, imposed for the frame. **A capture aid**: HD's
+    /// The engine flame surfaces' and the circuit materials' clock in seconds, imposed for the
+    /// frame. **A capture aid**: HD's
     /// flame scrolls its noise by `2 * time` against the frame context's boot clock (engine
     /// parameter slot 0), which no race clock of ours gives, so a still pair matches the noise's
     /// phase only when ours draws at the clock the original's RAM held. Read off RAM, never
@@ -563,6 +571,8 @@ pub use capture::{
     CameraOverride, CaptureHeadToHead, CaptureHud, CaptureShieldFlash, CaptureSong, CaptureZone,
     PoseRequest,
 };
+#[cfg(feature = "fx")]
+pub use capture::{CaptureMist, CaptureWeather};
 
 /// [`Options`]' `Default`.
 mod defaults;
@@ -606,6 +616,8 @@ impl LaidPoses {
 pub struct SimSetup {
     /// Which mode's rules the race runs under.
     pub mode: Mode,
+    /// [`Options::eliminator_time_limit`].
+    pub eliminator_time_limit: Option<u32>,
     /// Unresolved, like [`Options::eliminator_kill_target`] - [`Race::start`]
     /// is what applies [`Mode::ELIMINATOR_KILL_TARGET_DEFAULT`].
     pub eliminator_kill_target: Option<u32>,
@@ -689,6 +701,10 @@ pub struct SimSetup {
     /// layout function read and measured against the original:
     /// `docs/physics/grid-state.md`.
     pub grid_frame_from_sample: bool,
+    /// How a walked slot is put down on the road: `RaceDefaults::grid_drop`.
+    pub grid_drop: Option<oag_title::race::GridDrop>,
+    /// The circuit's craft wait in their whole spawn pose: `CircuitLineage::grid_holds_whole_pose`.
+    pub grid_holds_whole_pose: bool,
     /// The team id each grid slot flies (`Feisar`), for the HUD's per-craft
     /// rows - the Eliminator's kill column. Ids, not names: the string table
     /// turns one into the name a player reads at draw time. Empty where a
@@ -731,12 +747,23 @@ pub struct SimSetup {
     /// The disc's `<Collision shipWallCofR>`, the craft-wall restitution; `None` where it
     /// authors none, which leaves the engine's ([`oag_physics::laws::Laws::wall_restitution`]).
     pub wall_restitution: Option<f32>,
+    /// The disc's `<Collision shipShipCofR>`; `None` where it authors none. Only a title whose
+    /// pair resolver reads it ([`oag_title::craft_laws::UpdateLaws::pair_restitution_from_file`])
+    /// takes it.
+    pub pair_restitution: Option<f32>,
+    /// The circuit's family shares a wall touch among the hull points that made it
+    /// ([`oag_title::race::CircuitLineage::shares_hull_contacts`]).
+    pub shares_hull_contacts: bool,
     /// The disc's `<AIShipKillBalancing>` for this race's class, `None` where the title's
     /// damage code has no AI kill floor (`oag_title::destroyed::DestroyedCraft::ai_kill_floor`)
     /// or its file authors none for the class (`crate::ai_kill_floor`).
     pub ai_kill_floor: Option<oag_tables::handling::AiShipKill>,
     /// The chase camera's seven values, from `<ExternalCameraFar>`.
     pub chase: ChaseParams,
+    /// The rigs and flap law a race with no view flies and draws; a view reads its own out of
+    /// [`ViewSetup`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    pub camera: crate::race_camera::CameraSetup,
     /// Each slot's `Ship Muzzle` locator in its hull's model space, indexed like
     /// [`ViewSetup::nozzles`] and read in both halves (`load::muzzle`): the weapon node a
     /// Plasma bolt charges on and leaves from (`oag_gameplay::world::Ship::muzzle`),
@@ -798,6 +825,9 @@ pub struct SimSetup {
     /// How many LeachBeams may be live at once,
     /// `oag_title::weapons::Weapons::leach_beams`.
     pub leach_beams: u8,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield:
+    /// `oag_title::Title::weapon_shields`.
+    pub weapon_shields: oag_title::weapons::WeaponShields,
     /// How a Quake's wave reaches a craft, `oag_title::weapons::Weapons::quake_hit`.
     pub quake_hit: oag_title::weapons::QuakeHit,
     /// Whether an absorb press cancels a running Autopilot,
@@ -837,7 +867,8 @@ pub struct SimSetup {
     pub missile_endings: oag_title::weapons::MissileEndings,
     /// Which ways a craft is put back are on, and the numbers they fire on:
     /// `oag_race::recovery::ResetTriggers::PULSE` with the title's
-    /// `oag_title::Title::reset_enables` applied.
+    /// `oag_title::Title::reset_enables` and the circuit's `oag_title::Title::reset_clocks`
+    /// applied.
     pub reset_triggers: oag_race::recovery::ResetTriggers,
     /// How a craft's contact with the track or another craft is heard,
     /// `oag_title::Title::contact_cues`.
@@ -1303,6 +1334,8 @@ pub struct Campaign2048Progress {
 
 /// [`SimSetup::headless`]: the disc-free minimum, for the headless-sim binary.
 mod headless;
+#[cfg(all(feature = "camera", not(feature = "view")))]
+pub(crate) use headless::ZERO_CHASE;
 
 /// [`ViewSetup`]: what only the picture and the sound of a race are built from.
 mod view_setup;

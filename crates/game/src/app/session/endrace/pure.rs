@@ -8,8 +8,8 @@ use crate::app::race_stage::endrace_pure::{PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::own::OwnRun;
-use crate::endrace::pure::{Facts, model};
 use oag_gameplay::input::Button;
+use oag_raceplay::pure_pages::{Facts, model};
 use oag_ui_screens::endrace::pure::{Choice, Press};
 
 use super::super::Session;
@@ -145,9 +145,9 @@ impl Session {
         }
     }
 
-    /// `Next Race` after a Single Race: the next circuit of the list the CIRCUIT row shows,
-    /// raced as the finished race was (same mode, class and craft). **Chosen, not measured**:
-    /// what the original's row launches was not read. A campaign event's medal belongs to its
+    /// `Next Race` after a Single Race: the next circuit of the list the CIRCUIT row shows
+    /// (`next_circuit`), raced as the finished race was (same mode, class and craft). A
+    /// campaign event's medal belongs to its
     /// own circuit, so the next race carries no cell and judges nothing.
     fn next_single_race(&mut self) {
         let Some(mode) = self.race_options.as_ref().map(|options| options.mode) else {
@@ -161,10 +161,10 @@ impl Session {
             .iter()
             .map(|(track, _)| track.entry_name())
             .collect();
-        let Some(first) = after.first().cloned() else {
+        if after.is_empty() {
             warn!("Next Race with no circuit list - ignoring");
             return;
-        };
+        }
         self.rerun_race_on_screen();
         let Some(run) = self.run.as_mut() else {
             return;
@@ -173,13 +173,8 @@ impl Session {
         let Some(options) = run.options.as_mut() else {
             return;
         };
-        let next = options
-            .track
-            .as_ref()
-            .and_then(|current| after.iter().position(|entry| entry == current))
-            .and_then(|index| after.get(index + 1).cloned())
-            .unwrap_or(first);
-        options.track = Some(next);
+        options.track =
+            oag_ui_screens::endrace::pure::next_circuit(&after, options.track.as_deref()).cloned();
         self.finish_launch();
     }
 }

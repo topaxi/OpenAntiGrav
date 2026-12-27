@@ -11,6 +11,7 @@
 # names rather than the project's Subsystem_VerbNoun scheme.
 #
 # address	kind	name	confidence	evidence
+0x81001982	function	GameMode_IsZoneBattle	85	weapon-lights.md
 0x81003dd2	function	Game_Main	90	game-boot.md
 0x81000032	function	GameRoot_Construct	90	game-boot.md
 0x811dcff8	function	CannonBullet_SpawnMatrix	75	cannon-casings.md
@@ -336,7 +337,7 @@
 0x811d2742	function	Body_Integrate	82	craft-laws.md
 0x811d30b0	function	Body_AddTorque	72	craft-laws.md
 0x811d3eaa	function	Body_ResolveContact	84	craft-laws.md
-0x811d38f6	function	Body_ResolveContactPair	70	craft-laws.md
+0x811d38f6	function	Body_ResolveContactPair	94	craft-pair-contact.md
 0x811d41c4	function	Physics_StepWorld	78	craft-laws.md
 0x8118b884	function	Collision_GetContact	84	craft-laws.md
 0x811a19fc	function	Collision_PairRestitution	84	craft-laws.md
@@ -913,3 +914,23 @@
 0x8122344c	function	SaveIcon_DrawWhileSaving	85	save-icon.md
 0x81223d30	function	SaveManager_QueueProfileSave	80	save-icon.md
 0x81223e6c	function	SaveIcon_Load	90	save-icon.md
+# 2026-12-26 quake-forks: the sibling route a launch forks onto
+0x81214808	function	Track_FindSiblingSection	70	quake-wave.md
+0x81214898	function	Track_SpansAreNeighbours	60	quake-wave.md
+0x811c6ca8	function	Ship_RaiseShield	85	shield.md
+0x811c6d5e	function	Ship_LowerShield	80	shield.md
+0x812086ea	function	ShipShield_Deactivate	80	shield.md
+0x811e955a	function	LeachBeam_InitLocked	85	shield.md
+0x811e97aa	function	LeachBeam_InitUnlocked	85	shield.md
+0x811edc8e	function	LeachBeamManager_Update	85	shield.md
+0x81177472	function	Race_ComputeGridLayout	92	ai-locate.md
+0x81177b00	function	Race_PlaceGrid	92	ai-locate.md
+0x8118a75a	function	Collision_TestBoxBox	85	craft-pair-contact.md
+0x81191292	function	Broadphase_FindPairs	80	craft-pair-contact.md
+0x811c0c60	function	Ship_Update	90	putting-craft-back.md
+0x813b7fc4	function	TrackPass_QueueRaceDraws	80	draw-order.md
+0x813c2634	function	DrawQueue_SortByDepth	88	draw-order.md
+0x813c1528	function	DrawQueue_SortByDepthPointer	85	draw-order.md
+0x810bcce4	function	Cell_SkillForDifficulty	90	ai-controls.md
+0x810c1e7a	function	TrackStats_Load	90	ai-controls.md
+0x810c1810	function	TrackStats_ParseElement	88	ai-controls.md

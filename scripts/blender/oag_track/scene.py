@@ -527,7 +527,9 @@ def collect(context):
         [_trigger(o) for o in sorted(by(("trigger",)), key=lambda o: _natural(o.name))],
         [n.strip() for n in scene.oag_track_channels.split(",") if n.strip()],
         rules,
-        warnings + padfile.warnings(rules, pads["weapon"]),
+        scene.oag_track_air_seconds or None,
+        warnings=warnings + padfile.warnings(rules, pads["weapon"]),
+        previews=[n.strip() for n in scene.oag_track_previews.split(",") if n.strip()],
     )
 
 
@@ -755,6 +757,8 @@ def populate(context, track, manifest_dir=".", host_folder=""):
             raise TrackFileError(f"{name!r} is not a title this add-on knows: {', '.join(HOSTS)}")
     scene.oag_track_host = track.host or "none"
     scene.oag_track_titles = ", ".join(track.titles)
+    scene.oag_track_previews = ", ".join(track.previews)
+    scene.oag_track_air_seconds = track.air_seconds or 0.0
     scene.oag_track_channels = ", ".join(track.channels)
     scene.oag_track_notes = "\n".join(track.notes)
     scene["oag_point_version"] = track.point_version

@@ -34,10 +34,12 @@ use oag_ui::screen::{EntryClock, Fill, Image, Screen, Screens, Text};
 
 mod body;
 pub mod borrow;
+pub mod card;
 pub mod credit;
 pub mod hd;
 pub mod help;
 mod listing;
+mod own;
 pub mod pointer;
 mod selector;
 pub mod slideshow;
@@ -199,6 +201,10 @@ pub struct Picker {
     roles: oag_ui::roles::Roles,
     kind: Kind,
     entries: Vec<Entry>,
+    /// The hint widget of each entry that cannot be confirmed ([`Self::with_refused`]).
+    refused: Vec<Option<&'static str>>,
+    /// Why each appended entry cannot be confirmed, one line, by entry index ([`Self::append`]).
+    reasons: Vec<Option<String>>,
     index: usize,
     variant: usize,
     seconds: f32,
@@ -247,6 +253,8 @@ pub struct Picker {
     fixed_livery: Vec<bool>,
     /// Whether the screen has a Help overlay to open - see [`Self::set_help_available`].
     help_available: bool,
+    /// Whether the host opens a music playlist - see [`Self::hide_playlist_prompt`].
+    playlist_hidden: bool,
     /// Each entry's own description for the Help overlay, parallel to the entries - see
     /// [`Self::with_help_texts`].
     help_texts: Vec<Option<String>>,
@@ -272,6 +280,12 @@ impl Picker {
         }
     }
 
+    /// For a host that opens no music playlist: the screen's `Music playlist` prompt, a button
+    /// and its word, is then not drawn.
+    pub fn hide_playlist_prompt(&mut self) {
+        self.playlist_hidden = true;
+    }
+
     /// Gives each entry its own description for the Help overlay (`Team Help`'s `Team Ship Help`),
     /// parallel to the entries, already worded. An entry with none keeps the XML's text.
     #[must_use]
@@ -292,6 +306,9 @@ impl Picker {
     /// The selected entry's footer description, `None` where it has none.
     #[must_use]
     pub fn description(&self) -> Option<&str> {
+        if let Some(reason) = self.unavailable() {
+            return Some(reason);
+        }
         self.descriptions
             .get(self.index)
             .map(String::as_str)
@@ -333,6 +350,8 @@ impl Picker {
             roles: oag_ui::roles::Roles::default(),
             kind,
             entries,
+            refused: Vec::new(),
+            reasons: Vec::new(),
             index,
             variant: 0,
             seconds: 0.0,
@@ -352,6 +371,7 @@ impl Picker {
             credits: Vec::new(),
             fixed_livery: Vec::new(),
             help_available: false,
+            playlist_hidden: false,
             help_texts: Vec::new(),
             descriptions: Vec::new(),
             help_open: false,
@@ -674,6 +694,29 @@ impl Picker {
         self.locked
     }
 
+    /// Marks the entries that cannot be confirmed: `refused[i]` names the text widget the screen
+    /// shows while entry `i` is selected, `None` leaves the entry open. The selection moves over a
+    /// refused entry as over any other.
+    #[must_use]
+    pub fn with_refused(mut self, refused: Vec<Option<&'static str>>) -> Self {
+        self.refused = refused;
+        self
+    }
+
+    /// The hint widget of the selected entry where it cannot be confirmed.
+    #[must_use]
+    pub fn refusal(&self) -> Option<&'static str> {
+        self.refused.get(self.index).copied().flatten()
+    }
+
+    /// Reports a confirm of the selected entry, or nothing where the entry is refused: the
+    /// original's press does nothing there, with no sound.
+    fn confirm(&self, out: &mut Vec<Event>) {
+        if self.refusal().is_none() && self.unavailable().is_none() {
+            out.push(Event::Confirmed);
+        }
+    }
+
     /// Consumes this tick's presses and reports what they did.
     ///
     /// **Up/down wrap**, which is measured: the original's three-entry track
@@ -751,7 +794,7 @@ impl Picker {
         out.extend(self.fold_pan());
         out.extend(self.settle_list());
         if input.take(Button::Cross) || input.take(Button::Start) {
-            out.push(Event::Confirmed);
+            self.confirm(&mut out);
         }
         if self.roles.take_back(input) {
             out.push(Event::Back);

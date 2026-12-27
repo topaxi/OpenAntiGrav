@@ -150,6 +150,8 @@ pub(super) struct Lighting<'a> {
     pub(super) disc_lod_bias: f32,
     pub(super) circuit_lighting: oag_display::display::CircuitLighting,
     pub(super) zone_grade: Option<&'a crate::zone_grade::ZoneGrade>,
+    /// Whether a spot lamp can reach a surface of this race (`Scope::spot_lamps`).
+    pub(super) spot_lamps: bool,
 }
 
 impl Lighting<'_> {
@@ -166,6 +168,7 @@ impl Lighting<'_> {
         scope.every_texture_lod_bias(self.disc_lod_bias);
         scope.simplified_lighting(self.circuit_lighting.is_simplified());
         scope.zoned(self.zone_grade.is_some());
+        scope.spot_lamps(self.spot_lamps);
         scope.zone_stage_light(
             self.zone_grade
                 .is_some_and(crate::zone_grade::ZoneGrade::lights_every_stage),
@@ -244,7 +247,9 @@ pub fn arm(device: &wgpu::Device, queue: &wgpu::Queue, target: SceneTarget) -> O
 pub(crate) struct Staged {
     pub(crate) light: mesh_render::Light,
     pub(crate) circuit_lighting: oag_display::display::CircuitLighting,
-    pub(crate) disc_lod_bias: f32,
+    /// The title's: its texture LOD bias, and whether it has spot lamps (the craft pass runs
+    /// before the circuit's table is read).
+    pub(crate) looks: &'static oag_title::Looks,
     pub(crate) zone_grade: Option<crate::zone_grade::ZoneGrade>,
     pub(crate) hd_bloom: Option<oag_post::hd_bloom::Params>,
     pub(crate) omega_tonemap: Option<oag_post::omega_tonemap::Params>,
@@ -367,9 +372,10 @@ fn configure(
     Lighting {
         light: &staged.light,
         scenery_sort: target.scenery_sort,
-        disc_lod_bias: staged.disc_lod_bias,
+        disc_lod_bias: staged.looks.every_texture_lod_levels(),
         circuit_lighting: staged.circuit_lighting,
         zone_grade: staged.zone_grade.as_ref(),
+        spot_lamps: staged.looks.spot_lamps.applies_everywhere(),
     }
     .configure(scope);
     Targets::of(

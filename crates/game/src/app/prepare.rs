@@ -235,6 +235,8 @@ impl Pending {
             eliminator_kill_target: self.settings.race.eliminator_kill_target(self.mode),
             // The saved TARGET row, for an Eliminator only; the campaign's cell overwrites it.
             eliminator_score_target: self.settings.race.eliminator_score_target(self.mode),
+            // No menu row: only a campaign event has a clock, and its load writes it.
+            eliminator_time_limit: None,
             // The saved ZONE TARGET row, for a Zone Battle only; a campaign cell writes its own.
             zone_battle_target: self.settings.race.zone_battle_target(self.mode),
             // The saved RULES row, for an Eliminator only.
@@ -293,6 +295,7 @@ impl Pending {
             trail_sparks: self.cli.race_debug.trail_sparks,
             seed: self.cli.seed(),
             roster_seed: None,
+            advert_seed: self.cli.capture_view.advert_seed,
             tournament_grid: Vec::new(),
             tournament_grid_places_people: false,
             pose: self.pose,

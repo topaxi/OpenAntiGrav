@@ -245,7 +245,7 @@ pub struct Shell {
     /// The raceable teams, for the menus.
     pub teams: Vec<oag_raceplay::catalogue::Team>,
     /// What gates [`Self::teams`]' models on Ship Select, read off this source's campaign grids.
-    pub model_gate: crate::unlock::ModelGate,
+    pub model_gate: oag_raceplay::campaign::unlock::model_gate::ModelGate,
     /// The text atlas.
     pub font: oag_ui::font::Atlas,
     /// The front-end sprite sheet.
@@ -326,8 +326,8 @@ pub struct Shell {
     pub team_ratings: Vec<oag_ui::frontend::TeamRating>,
     /// The campaigns of 2048's mounted packages, see [`tiers2048::load`].
     pub tiers: Vec<oag_ui::frontend::Tier>,
-    /// A list campaign's disc data ([`crate::campaign::pure_list::PureDisc`]).
-    pub pure: Option<std::sync::Arc<crate::campaign::pure_list::PureDisc>>,
+    /// A list campaign's disc data ([`oag_raceplay::campaign::pure_list::PureDisc`]).
+    pub pure: Option<std::sync::Arc<oag_raceplay::campaign::pure_list::PureDisc>>,
     /// What the disc says of the campaign map and Select Team; `None` where there is no map.
     pub map_reads: Option<std::sync::Arc<reveals2048::MapReads>>,
     /// The screens this boot walks, in the title's own order, already filtered
@@ -958,7 +958,7 @@ pub fn load_shell(
     // See [`oag_ui_screens::shell::screens::read_ticker`]'s own doc.
     let mut ticker = read_ticker(skin_xml.as_deref(), &screens.globals);
     if let Some(ticker) = ticker.as_mut() {
-        ticker.news = crate::campaign::read_news(&mut archives, title);
+        ticker.news = oag_ui_screens::shell::campaign::read_news(&mut archives, title);
         report.push(format!(
             "footer ticker: viewport {:?}, {} messages",
             ticker.viewport,
@@ -980,11 +980,12 @@ pub fn load_shell(
         title.campaign.flow.map(|flow| f32::from(flow.row_pitch)),
         &mut report,
     );
-    let model_gate = crate::unlock::ModelGate::read(title, &mut archives);
+    let model_gate =
+        oag_raceplay::campaign::unlock::model_gate::ModelGate::read(title, &mut archives);
     let map_reads = (!campaign_events.is_empty())
         .then(|| std::sync::Arc::new(reveals2048::MapReads::read(&mut archives, title)));
-    let pure =
-        crate::campaign::pure_list::PureDisc::read(&mut archives, title).map(std::sync::Arc::new);
+    let pure = oag_raceplay::campaign::pure_list::PureDisc::read(&mut archives, title)
+        .map(std::sync::Arc::new);
     report.push(steps.describe("the boot's first half"));
 
     Ok((
@@ -1187,7 +1188,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
     let Shell {
         title,
         platform,
-        serial: _,
+        serial,
         screens,
         encrypted_dlc: _,
         map_screens: _,
@@ -1307,8 +1308,8 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
             profile.picker_from_loaded_faces,
         ),
         (campaign_events, extra_tiles, tiers, team_ratings),
+        (serial.as_deref(), title),
     );
-    frontend.set_hd_roster(title.race.guest_roster);
     if let Some((_, role)) = &label_face {
         frontend.set_label_face(role);
     }

@@ -205,7 +205,7 @@ impl Session {
         if !matches!(self.stack.top(), Stage::Loading(_)) {
             return;
         }
-        let back = crate::prompts::chooser_back(self.settings.controls.menu_back_value());
+        let back = oag_ui::roles::chooser_back(self.settings.controls.menu_back_value());
         let pointer = super::pointer::in_grid(pointer, Space::PSP, rect, 1.0);
         let Some(notice) = self.boot_notice.as_mut() else {
             return;

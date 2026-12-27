@@ -526,6 +526,14 @@ under `NO_COLOR` or a pipe (`FORCE_COLOR=1` forces it). It does not re-run
 the pair scripts' checks on ours (pose read back from our trace, settings read back): a change that moves our pose
 shows up only in the picture and the scores.
 
+### What got worse (2026-12-27)
+
+`just compare-rerender-ours --regressions [--only <substring>] [DIR]` closes the run with a list per title (a tour's is
+`tours/<title>`): how many places moved either way by more than 0.05 mean grey, the four best, and every place worse by
+more than 0.05 than the picture it replaced (`previous_ours`, so the comparison is against what was on disk before this
+run; a second run compares with the first). It exits 2 when one place is worse by more than 1.0, and 1 as usual when a
+pair did not render. `--no-build` and `--no-page` combine with it; `compare-publish` does not pass it.
+
 ### The Safe Area Setting a pair's original ran at (2026-10-27, `pair-safe-area`)
 
 HD draws its HUD and front end at the player's `Safe Area Setting` ([hd-hud](../formats/hd-hud.md), "The whole HUD is drawn
@@ -666,6 +674,7 @@ from the original's body (`--pose`, the field file, `--read-pose`); only post-bo
   **On a 2048 pair this is large enough to invent a defect** (2026-12-23): on `mall` the original's view sits 5 to 11 px
   lower than ours, depending on depth (measured; the shake as its cause is inferred). Align a region before comparing a small box
   ([2048-material-params.md](../formats/2048-material-params.md), "The canopy's colour").
+- **A Pure pair carries the original's advert seed** (`original.advert_seed`, `--advert-seed`): `psp-pure-pair.py` reads it at the grab, `scripts/pure-advert-seeds.py <dir>` writes it into an older pair from its save state, and `compare-rerender-ours.py` passes it on ([`billboards.md`](../ghidra/functions/psp-pure-usa/billboards.md), "What ours does").
 - **The re-render keeps a recorded offset.** `compare-rerender-ours.py` now adds `--world-clock-offset` from `ours.world_clock_offset_s`
   when a stored pair's flags lack it (any title).
 
@@ -1437,7 +1446,7 @@ Sebenco's digit allows, so a per-grab 3 is not excluded.
    grey). The time digits' roughly 3 px wider run over six glyphs is the earlier finding; the clocks box reads 0.65 to 0.86 grey on nine of the ten pairs split (Sol 2 1.55, an advert behind it), and the target box up to 1.50 (Mandrashee). Box figures include the scenery behind.
 3. **The presented lag**, above: 0.16 to 0.96 grey on all twelve. Tooling, not the renderer.
 4. **Song lines** (capture state: ours holds `COLD STORAGE / ONYX`, the original plays what it plays), up to 0.64 grey.
-5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots: Pure has `adverts: None`, so every slot's placeholder is suppressed (6 to 25 draws on the
+5. **Single-pair items.** Sagarmartha's craft box 2.54 (the known 4 px hull shift). Billboard slots (wired 2026-12-26, [`billboards.md`](../ghidra/functions/psp-pulse-usa/billboards.md), "Pure (PSP): the same pass"; at the time of this split every slot's placeholder was suppressed, 6 to 25 draws on the
    Alpha and Beta circuits) and the original's signs are missing (Citta Nuova's blue sign, Vineta's orange panel, Sol 2's flag, Blue Ridge's small boards). Their footprint holds 1.30 grey on
    Sol 2 (0.37 outside HUD boxes), 0.36 on Sinucit, at most 0.14 on the others: visible to a player, small in the score.
 
@@ -2938,6 +2947,12 @@ python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/
 The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
 software renderer on a private memstick with a copy of the save and the packs.
 
+**The PPSSPP build matters.** v1.20.4's software renderer skips the alpha test on some palette textures (fixed upstream
+since), which painted soft white columns on Fort Gale's rock walls and changed other circuits too. The set was taken
+again with v1.20.4 plus that one change (`data/tools/ppsspp-v1.20.4-clutalpha`, `--emulator-dir`, recorded per pair
+with its hash), and all 192 originals are that build's. Against the release build's takes of the same places, 49 with
+the same clock and view differ by more than 0.005 RMSE (HUD blacked out).
+
 - **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
   all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
   unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
@@ -2949,27 +2964,31 @@ software renderer on a private memstick with a copy of the save and the packs.
   game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
   about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
   Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
-- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
-  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
-  gave the close chase. The cause was not found.
+- **The close chase only.** A state or a load can come up in the cockpit view (3.0 units from the craft) or at about
+  14.5 units; `psp-tour.py` drops the record of anything but the close chase and takes the place again, and a state that
+  keeps the other view is minted again (rename the file). All six of Vertica White's first state were cockpit views.
+  The cause was not found.
+- **The clocks.** On lap 1 ours is handed the HUD's lap clock as the race clock too: the race clock read from RAM
+  stands a frame behind, and the `record` countdown drawn from it read a tenth high.
 - **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
   pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
   (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
 
 About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
 
-**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
-`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
-the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+**The set**: 192 places, 32 entries times six, all in the close chase, none left refused. Ours is one debug
+`oag-game` build of `3feedf160a`. The page's score blacks out the HUD corners (`compare_circuits.HUD_BOXES`); over the
+192 the mean is 0.031, 24 are above 0.05 and none above 0.1.
 
-Seen in the set, neither fixed here:
+Seen in the set, not fixed here:
 
-- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
-  running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
-  disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
-  `11_Track`), so a pack's circuit has none.
-- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
-  much fainter or not at all.
+- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD read `total` where the
+  original reads `record` and a time: ours opened only the base disc's `FEData.wad` (fixed 2026-12-27,
+  [hud.md](../ui/hud.md#a-downloadable-circuits-record)).
+
+Told apart as animation phase on Talon's Junction White: the grid's `GO` letters flash (ours matches six ticks later),
+and the speed pad's orange against white (ours matches with the scenery clock 0.25 to 0.5 s later; why ours needs that
+is not explained).
 
 ### Pulse (PS2) tours (2026-12-25, `tours-ps2`)
 
@@ -3001,6 +3020,43 @@ python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/
 - **The haze** on Talon's Junction and De Konstruct is the original's own fog drawn as if its near distance were negative; ours draws
   the disc's. A circuit's `note` in the list of places is put on each of its pairs, and says so there.
 
+**The set (2026-12-25).** 32 circuits, 192 pairs, one build of ours. 191 are the listed places. On Outpost 7
+White our placement fails at `lap-33` (a craft written at 26, 30 or 33 % leaves the shield at 18 % and the
+world drawn white; cause not read, the PSP set takes the place), and `lap-38` stands in. That circuit's places
+from `lap-38` on carry the damage from the hops, 75 to 80 %, in both pictures. About 8 pairs print a lap time
+or record 0.1 s apart, on a tenth's boundary (counted by eye on a montage of every pair).
+
+What differs, by eye, at the ten highest RMSE places (seen once each, causes not read):
+
+| Place | What differs | Kind |
+| --- | --- | --- |
+| Talon's Black, 17 % | the original has a grey veil over the whole frame, blacks lifted | real |
+| Talon's Black, 67 % | the veil; ours also shows a red board top left that the original does not | real |
+| Talon's White, 83 % | the veil | real |
+| Talon's White, grid | the veil; GO faded in the original, lit in ours | real, and phase |
+| Talon's Black, 50 % | the veil | real |
+| Gemini Dam Black, grid | GO faded in the original, lit in ours | phase |
+| Fort Gale Black, grid | GO; rain drops on the lens in other places | phase |
+| Talon's White, 33 % | the veil | real |
+| Talon's Black, grid | the veil and GO | real, and phase |
+| Edgewinter White, grid | GO; ours' hull is lit brighter | phase, and real |
+
+The veil is the original's own fog: the PS2 draws a circuit's linear fog with the near distance negated, so
+the floor at the eye is `colour * near / (far + near)` (measured from a GS dump, confidence 90; the code that
+computes it is not read). Ours draws the fog the disc authors and no picture was adjusted. It shows clearly on
+Talon's Junction (both layouts), mildly on Basilico Black, De Konstruct and Fort Gale: the darkest 1 % of the
+original sits above ours by 40 to 55 levels on Talon's and 8 to 18 on the others (median over the six places,
+rows 130 to 510).
+
+Outside the ten:
+
+- Vostok Reef draws moving caustic light on the road in ours and none in the original.
+- Platinum Rush White, 17 %: ours shows "wrong way", the original does not.
+- The white core at the engine nozzle is brighter in the original on the hulls looked at.
+- A few advertising boards show a different face (Talon's Black, Basilico Black, Tech De Ra Black); they may
+  cycle.
+- The GO board's difference goes both ways over the 32 grid pictures, so no constant offset was found.
+
 ### HD/Fury tours (2026-12-25)
 
 **The list** is `scripts/tour-places-hd.json`: the 24 Time Trial layouts (the 12 circuits of Track Select and each one's
@@ -3024,6 +3080,11 @@ checked against the release's own digest), extracted under `data/tools/rpcs3-205
 line the emulator logged and the AppImage's sha256. On it the published Talon's grid reproduces: mean luminance of the
 original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boot; confidence 70).
 
+- **Pairs are written to `<work>/staging` first** (`data/scratch/<lane>/tour/staging`, 2026-12-27), and a circuit moves into
+  `--tours` only once every place of it is a pair (a `--places` retake: only once all the named ones are), its folder
+  swapped whole, with the paths in its `pair.json` rewritten. A tour that dies half way leaves the tours as they were; the
+  next run takes what is missing from both and moves the circuit (`scripts/tour_places.py`, `commit`). So a circuit with a
+  place that is always refused (below) never moves by itself: its pairs stay in staging.
 - **`OAG_COMPARE_PLATFORM` must be set at boot.** The video settings are written into the private config when RPCS3
   starts: without it the emulator's own overlays are on and a "hold START to resume" popup is in the frame.
 - **A cold boot per layout** (a restored save state paints garbage on the glass). `OAG_HD_MENU_WAIT` holds the walk's first
@@ -3038,7 +3099,55 @@ original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boo
   which a teleported craft has done and ours, posed, has not. The held state is read in the capture's pause and ours' HUD is
   told what to draw (`--hud-state`, `--hud-pickup`), so the pickup row is not a comparison.
 
-About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair).
+About 6.5 minutes a layout (cold boot and walk 2.5 minutes, then about 40 s a pair) on an idle machine; 144 pairs took about
+9 hours at a load of 30 to 115, where boots die on the 90 s stall limit (`OAG_EMU_STALL=400` for a tour lifts it).
+
+**Places that were refused** (the craft does not come to rest there, so the pair is not taken): Modesto Heights 83 %
+(32 to 204 units/s) and Vineta K Reverse 67 % (11 to 12 units/s). Each has a neighbouring place in the list's `extras`
+(81 % and 69 %), so a later run still tries the refused one and records it again. The Amphiseum 17 % passed with
+`--place-settle 25` (camera creeping 0.2 to 0.26 units at the 6 s default).
+
+**What the set shows** (2026-12-26, one capture each, so each line is "seen once"). Several of these surfaces animate, so
+ours was rendered again with its scenery clock shifted; no shift tried rules out a longer cycle.
+
+| Where (ours against the original) | Difference |
+| --- | --- |
+| Moa Therma, both directions, the glass floor and side windows | ours bright cyan and pulsing once a second; the original is dark blue at each place. Sweeping Reverse 50 % in 0.1 s steps, ours' floor green stays at 69 to 137 of 255 against the original's 38 |
+| Metropia 50 % (both directions) and 83 % | floor and side panels pulse orange or teal in ours, dark blue in the original at 0.7, 1.9 and 3.3 s shifts too; the 83 % right wall black against reflective, floor paint dark against light grey |
+| Sol 2 17 % (and reverse 67 %) | a cloud bank the original has is missing (drawn since; what is left at reverse 67 % is each puff's roll, which the pair does not record: [clouds.md](../ghidra/functions/psp-pulse-usa/clouds.md)) |
+| Sol 2 83 %, Ubermall Reverse 83 % | advert banners show a white hex pattern, or plain magenta, instead of the advert |
+| Anulpha Pass 33 % and 50 %, Reverse 17 % | a phase offset: both sides pulse green, at different times. Forward, ours is green where the original is dark and matches 1.9 s later; Reverse, the original is green where ours is dark |
+| Tech de Ra Reverse 83 % | the orange lettering on the gantry banner is missing in ours at four scenery clocks |
+| Metropia 67 %, Modesto Heights 81 % | ours prints WRONG WAY, the original does not (cause unknown) |
+
+### Pure (PSP) tours (2026-12-26, `tours-pure`)
+
+`scripts/psp-tour.py --title pure` takes the start grid and 17, 33, 50, 67 and 83 % of the lap on the 12 circuits of
+`scripts/tour-places-pure.json`: eight Race and four Classic, Time Trial, Vector, one team per circuit, all nine teams flown. 72 of 72
+places were accepted on the USA image (UCUS98612; the live addresses are recovered on USA only) with the fixed-palette PPSSPP 1.20.4
+build and its software renderer.
+
+**Falsifier, written before the first held capture** (Vineta K, 17 %): the craft stands on the place, the eye reads the Close offsets
+and fov 60, and ours posed on the read pose puts its hull on the original's. A thrown-back craft, a camera that does not follow or a
+picture of the grid would have broken it; none did.
+
+How a place is taken (`psp-pure-pair.py --place`, `psp_pure_tour.py`):
+
+- The rigid body is written at every `Ship_UpdateCraft` stop (30 Hz) for 180 updates: position `+0x30`, basis `+0x00`, transpose
+  `+0x100`, velocity `+0x180`, omega `+0x190`, `+0x1a0` (`psp-drive.py`, `PURE`). After 90 updates a craft was still moving at 1 to
+  2 units/s.
+- The craft is put back only when it sinks 8 units. Pure's hover rests about 3 units under our ride height at some places, and at
+  Pulse's 2 units a held craft never landed: it was read falling at Blue Ridge and the game changed camera.
+- SELECT is pressed, counted in craft updates, until the view is Close; again after the hold if the hold left another view.
+- The Close eye is the team's own `ExternalCameraClose` times 0.75: (3.0 up, 11.25 back) for eight teams, **(2.25, 9.0) for
+  Medievil**.
+- Ours takes `--pose-hold-ticks`: with `--pose-hold` alone the hull drifts off its place mid-lap.
+- A placed craft holds the free Turbo; its id is read from RAM and given to ours.
+- Sagarmartha's grid keeps the 4 px hull shift of the grid pairs above as a `pair.json` caveat; its five other places pass the gate.
+
+Left out: the Zone circuits and the Zone craft (a later drive); Pure's seven PSN packs, which are encrypted and which our build
+refuses ([`dlc-pack.md`](../formats/dlc-pack.md#pures-packs-are-encrypted)). Pure ships no reversed layout (its plugin definition
+has no `Reversed` attribute, `crates/pure/src/race.rs`).
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
@@ -3835,3 +3944,52 @@ road visibly; save a state each frame before the grab and keep the one ours matc
 PCSX2 2.9.168 refuses the 2.9.39 race states; walk to a race again
 ([pcsx2-debugger.md](../reverse-engineering/pcsx2-debugger.md), "The walk into a race"),
 and answer the 60 Hz prompt `no`: the main-menu state saved on 2.9.168 is 60 Hz.
+
+## Weather in a pair (Pulse and Pure PSP, 2026-12-26)
+
+The mist overlay's pattern and the lens's drops are random held state: two frames of the same place differ
+by tens of grey in the mist alone, so a pair on a weather circuit is taken one of two ways.
+
+- **Off** (`--weather off` on `psp-pulse-pair.py` and `psp-pure-pair.py`; Pure's node is laid out
+  differently, `docs/rendering/pure-weather.md`, "The node"). The original's mist opacity and target (weather node
+  `+0x450`/`+0x454`) are written `0` at the `Weather_Update` stop before the grab, and the draw index
+  (resource `+0xb8`, resource at instance `+0x20`) of the lens effect (node `+0x84`) and of the rain or snow
+  (node `+0x88`) is written `9`, which draws nothing. Ours draws with `--weather-off`. The writes are listed
+  in `original.provenance.ram_writes`, and the record's caveats say weather is off on both sides. The frame with
+  the writes differs from the frame without them only by the mist (a smooth additive veil) and the drops; the
+  HUD draws over both.
+- **On** (`--weather read`). Nothing is written. The overlay's two layers (phase `+0x44`, scroll `+0x3c`,
+  turn `+0x54`, UV offsets `+0x64`) and the node's opacity are read at that stop and handed to ours as
+  `--weather-mist`; where the original's lens is dry (no live drop and its emitter off, the state after a
+  covered section) ours gets `--weather-lens-dry`. The drops and the rain or snow remain random and differ.
+
+`--weather-off`, `--weather-mist` and `--weather-lens-dry` are capture-only: they need `--screenshot` and are
+refused on a network or driven race, and no menu row or setting reads them. `psp_weather.py` holds both
+titles' offsets, reads and writes (`python3 scripts/psp_weather.py` self-tests its flag formatting). Pure's grab
+is the window at the stop, so four updates run after the writes before it.
+
+A craft posed under a roof shows a wet lens in ours because it is posed from tick 0, where the first section
+edge is "covered to covered" and leaves the lens alone; the original's craft drove there and dried. The flag
+is a capture aid for that, not a change to the race.
+
+**Pulse PS2** takes the same two modes through `pcsx2-tour.py`, from each place's grab state.
+`--regrab-without-weather` loads the state, writes the weather off (`ps2_weather.py`), holds the craft on its place
+again and grabs into `<work>/grabs-off`; `--rebuild --weather off` builds from those, `--rebuild --weather read`
+from the original grabs with the state's own mist. Ours draws no mist on that disc yet, so a PS2 `read` pair says so.
+
+
+The page's own line for such a place comes from `original.weather.mode` (`compare-page.py`, `weather_note`): `off`
+and `read` each have one; `covered` (a place under cover whose original frame was kept, with only ours re-rendered
+with `--weather-off`, the mode set by hand in its `pair.json`) has none.
+
+## 2048 tour places whose craft drifted during the grab (2026-12-27)
+
+Moa Therma lap 33 % scores mean grey 33.9 although the two pictures look alike: ours sits about
+17 px off vertically (a translation fitted over the upper frame takes the mean absolute difference
+from 39.2 to 19.4; both pictures are 960x544, rotation and scale barely contribute). Its
+`pair.json` records `window_drift` 0.96: the original's craft was that far off the pose while the
+frames were grabbed. Over the tour, 8 of the 9 places with a drift of 0.5 units or more are shifted
+4 px or more, against 7 of the 95 held within 0.05. **Likely the capture, not our camera**
+(correlation only; no re-capture tried). The drifting places are mostly banked ones. It is not a
+pack-circuit matter: most pack circuits show no such shift. A score at such a place measures the
+pose more than the materials.

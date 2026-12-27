@@ -28,73 +28,8 @@
 //! a race through it fails when the call is dropped from either.
 
 use oag_raceplay::Race;
+use oag_raceplay::campaign::value::{live_value, ticks_to_centiseconds};
 use oag_tables::race_campaign::{Cell, Difficulty, Medal, Mode};
-
-/// 60 Hz ticks to centiseconds, the unit a campaign cell's own `Gold`/
-/// `Silver`/`Bronze Target` is authored in for `Time Trial`/`Speed Lap`.
-/// **Chosen, not measured**: nothing traces the original's own
-/// tick-to-centisecond rounding rule, only that ticks run at the fixed 60 Hz
-/// ADR-0007 mandates.
-#[must_use]
-pub fn ticks_to_centiseconds(ticks: u64) -> i64 {
-    i64::try_from(ticks.saturating_mul(5) / 3).unwrap_or(i64::MAX)
-}
-
-/// The value `Cell_EvaluateMedal` is asked about for a Zone or Speed Lap race
-/// right now: the zone reached, or the best lap so far in centiseconds. `None`
-/// for any other mode, and for a Speed Lap with no lap yet.
-#[must_use]
-pub fn live_value(mode: &Mode, race: &Race) -> Option<i64> {
-    match mode {
-        Mode::Zone => Some(i64::from(race.core.sim.world.primary_race().zone)),
-        Mode::SpeedLap => race
-            .core
-            .player_standing()
-            .best_lap_ticks
-            .map(|ticks| ticks_to_centiseconds(u64::from(ticks))),
-        _ => None,
-    }
-}
-
-/// The value an `Elimination` campaign cell's medal is evaluated on.
-///
-/// A title that flips Elimination (`counting` names it; Pulse) or a mod campaign's own targets
-/// (`mod_targets`) read the player's count so far, which only grows: kills, or points on a
-/// race under FURY's rules. Every other title (HD,
-/// Omega) reads the player's place on the end-of-race board, and only once the target ended the
-/// race (`finished`): the original records nothing for a quit Eliminator
-/// (`docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`, "End of race").
-#[must_use]
-pub fn elimination_value(
-    counting: &[&str],
-    mod_targets: bool,
-    finished: bool,
-    count: u32,
-    place: u8,
-) -> Option<i64> {
-    if mod_targets || counting.contains(&Mode::Elimination.as_str()) {
-        Some(i64::from(count))
-    } else {
-        finished.then(|| i64::from(place))
-    }
-}
-
-/// The value a `Detonator` campaign cell's medal is evaluated on: the Detonator score, once the
-/// race is finished.
-///
-/// A counting mode (`>=` against the cell's targets): the original's HUD compares the cell's
-/// `DetonatorGoldMedal`/`Silver`/`Bronze` against the score `rm+0x2df0`
-/// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-cannon.md`, "The score"). The end-of-race
-/// builder records only for a finished craft unless the mode is 6, 10 or 13, which Detonator (14)
-/// is not (`cell-medal-award.md`, "End of race"), so an unfinished race has no value, and a
-/// craft destroyed in the race counts as finished here: the original's out-of-race ending calls
-/// the builder with `force = 1`. `Profile_RecordCampaignResult`'s mode-14 case hands the compare
-/// this score (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`, "What the record and
-/// the medal use as their value", 82).
-#[must_use]
-pub fn detonator_value(finished: bool, score: Option<i32>) -> Option<i64> {
-    if finished { score.map(i64::from) } else { None }
-}
 
 /// The language-table id of a tier's end-of-race phrase.
 #[must_use]
@@ -120,7 +55,7 @@ pub fn improvement(had: Option<Medal>, now: Option<Medal>) -> Option<Medal> {
 /// this alone.
 pub fn arm(cell: &Cell, difficulty: Difficulty, race: &mut Race) {
     if cell.mode == Mode::Zone
-        || cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string())
+        || cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string())
     {
         race.set_medal_targets(Some(cell.targets_for_difficulty(difficulty)), difficulty);
     }
@@ -141,14 +76,14 @@ pub fn tick(
     race: &mut Race,
 ) -> Option<Medal> {
     arm(cell, difficulty, race);
-    if cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string()) {
+    if cell.mode == Mode::Other(oag_raceplay::campaign::DETONATOR_CELL_MODE.to_string()) {
         // The line and the cue are Zone's and Speed Lap's own, so nothing is raised.
         return None;
     }
     if cell.mode == Mode::SpeedLap && race.speed_lap_medal_rule().is_some() {
         return every_best_lap(cell, difficulty, counting, earned, race);
     }
-    let value = live_value(&cell.mode, race)?;
+    let value = live_value(&cell.mode, &race.core)?;
     let now = cell.evaluate_medal_for_difficulty(value, difficulty, counting);
     let better = improvement(*earned, now)?;
     *earned = Some(better);
@@ -215,68 +150,5 @@ mod tests {
         assert_eq!(phrase(Medal::Gold), "ER_GMA");
         assert_eq!(phrase(Medal::Silver), "ER_SMA");
         assert_eq!(phrase(Medal::Bronze), "ER_BMA");
-    }
-
-    #[test]
-    fn a_centisecond_is_one_sixtieth_scaled() {
-        assert_eq!(ticks_to_centiseconds(60), 100);
-        assert_eq!(ticks_to_centiseconds(0), 0);
-    }
-
-    const PULSE: &[&str] = &["Zone", "Elimination"];
-    const HD: &[&str] = &["Zone", "Detonator"];
-
-    /// A Detonator cell reads the cannon's score, and only on a finished race; no score (a race
-    /// that is not Detonator) is no value.
-    #[test]
-    fn a_detonator_cell_is_read_by_score_once_the_race_is_finished() {
-        assert_eq!(detonator_value(true, Some(48_250)), Some(48_250));
-        assert_eq!(detonator_value(false, Some(48_250)), None);
-        assert_eq!(detonator_value(true, None), None);
-        assert_eq!(detonator_value(true, Some(0)), Some(0));
-    }
-
-    /// HD reads the place, and only on a finished race; Pulse and a mod campaign read kills.
-    #[test]
-    fn an_elimination_cell_is_read_by_place_on_hd_and_by_kills_on_pulse() {
-        assert_eq!(elimination_value(HD, false, true, 6, 2), Some(2));
-        assert_eq!(elimination_value(HD, false, false, 6, 2), None);
-        assert_eq!(elimination_value(PULSE, false, false, 6, 2), Some(6));
-        assert_eq!(elimination_value(HD, true, true, 6, 2), Some(6));
-    }
-
-    /// End to end on the real cell law: place 1, 2, 3, 4 on an HD cell is gold, silver, bronze,
-    /// nothing, where the same cell read by kills (6) would be nothing at all.
-    #[test]
-    fn the_hd_value_through_the_cell_law_is_gold_silver_bronze_none() {
-        let grid = oag_tables::race_campaign::parse(
-            r#"<PI_Grid name="grid8"><Values RequiredPoints="0" Locked="false"></Values>
-<PI_Cell name="grid8_3_2"><Values track="88_Track" mode="Elimination" class="Flash" Weapons="on" damage="on" AICount="7" skillMedium="1.8" ship="None" ShipChoice="Yes"></Values>
-<EasyGold Target="1"></EasyGold><EasySilver Target="2"></EasySilver><EasyBronze Target="3"></EasyBronze>
-<MediumGold Target="1"></MediumGold><MediumSilver Target="2"></MediumSilver><MediumBronze Target="3"></MediumBronze>
-<HardGold Target="1"></HardGold><HardSilver Target="2"></HardSilver><HardBronze Target="3"></HardBronze>
-</PI_Cell></PI_Grid>"#,
-        )
-        .expect("parses");
-        let cell = &grid.cells[0];
-        let medals: Vec<_> = (1..=4u8)
-            .map(|place| {
-                elimination_value(HD, false, true, 6, place)
-                    .and_then(|v| cell.evaluate_medal(v, HD))
-            })
-            .collect();
-        assert_eq!(
-            medals,
-            [
-                Some(Medal::Gold),
-                Some(Medal::Silver),
-                Some(Medal::Bronze),
-                None
-            ]
-        );
-        assert_eq!(
-            elimination_value(HD, false, true, 6, 4).and_then(|v| cell.evaluate_medal(v, HD)),
-            None
-        );
     }
 }

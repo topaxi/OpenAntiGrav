@@ -5,6 +5,7 @@
 //! page (ADR-0133). The desktop supplies the same rows from its own catalogue in
 //! `oag_game`, which adds unlocks, rooms and variants.
 
+pub mod options;
 pub mod tuning;
 
 use oag_ui::language::StringTable;
@@ -12,6 +13,7 @@ use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Ai, Race};
+use options::Options;
 use tuning::Tuning;
 
 /// One entry of `choices.txt`.
@@ -23,8 +25,28 @@ pub struct Item {
     pub entry: String,
 }
 
+/// The CIRCUIT row's lists: every race circuit, and the ones Zone is flown on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Circuits {
+    pub race: Vec<Item>,
+    /// Empty for a folder converted before it named them, which flies Zone from `race`.
+    pub zone: Vec<Item>,
+}
+
+impl Circuits {
+    /// The list the row shows for `mode`.
+    #[must_use]
+    pub fn of(&self, mode: oag_race::Mode) -> &[Item] {
+        if mode == oag_race::Mode::Zone && !self.zone.is_empty() {
+            &self.zone
+        } else {
+            &self.race
+        }
+    }
+}
+
 /// What the data folder can race.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Offer {
     /// Whose disc the folder was made from; [`Offer::parse`] refuses one without it.
     title: Option<&'static oag_title::Title>,
@@ -32,7 +54,9 @@ pub struct Offer {
     pub modes: Vec<oag_race::Mode>,
     /// The disc's `Eliminations` list, the KILLS row's.
     pub kills: Vec<Item>,
-    pub circuits: Vec<Item>,
+    pub circuits: Circuits,
+    /// The LANGUAGE row's pick, for the strings a race reads; the source's default when `None`.
+    pub language: Option<String>,
     pub teams: Vec<Item>,
     pub classes: Vec<Item>,
     /// The disc's own values of the `Weapons` list, `On` and `Off`.
@@ -73,20 +97,25 @@ impl Offer {
                     );
                 }
                 "kills" => offer.kills.push(item),
-                "circuit" => offer.circuits.push(item),
+                "circuit" => offer.circuits.race.push(item),
+                "zone" => offer.circuits.zone.push(item),
                 "team" => offer.teams.push(item),
                 "class" => offer.classes.push(item),
                 "weapons" => offer.weapons.push(item),
                 _ => return Err(format!("choices.txt: {line}")),
             }
         }
+        // A title whose front end reads no race setup has no KILLS or WEAPONS list.
+        let lacks_lists = offer
+            .title
+            .and_then(|title| title.front_end)
+            .is_some_and(|front_end| front_end.race_setup.is_none());
         if offer.title.is_none()
-            || offer.circuits.is_empty()
+            || offer.circuits.race.is_empty()
             || offer.modes.is_empty()
-            || offer.kills.is_empty()
             || offer.teams.is_empty()
             || offer.classes.is_empty()
-            || offer.weapons.is_empty()
+            || (!lacks_lists && (offer.kills.is_empty() || offer.weapons.is_empty()))
         {
             return Err("choices.txt offers no race".to_string());
         }
@@ -105,15 +134,34 @@ impl Offer {
     pub fn first(&self) -> Pick {
         Pick {
             mode: self.modes[0].name().to_string(),
-            kills: self.kills[0].id.clone(),
-            circuit: self.circuits[0].id.clone(),
+            kills: first_id(&self.kills),
+            circuit: self.circuits.of(self.modes[0])[0].id.clone(),
             team: self.teams[0].id.clone(),
+            variant: String::new(),
+            hull: String::new(),
             class: self.classes[0].id.clone(),
-            weapons: self.weapons[0].id.clone(),
+            weapons: first_id(&self.weapons),
             driver: Ai::default().driver,
             difficulty: oag_ai::Difficulty::default().name().to_string(),
         }
     }
+}
+
+fn mode_of(token: &str) -> oag_race::Mode {
+    oag_race::Mode::from_name(token).unwrap_or_default()
+}
+
+fn rows(items: &[Item]) -> Vec<Row> {
+    items
+        .iter()
+        .map(|item| Row::labelled(&item.id, item.label.clone()))
+        .collect()
+}
+
+fn first_id(items: &[Item]) -> String {
+    items
+        .first()
+        .map_or_else(String::new, |item| item.id.clone())
 }
 
 /// What is picked, by the ids the data folder's files are named after.
@@ -125,6 +173,11 @@ pub struct Pick {
     pub kills: String,
     pub circuit: String,
     pub team: String,
+    /// The VARIANT row's hull stem as picked, which a settings file keeps; empty for none.
+    pub variant: String,
+    /// The stem the race flies: [`Self::variant`] where the team has it open, set by the
+    /// host that supplies the row. Empty for the team's ordinary hull.
+    pub hull: String,
     pub class: String,
     /// `On` or `Off`.
     pub weapons: String,
@@ -139,6 +192,10 @@ impl Pick {
     #[must_use]
     pub fn kept(offer: &Offer, race: &Race, ai: &Ai) -> Self {
         let kept = |items: &[Item], wanted: &str, or: String| {
+            // A list the title does not have keeps the file's own word for another.
+            if items.is_empty() {
+                return wanted.to_string();
+            }
             items
                 .iter()
                 .find(|item| item.id.eq_ignore_ascii_case(wanted))
@@ -155,11 +212,15 @@ impl Pick {
         } else {
             &race.weapons
         };
+        let circuits = offer.circuits.of(mode_of(&mode));
+        let circuit = kept(circuits, &race.track, circuits[0].id.clone());
         Self {
             mode,
             kills: kept(&offer.kills, &race.kill_target, first.kills),
-            circuit: kept(&offer.circuits, &race.track, first.circuit),
+            circuit,
             team: kept(&offer.teams, &race.team, first.team),
+            variant: race.variant.clone(),
+            hull: String::new(),
             class: kept(&offer.classes, &race.class, first.class),
             weapons: kept(&offer.weapons, weapons, first.weapons),
             driver: ai.driver.clone(),
@@ -172,6 +233,7 @@ impl Pick {
         race.mode.clone_from(&self.mode);
         race.class = self.class.to_lowercase();
         race.team.clone_from(&self.team);
+        race.variant.clone_from(&self.variant);
         race.track.clone_from(&self.circuit);
         race.kill_target.clone_from(&self.kills);
         race.weapons.clone_from(&self.weapons);
@@ -183,7 +245,7 @@ impl Pick {
 
     #[must_use]
     pub fn mode(&self) -> oag_race::Mode {
-        oag_race::Mode::from_name(&self.mode).unwrap_or_default()
+        mode_of(&self.mode)
     }
 
     /// Whether the race picked flies this project's driver: the AI DRIVER row, where the mode
@@ -195,22 +257,31 @@ impl Pick {
     }
 
     /// Takes a row's new `value` for `setting`. `false` for a setting this menu does not hold,
-    /// which is a port's own. A mode or class moves the AI DRIVER row's values, supplied
-    /// to `menu` again.
+    /// which is a port's own. A mode or class moves the AI DRIVER row's values, and a mode
+    /// the CIRCUIT row's list, supplied to `menu` again.
     pub fn change(
         &mut self,
         menu: &mut Menu,
         title: &'static oag_title::Title,
+        circuits: &Circuits,
         setting: &str,
         value: String,
     ) -> bool {
         match setting {
-            "race.mode" => self.mode = value,
-            "race.class" => self.class = value,
+            "race.mode" => {
+                self.mode = value;
+                self.supply_circuits(menu, circuits);
+            }
+            // A gated list moves with the class, so the host passes this class's own.
+            "race.class" => {
+                self.class = value;
+                self.supply_circuits(menu, circuits);
+            }
             "race.kill_target" => self.kills = value,
             "ai.driver" => self.driver = value,
             "ai.difficulty" => self.difficulty = value,
             "race.team" => self.team = value,
+            "race.variant" => self.variant = value,
             "race.weapons" => self.weapons = value,
             "race.track" => self.circuit = value,
             _ => return false,
@@ -219,6 +290,19 @@ impl Pick {
             self.supply_drivers(menu, title);
         }
         true
+    }
+
+    /// The CIRCUIT row's list for the mode picked: the pick stays where the list holds it,
+    /// else it is the list's first.
+    fn supply_circuits(&mut self, menu: &mut Menu, circuits: &Circuits) {
+        let list = circuits.of(self.mode());
+        if !list.iter().any(|item| item.id == self.circuit)
+            && let Some(first) = list.first()
+        {
+            self.circuit.clone_from(&first.id);
+        }
+        menu.supply(ValueSource::Tracks, &rows(list));
+        menu.seed("race.track", &Value::Text(self.circuit.clone()));
     }
 
     fn supply_drivers(&self, menu: &mut Menu, title: &'static oag_title::Title) {
@@ -230,12 +314,6 @@ impl Pick {
 
     /// Supplies the rows' values from `offer`, puts the picks on their rows and settles.
     pub fn supply(&self, menu: &mut Menu, offer: &Offer, strings: &StringTable) {
-        let rows = |items: &[Item]| -> Vec<Row> {
-            items
-                .iter()
-                .map(|item| Row::labelled(&item.id, item.label.clone()))
-                .collect()
-        };
         menu.supply(
             ValueSource::RaceModes,
             &oag_ui::menu::mode_choices(strings, &offer.modes),
@@ -244,7 +322,9 @@ impl Pick {
         menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
         menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
-        menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
+        // Hidden until the host supplies the values the picked team has open.
+        menu.supply(ValueSource::RaceVariant, &[]);
+        menu.supply(ValueSource::Tracks, &rows(offer.circuits.of(self.mode())));
         self.supply_drivers(menu, offer.title());
         for (setting, value) in [
             ("race.mode", &self.mode),
@@ -262,13 +342,15 @@ impl Pick {
     }
 }
 
-/// The `[race]` and `[ai]` sections of a port's `settings.toml`.
+/// The sections of a port's `settings.toml` the RACE and OPTIONS pages write.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Kept {
     #[serde(default)]
     pub race: Race,
     #[serde(default)]
     pub ai: Ai,
+    #[serde(flatten)]
+    pub options: Options,
 }
 
 impl Kept {

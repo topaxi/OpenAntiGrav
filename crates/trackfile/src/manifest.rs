@@ -1,6 +1,7 @@
 //! The TOML manifest: names, version, integer structure and the counts the glb
-//! is checked against. Holds no `f32` the simulation reads (a decimal round trip
-//! is not guaranteed bit-exact); a float that is not an integer lives in the glb.
+//! is checked against. A float the simulation reads lives in the glb, since a decimal
+//! round trip is not guaranteed bit-exact; `[props]` and `track.air_seconds` are the
+//! exceptions, each written as its `f32` widened to `f64`, which reads back the same.
 
 use std::collections::BTreeMap;
 
@@ -9,14 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::art::ArtTable;
 use crate::pads::PadTable;
-use crate::{Error, Track};
-
-/// The schema kind a manifest declares in its `[toml-schema]` header.
-pub const SCHEMA_KIND: &str = "track";
-/// The one schema major this reader reads. A file of another major is refused
-/// by name. There is no minor: a compatible addition goes into the same `v1`
-/// schema, and a reader of this major reports a key it does not know as unread.
-pub const FORMAT_MAJOR: u32 = 1;
+use crate::{Error, FORMAT_MAJOR, SCHEMA_KIND, Track};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Manifest {
@@ -39,6 +33,9 @@ pub(crate) struct Manifest {
     /// The track's own loading screen; written only when it supplies one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loading: Option<LoadingTable>,
+    /// The track's stills; written only when it has some.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<PreviewTable>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
 }
@@ -60,6 +57,28 @@ pub(crate) struct LoadingTable {
     pub feature_text: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, toml::Value>,
+}
+
+/// `[preview]`: what a track screen shows of the circuit.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct PreviewTable {
+    #[serde(default)]
+    pub pictures: Vec<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, toml::Value>,
+}
+
+/// Refuses a picture outside the track's own folder, naming it.
+fn check_pictures(pictures: &[String]) -> Result<(), Error> {
+    match pictures
+        .iter()
+        .find(|file| !crate::model::is_own_file(file))
+    {
+        Some(file) => Err(Error::Manifest(format!(
+            "preview.pictures {file:?} is not a file inside the track's own folder"
+        ))),
+        None => Ok(()),
+    }
 }
 
 impl LoadingTable {
@@ -102,6 +121,8 @@ pub(crate) struct TrackTable {
     pub host: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_seconds: Option<f64>,
     pub glb: String,
     #[serde(default)]
     pub notes: Vec<String>,
@@ -170,6 +191,7 @@ pub(crate) struct Parsed {
     pub title: String,
     pub host: Option<String>,
     pub titles: Vec<String>,
+    pub air_seconds: Option<f32>,
     pub notes: Vec<String>,
     pub point_version: u32,
     pub paths: Vec<PathRow>,
@@ -180,7 +202,28 @@ pub(crate) struct Parsed {
     pub props: crate::props::Props,
     pub channels: Vec<String>,
     pub loading: Option<crate::Loading>,
+    pub previews: Vec<String>,
     pub unread: Vec<String>,
+}
+
+/// `track.air_seconds` as the race runs it, or why it is refused.
+fn air_seconds(given: Option<f64>) -> Result<Option<f32>, String> {
+    let allowed = crate::AIR_SECONDS;
+    given
+        .map(|seconds| {
+            let seconds_f32 = seconds as f32;
+            if allowed.contains(&seconds_f32) {
+                Ok(seconds_f32)
+            } else {
+                Err(format!(
+                    "track.air_seconds is {seconds}; the time in the air before a craft is put \
+                     back is {} to {} seconds, or leave the key out for the game's own",
+                    allowed.start(),
+                    allowed.end()
+                ))
+            }
+        })
+        .transpose()
 }
 
 /// `track.host` is required when the art borrows from a disc and never empty;
@@ -229,6 +272,9 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
     host_rule(track.host.as_deref(), track.art.as_ref(), &track.titles)
         .map_err(Error::Unwritable)?;
     track.pads.check().map_err(Error::Unwritable)?;
+    let air = track.air_seconds.map(f64::from);
+    air_seconds(air).map_err(Error::Unwritable)?;
+    check_pictures(&track.previews)?;
     if let Some(loading) = &track.loading {
         loading
             .validate()
@@ -244,6 +290,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
             title: track.title.clone(),
             host: track.host.clone(),
             titles: track.titles.clone(),
+            air_seconds: air,
             glb: glb_name.to_string(),
             notes: track.notes.clone(),
             extra: BTreeMap::new(),
@@ -285,6 +332,10 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
             publishes: track.channels.clone(),
         }),
         loading: track.loading.as_ref().map(LoadingTable::of),
+        preview: (!track.previews.is_empty()).then(|| PreviewTable {
+            pictures: track.previews.clone(),
+            extra: BTreeMap::new(),
+        }),
         extra: BTreeMap::new(),
     };
     toml::to_string(&manifest).map_err(|e| Error::Unwritable(e.to_string()))
@@ -327,6 +378,19 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
             Some(loading)
         }
         None => None,
+    };
+    let previews = match m.preview {
+        Some(table) => {
+            unread.extend(
+                table
+                    .extra
+                    .keys()
+                    .map(|k| format!("manifest key preview.{k}")),
+            );
+            check_pictures(&table.pictures)?;
+            table.pictures
+        }
+        None => Vec::new(),
     };
     let pads = crate::pads::from_tables(m.pads, &mut unread)?;
     let n = m.spline.path.len();
@@ -378,6 +442,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         title: m.track.title,
         host: m.track.host,
         titles: m.track.titles,
+        air_seconds: air_seconds(m.track.air_seconds).map_err(Error::Manifest)?,
         notes: m.track.notes,
         point_version: m.spline.point_version,
         paths: m.spline.path,
@@ -388,6 +453,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         props: crate::props::from_toml(m.props)?,
         channels: m.channels.map(|c| c.publishes).unwrap_or_default(),
         loading,
+        previews,
         unread,
     })
 }

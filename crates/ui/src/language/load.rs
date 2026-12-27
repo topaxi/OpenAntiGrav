@@ -155,13 +155,17 @@ fn repair_native_name(
         return language;
     }
     let lossy = is_lossy_name(&language.native_name);
+    // A name holding a letter beyond ASCII has lost none, so nothing its table says could
+    // replace it, and the table need not be read.
+    if !lossy && !language.native_name.is_ascii() {
+        return language;
+    }
     let key = format!("OPT_{}", language.name.to_uppercase());
     let own = language
         .entries
         .as_deref()
         .and_then(|path| archives.read_name(path).ok())
-        .and_then(|blob| expand(&blob).ok())
-        .and_then(|xml| StringTable::from_xml(&xml).get(&key).map(str::to_string))
+        .and_then(|blob| entry_string(&blob, &key))
         .filter(|name| !name.is_empty() && !is_lossy_name(name));
     match own {
         Some(name) if lossy || lost_its_accents(&language.native_name, &name) => {
@@ -179,6 +183,50 @@ fn repair_native_name(
         _ => {}
     }
     language
+}
+
+/// What a string table says for `key`, as [`StringTable::from_xml`] says it of the whole file.
+///
+/// Only the last element naming `key` is expanded, under the file's own dictionary: expanding
+/// and parsing a whole table costs a console most of a second for one string. The whole file is
+/// read where that element cannot stand for it.
+#[must_use]
+pub fn entry_string(blob: &[u8], key: &str) -> Option<String> {
+    let of = |xml: &str| StringTable::from_xml(xml).get(key).map(str::to_string);
+    let alone = entry_element(blob, key)
+        .and_then(|element| expand(&element).ok())
+        .and_then(|xml| of(&xml));
+    alone.or_else(|| of(&expand(blob).ok()?))
+}
+
+/// The last tag of `blob` with `"key"` among its attributes, after the file's `<code>`
+/// dictionary where it has one.
+///
+/// `None` where the tag could read otherwise on its own: in a file that is not UTF-8 throughout
+/// (the whole of it is then read as Latin-1), or inside a comment.
+fn entry_element(blob: &[u8], key: &str) -> Option<Vec<u8>> {
+    let text = std::str::from_utf8(blob).ok()?;
+    let at = text.rfind(&format!("\"{key}\""))?;
+    let start = text[..at].rfind('<')?;
+    let before = &text[..start];
+    if before.rfind("<!--") > before.rfind("-->") {
+        return None;
+    }
+    let mut in_quote = false;
+    let end = text[start..].bytes().position(|b| {
+        in_quote ^= b == b'"';
+        b == b'>' && !in_quote
+    })?;
+    let dictionary = if oag_tables::fexml::is_fexml(blob) {
+        &text[..text.find("</code>")? + "</code>".len()]
+    } else {
+        ""
+    };
+    Some(
+        [dictionary, &text[start..=start + end]]
+            .concat()
+            .into_bytes(),
+    )
 }
 
 /// The languages a picker drawn in `face` can show: those whose native name
@@ -432,4 +480,27 @@ pub fn role_border(languages: &[Language], preferred: Option<&Language>, role: &
                 .find(|px| *px > 0)
         })
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The one element gives what the whole table gives, however the table is spelled.
+    #[test]
+    fn one_key_reads_as_the_whole_table_does() {
+        for table in [
+            r#"<StringTable><Entry ID="OPT_X" String="a > b"/><Entry ID="Y" String="y"/></StringTable>"#,
+            r#"<StringTable><Entry ID="OPT_X" String="one"/><Entry ID="OPT_X" String="two"/></StringTable>"#,
+            r#"<StringTable><Entry ID="OPT_X" String="one"/><Entry ID="Z" String="OPT_X"/></StringTable>"#,
+            r#"<StringTable><Entry ID="OPT_X" String="one"/><!-- <Entry ID="OPT_X" String="old"/> --></StringTable>"#,
+            r#"<StringTable><Entry ID="OTHER" String="no"/></StringTable>"#,
+            r#"<StringTable><Entry String="Español" ID="OPT_X"></Entry></StringTable>"#,
+            r#"<code as="Entry" bs="ID" cs="String"></code><StringTable><a b="OPT_X" c="short"></a></StringTable>"#,
+        ] {
+            let xml = expand(table.as_bytes()).expect("reads");
+            let whole = StringTable::from_xml(&xml).get("OPT_X").map(str::to_string);
+            assert_eq!(entry_string(table.as_bytes(), "OPT_X"), whole, "{table}");
+        }
+    }
 }

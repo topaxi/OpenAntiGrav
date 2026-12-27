@@ -108,6 +108,37 @@ needs 1.101 yet. They move together once Arch has it.
 - Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
   are committed anew (`just rebuild-guests`).
 
+## What a console build leaves out
+
+The PSP and 3DS programs take their size out of a race's memory, so a build for
+`target_os = "psp"` or `"horizon"` does not link what it can never use. Measured on
+the race programs of 2026-12-27 by searching their `.rodata` for each file's content:
+
+| Left out | Bytes in each program | Switch |
+| --- | ---: | --- |
+| the five titles' recorded render pipelines (`race_pipelines.tsv`, a wgpu list) | 420,000 | `oag_title::recorded_pipelines` |
+| the HD and 2048 disc translations (PortugueseBR, German) | 362,000 | `oag_ui::strings` |
+
+The desktop, web, Android and Vita builds are unchanged.
+
+The 3DS also builds `std` without its `backtrace` feature
+(`-Z build-std-features=panic-unwind`), which drops the symboliser (gimli, addr2line):
+152,000 bytes of code; a panic message keeps its file and line. The PSP's `std` links
+no symboliser, and the same flag made its program 177,000 bytes larger, so it keeps
+the default.
+
+The PSP program aborts on a panic (`panic = "abort"`), as the 3DS one does: no unwind
+tables and no landing pads, 1,948,000 bytes off the `EBOOT.PBP`. An abort on the PSP is a
+CPU trap, so the panic hook writes `panic.txt` beside the program and then leaves to the
+system menu the way HOME does, from whichever thread panicked. Checked in PPSSPP with a
+deliberate panic on the main, sound, music decode, music output, records and report
+threads; without the exit the same build stops on a memory fault.
+
+Functions that run once in a race (`Race::start`, `read_sim`, `load_hud`,
+`load_race_sounds`, the world hash) are marked `optimize(size)` on the two console
+targets only, never anything a race step, a picture or the mixer runs: 212,000 bytes off
+the PSP's `EBOOT.PBP`, 51,000 off `race.3dsx`, load and frame times unchanged in PPSSPP.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow
@@ -121,14 +152,17 @@ rolling pre-release; see [packaging.md](packaging.md#nightly-builds).
 
 Names are stable: `OpenAntiGrav-<version>-<platform>.<ext>`, where `<version>` is
 the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
-`-bin` PKGBUILD) builds its download URL from these.
+`-bin` PKGBUILD, the website's download links) builds its download URL from these.
+An AppImage's name leaves out "linux", which the AppImage catalog warns about, and
+spells the architecture as `appimagetool` does; in 0.5.0 the names were `linux-x86_64.AppImage` and
+`linux-arm64.AppImage`.
 
 | File | Contents | For |
 | --- | --- | --- |
-| `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36); both licences and `licences/` in `usr/share/licenses/openantigrav/` (every AppImage) | any 64-bit Linux PC |
+| `OpenAntiGrav-<v>-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36); both licences and `licences/` in `usr/share/licenses/openantigrav/` (every AppImage) | any 64-bit Linux PC |
 | `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, [`README.txt`](#the-player-readme), desktop entry, icon | distribution packages, machines without FUSE |
 | `OpenAntiGrav-<v>-steamdeck-x86_64.AppImage` | `oag-game` compiled for Zen 2 (`-C target-cpu=znver2`) | Steam Deck; refuses to start on a CPU without AVX2/FMA/BMI2 |
-| `OpenAntiGrav-<v>-linux-arm64.AppImage`, `.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; in the nightly and in every tagged release after `v0.5.0-rc.1`; never run on an ARM machine |
+| `OpenAntiGrav-<v>-aarch64.AppImage`, `OpenAntiGrav-<v>-linux-arm64.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; in the nightly and in every tagged release after `v0.5.0-rc.1`; never run on an ARM machine |
 | `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/`, [`README.txt`](#the-player-readme) | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content; both licences and `licences/` in `assets/` | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |

@@ -50,16 +50,52 @@ pub(super) fn per_slot(
         .collect()
 }
 
-/// The hull entry `slot`'s livery is built from.
-fn hull_entry(
+/// The hull file every slot flies in place of its team's ordinary one, `None` for the
+/// ordinary one: the circuit's own, else the slot's variant where the team ships it. A mode
+/// with a craft of its own swaps none.
+pub(super) fn slot_hulls(
+    archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
-    team: &str,
-    slot: usize,
+    slot_teams: &[String],
     options: &crate::Options,
     (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
-) -> String {
+) -> Vec<Option<String>> {
+    slot_teams
+        .iter()
+        .enumerate()
+        .map(|(slot, team)| {
+            let ships = title.race.ships_for(team);
+            let own = ships.own_craft(
+                options.mode == oag_race::Mode::Zone,
+                options.mode == oag_race::Mode::Detonator,
+            );
+            if own.is_some() {
+                return None;
+            }
+            if let Some(hull) = circuit_hull {
+                return Some(hull.to_string());
+            }
+            let variant = slot_variant(title, slot, options, hull_variant)
+                .filter(|stem| !stem.eq_ignore_ascii_case(ships.hull))?;
+            // A team that ships no hull of the player's model flies its own.
+            let entry = ships.hull_entry_name(team, None, Some(variant));
+            (!super::opponent_paint::is_opponent(slot, options)
+                || archives.read_name(&entry).is_ok())
+            .then(|| variant.to_string())
+        })
+        .collect()
+}
+
+/// The variant `slot` picks: the player's, the field's where it follows the player, or a
+/// second seat's own.
+fn slot_variant<'a>(
+    title: &oag_title::Title,
+    slot: usize,
+    options: &'a crate::Options,
+    hull_variant: Option<&'a str>,
+) -> Option<&'a str> {
     let forced = options.mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some();
-    let variant = match slot {
+    match slot {
         _ if forced => None,
         0 => hull_variant,
         _ if super::opponent_paint::is_opponent(slot, options) => {
@@ -69,7 +105,18 @@ fn hull_entry(
             .seat_picks
             .get(slot - 1)
             .and_then(|pick| pick.hull_variant.as_deref()),
-    };
+    }
+}
+
+/// The hull entry `slot`'s livery is built from.
+fn hull_entry(
+    title: &oag_title::Title,
+    team: &str,
+    slot: usize,
+    options: &crate::Options,
+    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
+) -> String {
+    let variant = slot_variant(title, slot, options, hull_variant);
     let ships = title.race.ships_for(team);
     ships.hull_entry_name(
         team,

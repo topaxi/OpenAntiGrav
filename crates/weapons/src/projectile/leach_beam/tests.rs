@@ -73,7 +73,7 @@ fn a_beam_fired_with_no_lock_drains_nobody_and_expires_on_its_own_clock() {
 
     let mut ticks = 0;
     loop {
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         ticks += 1;
         assert!(!report.drained, "an unlocked beam drained somebody");
         if report.retired {
@@ -102,13 +102,13 @@ fn the_first_draining_tick_costs_the_multiplier_and_the_rest_do_not() {
 
     let victim_before = ships[1].physics.shield;
     let shooter_before = ships[0].physics.shield;
-    beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     let first_taken = victim_before - ships[1].physics.shield;
     let first_given = ships[0].physics.shield - shooter_before;
 
     let victim_mid = ships[1].physics.shield;
     let shooter_mid = ships[0].physics.shield;
-    beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     let second_taken = victim_mid - ships[1].physics.shield;
     let second_given = ships[0].physics.shield - shooter_mid;
 
@@ -140,7 +140,7 @@ fn what_the_victim_loses_the_shooter_gains_on_the_race_table() {
     let mut beam = Beam::locked(0, 1, &stats());
     let total_before = ships[0].physics.shield + ships[1].physics.shield;
     for _ in 0..10 {
-        beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     }
     let total_after = ships[0].physics.shield + ships[1].physics.shield;
     assert!(
@@ -154,17 +154,23 @@ fn what_the_victim_loses_the_shooter_gains_on_the_race_table() {
 fn a_target_that_pulls_beyond_range_breaks_the_link_and_the_beam_lingers() {
     let mut ships = field(50.0);
     let mut beam = Beam::locked(0, 1, &stats());
-    assert!(beam.advance(&mut ships, 2, rules(), COURSE, DT).drained);
+    assert!(
+        beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
+            .drained
+    );
 
     ships[1].physics.body.position = Vec3::new(300.0, 0.0, 0.0);
-    let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     assert!(report.disconnected, "300 units apart and still connected");
     assert!(!report.retired, "retired without lingering");
     assert!(!beam.connected());
 
     let broken_at = beam.disconnected_at.expect("a broken link records when");
     let mut ticks = 0;
-    while !beam.advance(&mut ships, 2, rules(), COURSE, DT).retired {
+    while !beam
+        .advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
+        .retired
+    {
         ticks += 1;
         assert!(ticks < 600, "a disconnected beam never retired");
     }
@@ -178,7 +184,7 @@ fn a_held_link_lets_go_on_its_authored_active_time() {
     let mut beam = Beam::locked(0, 1, &stats());
     let mut drained_ticks = 0;
     loop {
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         if report.drained {
             drained_ticks += 1;
         }
@@ -209,7 +215,7 @@ fn a_shielded_shooter_leaches_nothing() {
     let mut beam = Beam::locked(0, 1, &stats());
     let victim_before = ships[1].physics.shield;
     let shooter_before = ships[0].physics.shield;
-    beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     assert_eq!(ships[1].physics.shield, victim_before);
     assert_eq!(ships[0].physics.shield, shooter_before);
 }
@@ -222,7 +228,7 @@ fn a_shielded_target_breaks_the_link() {
     let mut ships = field(50.0);
     ships[1].physics.shield_pickup_timer = 1.0;
     let mut beam = Beam::locked(0, 1, &stats());
-    let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     assert!(report.disconnected);
     assert!(!report.drained);
 }
@@ -238,7 +244,7 @@ fn every_draining_tick_arms_the_victims_thrust_scale_and_not_the_shooters() {
     for _ in 0..3 {
         // The composition root consumes it between ticks; model that.
         ships[1].pending_thrust_scale = 1.0;
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         assert!(report.drained);
         assert_eq!(ships[1].pending_thrust_scale, 0.8);
         assert_eq!(ships[0].pending_thrust_scale, 1.0);
@@ -253,7 +259,7 @@ fn a_victim_that_is_not_racing_is_not_throttled() {
     ships[1].physics.craft_state = oag_physics::damage::CraftState::Destroyed;
     let mut beam = Beam::locked(0, 1, &stats());
 
-    beam.advance(&mut ships, 2, rules(), COURSE, DT);
+    beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
     assert_eq!(ships[1].pending_thrust_scale, 1.0);
 }
 
@@ -264,9 +270,12 @@ fn a_kill_breaks_the_link() {
     for state in [CraftState::Destroyed, CraftState::Eliminated] {
         let mut ships = field(50.0);
         let mut beam = Beam::locked(0, 1, &stats());
-        assert!(beam.advance(&mut ships, 2, rules(), COURSE, DT).drained);
+        assert!(
+            beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
+                .drained
+        );
         ships[1].physics.craft_state = state;
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         assert!(report.disconnected, "{state:?} target kept the link");
         assert!(!report.drained);
     }
@@ -279,7 +288,7 @@ fn a_dead_shooter_breaks_the_link() {
     let mut beam = Beam::locked(0, 1, &stats());
     ships[0].physics.craft_state = CraftState::Destroyed;
     assert!(
-        beam.advance(&mut ships, 2, rules(), COURSE, DT)
+        beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
             .disconnected
     );
 }
@@ -291,13 +300,17 @@ fn a_respawned_target_is_not_drained() {
     let mut beam = Beam::locked(0, 1, &stats());
     ships[1].physics.craft_state = CraftState::Eliminated;
     assert!(
-        beam.advance(&mut ships, 2, rules(), COURSE, DT)
+        beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
             .disconnected
     );
     ships[1].physics.craft_state = CraftState::Racing;
     let shield = ships[1].physics.shield;
     for _ in 0..10 {
-        assert!(!beam.advance(&mut ships, 2, rules(), COURSE, DT).drained);
+        assert!(
+            !beam
+                .advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
+                .drained
+        );
     }
     assert_eq!(ships[1].physics.shield, shield);
     assert!(!beam.connected());
@@ -352,7 +365,7 @@ fn a_per_trip_beam_moves_energy_only_when_the_ball_arrives() {
     let mut taken = Vec::new();
     for tick in 0..100 {
         let before = ships[1].physics.shield;
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         let lost = before - ships[1].physics.shield;
         assert_eq!(report.drained, lost > 0.0, "tick {tick}");
         if lost > 0.0 {
@@ -384,7 +397,10 @@ fn the_trip_period_reads_the_track_gap_not_the_straight_distance() {
     let mut beam = Beam::locked(0, 1, &stats).per_trip();
     let mut arrivals = Vec::new();
     for tick in 0..163 {
-        if beam.advance(&mut ships, 2, rules(), COURSE, DT).drained {
+        if beam
+            .advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink)
+            .drained
+        {
             arrivals.push(tick);
         }
     }
@@ -420,7 +436,7 @@ fn nothing_drains_before_the_beam_is_held() {
     let mut beam = Beam::locked(0, 1, &stats()).per_trip();
     let before_held = (trip::HELD_AFTER_SECONDS / DT) as u32;
     for tick in 0..before_held {
-        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        let report = beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         assert!(!report.drained, "tick {tick}");
     }
     assert_eq!(beam.trip, Some(0.0), "the ball's clock has not started");
@@ -435,7 +451,7 @@ fn the_firers_damage_multiplier_scales_the_drain_and_not_the_repair() {
         ships[0].damage_multiplier = firer;
         ships[1].damage_multiplier = victim;
         let mut beam = Beam::locked(0, 1, &stats());
-        beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        beam.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
         (
             50.0 - ships[1].physics.shield,
             ships[0].physics.shield - 50.0,
@@ -450,5 +466,44 @@ fn the_firers_damage_multiplier_scales_the_drain_and_not_the_repair() {
     assert!(
         (taken - 5.0).abs() < 1e-4,
         "the victim's multiplier was read"
+    );
+}
+
+/// 2048's own events raise the firer's Shield with the beam: the drain goes on under it, where
+/// the other events stop it.
+#[test]
+fn the_firers_own_shield_stops_the_drain_only_where_a_shield_ends_the_link() {
+    let taken = |law| {
+        let mut ships = field(50.0);
+        ships[0].physics.shield_pickup_timer = 3.0;
+        let before = ships[1].physics.shield;
+        Beam::locked(0, 1, &stats()).advance(&mut ships, 2, rules(), COURSE, DT, law);
+        before - ships[1].physics.shield
+    };
+    assert_eq!(taken(ShieldLaw::EndsLink), 0.0);
+    assert!(taken(ShieldLaw::HoldsLink) > 0.0);
+}
+
+/// A target that raises its Shield breaks the link on every event but 2048's own, where it loses
+/// nothing, the firer gains nothing, and the drain comes back when the Shield ends.
+#[test]
+fn a_shielded_target_holds_the_link_only_where_the_law_says_so() {
+    let mut ships = field(50.0);
+    ships[1].physics.shield_pickup_timer = 1.0;
+    let before = [ships[0].physics.shield, ships[1].physics.shield];
+    let mut broken = Beam::locked(0, 1, &stats());
+    broken.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::EndsLink);
+    assert!(!broken.connected());
+
+    let mut held = Beam::locked(0, 1, &stats());
+    held.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::HoldsLink);
+    assert!(held.connected());
+    assert_eq!([ships[0].physics.shield, ships[1].physics.shield], before);
+
+    ships[1].physics.shield_pickup_timer = 0.0;
+    held.advance(&mut ships, 2, rules(), COURSE, DT, ShieldLaw::HoldsLink);
+    assert!(
+        ships[1].physics.shield < before[1],
+        "the drain never came back"
     );
 }

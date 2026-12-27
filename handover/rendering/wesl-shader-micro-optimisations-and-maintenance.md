@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-10
+updated: 2026-12-27
 summary: "WESL sweep: present pow landed, Zone fetches landed on the Deck numbers, HUD fetches closed flat; lit_texel guards, fog branch, bloom blur taps open"
 categories: [rendering]
 ---
@@ -34,6 +34,10 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
 ## Open
 
 ### Worth a lane now
+
+- **2048's `gpu_us` is about 1 % over `d1b2bce39c`, not resolved** (9 rounds 1.5 %, 39 paired rounds
+  1.1 % with quartiles -5 and +3 %). Re-time on a quiet machine before acting. Numbers:
+  `docs/architecture/load-time.md`, "A circuit-only program compiles out of the other pipelines".
 
 3. ~~**Every HUD and menu fragment fetches four textures and keeps one.**~~ **Closed, flat; not landed**
    (`ui.wesl`, `fs_main`). A flat-`mode` branch (with the derivative diagnostic off) moved the HUD frame pass by

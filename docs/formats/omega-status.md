@@ -314,14 +314,20 @@ with the same count.
   `Platform::Vita` and `load_hud` takes `Space::of` it. Omega's `2048HUD` font role resolves and draws at
   the right size with no extra scale (the glyph run `LAP` is 90 px wide in the original's frame and ours).
 - **Laps.** The Race Box authors none (`racebox.xml`: `m_numOfLaps` is `0` on all nine `* 2048` entries, so
-  the count is the executable's). Measured on the original (the `wipeout_pc` port): `LAP 1/4` at C CLASS on
-  seven circuits, `LAP 1/5` at A CLASS on Sol (confidence 70, `gallery-omega-2048`), `LAP 1/4` at B CLASS on
-  Altima (one boot, confidence 55: the pair was refused on its name-crop check, which fired during the walk
-  and not on the HUD; the Race Box frame shows B CLASS selected). **A+ CLASS is unmeasured**: the one boot
-  stalled before the race, its Race Box frame reads C CLASS, so the walk's class presses had been lost.
-  The table is `[4, 4, 5, 5]`, A+ **chosen** equal to A. Single race only; the Time Trial and Speed Lap
-  counts of 2048 mode are not measured. The class mapping C, B, A, A+ to the ladder's venom, flash, rapier,
-  phantom is the ladder's order, assumed.
+  the count is the executable's. **Read 2026-12-27 (confidence 90):** the race setup (v1.07
+  `0x0158dae0`) writes `m_numOfLaps` (`+0x214`) from a five-word table at `0x018a3b90`, `3 4 4 5 6`,
+  indexed by the speed-class word, which is D, C, B, A, A+
+  ([track-selection.md](../ghidra/functions/ps4-omega-eu/track-selection.md#what-a-screen-calls-a-class)):
+  Venom 3, Flash 4, Rapier 4, Phantom 5, Super Phantom 6. Every 2048-era race mode reads it except
+  Zone and Elimination (0 laps). The HD-era branch of the same function switches `3, 4, 4, 5, 6`
+  too. The value of the laps argument is -1 by default, so the table is what the Race Box runs. The
+  original agrees where measured (the `wipeout_pc` port): `LAP 1/4` at C CLASS on seven circuits,
+  `LAP 1/4` at B CLASS on Altima, `LAP 1/5` at A CLASS on Sol (`gallery-omega-2048`); D and A+ were
+  not measured.
+  Wired for a single race, a tournament leg and a time trial. Speed Lap keeps no lap end.
+  **2048 (Vita): checked, differs.** Its events author their own `m_numOfLaps`
+  ([speed-lap-end.md](../ghidra/functions/vita-2048-eu-v104/speed-lap-end.md)) and the five-word
+  table is not in the v1.04 executable (byte search), so nothing to port.
 - **Sway.** `ART_2048` inherits Omega's `sway` (`x_per_lean: -15`, itself HD's literal), which now acts on the 960-wide grid, so the slide on screen is twice HD's; 2048's own art records the same caveat. Unread.
 - **2048's text builder (2026-12-07, `hud-2048`): checked, applies, not wired.** On the Vita the HUD's strings are kerned, aligned on their ink and drawn from whole-pixel pens (`oag_title::HudArt::whole_pixel_text`, [2048-hud.md](2048-hud.md#the-text-builder-2026-12-07-hud-2048)). Omega's `2048_hud\font\2048_hud.fnt` is the same face at twice the size with the same kerning (395 pairs, 170 glyphs, line height 68), but its text builder is HD's engine and was not read for the cut or the pairs, and no trusted Omega frame shows the HUD, so `ART_2048` keeps `whole_pixel_text: None`.
 - **Sight.** The lock-on grid is simulation state: a 2048-era circuit locks in the Vita's 960x544 (the HUD's authored grid), in the view build and in `Sighting::without_view` (the `oag-server` build) alike, asserted in the ground-truth test.
@@ -877,7 +883,7 @@ Venom, 3 laps, 8 craft) and its `Speed Lap` on `08_Track` (7 laps, solo).
 resolves through the teams/track plugin catalogue (`Data\Plugins\teams\Definition.xml`,
 38 circuits, the archive-filtered list every title's shell builds), and the
 mode, class and laps mapping is HD's. What was added is a test: the mapping is
-now `oag_game::campaign::launch::plan_cell`, a pure function the session applies,
+now `oag_raceplay::campaign::launch::plan_cell`, a pure function the session applies,
 and `crates/game/tests/omega_campaign_launch_ground_truth.rs` holds it to the
 disc: of the 167 cells in the 16 grids that parse, **154 launch onto a circuit
 the catalogue resolves (12 of them `Detonator` cells, launched as `Mode::Detonator` and
@@ -1551,11 +1557,14 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   2.5x scale would clip more**; it is not a verdict either, because the
   original writes fp16 and tonemaps afterwards.
 
-  **Not wired, recovered:** the shadow-light factor on the prelit term
+  **Not wired, recovered:** the shadow-light factor on the lightmapped prelit term
   (`0.75 + 0.25 * sat(N.L_shadow) + ...`, general in presence across the 4,664
-  shaders and fixed in form in only 1,780), left at 1 (**chosen, not
-  measured**); and the vertex-colour variant of the same curve (`NOVAColor`),
-  which needs role bits the PS4 material container does not yet provide.
+  shaders and fixed in form in only 1,780), left at 1 there (**chosen, not
+  measured**).
+  **Vertex-lit surfaces, the fog-only pictures, the two-pair sign and the light cones** (2026-12-26):
+  wired from their own GCN programs, with the shadow-light factor on the vertex-lit surfaces
+  ([`lightmap-prelit.md`](../ghidra/functions/ps4-omega-eu/lightmap-prelit.md), "The vertex-lit
+  permutation" and the three sections after it).
 
   **The `Tonemap.*` block is applied** (`omega-tonemap`, 2026-10-05). Its consumer
   is `ToneMap_ApplyEnvSettings` (`0x01620980`), which reads the block through the
@@ -2462,7 +2471,8 @@ Ranked, by what each would remove:
    plain program's light inputs are still unread. Crowds only reach the pairs that show stands.
 5. **Pose, Capital Reach only**: the Auricom banner sits about 480 px further left in ours at 1920 and the road lines
    lean the other way: ours' grid slot or heading differs from the original's. Its scenery +21.6 is that, so this pair
-   cannot judge a render change until the pose is matched.
+   cannot judge a render change until the pose is matched. **Closed 2026-12-26**: the heading was 28.8 degrees off, and the grid is now
+   the original's on every circuit ([grid-layout.md](../ghidra/functions/ps4-omega-eu/grid-layout.md)).
 
 **Closed negatives.** Exposure is not still ramping at the grab: the static bias is the same at ticks 30, 100 and 300
 (Queens Mall -20.8, -20.9, -21.2). A scalar specular fed from `Sun specular intensity` (ours reads HD's `Sun specular
@@ -3629,6 +3639,55 @@ of them (the measured +3.4, +0.6, +6.5 above). **Not run:** the HD and 2048 path
 **Repeats and limits.** Sebenco two boots,
 Modesto three valid and one wrong circuit, Moa two, Amphiseum two (one had a single valid sample); one binary (1.07 eboot), HD mode,
 the grid before GO. Raw captures are kept off the tree.
+
+## The glowing edges (2026-12-27)
+
+Queens Mall's start area is a deck cut by slots whose rims glow cyan (`queens-mall-2048`). Ours drew them as lit concrete. The
+material is `fc06_lambert_emmissive_alpha_rt` (`data00.psarc`, the shared object library; picture `track_a_wall_edges_d`, `Tint`
+`(0.175, 1, 0.958)`, `Bloom` 30.44). It names itself Lambert and has no light in it: each of its non-zone picture programs is the
+same 57 instructions (`gcn_dump`, `@0x2e44`, `@0x4124`, `@0x75a4`, `@0x8004`, ...), confidence 92:
+
+```
+w    = Bloom * T.a                                      @0xb0
+rgb  = fog(T.rgb * Tint * w)                            @0xb4 to @0xf0, mrt0
+mrt0.a = w,  mrt1 = (prev uv, view depth, w)            @0xf8 to @0x114
+```
+
+**Wired** as `Surface::AlphaGlow` on the unlit tinted-picture program (`mesh::rcs::psp2::vita_slots::glowing_edges`), PS4 only. The
+submeshes are opaque and leave the light like every fog-only picture. `queens-mall-2048`: rmse 0.2090 to 0.1983, mean grey difference
+26.4 to 25.5; a rim pixel reads 174/255/255 against the original's 232/255/255 (before: concrete). `metro-park-2048` is unchanged to the pixel.
+The same material, with the same two constants, is on `arena`, `bridge`, `mall`, `square` and `tower` (6, 7, 4, 7 and 6 material
+records); `altima`, `cathedral`, `park`, `sol` and `subway` have none.
+
+**What is left at the rims is bloom.** The original's cyan spills about 40 pixels over the deck and the slot (89/175/172 beside
+the rim, ours 3/13/12). The program writes `w`, about 9 on the strip, to `mrt1`'s second half, which is the bright pass's mask
+([`tonemap.md`](../ghidra/functions/ps4-omega-eu/tonemap.md), "The mask, not drawn"): this material is a clean case for that term.
+
+**2048: checked, differs.** No Vita package ships an `_rt` file; its Queens Mall puts the same picture on `fc06_lambert_emmissive_alpha`
+with a white `Tint`, which is lit and already drawn ([`2048-material-params.md`](2048-material-params.md)). Tests:
+`omegas_queens_mall_lights_the_rims_of_its_track_slots`, `a_glowing_edge_is_weighed_by_the_pictures_alpha`.
+
+## The grass, gravel, rock and mud blend (2026-12-27, read, not wired)
+
+Metro Park's ground is `grassmudrock_blend_diffuse_normal_conditional.rcsmaterial` (`data04.psarc`, `Data/environments2048/park/materials/`).
+Ours draws its grass picture alone, so the lower left of `metro-park-2048` is green where the original is brown. Its unlit program at `@0x2e44`
+under the vertex program at `@0x29c4` (`gcn_dump`, confidence 88), with `V` the `VertexColour1`:
+
+```
+c = grass(uv1)
+c = lerp(c, gravel(uv1),           V.r)
+c = lerp(c, rock(Uv2_Uv3.zw),      V.g)
+c = lerp(c, mud(Uv2_Uv3.xy),       V.b)
+c = lerp(c, grass_transition(uv1), 1 - V.a)
+```
+
+A picture is read only where its weight is 0.01 or more and no later one is 0.99 or more. Light and fog follow. The lit programs (from
+`@0x4284`) blend the normal maps too; those were not read in detail.
+
+- **Census:** material records of this file and its `_spec` sibling: park 8, arena 5, cathedral 6, square 1, no other circuit.
+- **The second coordinate sets are independent.** A least-squares fit of `Uv2_Uv3` against `uv1` and against the position leaves an error of 10
+  or more on the largest submeshes, which also use the rock and the mud together. So a vertex needs both sets, the lightmap's and the four weights.
+- **2048: checked, differs.** No Vita package ships the material.
 
 ## See also
 

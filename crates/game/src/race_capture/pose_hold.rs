@@ -125,10 +125,13 @@ impl StartPose {
     /// [`Self::restore`] for the frame that is written, dropping the craft's place on the
     /// course: the ticks ran it on from the pose and its `course_index` stayed where it drifted
     /// to, which the hull would take its tunnel light scale from. With none, the scale is read
-    /// by position (`docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "The scales").
+    /// by position (`docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "The scales"), and
+    /// the `WrongWay` warning is the pose's, not the drifted craft's
+    /// ([`Race::rest_wrong_way_on_pose`]).
     pub fn restore_for_frame(&self, race: &mut Race) {
         self.restore(race);
         race.core.sim.world.ships[0].standing.course_index = None;
+        race.rest_wrong_way_on_pose();
     }
 
     /// [`Self::restore`], and the body brought to rest: a craft put back every tick would

@@ -4,12 +4,12 @@ use super::*;
 fn previous_is_the_inverse_of_next_and_wraps() {
     for len in [2_usize, 3, 16] {
         for index in 0..len {
-            let next = crate::next_race_index(index, len);
-            assert_eq!(race_music::previous_race_index(next, len), index);
+            let next = crate::playlist::next_index(index, len);
+            assert_eq!(playlist::previous_index(next, len), index);
         }
     }
-    assert_eq!(race_music::previous_race_index(0, 16), 15);
-    assert_eq!(race_music::previous_race_index(5, 0), 5);
+    assert_eq!(playlist::previous_index(0, 16), 15);
+    assert_eq!(playlist::previous_index(5, 0), 5);
 }
 
 #[test]

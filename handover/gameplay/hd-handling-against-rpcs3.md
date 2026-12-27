@@ -1,13 +1,13 @@
 ---
 status: ready-to-wire
 titles: [hd]
-updated: 2026-11-10
-summary: "HD late speed closed (body damping 0.01); open: AI field on Talon's (808 contact ticks), Omega craft laws, 2048 integrator read"
+updated: 2026-12-21
+summary: "HD late speed closed (body damping 0.01); open: AI field on Talon's (808 contact ticks), 2048 integrator read"
 size: M (40)
 difficulty: medium (40)
 ---
 
-# HD handling against RPCS3: the AI field and Omega's craft laws
+# HD handling against RPCS3: the AI field
 
 2026-10-08, `hd-handling`; 2026-10-09, `hd-pitch-airbrake`, `hd-airbrake`. Results:
 `docs/physics/hd-handling-ground-truth.md`. Tool: `scripts/rpcs3-trace.py`
@@ -45,13 +45,10 @@ HD `-11.3` at 0.5 s, steering `-46.28` against `-46.2` at 0.8 s, yaw rate within
 - **`oag-trace`'s own spawns** (`crates/trace/src/main.rs`, the two `box_inertia()` sites) still
   give every craft Pulse's tensor and unclamped ramp. Harmless while it replays Pulse captures; an
   HD replay there would need `CraftLaws` passed in.
-- **Omega's craft laws**: not checkable in this pass, not located statically: no `12.0f` immediate near the craft code, no steering
-  ramp among the `vminss` users in `0x01310000`-`0x01330000`. Omega keeps Pulse's (`craft_laws:
-  None`). 2048 not checked.
-  **2026-11-11 (craft-laws):** the inertia half is closed on both: Omega's ship constructors
-  (`FUN_01309e90`, `FUN_0130e540`) store the folded mass-`1.0` tensor and 2048 calls the box
-  builder with `1.0` (`docs/ghidra/functions/ps4-omega-eu/craft-laws.md`); both titles carry
-  `CRAFT_LAWS` now. The steering ramp is still unread on both.
+- ~~**Omega's craft laws**~~: read and measured live 2026-12-21
+  (`docs/physics/omega-handling-ground-truth.md`). The same list is the one to read HD against: an
+  idle craft that yaws on HD's grid (below) is what Omega's missing bank-to-yaw ended there. 2048's
+  steering ramp is still unread.
 - **2048's integrator is not read for the body damping** (`hd-late-speed`, 2026-11-10): it
   flies HD's `0.01` by lineage. Omega's was found by the packed `0.01, 0.01` store
   (`mov rcx, 0x3c23d70a3c23d70a`) into the body and the reader beside the speed store; the same
@@ -60,16 +57,12 @@ HD `-11.3` at 0.5 s, steering `-46.28` against `-46.2` at 0.8 s, yaw rate within
   forward `z` drifts from `+0.003` at tick 280 to `-0.023` by tick 700 with nothing held, where
   HD's craft sat at `-0.003`..`-0.006` through a 10 s run. Enough to put ours into the right
   wall 3.1 s into a held-throttle run that HD flies clean past 3.5 s.
-- **Omega**: `Craft_UpdateSurfaceProbes` (`0x0131b510`) marches HD's four hull segments; its
-  spring share and offsets are unread, so Omega keeps `hover_rig: None`. 2048 not checked.
 - **Not measured**: barrel roll, weapon slowdown, sideshift's gesture timing (as before).
 - HD's hover pieces not ported: the trailing 10-unit ray (`0x000ee510`), the escape's class
   gates (material type `2` skips a probe, a full magnet lock skips the escape), `craft+0x358`.
   None is needed to close the grounded median; a `+0.015` position bias stays on escape rows.
-- **Omega and 2048 escapes**: they fly Pulse's two-point rig until their springs are read. That
-  rig sums its escapes too since 2026-10-21 (Pulse's own loop read and measured,
-  `docs/physics/airborne-ground-truth.md`), so both now sum by inheritance; their own loops are
-  unread.
+- **2048's escapes**: it flies Pulse's two-point rig until its springs are read, and that rig sums
+  its escapes since 2026-10-21; its own loop is unread.
 
 ## Next Steps
 
@@ -78,9 +71,5 @@ HD `-11.3` at 0.5 s, steering `-46.28` against `-46.2` at 0.8 s, yaw rate within
    the field to 642 or under; `hd_ai_craft_laws_ground_truth::field_on_talons_junction`, run with
    `OAG_SWEEP=1` (print-only, so gated out of `just test-data` since 2026-10-12). 1-2
    hours.
-2. Omega: reach the craft update through `Craft_UpdateSurfaceProbes`'s vtable slot, then read its
-   steering ramp and its `Body_SetBoxInertia` call's mass. 1-2 hours.
-3. Read Omega's spring (the reader of `+0x330..+0x450`) to wire its rig, and whether its escapes
-   sum as HD's do (`HoverRig::sum_escapes`). 1 hour.
-4. 2048: read its integrator for the body damping pair (above). 30 minutes.
-5. The idle yaw drift on HD's grid (above): find which hover term turns a resting craft. 1 hour.
+2. 2048: read its integrator for the body damping pair (above). 30 minutes.
+3. The idle yaw drift on HD's grid (above): find which hover term turns a resting craft. 1 hour.

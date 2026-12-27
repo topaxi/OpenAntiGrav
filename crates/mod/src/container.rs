@@ -9,36 +9,7 @@ use std::sync::{Arc, Mutex};
 use zip::ZipArchive;
 
 use crate::Error;
-
-/// Which kind of place a mod is read from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// A directory.
-    Folder,
-    /// A `.zip`.
-    Zip,
-    /// A `.oagmod`.
-    OagMod,
-    /// Embedded in the binary.
-    Builtin,
-}
-
-impl Origin {
-    /// A word for the load report.
-    #[must_use]
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Folder => "folder",
-            Self::Zip => "zip",
-            Self::OagMod => "oagmod",
-            Self::Builtin => "built in",
-        }
-    }
-}
-
-/// What the file system says of a mod's files, `(path, length, modification time)`: equal
-/// stamps of one label mean unchanged files, for a cache of what was read from them.
-pub type Stamp = Vec<(String, u64, std::time::SystemTime)>;
+use crate::origin::{NESTED, Origin, Stamp};
 
 /// The files of one mod. A clone reads the same files.
 #[derive(Debug, Clone)]
@@ -73,9 +44,6 @@ enum ZipSource {
 
 /// Tells one zip held in memory from another, for its [`Stamp`].
 static HELD: oag_thread::counter::Counter64 = oag_thread::counter::Counter64::new(0);
-
-/// What joins a zip's path to a place inside it in a [`Container::open`] path.
-pub const NESTED: &str = "!/";
 
 /// A file's bytes `start..start + len`, read and sought as if they were a file of their own:
 /// a zip stored inside another zip.

@@ -176,3 +176,21 @@ fn hds_loop_keeps_no_extra_tick() {
     assert_eq!(HD_PRE_LAP_WINDOW.period(), 86);
     assert!(!std::hint::black_box(super::super::HD_LAP_WINDOWS).extra_tick);
 }
+
+#[test]
+fn the_ticks_left_in_a_window_are_those_a_walk_through_it_counts() {
+    for window in [
+        HD_PRE_LAP_WINDOW,
+        PULSE_PRE_LAP_WINDOW,
+        PULSE_PS2_PRE_LAP_WINDOW,
+    ] {
+        let mut start = window.from;
+        while window.holds(start) {
+            let walked = (0u16..)
+                .take_while(|&n| window.holds(start + f32::from(n) / 60.0))
+                .count();
+            assert_eq!(window.ticks_inside(start), walked as u64, "{start}");
+            start += 0.0071;
+        }
+    }
+}

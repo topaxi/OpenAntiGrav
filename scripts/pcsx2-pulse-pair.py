@@ -40,7 +40,8 @@ import compare_provenance as cp  # noqa: E402
 #: length for every title today; it was a hard-coded 276 here until 2026-10-21, 4 ticks late).
 GO_TICK = ce.go_tick()
 import pcsx2_pine  # noqa: E402
-import pcsx2_state  # noqa: E402
+import pcsx2_state
+import ps2_weather  # noqa: E402
 
 #: EE address of the race clock in the Moa Therma White state (f32 seconds; it is not the same in every boot,
 #: `pcsx2_state.race_clock_address` finds it): 23.39 at a state whose HUD read 0:23.2 and 26.97 after about
@@ -411,11 +412,12 @@ def tour_build(args, pair, plat, out, image):
     entry = "Data\\Environments\\%s\\track%s.vex" % (args.track, "_reversed" if args.reversed else "")
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0,
             "--camera-fov", "%.4f" % cam["fov_deg"], "--pose-hold"] + flags
+    weather_flags = ps2_weather.apply(ram, args.weather, pair) if args.weather else []
     pair.rec["ours"].update({"mode": "time_trial", "class": "venom", "team": args.team,
                              "layout": "reversed" if args.reversed else "forward",
-                             "flags": [str(c) for c in base[2:]] + ["--ticks", ticks],
+                             "flags": [str(c) for c in base[2:]] + ["--ticks", ticks] + weather_flags,
                              "camera": "the original's own eye, orientation and field (grab state RAM)"})
-    run(base + ["--ticks", ticks, "--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
+    run(base + ["--ticks", ticks] + weather_flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
     ours_csv = out / "ours-trace.csv"
     run(base + ["--ticks", ticks, "--trace-out", ours_csv], stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, scratch)
@@ -440,6 +442,10 @@ def main():
     ap.add_argument("--track", required=True, help="circuit directory, e.g. 03_Track")
     ap.add_argument("--reversed", action="store_true")
     ap.add_argument("--team")
+    ap.add_argument("--weather", choices=("off", "read"),
+                    help="with --tour-from, on a circuit with weather: `read` hands ours the grab state's mist and a dry "
+                         "lens; `off` takes a grab made with the weather written off and renders ours with --weather-off "
+                         "(docs/tools/compare-page.md, \"Weather in a pair\")")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--platform", default="pulse-ps2")
     ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))

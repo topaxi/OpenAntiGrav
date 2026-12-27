@@ -151,6 +151,20 @@ struct Rect {
     v1: f32,
 }
 
+/// One layer's running state as read out of the original (`mist+0x3c..+0x70`), for a capture
+/// that draws its frame: see [`Layers::pin`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PinnedLayer {
+    /// The zoom phase, `+0x44`/`+0x50`.
+    pub phase: f32,
+    /// The sideways and vertical scrolls, `+0x3c`/`+0x40` and `+0x48`/`+0x4c`.
+    pub scroll: [f32; 2],
+    /// The turn's scrolls, `+0x54`/`+0x58` and `+0x5c`/`+0x60`.
+    pub turn: [f32; 2],
+    /// The random UV offsets, `+0x64..+0x70`.
+    pub offset: [f32; 2],
+}
+
 /// The two layers' running state, `mist+0x3c..+0x80` and the quads they
 /// leave.
 #[derive(Debug, Clone, PartialEq)]
@@ -219,6 +233,28 @@ impl Layers {
     /// frame): the next draw shows the current state at every alpha, and the
     /// first step after it does not blend from a stale one.
     pub fn hold(&mut self) {
+        self.before = None;
+    }
+
+    /// Puts both layers in `state` and draws their quads from it at `opacity`, turned by
+    /// `roll`. Nothing moves and nothing re-rolls: the phase is the one given, so is the offset.
+    pub fn pin(
+        &mut self,
+        config: &Config,
+        state: &[PinnedLayer; 2],
+        opacity: f32,
+        roll: f32,
+        rng: &mut Rng,
+    ) {
+        for (layer, pinned) in state.iter().enumerate() {
+            self.phase[layer] = pinned.phase;
+            self.t[layer] = 1.0 - pinned.phase;
+            self.scroll[layer] = pinned.scroll;
+            self.turn[layer] = pinned.turn;
+            self.offset[layer] = pinned.offset;
+            self.step_layer(layer, config, &Motion::default(), opacity, rng);
+        }
+        self.roll = roll;
         self.before = None;
     }
 

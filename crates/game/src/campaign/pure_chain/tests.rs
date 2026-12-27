@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::campaign::pure_list::Words;
+use oag_raceplay::campaign::pure_list::Words;
 use oag_tables::pure_campaign;
 
 const DEFINITION: &str = r#"<Screen name="Top">

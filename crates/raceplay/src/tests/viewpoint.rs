@@ -35,7 +35,7 @@ fn an_extra_view_follows_its_own_craft_and_the_players_is_untouched() {
     for slot in 1..4 {
         race.view.set_viewpoint(&race.core, slot);
         let target = target_of(&race.core.sim.world.ships[slot]);
-        let params = race.view.chase_far;
+        let params = race.view.rig.rigs.far;
         let expected = Chase::snapped(target, &params).view(target, &params);
         assert_eq!(
             race.view.view(&race.core),

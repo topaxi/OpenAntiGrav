@@ -10,6 +10,10 @@
 /// two thirds of itself would look like a working feature.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Report {
+    /// Spot lights the model authors (`docs/rendering/hd-spot-lights.md`).
+    pub spot_lights: usize,
+    /// Its spot lights will not read or their cookie is missing, so none is drawn.
+    pub spots_undrawn: bool,
     /// Mesh nodes of the wanted class in the `.vex`.
     pub nodes: usize,
     /// Of those, the ones whose hash found a chunk in the `.rcsmodel` **and**
@@ -297,6 +301,13 @@ pub struct Report {
     /// Snow-capped rock materials left as the generic reading drew them: a picture did not
     /// decode, a value is missing, the slot names a glow entry, or the table is full.
     pub snow_rock_unread: usize,
+    /// `super::ice_tunnel`: materials bound, and left as the generic reading.
+    pub ice_tunnel_bound: usize,
+    pub ice_tunnel_unread: usize,
+    /// Tech de Ra's rock materials drawn through their own programs - see `super::rock_blend`.
+    pub rock_blend_bound: usize,
+    /// Rock materials left as the generic reading drew them: a picture or value did not read.
+    pub rock_blend_unread: usize,
     /// `nr_twinblend` materials whose two pictures, wipe, bars and wipe rate were bound - see
     /// `super::twin_blend`.
     pub twin_blend_bound: usize,
@@ -354,6 +365,11 @@ pub struct Report {
     pub layered_ground_bound: usize,
     /// And those whose program or pictures did not read.
     pub layered_ground_unread: usize,
+    /// `lambert_spec_mult` family slots given their own specular colour, sky reflection and
+    /// emissive - see `super::spec_mult`.
+    pub spec_mult_bound: usize,
+    /// And those whose program or pictures did not read.
+    pub spec_mult_unread: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
     /// or the glow table or third binding was full or taken.
     pub cap_scroll_unread: usize,
@@ -371,11 +387,21 @@ pub struct Report {
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
+    /// `super::gantry_hologram`.
+    /// `super::alpha_emissive::specular_reflection`.
+    pub specular_reflection_bound: usize,
+    pub specular_reflection_unread: usize,
+    pub gantry_hologram_bound: usize,
+    pub gantry_hologram_unread: usize,
     /// `dc_hologramwithstatic` materials on a program variant other than the unlit combine.
     pub static_hologram_other_shape: usize,
     /// `dc_hologramwithstatic` materials left as the generic reading drew them: a picture or a
     /// rate did not read, the slot names another family's glow entry, or the table is full.
     pub static_hologram_unread: usize,
+    /// Material slots the curved banners' programs drew (`super::banner_art`).
+    pub banner_art_bound: usize,
+    /// Slots of those families left to the generic reading.
+    pub banner_art_unread: usize,
     /// `uvdistortion_*plusoverlay*` materials whose screens, clouds, Ossego logo and
     /// distortion values were bound - see `super::uv_overlay`.
     pub uv_overlay_bound: usize,
@@ -520,6 +546,12 @@ impl Report {
                 self.no_stride,
             )
         };
+        let lead = lead
+            + &match (self.spots_undrawn, self.spot_lights) {
+                (true, _) => ", its spot lights not drawn (warned above)".to_string(),
+                (false, 0) => String::new(),
+                (false, n) => format!(", {n} spot light(s)"),
+            };
         lead + &match self.world_baked {
             0 => String::new(),
             n => format!(", {n} baked in world space despite a node naming them"),
@@ -690,6 +722,12 @@ impl Report {
             n => format!(
                 ", {n} chevron-pulse material(s) whose emask or wave could not be read (drawn without)"
             ),
+        } + &match self.ice_tunnel_bound + self.ice_tunnel_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} ice tunnel material(s) bound, {} left as the generic reading",
+                self.ice_tunnel_bound, self.ice_tunnel_unread
+            ),
         } + &match self.snow_rock_bound {
             0 => String::new(),
             n => format!(
@@ -699,6 +737,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} snow-capped rock material(s) whose pictures or values could not be read (drawn as bare rock)"
+            ),
+        } + &match self.rock_blend_bound {
+            0 => String::new(),
+            n => format!(", {n} rock material(s) blended or tinted by their vertex"),
+        } + &match self.rock_blend_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} rock material(s) whose pictures or values could not be read (drawn with the vertex colour as light)"
             ),
         } + &match self.twin_blend_bound {
             0 => String::new(),
@@ -780,6 +826,9 @@ impl Report {
         } + &match self.layered_ground_unread {
             0 => String::new(),
             n => format!(", {n} cloud or grass slot(s) NOT DRAWN by their own law"),
+        } + &match self.spec_mult_unread {
+            0 => String::new(),
+            n => format!(", {n} specular-colour slot(s) drawn at full gloss"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
@@ -802,6 +851,18 @@ impl Report {
             n => format!(
                 ", {n} billboard layer(s) whose opacity curve could not be bound (drawn at full strength)"
             ),
+        } + &match self.specular_reflection_bound + self.specular_reflection_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} material(s) with the specular map bound, {} left as the generic reading",
+                self.specular_reflection_bound, self.specular_reflection_unread
+            ),
+        } + &match self.gantry_hologram_bound + self.gantry_hologram_unread {
+            0 => String::new(),
+            _ => format!(
+                ", {} gantry hologram material(s) bound, {} with a picture or parameter missing",
+                self.gantry_hologram_bound, self.gantry_hologram_unread
+            ),
         } + &match self.static_hologram_bound {
             0 => String::new(),
             n => format!(
@@ -811,6 +872,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} static-hologram material(s) on an unread variant or with a picture or rate missing (drawn as the generic reading)"
+            ),
+        } + &match self.banner_art_bound {
+            0 => String::new(),
+            n => format!(", {n} curved banner material(s) with their art and pattern bound"),
+        } + &match self.banner_art_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} curved banner material(s) with a picture or value missing (drawn as the generic reading)"
             ),
         } + &match self.uv_overlay_bound {
             0 => String::new(),

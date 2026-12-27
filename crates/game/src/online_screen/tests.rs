@@ -936,3 +936,28 @@ fn every_craft_a_pick_can_name_is_in_the_list() {
     let craft = flyable([r"Feisar2048\3"], &[vita.race], &[]);
     assert!(craft.iter().any(|id| id == r"Feisar2048\1"), "{craft:?}");
 }
+
+/// An online room's line names its class as its circuit does: 2048's own circuit in D to A+,
+/// the DLC's HD circuit in VENOM to PHANTOM.
+#[test]
+fn a_room_line_names_the_class_by_its_circuit() {
+    let line = |title: &str, track: &str| {
+        let mut r = room(1, "ada", 1, true);
+        r.settings.title = title.into();
+        r.settings.track = track.into();
+        room_line(&r, &strings(), &|_| Some("circuit".to_string()))
+    };
+    let own = line(
+        "Wipeout 2048",
+        r"Data\art\published\environments\altima\track.vex",
+    );
+    assert!(own.contains(" / D CLASS / "), "{own}");
+    let hd = line(
+        "Wipeout 2048",
+        r"Data\art\published\DLC1\environments\anulpha\track.vex",
+    );
+    assert!(hd.contains(" / VENOM / "), "{hd}");
+    // No circuit picked: the room races the title's own default, 2048's.
+    let default = line("Wipeout 2048", "");
+    assert!(default.contains(" / D CLASS / "), "{default}");
+}

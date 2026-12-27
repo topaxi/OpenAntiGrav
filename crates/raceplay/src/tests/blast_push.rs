@@ -57,15 +57,15 @@ fn an_immediate_blast_shoves_the_player_without_a_stun() {
     );
 }
 
-/// Pulse's and HD's law, off each title's own data: the blast is posted (a stun) and its push
+/// Pulse's, HD's and Omega's law, off each title's own data: the blast is posted (a stun) and its push
 /// drains along the player's side axis (`oag_physics::laws::Laws::pending_impulse_on_side`),
-/// so a Rocket from straight behind shoves the craft sideways, not ahead. Omega keeps the
-/// immediate push, which leaves a blast from behind along forward and so no side speed: the
-/// two titles part by the blast's side speed. Reverting Pulse's or HD's
+/// so a Rocket from straight behind shoves the craft sideways, not ahead. 2048 keeps the
+/// immediate push, which leaves a blast from behind along forward and so no side speed: it
+/// parts from the others by the blast's side speed. Reverting Pulse's, HD's or Omega's
 /// `pending_impulse_on_side`, dropping the field from `launch_hover::physics_laws`, or the
 /// axis choice in `oag_physics::wall::apply_pending_impulse` turns this red.
 #[test]
-fn a_posted_blast_shoves_the_player_sideways_on_pulse_and_hd() {
+fn a_posted_blast_shoves_the_player_sideways_on_pulse_hd_and_omega() {
     let side_speed = |title: &oag_title::Title, laws: Option<&oag_title::craft_laws::CraftLaws>| {
         let mut race =
             race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
@@ -91,20 +91,26 @@ fn a_posted_blast_shoves_the_player_sideways_on_pulse_and_hd() {
             physics.shield < before,
             "the rocket never struck the player"
         );
-        if title.weapons.blast_push.value == BlastPush::Posted {
+        if title.weapons.blast_push.value != BlastPush::Immediate {
             assert!(physics.stun_timer > 0.0, "a posted blast armed no stun");
         }
         physics.body.linear_velocity.dot(physics.body.right()).abs()
     };
-    let hd = side_speed(oag_hd::TITLE, Some(&oag_hd::race::CRAFT_LAWS));
-    let pulse = side_speed(oag_pulse::TITLE, None);
-    let omega = side_speed(oag_omega::TITLE, Some(&oag_omega::race::CRAFT_LAWS));
-    assert!(
-        hd > omega + 1.0,
-        "HD's side speed {hd} is not the blast's over Omega's {omega}"
-    );
-    assert!(
-        pulse > omega + 1.0,
-        "Pulse's side speed {pulse} is not the blast's over Omega's {omega}"
-    );
+    let immediate = side_speed(oag_2048::TITLE, Some(&oag_2048::race::CRAFT_LAWS));
+    for (name, posted) in [
+        ("Pulse", side_speed(oag_pulse::TITLE, None)),
+        (
+            "HD",
+            side_speed(oag_hd::TITLE, Some(&oag_hd::race::CRAFT_LAWS)),
+        ),
+        (
+            "Omega",
+            side_speed(oag_omega::TITLE, Some(&oag_omega::race::CRAFT_LAWS)),
+        ),
+    ] {
+        assert!(
+            posted > immediate + 1.0,
+            "{name}'s side speed {posted} is not the blast's over 2048's {immediate}"
+        );
+    }
 }

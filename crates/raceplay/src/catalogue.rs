@@ -51,6 +51,7 @@ use oag_tables::fexml::{Node, parse};
 
 mod model_unlock;
 pub mod modes;
+pub mod zone;
 pub use model_unlock::{MedalCount, ModelUnlock};
 
 /// How many laps the race a player is setting up runs: the mode's own count
@@ -61,7 +62,7 @@ pub fn race_laps(mode: oag_race::Mode, class: &str) -> Option<u32> {
     mode.laps_target(oag_race::SpeedClass::census(class)?)
 }
 
-/// The lap count a circuit family fixes for a single race on it, if `circuit` is in one
+/// The lap count a circuit family fixes for a race on it, if `circuit` is in one
 /// ([`oag_title::race::CircuitLineage::laps_by_class`]); `None` leaves the engine's count.
 #[must_use]
 pub fn lineage_laps(
@@ -71,10 +72,17 @@ pub fn lineage_laps(
     class: &str,
 ) -> Option<u32> {
     let laps = title.race.circuit_lineage(circuit)?.laps_by_class?;
-    (mode == oag_race::Mode::SingleRace)
-        .then(|| oag_race::SpeedClass::census(class))
-        .flatten()
-        .map(|rung| laps[rung.index()])
+    if !matches!(
+        mode,
+        oag_race::Mode::SingleRace | oag_race::Mode::Tournament | oag_race::Mode::TimeTrial
+    ) {
+        return None;
+    }
+    let class = oag_race::SpeedClass::named(class)?;
+    let rung = class
+        .slot()
+        .or((class == oag_race::SpeedClass::SUPER_PHANTOM).then_some(4))?;
+    Some(laps[rung])
 }
 
 /// The lap count a launch pins: the caller's own [`crate::Options::laps_override`], else
@@ -101,7 +109,7 @@ pub fn race_laps_on(
     lineage_laps(title, circuit, mode, class).or_else(|| race_laps(mode, class))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// Lays a title's circuits out the way Wipeout HD/Fury's `Track Creation`
 /// grid does: every forward circuit in list order, then every reverse one in
 /// the same order, and the number of columns that makes (`0` where the two
@@ -163,7 +171,7 @@ pub fn direction_rows(
     (out, columns)
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// The sheet name of `track`'s own emblem, for a title whose track screen
 /// draws one (`oag_title::FrontEnd::track_select`) and `None` for the rest.
 #[must_use]
@@ -174,7 +182,7 @@ pub fn track_emblem(title: &oag_title::Title, track: &Track) -> Option<String> {
         .then(|| oag_ui_screens::picker::hd::track::emblem_src(&track.location))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// The sheet name of `track`'s white icon, the picture its hexagon carries in
 /// HD's `Track Creation` grid, on the titles whose track screen has one.
 #[must_use]
@@ -480,7 +488,7 @@ pub struct Team {
 
 /// One `<Unlock Team=".." loyalty=".." Exclusive="..">` row of a craft
 /// variant - the only shape a `PI_ModelSkin`/`PI_TeamModel` carries on Pulse.
-/// How rows combine is `crate::unlock::loyalty_unlocked`'s, read off
+/// How rows combine is `crate::campaign::unlock::loyalty_unlocked`'s, read off
 /// `Definition_IsUnlocked`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoyaltyRow {
@@ -514,7 +522,7 @@ pub struct TeamModel {
     /// none is available from a fresh profile.
     pub has_unlock: bool,
     /// The model's `<Unlock>` rows, in file order: what each asks for. Whether one holds is
-    /// `oag_game::unlock::ModelGate`'s.
+    /// `campaign::unlock::model_gate::ModelGate`'s.
     pub unlock: Vec<ModelUnlock>,
     /// The `texturelocation`: the livery folder inside [`Self::model_location`] the hull is
     /// painted from (`livery1`; `SKIN1` is `livery2`). `None` where the model authors none.
@@ -601,7 +609,7 @@ impl Team {
         std::iter::once(first).chain(second)
     }
 
-    #[cfg(feature = "hud")]
+    #[cfg(any(feature = "hud", feature = "ship-select"))]
     /// What to show a player for this team.
     ///
     /// **The order is the whole content of this function**, and the middle step
@@ -817,7 +825,7 @@ fn read_models(team: &Node) -> Vec<TeamModel> {
 }
 
 impl Team {
-    #[cfg(feature = "view")]
+    #[cfg(feature = "ship-select")]
     /// Each of `variant_ids`' own ratings, for a title whose ratings sit on
     /// the model rather than the team ([`Self::models`]): a variant id is a
     /// directory suffix on such a title (`""`, `"_c1"`, `"_n1"` on HD - see
@@ -865,7 +873,7 @@ impl Team {
         Some((String::new(), model.name.clone()))
     }
 
-    #[cfg(feature = "view")]
+    #[cfg(feature = "ship-select")]
     /// What `Team Selection`'s hex column shows for each of this team's
     /// [`Self::models`], in file order: the model's own thumbnail, and
     /// whether it can be picked right now.
@@ -873,7 +881,7 @@ impl Team {
     /// A row is open when it is the model one of `variant_ids` races as
     /// ([`Self::model_for_variant`], carrying that variant's index) and
     /// padlocked otherwise: the caller passes the ids the profile has opened
-    /// (`oag_game::livery_row`), so a model whose `<Unlock>` row does not hold
+    /// (`ship_select::livery_row`), so a model whose `<Unlock>` row does not hold
     /// is a padlock, as the original draws Feisar's on a fresh profile.
     #[must_use]
     pub fn hex_cells<'a>(

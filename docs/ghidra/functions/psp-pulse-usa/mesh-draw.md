@@ -2031,7 +2031,9 @@ against a live capture.
    consequences, and it affects every track and ship, not the plume.
 2. **Keep `exhaust::BLEND` exactly as it is.** Remove the comment calling it a
    departure; it matches the original exactly.
-3. **Disable fog on batches with `header_byte3 & 1`.**
+3. **Disable fog on batches with `header_byte3 & 1`.** Done for
+   `.vex` batches without bit `0x08` ([underwater-fog.md](../psp-pure-usa/underwater-fog.md),
+   "A batch with no fog").
 4. **Do not implement the alpha or colour tests** for their visual effect - the
    section above measures them inert on this content. They are worth adding only
    if the renderer ever wants the original's fill-rate behaviour, which it does

@@ -33,7 +33,7 @@ fn a_full_shelf_evicts_the_value_returned_longest_ago() {
 }
 
 fn identity_of(path: &Path) -> Identity {
-    Identity::of(&std::fs::File::open(path).unwrap(), path).unwrap()
+    Identity::of(&crate::mount::open(path).unwrap(), path).unwrap()
 }
 
 fn scratch(tag: &str) -> oag_testdata::scratch::TempDir {

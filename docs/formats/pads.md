@@ -93,6 +93,39 @@ of magnitude apart; instead every pad on every track is one authored size, about
 a craft's width. Confidence **85**, capped there by this being agreement with
 shipped data rather than a runtime trace.
 
+## A pad's texture does not animate
+
+All 544 `Speedup Pad` and 218 `Weapon Pad` nodes in Pulse PSP's 40 track files carry a `TEXOFFSET`/`TEXSCALE` block;
+the blocks printed from six circuits are a 1 s scroll in `u` (offset `0` to `-256`, scale `256`). The original never
+plays it.
+
+- **The walker skips both classes.** `Node_SetAnimTimeTree` (`0x089114fc`) compares a node's class tag exactly
+  against `Anim Transform`, `Mesh` and `ParticleSystem`, and only then calls slot `+0x84`, which for a mesh is
+  `Mesh_SetAnimTime` (`0x0890e240`, stores `+0x40`). `SpeedupPad_ClassTag` (`0x08a6be7c`) and `WeaponPad_ClassTag`
+  (`0x08a6ed40`) are not among the three, although both classes inherit the slot.
+- **The clock on a live pad stays at zero** (2026-12-25, PPSSPP, `pulse-psp-usa`, single race on Talon's Junction):
+  all 18 `Speedup Pad` and 10 `Weapon Pad` nodes in RAM hold `+0x40 = 0` and have the mesh setter in slot `+0x84`,
+  on two reads 1.3 s apart, while `+0x40` on ordinary `Mesh` nodes advances between them.
+- **The picture holds still.** The speed pad draws of three Tech de Ra frames have `TEXOFFSET` `0, 0`, and a 75 s
+  burst shows one gold gradient on the pad's last bars.
+- **In a running race too** (2026-12-26, single race on Platinum Rush from the grid with a field, accelerating): all 33
+  speed pad and 9 weapon pad draws of 16 GE frames spread over about 9 s of game time have `TEXOFFSET` `0, 0`, and
+  the 12 speed and 8 weapon pad nodes still hold `+0x40 = 0` afterwards.
+
+Confidence **95**. `oag_mesh::mesh::build_pads`, `build_weapon_pads` and their `_placed` forms therefore give a pad no
+texture clock (`crates/render/tests/pad_alpha_test_ground_truth.rs`). The scroll that was drawn before was never
+measured: the pads were built with the ordinary mesh builder because `Pad_Bind` calls the `Mesh` bind, and the builder
+attaches whatever keyframes a material authors. A pad is a `Mesh` subclass with its own class tag, which is what the
+walker tests.
+
+Other titles:
+
+- **Pure**: checked, nothing to play. None of its 229 speed and 120 weapon pad nodes (both discs) authors a block.
+- **Pulse PS2**: ported. Its class table gives the pads the PSP's ids (`0x3bd`, `0x3be`, table at `0x00280010`). Its
+  animation walk was not read. Its original holds the same still gradient on Talon's Junction White (lap 17 tour frame:
+  light left end fading to gold), where ours drew a white band before.
+- **HD, 2048, Omega**: not checked. They build pads from `rcsmodel` materials, which this does not touch.
+
 ## Not determined
 
 - ~~**What writes `pad+0x1a0`**~~ - **answered.** `WeaponPads_TestCraft`

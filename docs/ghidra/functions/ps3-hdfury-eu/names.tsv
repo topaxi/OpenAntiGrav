@@ -33,7 +33,7 @@
 0x00034c48	function	Collision_DestructAndFree	80	collision.md
 0x00034dc8	function	Collision_Destruct	80	collision.md
 0x00034f40	function	Collision_TestMeshAabb	84	collision.md
-0x00038428	function	Collision_ProcessPairs	80	collision.md
+0x00038428	function	Collision_ProcessPairs	88	craft-pair-contact.md
 0x00054628	function	RaceManager_GetInstance	82	race-manager.md
 0x00054778	function	RaceManager_SetInstance	78	race-manager.md
 0x0005d138	function	RaceManager_Construct	80	race-manager.md
@@ -745,7 +745,7 @@
 0x00057ae0	function	Race_ComputeGridLayout	72	grid-local-players.md
 
 # 2026-10-14 (mp-collision-re): the (3, 3) craft pair and the byte MPTimeTrial clears. See mp-time-trial-collision.md.
-0x00035760	function	Collision_TestObbObb	82	mp-time-trial-collision.md
+0x00035760	function	Collision_TestObbObb	88	craft-pair-contact.md
 0x0003a320	function	Collision_ConstructObb	80	mp-time-trial-collision.md
 0x0003a1a8	function	Collision_SetObbHalfExtents	78	mp-time-trial-collision.md
 
@@ -763,7 +763,7 @@
 0x003c4a70	function	EnvProbes_SubmitBlendJob	60	env-probes.md
 # 2026-10-20, hd-wall-resolver: the wall response (wall-response.md).
 0x000f7770	function	Body_ResolveContact	90	wall-response.md
-0x000f7bc0	function	Body_ResolveContactPair	60	wall-response.md
+0x000f7bc0	function	Body_ResolveContactPair	95	craft-pair-contact.md
 0x000f6348	function	Body_ApplyImpulseAtPoint	88	wall-response.md
 0x000f6870	function	Body_Integrate	82	wall-response.md
 0x000f5810	function	Body_ClearAccumulators	78	wall-response.md
@@ -975,6 +975,13 @@
 0x009201d8	data	PI_Cell_ModeNameTable	95	cell-medal-award.md
 0x00166210	function	Definition_ParseUnlock	80	model-unlock.md
 0x008ab8e0	data	Unlock_ConditionNameTable	75	model-unlock.md
+0x00167fc0	function	Definition_IsUnlocked	88	model-unlock.md
+0x00166c98	function	Unlock_ContextMet	80	model-unlock.md
+0x00167708	function	Unlock_GridPointsMet	85	model-unlock.md
+0x00167a08	function	Unlock_LoyaltyMet	80	model-unlock.md
+0x00167d10	function	Unlock_MedalMet	75	model-unlock.md
+0x0015d628	function	Campaign_CountMedalsAtLeast	85	model-unlock.md
+0x001e3670	function	Grid_CountMedalsAtLeast	85	model-unlock.md
 # 2026-11-15 hd-sound-audit: the remaining grain opcodes, the cue variables and the SPEEDUPPAD call path (cue-variables.md)
 0x00625d50	function	Scream_DoGrainRandomBend	88	cue-variables.md
 0x006242b0	function	Scream_DoGrainSetBend	82	cue-variables.md
@@ -1419,3 +1426,14 @@
 0x001402e8	function	Mine_PlaceAt	85	mine-halo.md
 0x0011a6b8	function	MineManager_DropNext	85	mine-halo.md
 0x0012e068	function	BombManager_Drop	80	mine-halo.md
+0x002e9b40	function	CloudGroup_Init	90	../psp-pulse-usa/clouds.md
+0x002e7f70	function	CloudCube_Init	80	../psp-pulse-usa/clouds.md
+0x002e7c48	function	CloudCube_ScatterRecords	85	../psp-pulse-usa/clouds.md
+0x002e9620	function	CloudGroup_BuildField	85	../psp-pulse-usa/clouds.md
+0x002e8d00	function	CloudGroup_BuildDisplayList	85	../psp-pulse-usa/clouds.md
+0x002e8548	function	CloudGroup_Draw	85	../psp-pulse-usa/clouds.md
+0x0040ffe0	function	Shadow_RenderSpotShadowMaps	85	spot-shadow-maps.md
+0x0040f3d8	function	Shadow_CreateSpotMaps	80	spot-shadow-maps.md
+0x0040f7b0	function	SpotLight_PickForModel	82	spot-shadow-maps.md
+0x00410f70	function	SpotLight_UpdateVisible	82	spot-shadow-maps.md
+0x00410988	function	SpotLight_BuildMatrices	80	spot-shadow-maps.md

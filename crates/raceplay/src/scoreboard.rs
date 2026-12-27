@@ -68,8 +68,9 @@ pub struct Row {
     /// at the target for a craft that has finished, whose lap counter is one
     /// past it.
     pub laps_completed: u32,
-    /// The tick it finished on, or `None` for a craft still racing when the
-    /// race ended.
+    /// The tick it finished on, on the racing clock ([`oag_race::race_clock_ticks`]
+    /// already applied, so it is the race time), or `None` for a craft still racing
+    /// when the race ended.
     pub finish_tick: Option<u64>,
     /// Its own quickest lap, in ticks, or `None` if it never completed one.
     ///

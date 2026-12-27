@@ -551,6 +551,7 @@ pub fn run(
                 draw_alpha: 1.0,
                 boost_fov_kick: options.settings.graphics.boost_fov_kick,
                 camera_view: options.settings.graphics.camera_view,
+                chase_camera: options.settings.graphics.chase_camera,
                 look_back: false,
                 msaa: render_profile.msaa,
                 motion_blur: render_profile.motion_blur,
@@ -563,7 +564,7 @@ pub fn run(
                 // The front-end capture path races nothing.
                 ghost_visible: true,
                 player_tags: false,
-                player: crate::settings::Player::default(),
+                player: oag_ui_screens::player::Player::default(),
                 shadows: render_profile.shadows,
                 model_detail: render_profile.model_detail,
                 texture_detail: render_profile.texture_detail,
@@ -582,6 +583,7 @@ pub fn run(
                 pose_launch: None,
                 pose_lean: None,
                 pose_flaps: None,
+                weather_pin: None,
                 stow_grid_flaps: false,
                 light_engine_glows: false,
                 field_lean: Vec::new(),
@@ -771,11 +773,12 @@ pub fn run(
                     _ => None,
                 };
                 // The live screen's model gate, off the same source (`unlock::ModelGate`).
-                let model_gate = archives
-                    .as_mut()
-                    .map_or_else(crate::unlock::ModelGate::none, |archives| {
-                        crate::unlock::ModelGate::read(title, archives)
-                    });
+                let model_gate = archives.as_mut().map_or_else(
+                    oag_raceplay::campaign::unlock::model_gate::ModelGate::none,
+                    |archives| {
+                        oag_raceplay::campaign::unlock::model_gate::ModelGate::read(title, archives)
+                    },
+                );
                 let (stills, mode3d_model) = picker_stills(
                     kind,
                     split.map_or(layout, |halves| &halves[0]),
@@ -898,8 +901,9 @@ pub fn run(
                 // hexagonal window's cards - reused here rather than read
                 // twice, since the two share one `screen.xml`.
                 let request = request.map(|r| PreviewRequest {
-                    mode3d: mode3d_model
-                        .map(|model| crate::preview::placed_mode3d(&model, kind, space)),
+                    mode3d: mode3d_model.map(|model| {
+                        oag_raceplay::ship_select::show::placed_mode3d(&model, kind, space)
+                    }),
                     seconds: options.menu_model_seconds.unwrap_or(r.seconds),
                     adapted_luma: options.fury_adapted_luma,
                     ..r

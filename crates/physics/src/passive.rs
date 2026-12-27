@@ -171,6 +171,17 @@ pub fn rolling_resistance(velocity: Vec3, forward_speed: f32) -> Vec3 {
     -(velocity / speed) * ROLLING_RESISTANCE
 }
 
+/// [`rolling_resistance`] with its magnitude held to the speed below
+/// [`ROLLING_RESISTANCE`] units/s, so a craft at rest is not pushed back and forth. Omega's
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+#[must_use]
+pub fn fading_rolling_resistance(velocity: Vec3, forward_speed: f32) -> Vec3 {
+    if forward_speed > 0.0 && velocity.length() <= ROLLING_RESISTANCE {
+        return -velocity;
+    }
+    rolling_resistance(velocity, forward_speed)
+}
+
 /// The weathervane torque, in the world angular accumulator.
 ///
 /// ```text
@@ -265,6 +276,20 @@ pub fn angular_damping(pitch_damping: f32, local_angular_momentum: Vec3) -> Vec3
 #[must_use]
 pub fn vertical_damping(up: Vec3, velocity: Vec3, grounded: f32) -> Vec3 {
     up * up.dot(velocity) * VERTICAL_DAMPING * (1.0 - grounded)
+}
+
+/// The in-air roll levelling, as a world-space torque: `forward * right.y * gain`, which turns
+/// the higher wing down. Zero on a craft with any probe in contact, and on one upside down.
+///
+/// Omega's `Craft_Update` adds it with `gain = 5` (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`,
+/// "What is Omega's own"); Pulse computes the same product and drops it.
+#[must_use]
+pub fn air_roll_level(up: Vec3, right: Vec3, forward: Vec3, grounded: f32, gain: f32) -> Vec3 {
+    if gain == 0.0 || grounded > 0.0 || up.y <= 0.0 {
+        return Vec3::ZERO;
+    }
+
+    forward * (right.y * gain)
 }
 
 /// Which gravity term the per-class `<GravityMul>` scale multiplies: a per-title law.

@@ -13,14 +13,11 @@ use oag_core::math::Vec3;
 /// Triangles a leaf holds before it splits.
 const LEAF: usize = 4;
 
-/// Deep enough for any soup the format's `u32` indices can address with a median split.
-const STACK: usize = 40;
-
 #[derive(Debug, Clone)]
 struct Node {
     bounds: Aabb,
-    /// A leaf: first entry in `order`. An interior node: the right child's index (the left
-    /// child is always the next node).
+    /// A leaf: first entry in `order`. An interior node: the index past the last node below it,
+    /// where a walk that has no business in it goes on (its left child is the next node).
     start: u32,
     /// Triangles in a leaf, or `0` for an interior node.
     count: u32,
@@ -55,25 +52,18 @@ impl Bvh {
     }
 
     /// Calls `f` with the index of every triangle whose box overlaps `query`, in no
-    /// particular order.
+    /// particular order. The nodes lie in the order of the walk, which so needs no stack.
     pub(super) fn visit(&self, query: &Aabb, mut f: impl FnMut(u32)) {
-        if self.nodes.is_empty() {
-            return;
-        }
-        let mut stack = [0u32; STACK];
-        let mut top = 1;
-        while top > 0 {
-            top -= 1;
-            let index = stack[top] as usize;
-            let node = &self.nodes[index];
+        let mut index = 0;
+        while let Some(node) = self.nodes.get(index) {
+            index += 1;
             if !query.overlaps(&node.bounds) {
+                if node.count == 0 {
+                    index = node.start as usize;
+                }
                 continue;
             }
-            if node.count == 0 {
-                stack[top] = node.start;
-                stack[top + 1] = index as u32 + 1;
-                top += 2;
-            } else {
+            if node.count != 0 {
                 let first = node.start as usize;
                 for &tri in &self.order[first..first + node.count as usize] {
                     if query.overlaps(&self.boxes[tri as usize]) {
@@ -178,6 +168,6 @@ fn build_node(boxes: &[Aabb], order: &mut [u32], offset: usize, nodes: &mut Vec<
 
     let (left, right) = order.split_at_mut(half);
     build_node(boxes, left, offset, nodes);
-    nodes[me].start = nodes.len() as u32;
     build_node(boxes, right, offset + half, nodes);
+    nodes[me].start = nodes.len() as u32;
 }

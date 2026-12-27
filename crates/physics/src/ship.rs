@@ -359,6 +359,9 @@ pub struct ShipState {
     /// torque accumulator after the integrator has run and cleared it, so the next integrate
     /// is the one that turns it into yaw. Zero on a title without the law.
     pub wall_torque: Vec3,
+    /// What Omega's opening clip carries between steps ([`crate::wall::slowing_clip`]). Default,
+    /// and unhashed, on a title without it.
+    pub clip: crate::wall::ClipState,
     /// Seconds left on the **weapon slowdown timer** at `craft+0x2e0`.
     ///
     /// While it runs the victim gets no engine thrust and a zeroed throttle state
@@ -704,6 +707,7 @@ impl Default for ShipState {
             wall_contact_prev: false,
             pending_impulse: Vec3::ZERO,
             wall_torque: Vec3::ZERO,
+            clip: crate::wall::ClipState::default(),
             slowdown_timer: 0.0,
             grounded: 0.0,
             grounded_prev: 0.0,

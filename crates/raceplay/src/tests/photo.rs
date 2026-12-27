@@ -273,7 +273,7 @@ fn a_saved_photo_is_reopened_on_its_own_camera_craft_and_hud_row() {
     let other = 2;
     let craft = race.core.sim.world.ships[other].physics.body.position;
     let eye = craft + oag_core::math::Vec3::new(3.0, 5.0, 20.0);
-    let shear = oag_render::camera::chase::sheared_look_at(
+    let shear = oag_mesh::camera::chase::sheared_look_at(
         eye,
         eye + oag_core::math::Vec3::new(1.0, -2.0, -20.0),
         oag_core::math::Vec3::Y,

@@ -779,13 +779,13 @@ pub struct EventOutcome {
 pub struct RaceTerms {
     /// [`engine_mode`]'s token.
     pub mode: &'static str,
-    /// The score an Elimination event's race ends on: its elite bar, else its pass bar, when it
-    /// is a [`objective_type::BEAT_VALUE`]. `None` for every other event, whose race takes the
-    /// title's default.
-    ///
-    /// **Chosen, not measured:** the elite bar, so both bars are in reach. The executable's end
-    /// test is unread (`docs/formats/2048-campaign.md`, "The objective law").
+    /// The score an Elimination event's HUD counts towards: its elite bar, else its pass bar, when
+    /// it is a [`objective_type::BEAT_VALUE`]. A race with no [`Self::time_limit`] also ends on it.
+    /// `None` for every other event, whose race takes the title's default.
     pub score_target: Option<u32>,
+    /// An Elimination event's `M_TIMELIMIT` in seconds: its race ends on the clock and never on
+    /// the score (`docs/formats/2048-campaign.md`, "The objective law"). `None` where unauthored.
+    pub time_limit: Option<u32>,
     /// The pass bar below [`Self::score_target`]: the target the original's HUD shows first.
     pub score_pass: Option<u32>,
     /// The zone a Zone event's HUD counts towards before anything is held on it ([`EventObjectives::zone_goal`]).
@@ -820,6 +820,7 @@ pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
         active_weapon_pads: callout::active_pads(document, event),
         speed_pads: options_of(document, event) & OPTION_NO_SPEED_PADS == 0,
         score_target,
+        time_limit: time_limit_of(document, event),
         score_pass: pass.filter(|&pass| Some(pass) < score_target),
         zone_target: objectives_of(EventKind::Zone).and_then(|bars| bars.zone_goal(None, None)),
     })
@@ -981,6 +982,16 @@ pub const OPTION_LOCKED: i64 = 0x10;
 /// The `m_options` bit that switches every speed pad off: `GameModeBase_Apply` (`0x812b0d52`)
 /// stores its complement in the flag `WeaponPads_ArmSets` reads (Omega's `0x0159d360` the same).
 pub const OPTION_NO_SPEED_PADS: i64 = 0x1;
+
+/// An Elimination event's `M_TIMELIMIT` in whole seconds.
+fn time_limit_of(document: &Document, event: &Event) -> Option<u32> {
+    let seconds = (event.kind == EventKind::Elimination)
+        .then(|| document.instance(event.instance_id))
+        .flatten()?
+        .field("M_TIMELIMIT")?
+        .float()?;
+    (seconds >= 1.0).then_some(seconds.round() as u32)
+}
 
 /// `event`'s authored `m_options`, `0` (the constructor's value) when unauthored.
 fn options_of(document: &Document, event: &Event) -> i64 {

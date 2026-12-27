@@ -30,5 +30,9 @@ pub fn load_with(sources: &[String], route: bool, read: impl Fn(&str) -> Option<
             logo: art.logo.map(image),
         })
     });
-    art::build(art, sources.len(), route, PIXELS)
+    let loaded = art::build(art, sources.len(), route, PIXELS);
+    if route {
+        oag_ui_screens::shell::launcher::route::prepare_fields();
+    }
+    loaded
 }

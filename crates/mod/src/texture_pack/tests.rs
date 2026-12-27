@@ -428,7 +428,7 @@ fn a_zip_collection_offers_each_pack_inside_it_read_in_place() {
         .iter()
         .map(|f| {
             let text = f.path.display().to_string();
-            text.rsplit_once(crate::container::NESTED)
+            text.rsplit_once(crate::origin::NESTED)
                 .unwrap()
                 .1
                 .to_string()
@@ -501,7 +501,7 @@ fn a_nested_pack_names_its_files_as_the_pack_does() {
     let label = format!(
         "{}{}Mods/Texture Packs/Pulse PCSX2 Pack.zip",
         outer.display(),
-        crate::container::NESTED
+        crate::origin::NESTED
     );
     let container = crate::Container::open(Path::new(&label)).unwrap();
     assert!(container.contains(PCSX2_PNG));

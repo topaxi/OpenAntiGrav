@@ -363,6 +363,10 @@ pub struct Handling {
     /// The craft's own Eliminator half-turn time, seconds, `None` where its file authors none
     /// and the race's [`crate::flip::FlipLaw`] applies.
     pub eliminator_flip_time: Option<f32>,
+    /// The team's `<BespokeStats><Misc immovability>`, `0` where the file authors none: how a
+    /// pair's impulse and push are shared where the title weights them
+    /// ([`crate::laws::PairLaws::immovability`]).
+    pub immovability: f32,
 }
 
 impl Handling {
@@ -370,6 +374,7 @@ impl Handling {
     /// sets only the fields it pins, keeping invented constants out of the repository.
     pub const ZERO: Self = Self {
         eliminator_flip_time: None,
+        immovability: 0.0,
         engine: Engine {
             accelcap: 0.0,
             amount: 0.0,

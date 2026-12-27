@@ -92,10 +92,26 @@ impl Session {
                 .collect(),
         };
         let strings = &shell.strings;
+        let circuit_classes = (shell.tracks.iter())
+            .map(|(track, _)| {
+                (choices.classes.iter())
+                    .map(|class| {
+                        crate::class_names::shown(
+                            shell.title,
+                            &track.location,
+                            &class.value,
+                            strings,
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
         let say = |id: &str, english: &str| strings.get(id).unwrap_or(english).to_string();
         let name = say("OAG_EDITOR_DEFAULT_NAME", "MY CAMPAIGN");
         Some(EditorScreen::new(
-            Editor::new(choices, &name).with_words(&say),
+            Editor::new(choices, &name)
+                .with_words(&say)
+                .with_circuit_classes(circuit_classes),
         ))
     }
 
@@ -112,7 +128,7 @@ impl Session {
         self.poll_editor_save();
         let filled = self.word("OAG_EDITOR_FILLED", "GRID FILLED FROM THE SEED");
         let roles = self.roles();
-        let fill_key = crate::app::hints::button_word(
+        let fill_key = oag_ui_screens::prompt::hints::button_word(
             self.shell.as_ref().map(|shell| &shell.strings),
             roles.help,
         )

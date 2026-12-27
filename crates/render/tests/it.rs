@@ -29,6 +29,7 @@ mod hd_amphiseum_wall_material_ground_truth;
 mod hd_ship_hull_material_ground_truth;
 mod hd_weapon_pad_split_ground_truth;
 mod hull_lights_ground_truth;
+mod lamp_shadow_maps;
 mod lod_switch_ground_truth;
 mod magstrip_ground_truth;
 mod msaa_resolve;
@@ -45,7 +46,6 @@ mod road_uv_ground_truth;
 mod scenery_animation_ground_truth;
 mod self_shadow_map;
 mod shadow_map_coverage;
-mod shake_ground_truth;
 mod sun_occlusion_draw_set_ground_truth;
 mod sun_occlusion_map;
 

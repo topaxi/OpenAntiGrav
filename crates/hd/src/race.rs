@@ -39,6 +39,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
+    class_rules: &[],
+    class_names: &[],
     // `true`: unverified, see `ZONE_TRACKS`'s own docs and
     // `oag_title::ZoneCircuit::Separate`'s - a play-based lead says ordinary
     // HD/Fury circuits belong in the Zone picker too, not just these four.
@@ -71,7 +73,15 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
-    exact_record_scale: false,
+    // `docs/ghidra/functions/ps4-omega-eu/grid-layout.md`, "The other titles".
+    exact_record_scale: true,
+    grid_drop: Some(oag_title::race::GridDrop {
+        rise: 2.0,
+        reach: 20.0,
+        // The original drops it at 2.0 and it settles at 2.13 to 2.19 during the fly-by
+        // (`docs/physics/hd-ride-height.md`).
+        clearance: None,
+    }),
     free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout Pulse"),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
@@ -1127,6 +1137,7 @@ pub const HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig::Hove
     downforce_unscaled: oag_title::pre_race::Sourced::measured(false),
     snap: oag_title::pre_race::Sourced::measured(None),
     brakes_off: oag_title::pre_race::Sourced::measured(false),
+    grid_damped: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
 };
 
 /// HD's Zone handling: [`oag_title::zone_handling::ZoneHandling`].
@@ -1317,6 +1328,17 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `Physics_StepWorld` (`0x000f8610`) calls it once per body at `0x000f8854`
     // (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step"). Confidence 95.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
+    // The pair resolver (`0x000f7bc0`) with the file's `shipShipCofR` as `e`, each impulse at the
+    // contact point and no weights, and the broadphase that lists a touching pair from each
+    // craft's side (`0x00038978`-`0x000389b4`): 27 contacts of the running original, both craft
+    // (`docs/ghidra/functions/ps3-hdfury-eu/craft-pair-contact.md`). Confidence 95.
+    update: oag_title::craft_laws::UpdateLaws {
+        pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
+        pair_spins: oag_title::pre_race::Sourced::measured(true),
+        pair_immovability: oag_title::pre_race::Sourced::measured(false),
+        pair_from_both_sides: oag_title::pre_race::Sourced::measured(true),
+        ..oag_title::craft_laws::UpdateLaws::PULSE
+    },
     // No cage from the track header: HD's `CollisionCageFx` module (`0x0007bf40`-`0x0007d0f0`,
     // Pulse's literals) has no static caller, the track's `collisionCageEnabled` definition
     // attribute (`+0x1b7`, default `0`) is set by no HD definition, and on Chenghou Project, the

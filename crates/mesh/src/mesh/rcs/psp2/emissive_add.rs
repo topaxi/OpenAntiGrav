@@ -20,7 +20,9 @@
 //! **`dc_diffusetexturealphaemissive` adds its own picture's square** (Moa Therma's Feisar
 //! awnings, `docs/formats/2048-material-params.md`, "The reflective window and the awning"): its lit programs end
 //! `mad light, D^2, D^2` before the fog and write the texel's alpha out, so `rgb = D^2 * (light + 1)`
-//! and the awning's alpha is the picture's (`AddKind::PictureAdd`).
+//! and the awning's alpha is the picture's (`AddKind::PictureAdd`). Omega's vertex-lit program does
+//! the same on the sampled texel (`docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`,
+//! "The vertex-lit permutation").
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
 //! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
@@ -55,7 +57,7 @@ use std::sync::Arc;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::{Report, pair_scroll, two_taps};
+use super::{Report, banner_art, pair_scroll, two_taps};
 use crate::mesh::material::{AddKind, GlowWeight, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::{ModelTexture, slots};
@@ -384,6 +386,17 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("diffuse_texture_emissivealphascalar_colourtint") {
+        // The rail and gantry lamps: `D^2 * light + D.a * Constant2 * ColourTint1`, `Constant2` 1 on
+        // every instance (`docs/formats/2048-material-params.md`, "The trackside lamps").
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("ColourTint1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
         // Omega's pixel programs end the same way (`docs/formats/rcsmaterial.md`, "Omega's
         // `fc06_lambert_emissive`"); Omega Tower's gantry quad is one of them.
@@ -393,6 +406,16 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: None,
             ps4: true,
+            scroll: None,
+        })
+    } else if stem.eq_ignore_ascii_case("fc05_simplecolouremissive") {
+        // Its picture is its own constant (`flat_constant`), which the lit programs add once more.
+        Some(Kind {
+            mask: None,
+            kind: AddKind::OwnPicture,
+            colour: None,
+            tint: None,
+            ps4: false,
             scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha")
@@ -409,13 +432,13 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("dc_diffusetexturealphaemissive") {
-        // Moa Therma's Feisar awnings.
+        // Moa Therma's Feisar awnings. Omega's vertex-lit program ends the same way.
         Some(Kind {
             mask: None,
             kind: AddKind::PictureAdd,
             colour: None,
             tint: None,
-            ps4: false,
+            ps4: true,
             scroll: None,
         })
     } else {
@@ -448,7 +471,16 @@ pub(super) fn plan(
         let unlit = tapped
             .as_ref()
             .is_some_and(|r| !matches!(r.surface, Surface::BubbleFall { .. }));
-        let paired = tapped.or_else(|| (!ps4).then(|| pair_scroll::of(material)).flatten());
+        let banner = || {
+            (!ps4)
+                .then(|| banner_art::of(decoded, out.adds.len() - 1, material, textures))
+                .flatten()
+        };
+        let paired = tapped.or_else(banner).or_else(|| {
+            (!ps4 || pair_scroll::read_on_ps4(material))
+                .then(|| pair_scroll::of(material))
+                .flatten()
+        });
         if let Some(reading) = paired {
             let index = out.adds.len() - 1;
             out.adds[index] = admit_pair(
@@ -577,7 +609,9 @@ fn admit_pair(
         .flatten();
     let outcome = if slot.is_some() {
         report.emissive_add_materials += 1;
-        report.pair_scroll_materials += 1;
+        // The banners' second picture stands still.
+        report.pair_scroll_materials +=
+            usize::from(!matches!(reading.surface, Surface::GreyscaleColour { .. }));
         crate::mesh::rcs::census::Outcome::Drawn
     } else {
         report.emissive_add_unread += 1;
@@ -665,7 +699,14 @@ mod tests {
                 Some("Constant1"),
                 AddKind::PictureAlpha,
             ),
+            (
+                "diffuse_texture_emissivealphascalar_colourtint",
+                None,
+                Some("ColourTint1"),
+                AddKind::PictureAlpha,
+            ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),
+            ("fc05_simplecolouremissive", None, None, AddKind::OwnPicture),
             (
                 "fc06_phong_alphaemis_alpha",
                 None,

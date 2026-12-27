@@ -9,6 +9,7 @@
 
 use super::render_profile::{MOVED_TO_RENDER_PROFILES, PROFILE_KEYS, known_profiles};
 use super::*;
+use oag_ui_screens::player::Player;
 
 /// The default circuit has to be the one every capture was taken on, or a
 /// fresh install races something a trace comparison cannot be run against.
@@ -1458,4 +1459,39 @@ fn the_reset_prompt_sits_on_confirms_row_and_only_off_default() {
         );
     }
     assert!(rect[0] >= 0.0 && rect[0] + rect[2] <= 480.0, "{rect:?}");
+}
+
+/// A `[player]` section holding `name` and `tag`.
+fn player(name: &str, tag: &str) -> Player {
+    Player {
+        name: name.into(),
+        tag: tag.into(),
+    }
+}
+
+#[test]
+fn a_hand_edited_file_is_cleaned_when_it_loads() {
+    let dir = oag_testdata::scratch::dir("player-clean");
+    let file = dir.join("settings.toml");
+    std::fs::write(
+        &file,
+        "[player]\nname = \"Zo\u{eb}_!!x\"\ntag = \"a-bcd\"\n",
+    )
+    .expect("write");
+    let loaded = load_from(&file).expect("loads");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(loaded.player, player("Zoex", "ABC"));
+}
+
+#[test]
+fn a_stored_name_survives_a_restart() {
+    let dir = oag_testdata::scratch::dir("player-name");
+    let file = dir.join("settings.toml");
+    let mut first = load_from(&file).expect("a fresh profile loads");
+    assert_eq!(first.player.name(), None);
+    first.player = player("Zoe-7", "ZOE");
+    std::fs::write(&file, render(&first).expect("renders")).expect("writes");
+    let second = load_from(&file).expect("reloads");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(second.player, player("Zoe-7", "ZOE"));
 }

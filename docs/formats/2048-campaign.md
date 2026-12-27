@@ -331,15 +331,64 @@ of the 80 fully-authored events, no exception found either way):
 | `Zone` (10 instances) | The zone counter reached | Higher is better (`elite > pass` on all 10) | 80 | `"Zone Pass"`/`"Zone Elite"`: `10`/`20` |
 | `Elimination` (15 instances) | The player's Eliminator score (`FE_SCORE_POINTS`, `SCORE %d POINTS`): the objective evaluator (`0x812bf0e4`, case `2`) compares `value <= pilot+0x65c4` | Higher is better (`elite > pass` on all 15, targets `15` to `100`) | 90 (2026-11-25, static) |
 
-**An Elimination event's race.** What earns a point is HD's law
+**An Elimination event's race** (2026-12-26). What earns a point is HD's law
 ([eliminator-score.md](../ghidra/functions/ps3-hdfury-eu/eliminator-score.md), "Other titles").
-`evaluate_tier` grades the score, finished or not. The race ends on the **elite** value
-(`elimination_score_target`), **chosen, not measured**, so both bars are in reach: the manager
-(`0x812bf3f0`) takes its target from the event's first objective block, and in its tiered state
-(`0x812bf28c`) the target its HUD shows moves from the first block's value to the second's once the
-first is met. Which flag puts a race in that state, and the end test, are unread; ours shows the
-pass value until it is met and then the elite one. Omega ships no
-`SP.xml` event campaign, so this does not carry over there.
+`evaluate_tier` grades the score at the end, finished or not. The race ends on the event's authored
+clock, never on a score.
+
+**The clock (static, 85).** 2048 v1.04:
+
+| What | Where |
+| --- | --- |
+| `GameMode_EliminatorRace` registers `m_timeLimit` at `+0x414` | `0x812bee08` |
+| The mode's start copies it to the running clock at `+0x418` | `0x812bf3f0` |
+| The tick (vtable `0x81516340`, slot `+0x44`, set by the constructor `0x812be628`) counts it down and holds it at 0 | `0x812be77c` |
+| End: a limit is authored and the clock is at 0, or `FUN_811bb4c6` returns `2` for the player's craft | `0x812be77c` |
+| Every craft is then marked finished and the result written | `0x812be77c` |
+
+- The tick is the racing-state update, so the clock starts at GO (80). The decrement sits before the
+  phase test at `+0x11d54`. A pause is unread: ours stops ticking the simulation, so the clock holds
+  (chosen).
+- An event with a score objective and `m_bSoloScoring` (all 15) runs in win kind 4, whose arm of the
+  tick only moves the HUD's target mark (`+0x1b4` pass, `+0x1cc` elite). The score ends nothing.
+- **The second end (80).** `FUN_811bb4c6` reads the craft's ship state, and `2` is race finished
+  (`Ship_SetState` `0x811c711e`): set by `RaceManager_EndRace` (`0x81174766`), by the per-craft update
+  once the finished flag at `+0x6642` is set, and by the grading of a race already over. A destroyed
+  craft is state `4` and respawns. So it only fires when something else has already finished the
+  player, and ours needs nothing for it.
+- **The HUD.** `TimeLimitParent` (`data/xml/2048_hud/HUD_time_limit.xml`, included by
+  `Elimination_HUD.xml`) is shown by the bind at `0x81197544`; the update at `0x811976c0` writes
+  `0x8114f070(mode+0x418)` into `TimeLimit` as `%d.%02d.%02d` (minutes, seconds, hundredths). No
+  last-seconds warning: neither that update nor the layout authors a colour or a sound.
+
+| Limit | Events (`SP.xml`, `M_TIMELIMIT`) |
+| --- | --- |
+| 120 s | 2049 6-2; 2050 3-2, 6-3 |
+| 150 s | Auricom P Ship Challenge |
+| 180 s | 2048 4-2, 5-1, 5-2, 6; 2049 2-1, 3-1, 3-3, 7; 2050 3, 8 |
+| 300 s | Qirex P Ship Challenge |
+
+The 11 multiplayer templates leave it empty.
+
+**Wired**: `oag_2048::campaign::RaceTerms::time_limit` to `Options`, the simulation, the rules hash
+and the replay header. With a limit the race ends when the race clock (counted from GO) reaches it,
+for every craft a person flies; scoring closes on that tick; the elite value stays the HUD's target
+(the pass value until met). The score-over HUD shows the time left. Without a limit (Racebox and
+network Eliminators, which author none) the race ends on its score target as before. Tests:
+`crates/raceplay/src/tests/eliminator.rs`, `vita_2048_eliminator_ground_truth`,
+`campaign_ground_truth::fifteen_elimination_events_switch_the_speed_pads_off`,
+`vita_2048_endrace_ground_truth::a_timed_eliminator_event_is_graded_on_its_score_at_the_clock`.
+
+**Omega: ported for the data and the race, menus open.** Omega 1.07 has the same branches (field
+`+0x528`, clock `+0x52c`, start `0x015dd826`, end test `0x015dc359`, win kind `0x015de3b9`), ships
+`SP.xml` with the same 15 limits (`omega_title_ground_truth`), and `--event` runs a timed event with
+the same HUD clock. Ours offers no `SP.xml` event from Omega's menus, which are HD's.
+
+**On a running 2048** (2026-12-26, v1.04 on Vita3K, guest memory, 95 for the fields): all 15
+single-player event objects (vtable `0x81516340`) hold the table's limit at `+0x414` and `1` at
+`+0x440`; the multiplayer ones hold `0` and `0`. **The end itself is not seen** (still 85, static):
+the save is rank 1, marking 4-2 open (`+0x2d8 = 2`) did not bring its node into view, and giving an
+open race event the Eliminator's class in memory made a hybrid whose timing proves nothing.
 
 ## `Data\xml\MP.xml` is not `SP.xml`'s schema
 
@@ -908,8 +957,7 @@ excluded `Shield` and still does, since none of them set bit 4.
 ## What is not determined
 
 - **`GameModeObjective`'s own semantics are mostly resolved - see "The
-  objective law" above.** What remains open there: an Elimination event's
-  end test (it ends on the elite score, chosen), and three
+  objective law" above.** What remains open there: three
   orphaned objective instances (`"Objective - Finish"`, `"MostDamage"`,
   `"BeatPersonalBestLap"`) that no event references at all.
 - **2026-09-28: closed.** `WeaponType` bit 4 (`Shield`) and the `Mine`/`Bomb`

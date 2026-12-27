@@ -34,6 +34,7 @@ impl SimSetup {
             foreign: None,
             mode,
             eliminator_kill_target: None,
+            eliminator_time_limit: None,
             laps_override: None,
             weapons_override: None,
             difficulty: oag_ai::Difficulty::default(),
@@ -64,6 +65,8 @@ impl SimSetup {
             laid_mines_outlive_the_last: false,
             free_lap_turbo: true,
             grid_frame_from_sample: false,
+            grid_drop: None,
+            grid_holds_whole_pose: false,
             finished_thrust: None,
             original_tables: None,
             slot_teams: Vec::new(),
@@ -79,12 +82,16 @@ impl SimSetup {
             start_boost: None,
             pilot_assist: Default::default(),
             wall_restitution: None,
+            pair_restitution: None,
+            shares_hull_contacts: false,
             ai_kill_floor: None,
             // The cameras, all zeroed. Nothing here draws, and a camera whose
             // numbers were invented to look reasonable is the failure
             // `CLAUDE.md`'s "never invent what the assets already author"
             // names - zero is the honest absence.
             chase: ZERO_CHASE,
+            #[cfg(all(feature = "camera", not(feature = "view")))]
+            camera: crate::race_camera::CameraSetup::zeroed(),
             muzzles: Vec::new(),
             cannon_flash: [None, None],
             zone_stages: None,
@@ -103,6 +110,7 @@ impl SimSetup {
             blast_push: oag_title::weapons::BlastPush::Posted,
             bomb_reach: oag_title::weapons::BombReach::Everyone,
             leach_beams: 8,
+            weapon_shields: oag_title::weapons::WeaponShields::NONE,
             quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
                 origin: oag_title::Origin::Chosen,
             },
@@ -149,7 +157,7 @@ impl SimSetup {
 }
 
 /// A chase camera with every term at zero. See [`SimSetup::headless`].
-pub(super) const ZERO_CHASE: ChaseParams = ChaseParams {
+pub(crate) const ZERO_CHASE: ChaseParams = ChaseParams {
     craft_scale: 0.0,
     view_sheared: false,
     fov: 0.0,

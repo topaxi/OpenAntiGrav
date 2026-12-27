@@ -782,3 +782,39 @@ start line that matched the original is an ordinary animated display, and the ca
 in front of it is blank blue at every tick tried, so the flipped and unflipped frames
 are pixel-identical there. PS2 inherits the flip under the project's PSP-over-PS2 rule;
 its GS dump was not read for a texture matrix.
+
+## Pure (PSP): the same pass
+
+2026-12-26. PPSSPP software renderer, EU `UCES-00001`, GE lists at Sebenco Climb 17 % and Citta
+Nuova 33 % (one dump each; frames at two moments about 3 s apart).
+
+- **The original draws Pure's adverts exactly as Pulse's**: perspective passes into `0x04154000`
+  with an identity view rotation, and track quads that sample that buffer straight after each
+  pass (22 and 4 samplers). Near solves to 1.2, far to about 2017. The samplers carry `TEXSCALE`
+  V `-1` and `TEXWRAP` 0; the passes have lighting off. Confidence **90**.
+- **The camera is the model's own**, class **`0xf1`** in Pure's version-4 files (its transform is
+  `0x6d`), with the 48-byte payload layout `oag_vex::camera` reads for `0xf7`. The advert files
+  checked carry `camera1`/`cameraShape1`. A payload with field of view `0x1bab` and aspect 0.5
+  gives the projection `(5.833, 2.917)` seen in a captured pass. Confidence **90**.
+- `advert_010.vex` authors two cameras, identical in payload and world transform.
+- **Our side**: `oag_vex::camera::cameras` reads the camera class of the file's own version
+  (`Classes::camera`: `0xf7` in version 6, `0xf1` in version 4). 67 of Pure's `.vex` files
+  carry one, 240 cameras on the USA and on the EU image, and every one decodes as a one-key
+  perspective camera (`vex_class_ground_truth::the_class_ids_agree_across_the_lineage`).
+  Two cameras that differ only in name count as one, so `advert_010` draws; two that differ are
+  still refused (`adverts::tests`). `oag_pure::TITLE.adverts` draws the screens
+  (`billboard_adverts_ground_truth::pure_draws_the_adverts_on_its_circuits_screens`).
+  Confidence **90** for the camera and the pass, as above.
+- **Which advert a colour slot gets is not Pulse's law**: Pure shuffles its pool with a generator
+  seeded from the application clock, so it changes from load to load
+  ([`billboards.md`](../psp-pure-usa/billboards.md)). Ours does the same from a seed of its own
+  (same page, "What ours does"). The card target is 5-6-5 as inherited, but Pure dithers it (same page).
+  No Pure manifest names a slot 8, so no gantry card exists.
+- Pure's circuit files carry many camera nodes as well (8 to 52 names per `track.vex`). The
+  reader now returns them; nothing uses them on Pure, because its destroy camera reads them
+  only where `circuit_effects` applies, and that is unread on Pure. Whether the original cuts
+  to them after a wreck is not read.
+- **Other titles**: no file outside version 6 carries a `0xf7` node, over every `.vex` of HD (disc, PSN and update
+  chain), 2048, Omega, and Pulse PSP and PS2 (2026-12-26; Pulse's DLC packs not swept), so reading the class of the file's
+  version loses no camera there. Pulse (33 files per pressing), 2048 and Omega ship some version-3 or version-4 files
+  as well.

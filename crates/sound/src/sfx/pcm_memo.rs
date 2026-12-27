@@ -102,6 +102,13 @@ pub(super) fn form() -> Form {
     MEMO.with_borrow(|memo| memo.as_ref().map_or(Form::Decoded, |memo| memo.form))
 }
 
+/// Whether the open scope keeps waveforms compressed, for a host that pays for every byte it
+/// holds.
+#[must_use]
+pub fn compressed() -> bool {
+    form() == Form::Adpcm
+}
+
 /// `data` compressed, held once per open memo.
 pub(super) fn kept(data: &[u8]) -> Arc<Adpcm> {
     MEMO.with_borrow_mut(|memo| match memo {

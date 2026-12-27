@@ -5,7 +5,7 @@
 use oag_gameplay::input::{Button, Input};
 use oag_ui::menu::*;
 
-const TOP: [&str; 11] = [
+const TOP: [&str; 12] = [
     "graphics.renderer",
     "graphics.render_scale",
     "graphics.target_fps",
@@ -15,6 +15,7 @@ const TOP: [&str; 11] = [
     "graphics.msaa",
     "graphics.anisotropy",
     "graphics.camera_view",
+    "graphics.chase_camera",
     "submenu:graphics_advanced",
     "back",
 ];
@@ -129,7 +130,16 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
         definition.drop_unavailable_scenery_sort(title);
         definition.drop_unavailable_trail_length(title);
         definition.drop_unavailable_weather(title);
-        assert_eq!(rows(&definition, "graphics"), TOP, "{}", title.name);
+        definition.drop_unavailable_chase_camera(title);
+        // CHASE CAMERA is on the titles whose original sinks its far eye: Pulse and Pure.
+        let top: Vec<&str> = TOP
+            .into_iter()
+            .filter(|row| {
+                *row != "graphics.chase_camera"
+                    || title.looks.sinking_chase_camera.applies_everywhere()
+            })
+            .collect();
+        assert_eq!(rows(&definition, "graphics"), top, "{}", title.name);
     }
 }
 
@@ -165,6 +175,44 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
                 glass_target: title.looks.screen_space_target.applies_everywhere()
                     || title.water.offers_enhanced(),
             }),
+            "{}",
+            title.name
+        );
+    }
+}
+
+/// The CHASE CAMERA row is offered where the original's far rig sinks its eye (Pulse, Pure),
+/// directly under CAMERA VIEW, and dropped where it does not (HD, Omega, 2048).
+#[test]
+fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
+    let settings_on_graphics = |definition: &Definition| -> Vec<String> {
+        definition
+            .page("graphics")
+            .expect("graphics page")
+            .entries
+            .iter()
+            .filter_map(|entry| entry.setting().map(str::to_string))
+            .collect()
+    };
+    for (title, offered) in [
+        (oag_pulse::TITLE, true),
+        (oag_pure::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_omega::TITLE, false),
+        (oag_2048::TITLE, false),
+    ] {
+        let mut definition = built_in();
+        definition.drop_unavailable_chase_camera(title);
+        let settings = settings_on_graphics(&definition);
+        let view = settings
+            .iter()
+            .position(|s| s == "graphics.camera_view")
+            .expect("CAMERA VIEW");
+        assert_eq!(
+            settings
+                .get(view + 1)
+                .is_some_and(|s| s == "graphics.chase_camera"),
+            offered,
             "{}",
             title.name
         );

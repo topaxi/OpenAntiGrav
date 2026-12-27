@@ -104,7 +104,7 @@ fn an_omega_quake_raises_none() {
     let dt = race.core.sim.dt();
     let pool = race.view.shockwaves.as_mut().expect("a pool");
     for _ in 0..31 {
-        pool.advance_quake(Vec3::NEG_X, Vec3::X, Vec3::Y, dt);
+        pool.advance_quake(0, Vec3::NEG_X, Vec3::X, Vec3::Y, dt);
     }
     assert!(live(&race).is_empty());
 }

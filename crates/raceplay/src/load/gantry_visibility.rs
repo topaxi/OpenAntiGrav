@@ -88,8 +88,7 @@ pub(super) fn build(
     gantry_card: Option<&oag_title::adverts::Adverts>,
     zone_shared: bool,
     title_wide_grade: bool,
-    mode: Mode,
-    campaign_board: Option<&str>,
+    options: &crate::Options,
     start_position: Option<&StartPosition>,
     screens: Option<&mut crate::video_screens::Screens>,
     report: &mut Vec<String>,
@@ -99,6 +98,7 @@ pub(super) fn build(
     Vec<crate::adverts::Card>,
     Vec<u32>,
 ) {
+    let mode = options.mode;
     // The authored PVS. Skipped for a ribbon build, whose geometry is generated
     // from the spline rather than authored, so the section boxes have nothing
     // to say about it.
@@ -132,7 +132,7 @@ pub(super) fn build(
         let mut manifest =
             oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&blob));
         // A campaign race shows its grid's own board in slot 7.
-        if let Some(board) = campaign_board {
+        if let Some(board) = options.campaign_board.as_deref() {
             manifest.replace_model(7, board);
         }
         let models = manifest
@@ -155,7 +155,8 @@ pub(super) fn build(
         // `oag_title::Title::adverts`: not geometry kind, because a 2048-lineage
         // model is PS3-shaped too and nothing of its pass is measured.
         if let Some(spec) = adverts_spec {
-            adverts = crate::adverts::load(archives, &manifest, track_model, spec, report);
+            let seed = crate::adverts::pool_seed(options, track);
+            adverts = crate::adverts::load(archives, &manifest, track_model, spec, seed, report);
         }
         // Why each slot that got no advert got none, for the line that counts the
         // draws left undrawn below.
@@ -165,7 +166,7 @@ pub(super) fn build(
             }
             let why = match (adverts_spec, billboard.location()) {
                 (None, _) => adverts_off.to_string(),
-                (Some(spec), None) if !spec.colour_pool => {
+                (Some(spec), None) if spec.colour_pool == oag_title::adverts::ColourPool::None => {
                     "its colour fill's pool order is not measured on this title".to_string()
                 }
                 (Some(_), None) => "no catalogue entry answers its colour".to_string(),

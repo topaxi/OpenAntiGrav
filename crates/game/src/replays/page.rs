@@ -8,7 +8,7 @@
 //! reason, [`Context::refused`]). Nothing is ever played wrong (ADR-0087, decision 7).
 //!
 //! The pure half, shared by the live page and the `--menu-page` still the way
-//! `scoreboard::records_table` is, so the two cannot disagree about a row.
+//! `oag_ui_screens::records::records_table` is, so the two cannot disagree about a row.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ pub fn refusal(error: &anyhow::Error) -> String {
 }
 
 /// The page, and the row that holds which file the page is about. Never persisted.
-pub const PAGE: &str = "replays";
+pub const PAGE: &str = oag_ui_screens::records::REPLAYS_PAGE_ID;
 /// See [`PAGE`].
 pub const SELECTED: &str = "replays.selected";
 
@@ -153,14 +153,19 @@ impl Context<'_> {
             )
     }
 
+    /// The replay's class as its circuit names it ([`crate::class_names`]).
+    fn class_label(&self, header: &oag_replay::Header) -> String {
+        crate::class_names::shown_or_own(
+            crate::class_names::title_named(&header.title),
+            entry_of(header),
+            &header.class,
+            self.strings,
+        )
+    }
+
     fn circuit_name(&self, header: &oag_replay::Header) -> String {
         let mode = oag_race::Mode::from_recorded_name(&header.mode).unwrap_or_default();
-        // The setup spells the entry as the disc does; the key's copy is lower case.
-        let entry = header
-            .setup
-            .as_ref()
-            .and_then(|setup| setup.track.as_deref())
-            .unwrap_or(&header.track);
+        let entry = entry_of(header);
         (self.circuit)(mode, entry).unwrap_or_else(|| {
             // The entry's own name when the source lists no such circuit.
             entry
@@ -170,6 +175,16 @@ impl Context<'_> {
                 .to_string()
         })
     }
+}
+
+/// The circuit a replay raced: the setup spells the entry as the disc does, the key's copy is
+/// lower case.
+fn entry_of(header: &oag_replay::Header) -> &str {
+    header
+        .setup
+        .as_ref()
+        .and_then(|setup| setup.track.as_deref())
+        .unwrap_or(&header.track)
 }
 
 /// Whether a build proves the rebuild of a header's race: Time Trial, Speed Lap and Single Race
@@ -330,7 +345,7 @@ pub fn lines(entry: &Entry, cx: &Context<'_>) -> Vec<(String, String)> {
         fit(&format!(
             "{} {}",
             cx.mode_label(&header.mode),
-            header.class.to_uppercase()
+            cx.class_label(header)
         )),
     ));
     let mut notes = Vec::new();

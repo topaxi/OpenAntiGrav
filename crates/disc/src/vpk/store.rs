@@ -114,7 +114,7 @@ fn keep(path: &Path, index: Index) -> Arc<Index> {
 }
 
 pub(super) fn slot(cache: &Path, vpk: &Path, entry: &ZipEntry) -> Option<Slot> {
-    let (length, modified) = identity(vpk)?;
+    let (length, modified) = crate::mount::identity(vpk)?;
     let key = fnv(&[
         &length.to_le_bytes(),
         &modified.to_le_bytes(),
@@ -123,41 +123,14 @@ pub(super) fn slot(cache: &Path, vpk: &Path, entry: &ZipEntry) -> Option<Slot> {
         &entry.packed.to_le_bytes(),
         &entry.crc.to_le_bytes(),
     ]);
-    let home = cache.join(format!("{:016x}", fnv(&[canonical(vpk).as_bytes()])));
+    let home = cache.join(format!(
+        "{:016x}",
+        fnv(&[crate::mount::canonical(vpk).to_string_lossy().as_bytes()])
+    ));
     Some(Slot {
         path: home.join(format!("{key:016x}.idx")),
         of: of(entry),
     })
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn identity(vpk: &Path) -> Option<(u64, u128)> {
-    let meta = std::fs::metadata(vpk).ok()?;
-    let modified = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_nanos());
-    Some((meta.len(), modified))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn canonical(vpk: &Path) -> String {
-    std::fs::canonicalize(vpk)
-        .unwrap_or_else(|_| vpk.to_path_buf())
-        .to_string_lossy()
-        .into_owned()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn identity(vpk: &Path) -> Option<(u64, u128)> {
-    let file = crate::mount::open(vpk).ok()?;
-    Some((crate::mount::len(&file).ok()?, 0))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn canonical(vpk: &Path) -> String {
-    vpk.to_string_lossy().into_owned()
 }
 
 #[cfg(not(target_arch = "wasm32"))]

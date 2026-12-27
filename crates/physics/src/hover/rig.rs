@@ -124,6 +124,9 @@ pub struct Rig {
     /// game mode 6 (`0x08849ab8`-`0x08849ac4`), the mode whose hover this rig is. Not a hover
     /// term, but it is selected by the same mode, so it rides on the mode's rig.
     pub brakes_off: bool,
+    /// A craft in the grid state ([`crate::ShipState::on_grid`]) stands on a rebound of `1.0` and
+    /// damps its roll at the yaw's `-5`: Omega's hover (v1.07 `0x01344e30`) and craft update.
+    pub grid_damped: bool,
 }
 
 impl Rig {
@@ -156,6 +159,7 @@ impl Rig {
         downforce_scaled: true,
         snap: 0.0,
         brakes_off: false,
+        grid_damped: false,
     };
 
     /// The probes in use.

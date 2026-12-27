@@ -8,6 +8,15 @@ use super::{destroyed_race::vita, drive_with, text};
 #[ignore = "needs the extracted 2048 package"]
 fn a_2048_zone_battle_shows_its_board_before_it_can_be_left() {
     let Some(image) = vita() else { return };
+    // The nearest target the game races to: 2048's race box has no row for it.
+    let scratch = oag_testdata::scratch::dir("drive-zone-battle-2048-profile");
+    let config = scratch.join("config");
+    std::fs::create_dir_all(config.join("oag")).expect("a profile");
+    std::fs::write(
+        config.join("oag/settings.toml"),
+        "[race]\nzone_target = \"15\"\n",
+    )
+    .expect("a settings file");
     let run = drive_with(
         &image,
         "zone-battle-2048-end",
@@ -23,7 +32,7 @@ fn a_2048_zone_battle_shows_its_board_before_it_can_be_left() {
          press cross; ticks 10; expect stage=race endrace_page=results; draw; \
          press cross; until stage=menu within 600",
         None,
-        &[],
+        &[("XDG_CONFIG_HOME", config.to_str().expect("a path"))],
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     assert!(

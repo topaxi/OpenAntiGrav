@@ -23,6 +23,8 @@ impl Server {
     /// last (a finished race's board) is delivered before their links close. A link writes on
     /// its own thread, which a process exit would stop mid-message.
     pub fn finish(mut self) {
+        self.count_rooms();
+        self.visits.stop();
         // The races first: their processes are killed and waited for here.
         self.races.clear();
         let queued = Instant::now();

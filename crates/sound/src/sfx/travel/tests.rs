@@ -116,3 +116,41 @@ fn a_loop_with_an_authored_range_ends_at_it_and_starts_over() {
     assert_eq!(flight.tick(&[Some(300.0)]), [false]);
     assert_eq!(flight.tick(&[Some(100.0)]), [true], "back in range");
 }
+
+/// What the slots nobody looks at would have to say: a rocket that ends in one of the last
+/// slots is stopped on that tick, and one that starts there is heard.
+#[test]
+fn a_tick_over_the_occupied_slots_starts_and_stops_every_one() {
+    use oag_tables::weapons::Weapon;
+    let mut flight = Flight::new(Limits::default());
+    let mut projectiles = Projectiles::new();
+    let mut tick = |projectiles: &Projectiles| {
+        flight.voices.tick(
+            &mut flight.mixer,
+            &flight.banks,
+            &mut Rng::new(1),
+            &Listener::at_origin(),
+            (projectiles, projectiles.occupied()),
+            Cue::RocketTravel,
+            flight.reach,
+            |p| p.kind == Some(Weapon::Rocket),
+            |p| Some(p.position),
+        );
+        flight.mixer.render_tick(60, &mut Vec::new());
+        let sounds = |s: &Slot| s.voices.iter().any(|v| flight.mixer.is_playing(v.id));
+        (flight.voices.slots.iter().enumerate())
+            .filter_map(|(at, slot)| sounds(slot).then_some(at))
+            .collect::<Vec<_>>()
+    };
+    projectiles.slots[3].kind = Some(Weapon::Rocket);
+    projectiles.slots[126].kind = Some(Weapon::Rocket);
+    projectiles.slots[40].kind = Some(Weapon::Mine);
+    assert_eq!(tick(&projectiles), [3, 126]);
+    projectiles.slots[126].kind = None;
+    assert_eq!(tick(&projectiles), [3]);
+    projectiles.slots[3].kind = Some(Weapon::Mine);
+    projectiles.slots[40].kind = Some(Weapon::Rocket);
+    assert_eq!(tick(&projectiles), [40]);
+    projectiles.slots[40].kind = None;
+    assert!(tick(&projectiles).is_empty());
+}

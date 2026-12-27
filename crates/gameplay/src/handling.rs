@@ -262,6 +262,7 @@ pub fn handling_for(
     let block = stats.class_named(class)?;
     Some(Handling {
         eliminator_flip_time: stats.eliminator_flip_time,
+        immovability: stats.immovability.unwrap_or(0.0),
         speedup_pads: SpeedupPads {
             amount: speedup_pads.amount,
             time: speedup_pads.time,

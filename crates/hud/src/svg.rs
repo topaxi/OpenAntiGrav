@@ -7,7 +7,9 @@
 //! sheet it started from. `<text>` is not supported (`resvg` is built without its font
 //! stack) and a node of it draws nothing; an `<image>` is never read.
 
-use resvg::{tiny_skia, usvg};
+use resvg::usvg;
+
+mod raster;
 
 use crate::incoming::{Side, warning_src};
 use crate::pickup::{IconFrame, mod_icon_size, warning_icon_size};
@@ -28,12 +30,7 @@ impl VectorIcon {
     ///
     /// The parser's own message, when the document is not a usable SVG.
     pub fn parse(src: String, bytes: &[u8]) -> Result<Self, String> {
-        let tree = usvg::Tree::from_data(bytes, &usvg::Options::default(), &no_images())
-            .map_err(|e| e.to_string())?;
-        let size = tree.size();
-        if !(size.width() > 0.0 && size.height() > 0.0) {
-            return Err("the drawing has no size".into());
-        }
+        let tree = raster::tree(bytes)?;
         Ok(Self { src, tree })
     }
 
@@ -48,34 +45,7 @@ impl VectorIcon {
     /// texel wide at any size.
     #[must_use]
     pub fn rasterise(&self, width: u32, height: u32) -> Option<Vec<u8>> {
-        let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
-        let size = self.tree.size();
-        let transform = tiny_skia::Transform::from_scale(
-            width as f32 / size.width(),
-            height as f32 / size.height(),
-        );
-        resvg::render(&self.tree, transform, &mut pixmap.as_mut());
-        Some(
-            pixmap
-                .pixels()
-                .iter()
-                .flat_map(|p| {
-                    let c = p.demultiply();
-                    [c.red(), c.green(), c.blue(), c.alpha()]
-                })
-                .collect(),
-        )
-    }
-}
-
-/// Resolvers that load no `<image>`. The library's own open any path the document names, and a
-/// mod's drawing must not choose which of the player's files are read.
-fn no_images() -> usvg::Resolvers<'static> {
-    usvg::Resolvers {
-        image_href: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _, _| None),
-            resolve_string: Box::new(|_, _, _| None),
-        },
+        raster::raster(&self.tree, width, height)
     }
 }
 

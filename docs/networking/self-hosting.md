@@ -68,6 +68,85 @@ address, key or token**, only counts, race titles, times, the build and when the
 certificate ends, so a web server may publish it as it is. A file that cannot be written is
 warned about once and does not stop the lobby.
 
+## Visitors per day
+
+The lobby counts what happens on it each UTC day. **Numbers, dates and this build's own
+title and mode ids only**: no name, address, key, client id or hash of one, and no text a
+client sent, reaches the counts, the file or the lines, and none of it is in the public
+status file.
+
+| Field | Counts |
+|---|---|
+| `connections` | people whose hello the lobby welcomed as new. **The same person again counts again** (a second launch, a reconnect without its session token, a player's key ending its own earlier session); a session token taking its own session over does not |
+| `peak_people` | the most held at once, a lost link not yet noticed included, and whoever is still connected when a day begins |
+| `refused_wrong_build` | hellos from another build or protocol, or that did not decode |
+| `refused_full` | refused because the lobby, or that address, holds no more connections |
+| `refused_banned` | refused because the address is banned |
+| `refused_other` | every other refused hello: a name taken or unusable, a lobby closing, something else said first |
+| `rooms_opened` | rooms made, run by the server or by a player |
+| `rooms_closed_without_race` | rooms closed that no race ever came up in. A room still open when the lobby stops is not closed |
+| `peak_queue` | the most rooms waiting for a race slot at once. A room given a slot as it presses START never waited |
+| `longest_wait_s` | the longest a room has waited so far, whether or not it got its slot |
+| `races_started` | races that came up and were handed to their people; each leg of a Tournament is one |
+| `races_failed_to_start` | launches that never came up, their retries included (a player's host that could not load too). Not part of `races_started`. A launch everybody left while it loaded is in neither |
+| `races_finished` | ended with a result board |
+| `races_aborted` | ended without one, the lobby told why: everybody left or never arrived, the race sat idle or ran out of time, its host left the room, closed the game or was banned |
+| `races_crashed` | the race process died or hung, or a player host's link was lost or went silent |
+| `races_cut_by_stop` | still under way when the lobby stopped. After a lobby that was killed, the next start counts them into the last day the file has |
+| `peak_races` | the most races under way at once, those still running when a day begins included |
+| `player_hosted_races` | those of `races_started` a player's machine ran |
+| `racers` | people sent into a started race, summed over the races; the AI is not counted |
+| `race_seconds` | from the hand-off to the end, summed over `races_finished`, so loading and countdown are in it. The average race is `race_seconds / races_finished` |
+| `races_by_title` | `races_started` by title: `wipeout-pulse`, `wipeout-pure`, `wipeout-hd`, `wipeout-omega-collection`, `wipeout-2048`, or `other` |
+| `races_by_mode` | `races_started` by mode (`single_race`, `tournament`, `eliminator`, ...), or `other` |
+
+**A day's ends need not add up to its starts**: a race counts its start on the day it
+starts and its end on the day it ends. Over all days,
+`races_started = races_finished + races_aborted + races_crashed + races_cut_by_stop + those
+still running`.
+
+**Not counted: who dropped out of a race or came back to it.** A race runs in its own
+process or on a player's machine, and the lobby does not see its links.
+
+**A monitor's check is a visit only if it says hello.** A connection that only completes
+the handshake, the lobby's own probe of a hosting port, the path a guest opens to its
+host, a refused hello (a ban, a full lobby, a wrong build) and `oag-server status`, which
+reads a file, count as nothing. The lobby has no check of its own that says hello.
+
+Three lines are logged at `info` when a day ends, and three at a clean stop (there they
+begin `lobby: stopping, so far on day`):
+
+```text
+lobby: day 2026-12-26 people: connections=4 peak_people=2 racers=2 refused_wrong_build=0 refused_full=0 refused_banned=0 refused_other=0
+lobby: day 2026-12-26 races: rooms_opened=2 rooms_closed_without_race=1 peak_queue=0 longest_wait_s=0 started=1 finished=1 aborted=0 crashed=0 cut_by_stop=0 failed_to_start=0 peak_races=1 player_hosted=0
+lobby: day 2026-12-26 played: titles=wipeout-pulse:1 modes=single_race:1 race_seconds=75
+```
+
+### The file
+
+`lobby-visits.json` beside the log folder: `$XDG_STATE_HOME/oag/lobby-visits.json`
+(`~/.local/state/oag/` when unset), `~/Library/Logs/oag/` on macOS,
+`%LOCALAPPDATA%\oag\` on Windows. `--visits-file FILE` names another; `--visits-file ''`
+keeps the counts in memory and the log only. Two lobbies of one user need two files.
+
+One line of JSON, days oldest first, at most 31 of them. A day the lobby never ran on
+is absent, a field a day lacks is zero, and the top-level `running` is the number of races
+under way when the file was written.
+
+```json
+{"format":1,"days":[{"day":"2026-12-26","connections":4,"peak_people":2,"refused_wrong_build":0,"refused_full":0,"refused_banned":0,"refused_other":0,"rooms_opened":2,"rooms_closed_without_race":1,"peak_queue":0,"longest_wait_s":0,"races_started":1,"races_finished":1,"races_aborted":0,"races_crashed":0,"races_cut_by_stop":0,"races_failed_to_start":0,"peak_races":1,"player_hosted_races":0,"racers":2,"race_seconds":75,"races_by_title":{"wipeout-pulse":1},"races_by_mode":{"single_race":1}}],"running":0}
+```
+
+`jq -c '.days[-7:][]' FILE` prints the last seven counted days; today (UTC) is the last
+entry only if the lobby has run today.
+
+It is written atomically, at most every 5 s while something changes, when a day begins
+and at a clean stop, so a killed lobby loses at most its last 5 s. A restart goes on from
+it. It never stops the lobby: a write that fails (a full disk, a folder that cannot be
+made) is warned about once and retried, a file that does not read is kept as
+`lobby-visits.json.damaged` and counting starts afresh, and one that cannot be opened at
+all is left alone.
+
 ## Stopping and updating
 
 Ask the lobby to stop with SIGTERM or one Ctrl-C. It starts no new race, tells every room,

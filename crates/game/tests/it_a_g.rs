@@ -16,6 +16,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod absorb_mask_ground_truth;
+mod ahead_pipelines_ground_truth;
 mod ai_speed_plan_sweep;
 mod astc_quality_ground_truth;
 mod benchmark_stats_ground_truth;
@@ -29,6 +30,7 @@ mod campaign_medal;
 mod campaign_pointer_ground_truth;
 mod campaign_return_2048_ground_truth;
 mod caustic_pass_ground_truth;
+mod cloud_drift_ground_truth;
 mod cockpit_hit_ground_truth;
 mod countdown_voice_ground_truth;
 mod custom_campaign_ground_truth;

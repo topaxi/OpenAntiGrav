@@ -60,7 +60,7 @@ pub struct Baked {
 /// Builds `group`'s field from `seed`, the way `FUN_08933c1c` does after
 /// `PsysRng_Reseed(seed)`.
 #[must_use]
-pub fn build(group: &CloudGroup, seed: u32) -> Vec<Baked> {
+pub fn build(group: &CloudGroup, seed: u32, cells: &[(u8, u8); 4]) -> Vec<Baked> {
     let mut rng = Ranrot::reseeded(seed);
     let mut records = scatter(&group.cubes, &mut rng);
     cull(&mut records, group.attributes.overlap);
@@ -70,7 +70,7 @@ pub fn build(group: &CloudGroup, seed: u32) -> Vec<Baked> {
         .filter_map(|record| {
             let cube = record.cube?;
             let colour = ramp.bake(record.position[1], record.half_size);
-            let (cell, phase, rate) = draws(group.cubes[cube].kind, &mut rng);
+            let (cell, phase, rate) = draws(group.cubes[cube].kind, cells, &mut rng);
             Some(Baked {
                 position: record.position,
                 half_size: record.half_size,
@@ -243,37 +243,25 @@ impl Ramp {
 }
 
 /// The per-sprite draws, by the cube's `kind`, in the order
-/// `CloudGroup_BuildDisplayList` makes them: atlas cell, phase, rate.
+/// `CloudGroup_BuildDisplayList` makes them: atlas cell, phase, rate. `cells`
+/// is the title's `(first, count)` per kind.
 ///
-/// Only `kind == 2` ships. A kind outside `0..=3` makes no draw in the
-/// original and reads a zeroed record, so it lands on cell 0, phase 0, rate 0.
-fn draws(kind: u32, rng: &mut Ranrot) -> (u8, f32, f32) {
+/// A kind outside `0..=3` makes no draw in the original and reads a zeroed
+/// record, so it lands on cell 0, phase 0, rate 0.
+fn draws(kind: u32, cells: &[(u8, u8); 4], rng: &mut Ranrot) -> (u8, f32, f32) {
+    let Some(&(first, count)) = usize::try_from(kind).ok().and_then(|k| cells.get(k)) else {
+        return (0, 0.0, 0.0);
+    };
+    let pick = rng.int_range(0, i32::from(count) - 1);
+    let cell = first + u8::try_from(index(pick)).unwrap_or(0);
     match kind {
-        0 => {
-            let cell = [0, 1, 2, 3][index(rng.int_range(0, 3))];
-            (
-                cell,
-                rng.range(0.0, PHASE_MAX),
-                rng.range(-RATE_MAX, RATE_MAX),
-            )
-        }
-        1 => {
-            let cell = [4, 5][index(rng.int_range(0, 1))];
-            (cell, rng.range(0.0, PHASE_MAX), 0.0)
-        }
-        2 => {
-            let cell = [6, 7][index(rng.int_range(0, 1))];
-            (
-                cell,
-                rng.range(0.0, PHASE_MAX),
-                rng.range(-RATE_MAX, RATE_MAX),
-            )
-        }
-        3 => {
-            let _ = rng.int_range(0, 0);
-            (0, rng.range(-KIND3_PHASE_MAX, KIND3_PHASE_MAX), 0.0)
-        }
-        _ => (0, 0.0, 0.0),
+        1 => (cell, rng.range(0.0, PHASE_MAX), 0.0),
+        3 => (cell, rng.range(-KIND3_PHASE_MAX, KIND3_PHASE_MAX), 0.0),
+        _ => (
+            cell,
+            rng.range(0.0, PHASE_MAX),
+            rng.range(-RATE_MAX, RATE_MAX),
+        ),
     }
 }
 
@@ -281,12 +269,13 @@ fn index(i: i32) -> usize {
     usize::try_from(i).unwrap_or(0)
 }
 
-/// The atlas cell `cell` covers, as `(u0, v0, u1, v1)`: `FUN_089322f8`'s 4x2
-/// grid of quarter-width, half-height cells over the 128x64 cloud texture.
+/// The atlas cell `cell` covers, as `(u0, v0, u1, v1)`: the original's
+/// `FUN_089322f8` grid, four quarter-width cells across and `rows` down.
 #[must_use]
-pub fn cell_uv(cell: u8) -> (f32, f32, f32, f32) {
+pub fn cell_uv(cell: u8, rows: u8) -> (f32, f32, f32, f32) {
     let col = f32::from(cell % 4);
     let row = f32::from(cell / 4);
-    let (u0, v0) = (col * 0.25, row * 0.5);
-    (u0, v0, u0 + 0.25, v0 + 0.5)
+    let height = 1.0 / f32::from(rows.max(1));
+    let (u0, v0) = (col * 0.25, row * height);
+    (u0, v0, u0 + 0.25, v0 + height)
 }

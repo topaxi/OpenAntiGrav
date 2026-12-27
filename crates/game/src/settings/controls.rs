@@ -10,9 +10,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use oag_gameplay::triggers::TriggerMode;
 use oag_input::bindings::Bindings;
 use oag_input::music::MusicBindings;
-use oag_input::pad::TriggerMode;
 use oag_input::prompt::PromptStyle;
 use oag_physics::pilot_assist::Level;
 use oag_title::prompts::MenuBack;

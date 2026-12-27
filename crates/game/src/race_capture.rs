@@ -266,6 +266,8 @@ pub struct CaptureOptions {
     /// the cockpit view without a window, and therefore the only way anyone
     /// checks it: `--camera-view internal --screenshot`. `[graphics] camera_view`.
     pub camera_view: oag_display::display::CameraView,
+    /// The far chase rig, flown where the title offers it. `[graphics] chase_camera`.
+    pub chase_camera: oag_display::display::ChaseCamera,
     /// Hold the look-back button through the capture. `--look-back`.
     pub look_back: bool,
     /// How many samples the rasterizer takes. Honoured for the same reason
@@ -317,6 +319,8 @@ pub struct CaptureOptions {
     pub pose_lean: Option<pose_lean::PoseLean>,
     /// `--pose-flaps`: ship 0's air brake levels from the pose's trace row, after the ticks. See [`pose_flaps`].
     pub pose_flaps: Option<pose_flaps::PoseFlaps>,
+    /// `--weather-off`, `--weather-mist`, `--weather-lens-dry`: after the ticks, what is drawn.
+    pub weather_pin: Option<oag_raceplay::CaptureWeather>,
     /// `--no-grid-flaps`, or a posed capture (`--pose-from`, `--field-from`, `--pose`), which stands
     /// for a craft off the grid: the grid state does not force the flaps out. See
     /// [`oag_raceplay::Race::stow_grid_flaps`].
@@ -395,7 +399,7 @@ pub struct CaptureOptions {
     /// ([`crate::settings::Display::multiplayer_tags_shown`]).
     pub player_tags: bool,
     /// The stored player name, which names seat 1 ([`crate::split_screen::name_first_seat`]).
-    pub player: crate::settings::Player,
+    pub player: oag_ui_screens::player::Player,
     /// What casts a shadow in the captured frame: `--shadows`. Unlike [`Self::motion_blur`] it needs
     /// no primer frame, a blob being placed from the tick's own pose.
     pub shadows: oag_display::display::Shadows,
@@ -664,6 +668,8 @@ pub fn capture(
     let best_lap = previous.and_then(|r| r.best_lap_ticks);
     race.watch_laps(&hud, best_lap);
     race.set_camera_view(options.camera_view);
+    let offered = title.looks.sinking_chase_camera.applies_everywhere();
+    race.set_chase_camera(options.chase_camera.flown(offered));
     race.set_look_back(options.look_back);
     picture::apply(&mut race, &options.shot, &options.medals);
     race.core.sim.apply_launch(&oag_raceplay::Launch {
@@ -827,6 +833,7 @@ pub fn capture(
             shadows,
             behind_glass,
             disc_lod_bias: title.looks.every_texture_lod_levels(),
+            spot_lamps: title.looks.spot_lamps.applies_everywhere(),
             early: early_pipelines,
         },
     )?;
@@ -1133,6 +1140,9 @@ pub fn capture(
     }
     pose_lean::apply_all(options.pose_lean, &options.field_lean, &mut race);
     pose_flaps::apply(options.pose_flaps, &mut race);
+    if let Some(pin) = &options.weather_pin {
+        race.pin_weather(pin);
+    }
     println!(
         "after {} tick(s): {}",
         race.core.sim.world.tick,

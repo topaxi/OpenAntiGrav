@@ -104,6 +104,7 @@ const NATIVE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
     // evidence rather than a gap.
@@ -256,8 +257,15 @@ const NATIVE: &Title = &Title {
     profile: oag_title::profile::Profile::NEITHER,
     photo: oag_title::photo::Strings::NONE,
     photo_shot: Some(oag_title::photo::Accumulation::WIPEOUT_2048),
-    // 2048's own recovery is unread; HD's, which runs Pulse's.
+    // Which triggers 2048 has besides its clocks is unread; HD's, which runs Pulse's.
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout HD"),
+    reset_clocks: oag_title::recovery::CircuitClocks {
+        clocks: oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::OWN_2048),
+        by_circuit: &[(
+            PACK_CIRCUITS,
+            oag_title::pre_race::Sourced::measured(oag_title::recovery::ResetClocks::HD_EVENTS),
+        )],
+    },
     // The `Ship_SetState` twin runs HD's cases 4 to 6 with the same timers
     // (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, the 2048 and Omega columns).
     // The destroy camera is mode 9 (`DestroyedCraft::camera`, `destroy-camera.md` rows W1 to W8).
@@ -307,6 +315,7 @@ const NATIVE: &Title = &Title {
     },
     occlusion_box: oag_title::shadow::OcclusionBox::CraftCube,
     weather: oag_title::weather::Weather::Unplayed,
+    clouds: None,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under
         // `original` (`oag_mesh::mesh::rcs::psp2::water`); under `off` it is the flat colour.
@@ -354,14 +363,20 @@ const NATIVE: &Title = &Title {
         bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
+        // Its own events': `vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech Beam".
+        weapon_shields: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::WeaponShields::RAISED,
+        ),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
-        // HD's law, inherited: 2048's own Autopilot update and cancel are unread.
-        autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
+        // `Craft_AbsorbHeldWeapon` (`0x812d0000`) stores zero at the timer:
+        // `vita-2048-eu-v104/shield.md`.
+        autopilot_absorb_cancels: oag_title::pre_race::Sourced::measured(true),
+        // HD's law, inherited: 2048's own pad grant is unread.
         autopilot_pad_grants: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
         // Read in `WeaponPads_TestCraft`: the Eliminator family skips the stamp
         // (`docs/gameplay/pickups.md`, "Eliminator and the pads, per title").
@@ -572,7 +587,7 @@ const NATIVE: &Title = &Title {
         target: (512, 256),
         near: 0.5,
         far: 5500.0,
-        colour_pool: false,
+        colour_pool: oag_title::adverts::ColourPool::None,
         flip_v: false,
         wrap: true,
         zone_shares_one_texture: true,
@@ -985,6 +1000,11 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::PLASMA_CHARGING_EFFECT,
         engine_effects::PLASMA_LAUNCH_EFFECT,
     ];
+    // `FUN_811fd212`, the end of a Plasma (`docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
@@ -1357,6 +1377,45 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::OMEGA);
+    }
+
+    /// 2048's circuits give every craft its own eight seconds, the packs' HD ones HD's four
+    /// (`docs/gameplay/leaving-the-track.md`, "The circuit decides"); a mixed room runs HD's.
+    #[test]
+    fn the_circuit_decides_when_a_craft_is_put_back() {
+        use oag_title::recovery::ResetClocks;
+        for own in [
+            TITLE.race.track,
+            r"Data\art\published\environments\sol\track.vex",
+        ] {
+            assert_eq!(TITLE.reset_clocks.on(own), ResetClocks::OWN_2048, "{own}");
+        }
+        assert_eq!(TITLE.reset_clocks.on("foreign:x"), ResetClocks::OWN_2048);
+        let (_, hd) = cross_play::CROSS_PLAY.circuits[0];
+        assert_eq!(TITLE.reset_clocks.on(hd), ResetClocks::HD_EVENTS, "{hd}");
+        assert_eq!(
+            cross_play::RULES.reset_clocks.on(hd),
+            oag_hd::TITLE.reset_clocks.on(oag_hd::TITLE.race.track)
+        );
+    }
+
+    /// Its own events' weapons raise the Shield; the HD and Fury packs' only end one
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "Raised by an Autopilot or a Leech
+    /// Beam").
+    #[test]
+    fn the_2048s_own_events_raise_the_shield_and_the_add_ons_do_not() {
+        use oag_title::weapons::WeaponShields;
+        assert_eq!(
+            TITLE.weapon_shields(TITLE.race.track, None),
+            WeaponShields::RAISED
+        );
+        assert!(!TITLE.archives.add_ons.is_empty());
+        for add_on in TITLE.archives.add_ons {
+            assert_eq!(
+                TITLE.weapon_shields(TITLE.race.track, Some(add_on.campaign)),
+                WeaponShields::ENDED
+            );
+        }
     }
 
     /// Its own sea (`fc15_effects_vscroll_water`) draws a scrolled normal map under `original`,

@@ -35,7 +35,7 @@
   {"id": "vertica-black", "name": "Vertica Black", "track": "Data\\Environments\\06_Track\\track_reversed.vex", "track_dir": "06_Track", "layout": "reversed", "menu": 27, "ship": "Icaras"},
   {"id": "gemini-dam-white", "name": "Gemini Dam White", "track": "Data\\Environments\\12_Track\\track_reversed.vex", "track_dir": "12_Track", "layout": "reversed", "menu": 28, "ship": "EGX"},
   {"id": "gemini-dam-black", "name": "Gemini Dam Black", "track": "Data\\Environments\\12_Track\\track.vex", "track_dir": "12_Track", "layout": "forward", "menu": 29, "ship": "Goteki"},
-  {"id": "outpost-7-white", "name": "Outpost 7 White", "track": "Data\\Environments\\07_Track\\track.vex", "track_dir": "07_Track", "layout": "forward", "menu": 30, "ship": "Harimau"},
+  {"id": "outpost-7-white", "name": "Outpost 7 White", "track": "Data\\Environments\\07_Track\\track.vex", "track_dir": "07_Track", "layout": "forward", "menu": 30, "ship": "Harimau", "extras": [{"name": "lap-38", "share": 0.38}]},
   {"id": "outpost-7-black", "name": "Outpost 7 Black", "track": "Data\\Environments\\07_Track\\track_reversed.vex", "track_dir": "07_Track", "layout": "reversed", "menu": 31, "ship": "Auricom"}
  ]
 }

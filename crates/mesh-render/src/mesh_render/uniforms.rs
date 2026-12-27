@@ -937,6 +937,8 @@ pub struct ShadowMaps<'a> {
     /// Which engine lights each static draw of the circuit keeps (`light_select::TABLE_BYTES`),
     /// a uniform buffer the vertex stage reads: 2048's per-draw selection.
     pub light_select: Option<&'a wgpu::Buffer>,
+    /// Wipeout HD's spot lights, as `spot_table::words` lays them out.
+    pub spot_table: Option<&'a [u32]>,
 }
 
 impl ShadowMaps<'_> {
@@ -951,6 +953,7 @@ impl ShadowMaps<'_> {
         sky_probe: None,
         sh_probes: None,
         light_select: None,
+        spot_table: None,
     };
 }
 
@@ -1004,9 +1007,11 @@ pub struct Scene {
     /// parameter table"). Four lanes here for the same reason: it is what the
     /// original binds, and a scalar field would need its own padding anyway.
     ///
-    /// Only the flame surface reads it so far. This project's clock is the
-    /// race tick over 60 rather than the wall clock, so it is deterministic;
-    /// the original's epoch is unread and does not matter to a scroll.
+    /// This project's clock is the race tick over 60 rather than the wall clock,
+    /// so it is deterministic; the original's epoch is unread and does not matter
+    /// to a scroll. `y` is the lane the magstrip wave reads: a capture imposes
+    /// the original's frame-context clock on it, so that a pair's wave is at the
+    /// same phase; in a race it equals `x`.
     pub time: [f32; 4],
     /// The Zone effect's per-stage parameters. [`Zone::default`] - all zero,
     /// `enabled` included - for every draw that is not a Zone race, which is
@@ -1034,11 +1039,11 @@ pub struct Scene {
     /// find where it reads that target (`mesh::rcs::refraction`). The
     /// identity for every draw that reads no target.
     pub refraction: [[f32; 4]; 4],
-    /// The Quake's travelling displacement, for the surfaces that carry
+    /// The Quake's travelling displacement, one set a front, for the surfaces that carry
     /// [`GpuVertex::quake`](oag_mesh::mesh::GpuVertex::quake). [`QuakeWave::off`]
     /// everywhere no wave is in flight, and for every draw that is not a
     /// race's own scene.
-    pub quake: QuakeWave,
+    pub quake: [QuakeWave; 2],
     /// Wipeout HD's planar sea reflection, as the sea program reads it: `x` the engine's
     /// `distortion` (`Water.Water distortion`, the world units the mapped normal's `x` and `z`
     /// push the sampled point), `y` 1.0 where the reflection target is bound in the
@@ -1106,7 +1111,7 @@ impl Scene {
                 super::shadow_map::OCCLUSION_LAYERS as usize],
             craft_shadow: [CraftShadow::NONE; super::shadow_map::OCCLUSION_LAYERS as usize],
             refraction: Mat4::IDENTITY.to_cols_array_2d(),
-            quake: QuakeWave::off(),
+            quake: [QuakeWave::off(); 2],
             sea_reflection: [0.0, 0.0, 1.0, 1.0],
             track_fog: TrackFog::NONE,
         }

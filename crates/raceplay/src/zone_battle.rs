@@ -154,7 +154,7 @@ impl RaceSim {
         let ship = &mut self.world.ships[slot];
         let dimensions = ship.handling.dimensions;
         oag_physics::damage::add(&mut ship.physics, &dimensions, frac * dimensions.shield);
-        ship.physics.shield_pickup_timer = setup.stats.shield_time;
+        ship.raise_shield(setup.stats.shield_time);
         // What the pool holds now is not a drop to read as damage next tick.
         field.energy[slot] = ship.physics.shield;
     }
@@ -402,6 +402,8 @@ impl Race {
     /// A person's spends on their weapon buttons, each on its press: BOOST is fire and ABSORB
     /// is absorb, as [`Self::spend_pickup`] reads them (`docs/gameplay/race-modes.md`,
     /// "Zone Battle").
+    // Out of line: inlined, it takes `Race::tick_body` past what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn spend_zone_battle(
         &mut self,
         slot: usize,

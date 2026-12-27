@@ -123,6 +123,7 @@ pub fn corridor() -> CollisionWorld {
 pub fn handling() -> Handling {
     Handling {
         eliminator_flip_time: None,
+        immovability: 0.0,
         airbrake: Airbrake {
             amount: 0.002,
             drag: 5.0,
@@ -340,6 +341,7 @@ pub fn hash_state(hasher: &mut StateHasher, state: &ShipState) {
         wall_contact_prev,
         pending_impulse,
         wall_torque,
+        clip,
         slowdown_timer,
         grounded,
         grounded_prev,
@@ -417,6 +419,11 @@ pub fn hash_state(hasher: &mut StateHasher, state: &ShipState) {
     // it always did, as `roll_armed` does below.
     if wall_torque != Vec3::ZERO {
         hasher.write_vec3(wall_torque);
+    }
+    // Only on a title that keeps it, for the same reason.
+    if clip != crate::wall::ClipState::default() {
+        hasher.write_u32(clip.run);
+        hasher.write_f32(clip.touching_secs);
     }
     hasher.write_f32(slowdown_timer);
     hasher.write_f32(grounded);

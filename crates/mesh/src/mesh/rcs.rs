@@ -170,6 +170,7 @@ pub fn no_textures(_: &str) -> Option<Vec<u8>> {
 }
 
 mod alpha_emissive;
+mod banner_art;
 mod billboard_glass;
 mod bomb_tint;
 pub mod bullet_gauge;
@@ -184,6 +185,7 @@ mod holo_billboard;
 pub mod hud_glow;
 mod hull_charge;
 mod hull_normal;
+mod ice_tunnel;
 mod isolate;
 mod layered_ground;
 mod light_cone;
@@ -195,14 +197,17 @@ mod pad_ne;
 mod pads;
 mod picture_tint;
 mod refraction;
+mod rock_blend;
 pub mod shared_pictures;
 mod shield_scroll;
 mod snow_rock;
+mod spec_mult;
 mod static_hologram;
 mod twin_blend;
 mod uv_overlay;
 pub use pads::{build_pads, build_weapon_pads};
 mod bounds;
+mod gantry_hologram;
 mod glass_sheen;
 mod glow;
 mod hull_overlay;
@@ -407,6 +412,8 @@ struct Geometry<'a> {
     /// exactly this number - see [`oag_rcs::hd_pvs`]. `None` for geometry
     /// that is not a chunk of the model the PVS was authored against.
     chunk: Option<u32>,
+    /// [`crate::mesh::spot_bound`] of the chunk's listed spot lights.
+    spot_bound: Option<usize>,
 }
 
 /// What [`surface`] decided, carried into [`emit`].
@@ -546,6 +553,7 @@ fn emit(
         tangents,
         indices,
         chunk,
+        spot_bound,
     } = mesh;
     let flip_v = surface.flip_v;
     let first_vertex = u32::try_from(out.vertices.len()).unwrap_or(u32::MAX);
@@ -634,7 +642,7 @@ fn emit(
             },
             specular_exponent: surface.specular_exponent,
             glow: 0.0,
-            quake: f32::from(u8::from(surface.quake)),
+            quake: crate::mesh::pack_quake(surface.quake, spot_bound),
             tangent: tangents
                 .and_then(|t| t.get(k))
                 .filter(|_| surface.tangent.carried())
@@ -818,16 +826,31 @@ fn build_with_options(
         material_anim,
         anim_tracks,
     } = match setup {
-        Setup::Decode(textures, store, water) => material_setup(
-            &model,
-            model_blob,
-            textures,
-            store,
-            water,
-            true,
-            &mut report,
-        ),
-        Setup::Copy(from) => MaterialSetup::of(from),
+        Setup::Decode(textures, store, water) => {
+            match super::spot_set::read(model_blob, textures) {
+                Ok(set) => {
+                    report.spot_lights = set.as_ref().map_or(0, |s| s.lights.len());
+                    out.spot_lights = set.map(std::sync::Arc::new);
+                }
+                Err(error) => {
+                    log::warn!("{label}: {error}");
+                    report.spots_undrawn = true;
+                }
+            }
+            material_setup(
+                &model,
+                model_blob,
+                textures,
+                store,
+                water,
+                true,
+                &mut report,
+            )
+        }
+        Setup::Copy(from) => {
+            out.spot_lights = from.spot_lights.clone();
+            MaterialSetup::of(from)
+        }
     };
     out.pad_masks = mag_emissive;
     out.wave_maps = wave_maps;
@@ -997,6 +1020,11 @@ fn build_with_options(
                         ),
                     ),
                 );
+                let (lightmap_texcoords, texcoords2) = gantry_hologram::route(
+                    surface.look,
+                    (mesh, model_blob, submesh, stride),
+                    (lightmap_texcoords, texcoords2),
+                );
                 let (lightmap_texcoords, texcoords2) = falls::route(
                     surface.roles,
                     &out.materials,
@@ -1046,6 +1074,20 @@ fn build_with_options(
                 let vertex_light =
                     bomb_tint::fade(surface.roles, &out.materials, (mesh, model_blob, submesh))
                         .or(vertex_light);
+                let (texcoords, lightmap_texcoords) = banner_art::route(
+                    (surface.roles, &out.materials),
+                    (mesh, model_blob, submesh, stride),
+                    (texcoords, lightmap_texcoords),
+                );
+                let (lightmap_texcoords, texcoords2, vertex_light) = match rock_blend::route(
+                    surface.roles,
+                    &out.materials,
+                    (mesh, model_blob, submesh, stride),
+                    lightmap_texcoords.as_deref(),
+                ) {
+                    Some(lanes) => (Some(lanes.lightmap), Some(lanes.second), lanes.light),
+                    None => (lightmap_texcoords, texcoords2, vertex_light),
+                };
                 let tangents = if surface.tangent.carried() {
                     let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials)
                         || bomb_tint::part(surface.roles, &out.materials).is_some();
@@ -1066,6 +1108,7 @@ fn build_with_options(
                         tangents: tangents.as_deref(),
                         indices: &indices,
                         chunk: u32::try_from(chunk_index).ok(),
+                        spot_bound: crate::mesh::spot_bound(mesh.spot_lights),
                     },
                     &place,
                     u32::try_from(index).ok(),

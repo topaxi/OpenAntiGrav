@@ -240,7 +240,9 @@ fn draw_grid(
         sprites,
         out,
     );
-    if let (Some(frame), Some(placed)) = (direction_frame(picker, fury), sprites(DIRECTION_SRC)) {
+    // A refused circuit hides the glyph for its hint.
+    let glyph = direction_frame(picker, fury).filter(|_| picker.refusal().is_none());
+    if let (Some(frame), Some(placed)) = (glyph, sprites(DIRECTION_SRC)) {
         let (cx, cy) = hex::ring_centre(&grid, selected, Some(slide), cursor);
         let [w, h] = GLYPH_QUAD;
         let [u, v] = GLYPH_FRAME;
@@ -548,6 +550,13 @@ pub(in crate::picker) fn body(
     }
     if let Some(name) = find_text(screen, "TrackName") {
         out.push(text_draw(name, &entry.label, layout));
+    }
+    if let Some(hint) = picker.refusal().and_then(|name| find_text(screen, name)) {
+        out.push(text_draw(
+            hint,
+            hint.string.as_deref().unwrap_or(""),
+            layout,
+        ));
     }
     let Details::Track { info, .. } = &entry.details else {
         return out;

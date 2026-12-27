@@ -5,10 +5,9 @@ use oag_gameplay::input::{Button, Input};
 use oag_ui::frontend::Draw;
 use oag_ui::pointer::Pointer;
 
-use super::{Chooser, HIGHLIGHT, MARGIN, SELECTED, TEXT, text};
-
-/// Where the button's top edge is: under the cards' area and above the footer's keys.
-pub(in crate::shell::launcher) const TOP: f32 = 230.0;
+use super::Chooser;
+use super::route::kit::{Ink, SMALL};
+use oag_hud::sprite::Sheet;
 
 pub const HEIGHT: f32 = 16.0;
 
@@ -29,8 +28,7 @@ impl Chooser {
         if let Some((_, layout)) = self.route_screen() {
             return layout.add;
         }
-        let width = self.add_button_label().chars().count() as f32 * 6.0 + 16.0;
-        [MARGIN, TOP, width, HEIGHT]
+        self.edges().add
     }
 
     /// Whether the cursor of keys and pad is on the button, not on a game.
@@ -52,27 +50,18 @@ impl Chooser {
     }
 
     /// The button, drawn.
-    pub fn draw_add_button(&self, out: &mut Vec<Draw>) {
+    pub fn draw_add_button(&self, sheet: &Sheet, out: &mut Vec<Draw>) {
         if !self.shows_add_button() {
             return;
         }
         let focused = self.add_button_focused();
-        let [x, y, w, h] = self.add_button_rect();
-        out.push(Draw::Fill {
-            rect: [x, y, w, h],
-            color: if focused {
-                HIGHLIGHT
-            } else {
-                [0.10, 0.13, 0.20, 1.0]
-            },
-        });
-        out.push(text(
-            x + 8.0,
-            y + 4.0,
-            1.0,
-            if focused { SELECTED } else { TEXT },
-            &self.add_button_label(),
-        ));
+        let rect = self.add_button_rect();
+        let mut ink = Ink::new(sheet, self.art_pixels, self.theme);
+        ink.button(rect, SMALL, &self.add_button_label(), focused);
+        if focused {
+            ink.signal([rect[0] - 4.0, rect[1] + rect[3] / 2.0], 0.75);
+        }
+        out.append(&mut ink.out);
     }
 
     /// A tick of the pointer: hover focuses the button, a click presses it. Says whether the

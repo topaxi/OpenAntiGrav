@@ -28,7 +28,9 @@ mod launcher_stage;
 mod loading_stage;
 mod menu_stage;
 mod overlay;
-mod picker_stage;
+pub(crate) mod picker_stage;
+#[cfg_attr(target_arch = "wasm32", path = "app/pipelines_ahead/web.rs")]
+mod pipelines_ahead;
 mod pointer;
 mod pose;
 mod prepare;
@@ -156,7 +158,9 @@ pub fn main() -> Result<()> {
     let cli = Cli::parse_from(["oag-game"]);
     #[cfg(not(target_os = "ios"))]
     let cli = Cli::parse();
+    let recording = crate::pipeline_recording::Recording::begin();
     let result = run(cli);
+    recording.finish();
     // Every route out of `run` has dropped its session by now; a worker still inside the driver
     // must finish before the process exit tears the driver down under it.
     oag_thread::gpu_workers::finish();
@@ -176,6 +180,14 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     match oag_mobile::android::install_official_mods(std::path::Path::new(oag_mod::OFFICIAL)) {
         Ok(done) => log::debug!("official mods in {}: {done:?}", oag_mod::OFFICIAL),
         Err(why) => log::warn!("official mods not installed: {why}"),
+    }
+    // Before anything scans for games, and before the event loop exists.
+    match oag_mobile::shared::list() {
+        Ok(list) => {
+            let gone = crate::shared_games::mount(&list, oag_mobile::shared::open);
+            log::debug!("shared games: {}, gone: {}", list.len(), gone.len());
+        }
+        Err(why) => log::warn!("the games read in place could not be listed: {why}"),
     }
     let args = oag_mobile::android::take_launch_args();
     if !args.is_empty() {
@@ -460,7 +472,9 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // Resolved beside the source below, but it cannot fail: no DLC is the
     // ordinary state of a copy of the game.
     let dlc = source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc);
-    crate::unlock::set_unlock_all(cli.unlock_all || settings.dev.unlocks_everything());
+    oag_raceplay::campaign::unlock::set_unlock_all(
+        cli.unlock_all || settings.dev.unlocks_everything(),
+    );
 
     // Opened before either way in, because both want sound and neither owns the
     // other. **Only the device, not the music itself** - `start_music` is
@@ -653,7 +667,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             u32::MAX
         };
         let seed = options.seed.unwrap_or_else(crate::race_seed::fresh);
-        let unlocked = crate::unlock::unlock_all();
+        let unlocked = oag_raceplay::campaign::unlock::unlock_all();
         let playable = |track: &race::catalogue::Track| unlocked || track.unlock_grid.is_none();
         if cli.diagnostics.dry_run {
             for (n, report) in crate::demo::chain::run(
@@ -812,7 +826,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // `source::explicit` - and only when there is a choice to make. One image
     // is not a choice, and a screen that has to be dismissed before every boot
     // would be a step added to the common case for nothing.
-    let chosen = source::explicit(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+    // A game read in place that is gone since it was remembered is not a choice.
+    let remembered = settings.source.image.as_deref().filter(|source| {
+        let path = std::path::Path::new(source);
+        !oag_disc::mount::is_virtual(path) || oag_disc::mount::is_file(path)
+    });
+    let chosen = source::explicit(cli.boot.source.as_deref(), remembered)?;
     let add_folders = || {
         launcher::Folders::resolve(
             &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
@@ -844,7 +863,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                     paths.len()
                 );
             }
-            let rows = launcher::survey(&paths);
+            let mut rows = crate::shared_games::shown(launcher::survey(&paths));
+            rows.extend(crate::shared_games::gone_rows());
             for row in &rows {
                 println!(
                     "  {:<14} {:<18} {}",

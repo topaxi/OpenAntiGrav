@@ -643,7 +643,7 @@ pub fn programs(data: &[u8]) -> Vec<(usize, Result<Program>)> {
 mod lightning;
 pub use lightning::lightning_rates;
 pub use sea::{DcSea, dc_sea};
-pub use two_taps::taps_in_order;
+pub use two_taps::{CellMix, CellPower, cell_mix, taps_in_order};
 pub mod usse;
 
 #[cfg(test)]

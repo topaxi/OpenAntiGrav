@@ -12,7 +12,7 @@ use oag_tables::pure_campaign::{self, Progress, Unlock};
 use oag_tables::race_campaign::Medal;
 use oag_ui::language::StringTable;
 
-use super::pure_list::PureCampaign;
+use oag_raceplay::campaign::pure_list::PureCampaign;
 
 /// What kind of thing opened, in the order the original lists them (its name
 /// table: `Unlock League`, `Team`, `Tournament`, `Track`, then the rewards).

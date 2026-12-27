@@ -50,6 +50,7 @@ pub const RULES: &Title = &Title {
         hover_rig: oag_hd::race::DEFAULTS.hover_rig,
         later_collider_wins_tie: oag_hd::race::DEFAULTS.later_collider_wins_tie,
         exact_record_scale: oag_hd::race::DEFAULTS.exact_record_scale,
+        grid_drop: oag_hd::race::DEFAULTS.grid_drop,
         craft_laws: oag_hd::race::DEFAULTS.craft_laws,
         autopilot_engine: oag_hd::race::DEFAULTS.autopilot_engine,
         opponent_autopilot: oag_hd::race::DEFAULTS.opponent_autopilot,
@@ -74,6 +75,7 @@ pub const RULES: &Title = &Title {
     ),
     eliminator_flip: oag_hd::TITLE.eliminator_flip,
     reset_enables: oag_hd::TITLE.reset_enables,
+    reset_clocks: oag_hd::TITLE.reset_clocks,
     destroyed: oag_hd::TITLE.destroyed,
     contact_cues: oag_hd::TITLE.contact_cues,
     score_pace: oag_hd::TITLE.score_pace,
@@ -117,6 +119,18 @@ mod tests {
         assert_eq!(RULES.network_tournament, oag_hd::TITLE.network_tournament);
         assert!(CROSS_PLAY.races("tournament"));
     }
+    /// HD raises no Shield with an Autopilot or a LeachBeam and takes none down.
+    #[test]
+    fn a_mixed_room_leaves_the_shield_as_hd_does() {
+        for (_, at) in CROSS_PLAY.circuits {
+            assert_eq!(
+                RULES.weapon_shields(&format!(r"{at}\track.vex"), None),
+                oag_title::weapons::WeaponShields::NONE,
+                "{at}"
+            );
+        }
+    }
+
     /// HD decides where a Mine lies in a mixed room; the rest of the look stays 2048's.
     #[test]
     fn a_mixed_room_lays_mines_where_hd_does() {

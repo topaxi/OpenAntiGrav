@@ -12,8 +12,8 @@
 //! with this file's subject, so each fix covered here lands on it too; its own
 //! disc is `omega_campaign_launch_ground_truth.rs`.
 
-use oag_game::campaign::launch::{self, Refusal};
-use oag_game::unlock::campaign_medal_of;
+use oag_raceplay::campaign::launch::{self, Refusal};
+use oag_raceplay::campaign::unlock::campaign_medal_of;
 use oag_records::Store;
 use oag_tables::race_campaign::{self, Cell, Difficulty, Grid, Medal, Mode};
 
@@ -43,10 +43,11 @@ fn open() -> Option<Hd> {
     };
     let (shell, mut archives, title) = oag_game::boot::load_shell(&options).expect("HD boots");
     let entry = oag_hd::campaign::DEFINITION_ENTRY;
-    let grids = oag_game::campaign::read_grids(&mut archives, entry, title.campaign.grid_archive)
-        .expect("the grids read");
+    let grids =
+        oag_raceplay::campaign::read_grids(&mut archives, entry, title.campaign.grid_archive)
+            .expect("the grids read");
     let precedence =
-        oag_game::campaign::read_grids(&mut archives, entry, None).expect("the grids read");
+        oag_raceplay::campaign::read_grids(&mut archives, entry, None).expect("the grids read");
     Some(Hd {
         grids,
         precedence,
@@ -231,13 +232,13 @@ fn every_cell_launches() {
         match launch::plan_cell(cell, "venom", |mode, id| entry(&hd, mode, id)) {
             Ok(plan) => {
                 planned += 1;
-                if cell.mode.as_str() == oag_game::campaign::DETONATOR_CELL_MODE {
+                if cell.mode.as_str() == oag_raceplay::campaign::DETONATOR_CELL_MODE {
                     detonator += 1;
                     assert_eq!(plan.mode, oag_race::Mode::Detonator, "{}", cell.name);
                     assert_eq!(plan.ai_count.unwrap_or(0), 0, "{}", cell.name);
                     rungs += check_detonator_medal(cell, counting);
                 }
-                if cell.mode.as_str() == oag_game::campaign::ZONE_BATTLE_CELL_MODE {
+                if cell.mode.as_str() == oag_raceplay::campaign::ZONE_BATTLE_CELL_MODE {
                     zone_battle += 1;
                     assert_eq!(plan.mode, oag_race::Mode::ZoneBattle, "{}", cell.name);
                     assert!(plan.class.eq_ignore_ascii_case("venom"), "{}", cell.name);

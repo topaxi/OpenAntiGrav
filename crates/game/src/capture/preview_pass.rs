@@ -26,14 +26,14 @@ pub(super) struct PreviewRequest {
     /// ([`crate::preview::variant::own_craft_folders`]).
     pub livery: Option<crate::preview::variant::Folders>,
     /// The race hull a front-end hull's flaps are seated from - see
-    /// [`crate::preview::race_hull_entry`].
-    pub race_hull: Option<crate::preview::RaceHull>,
+    /// [`oag_raceplay::ship_select::hull::race_hull_entry`].
+    pub race_hull: Option<oag_raceplay::ship_select::hull::RaceHull>,
     /// Where it goes, in the screen's grid - [`oag_ui_screens::picker::Layout::preview`].
     pub rect: [f32; 4],
     pub kind: oag_ui_screens::picker::Kind,
     /// The selected circuit's own `<Mode3D><Model>` pose, when its
     /// `screen.xml` authors one - see
-    /// [`oag_game::preview::mode3d_view_projection`]. `None` falls back to
+    /// [`oag_raceplay::ship_select::show::mode3d_view_projection`]. `None` falls back to
     /// [`oag_game::preview::orbit_for`], same as the live screen.
     pub mode3d: Option<oag_ui::screen::Model>,
     /// The craft is the race hull of a title with no `ship_FE.vex`, drawn at

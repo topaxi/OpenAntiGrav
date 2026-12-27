@@ -39,7 +39,8 @@ Ranked, most play impact first. Each names what would settle it.
    has read on 2048 is the same signature as the bug. Settles it: 2048's
    `LeachBeamManager` update on Vita3K (the memory-poll recipe in
    `docs/reverse-engineering/vita3k-capture.md`) for the transfer per trip and
-   what `repair` does to the shooter's shield. Omega is not checkable here.
+   what `repair` does to the shooter's shield. Omega's drain is
+   HD's (read 2026-12-22, `weapon-hits.md`).
 3. **Quake speed per class on HD, 2048 and Omega.** Their tables author
    `venomspeed 1.0 / flashspeed 1.1 / rapierspeed 1.3 / phantomspeed 1.5`
    (2048 and Omega add `superphantomspeed 1.5`) on the Quake, which Pulse's
@@ -50,6 +51,8 @@ Ranked, most play impact first. Each names what would settle it.
    (Rocket 0.4 against 0.8, Plasma 0.7 against 1.3), against an unchanged
    global `slowdown_limit` of 1.3. `Ship_AddSlowdown`'s stacking law is Pulse's
    and unread on 2048. Settles it: the Vita3K poll of one hit's timer.
+   **Omega read and watched live 2026-12-22** (`docs/ghidra/functions/ps4-omega-eu/weapon-hits.md`): Pulse's law, and its
+   stun waits for the slowdown.
 5. **`SuperPhantom` on 2048 and Omega.** Both author a `superphantomspeed` on
    Rocket, Missile, Plasma, Shuriken and Quake, and Omega a fifth `<Pickupodds>`
    class; `Weapon` decodes neither, so a SuperPhantom race flies those weapons

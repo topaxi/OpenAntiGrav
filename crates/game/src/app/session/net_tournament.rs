@@ -17,6 +17,12 @@ use crate::app::stage::Stage;
 /// lobby's and the LAN host's own waits, so a person who only watches is not left behind.
 const NEXT_LEG_AFTER: Duration = Duration::from_secs(40);
 
+/// Drops the circuits `race` does not run a Tournament's race on in `class`.
+fn keep_raced(race: &oag_title::RaceDefaults, tracks: &mut Vec<String>, class: &str) {
+    let mode = oag_race::Mode::Tournament.name();
+    tracks.retain(|track| race.class_refusal(track, mode, class).is_none());
+}
+
 impl Session {
     /// The circuits after `track` of the Tournament the RACE page holds: none unless the race
     /// runs as a Single Race (`single`) on a title with a network Tournament and the MODE row
@@ -55,6 +61,7 @@ impl Session {
         if mixed {
             tracks.retain(|track| shared(track));
         }
+        keep_raced(shell.title.race, &mut tracks, class);
         crate::online_screen::tournament_legs(&tracks, &first, &self.settings.race.tournament_races)
     }
 
@@ -254,6 +261,20 @@ fn back_leaves_the_wait(finished_for: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{FINAL_HOLD_TICKS, back_leaves_the_wait};
+
+    #[test]
+    fn a_slow_tournament_leaves_out_the_circuit_its_title_refuses() {
+        let all: Vec<String> = ["mall", "sol", "square"]
+            .map(|name| format!(r"data\environments2048\{name}\track.vex"))
+            .into();
+        let legs = |class: &str| {
+            let mut tracks = all.clone();
+            super::keep_raced(oag_omega::TITLE.race, &mut tracks, class);
+            tracks
+        };
+        assert_eq!(legs("RAPIER"), [all[0].clone(), all[2].clone()]);
+        assert_eq!(legs("PHANTOM"), all);
+    }
 
     #[test]
     fn back_leaves_the_wait_only_three_seconds_after_the_finish() {

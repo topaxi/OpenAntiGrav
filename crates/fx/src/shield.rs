@@ -78,8 +78,8 @@ pub const COLOUR_RATE: f32 = 0.15;
 
 /// The colour rate of Omega's and 2048's 2048-content modes (mode id `>= 0x17`),
 /// `ShipShield_Activate`'s `0.05` branch
-/// (`docs/ghidra/functions/ps4-omega-eu/shield.md`). No race this project
-/// launches is one, so no palette carries it yet.
+/// (`docs/ghidra/functions/ps4-omega-eu/shield.md`): 2048's own campaign events. The
+/// loader puts it on [`OMEGA_PALETTE`] there.
 pub const CONTENT_2048_COLOUR_RATE: f32 = 0.05;
 
 /// How far the swell moves toward its target per 60 Hz substep.
@@ -233,9 +233,9 @@ pub struct Palette {
     /// is then drawn at its authored colours, scaled by the swell, until it
     /// switches off. See `docs/ghidra/functions/ps2-pulse-eu/shield-pickup.md`.
     pub tints_shell: bool,
-    /// Whether the shell's alpha takes the `sin` flicker.
+    /// Whether the alpha of the shell and of the cockpit sphere takes the `sin` flicker.
     ///
-    /// `false` on HD, whose shell program reads its alpha off the mesh's own
+    /// `false` on HD and its descendants, whose shell program reads its alpha off the mesh's own
     /// `VertexColour1` stream, so the flickered tint the draw writes per node
     /// does not reach the picture
     /// (`docs/ghidra/functions/ps3-hdfury-eu/shield.md`, "Watched on RPCS3").
@@ -295,7 +295,6 @@ pub const HD_PALETTE: Palette = Palette {
 /// (`docs/ghidra/functions/ps4-omega-eu/shield.md`, `ShipShield_Construct`).
 pub const OMEGA_PALETTE: Palette = Palette {
     target_alpha_from_cockpit: true,
-    flickers_shell_alpha: true,
     ..HD_PALETTE
 };
 
@@ -541,13 +540,18 @@ impl ShipShield {
         self.rgba
     }
 
-    /// The colour the shell multiplies its authored vertices by, `0..=1`.
+    /// The colour the cockpit sphere multiplies its authored vertices by.
     ///
-    /// Only the alpha flickers: the original modulates the packed colour's alpha
-    /// byte alone and passes the other three straight through.
+    /// Only the alpha flickers, and only where [`Palette::flickers_shell_alpha`] says it reaches
+    /// a pixel: the original modulates the packed colour's alpha byte alone and passes the other
+    /// three straight through.
     #[must_use]
     pub fn colour(&self) -> [f32; 4] {
-        self.flickered(self.rgba)
+        if self.palette.flickers_shell_alpha {
+            self.flickered(self.rgba)
+        } else {
+            self.rgba
+        }
     }
 
     fn flickered(&self, rgba: [f32; 4]) -> [f32; 4] {

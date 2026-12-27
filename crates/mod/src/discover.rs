@@ -166,7 +166,7 @@ mod collection {
     use std::collections::BTreeSet;
     use std::path::{Path, PathBuf};
 
-    use crate::container::NESTED;
+    use crate::origin::NESTED;
     use crate::{Container, MANIFEST, texture_pack};
 
     /// The folder a collection keeps its packs in, any case.

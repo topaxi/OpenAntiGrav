@@ -32,6 +32,11 @@ Add `--status-out lobby.json` to the command above, then `./oag-server status lo
 says whether the lobby is up, who is on it in numbers and when its certificate ends, and
 exits non-zero when it is not running. The file holds no player's name or address.
 
+## Visitors
+
+The lobby counts visits, rooms and races each UTC day, numbers only, in
+`~/.local/state/oag/lobby-visits.json` (`--visits-file` names another).
+
 ## Stopping
 
 SIGTERM or Ctrl-C lets running races finish (at most `--drain-timeout` seconds, 2010 by

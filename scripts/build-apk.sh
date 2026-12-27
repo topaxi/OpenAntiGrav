@@ -132,6 +132,17 @@ if [ -n "${OAG_APK_PACKAGE:-}" ] && [ "$OAG_APK_PACKAGE" != "$package" ]; then
     apk_name="OAG-test-$version-android-arm64.apk"
 fi
 
+# Sharing games (docs/tools/android.md, "Sharing games between the release and the
+# nightly"): every build offers its games to apps signed with the same key, and a nightly
+# also asks to read the release's. A test pair is `X` and `X.nightly`.
+share_permission='<permission android:name="'"$package"'.permission.READ_GAMES" android:protectionLevel="signature" />'
+share_use=""
+if [[ "$package" == *.nightly ]]; then
+    shared_from="${package%.nightly}"
+    share_use='<uses-permission android:name="'"$shared_from"'.permission.READ_GAMES" />
+    <queries><package android:name="'"$shared_from"'" /></queries>'
+fi
+
 # The launcher icon: the same rasteriser the AppImage and the window icon use
 # (`oag_game::icon`), at the five densities' launcher sizes.
 res="$stage/res"
@@ -158,6 +169,8 @@ cat > "$stage/AndroidManifest.xml" <<MANIFEST
     <uses-sdk android:minSdkVersion="$api" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    $share_permission
+    $share_use
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
@@ -178,6 +191,9 @@ cat > "$stage/AndroidManifest.xml" <<MANIFEST
         <activity-alias android:name="android.app.NativeActivity" android:targetActivity="org.openantigrav.game.OagActivity" android:exported="true">
             <meta-data android:name="android.app.lib_name" android:value="oag_android" />
         </activity-alias>
+        <provider android:name="org.openantigrav.game.GamesProvider" android:authorities="$package.games"
+            android:exported="true" android:readPermission="$package.permission.READ_GAMES"
+            android:writePermission="$package.permission.READ_GAMES" android:process=":games" />
         $profileable
     </application>
 </manifest>

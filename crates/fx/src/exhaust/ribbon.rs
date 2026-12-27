@@ -114,6 +114,21 @@ pub struct Ribbon {
     scroll: [[f32; 2]; LAYERS],
 }
 
+impl Default for Ribbon {
+    /// One with no points, for [`Exhaust::ribbon_into`].
+    fn default() -> Self {
+        Self {
+            points: [Shaped::default(); TRAIL_CAPACITY + 1],
+            count: 0,
+            sides: [Vec3::ZERO; TRAIL_FINS + 1],
+            first_layer: 0,
+            ramps: [0.0; LAYERS],
+            width_scale: 0.0,
+            scroll: [[0.0; 2]; LAYERS],
+        }
+    }
+}
+
 impl Ribbon {
     /// The layers this ribbon draws, in their order.
     pub fn layers(&self) -> std::ops::Range<usize> {
@@ -211,8 +226,24 @@ impl Exhaust {
         up: Vec3,
         law: TrailLaw,
     ) -> Option<Ribbon> {
+        let mut ribbon = Ribbon::default();
+        self.ribbon_into(&mut ribbon, head, right, up, law)
+            .then_some(ribbon)
+    }
+
+    /// [`Self::ribbon`] over one a caller keeps, which so is not copied about: whether there
+    /// is one. Without, `ribbon` stays as it was.
+    #[must_use]
+    pub fn ribbon_into(
+        &self,
+        ribbon: &mut Ribbon,
+        head: Option<TrailHead>,
+        right: Vec3,
+        up: Vec3,
+        law: TrailLaw,
+    ) -> bool {
         if !self.trail_ready() {
-            return None;
+            return false;
         }
         let (ramps, first_layer, glow_stamp) = match law {
             TrailLaw::Ramped => (self.layer_alphas(), 0, true),
@@ -231,8 +262,7 @@ impl Exhaust {
             |(a, back_a), (b, back_b), t| (a.lerp(b, t), back_a.lerp(back_b, t)),
             &mut aged_points,
         );
-        let mut points = [Shaped::default(); TRAIL_CAPACITY + 1];
-        for (to, &((position, back), age)) in points.iter_mut().zip(&aged_points[..count]) {
+        for (to, &((position, back), age)) in ribbon.points.iter_mut().zip(&aged_points[..count]) {
             *to = self.shaped(position, back, age, glow_stamp);
         }
         // Between ticks the scroll is a share of its last step back, the
@@ -246,17 +276,15 @@ impl Exhaust {
                 *v = (*v - LAYER_SCROLL_V[layer] * SUBSTEP_DT * back_by).rem_euclid(1.0);
             }
         }
-        Some(Ribbon {
-            points,
-            count,
-            // The rim, in `Trail_DrawRibbon`'s own order. The fifth entry closes
-            // the tube; `v` runs 0..1 once around it in quarters.
-            sides: [up, right, -up, -right, up],
-            first_layer,
-            ramps,
-            width_scale: self.intensity * TRAIL_WIDTH_GAIN + TRAIL_WIDTH_BASE,
-            scroll,
-        })
+        ribbon.count = count;
+        // The rim, in `Trail_DrawRibbon`'s own order. The fifth entry closes
+        // the tube; `v` runs 0..1 once around it in quarters.
+        ribbon.sides = [up, right, -up, -right, up];
+        ribbon.first_layer = first_layer;
+        ribbon.ramps = ramps;
+        ribbon.width_scale = self.intensity * TRAIL_WIDTH_GAIN + TRAIL_WIDTH_BASE;
+        ribbon.scroll = scroll;
+        true
     }
 
     /// The preset's laws at a point laid down at `position`, facing `back`.

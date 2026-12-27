@@ -127,8 +127,9 @@ between the two runs' first thrust step.
   velocity change at `+0x200` and the speed at `+0x4b8`, then reads `body+0x4ac` for the angular
   twin (`0x013468cc`). HD's `+0x4bc`/`+0x4b8`/`+0x4c4` sit `0xc` lower on the PS4. Three body
   constructors store a packed `0.01, 0.01` (`mov rcx, 0x3c23d70a3c23d70a`) at `+0x4ac`
-  (`0x012e529b`, `0x01331a26`, `0x0133680e`) on a `0x4f0`-byte allocation. Confidence 80; no live
-  value (shadPS4 gives no memory readout). Omega's law data carries `0.01` as its own.
+  (`0x012e529b`, `0x01331a26`, `0x0133680e`) on a `0x4f0`-byte allocation. **Measured since (2026-12-21)**: both words read
+  `0.01` on a running craft and the per-step residual is zero with them
+  ([omega-handling-ground-truth.md](../../../physics/omega-handling-ground-truth.md)), confidence 92.
 - **2048: not read; inherits HD's.** Its `eboot.elf` was not opened in this lane. It flies HD's
   craft laws by lineage, so it takes the `0.01`; the read is one function (the integrator its
   physics step calls per body) and is open.

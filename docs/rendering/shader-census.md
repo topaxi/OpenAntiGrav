@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh-render/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01; eight 2048 programs and Omega's `fc06_lambert_emmissive_alpha_rt` 2026-12-27, the tables below not regenerated) by `crates/mesh-render/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,15 +63,15 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 14587 (23.6%) | 19737 (31.9%) | 25964 (42.0%) | 1535 (2.5%) |
+| HD/Fury | 608 | 61823 | 14775 (23.9%) | 19549 (31.6%) | 25964 (42.0%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 80157 (42.6%) | 64845 (34.4%) | 43182 (22.9%) | 120 (0.1%) |
-| 2048 | 418 | 204666 | 96223 (47.0%) | 23642 (11.6%) | 84800 (41.4%) | 1 (0.0%) |
+| 2048 | 418 | 204666 | 96247 (47.0%) | 23618 (11.5%) | 84800 (41.4%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
 - **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1141, window_glass 907, lightmapped_emissive 742, mag_wave 390, picture_tint 304
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3403, emissive_add 3207, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057
-- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 16771, nova_phong 3918, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
+- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 16795, nova_phong 3918, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
 
 Two simple readings make most of the matcher share on the 2048-lineage circuits:
 `fc01_placeholder` (35,498 submeshes drawn as the fog colour) and `zone_colour` (28,337 drawn
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 8.7% on Omega an
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 23.6%, Omega 42.6%, 2048 46.3%.
+matcher column: HD 23.9%, Omega 42.6%, 2048 46.3%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original

@@ -2,19 +2,15 @@
 //! drawing (`route/draw.rs`). Pointer, up/down, the hint clicks and the add and cancel buttons all read
 //! the [`Layout`] the drawing reads (`docs/ui/launcher.md`, "Cards").
 
-mod draw;
-mod face;
-mod kit;
+pub(super) mod draw;
+pub(super) mod face;
+pub(super) mod kit;
 
 pub use draw::artwork;
+pub use face::{prepare as prepare_fields, release as release_fields};
 
-/// Screen pixels a grid unit covers on the screen the desktop's art is sized for, about 1080p.
-pub const PIXELS: f32 = 4.0;
-
-/// `size`, a raster size at [`PIXELS`], for a screen of `pixels` a grid unit.
-fn sized(size: u32, pixels: f32) -> u32 {
-    ((size as f32 * pixels / PIXELS).round() as u32).max(8)
-}
+pub use super::icons::PIXELS;
+use super::icons::sized;
 
 use std::collections::BTreeMap;
 
@@ -25,6 +21,7 @@ use oag_ui::frontend::{Align, Draw};
 use super::Chooser;
 use super::cards::{self, Card};
 use super::depth::Layer;
+use super::theme::Theme;
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -69,11 +66,17 @@ pub struct CardView {
     pub before: Option<Picture>,
     /// The `IN STEAM` badge's text when the title is in the library.
     pub in_steam: Option<String>,
+    /// What says the game is read where it is, when it is.
+    pub shared: Option<String>,
+    /// The title is a file name, shown whole and never shortened to a game's.
+    pub file_title: bool,
 }
 
 /// Everything a card screen draws.
 #[derive(Debug, Clone, PartialEq)]
 pub struct View {
+    /// The colours it is drawn in.
+    pub theme: Theme,
     /// The grid, 480x272.
     pub size: (f32, f32),
     /// Screen pixels a grid unit covers, which picks the art's raster size.
@@ -177,8 +180,7 @@ pub struct Layout {
 pub(super) struct Clock {
     /// Whether this look draws.
     pub(super) on: bool,
-    /// `(extra, side)` of the window, and whether the art has landed.
-    pub(super) bands: (f32, f32),
+    /// Whether the art has landed.
     pub(super) art_read: bool,
     /// When the art first landed.
     landed: Option<u64>,
@@ -239,6 +241,14 @@ impl Chooser {
         self.cards.as_ref().is_some_and(|cards| cards.clock.on)
     }
 
+    /// Works out up to `rows` more rows of what the rows' titles need to turn into one
+    /// another, and says whether it is all there ([`prepare_fields`] does the lot).
+    pub fn warm_title_fields(&self, rows: usize) -> bool {
+        let titles: Vec<String> = self.rows.iter().map(|row| self.row_title(row)).collect();
+        let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+        face::warm(&titles, rows)
+    }
+
     /// Draws the cards in this look.
     #[must_use]
     pub fn with_route(mut self, on: bool) -> Self {
@@ -250,8 +260,8 @@ impl Chooser {
 
     /// The window's reach beyond the grid and whether the art has landed, told by the stage.
     pub fn set_stage(&mut self, extra: f32, side: f32, art_read: bool) {
+        self.bands = (extra, side);
         if let Some(cards) = &mut self.cards {
-            cards.clock.bands = (extra, side);
             cards.clock.art_read = art_read;
             if art_read {
                 cards.clock.landed.get_or_insert(cards.clock.tick);
@@ -329,10 +339,11 @@ impl Chooser {
                 .map(|entries| (oag_ui::hints::line_text(&entries), false))
         });
         Some(View {
+            theme: self.theme,
             size: SCREEN,
             pixels: self.art_pixels,
-            extra: state.clock.bands.0,
-            side: state.clock.bands.1,
+            extra: self.bands.0,
+            side: self.bands.1,
             cards,
             focus: state.focus(),
             previous: state.clock.previous,
@@ -364,9 +375,28 @@ impl Chooser {
         self.view().map(|view| draw::layout(&view).build)
     }
 
-    /// What the title row says.
-    pub(super) fn headline(&self, covered: bool) -> String {
-        if !covered && self.add_button_focused() {
+    /// What a page's `title` turns from, how much of that is done, and how far the lettering has
+    /// come in since it was read.
+    pub(super) fn title_turn(&self, title: &str) -> (String, f32, f32) {
+        let Some(clock) = self.cards.as_ref().map(|cards| &cards.clock) else {
+            return (title.to_string(), 1.0, 1.0);
+        };
+        let shown = clock.landed.map_or(0.0, |tick| clock.since(tick));
+        let turned = if clock.title == title {
+            clock.since(clock.title_changed)
+        } else {
+            f32::MAX
+        };
+        (
+            clock.title_before.clone(),
+            (turned / draw::TRAVEL).min(1.0),
+            kit::ease(shown, draw::APPEAR),
+        )
+    }
+
+    /// What the title row says over the games.
+    pub(super) fn headline(&self) -> String {
+        if self.add_button_focused() {
             return self.add_button_label();
         }
         let list = self.card_list();
@@ -414,6 +444,11 @@ impl Chooser {
             picture: self.picture_of(card, at),
             before,
             in_steam: self.steam_badge(row),
+            shared: self.shared_label(row),
+            file_title: matches!(
+                row.state,
+                super::State::Refused(super::package::Refusal::Gone)
+            ),
         }
     }
 }

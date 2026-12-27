@@ -56,6 +56,10 @@ pub struct CraftArmament {
     pub auto_airbrakes: f32,
     /// Whether a person flying this craft always has full thrust (`auto_thrust`).
     pub auto_thrust: bool,
+    /// How long this craft's Shield pickup runs where the race takes it from the craft, seconds
+    /// (`<ManualShieldStats life_time>`), or `None` for a craft whose file authors none
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "How long a pickup's Shield lasts").
+    pub shield_life_time: Option<f32>,
 }
 
 impl Default for CraftArmament {
@@ -75,6 +79,7 @@ impl Default for CraftArmament {
             pad_engine_range: 0.0,
             auto_airbrakes: 0.0,
             auto_thrust: false,
+            shield_life_time: None,
         }
     }
 }
@@ -144,6 +149,8 @@ impl CraftArmament {
                 .unwrap_or(0.0),
             auto_airbrakes: stats.auto_airbrakes.map_or(0.0, |p| p.clamp(0.0, 100.0)),
             auto_thrust: stats.auto_thrust,
+            // The executable raises no Shield for a time at or below zero.
+            shield_life_time: stats.shield_life_time.filter(|&seconds| seconds > 0.0),
             ..counts
         }
     }

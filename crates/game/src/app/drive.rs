@@ -796,6 +796,11 @@ fn state_of(session: &mut Session) -> State {
             .as_ref()
             .is_some_and(oag_raceplay::Prefetch::is_reading);
     state.background_reads = if reading { "busy" } else { "idle" };
+    state.pipelines_ahead = if session.pipelines_ahead.is_compiling() {
+        "busy"
+    } else {
+        "idle"
+    };
     state.loading_threads = oag_assets::load_trace::live::rows().len();
     state.speech_voices = Some(
         session
@@ -912,10 +917,20 @@ fn state_of(session: &mut Session) -> State {
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());
+        state.campaign_skill = stage
+            .run
+            .campaign_ai_skill_scale
+            .map(|scale| format!("{scale:.3}"));
         state.race_difficulty = stage
             .run
             .campaign_difficulty
             .map(|difficulty| format!("{difficulty:?}"));
+        state.event_medal = stage
+            .campaign_2048_event
+            .is_some()
+            .then(|| stage.observation().campaign_medal)
+            .flatten()
+            .map(|medal| format!("{medal:?}"));
         state.pilot_assist = Some(stage.race.core.sim.pilot_assist_level().name().to_string());
         state.ghost_visible = Some(stage.race.ghost_visible());
         state.recorded_events = stage.race.recorded_event_count();

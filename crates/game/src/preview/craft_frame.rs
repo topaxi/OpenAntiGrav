@@ -76,7 +76,7 @@ const SLACK: f32 = 1.0e-4;
 
 /// The matrices of `rest`'s craft turned by `turn` radians about X and Y (added to its authored
 /// rotation) and kept in the frame it has at rest. `None` where the authored camera is unusable
-/// ([`super::mode3d_view_projection`]).
+/// ([`oag_raceplay::ship_select::show::mode3d_view_projection`]).
 #[must_use]
 pub fn refit(
     bounds: &Bounds,
@@ -84,7 +84,8 @@ pub fn refit(
     space: Space,
     turn: [f32; 2],
 ) -> Option<(Mat4, Mat4)> {
-    let (rest_vp, rest_model) = super::mode3d_view_projection(rest, space)?;
+    let (rest_vp, rest_model) =
+        oag_raceplay::ship_select::show::mode3d_view_projection(rest, space)?;
     let (window_low, window_high) = extents(bounds, rest_vp, rest_model)?;
     let size = [
         window_high[0] - window_low[0],
@@ -99,7 +100,7 @@ pub fn refit(
         turned.rotation[0] += turn[0];
         turned.rotation[1] += turn[1];
         turned.position[2] -= back;
-        super::mode3d_view_projection(&turned, space)
+        oag_raceplay::ship_select::show::mode3d_view_projection(&turned, space)
     };
     let fits = |back: f32| -> Option<bool> {
         let (vp, model) = turned_at(back)?;

@@ -44,6 +44,9 @@ pub(crate) struct RunContext {
     /// when the race stage is built. `None` whenever [`Self::campaign_difficulty`] is, or the
     /// resolution fell through.
     pub(crate) campaign_ai_skill_scale: Option<f32>,
+    /// A downloadable campaign's cell opens no campaign screen, so its scale is resolved from the
+    /// `stats.xml` the race load reads (`Session::arrange_race`).
+    pub(crate) campaign_skill_from_load: bool,
     /// The downloadable campaign a 2048 tier cell belongs to: its craft fly instead of the
     /// player's pick. Taken by `Session::launch_campaign_race`.
     pub(crate) campaign_add_on: Option<&'static oag_title::AddOn>,

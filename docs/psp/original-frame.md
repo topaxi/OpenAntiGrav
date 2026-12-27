@@ -275,7 +275,7 @@ on 07. The original at 30 is not given: it was not seen there.
 ### Where ours spends more
 
 Ranked by the excess per step and picture on 03 and 07. Causes named below were read in our
-source and in the call counts; savings were not tried.
+source and in the call counts; what became of them is under [After the savings](#after-the-savings).
 
 | # | Excess (03 / 07) | Where | Cheapest next step | Conf |
 | --- | --- | --- | --- | ---: |
@@ -287,6 +287,39 @@ source and in the call counts; savings were not tried.
 
 Where ours spends less: collision (about 80 on 03, 250 on 07), AI and weapons.
 Ours may also draw less (not compared effect by effect).
+
+### After the savings
+
+Counted 2026-12-26 in the port's own processor model
+(`ports/psp/tools`), not in PPSSPP: lap 1, eight craft, weapons
+on, one tick and one picture, the sound thread with it. The two counters are near each other on the
+same program: the build before the savings is 1,513 here on 03 where the table above has 1,523, and
+1,641 on 07 for 1,616.
+
+| | Original | Ours before | Ours now | Time now, by the model |
+| --- | ---: | ---: | ---: | ---: |
+| `03_Track`, thousand instructions | 1,114 | 1,513 | 1,072 | 14.5 to 11.6 ms |
+| `07_Track` | 1,442 | 1,641 | 1,188 | 15.3 to 12.3 ms |
+
+At the console's own pace the model has lap 1 at 59.8 pictures a second on 03 (before 49.7) and 59.6
+on 07 (before 43.8). The worst second's work, ticks and picture build, is a mean of 15.6 ms on 03
+(before 29.3) and 16.8 on 07 (before 29.5), so on 07 one second still drops pictures. Confidence 85
+in the instructions, 60 in the times: a console has not run this build.
+
+What the ranking above came to:
+
+- **Sound**: `TravelVoices::follow` looks only at the projectile slots in use.
+- **Drawing**: what sets a texture is a list written once, as the original's; the gantry clock's
+  window is reckoned instead of counted; whether a piece is in sight is asked of a small table.
+- **Copies**: a tick copied eight seats of 824 bytes for one person and an exhaust ribbon of 1,540
+  bytes twice a craft.
+- **Effects**: the exhaust's two powers are worked out once for each whole age.
+- Not in the ranking: the collision tree's walk needs no stack
+  (about 30 thousand instructions a step), and full scans of the
+  128 projectile slots, five a tick and one for each armed opponent, are gone.
+
+Tried and dropped: `opt-level = "s"` for the whole program is slower, and for the simulation crates
+alone, or level 2, no different from the usual spread between two placements of the code.
 
 ## Not read, and how to read it
 

@@ -22,6 +22,7 @@ use oag_net::online::race_proc::{ChildRunner, Limits, check_race_ports};
 use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::online::status;
+use oag_net::online::visits::{self, Visits};
 use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::Edition;
 use oag_net::wt::CertificateFiles;
@@ -89,6 +90,11 @@ pub struct Args {
     /// name or address, so a web server may publish it.
     #[arg(long, value_name = "FILE")]
     status_out: Option<std::path::PathBuf>,
+    /// Keep the day's totals (numbers only) in this file, so a restart does not lose them.
+    /// The default is `lobby-visits.json` in `$XDG_STATE_HOME/oag/`, beside `logs/`. An
+    /// empty value writes no file: the totals are then only in the log.
+    #[arg(long, value_name = "FILE")]
+    visits_file: Option<String>,
     /// For tests only: the longest the status file is left alone, in milliseconds.
     #[arg(long, hide = true, value_name = "MS")]
     status_every: Option<u64>,
@@ -236,6 +242,13 @@ pub fn run(args: &Args) -> Result<()> {
         _ => Server::bind(config, Box::new(runner))?,
     };
     server.set_referee(referee);
+    let default = visits::default_file(
+        oag_log::path::Os::here(),
+        &oag_log::path::Env::from_process(),
+    );
+    if let Some(path) = oag_log::path::resolve(args.visits_file.as_deref(), None, default) {
+        server.count_into(Visits::open(path));
+    }
     // Before the lines a supervisor or a test waits for: from them on a stop is orderly.
     let asked = stop::watch()?;
     let drain = args.drain_timeout.map_or_else(

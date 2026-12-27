@@ -62,6 +62,7 @@ fn texture(label: &str, width: u32, texels: &[[u8; 4]]) -> Option<Arc<ModelTextu
 fn model(program: bool, weight: f32, lightning: [u8; 4]) -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -103,6 +104,7 @@ fn model(program: bool, weight: f32, lightning: [u8; 4]) -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -237,6 +239,45 @@ fn the_lit_shell_takes_ambient_and_the_sun_by_its_normal() {
     }
     // No rig in the frame: the generic path draws the shell rather than black.
     assert!(red([0.0, 0.0, -1.0], 0.0) > 0.25);
+}
+
+/// 2048's magnetic shell: the vertex alpha `a` scales the colour and the coverage, so the additive
+/// light goes with its square, and the Vita squares the coverage's texel as well. Read against an
+/// opaque texel at full vertex alpha.
+#[test]
+fn the_magnetic_shell_fades_by_the_vertex_alpha_twice() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &mesh_render::device_descriptor("magnetic shield shell", &adapter),
+    ))
+    .expect("requesting the device");
+    let red = |squared_coverage: bool, texel: u8, alpha: f32| {
+        let mut shell = model(false, 0.0, [0, 0, 0, 0]);
+        shell.materials = vec![Material::of(Surface::MagneticShield { squared_coverage })];
+        shell.textures = vec![texture("diffuse", 1, &[[255, 0, 0, texel]])];
+        shell.shield_shell = true;
+        for vertex in &mut shell.vertices {
+            vertex.colour = [1.0, 1.0, 1.0, alpha];
+        }
+        f32::from(draw(&device, &queue, &shell, Scene::off())[0]) / 255.0
+    };
+    let full = red(false, 255, 1.0);
+    assert!(full > 0.25, "nothing drew: {full}");
+    let texel = 128.0 / 255.0;
+    for (squared, coverage) in [(false, texel), (true, texel * texel)] {
+        for alpha in [1.0, 0.5, 0.0] {
+            let expected = full * coverage * alpha * alpha;
+            let got = red(squared, 128, alpha);
+            assert!(
+                (got - expected).abs() < 2.0 / 255.0,
+                "squared {squared}, alpha {alpha}: {got}, not {expected}"
+            );
+        }
+    }
 }
 
 /// Identity camera and model, so clip space is model space.

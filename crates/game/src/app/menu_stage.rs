@@ -33,10 +33,7 @@ pub(crate) use screens::PAUSE_OVERLAY;
 /// The pause screen drawn from the disc's own widgets: the screen read for this race's mode and
 /// the title's table that says which row each widget is.
 pub(crate) struct PauseView {
-    pub(crate) screen: oag_ui_screens::pause::PauseScreen,
-    /// The screens its rows open as pages of their own (the QUIT and RESTART rows' confirm
-    /// screens, the ghost list), where the title authors them.
-    pub(crate) opened: Vec<oag_ui_screens::pause::PauseScreen>,
+    pub(crate) screens: oag_ui_screens::shell::pause::RaceScreens,
     pub(crate) table: &'static oag_title::PauseMenu,
     /// Where the screen's textures sit on the menus' sprite sheet.
     pub(crate) sprites: Vec<(String, oag_ui::frontend::Placed)>,
@@ -247,12 +244,9 @@ impl MenuStage {
     /// The tint over a parked race behind the page on screen: the pause screen's own, or on a page
     /// opened from it the title's [`oag_title::PauseMenu::page_scrim_argb`] where it has one.
     fn frozen_scrim(&self) -> [f32; 4] {
-        let page_tint = self
-            .pause_view
-            .as_ref()
-            .filter(|_| self.pause_screen_on_page().is_none())
-            .and_then(|view| view.table.page_scrim_argb)
-            .map(oag_ui::screen::argb_to_rgba);
+        let page_tint = self.pause_view.as_ref().and_then(|view| {
+            oag_ui_screens::pause::page_tint(view.table, self.pause_screen_on_page().is_some())
+        });
         page_tint.unwrap_or_else(|| self.pause_scrim.unwrap_or(PAUSE_OVERLAY))
     }
 
@@ -306,12 +300,7 @@ impl MenuStage {
     /// the page of one of its rows stands for.
     pub(crate) fn pause_screen_on_page(&self) -> Option<&oag_ui_screens::pause::PauseScreen> {
         let view = self.pause_view.as_ref()?;
-        let id = self.menu.page().id.as_str();
-        if id == menu::PAUSE_PAGE {
-            return Some(&view.screen);
-        }
-        let name = id.strip_prefix(menu::SCREEN_PAGE_PREFIX)?;
-        view.opened.iter().find(|screen| screen.name() == name)
+        view.screens.on_page(&self.menu.page().id)
     }
 
     /// Advances the backdrop by one tick.
@@ -339,7 +328,7 @@ impl MenuStage {
         let blurs = self
             .pause_view
             .as_ref()
-            .is_some_and(|view| view.screen.blurs_scene());
+            .is_some_and(|view| view.screens.screen.blurs_scene());
         self.scene_blur = scene_blur_tick(self.scene_blur, blurs);
         // One clip frame per tick: the original counts its clip up once per
         // rendered frame at sixty, and the stage's step is the same sixty.
@@ -545,7 +534,7 @@ impl MenuStage {
         // `oag_records::Store` either. Empty off any page but RECORDS; see
         // `crate::app::records_page::table_for`'s own doc for why this is several
         // lines rather than the single one `axis_preview` occupies, and
-        // `oag_ui_screens::prompt::record_row_draw` for how each pair is drawn.
+        // `oag_ui_screens::records::lines` for how each pair is drawn.
         records_table: &[(String, String)],
         // This source's honest tip rotation - see `crate::records::ticker_tips`.
         ticker_tips: &[String],
@@ -1182,30 +1171,13 @@ impl MenuStage {
         // the same reason `axis_preview` above is: the row list it lines up
         // against is a zoomed, fading picture during a tween.
         let list: Vec<Draw> = if self.change.is_none() {
-            list.into_iter()
-                .chain(
-                    records_table
-                        .iter()
-                        .enumerate()
-                        .flat_map(|(index, (label, value))| {
-                            let banded = crate::scoreboard::lines_are_banded(&self.menu.page().id);
-                            let back = banded.then(|| {
-                                oag_ui_screens::prompt::record_row_back(
-                                    &self.menu, &self.skin, index,
-                                )
-                            });
-                            back.into_iter()
-                                .chain(oag_ui_screens::prompt::record_row_draw(
-                                    &self.menu,
-                                    &self.skin,
-                                    index,
-                                    label,
-                                    value,
-                                    self.skin.detail_color(self.frame.ink, banded),
-                                ))
-                        }),
-                )
-                .collect()
+            let table = oag_ui_screens::records::lines(
+                &self.menu,
+                &self.skin,
+                self.frame.ink,
+                records_table,
+            );
+            list.into_iter().chain(table).collect()
         } else {
             list
         };

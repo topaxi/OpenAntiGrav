@@ -54,10 +54,25 @@ pub(super) fn text(
                 .map(|tag| format!("{}/{}", tag.count, readout.kill_target)),
         ),
         // `PositionTxt` is hidden by the bind, and the mode's HUD flags (`0x10a93`) leave out
-        // the position bit. The bind hides `TimeLimitParent` for a race with no time limit.
-        "PositionTxt" | "Position" | "TimeLimitTxt" | "TimeLimit" => Some(None),
+        // the position bit.
+        "PositionTxt" | "Position" => Some(None),
+        // The bind hides `TimeLimitParent` for a race with no time limit; with one, the update
+        // writes the time left into `TimeLimit` under the layout's own `IG_HUD_TIME` label.
+        "TimeLimitTxt" if readout.time_left_ticks.is_none() => Some(None),
+        "TimeLimit" => Some(readout.time_left_ticks.map(clock)),
         _ => None,
     }
+}
+
+/// The clock as `0x8114f070` writes it, `M.SS.hh`.
+fn clock(ticks: u64) -> String {
+    let hundredths = ticks * 100 / 60;
+    format!(
+        "{}.{:02}.{:02}",
+        hundredths / 6000,
+        hundredths / 100 % 60,
+        hundredths % 100
+    )
 }
 
 /// A row's own colour.

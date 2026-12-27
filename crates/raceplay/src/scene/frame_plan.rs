@@ -117,9 +117,10 @@ pub(super) enum PostChain {
 pub(super) enum Pass {
     /// A mod's secondary view, in a submission of its own before the frame.
     PortalView,
-    /// The shadow maps and the sun occlusion. `mapped_only` for a later view of a split, which
-    /// redraws only the `mapped` tier's map, fitted on its own craft.
-    ShadowMaps { mapped_only: bool },
+    /// The shadow maps and the sun occlusion. `own_only` for a later view of a split, which
+    /// redraws only what its own camera decides: the `mapped` tier's map, fitted on its own
+    /// craft, and the spot lights' maps.
+    ShadowMaps { own_only: bool },
     /// The advert cards.
     AdvertCards,
     /// The behind-the-glass or reflection view.
@@ -273,8 +274,9 @@ pub(super) struct FrameFacts {
     pub(super) frame_work: bool,
     /// Whether this is a mod's secondary view, drawn inside another view's frame.
     pub(super) portal: bool,
-    /// The `mapped` shadow tier.
-    pub(super) mapped_shadows: bool,
+    /// Whether every view has shadow work of its own: the `mapped` tier's map, or a circuit's spot
+    /// lights, whose maps and whose share of each hull depend on the eye.
+    pub(super) own_shadows: bool,
     pub(super) glass: Option<GlassFacts>,
     pub(super) probes: bool,
     pub(super) post: Option<PostChain>,
@@ -441,9 +443,9 @@ fn view_passes(facts: &FrameFacts, portal_view: bool, targets: &mut Vec<TargetDe
         reads.push(TargetId::Portal);
         declare(targets, TargetId::Portal, Some(super::portal_view::SIZE));
     }
-    if facts.frame_work || facts.mapped_shadows {
+    if facts.frame_work || facts.own_shadows {
         passes.push(Pass::ShadowMaps {
-            mapped_only: !facts.frame_work,
+            own_only: !facts.frame_work,
         });
     }
     // A later view reads the maps and cards the first view drew.
@@ -658,7 +660,8 @@ impl Scene {
             layer: self.layer.get(),
             frame_work: self.does_frame_work(),
             portal: settings.portal.is_some(),
-            mapped_shadows: settings.shadows == oag_display::display::Shadows::Mapped,
+            own_shadows: settings.shadows == oag_display::display::Shadows::Mapped
+                || self.spots.is_some(),
             glass: self.glass_facts(),
             probes: self.env_probes.is_some(),
             post,

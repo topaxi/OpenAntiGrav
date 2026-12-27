@@ -29,6 +29,12 @@
 //! the title's decode. They take HD's role, table pair and coordinate pairs; the advert is the
 //! draw's picture, `smokeTexture` the second binding and `cellTileTexture` the third.
 //!
+//! **Tech De Ra's clouds and heat haze** (`tech_de_ra_cloud_effect`,
+//! `emissive_alpha_heathaze_test`): HD's two laws term for term (`mesh::rcs::layered_ground`), the
+//! taps squared by the title's decode (`docs/formats/2048-material-params.md`, "Tech De Ra's own
+//! programs"). The clouds cover by their mask's red at `Uv1_Uv2`'s second pair; the haze is unlit
+//! and cut out by the shifted picture's own alpha.
+//!
 //! **The crowd** (`fc08_Effects_Crowd`): HD's `nr_crowd_bustle` shift. The sprite (and so the
 //! cutout) is read at `uv + n * noiseScale`, `n` the noise's green squared at
 //! `uv * lodScale + 0.05 * time`; `0.05` is the programs' literal. The light and fog are the
@@ -102,6 +108,25 @@ impl Plan {
 
     pub fn any_second(&self) -> bool {
         self.admitted.iter().flatten().any(|a| a.second.is_some())
+    }
+
+    /// Whether `material`'s programs read no light: the heat haze.
+    pub fn unlit(&self, material: Option<usize>) -> bool {
+        self.surface(material)
+            .is_some_and(|s| matches!(s, Surface::HeatHaze { .. }))
+    }
+
+    /// A cloud vertex's `(texcoord, texcoord2)`, off the packed `Uv1_Uv2`: the pictures' pair and
+    /// the mask's. `None` for any other material.
+    pub fn cloud_coordinates(
+        &self,
+        material: Option<usize>,
+        packed: Option<&[f32; 4]>,
+    ) -> Option<([f32; 2], [f32; 2])> {
+        let &[a, b, c, d] = packed?;
+        self.surface(material)
+            .is_some_and(|s| matches!(s, Surface::CloudOverlay { .. }))
+            .then_some(([a, b], [c, d]))
     }
 
     /// Whether `material` is a waterfall, whose three coordinate pairs are the file's own.
@@ -434,6 +459,78 @@ fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
     Some(reads())
 }
 
+fn colour(material: &Material, name: &str) -> Option<[f32; 3]> {
+    let v = material.param(name_hash(name))?;
+    Some([*v.first()?, *v.get(1)?, *v.get(2)?])
+}
+
+/// `tech_de_ra_cloud_effect`: `Texture2` is overlaid by `Texture1`, each at its own rate along
+/// `u` and one rate along `v`, and the tint overlays the result; `Texture3` is the coverage. The
+/// names say otherwise (`Constant1` moves `Texture2` along `u`), the programs' reads are these.
+fn clouds<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
+    if stem != "tech_de_ra_cloud_effect" {
+        return None;
+    }
+    let reads = || {
+        let surface = Surface::CloudOverlay {
+            tint: colour(material, "Constant2")?,
+            first: scalar(material, "Constant1")?,
+            second: scalar(material, "U_offest_per_second")?,
+            rise: scalar(material, "V_offest_per_second")?,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: Some(sampler(material, "Texture2")?),
+            second: Some(sampler(material, "Texture3")?),
+            pairs: None,
+            third: sampler(material, "Texture1")?,
+            fourth: None,
+            speed: 0.0,
+            high: false,
+        })
+    };
+    Some(reads())
+}
+
+/// `emissive_alpha_heathaze_test`: `Colour_Alpha` shifted along the diagonal by the scrolled
+/// `Noise`'s red, times `EmissiveMult`.
+fn haze<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
+    if stem != "emissive_alpha_heathaze_test" {
+        return None;
+    }
+    let reads = || {
+        let surface = Surface::HeatHaze {
+            gain: colour(material, "EmissiveMult")?,
+            wobble: scalar(material, "DistortionAmplitude")?,
+            tile: scalar(material, "Frequency")?,
+            rate: scalar(material, "DistortionSpeed")?,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: Some(sampler(material, "Colour_Alpha")?),
+            second: None,
+            pairs: None,
+            third: sampler(material, "Noise")?,
+            fourth: None,
+            speed: 0.0,
+            high: false,
+        })
+    };
+    Some(reads())
+}
+
+/// The bits a role carries beside its table entry. The waterfall's and the haze's alpha is the
+/// drawn picture's, the clouds' the second binding's.
+fn alpha_bits(role: Surface) -> u32 {
+    match role {
+        Surface::Waterfall { .. } | Surface::HeatHaze { .. } => slots::DEFAULT,
+        Surface::CloudOverlay { .. } => slots::ALPHA_FROM_SECOND,
+        _ => 0,
+    }
+}
+
 /// `None` for a material no rule names; `Some(None)` for a named one that does not author what
 /// its program reads. `textures` reads the material file a PS4 rule asks its programs of.
 fn reads<'m>(
@@ -453,6 +550,8 @@ fn reads<'m>(
         .or_else(|| billboard(material, &stem))
         .or_else(|| crowd(material, &stem))
         .or_else(|| waterfall(material, &stem))
+        .or_else(|| clouds(material, &stem))
+        .or_else(|| haze(material, &stem))
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
@@ -510,13 +609,8 @@ pub(super) fn plan(
                     })
                 })?;
             Some(Admitted {
-                // The waterfall's alpha is a picture of its own, written into the drawn one.
                 role: (u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT)
-                    | if matches!(r.role, Surface::Waterfall { .. }) {
-                        slots::DEFAULT
-                    } else {
-                        0
-                    },
+                    | alpha_bits(r.role),
                 surface: r.role,
                 picture: r.picture.map(str::to_string),
                 second,

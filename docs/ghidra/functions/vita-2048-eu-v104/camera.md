@@ -129,3 +129,10 @@ points of both external rigs (`0x012f4689`, `0x012f4a49`), and the backward rig 
 
 HD's `0x000d4310` is the backward rig by the same shape (length `+0x38`, pitch `+0x3c`, `ship + 0x6a20` on both points).
 `0x000d6340` is its internal rig by elimination only (not read in full, not named).
+
+## The external rigs' lift over a loop
+
+2048 and Omega lift the external eye by `up * (s * pos_height + stats)` (stats
+doubled far), where `s` ramps to `-1` only while `up.y < 0` and the hover-contact
+bit is clear. Same law as HD, not Pulse's `up.y`:
+[Pulse's camera page](../psp-pulse-usa/camera.md#what-each-title-does-with-the-lift).

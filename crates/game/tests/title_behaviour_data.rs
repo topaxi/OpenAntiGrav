@@ -64,7 +64,7 @@ fn unlock_gates_are_pulses_and_the_selection_overlay_is_hds() {
             "{}",
             title.name
         );
-        assert_eq!(oag_game::unlock::gates_variants(title), pulse);
+        assert_eq!(oag_raceplay::campaign::unlock::gates_variants(title), pulse);
     }
 }
 
@@ -292,5 +292,14 @@ fn only_pulse_ps2_sets_its_text_on_the_raster_in_one_pass() {
             front_end.menu_ps2.is_some_and(|skin| skin.one_pass_text),
             pulse
         );
+    }
+}
+
+/// Only a console build drops the list (`oag_title::recorded_pipelines`).
+#[test]
+fn every_title_carries_its_recorded_pipelines_off_the_consoles() {
+    for title in ALL {
+        let list = title.race_pipelines.unwrap_or_default();
+        assert!(list.lines().count() > 1, "{}: no pipelines", title.name);
     }
 }

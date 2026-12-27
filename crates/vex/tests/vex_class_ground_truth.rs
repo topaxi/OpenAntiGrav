@@ -42,6 +42,38 @@ fn count_water(seen: &mut BTreeMap<&str, usize>, current: bool, nodes: &[vex::No
     }
 }
 
+/// How many of Pure's `.vex` files carry a `Camera`, and how many cameras they hold.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct PureCameras {
+    files: usize,
+    cameras: usize,
+}
+
+impl PureCameras {
+    /// Every class `0xf1` node of a version-4 file reads back as a one-key perspective camera:
+    /// the shape the advert pass frames a card with.
+    fn check(&mut self, bytes: &[u8], nodes: &[vex::Node]) {
+        let Some(class) = oag_vex::vex::classes::V4.camera else {
+            panic!("version 4's camera class is recovered");
+        };
+        if vex::version(bytes) != Ok(4) {
+            return;
+        }
+        let authored = nodes.iter().filter(|n| n.class_id == class).count();
+        if authored == 0 {
+            return;
+        }
+        let read = oag_vex::camera::cameras(bytes);
+        assert_eq!(read.len(), authored, "a camera node did not decode");
+        for camera in &read {
+            assert!(camera.fov_degrees().is_some(), "{camera:?}: no one-key fov");
+            assert!(camera.aspect() > 0.0, "{camera:?}: no aspect");
+        }
+        self.files += 1;
+        self.cameras += authored;
+    }
+}
+
 /// **Nothing on Wipeout HD's disc carries a class this table cannot name.**
 ///
 /// A sweep rather than a spot check, because the failure it guards against is
@@ -144,6 +176,7 @@ fn the_class_ids_agree_across_the_lineage() {
         let Some(path) = image(name) else { continue };
         let candidates = title.archives;
         let mut water: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut cameras = PureCameras::default();
         let archives: Vec<&str> = candidates
             .data
             .iter()
@@ -170,6 +203,9 @@ fn the_class_ids_agree_across_the_lineage() {
                     continue;
                 };
                 let current = vex::version(&bytes).is_ok_and(|v| v >= CURRENT_VERSION);
+                if label.starts_with("pure") {
+                    cameras.check(&bytes, &nodes);
+                }
                 count_water(&mut water, current, &nodes);
                 let into = if current { &mut ids } else { &mut legacy };
                 into.extend(nodes.iter().map(|n| n.class_id));
@@ -202,6 +238,17 @@ fn the_class_ids_agree_across_the_lineage() {
             );
         }
         println!("{label}: water nodes {water:?}");
+        if label.starts_with("pure") {
+            println!("{label}: {cameras:?}");
+            assert_eq!(
+                cameras,
+                PureCameras {
+                    files: 67,
+                    cameras: 240
+                },
+                "{label}: the files that carry a camera"
+            );
+        }
         // Pure: Vineta K's two seas and Blue Ridge's lake, three blobs each, and one more blob
         // on each of Sinucit and Sebenco Climb, which author no sea. No Pulse file ships any.
         let expected: &[(&str, usize)] = if label.starts_with("pure") {

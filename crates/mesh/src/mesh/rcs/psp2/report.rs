@@ -73,6 +73,8 @@ pub struct Report {
     pub lightmap_misses: usize,
     /// Submeshes lit by their `NOVAColor` vertex stream (a Vita circuit's vertex-lit surfaces).
     pub nova_vertex_submeshes: usize,
+    /// Submeshes of Omega's materials whose picture programs take the fog and no light.
+    pub unlit_picture_submeshes: usize,
     /// Submeshes whose program lights the albedo's alpha (`lit_alpha`, Anulpha Pass).
     pub lit_alpha_submeshes: usize,
     /// Chevron materials drawing their emissive mask and wave (`chevron`).
@@ -282,6 +284,11 @@ pub struct Report {
     pub uv_keyed_meshes: usize,
     /// Omega's `glass_reflect_opacity` panes (`psp2::glass_reflect_opacity`).
     pub glass_reflect_opacity: super::glass_reflect_opacity::Census,
+    /// 2048's reflective windows bound with their glow mask (`psp2::window_glass`).
+    pub windows_bound: usize,
+    /// Materials of those families left to the generic reading (a missing picture, mask or
+    /// glow colour, another family's claim, or a full glow table).
+    pub windows_unread: usize,
     /// Omega's panel-map roads and the sky reflection map (`psp2::panel_map`).
     pub panel: super::panel_map::Census,
 }
@@ -441,6 +448,14 @@ impl Report {
             format!(
                 "{lightmaps}; {} submesh(es) lit by their NOVAColor vertex stream",
                 self.nova_vertex_submeshes
+            )
+        };
+        let lightmaps = if self.unlit_picture_submeshes == 0 {
+            lightmaps
+        } else {
+            format!(
+                "{lightmaps}; {} submesh(es) draw unlit, as their programs take no light",
+                self.unlit_picture_submeshes
             )
         };
         let lightmaps = if self.lit_alpha_submeshes == 0 {
@@ -623,12 +638,20 @@ impl Report {
                 self.uv_keyed_meshes
             )
         };
+        let windows = if self.windows_bound + self.windows_unread == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {} reflective window material(s) lit with their glow mask ({} left to the generic reading)",
+                self.windows_bound, self.windows_unread
+            )
+        };
         let panel = self.panel.describe();
         let panes = self.glass_reflect_opacity.describe();
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{flipbooks}{twins}{holograms}{electricity}{bolts}{weapon_glows}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{flipbooks}{twins}{holograms}{electricity}{bolts}{weapon_glows}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{windows}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }

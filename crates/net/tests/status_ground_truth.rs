@@ -7,6 +7,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use oag_net::online::status::{State, Status};
+use oag_net::online::visits::Visits;
 
 use crate::drain_ground_truth::Lobby;
 
@@ -54,9 +55,18 @@ fn the_status_file_follows_a_real_lobby_from_idle_to_stopped() {
     let dir = oag_testdata::scratch::dir("net-status-life");
     let file = dir.path().join("status.json");
     let out = file.display().to_string();
+    let visits = dir.path().join("state/visits.json");
+    let kept = visits.display().to_string();
     let Some(mut lobby) = Lobby::start(
         "status-life",
-        &["--status-out", &out, "--status-every", EVERY_MS],
+        &[
+            "--status-out",
+            &out,
+            "--status-every",
+            EVERY_MS,
+            "--visits-file",
+            &kept,
+        ],
     ) else {
         return;
     };
@@ -80,6 +90,23 @@ fn the_status_file_follows_a_real_lobby_from_idle_to_stopped() {
     assert_eq!((stopped.people, stopped.races), (0, 0));
     assert!(!stopped.slots[0].racing);
     assert_eq!(exit_code(&file), Some(1));
+
+    let counted = Visits::open(visits);
+    let [day] = counted.days() else {
+        panic!(
+            "one day, unless the run crossed midnight: {:?}",
+            counted.days()
+        );
+    };
+    assert_eq!((day.connections, day.peak_people), (2, 2));
+    assert_eq!((day.rooms_opened, day.races_started), (1, 1));
+    assert_eq!(
+        (day.races_finished, day.races_cut_by_stop, day.racers),
+        (0, 1, 2),
+        "cut before it ended"
+    );
+    assert_eq!(day.races_by_title.get("wipeout-pulse"), Some(&1));
+    assert!(lobby.log().contains("lobby: stopping, so far on day "));
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //! platform rather than from whether the menu's loop has landed yet.
 
 use super::*;
+use crate::playlist::Pick;
 use crate::race_music::RacePick;
 
 fn booted(platform: Platform) -> MusicDiscs {
@@ -45,4 +46,13 @@ fn a_psp_boot_starts_on_the_menu_track_without_a_listing() {
     let pick = first_race(None);
     assert_eq!(pick.known(&discs), Some(MUSIC_TRACK));
     assert_eq!(pick.resolve_for_test(&discs, 16), MUSIC_TRACK);
+}
+
+/// An exact pick names its song with no platform booted; a run's first race waits for one.
+#[test]
+fn an_exact_pick_is_known_with_nothing_booted() {
+    let discs = MusicDiscs::default();
+    assert_eq!(discs.booted(), None);
+    assert_eq!(RacePick::exact(3).known(&discs), Some(3));
+    assert_eq!(RacePick::from(Pick::FirstRace).known(&discs), None);
 }

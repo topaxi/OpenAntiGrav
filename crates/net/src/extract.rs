@@ -61,6 +61,8 @@ pub struct Offer {
     /// The modes a room may ask for: every one that seats more than one person and whose
     /// package is mounted.
     pub modes: Vec<oag_race::Mode>,
+    /// The circuits the title's race box refuses in some speed classes.
+    pub class_rules: &'static [oag_title::race::ClassRule],
 }
 
 impl Offer {
@@ -110,6 +112,7 @@ impl Offer {
             teams,
             absent: self.absent_variants,
             modes: self.modes.iter().map(|m| m.name().to_string()).collect(),
+            class_rules: self.class_rules,
         }
     }
 }
@@ -215,6 +218,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
         pool,
         classes,
         modes: room_modes(opened),
+        class_rules: title.race.class_rules,
     }
 }
 

@@ -52,6 +52,10 @@ impl Race {
         #[cfg(feature = "hud")]
         self.core.incoming.clear();
         let evaluations = self.tick_body(inputs);
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        if !self.quiet {
+            self.advance_port_camera();
+        }
         self.post_air_brake_cue(inputs);
         // Before the race-over line, so an asked-for end is announced like a crossing's.
         #[cfg(feature = "view")]
@@ -88,7 +92,7 @@ impl Race {
         // impact lands in shows the shake at progress 0 and the next one at
         // one tick - where advancing at the end of the tick would show the
         // impact frame already one tick in. Measured, see
-        // `oag_render::camera::shake`.
+        // `oag_mesh::camera::shake`.
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_shakes(&self.core);
@@ -140,6 +144,7 @@ impl Race {
         }
         self.core.sim.set_wrong_way_kill();
         self.core.sim.set_hover_caps();
+        self.core.sim.note_grid_slots();
         // A transit whose count ran out puts its craft further round before anything
         // reads where it is: its controls, its autopilot's lane snap, the modules' call
         // (whose `transit-end` this is) and its step all see it out.
@@ -430,7 +435,7 @@ impl Race {
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_blasts(&self.core, &before.bounces);
+            self.fx.weapons.advance_blasts(&self.core, &before);
         }
         // After the loop above, so a Plasma detonated this tick is already
         // in the pool at `age == 0.0` when this ages every slot - the same
@@ -461,7 +466,8 @@ impl Race {
         // `weapons::bounced_this_tick` already gates on the weapon, so a
         // stray nonzero `bounces` on some other kind never fires either cue.
         #[cfg(feature = "fx")]
-        for (slot, projectile) in self.core.sim.world.projectiles.slots.iter().enumerate() {
+        for slot in before.flying.slots() {
+            let projectile = &self.core.sim.world.projectiles.slots[slot];
             if !crate::weapon_fx::bounced_this_tick(
                 projectile.kind,
                 before.bounces[slot],
@@ -521,6 +527,7 @@ impl Race {
 
         self.step_opponents();
         self.resolve_craft_pairs();
+        self.core.sim.hold_grid();
         // Every craft's disruption counts down *after* the tick's controls
         // were filtered with it - `Ship_UpdateWeapons`'s own order, so an
         // effect of one tick is one tick. Over the whole field at once, as
@@ -600,6 +607,7 @@ impl Race {
         // counted a second time - see `Ship::standing`. Outside the borrow above
         // rather than inside it because this walks the whole ship array.
         self.core.sim.update_standings();
+        self.end_timed_eliminator();
         // After the lap counter too, so a perfect lap pays on its crossing.
         self.core.sim.advance_zone_battle();
         if !self.quiet {
@@ -746,7 +754,7 @@ impl Race {
         for (slot, evaluated) in steps
             .iter()
             .enumerate()
-            .filter_map(|(slot, step)| step.as_ref().map(|step| (slot, step.evaluated)))
+            .filter_map(|(slot, step)| step.as_ref().map(|step| (slot, &step.evaluated)))
         {
             let shielded = self.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
             self.core

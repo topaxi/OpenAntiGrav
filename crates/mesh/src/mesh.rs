@@ -115,6 +115,9 @@ pub struct Model {
     /// selects engine lights by (`mesh_render::light_select`). A vertex names its box through
     /// [`GpuVertex::quake`]. Empty for every model a loader does not stamp.
     pub light_bounds: Vec<LightBound>,
+    /// Wipeout HD's authored spot lights of the circuit and their cookie, `None` for every
+    /// other model. A vertex names its chunk's two through [`GpuVertex::quake`].
+    pub spot_lights: Option<std::sync::Arc<SpotSet>>,
     /// Per material slot: whether its chunks carry the authored `tangent`
     /// ([`GpuVertex::tangent`]), because the material's program reads a normal
     /// map bound third - see `rcs::hull_normal` - and how its vertex program scales
@@ -213,6 +216,11 @@ pub struct Model {
     /// `own_shield.wesl`, with the vertex colour carrying the shield's animated colour as
     /// `shield_shell`'s does. Set only on the models `oag_livery::own_shield` builds for it.
     pub own_shield: bool,
+    /// The sampler clamps both texture axes instead of repeating them: a `.vex` sky, whose
+    /// six faces would otherwise bleed their opposite edge into each seam
+    /// (`docs/ghidra/functions/psp-pure-usa/clouds.md`, "The sky cube clamps"). `false` on
+    /// a sky with a drifting texture track, which needs the wrap.
+    pub clamp_textures: bool,
     /// Levels added to the sampler's own selection for this model's material
     /// textures (negative reads finer), `0.0` for none. A title's own number -
     /// Wipeout HD's is `-1.5` on a circuit's albedo, normal and lightmap units
@@ -367,6 +375,7 @@ impl Model {
     ) -> Self {
         Self {
             stray_looks: Vec::new(),
+            clamp_textures: false,
             label: label.to_string(),
             vertices,
             indices,
@@ -384,6 +393,7 @@ impl Model {
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
             light_bounds: Vec::new(),
+            spot_lights: None,
             material_tangent: Vec::new(),
             material_variants: Vec::new(),
             material_anim: Vec::new(),
@@ -431,8 +441,8 @@ pub use anim_track::AnimTrack;
 pub mod node_blend;
 mod vertex;
 pub use vertex::{
-    DEFAULT_SPECULAR_EXPONENT, GpuVertex, NO_SPECULAR, ROAD_MARK, TangentFrame, factor_sun_mask,
-    road_texture, slots,
+    DEFAULT_SPECULAR_EXPONENT, GpuVertex, NO_FOG_MARK, NO_SPECULAR, ROAD_MARK, TangentFrame,
+    factor_sun_mask, road_texture, slots,
 };
 
 mod anim_node;
@@ -445,7 +455,7 @@ pub mod keyed;
 pub use keyed::{KeyTrack, Keyed, Start, slerp};
 
 mod flap;
-pub use flap::Flap;
+pub use flap::{Flap, swing_about};
 
 mod batch_placement;
 pub use batch_placement::{BatchPlacement, batch_placements};
@@ -528,7 +538,10 @@ pub fn build_with_textures(
 /// error: 4 of the 40 PSP track files have no `fogCube` and a `.vex` that is not
 /// a track has neither.
 pub fn build_sky(label: &str, data: &[u8], external: Option<&Ps2TextureSet>) -> Result<Model> {
-    build_optional_class(label, data, external, |c| c.skycube, None)
+    let mut sky = build_optional_class(label, data, external, |c| c.skycube, None)?;
+    // A sky whose texture drifts needs the wrap: clamping would smear its edge across it.
+    sky.clamp_textures = sky.anim_tracks.is_empty();
+    Ok(sky)
 }
 
 /// A `.vex` sky's vertices that author no colour, drawn as the GE draws them: lighting
@@ -580,6 +593,7 @@ pub fn unlit_sky(sky: &mut Model, report: &mut Vec<String>) {
 /// ordinary: every Pure track and every `.vex` that is not a track.
 pub fn build_pads(label: &str, data: &[u8], external: Option<&Ps2TextureSet>) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.speedup_pad, None)
+        .map(Model::without_texture_clock)
 }
 
 /// The track's `Weapon Pad` geometry, the same way as [`build_pads`].
@@ -599,12 +613,12 @@ pub fn build_weapon_pads(
     external: Option<&Ps2TextureSet>,
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.weapon_pad, None)
+        .map(Model::without_texture_clock)
 }
 
 /// The first `Speedup Pad` of `data`, drawn once at each matrix of `places`
 /// (row-major, row-vector, as `oag_vex::pads::PadVolume::to_world`): a circuit's
-/// own pad art, its materials, texture coordinates, blends and texture
-/// animation, set on pads that are not its own. The model carries one
+/// own pad art, its materials, texture coordinates and blends, set on pads that are not its own. The model carries one
 /// [`Model::node_vertex_ranges`] entry per placement, in order, as
 /// [`build_pads`] does per node. Empty when `data` authors no such pad.
 ///
@@ -622,6 +636,7 @@ pub fn build_pads_placed(
     places: &[[f32; 16]],
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.speedup_pad, Some(places))
+        .map(Model::without_texture_clock)
 }
 
 /// [`build_pads_placed`] for the `Weapon Pad` class.
@@ -636,6 +651,7 @@ pub fn build_weapon_pads_placed(
     places: &[[f32; 16]],
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.weapon_pad, Some(places))
+        .map(Model::without_texture_clock)
 }
 
 /// [`build_class`] for a node type whose absence is ordinary.
@@ -959,7 +975,14 @@ fn build_class(
                         texcoord: v.texcoord.unwrap_or([0.0, 0.0]),
                         // No PSP or PS2 model authors a lightmap; the white 1x1
                         // bound for them makes the shader's multiply identity.
-                        lightmap_texcoord: [0.0, 0.0],
+                        lightmap_texcoord: [
+                            if batch.takes_no_fog() {
+                                NO_FOG_MARK
+                            } else {
+                                0.0
+                            },
+                            0.0,
+                        ],
                         lit: if v.colour.is_some() || v.normal.is_none() {
                             0.0
                         } else {
@@ -1016,7 +1039,8 @@ fn build_class(
                         // not measured**: whether the original refreshes `mesh+0xb0`
                         // as the node moves turns on the `0x40000` flag, whose
                         // setter was not read.
-                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
+                        .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)))
+                        .map(DepthPoint::ViewDepth);
                     let draw = DrawCall {
                         // The batch's glow, one value for every vertex it emitted.
                         look: Look::of(
@@ -1137,6 +1161,7 @@ fn build_class(
 
     let mut model = Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         anim_nodes,
         skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
@@ -1152,6 +1177,7 @@ fn build_class(
         shine_draws,
         caustic: caustic_pass::Caustic {
             draws: caustic_draws,
+            level_code: 0.0,
             frames: Vec::new(),
             underwater_fog: None,
         },
@@ -1166,6 +1192,7 @@ fn build_class(
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -1308,6 +1335,8 @@ pub use track_fog::TrackFog;
 
 mod light_bound;
 pub use light_bound::{LightBound, Overlap, UNLIT_BOUND, pack_quake, unpack_quake};
+mod spot_set;
+pub use spot_set::{COOKIE_SIZE as SPOT_COOKIE_SIZE, MAX_SPOTS, SpotSet, spot_bound};
 
 pub mod texlod_code;
 pub mod texture_offer;
@@ -1316,7 +1345,7 @@ pub mod material;
 pub use material::{Material, MixedDraw, Reflection, Surface, WeaponLook, ZoneRole};
 
 mod draw_call;
-pub use draw_call::{Bounds, DrawCall, Look};
+pub use draw_call::{Bounds, DepthPoint, DrawCall, Look};
 
 mod model_texture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1334,7 +1363,7 @@ pub mod glow;
 mod merge;
 pub use debug_tint::{Unit as DebugTintUnit, requested as debug_tint_requested};
 mod order;
-pub use order::{BlendedOrder, LIST_B_LAYER, flare_key};
+pub use order::{BlendedOrder, BlendedView, LIST_B_LAYER, flare_key};
 pub mod render_state;
 pub use merge::merge;
 

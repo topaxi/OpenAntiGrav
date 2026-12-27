@@ -48,7 +48,7 @@ mod screen;
 /// The name ONLINE's question opens on while the player has none: the login name as a player
 /// name.
 fn suggested_name(login: &str) -> String {
-    crate::settings::player::clean_name(login).to_ascii_lowercase()
+    oag_ui_screens::player::clean_name(login).to_ascii_lowercase()
 }
 
 /// How often the room list is asked for again while it is on screen. **Chosen.**

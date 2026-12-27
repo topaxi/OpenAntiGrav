@@ -45,10 +45,21 @@ impl RaceSim {
         // to pick which way the wave travels. `unwrap_or(1.0)` is the "forward,
         // not stalled" default `Wave::launch` itself takes for an
         // exactly-perpendicular dot.
-        let forward_dot_tangent = ship
-            .standing
-            .course_index
-            .and_then(|index| self.course.as_deref()?.tangent(index as usize))
+        let fronts = self
+            .quake_forks()
+            .then(|| self.quake_fronts_from(ship.physics.body.position))
+            .flatten();
+        let tangent = match fronts {
+            Some(fronts) => self
+                .spline
+                .control(fronts.lead.path, usize::from(fronts.lead.node))
+                .map(|point| Vec3::from_array(point.tangent)),
+            None => ship
+                .standing
+                .course_index
+                .and_then(|index| self.course.as_deref()?.tangent(index as usize)),
+        };
+        let forward_dot_tangent = tangent
             .map(|tangent| tangent.dot(ship.physics.body.forward()))
             .unwrap_or(1.0);
         let forward_only =
@@ -58,12 +69,17 @@ impl RaceSim {
         } else {
             forward_dot_tangent
         };
-        self.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
+        let mut wave = oag_weapons::projectile::quake::Wave::launch(
             slot as u8,
             progress,
             forward_dot_tangent,
             &stats,
-        ));
+        );
+        wave.fronts = fronts;
+        if let Some(fronts) = fronts {
+            wave.progress = self.front_progress(&wave, &fronts.lead).unwrap_or(progress);
+        }
+        self.world.quake = Some(wave);
         true
     }
 
@@ -183,19 +199,14 @@ impl RaceSim {
         &self,
         wave: &oag_weapons::projectile::quake::Wave,
     ) -> Option<oag_weapons::projectile::quake::CrossLine> {
+        if let Some(fronts) = wave.fronts {
+            return self.front_line(wave, &fronts.lead);
+        }
         let (index, part) = self.course.as_deref()?.segment_at(wave.progress)?;
         let node = self.wave_node(index)?;
         let gone = node.fraction(index, part);
         let (from, to) = (node.at, node.next.unwrap_or(node.at));
-        let blend = |a: [f32; 3], b: [f32; 3]| Vec3::from_array(a).lerp(Vec3::from_array(b), gone);
-        let lateral = blend(from.lateral, to.lateral);
-        let centre = blend(from.lifted_pos(), to.lifted_pos())
-            + blend(from.tangent, to.tangent)
-                * (wave.direction * oag_weapons::projectile::quake::half_width(wave.age));
-        Some(oag_weapons::projectile::quake::CrossLine {
-            left: centre - lateral * from.half_width_left,
-            right: centre + lateral * from.half_width_right,
-        })
+        Some(super::quake_fronts::line_between(from, to, gone, wave))
     }
 
     /// The track node ring point `index` was sampled from.
@@ -274,6 +285,9 @@ impl Race {
             && self.core.sim.course.is_some()
         {
             match law {
+                _ if live.fronts.is_some() => {
+                    self.core.sim.walk_quake_fronts(live, speed * dt, dt);
+                }
                 oag_weapons::projectile::quake::LiftLaw::Smoothed => {
                     live.advance(speed, length, dt);
                 }
@@ -289,16 +303,18 @@ impl Race {
                 wave = None;
             }
         }
-        let line = wave
+        let road = wave
             .as_ref()
-            .and_then(|wave| self.core.sim.quake_line(wave));
+            .map_or(oag_weapons::projectile::quake::Road::NONE, |wave| {
+                self.core.sim.quake_road(wave)
+            });
         // Every craft's wave height moves every tick, wave or none, so it keeps
         // decaying after the wave is dropped.
         oag_weapons::projectile::quake::Wave::update_lift(
             wave.as_ref(),
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
-            line.as_ref(),
+            &road,
             length,
             law,
             dt,
@@ -372,10 +388,12 @@ impl Race {
                 let height = match law {
                     oag_weapons::projectile::quake::LiftLaw::Smoothed => {
                         let located = course.locate(laid.position, None)?;
-                        wave.raw_lift(located.progress, length, dt)
+                        let on = self.core.sim.fronts_under(&wave, laid.position);
+                        wave.raw_lift_in(&road.lanes, on, located.progress, length, dt)
                     }
                     oag_weapons::projectile::quake::LiftLaw::Rise => {
-                        wave.raw_rise(line.as_ref()?, laid.position)
+                        let on = self.core.sim.fronts_under(&wave, laid.position);
+                        wave.raw_rise_in(&road.lanes, on, laid.position)
                     }
                 };
                 (height > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)
@@ -430,6 +448,9 @@ impl Race {
     /// last tick's stale reading" rule every other per-craft weapon update in
     /// this module follows.
     pub(crate) fn advance_leach_beam(&mut self) {
+        for ship in &mut self.core.sim.world.ships {
+            ship.settle_weapon_shield();
+        }
         for at in 0..self.core.sim.world.leach_beams.len() {
             if let Some(beam) = self.core.sim.world.leach_beams[at] {
                 self.advance_one_leach_beam(at, beam);
@@ -485,12 +506,14 @@ impl Race {
     ) {
         let rules = self.core.sim.damage_rules();
         let course_length = self.core.sim.leach_course_length();
+        let shield_law = self.core.sim.leach_shield_law();
         let report = beam.advance(
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
             rules,
             course_length,
             self.core.sim.dt,
+            shield_law,
         );
         // A swallowed hit is the only thing that makes the target's shell
         // visibly react - the same out-parameter `Race::advance_quake` spends
@@ -526,5 +549,10 @@ impl Race {
             self.hit_sparks(&hits, true, true);
         }
         self.core.sim.world.leach_beams[at] = if report.retired { None } else { Some(beam) };
+        // The original's unlocked beam ends its firer's Shield too: the clear is on the one path
+        // every beam leaves the pool by.
+        if report.retired {
+            self.core.sim.weapon_ends_shield(usize::from(beam.owner));
+        }
     }
 }

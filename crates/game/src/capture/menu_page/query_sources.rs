@@ -19,7 +19,7 @@ pub(super) fn supply(
     settings: &crate::settings::Settings,
     strings: &oag_ui::language::StringTable,
     modes: &[Choice],
-) {
+) -> Vec<Choice> {
     let mut scan = Scan::discover();
     let mut titles = vec![Choice::plain(title.name)];
     if !scan.is_empty() {
@@ -28,14 +28,12 @@ pub(super) fn supply(
     model.supply(ValueSource::Titles, &titles);
     model.supply(ValueSource::CraftTitles, &[Choice::plain(title.name)]);
     let ladder = oag_title::SpeedClasses::union(title.race.speed_classes);
-    model.supply(
-        ValueSource::SpeedClassesUnion,
-        &ladder
-            .into_iter()
-            .filter(|name| oag_title::SpeedClasses::is_selectable(name))
-            .map(|name| Choice::labelled(name.to_lowercase(), name))
-            .collect::<Vec<_>>(),
-    );
+    let union: Vec<Choice> = ladder
+        .into_iter()
+        .filter(|name| oag_title::SpeedClasses::is_selectable(name))
+        .map(|name| Choice::labelled(name.to_lowercase(), name))
+        .collect();
+    model.supply(ValueSource::SpeedClassesUnion, &union);
     // The rows a query reads from are seeded first, so the query answers for the saved pick.
     for (key, value) in crate::settings::mod_settings::seeds(&settings.mod_settings) {
         model.seed(&key, &value);
@@ -58,11 +56,12 @@ pub(super) fn supply(
             let team = args
                 .companion
                 .or_else(|| teams.first().map(|team| team.id.as_str()));
-            Some(crate::livery_row::variant_choices(
+            Some(oag_raceplay::ship_select::livery_row::variant_choices(
                 title,
                 team.unwrap_or(""),
             ))
         }
         _ => None,
     });
+    union
 }

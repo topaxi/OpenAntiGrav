@@ -50,7 +50,7 @@ biased.
 
 ## Under a portal's oblique near plane
 
-A portal view's near plane is swung onto the exit (`oag_render::camera::portal::oblique_near`), which rewrites the
+A portal view's near plane is swung onto the exit (`oag_mesh::camera::portal::oblique_near`), which rewrites the
 projection's depth row alone: the `x`, `y` and `w` rows are untouched. Depth is then no function of `w`, but along one
 pixel's ray it is still `c + beta / w` (`c` varies per pixel), and `beta` is the same on every ray: the depth row
 evaluated at the eye, where `w` is zero. The pull the original applies is a shift of `6 * bias / 76,779` in `1 / w`, so

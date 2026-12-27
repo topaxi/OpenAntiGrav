@@ -21,6 +21,7 @@ const XML: &str = r#"<Variable global="Grey" name="Grey"><Values String="0xff969
     <Bracket><Values corner="true" X="0" Y="282" Width="680" Height="230"></Values></Bracket>
     <TrackHexSelection name="TrackHexSelector" OffsetX="50" OffsetY="330"><Values columns="9" rows="2"></Values></TrackHexSelection>
   </Item>
+  <Text name="ClassHint"><Values idstring="FE_CLASS_HINT" x="490" y="619" scale="0.6" align="centre"></Values></Text>
   <Bracket><Values corner="true" middle="true" X="856" Y="170" Width="900" Height="565"></Values></Bracket>
   <Screen type="TrackSelection" name="Track Creation">
     <Text><Values idstring="RB_TRACK_SEL" font="Title" x="0" y="0"></Values></Text>
@@ -40,6 +41,7 @@ fn strings() -> StringTable {
         r#"<Screen name="Top">
         <Entry ID="RB_TRACK_SEL" String="TRACK SELECT"/>
         <Entry ID="RB_CHOOSE_CIRCUIT" String="CHOOSE CIRCUIT"/>
+        <Entry ID="FE_CLASS_HINT" String="Another class"/>
         <Entry ID="FE_PERSONAL" String="PERSONAL"/>
         <Entry ID="FE_FRIENDS" String="FRIENDS"/>
         <Entry ID="FE_GLOBAL" String="GLOBAL"/>
@@ -252,6 +254,57 @@ fn a_single_row_has_nothing_for_up_and_down_to_do() {
     assert!(press(&mut picker, Button::Down).is_empty());
     assert_eq!(press(&mut picker, Button::Right), vec![Event::Moved]);
     assert_eq!(picker.index(), 1);
+}
+
+/// A refused circuit is stepped onto and off like any other, shows its hint in the direction
+/// glyph's place, and no press or click confirms it.
+#[test]
+fn a_refused_circuit_shows_its_hint_and_cannot_be_confirmed() {
+    let layout = layout();
+    let extra = layout.hd_track.as_deref().expect("hd");
+    let mut refused = vec![None; 6];
+    refused[1] = Some("ClassHint");
+    let mut picker = grid().with_refused(refused);
+    let skin = oag_ui::menu::Skin::new(
+        oag_pulse::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    let model = oag_ui::pointer::Pointer {
+        at: Some((1200.0, 400.0)),
+        clicked: true,
+        ..oag_ui::pointer::Pointer::default()
+    };
+    let shows = |picker: &Picker| {
+        let draws = body(picker, &layout, extra, &Frame::default(), &sheet);
+        let hint = draws
+            .iter()
+            .any(|draw| matches!(draw, Draw::Text { text, .. } if text == "Another class"));
+        (hint, glyph(&draws).is_some())
+    };
+    let confirms = |picker: &mut Picker| {
+        let found = targets(picker, &layout, &skin, &|_| None);
+        [
+            press(picker, Button::Cross),
+            press(picker, Button::Start),
+            picker.pointer(&model, &found),
+        ]
+    };
+    rest(&mut picker);
+    assert_eq!(shows(&picker), (false, true));
+    assert_eq!(confirms(&mut picker), [const { &[Event::Confirmed] }; 3]);
+    assert_eq!(press(&mut picker, Button::Right), vec![Event::Moved]);
+    rest(&mut picker);
+    assert_eq!(shows(&picker), (true, false));
+    assert_eq!(confirms(&mut picker), [const { &[] as &[Event] }; 3]);
+    assert_eq!(press(&mut picker, Button::Circle), vec![Event::Back]);
+    assert_eq!(press(&mut picker, Button::Right), vec![Event::Moved]);
+    rest(&mut picker);
+    assert_eq!(shows(&picker), (false, true));
+    // A stored pick opens on the refused circuit and is refused there too.
+    let stored = Picker::new(Kind::Track, picker.entries().to_vec(), Some("b"), None);
+    let mut stored = stored.with_refused(vec![None, Some("ClassHint")]);
+    assert!(press(&mut stored, Button::Cross).is_empty());
 }
 
 #[test]

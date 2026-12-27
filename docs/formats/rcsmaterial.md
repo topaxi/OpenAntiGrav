@@ -2101,7 +2101,8 @@ our lit path adds as light (which of them our renderer draws down that path was 
 `uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
 `tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
 `and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
-read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
+read for the two two-pair signs and the two Tech De Ra rock materials ("Tech De Ra's rock is a
+vertex-weighted blend"; the lane is a weight or a tint there, not a light); the rest were not. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
 colour" below.
 
 **2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
@@ -2272,9 +2273,8 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 
 | Material | Slots / triangles | Where | Ribbons' vertex shape |
 | --- | --- | --- | --- |
-| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
+| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | yes, "The Tech De Ra gantry holograms" |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
-| `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
@@ -3153,9 +3153,7 @@ on these materials because their second texture is not an additive glow.
 
 **Chosen, not measured** (no confidence): the dodge's divisor is floored at 0.05 and
 the result clamped to 1, because `Colour.g = 1` and the band reaches 1 so the quotient
-diverges and a black texel gives `0/0`; the RSX saturates at 8 bits. The dodge is
-taken on sRGB-decoded samples, the domain the existing glow uses, and encoded for the
-gamma path. `uv` stands for `f[TC3]`/`f[TC5].zw` on the same unproven-equality terms
+diverges and a black texel gives `0/0`; the RSX saturates at 8 bits. `uv` stands for `f[TC3]`/`f[TC5].zw` on the same unproven-equality terms
 `skin::roles` already states.
 
 **Tests.** `crates/mesh-render/tests/hd_mag_wave_lit_path.rs` (no disc: the pixel swings
@@ -3164,6 +3162,56 @@ builds the bindings and classifies the loop). **Not done:** a reference capture 
 the moving strip from RPCS3 (the stills agree with `03.png` in layout only; the rate
 is from the code), 2048's Vita `mageffect08` program, and the `mageffect08` floor's
 own diffuse-plus-normal-plus-lightmap composition (only the wave term is added to it).
+
+## The magstrip taps are decoded on fetch, and the wave runs on the frame clock (2026-12-26, `hd-magfloor`)
+
+**The report:** at Moa Therma, Chenghou and Metropia the original's floor is dark blue with orange rings; ours
+had turquoise plates, a pale floor and yellow rings.
+
+**Read live, confidence 95.** RPCS3 0.0.43-20574, `hd-timetrial-moa-therma-harimau-std-start-2611`, one frame by
+`hd-draw-dump.py`, programs named by `rsx_fp_match.py` against the circuit's `.rcsmaterial` files, units printed by
+`rsx-draw-list.py --samplers`. Moa Therma's floor draws (indices 146, 147 of the frame and eight more) run
+`mageffect08` fragment block #7. Its `SET_TEXTURE_ADDRESS` words:
+
+| unit | sampler | word | gamma nibble (bits 20-23) |
+| --- | --- | --- | --- |
+| 0 | diffuse `28e981a4` | `0x60710101` | 7, decoded |
+| 1 | normal `d9d6922d` | `0x60010101` | 0, raw |
+| 2 | **emissive `1202d8df`** | `0x60710101` | **7, decoded** |
+| 3 | `37b5db58` | `0x60010101` | 0, raw |
+| 4 | **wave `85c9fd48`** | `0x60710101` | **7, decoded** |
+
+So `e` and the wave reach the dodge in linear light (alpha raw), and the program adds `d` to the lit diffuse before
+the fog and the closing `/2`, outside the light multiply. Ours fed the stored bytes into that linear sum, so a
+`(1, 0.5, 0)` ring texel drew yellow and the floor's blue rose to turquoise. 2048's programs square both pictures
+and Omega's sample decoded, so all three now reach one decode (`shade.wesl`).
+
+**The clock.** `time` is engine parameter 0, the frame context's global seconds clock, not the scenery clock a pair
+records as `world_clock_offset_s`. On Moa Therma Reverse the two differ by half a period, so a pair drew the band
+half a second out. `--flame-clock` (which every HD pair already passes) now also drives the wave, through the second
+lane of the scene block's `time`; in a race both lanes are the same clock.
+
+**Measured** over mean absolute grey of whole HD frames against the original, tour pairs rendered by one build each
+side.
+
+**Scores** (20 of the 144 HD tour pairs move, none worse; summed mean grey of those 20 from 347.9 to 144.8). Box means in
+levels per channel, chosen on the originals:
+
+| pair | original plate | before | after |
+| --- | --- | --- | --- |
+| Moa Therma Reverse 17 % | 44 50 71 | 70 190 194 | 46 52 75 |
+| Moa Therma Reverse 83 % | 33 38 56 | 69 186 190 | 32 38 54 |
+| Chenghou Reverse 17 % | 24 29 38 | 68 80 84 | 25 31 40 |
+| Metropia 50 % | 29 35 43 | 80 85 77 | 28 35 43 |
+| Metropia Reverse 50 % | 120 58 36 | 187 143 87 | 92 57 36 |
+
+**Open: Metropia's red.** `02_track` authors `Colour = (1, 0.75, 0)`, so red rides the wave. Ours reaches 75 to 95
+for the box's red across a +/-25 ms pin around the recorded clock and drops to 22 a quarter period away, against the
+original's 120. Lifting our clamp of `d` to 1 does not move it. A second capture at a pinned frame clock would separate
+phase from law.
+
+**2048 and Omega: checked, applies, same output.** Their branches decoded already, so their shader result is
+unchanged; no 2048 or Omega pair passes `--flame-clock`.
 
 ## A Zone race draws the magstrip family without its wave (2026-10-05, `hd-zone-magfloor`)
 
@@ -3283,6 +3331,9 @@ of texels), `glass_etched_tech.gtf` (the grid: panel outlines and hexagons) and 
 moves either box by more than 0.1. The program is the one the page already wires (block `@0x6ae0` / `@0x6b20`:
 `light * grid * (ramp + c) + (grid + ramp) * d`, `d = e / (1 - m * Colour)`, `m` the wave when `e.a = 1`).
 
+**Since 2026-12-26 the emissive and wave taps are decoded** ("The magstrip taps are decoded on fetch", above), and
+the wave runs on the clock `--flame-clock` imposes; the measurements below predate both.
+
 **The teal is the dodge term.** Drawing `(grid + ramp) * d` alone shows all of it; the light term alone is a grey fill.
 At the pair's instant ours has `e.a = 1` and the wave's green channel at 1 over every panel (the wave texture is dark
 except one bright horizontal band, about 10 % of its height, and `uv * 0.2 + time` puts that band over the whole panel at
@@ -3376,6 +3427,10 @@ share material names.**
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
   The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque: the draw took the lit path (lightmap and sun added), which its fragment programs do not read; see 2048-material-params.md, "The start beam is unlit".
+- **2048's own shield shell is inherited by equivalence, with a frame behind it.** `2048_magnetic_shield`
+  (`wire_pulse`, blended, 2048 and Omega) takes `hexagonalshield_rich`'s `SRC_ALPHA`/`ONE`; of four pairs drawn it
+  is the one whose tint fits 2048's screen (75,
+  [shield.md](../ghidra/functions/vita-2048-eu-v104/shield.md#the-shells-look)).
 - **2048's muzzle flash material is inherited by equivalence too.** `Data\Weapons2048\hd_muzzleflash.rcsmodel`
   binds `wo2048_muzzleflash` where HD's and Omega's copies bind `hd_muzzleflash`; the picture is the same
   `pulse_muzzleflash_glow`. Drawn alpha-over it read as a brown patch on the Cannon's muzzle;
@@ -3672,6 +3727,8 @@ with a constant output alpha, so it is not a blended surface in the authored sen
 something that includes it. `mt_tunnelhex_d` has alpha 0 on the frame struts and 255 in the panes, which is why the
 frames stay metal and the panes show the sea. Drawn as an ordinary opaque lit surface, `C` alone is black.
 
+**Corrected 2026-12-27:** both programs double the grab and halve the sum, so `cl`'s `W` counts once ([below](#the-tunnel-glass-reads-encoded-values-along-a-bent-normal-2026-12-27-hd-obvious)).
+
 **Superseded 2026-10-07 (`hd-behind-glass`):** the grab is not the frame behind the glass but the behind-the-glass
 target, and the glass is one opaque draw that reads it; see "The behind-the-glass target is drawn" in section 3 below.
 The two-pass reading that follows is kept as the record of what was drawn until then.
@@ -3726,6 +3783,8 @@ first in the file is a map the program reads as a scalar or a normal.**
 | `track_coloured_specular_alpha4glow` (Sebenco, the solar wall, slot 102) | `ds_solarwall_n` (normal map, sampler `0x48f37f5a`, entry 0) as colour: the violet wall | the picture is `ds_solarwall_c_withglow` at unit 0 (`0x3bdc0403`, entry 2) | `0x48f37f5a` joins `skin::NOT_A_PICTURE` (confidence 85: its 5 binds disc-wide are `ds_solarwall_n`, `tracknormal`, `aadc_build_g_window_n`, `jd_chenghou_windowtrans_01_n`) |
 | `sebenco_ice` (Sebenco, the pool, slot 366 and 5 more) | `and_ice1` (purple, mean `(69,25,160)`) | `TEX H1.x ... unit0`: one lane, a specular-power scalar (`H0.w = H1.x * 296.89`). The colour is constants (`(0.0475,0.106,0.147)` deep, `(0.13,0.755,0.872)` cyan, `(0.66,0.76,1.0)` pale) lerped by the pond mask (unit 1, `.x`) and `and_snow3alpha`'s `.xyz` (unit 2), plus the paraboloid reflection (`0x9edd3243`, engine-bound) times parameters that are 0 on this material | `Program::samples_colour(unit)`; the first entry the program reads as a colour wins, then the first declared. Binds `and_snow3alpha` (white). The constant water/ice lerp is drawn since 2026-10-07: see "Water family" below |
 | `and_rocktosand` (Vineta K backdrop terrain, slot 26) | `j_rockblend5`, a red-channel blend mask, as the terrain's colour: the red shape behind the glass | mask at unit 2 (one lane), sand `and_sand_sand` unit 0, rock `and_rock4` unit 1 (colour lane `Mixed`) | opaque materials: the same `declared_picture` rule in `skin::picks`' fallback, so it binds `and_rock4` |
+
+**The solar wall again, 2026-12-27:** its `_alpha4glow` twin had since come to bind the specular map as its picture; see "The solar wall's specular map" below.
 
 **This corrects two earlier readings.** The 2026-10-07 `hd-vineta-floor` section's `sebenco_ice` change (`and_ice2` ->
 `and_ice1`, "no reference frame taken") **was wrong**: `and_ice1` is the purple scalar map; the reference pool is white with
@@ -4317,6 +4376,9 @@ program samples `Texture1` and the instance carries `0x7611a2d8`, the shape HD's
 `psp2.rs` binds its constants as unorm bytes "the way `skin::constant_diffuse` binds HD's"; the reasoning (an
 sRGB-decoding binding against a raw multiply) is the renderer's, not HD's, but no 2048 frame was compared, so it is
 **checked, applies, not wired**.
+
+**2048's `glasstest` is wired with its reflection and ramp** (2026-12-27, [2048-material-params.md](2048-material-params.md), "The
+grandstands' glass"). What follows predates that reading.
 
 **2048 and Omega, `glasstest` and `cf_vex_billboard`:** **not checkable here** - neither title's materials were opened for these two names this lane, and their
 programs are declared-interface only (no PSSL/GXP decoder), so "same program" cannot be read; the family names appear in neither `omega-status.md` nor
@@ -4968,10 +5030,10 @@ moves (the family has one slot).
 115,000 px and the GO glyph R +32 G +29 B +15 (next section); `glass_2uv_rgb_reflect_glow` slot 31, the cream tower
 right of frame, R -9.5 G -9.9 B -9.9 over 78,406 px (the section after).
 
-**2048 / Omega: checked, applies, not wired.** Omega ships the material for Metropia (`data02`, `data05`) with the
+**Omega: names checked, not wired.** Omega ships the material for Metropia (`data02`, `data05`) with the
 names above; 2048's `dlc1.psarc` copy declares `texture1_alpha_for_reflect`, `Texture2_alpha_for_glow`,
-`TextureSpecular` and `Glow_colour_strength2` in its GXP. Neither program's combine was read, and the `psp2` loader
-has no row for it.
+`TextureSpecular` and `Glow_colour_strength2` in its GXP. **2048: ported** (2026-12-27), read off its own GXP program,
+[2048-material-params.md](2048-material-params.md), "The reflective windows". Omega's combine is still unread.
 
 ### The gantry boards on Metropia: `cf_vex_billboard` compiled without `k` (confidence 90)
 
@@ -5393,7 +5455,7 @@ without the glow mask.
 **Cross-title.** HD: **ported already** (`skin::DIFFUSE_PARAMETER` holds `metallic`, `dc_metallic`, `diffuse_spec_constant`; `hd/the-amphiseum` is
 4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: `diffuse_spec_constant` is **ported**
 ("2048's constant diffuse families" below: `dlc2.psarc` ships it; a first census read `data.psarc`, `dlc1`, `data1` and `data2`
-only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
+only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow` (wired since, "2048's signs without a picture"): **checked, applies, not wired** (the loader gate is `ps4`; the
 2048 program is unread and its store is gamma-2, so the encode would differ).
 
 ## 2048's constant diffuse families: the white start-grid bars (2026-12-13)
@@ -5432,6 +5494,32 @@ On Ubermall the arch over the start gantry, black before, now draws the original
 above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
 `fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
 and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
+
+## 2048's signs without a picture (2026-12-27, `2048-obvious`)
+
+Metropia's red shop letters, its giant blue-white start sign and the ship lights around them drew cream. Their material names no
+picture and no lightmap, only a colour, and ours left it unbound: the white texel under the scene's light.
+`vita-usse.py disasm <package>:<file> <n>` of each family that names no picture and authors a colour, over the 26 circuits' models
+(confidence 92, instruction words; every colour permutation of the unlit three is the same three instructions):
+
+| File | Colour | Drawn on | `rgb`, before the fog |
+| --- | --- | --- | --- |
+| `fc01_colour_emissive` | `Colour` (`0x02ab9f07`) | Metropia, Moa Therma, Amphiseum, Unity Square | `C` |
+| `cf_constantcolourglow` | `Constant1` | Vineta K | `C` (alpha 1) |
+| `dc_constantglow` | `ColourConstant` | Ubermall | `C` |
+| `fc05_simplecolouremissive` | `Constant1` | `cathedral`, `bridge`, `tower`, `mall`, Sol | `light * C + C` |
+| `dc_metallic_noref` | `DiffuseColour` | Moa Therma | `light * C + SpecularColour * sunSpecular * max(0, R.L)^SpecularPower` |
+
+`C` is used unsquared, as on `fc05_colour_lambert` above.
+
+**Wired:** `psp2::flat_constant` binds `sqrt(C)` for all five and draws the first three unlit; `psp2::emissive_add` adds
+`fc05_simplecolouremissive`'s second `C`. **Not wired:** `dc_metallic_noref`'s specular; `fc05_colour_phong` (Altima, 190 triangles)
+and Tech De Ra's `temp_glass` name no picture either and were not read.
+
+`psp2_window_glass_ground_truth::metropias_signs_draw_their_colour_unlit` pins the red letters.
+
+**Omega: checked, applies, not wired.** Its 2048 circuits ship `fc05_SimpleColourEmissive` and `fc05_Colour_lambert`; the GCN programs
+are unread. **HD: checked, differs:** its `cf_constantcolourglow` and `dc_constantglow` are drawn by `mesh::rcs::skin`'s own table.
 
 ## 2048's `sign_emissive_glow`: the gantry and hoarding quad reads its picture alone (2026-12-13)
 
@@ -5571,9 +5659,12 @@ a     = M(uv2).r
 is `0x05fec07d` (0.654, 0.774, 0.8 on slot 398; 0.619, 1, 1 on 437), `r` is `0x549310b8` (0.08).
 `uv2` is the second half of attribute `0x1aefe524`, 0..1 across a plate, where `uv1` tiles. Ours
 read the mask at `uv1`, did not scroll, left the specular white and unweighted, and added the
-mask on top of the lit picture. The mask is decoded from sRGB, as the colour taps are: **inferred,
-confidence 75**, from the gamma nibble on the glass floor's draws and the pictures, not read off
-this draw. The scroll's phase was not matched to the original.
+mask on top of the lit picture.
+
+The mask is decoded from sRGB, confidence 90: a cold-boot RSX frame on Talon's Junction holds three
+plate draws whose programs match `clouds` fragment block #3 (`rsx-fp-match-material.py`), and both
+their texture units carry address word `0x60710101`, gamma nibble `0x7` (red, green, blue decoded
+on fetch). The scroll's phase was not matched to the original.
 
 ### `wes_grassvariant` (The Amphiseum, slot 96), confidence 90
 
@@ -5587,29 +5678,562 @@ surface. Its specular stays the generic path's.
 
 ### Measured
 
-`mesh::rcs::layered_ground`, glow program codes 52 (cloud) and 38 (grass). The Amphiseum box
+`mesh::rcs::layered_ground`, glow program codes 52 (cloud), 38 (grass) and 60 (traffic). The Amphiseum box
 `(850,900)-(1050,1060)`: original `(61,64,38)`, before `(127,128,125)`, after `(61,64,38)`.
 Talon's floor A: box `(300,650)-(800,950)` RMSE `0.176` to `0.101`, mean `(164,175,172)` to
 `(166,178,164)` against `(165,180,166)`; whole frame `0.093` to `0.077`.
 
-**Still different on floor A:** the traffic under the plate reads as bright lozenges where the
-original shows faint small cars. That is `animating_traffic`'s specular, and its program is read
-but not wired (below).
+### `animating_traffic` (Talon's Junction, slots 399 to 401)
 
-### `animating_traffic` (Talon's Junction, slots 399 to 401), read, not wired
+Fragment block #3, run by the traffic's draws in the same cold-boot RSX frame (their three texture
+units all carry address word `0x60710101`, so all three taps are decoded):
 
-Fragment block #3 multiplies the colour picture (`0xfd669142`) by `0x1ead5c60` (1, 0.648, 0.3 per
-slot), weights the specular by `trafficspec_atoc` (`0x576c4bf3`) with exponent `0x05fec07d` (30,
-10, 50), and adds `traffic_emmisive_atoc` (`0x3bdc0403`, which ours does not bind) times
-`0x7611a2d8` (up to 100, 98, 57). The vertex block scrolls `u` by the clock. A throwaway build with
-the specular off matches the original's faint cars.
+```
+colour = A(uv) k light + sun sat(N.H)^E P(uv) + e C(uv)      alpha = A.a
+uv     = (u + rate time, v)
+```
+
+`A` `0xfd669142` (`traffic_atoc.gtf`, unit 0), `P` `0x576c4bf3` (`trafficspec_atoc.gtf`, unit 1),
+`C` `0x3bdc0403` (`traffic_emmisive_atoc.gtf`, unit 2), `k` `0x1ead5c60`, `E` `0x05fec07d`, `e`
+`0x7611a2d8`. All three taps read `TEXCOORD4`, which vertex block #3 scrolls by `rate`
+(`0x549310b8`) times the clock (`0x906b67ba`, `~crc32("time")`).
+
+| Slot | `k` | `E` | `e` | `rate` |
+| --- | --- | --- | --- | --- |
+| 399 | 0.3 | 50 | (80, 78.8, 45.5) | 0.7 |
+| 400 | 1.0 | 10 | (100, 98.5, 56.9) | 0.3 |
+| 401 | 0.648 | 30 | (100, 98.5, 56.9) | 0.5 |
+
+Wired as glow program code 60 (`mesh::rcs::layered_ground`). Against the original at floor A's
+pose the row of bright lozenges is gone and small faint cars with headlights remain; box
+`(300,650)-(800,950)` RMSE `0.101` to `0.098`, mean `(166,178,164)` to `(163,175,162)` against
+`(165,180,166)`. The box mean moves slightly away while the error drops. The cars' positions at
+that frame were not matched: the scroll's phase is not measured. HD ships the material on Talon's
+Junction only (both directions; no other circuit in `DATA00` to `DATA03`).
 
 ### Other titles
 
 - **2048: checked, applies to the grass, not wired.** `dlc2.psarc` ships
   `DLC1/environments/amphiseum/materials/wes_grassvariant.rcsmaterial`; its GXP was not decoded.
-  No `clouds` material ships, and Talon's Junction has `animating_traffic_cheaper`.
+  Its Talon's Junction has no cloud plate: `dlc2.psarc` ships no `clouds` material there and
+  `track.rcsmodel` names none. Its traffic is `animating_traffic_cheaper`, a different material
+  whose GXP was not decoded: checked, differs, not wired.
 - **Omega: checked, applies, not wired.** It ships `clouds`, `wes_grassvariant` and
-  `animating_traffic` materials for the same circuits; its programs were not decoded.
+  `animating_traffic` materials for the same circuits, and draws the plate wrong: rendered at
+  floor A's pose with the glass skipped (`OAG_SKIP_MATERIAL=glass,...`), solid white slabs lie
+  on the left lane and go away with `clouds` skipped too. In a race ours draws Omega's glass
+  floor opaque, so neither shows there. Its programs were not decoded.
+
+The plate's scroll rides the world (scenery) clock every other texture scroll uses, which counts
+simulation ticks and the pre-race flyby: a paused race holds it.
 
 Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).
+
+## The curved banners (2026-12-26)
+
+The large curved trackside banners carry team art through two lit programs that take a second
+picture as well. The generic reading drew the first sampler as the surface's picture, which
+made them a white honeycomb (Sol 2) or flat purple (Ubermall).
+
+Both programs read the vertex's `float4` coordinate `v[8]` in two halves: the art at `v8.zw`,
+the other picture at `v8.xy`.
+
+| Material | Sampler hashes | Art | Other picture |
+|---|---|---|---|
+| `nr_greyscale2colour` | `0x11cb4f74` unit 0, `0x01b8d21d` unit 1 | unit 0, at `v8.zw` | a cell pattern (`reflectcells`), at `v8.xy` |
+| `nr_lcd_strips_alpha` | `0x9965651b` unit 0, `0xdcaf37ac` unit 1 | unit 1 (`*_lcd`, `qirex02_flat`), at `v8.zw` | noise (`animgradient_noisergb`), at `v8.xy` |
+
+`nr_greyscale2colour`, fragment block #3 `@0x1420` with vertex block #3 (confidence 90):
+
+```text
+a     = mix(art, cells * (art.r + art.g + art.b) * 0.333, dot(N, V))
+spec  = the authored specular power 0x7611a2d8, times (1 - cells)
+out   = ((ambient + sun * sat(N.sun)) * a + spec), fogged, / 2
+```
+
+`nr_lcd_strips_alpha`, fragment block #3 `@0x1450` with vertex block #3 (confidence 90):
+
+```text
+n1 = noise(v8.xx).x
+n2 = noise((n1 - dot(N, V)).xx).x
+d  = abs(n2 - art)
+g  = (art.a + dot(N, V)) * (art - d) + d
+out = g * (light * art + 1), alpha = 0x2f1fc695 (0.75)
+```
+
+`|-H1|` in the listing is `-|H1|`: the absolute value applies before the negate, so the second
+operand of the `MAD` is `art - d`. Read as `art + d` the banner washes out to white.
+
+Both textures are decoded from gamma on fetch, like the units read live elsewhere; for the noise
+and the cells this is **chosen, not measured**. The wiring is
+`oag_mesh::mesh::rcs::banner_art` (the pictures and the coordinates) and `shade.wesl`'s modes 55
+and 56; `hd_banner_art_ground_truth.rs` holds the real circuits to it.
+
+Circuits that carry them: greyscale on Sol 2, Metropia (`02_Track`) and Tech De Ra; LCD strips
+on Ubermall and Modesto Heights; each in both directions.
+
+Measured against the original's frames at the same poses, mean absolute grey over the banner
+box, before to after: Sol 2 lap 83 % 74.4 to 4.9 and 62.7 to 2.6; Ubermall Reverse lap 33 %
+29.6 to 9.1, lap 83 % 29.3 to 22.6. The lap 83 % figure is mostly the two captures' camera: our
+whole frame sits 5 to 8 px off the original's, static buildings included. Shifting ours by
+(7, -1) and leaving out the HUD panel takes the banner box from 26.0 to 10.6 with mean colour
+98/88/114 against 99/88/114.
+
+### Other titles
+
+- **2048: ported.** See "2048's three laws" below. It ships no `nr_lcd_strips` material.
+- **Omega: checked, applies, not wired.** It ships `NR_greyscale2colour` (and `_1`, `_2`) and
+  `NR_LCD_strips_alpha` with the same sampler hashes. Its compiled programs were not read.
+- **The second coordinate: ported for 2048, not checkable yet for Omega.** 2048's banner
+  chunks declare one `float4` (`0x875926de`, `cellUV_diffuseUV`). Its vertex programs pass
+  `.xy` to the cells and `.zw` to the art, HD's split, although both declared names sit on the
+  second half. Omega declares the same `float4`; its vertex programs are unread.
+
+### 2048's three laws (2026-12-26)
+
+The three DLC circuits that carry `nr_greyscale2colour` (Sol 2 and Metropia in `dlc1.psarc`,
+Tech De Ra in `dlc2.psarc`; none in the base archive) each compile their **own** fragment
+program. Read from the static-directional fragment programs (confidence 90):
+
+```text
+a   = mix(art^2, cells^2 * (art.r^2 + art.g^2 + art.b^2) * 0.333, w)
+lit = ambient + sun * sat(N.L), fogged
+```
+
+| Circuit | Fragment program | `w` | Specular, times `1 - cells^2` |
+|---|---|---|---|
+| Sol 2 | #42 (and local #3) | `dot(N, V)`, unclamped (HD's law) | `pow(sat(R.L), Constant1)` |
+| Metropia | #41 | `sat(2.998 * (1 - N.V))` | none |
+| Tech De Ra | #39 | `sat(2.998 * (1 - N.V))` | `pow(sat(R.L), 300)`, a literal |
+
+The loader reads the law off each file's own programs (`oag_rcs::gxp::cell_mix`), so no circuit
+name is in the code. `psp2_banner_art_ground_truth.rs` holds the three circuits to it. 2048's
+own circuits render pixel-identical before and after (Altima, Sol, Queen's Mall, three places
+each).
+
+Against the original's frames (Vita3K) at the same poses, mean absolute grey over the banner
+box after aligning the two cameras, raw and with a 2 px blur: Sol 2 lap 83 %, right banner
+14.6 to 7.9 and 12.4 to 2.0 (mean grey 116 to 104 against 104); middle banner 8.5 to 7.7 and
+5.1 to 2.9. Metropia lap 33 %: 21.7 to 16.3 and 17.7 to 11.8, mean grey 91 to 85 against
+**74**. **Open:** Metropia's white stripes read about 146 in the original and 240 in ours. The
+mix weight is near 1 across that banner, so the gap is in the cell tap or in the lighting of
+that program's variant, neither settled. No Tech De Ra banner changes at any of the six tour
+places, so it is held by the ground truth alone.
+
+## The billboard cards keep the hologram's own pictures (2026-12-26)
+
+Tech de Ra's hanging EG.X signs are `scanlinebillboard` quads (slot 455 forward) whose
+advert is billboard slot 2's card, drawn each frame into `billboard2.tga`'s target. The
+card rebind (`oag_raceplay::drawable::Drawable::set_albedo`) handed every placeholder quad the
+card plus 1x1 stand-ins for the other pictures, so the program's second layer
+(`hologramscanlines`) read a flat normal and the overlay came out black on an additive blend.
+The quads whose look is `Surface::HoloBillboard` now keep their own scanline and layer
+pictures, and only the albedo is the card (confidence 90: the program samples three units,
+and the frame matches the original).
+
+- Circuits: Tech De Ra's slots 432, 438, 445 and 455 and Tech De Ra Reverse's 422, 442, 447
+  and 449 carry this look on a card quad, and no other circuit of the HD tour does. Every
+  other card quad reads its look as `Lit` and keeps the stand-ins as before.
+- Against the original's frame at the same pose, mean absolute grey over the two sign boxes
+  (`320x200+540+0` and `170x200+1215+0` of 1920x1080): 28.8 to 25.6 and 23.6 to 21.5. The rest
+  of the difference in those boxes is the HUD panel and the two captures' camera.
+- `hd_card_hologram_ground_truth.rs` holds it.
+- The HD census ran every HD circuit in both directions and the four Zone circuits: only the two
+  Tech De Ra layouts have such a quad.
+- **2048 (2026-12-27): ported.** Tech De Ra's advert boards were black. The test above asked
+  `Model::looks` at the texture slot's number, which is a slot's own look on HD only: 2048 lists
+  each look once and its draws name them, and `mesh_render::encode::lower` folds them into the
+  vertices before a card is bound. `drawable::holo_card::shows_a_hologram` reads the draw's
+  vertices, so it holds on both. Four of 2048's Tech De Ra card slots are holograms (33, 50, 130,
+  157: `scanlinebillboard`, `_alphaboost` and `_desaturate`); an earlier census said none, by the
+  same wrong index. At the tour's lap 50 % place the board draws `Piranha_LANDSCAPE.vex`'s yellow
+  card with its scanlines as the original does (confidence 92); which second of the card's loop
+  is on screen is not matched. Its Talon's Junction places do not change by a pixel.
+- **Omega (2026-12-27): checked, differs.** The same board at the same pose and the pairs of
+  Tech De Ra and Talon's Junction draw bit-identically before and after: its boards were lit
+  already.
+- The lettering sits where the original's does: at the lap 17 % pose, with the original's HUD
+  safe area, the two signs' letters agree within about a pixel. The card's brightness follows
+  the scenery clock (`--world-clock-offset`) and its lettering does not move with it. Ours reads
+  more yellow than the original's orange on the scanlines (open).
+
+## The Tech De Ra gantry holograms (2026-12-26)
+
+Four materials on Tech De Ra and its reverse, and on no other circuit (the loader counts 10
+material slots on each, none unread): the gantry lettering
+`cf_constantcolourglow_ramp_02`, the halo behind it `_03`, the hanging strip
+`hologram_strip` and the glass film over them `hologram_strip_spec`
+(`adverts/`, `materials/` and `materials_reversed/`). Read off fragment block #3 and vertex
+block #3 of each (`scripts/ps3-microcode.py fp-file` / `vp-file`). Confidence 85.
+
+With `(x, y)` the coordinate under attribute `0xc3602a42`, `t` the engine clock and the
+record's `b = 0x8f3d0b43`, `m = 0x68d512e9`, `p = 0x5963a112`, `a = 0xe0dcab49`:
+
+```text
+n1    = smoke(x p, y p).y
+s     = scanlines(x, y b - t m)
+n2    = smoke(x p + t a, y p + t a + n1)
+o     = overlay(s, n2)                      2 s n2 where s < 0.5, else 1 - 2 (1 - s)(1 - n2)
+_02   : rgb = probe(R) g C3 + g C1 + o C2,  g = gradient(N.V),   opaque
+_03   : rgb = C1,  alpha = o.x + B
+strip : rgb = C1,  alpha = (o.x + B) mask(Uv1).x
+```
+
+`C1 = 0x6d0178af`, `C2 = 0xbbe42ccd` (its `.x` is `B` on the blended two), `C3 =
+0xd5814b74`. `probe` is `paraboloidReflectionTex` under the engine's `iblScalePower`, and `R`
+the view reflected about the normal. `_02`'s state word `0x7c` selects no blend, so its
+alpha (a literal 0) is not read. `_02` and `_03` share a vertex program; the strip reads the
+same pair as `zw` of its four-component attribute `0x4487cbd4`, `xy` of which (`Uv1`) is the
+mask's.
+
+`hologram_strip_spec` ends `MOV H0.w, 0xef18f362`, a constant alpha of `0.031`. Its colour (a
+facing ramp divided into one, plus a sun lobe) can only move 3 % of the pixel, so it is drawn
+black at that alpha (chosen, not measured). Drawn by the generic reading it was an opaque
+olive sheet that hid the rock behind the lettering.
+
+Every tap is decoded as the holographic billboards' are (chosen, not measured; the three
+units' gamma was not read live). On the Tech De Ra Reverse 83 % frame the lettering's mean
+absolute grey error against the original falls from 48.6 to 30.3 and the logo's from 49.1
+to 18.7. **Open:** the word still reads pinker than the original: `o C2` is mostly blue and
+its strength moves with the clock and the tap decoding.
+
+2048 ships `_03`, the strip and its film (`2048-material-params.md`, the alpha census), and
+Omega re-ships the circuit: **checked, applies, not wired**. Their programs are separate
+shader builds and were not read.
+
+Pinned by `hd_gantry_hologram_ground_truth`.
+
+## The specular map of `d_s_n_r` (2026-12-26)
+
+Ubermall's road and wall surfaces (`d_s_n_r`, `materials_dlc/` and `materials/`) bind
+`D_Specular_A_Reflection` (`0x68a741d2`, the `_sr` map). Fragment block #7
+(`HalfBrightIleLightmapSunSpot0SVC0`) multiplies the sun lobe `(N.H)^32 sat(8 N.L)` by the
+map's colour (`TEX H4 unit1`, `MUL H3.xyz, H4, H3` @0x58), and the reflection probe by its
+alpha (`MAD H2.xyz, H2, H4.wwww, H3` @0x5e). The albedo's alpha is solid, so the generic
+gloss-in-alpha mask drew a full-strength lobe: Ubermall Reverse's left road edge was a white
+band over its dark lanes. Confidence 90.
+
+**The normal map was missed** (2026-12-27): the program reads it on unit 2, not unit 1. See
+"Ubermall's road reads its normal map on unit 2" below, which also moves the specular map to the
+fourth binding.
+
+The map now rides the third binding under the entry `dn_diffuse_specular_emiss` uses, with no
+glow colour (`mesh::rcs::alpha_emissive::specular_reflection`); only Ubermall and its reverse
+ship it (83 and 63 material slots, none unread). On the reverse 83 % frame, mean absolute grey
+falls from 17.3 to 12.8 and the near-white share of the road-edge box from 62 % to the
+original's 26 %; no other place of either circuit got worse.
+
+**Open:** the probe term weighted by the map's alpha (mean 2 to 5 of 255 on the two maps
+looked at) is not drawn.
+
+2048's Ubermall ships `d_s_n_r` with the same sampler (`shader-census.md`), and Omega
+re-ships the circuit: **checked, applies, not wired**. Their programs were not read.
+
+Pinned by `hd_road_specular_ground_truth`.
+
+
+## Tech De Ra's rock is a vertex-weighted blend (2026-12-26)
+
+Both materials keep their data in `VertexColour1` (`0x7493d450`), a lane the generic path added as
+baked light (the first four-byte colour attribute). Read from the RSX blocks of the two
+`.rcsmaterial` files (`scripts/ps3-microcode.py`), matched by sampler set; disc-backed by
+`hd_rock_blend_ground_truth`. Confidence **85** for the laws (read, and the pictures agree);
+the block the engine resolves per slot was not traced live.
+
+**`tech_de_ra_rocks`** (slots 340, 343 to 355 on the forward circuit). Vertex blocks #3 and #5 move
+`VertexColour1.x` into an interpolator. The permutation follows the chunk's declaration
+(`Features::chunk_word`): the lightmapped chunks take `IleLightmap` (fragment `0x3230`), which
+does not read `0x1aaf7631`; slot 343 has no lightmap and takes `IleVertex` (fragment `0x9170`,
+vertex `0x8e70`), which reads `0x1aaf7631` as its baked light, through the prelit power and scale
+(`0x002c73e8`, `0x8670f0be`), with its fourth byte as the sun mask. With `w = VertexColour1.x`:
+
+```text
+n   = lerp((0.2195, 0.2195, 1), 2 tex(normal) - 1, w)
+d   = lerp(sand 0xc6f8b4a7 * tex(sand), rock 0x35c6685c * tex(rock), w)
+out = fog(d * light + w normal.a 0x2eb5fc2a (N.H)^0x2a2dc10b sun) / 2
+```
+
+`light` is the lightmap (`IleLightmap`) or the baked vertex light plus the masked sun `N.L`
+(`IleVertex`); neither adds the constant ambient. Samplers:
+`0xc7aab177` sand, `0x6884eb63` rock, `0x0cddca48` normal. The disc's values: sand tint 0.70586,
+rock tint 0.88542, specular 2.0, exponent 30.
+
+**`tech_de_ra_rock_floor`** (slots 22, 338, 339): picture * `0xaf3f1e2e` * `VertexColour1.rgb`,
+baked light from `0x1aaf7631`, no specular. Each slot authors its own tint.
+
+**Result** on four places of the HD comparison tour, mean grey difference against the original:
+lap 67 % 27.6 to 14.0, Reverse 83 % 21.6 to 11.4, Reverse 33 % 20.4 to 9.9, lap 33 % 12.9 to 5.8.
+The white blocks came from the generic path's full-gloss specular on the sand picture, the pale
+rock from the weight added as light, and the missing red from the rock picture never being drawn.
+
+**2048: checked, applies, not wired.** The Fury pack's Tech De Ra ships `tech_de_ra_rock_floor`
+(Vita, GXP) declaring `VertexColour1`, `Colour1`, `Colour_Mult` and `constantAmbientColour`, the
+same shape; it has no `tech_de_ra_rocks`. **Omega: checked, applies, not wired.** It ships
+`Tech_De_Ra_Rocks` (PS4, with `RockTexture`, `DirtTexture`, `RockMult`, `DirtMult`) and
+`Tech_De_Ra_Rock_Floor` (and `DC_Rocks`). Both titles load through `mesh::rcs::psp2`, which this
+law does not touch; how they draw these two materials today was not checked.
+
+## Tech De Ra's clouds are an overlay (2026-12-27)
+
+`tech_de_ra_cloud_effect` (slot 444 forward, 448 reverse; the two files are byte-identical). Read
+from the RSX fragment blocks `0x16c0` (lit), `0x1d90` (shadowed), `0x11e0` (no sun) and the vertex
+block `0x1530`. With `t` the parameter `time` (`0x906b67ba`):
+
+```text
+A     = 0xa2d555b9(uv1 + t (0x7611a2d8, 0x2481ef75))
+B     = 0x3bdc0403(uv1 + t (0x87d769dc, 0x2481ef75))
+over(a, b) = a < 0.5 ? 2 a b : 1 - 2 (1 - a)(1 - b)      per channel
+out   = fog(over(0xef18f362, over(A, B)) * light) / 2
+alpha = 0xd5d2652f(uv2).r
+```
+
+The disc's values: tint (0.511, 0.366, 0.220), rates 0.05 and 0.02 along `u`, 0.06 along `v`.
+`0x981fc3f4` is authored and read by no block. Confidence **95**: with ours at the `time` the
+capture recorded (141.86 s) the cloud shapes coincide and the measured box is (219, 226, 176)
+against (218, 226, 177); with `time` off by 8 to 24 s it differs. The generic path drew one
+picture, unscrolled and untinted: the white block under the glass floor.
+
+**2048: checked, applies, not wired.** The Fury pack ships the family with the same inputs
+(`Constant1`, `Constant2`, `U_offest_per_second`, three textures, `time`) and its loader draws it
+by the generic reading (40 submeshes). **Omega: checked, applies, not wired**, the same (18
+submeshes). Neither program was read.
+
+## Tech De Ra's heat haze (2026-12-27)
+
+`emissive_alpha_heathaze_noalpha` (block `0x1420`; slots 341, 342, the far cliffs; forward and
+reverse byte-identical) and `emissive_alpha_heathaze_test` (block `0x1d50`; slots 414, 421, 424,
+425 forward):
+
+```text
+n     = 0xc39746d2(uv (4, 1) 0x5b71c54f + t 0x7eec5275).r
+out   = fog(0xfd669142(uv + 0.01 n 0x737084b2) * EmissiveMult 0x464ac094) / 2
+alpha = 1 (noalpha), the shifted picture's own (test)
+```
+
+No lightmap, no sun, no ambient. Confidence **90**: read, and the box on the reverse lap's cliffs
+goes from (233, 229, 214) to (67, 56, 48) against the original's (67, 55, 48). The generic path
+took the noise for a glow map and added it: the white sky patch.
+
+**2048: checked, applies, not wired.** The Fury pack ships `_test` only, declaring `Noise`,
+`Frequency`, `DistortionAmplitude`, `DistortionSpeed` and `EmissiveMult`; drawn generic (70
+submeshes). **Omega: checked, applies, not wired**: both families, the same inputs, drawn generic
+(110 and 10 submeshes).
+
+## Tech De Ra's `lambert_spec` family (2026-12-27)
+
+Three programs with one shape: `lambert_spec_mult` (lightmapped block `0x2b50`),
+`lambert_spec_reflect_mult` (`0x35a0`) and `lambert_spec_reflect_mult_emissive` (`0x6540`; its
+block `0x7510`, for a chunk without a lightmap, has no specular):
+
+```text
+spec  = pow(N.H, 0x7611a2d8) sat(8 N.L) lightmap.a pic.a SpecMult 0x8ed32c39
+refl  = probeTint(sky(reflect)) pic.a ReflectMult 0xd5814b74          (reflect_mult*)
+glow  = 0xfa79b1cd(uv) EmissiveMult 0x464ac094                        (_emissive)
+out   = fog(light pic ColourMult 0x6d0178af + spec + refl + glow) / 2
+```
+
+`pic` is `0x3bdc0403`. `SpecMult` is 0.12074 with exponent 100 on the pipes' slot 19; the
+reflecting pistons (11, 16, 269) author 0.5 with exponents 60, 60 and 50; the towers are slots 79,
+81, 328 and 329. A slot whose `SpecMult` is 1 and that has neither reflection nor glow keeps the
+earlier readings: the law gives it the same picture. Confidence **90**: read, and the boxes below
+agree. The generic path left `SpecMult` at 1 and the exponent at 32, and
+drew no reflection.
+
+**2048: checked, applies, not wired.** The Fury pack ships `lambert_spec_mult` with the same
+inputs (`ColourMult`, `SpecMult`, `Constant1`), drawn generic (18 submeshes), and neither
+reflecting family. **Omega: checked, applies, not wired**: all three (382, 24 and 24 submeshes),
+drawn generic. Both titles also ship `lambert_spec_mult_scroll` and `_emissive_scroll`, which are
+not these laws.
+
+**Result of the three laws** on the HD comparison tour, a box at each place (sRGB 0 to 255) and
+the place's mean grey difference:
+
+| Place | Surface | Original | Before | After | Whole picture |
+|---|---|---|---|---|---|
+| lap 67 % | clouds under the glass | (218, 226, 177) | (236, 245, 213) | (219, 226, 176) | 13.99 to 12.60 |
+| Reverse 83 % | sky patch | (67, 55, 48) | (233, 229, 214) | (67, 56, 48) | 11.35 to 3.35 |
+| Reverse 83 % | tower's black side | (117, 115, 111) | (19, 17, 14) | (118, 114, 111) | |
+| Reverse 33 % | tower | (140, 134, 120) | (223, 222, 219) | (145, 140, 126) | 9.89 to 9.16 |
+| lap 33 % | behind the pipes | (50, 56, 62) | (205, 197, 164) | (49, 55, 61) | 5.83 to 4.49 |
+
+All three families ship on Tech De Ra only (every HD/Fury archive listed); no picture of another
+circuit moves, and none of the 144 places gets worse. Pinned by `hd_rock_blend_ground_truth` and
+three pixel tests in `hd_shadowed_track_redraw`.
+
+## The exponent is whatever patches the `MUL` (2026-12-27)
+
+A lit program computes `pow(N.H, e)` as `LG2`, `MUL`, `EX2`. The engine overwrites the `MUL`'s
+constant at draw time with a parameter of the material instance, so `e` is that parameter's
+value whatever its name, and the literal in the file (often `0.0`) only counts where nothing
+patches the slot. `oag_rcs::rcsmaterial::fragment::Program::specular_exponent_parameter` names
+it; `mesh::rcs::skin::light_inputs::specular_exponent` reads it. A list of known hashes is not
+needed. Confidence 85 (static read; no program was traced live).
+
+Finding the chain needs four properties of the microcode, each of which cost materials their
+exponent:
+
+- **A half register and a full one are two files.** A write to `H2` leaves `R2` alone
+  (`nitro_body_new`, `dc_windows_a`, `nr_greyscale2colour`).
+- **`LG2` and `EX2` are scalar: they read lane x of the swizzled source**, whatever they write.
+  A `MUL` belongs to the chain only if it reads a lane the `LG2` wrote (`dc_whiteplastic`,
+  `mageffect08`).
+- **`N.H` of an unnormalised `H` is a saturated `DIVSQ`** of the `DP3` by `|H|`
+  (`jd_simplespecular`'s shape; most hull and circuit materials patch it).
+- **A `MOV` of a register onto itself** between the dot and the `LG2` is nothing
+  (`lambert_spec_reflect_mult`).
+
+Census over every HD/Fury model (15,762 material slots, `scene_from` on each `.vex` with a
+sibling `.rcsmodel`): every slot that moved went from the stand-in 32 to an authored value, none
+the other way. The Nitro hulls draw 260; Amphiseum and Modesto Heights' `base_diffusespecular`
+and `cf_diff_spec` draw 0.01 to 100; Moa Therma's `dc_whiteplastic` 80. One row per thread
+family is pinned by `mesh-render/tests/hd_specular_exponent_ground_truth.rs`.
+
+What still draws 32 with a parameter that looks like an exponent: programs whose power reads an
+`ADD_sat` or a `DIV_sat` rather than a half-vector dot (`flame_test`, `holographic_test`,
+`detonator_*`), which are rims and fades, not Blinn terms (not traced live), and
+`mr_diffuse_emissive_alpha_glow_specular` (below).
+
+2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs. Their
+shader censuses and model digests are unchanged by it.
+
+## The lobe masks the authored exponents need (2026-12-27)
+
+A low authored exponent spreads the lobe over the whole surface, so a mask the program applies
+and ours did not now shows. Each was found as a tour place that got worse, and read in the
+program. Confidence 90 (static reads, scores below).
+
+| Family | Lobe is multiplied by | Where it rides |
+|---|---|---|
+| `mt_diffuse_specular`, `pb_diffusealfa4opacity_specscalar` | the `_s` map, sampler `0x152839b8` | third binding, as `d_s_n_r`'s map |
+| `cf_diff_spec`, `base_diffusespecular` (the same programs) | `SpecularTexture` | the same |
+| `art2_basic` | its own picture's colour | the same |
+| `outersurround01` | the picture's alpha times `0x9fc347ff`, zero on the adverts it also dresses | `spec_mult` |
+
+`mr_diffuse_emissive_alpha_glow_specular` multiplies its lobe by the picture's alpha times
+`0xeca14ca6` (about 0.04), and its slot's glow entry leaves no room for that colour, so it stays
+at 32 (`light_inputs::UNMASKED`): at its authored 1 Vineta K Reverse's 83 % place scored 0.15
+grey worse.
+
+Thirteen slots of that pair of names on Modesto Heights (9) and Amphiseum (4) already hold an
+additive picture entry, so their map cannot bind: they draw their authored exponent unmasked, and
+none of those two circuits' places got worse.
+
+On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
+69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
+masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.
+
+## The solar wall's specular map (2026-12-27, `hd-obvious`)
+
+Sebenco Climb's banked walls (`track_coloured_specular`, and `_alpha4glow` in the shade) drew a white
+band where the sun hits them, and white chevrons where it does not. Fragment block #7 of the first
+(`@0x6b10`) and of the second (`@0x5490`), `scripts/ps3-microcode.py fp-file`, confidence 95:
+
+```text
+N    = unit 1 as a tangent normal                                              @0x00..@0x21
+lobe = (N.H)^32 sat(8 N.L) lightmap.a sun.a sun                                @0x27..@0x3a
+rgb  = fog(light D + [D D.a, _alpha4glow only] + lobe S.rgb) / 2      D unit 0, S unit 2
+```
+
+`S` is the sampler `Specular` (`0xf476bff0`, `ds_solarwall_s` and `ds_solarsurface_s`). Three things
+were wrong, one behind the other:
+
+1. **`S` was not bound**, because the third binding holds the normal map: it now rides the fourth
+   (`LobeMap::Fourth`, the same row as "The specular map of `d_s_n_r`").
+2. **On `_alpha4glow` `S` was the picture.** Its file order is normal, `S`, picture. `Specular` joins
+   `skin::NOT_A_PICTURE`; its 41 binds on the five circuits dumped are the two `_s` maps.
+3. **`D D.a` was not drawn** (`LobeMap::FourthSelfGlow`): the chevrons light themselves in the shade.
+   The Zone variants (blocks #15 to #19) have no such term.
+
+`S`'s gamma is the colour units' decode: **chosen, not measured**. The census moves three program keys
+(233, 53 and 4 chunks), all Sebenco's.
+
+**2048: ported** (`nova_phong`, the same two files in DLC1). **Omega: checked, applies, not wired**:
+it draws `track_coloured_specular_displacement*` (239 chunks) and `mr_coloured_specular` (86) generic.
+
+## Sebenco's ice tunnel (2026-12-27, `hd-obvious`)
+
+`cf_icetunnel` (one slot per direction, 17,133 triangles) drew its first sampler as a flat grey picture.
+The program is the snow-capped rock's combine with the mask turned round and a constant in place of
+the rock; block #5 `@0x30e0`, confidence 93:
+
+```text
+m    = and_snow_ice_transition(second pair).x             1 is snow
+N    = lerp(and_ice_norm(uv 0x591c1bc2), cf_ice2_norm(uv), m)
+snow = lerp(0x4042b6e6, and_snow4alpha(uv).rgb, N.V)
+d    = lerp(0xef8869cd, snow, m)
+rim  = 0.3 sat(1 - N.V)^6 (1 - m)                          unlit
+rgb  = fog(light d + rim + (N.H)^0x244cd369 sat(8 N.L) sun.a snow.a 0x54d8a0ff sun) / 2
+```
+
+The vertex program (`@0x2e30`) sends the light raised to `lightmapPower` and scaled, the prelit alpha as
+the sun mask, and attribute `0x1aefe524`'s two pairs. It draws under the rock's program (`mesh::rcs::ice_tunnel`,
+the row's second lane negative), so no other pipeline compiles it. The rim is the white ripple on every
+ring of the tunnel.
+
+**2048: checked, differs**: DLC1's Sebenco ships `IceCaveTEST` and no `cf_icetunnel`. **Omega:
+checked, differs**: `rt_icetunnel`, a refraction (its page).
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `sebenco-climb/lap-17` | 0.125 | 0.070 |
+| `sebenco-climb/lap-83` | 0.116 | 0.069 |
+| `sebenco-climb/lap-67` | 0.051 | 0.032 |
+| `sebenco-climb-reverse/grid` | 0.141 | 0.085 |
+| `sebenco-climb-reverse/lap-67` | 0.079 | 0.034 |
+| `sebenco-climb-reverse/lap-33` | 0.064 | 0.054 |
+
+All twelve Sebenco places get better. Pinned by `hd_snow_rock_lit_path` (both laws, no game content),
+`hd_snow_rock_ground_truth` and `hd_lightmapped_albedo_ground_truth`.
+
+## Ubermall's road reads its normal map on unit 2 (2026-12-27, `hd-obvious`)
+
+`d_s_n_r` and `d_s_n_r_uvflip`, block #7 (`@0xab10`, `@0x6190`): `@0x00 TEX R3.xyz, f[TC4] unit2`, `2t - 1` on all
+three lanes into the tangent frame, and every light term after it takes that normal. `mesh::rcs::hull_normal`
+looked at unit 1 alone, which here is `D_Specular_A_Reflection`, so 232 submeshes of road and wall (its census
+row) were lit flat. The road's wide grey band, its grooves and its thin bright lines are in `ds_surface_plain_n`: the picture
+holds three plain stripes. The normal map now goes third and the specular map fourth
+(`alpha_emissive::specular_reflection`'s bumped path). Confidence 95: read to the instruction, and the picture agrees.
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `ubermall/lap-67` | 0.093 | 0.057 |
+| `ubermall/lap-17` | 0.094 | 0.080 |
+| `ubermall-reverse/lap-17` | 0.083 | 0.039 |
+| `ubermall-reverse/lap-67` | 0.075 | 0.063 |
+| `ubermall-reverse/lap-33` | 0.065 | 0.056 |
+
+None of the twelve Ubermall places gets worse. Pinned by
+`ubermalls_road_binds_its_normal_map_beside_its_specular_map`. **Omega: checked, applies, not wired** (169 chunks of
+`d_s_n_r` and `d_s_n_r_displacment_2out` draw generic there). **2048: checked, applies, not wired**: DLC1 ships the file; its
+Vita program was not read.
+
+## The tunnel glass reads encoded values along a bent normal (2026-12-27, `hd-obvious`)
+
+Vineta K's panes were too dark, too contrasty and too flat (`vineta-k/lap-67`). Three faults in
+"The behind-the-glass target is drawn", all in how the glass reads its target:
+
+1. **The grab is the stored value, not light (90).** The glass binds the target with address word `0x60030303`, gamma
+   nibble 0 (read live, that section), and the scene's programs encode to sRGB on write (`SET_SHADER_PACKER` 1,
+   [renderer.md](../ghidra/functions/ps3-hdfury-eu/renderer.md)). It is the surface the sea reads raw
+   ([water.md](../rendering/water.md), "The planar reflection, drawn"), which already had this rule. Ours decoded it.
+   The packer word on the 640x360 pass itself was not read; the picture settles it: the sky through the top left
+   pane, `(60, 130, 140)` in the original, was `(25, 75, 90)`.
+2. **The sample point follows the hex normal map (95).** Unit 0's A/G map with `z` rebuilt (`@0x00` to `@0x1a`) bends the
+   normal the point is pushed along, and the light takes it too. This is the rippled look of the panes. HD now sets the flag 2048's
+   glass has (`Surface::Refraction::bent`).
+3. **`cl_tunnelrefraction`'s grab counts once, not twice (90).** Both programs double the grab (`mt` `@0x41`, `cl` `@0x48`) and
+   both halve the sum. The earlier reading took `cl`'s `x2` and missed `mt`'s and the `/2`.
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `vineta-k/lap-67` | 0.088 | 0.052 |
+| `vineta-k/lap-33` | 0.053 | 0.050 |
+| `vineta-k-reverse/lap-17` | 0.093 | 0.057 |
+| `vineta-k-reverse/lap-33` | 0.097 | 0.067 |
+| `vineta-k-reverse/lap-50` | 0.042 | 0.034 |
+| `vineta-k-reverse/lap-69` | 0.058 | 0.047 |
+
+None of the twelve Vineta K places gets worse. Pinned by `only_2048s_glass_squares_the_texel_it_grabs` (the encoded row, no
+game content) and `the_hex_glass_bends_with_its_normal_map`. **Not drawn:** `cl`'s own normal map (an RGB map, 48 triangles) and
+the target's 5-6-5 rounding. **2048: checked, differs**: its glass squares what it reads and already bends. **Omega: checked,
+differs**: it draws 2048's record over a float target.

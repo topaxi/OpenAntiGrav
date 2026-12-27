@@ -291,11 +291,11 @@ c25094414494ed36	matcher:glow_layer
 c449d8221a5be39c	generic
 c56d6f3f1de60bbe	generic
 c58d99b0e113f9b0	generic
-c59abc3542f4fd4d	generic
+c59abc3542f4fd4d	matcher:emissive_add
 c60e431831a4a5d2	generic
 c62904b5d99143ee	generic
 c6948e350b6a70ed	generic
-c6d8d16a953e2c38	generic
+c6d8d16a953e2c38	matcher:emissive_add
 c747f7b6cb2a6bfa	generic
 c777fdcf7b5dc3cc	generic
 c7bd7bb1755802bf	matcher:glass_reflect_opacity

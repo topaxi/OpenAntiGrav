@@ -249,6 +249,15 @@ impl Lens {
         }
     }
 
+    /// A capture's pin: the glass wiped and the emitter off, as the original's is under cover.
+    pub fn wipe(&mut self) {
+        *self.pool = System::new();
+        self.emitting = false;
+        self.count = 0.0;
+        self.target = 0.0;
+        self.timer = 0.0;
+    }
+
     /// One frame. `wind` is the world wind of `node+0x410`, `camera` the lens.
     pub fn advance(&mut self, dt: f32, clock: f32, camera: Frame, wind: Vec3) {
         let Some(effect) = &mut self.effect else {

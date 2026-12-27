@@ -178,7 +178,8 @@ fn the_boxed_search_finds_what_a_walk_over_every_point_finds() {
     // Two paths that cross and repeat points, so that ties happen.
     let paths: Vec<CagePath> = (0..2)
         .map(|path| {
-            let points: Vec<Vec3> = (0..101)
+            // Over two stretches of boxes, and a part of a third.
+            let points: Vec<Vec3> = (0..2 * STRETCH * RUN + 45)
                 .map(|i| {
                     let t = (i % 50) as f32;
                     Vec3::new(

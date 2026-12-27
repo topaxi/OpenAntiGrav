@@ -52,6 +52,7 @@ pub mod names;
 pub mod offered;
 mod picks;
 mod reach;
+pub mod tally;
 mod tournament;
 mod turns;
 
@@ -181,6 +182,8 @@ struct Room {
     /// The owner's machine runs the race: the room takes no server slot, its reference
     /// edition is the owner's, and it closes when the owner leaves.
     hosted: bool,
+    /// A race of this room came up at least once ([`tally`]).
+    raced: bool,
     /// The race mods a server room races, fixed by the person who made it. A player-hosted room
     /// races its owner's edition instead and leaves this empty.
     mods: Vec<RaceMod>,
@@ -233,6 +236,7 @@ pub struct Rooms {
     reaching: BTreeSet<ClientId>,
     /// The lobby was asked to stop ([`closing`]).
     closing: bool,
+    tally: tally::Tally,
 }
 
 /// A refusal and the line that goes with it.
@@ -284,6 +288,7 @@ impl Rooms {
             now: 0,
             reaching: BTreeSet::new(),
             closing: false,
+            tally: tally::Tally::default(),
         }
     }
 
@@ -993,6 +998,7 @@ impl Rooms {
             armed: false,
             banned: Vec::new(),
             hosted,
+            raced: false,
             mods: choice.mods.clone(),
             tournament: None,
         };
@@ -1001,6 +1007,7 @@ impl Rooms {
             person.room = Some(room.id);
         }
         self.rooms.push(room);
+        self.tally.opened += 1;
         self.push_room(self.rooms.len() - 1);
         self.say_choice(id, choice);
         Ok(())
@@ -1334,6 +1341,7 @@ impl Rooms {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
         self.free_slot(id, false);
+        self.count_closed(index);
         self.rooms.remove(index);
         self.push_queue();
     }

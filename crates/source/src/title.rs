@@ -231,7 +231,7 @@ pub fn is_vpk(source: &str) -> bool {
             .extension()
             .is_some_and(|x| x.eq_ignore_ascii_case("vpk"));
     }
-    path.is_file() && oag_disc::vpk::is_package(path)
+    oag_disc::mount::is_file(path) && oag_disc::vpk::is_package(path)
 }
 
 /// Why the `.vpk` `source`, which did not open (`error`), did not.

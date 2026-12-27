@@ -78,32 +78,15 @@ impl Session {
         let shell = self.shell.as_ref()?;
         let table = shell.title.pause_menu?;
         let stage = self.pausing_race()?;
-        let authored = table.screen_for(pause_mode(stage));
-        let find = |name: &str| {
-            shell
-                .pause_screens
-                .screens
-                .iter()
-                .find(|screen| screen.name() == name)
-        };
-        let screen = find(authored.name)?.clone();
-        let opened: Vec<_> = authored
-            .rows
-            .iter()
-            .filter_map(|row| row.opens)
-            .filter_map(|name| Some(find(name)?.clone()))
-            .collect();
-        let sprites = std::iter::once(&screen)
-            .chain(&opened)
-            .flat_map(oag_ui_screens::pause::PauseScreen::sprite_srcs)
-            .collect::<std::collections::BTreeSet<_>>()
+        let screens = shell.pause_screens.for_mode(table, pause_mode(stage))?;
+        let sprites = screens
+            .sprite_srcs()
             .into_iter()
             .filter_map(|src| Some((src.to_string(), shell.sprites.get(src)?)))
             .collect();
         Some(crate::app::menu_stage::PauseView {
             card: Self::pause_card(stage, shell),
-            screen,
-            opened,
+            screens,
             table,
             sprites,
         })

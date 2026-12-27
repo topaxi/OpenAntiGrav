@@ -27,7 +27,8 @@ use oag_ui::pointer::Pointer;
 use super::pointer::in_grid;
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
-use crate::render::{from_grid, inset::inset_point};
+use crate::render::from_grid;
+use oag_hud::safe_area::inset_point;
 
 /// The hints on screen, with what a pointer needs to land on them.
 struct OnScreen<'a> {
@@ -103,20 +104,8 @@ impl super::Session {
                 EndRace::Touch(_) | EndRace::Pure(_) => return None,
             },
             Stage::Launcher(stage) => (
-                // Where the footer's draws went (`launcher_stage::reach`).
-                Cow::Owned(
-                    crate::launcher::hints(&stage.launcher)
-                        .into_iter()
-                        .map(|mut hint| {
-                            // The cards' layout already reaches the window's edges.
-                            if stage.launcher.route_screen().is_none() {
-                                let reach = crate::app::launcher_stage::reach(picture);
-                                hint.rect = reach.moved(hint.rect);
-                            }
-                            hint
-                        })
-                        .collect(),
-                ),
+                // The chooser's layout already reaches the window's edges.
+                Cow::Owned(crate::launcher::hints(&stage.launcher)),
                 oag_display::space::Space::PSP,
                 1.0,
             ),

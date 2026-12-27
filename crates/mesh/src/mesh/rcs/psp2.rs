@@ -47,6 +47,7 @@ use oag_rcs::rcsmodel::psp2::lighting_only;
 
 mod alpha_emissive;
 mod alpha_product;
+mod banner_art;
 mod banner_skin;
 mod bind;
 mod cannon_bolt;
@@ -56,6 +57,7 @@ mod crowd;
 mod crowd_rigs;
 mod cube;
 mod decal_lerp;
+mod draw_order;
 mod electricity;
 mod emissive_add;
 mod eq;
@@ -65,6 +67,7 @@ mod glass_reflect_opacity;
 mod glow;
 mod holo_billboard;
 mod hull_colour;
+mod light_cone;
 mod lit_alpha;
 mod normal_map;
 mod nova_phong;
@@ -78,6 +81,7 @@ pub mod refraction;
 pub mod refraction_only;
 mod report;
 mod road;
+mod rock_floor;
 mod shield_lightning;
 mod sky_reflection;
 mod snow;
@@ -89,9 +93,11 @@ mod two_taps;
 mod uv_flip;
 mod uv_keys;
 mod vertex_blend;
+mod vertex_lit;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
+mod window_glass;
 mod zone_lights;
 pub mod zone_tags;
 
@@ -439,6 +445,7 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let cones = light_cone::plan(&decoded, ps4, &mut glow.emissive);
     // The `alpha_emissive` families add the picture's alpha times `glowtinrt` after the light.
     alpha_emissive::plan(
         &decoded,
@@ -567,6 +574,34 @@ fn build_scanned(
             &mut report,
         )
     };
+    // 2048's reflective windows with a lit-pane glow (`psp2::window_glass`).
+    let panes = {
+        let taken: Vec<bool> = (0..decoded.materials.len())
+            .map(|m| {
+                let m = Some(m);
+                glow.role(m) != 0
+                    || twin.of(m).is_some()
+                    || emissive_add.of(m).is_some()
+                    || tarmac.of(m).is_some()
+                    || chevron.of(m).is_some()
+                    || clocked.role(m) != 0
+                    || (crowd.role(m) | glass.role(m) | sea.role(m) | window.role(m)) != 0
+            })
+            .collect();
+        window_glass::plan(
+            &decoded,
+            ps4,
+            &taken,
+            &mut glow.emissive,
+            &mut pictures,
+            &mut *textures,
+            &mut report,
+        )
+    };
+    // The windows' sky reflection, where the circuit ships it (`psp2::sky_reflection`).
+    if panes.any() {
+        model.sky_reflection = sky_reflection::baked(label, &mut *textures);
+    }
     // The lightmapped Phong law's exponent, tint and fourth picture (`psp2::nova_phong`).
     let phong = nova_phong::plan(
         &decoded,
@@ -575,13 +610,17 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let floor = rock_floor::plan(&decoded, ps4, &mut glow.emissive);
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
+    let vertex_lit = vertex_lit::plan(&decoded, ps4, &mut *textures);
     let unlit_emissive = vita_slots::unlit_emissive(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
         vita_slots::vita_emistint_slots(&decoded, ps4, &vertex_tinted, &mut glow.emissive);
+    let edges = vita_slots::glowing_edges(&decoded, ps4, &mut glow.emissive);
+    let edge_of = |m: Option<usize>| m.and_then(|m| edges.get(m)).copied().unwrap_or(0);
     // Weapon pads' bars: an entry per pad.
     let pad_bars = circuit_pads::PadBars::plan(
         &decoded,
@@ -722,6 +761,14 @@ fn build_scanned(
                 Lighting::UNLIT,
             ),
             None if sign_glow => ([1.0; 4], 0.0, role, Lighting::UNLIT),
+            None if cones.of(submesh.material).is_some() => (
+                [1.0; 4],
+                0.0,
+                role | cones
+                    .of(submesh.material)
+                    .map_or(0, |c| c.slot << crate::mesh::slots::MATERIAL_SHIFT),
+                Lighting::UNLIT,
+            ),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (zone_tags::FOG_FLAT, 0.0, role, Lighting::UNLIT)
@@ -762,6 +809,8 @@ fn build_scanned(
         // The diffuse alpha gates a window's reflection (`emissive_add`) and the glass's grab.
         let role = if emissive_add.alpha_gated(submesh.material)
             || glass.reads_picture_alpha(submesh.material)
+            || panes.picture(submesh.material).is_some()
+            || edge_of(submesh.material) != 0
         {
             role | crate::mesh::slots::DEFAULT
         } else {
@@ -774,41 +823,31 @@ fn build_scanned(
             .is_some_and(|m| unlit_emissive.get(m) == Some(&true))
         {
             lighting = Lighting::UNLIT;
+            report.unlit_picture_submeshes += usize::from(ps4 && !place.hidden);
         }
-        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
+        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit)
+            || clocked.unlit(submesh.material)
+            || edge_of(submesh.material) != 0
+        {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
         // **A vertex-lit surface**: a submesh whose declaration names `NOVAColor` and no
-        // lightmap. Its vertex program lays `scale * rgb + bias` on the baked colour and passes
-        // `a` on as the sun's mask, and its fragment program adds the two to the sun and
-        // multiplies the albedo - **no constant ambient** (docs/formats/2048-material-params.md,
-        // "Vertex-lit and lightmapped combines"). The marker rides `sun_mask`, which
-        // `shade.wesl` reads as `2 + mask`.
+        // lightmap. Its vertex program lays `scale * rgb^power + bias` (2048 has no power) on the
+        // baked colour and passes `a` on as the sun's mask, and its fragment program adds the two
+        // to the sun and multiplies the albedo - **no constant ambient**
+        // (docs/formats/2048-material-params.md, "Vertex-lit and lightmapped combines", and
+        // docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md, "The vertex-lit permutation").
+        // The marker rides `sun_mask`, which `shade.wesl` reads as `2 + mask`.
         let vertex_sign = submesh
             .material
             .is_some_and(|m| vertex_tinted.get(m) == Some(&true));
-        let nova_vertex = !ps4
-            && !vertex_sign
-            && lit > 0.5
-            && twin_here.is_none()
-            && !submesh.colours.is_empty()
-            && submesh.lightmap_texcoords.is_empty();
-        if nova_vertex {
-            lighting.ambient = false;
-        }
-        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {
             &submesh.colours
         } else {
             &submesh.vita_vertex_colour1
         };
-        let submesh_vertex_colour1 = vertex_colour1;
-        let engine_additive = submesh
-            .material
-            .and_then(|m| decoded.materials.get(m))
-            .is_some_and(|m| m.name.to_ascii_lowercase().contains("engine_additive"));
         let hull_factor = hull_colour.of(submesh.material)
             && lit > 0.5
             && twin_here.is_none()
@@ -816,6 +855,36 @@ fn build_scanned(
             && submesh.lightmap_texcoords.is_empty()
             && tarmac.of(submesh.material).is_none()
             && !glass.is_ice(submesh.material);
+        let nova_colours = if ps4 {
+            &submesh.ps4_nova_colour
+        } else {
+            &submesh.colours
+        };
+        // Omega's snow and tarmac roads write their own vertex channels.
+        let lit_by_nova = submesh
+            .material
+            .is_some_and(|m| vertex_lit.get(m) == Some(&true));
+        let nova_vertex = lit_by_nova
+            && !vertex_sign
+            && lit > 0.5
+            && twin_here.is_none()
+            && !(ps4 && hull_factor)
+            && !nova_colours.is_empty()
+            && submesh.lightmap_texcoords.is_empty()
+            && (!ps4 || snow.role(submesh.material) == 0)
+            && (!ps4 || tarmac.of(submesh.material).is_none());
+        if nova_vertex {
+            lighting.ambient = false;
+        }
+        report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
+        let submesh_vertex_colour1 = vertex_colour1;
+        let alpha_ramp = submesh
+            .material
+            .and_then(|m| decoded.materials.get(m))
+            .is_some_and(|m| {
+                m.name.to_ascii_lowercase().contains("engine_additive")
+                    || shield_lightning::is_shield(m)
+            });
         if hull_factor && !place.hidden {
             let name = submesh
                 .material
@@ -916,6 +985,9 @@ fn build_scanned(
             };
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
+            let (texcoord, texcoord2) = panes
+                .coordinates(submesh.material, submesh, i)
+                .unwrap_or((texcoord, texcoord2));
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (
@@ -940,7 +1012,7 @@ fn build_scanned(
             let texcoord2 = blend
                 .texcoord2(submesh.material, submesh.vita_vertex_colour1.get(i))
                 .unwrap_or(texcoord2);
-            let (colour, sun_mask) = match submesh.colours.get(i) {
+            let (colour, sun_mask) = match nova_colours.get(i) {
                 _ if hull_factor && vertex_colour1.get(i).is_some() => {
                     hull_colour::vertex(vertex_colour1[i])
                 }
@@ -981,9 +1053,10 @@ fn build_scanned(
                 }
                 _ => colour,
             };
-            // `2048_engine_additive`'s program reads `VertexColour1`'s alpha as the flame's ramp.
+            // `2048_engine_additive`'s program reads `VertexColour1`'s alpha as the flame's ramp,
+            // and the shield shells' multiply their output alpha by it.
             let colour = match submesh_vertex_colour1.get(i) {
-                Some(&[_, _, _, a]) if engine_additive => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
+                Some(&[_, _, _, a]) if alpha_ramp => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
                 _ => colour,
             };
             let colour = cube::coordinate(is_cube, submesh.vita_vertex_colour1.get(i), colour);
@@ -994,13 +1067,15 @@ fn build_scanned(
                     submesh.uv4_texcoords.get(i),
                 )
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
+            let (texcoord, texcoord2) = clocked
+                .cloud_coordinates(submesh.material, submesh.packed_texcoords.get(i))
+                .unwrap_or((texcoord, texcoord2));
+            let (lightmap_texcoord, texcoord2) = floor
+                .pairs(submesh.material, submesh.vita_vertex_colour1.get(i))
+                .unwrap_or((lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
-                .vertex_tint(
-                    submesh.material,
-                    submesh.vita_vertex_colour1.get(i),
-                    (colour, sun_mask),
-                )
+                .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))
                 .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
             // The one-pair sign's tint is its `VertexColour1`, interpolating as the varying does.
             let colour = match submesh.vita_vertex_colour1.get(i) {
@@ -1049,12 +1124,15 @@ fn build_scanned(
                     | clocked.role(submesh.material)
                     | glass.role(submesh.material)
                     | window.role(submesh.material)
+                    | panes.role(submesh.material)
                     | sea.role(submesh.material)
                     | blend.role(submesh.material)
                     | snow.role(submesh.material)
                     | weapon_glow.role(submesh.material)
                     | phong.role(submesh.material)
+                    | floor.role(submesh.material)
                     | holo.role(submesh.material)
+                    | edge_of(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()
@@ -1124,7 +1202,9 @@ fn build_scanned(
             look: crate::mesh::Look::of(
                 &mut model.looks,
                 crate::mesh::material::Material::of(
-                    holo.surface(submesh.material)
+                    cones
+                        .surface(submesh.material)
+                        .or_else(|| holo.surface(submesh.material))
                         .or_else(|| clocked.surface(submesh.material))
                         .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
@@ -1184,6 +1264,8 @@ fn build_scanned(
             &phong,
             &sea,
             &holo,
+            &cones,
+            &panes,
         ),
         pictures,
         &mut model,
@@ -1191,8 +1273,11 @@ fn build_scanned(
         textures,
         ps4,
     );
-    transparency::route(&decoded, &mut model, &mut report, ps4);
+    transparency::route(&decoded, &cones, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
+    if !ps4 {
+        draw_order::key(&decoded, &plan, &mut model);
+    }
     Ok((model, report))
 }
 

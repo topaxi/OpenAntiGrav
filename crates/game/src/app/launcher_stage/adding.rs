@@ -30,6 +30,10 @@ pub(super) struct Jobs {
     /// The documents the phone's picker handed over, by the stand-in path the launcher knows each
     /// by (no file exists there): read as streams, never moved.
     documents: HashMap<PathBuf, Document>,
+    /// Keeping and reading the files the player uses where they are.
+    in_place: Option<Task<(Vec<oag_ui_screens::shell::launcher::Candidate>, Vec<String>)>>,
+    /// The folder picker, then reading what is in the folder.
+    games_folder: Option<Task<Option<Vec<oag_ui_screens::shell::launcher::Candidate>>>>,
 }
 
 struct Copy {
@@ -89,6 +93,8 @@ impl Jobs {
             || self.copy.is_some()
             || self.folder.is_some()
             || self.register.is_some()
+            || self.in_place.is_some()
+            || self.games_folder.is_some()
     }
 
     /// Stops a copy, for a window that is closing.
@@ -102,6 +108,7 @@ impl Jobs {
 impl LauncherStage {
     /// Takes what the add workers finished and starts what the player asked for.
     pub(super) fn poll_add(&mut self) {
+        self.poll_shared();
         let launcher = &mut self.launcher;
         let jobs = &mut self.adding;
 
@@ -765,6 +772,8 @@ fn reload_mods() -> Option<Box<crate::mods::Mods>> {
         }
     }
 }
+
+mod shared;
 
 #[cfg(test)]
 mod tests;

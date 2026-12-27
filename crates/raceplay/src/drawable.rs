@@ -6,6 +6,7 @@
 
 use super::*;
 mod foliage;
+mod holo_card;
 mod instance;
 mod moving;
 mod pad_glow;
@@ -397,11 +398,17 @@ impl Drawable {
     ) {
         // Slot 0 is the white fallback, so a texture slot n binds group n + 1.
         let slot = texture_slot + 1;
+        // A holographic billboard's program reads its own scanlines and layer beside the card
+        // it is handed, so it keeps them (`docs/formats/rcsmaterial.md`, "The billboard cards
+        // keep the hologram's own pictures").
+        let holo = matches!(rest, Rest::Card { .. })
+            && holo_card::shows_a_hologram(&self.model, texture_slot);
         let (Some(bind), Some(own)) = (self.textures.get_mut(slot), self.materials.get(slot))
         else {
             return;
         };
         let rest = match rest {
+            Rest::Card { .. } if holo => own,
             Rest::Card { wrap } => self
                 .card
                 .get_or_insert_with(|| mesh_render::card_material(device, queue, view, wrap)),
@@ -518,6 +525,27 @@ impl Drawable {
         self.geometry.cursor(pass)
     }
 
+    /// Which of the model's spot lights the view being written holds, a bit per light.
+    pub(super) fn write_spot_visibility(&self, writes: &dyn oag_gpu::writes::Writes, mask: u32) {
+        self.zone_rebind.write_spot_visibility(writes, mask);
+    }
+
+    /// Which two spot lights this hull takes in the view being written, and which have a map.
+    pub(super) fn write_hull_spots(
+        &self,
+        writes: &dyn oag_gpu::writes::Writes,
+        taken: crate::spot_lights::Taken,
+        maps: [u32; 4],
+    ) {
+        let packed = oag_mesh::mesh::spot_bound(taken).map_or(0, |bound| bound as u32 + 1);
+        self.zone_rebind.write_hull_spots(writes, packed, maps);
+    }
+
+    /// Which of the model's spot lights have a shadow map in the view being written.
+    pub(super) fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
+        self.zone_rebind.write_spot_maps(writes, maps);
+    }
+
     /// Rebuilds bind group 2 with `stage`'s four textures - see
     /// `oag_mesh_render::mesh_render::zone::rebind`, which this forwards to.
     /// Everything else this drawable draws with (the pipeline, the
@@ -553,8 +581,10 @@ impl Drawable {
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// A sphere, in model space, that holds every vertex: the centre of the
-    /// vertices' own box and the distance to the farthest one.
+    /// A sphere, in model space, that holds every vertex an index names: the
+    /// centre of their box and the distance to the farthest one. **A vertex no
+    /// triangle uses does not count**: HD's hulls carry one to ten of them, up to
+    /// 268 units from a craft of twelve.
     ///
     /// **Computed here rather than read from [`Model::radius`]**, which is a
     /// sphere for a model built from `rcs` but only the largest half-extent of its
@@ -565,8 +595,9 @@ impl Drawable {
         *self.bound.get_or_init(|| {
             let positions = || {
                 self.model
-                    .vertices
+                    .indices
                     .iter()
+                    .filter_map(|&index| self.model.vertices.get(index as usize))
                     .map(|v| Vec3::from_array(v.position))
             };
             let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -820,6 +851,14 @@ impl Drawable {
         );
     }
 
+    /// The clock [`Self::write_anims`] last wrote the material tables at.
+    #[cfg(test)]
+    pub(super) fn material_clock_for_tests(&self) -> Option<f32> {
+        let bits = self.anims_at.load(std::sync::atomic::Ordering::Relaxed);
+        let bits = u32::try_from(bits.checked_sub(1)?).ok()?;
+        Some(f32::from_bits(bits))
+    }
+
     /// Samples every `Anim Transform` this model carries at `seconds` and
     /// uploads the matrix table the vertex shader indexes.
     ///
@@ -981,6 +1020,7 @@ impl Drawable {
         rgba: [f32; 4],
         tinted: &mut Vec<mesh::GpuVertex>,
     ) {
+        let rgba = shell_tint(&self.model.materials, rgba);
         tinted.clear();
         tinted.extend(self.model.vertices.iter().map(|v| {
             let mut out = *v;
@@ -1075,6 +1115,19 @@ impl Shows<'_> {
             && (self.hidden.is_empty()
                 || !self.hidden.contains(&oag_mesh::gantry::panel::key(draw)))
     }
+}
+
+/// The part of a tint that reaches `materials`' program. 2048's magnetic shield declares its
+/// `ShieldColour` with three components, so the fourth is `1` there
+/// (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+fn shell_tint(materials: &[mesh::material::Material], [r, g, b, a]: [f32; 4]) -> [f32; 4] {
+    let magnetic = materials.iter().any(|material| {
+        matches!(
+            material.surface,
+            mesh::material::Surface::MagneticShield { .. }
+        )
+    });
+    [r, g, b, if magnetic { 1.0 } else { a }]
 }
 
 /// One `LodGroup` switch per view a frame can draw ([`SceneBlocks::VIEWS`]).
@@ -1356,7 +1409,7 @@ mod tests {
 pub(super) mod draw;
 mod occlusion;
 mod overlay;
-pub(crate) use overlay::TrackCull;
+pub(crate) use overlay::{SourceList, TrackCull};
 mod ripple;
 mod stamp;
 

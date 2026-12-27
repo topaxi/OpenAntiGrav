@@ -53,6 +53,23 @@ pub fn lock<T>(mutex: &Mutex<T>) -> LockResult<MutexGuard<'_, T>> {
 /// committed as the stack grows into them.
 pub const BIG_STACK: usize = 16 << 20;
 
+/// Gives the calling thread less of a busy processor than every other thread of the game, for work
+/// nobody waits for. Linux and Android only: elsewhere the thread keeps its priority. It cannot be
+/// raised again, so call it on a thread made for such work.
+pub fn lower_priority() {
+    // On Linux the call with no process named is about the calling thread alone.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        use rustix::process::{getpriority_process, setpriority_process};
+        // From where the thread stands: a fixed value would raise one in a game started low.
+        let lowered =
+            getpriority_process(None).and_then(|now| setpriority_process(None, (now + 10).min(19)));
+        if let Err(error) = lowered {
+            log::debug!("a background thread keeps its priority: {error}");
+        }
+    }
+}
+
 /// Runs `job` on a new thread called `name` with a [`BIG_STACK`] stack, waits for it and returns
 /// its result. A panic in `job` is raised again here.
 ///
@@ -324,5 +341,21 @@ mod tests {
         let mutex = Mutex::new(1);
         *lock(&mutex).unwrap() += 1;
         assert_eq!(*mutex.lock().unwrap(), 2);
+    }
+
+    /// The calling thread alone: the game's others keep theirs.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_lowered_thread_is_the_only_one_lowered() {
+        let nice = || rustix::process::getpriority_process(None).unwrap();
+        let before = nice();
+        let lowered = std::thread::spawn(move || {
+            lower_priority();
+            nice()
+        })
+        .join()
+        .unwrap();
+        assert_eq!(lowered, (before + 10).min(19));
+        assert_eq!(nice(), before);
     }
 }

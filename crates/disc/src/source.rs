@@ -42,11 +42,11 @@ pub trait SectorSource: std::fmt::Debug + Send {
 
     /// Reads `count` consecutive sectors, returning them concatenated.
     ///
-    /// The default implementation reads one sector at a time, which is fine
-    /// because both implementations make repeated access to the same region
-    /// cheap: the raw reader is buffered, and the CHD reader caches the last
-    /// decompressed hunk, so a run of sectors within one hunk decompresses
-    /// once.
+    /// The default implementation reads one sector at a time, which is fine for
+    /// a source that makes repeated access to one region cheap: the CHD reader
+    /// caches the last decompressed hunk, so a run of sectors within one hunk
+    /// decompresses once. The raw reader overrides it with one read, since a
+    /// console pays for every request.
     fn read_sectors(&mut self, lba: u32, count: u32) -> Result<Vec<u8>> {
         check_range(self.sector_count(), lba, count)?;
         // Saturated, so a span past a 32-bit address space panics instead of wrapping short.

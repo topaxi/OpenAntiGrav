@@ -135,8 +135,9 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
     }
 }
 
-/// `ShipShield_Construct` takes `Data/Weapons2048` in 2048's modes, and the magnetic
-/// shell's alpha `0` (never read by its program) still settles the raised shield at `1`.
+/// `ShipShield_Construct` takes `Data/Weapons2048` in 2048's modes. Shell and sphere author alpha
+/// `0` there, which no program reads, so the raised colour settles at `0` and a Shield that ends
+/// takes its shell with it.
 fn the_cockpit_shield_loads_from_the_2048_folder(loaded: &race::Loaded) {
     assert!(
         loaded.report.iter().any(|line| {
@@ -148,8 +149,12 @@ fn the_cockpit_shield_loads_from_the_2048_folder(loaded: &race::Loaded) {
     let targets: Vec<_> = loaded.view.shield_targets.iter().flatten().collect();
     assert!(!targets.is_empty(), "no craft's shell authors a colour");
     assert!(
-        targets.iter().all(|colour| colour[3] == 1.0),
-        "a shield settles invisible: {targets:?}"
+        targets.iter().all(|colour| colour[3] == 0.0),
+        "an alpha the files do not author: {targets:?}"
+    );
+    assert_eq!(
+        loaded.view.shield_palette.colour_rate,
+        oag_fx::shield::CONTENT_2048_COLOUR_RATE
     );
 }
 
@@ -199,6 +204,8 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         // The grid is longer than the beam's range: the target is held ahead of the shooter.
         let body = race.core.sim.world.ships[0].physics.body;
         race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 40.0;
+        // The target's own driver may have raised a Shield, which takes the drain.
+        race.core.sim.world.ships[1].physics.shield_pickup_timer = 0.0;
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
         bursts.check(&race);
         drained = drained.max(race.damage_smokes_started_for_tests() - sparks);

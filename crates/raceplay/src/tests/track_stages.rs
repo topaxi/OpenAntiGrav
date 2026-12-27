@@ -26,16 +26,19 @@ fn the_shine_pass_is_drawn_before_the_blended_list() {
 }
 
 /// The circuit's blended list is put in the original's back-to-front order from the
-/// view's own depth plane; `None` would leave it in build order.
+/// view itself; `None` would leave it in build order.
 #[test]
 fn the_circuits_blended_list_is_depth_ordered() {
-    let plane = [0.0, 0.0, -1.0, 0.0];
+    let seen = oag_mesh::mesh::BlendedView {
+        depth_plane: [0.0, 0.0, -1.0, 0.0],
+        eye: [1.0, 2.0, 3.0],
+    };
     assert!(matches!(
-        track_blended(plane, None, false),
+        track_blended(seen, None, false),
         crate::Lists::Blended {
-            depth_plane: Some(p),
+            view: Some(v),
             between: None,
             foliage_depth: false,
-        } if p == plane
+        } if v == seen
     ));
 }

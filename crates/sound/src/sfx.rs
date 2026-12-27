@@ -263,7 +263,7 @@ pub(super) struct SfxVoices {
     /// Shurikens can be in flight and a slot index is each one's only stable
     /// handle. See [`Cue::ShurikenTravel`].
     shuriken_travel: TravelVoices,
-    /// `~QUAKETRAVEL`'s held voice, slot 0 of a [`TravelVoices`] for the race's
+    /// `~QUAKETRAVEL`'s held voices, one slot of a [`TravelVoices`] per front of the race's
     /// one wave. See [`Cue::QuakeTravel`].
     quake_travel: TravelVoices,
     /// `~LEACHATTACH`'s voices, one set per LeachBeam pool entry ([`LeachVoices`]),
@@ -342,7 +342,7 @@ impl Audio {
             autopilot_active,
             thrust_gated,
             sight,
-            quake_point,
+            quake_points,
             leach_beams,
         } = frame;
         let player_shielded = shielded.get(player_slot).copied().unwrap_or(false);
@@ -425,7 +425,7 @@ impl Audio {
         let scene = shots::Scene {
             listener: &listener,
             craft: &craft,
-            projectiles: &projectiles,
+            projectiles: &projectiles.slots,
             ship_exponent: banks.ship_exponent(&listener, &craft),
         };
         self.output.with_mixer(|mixer| {
@@ -782,12 +782,13 @@ impl Audio {
             // engines below do. The one-shot endings (`*HITWALL`/`*HITSHIP`, never
             // both) are separate `CueEvent`s with their impact point, pushed from
             // `crates/raceplay/src/tick.rs`.
+            let flying = projectiles.occupied();
             voices.plasma_travel.tick(
                 mixer,
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::PlasmaTravel,
                 banks.reach(Cue::PlasmaTravel),
                 // The rising edge: charge reached zero this tick
@@ -800,7 +801,7 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::RocketTravel,
                 banks.reach(Cue::RocketTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Rocket),
@@ -811,7 +812,7 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::MissileTravel,
                 banks.reach(Cue::MissileTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Missile),
@@ -823,23 +824,25 @@ impl Audio {
                 banks,
                 &mut voices.rng,
                 &listener,
-                &projectiles,
+                (projectiles, flying),
                 Cue::ShurikenTravel,
                 banks.reach(Cue::ShurikenTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Shuriken),
                 |p| Some(p.position),
             );
-            // `~QUAKETRAVEL`: one held voice at the wave's road midpoint ([`Cue::QuakeTravel`]).
-            voices.quake_travel.follow(
-                0,
-                quake_point,
-                mixer,
-                banks,
-                &mut voices.rng,
-                &listener,
-                Cue::QuakeTravel,
-                banks.reach(Cue::QuakeTravel),
-            );
+            // `~QUAKETRAVEL`: one held voice at each front's road midpoint ([`Cue::QuakeTravel`]).
+            for (front, point) in quake_points.into_iter().enumerate() {
+                voices.quake_travel.follow(
+                    front,
+                    point,
+                    mixer,
+                    banks,
+                    &mut voices.rng,
+                    &listener,
+                    Cue::QuakeTravel,
+                    banks.reach(Cue::QuakeTravel),
+                );
+            }
 
             // `~LEACHATTACH`, one held loop per **locked** beam, which outlives
             // `Beam::connected` through the disconnect linger ([`Cue::LeachAttach`]).

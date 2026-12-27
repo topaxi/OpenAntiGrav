@@ -57,6 +57,7 @@ fn flat_floor(surface: Surface) -> CollisionWorld {
 fn fixture() -> Handling {
     Handling {
         eliminator_flip_time: None,
+        immovability: 0.0,
         airbrake: Airbrake {
             // XML 20, 100.
             amount: 0.002,

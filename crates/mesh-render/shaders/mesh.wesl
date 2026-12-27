@@ -93,7 +93,6 @@ fn vertex(in: VertexInput) -> VertexOutput {
     }
     out.colour = in.colour;
     out.lit_light.x = min(in.lit, 1.0);
-    out.glow = in.glow;
     // **A PSP hull (Pulse, Pure), lit the way the GE lights it**: per vertex, the circuit's
     // own ambient plus each directional light's `N . L`, clamped to `0..1` and
     // carried to the fragment as the vertex colour the texel is modulated by.
@@ -197,6 +196,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // A node-bound or skinned circuit draw is given no light (`oag_mesh::mesh::UNLIT_BOUND`,
     // one past the index it packs).
     let bound_word = quake_word >> 1u;
+    out.glow = vec2<f32>(in.glow, f32(bound_word));
     out.spu_light = vec3<f32>(0.0);
     if bound_word != 0x400000u {
         out.spu_light = spu_light_sum(out.world, out.normal, light_select_mask(bound_word));
@@ -240,12 +240,12 @@ fn blend_out(in: VertexOutput) -> vec4<f32> {
         // A fin adds its lit colour times `(y * b)^2`, faded by the fog rather than towards it
         // (`zone_fin`).
         let weight = in.lightmap_texcoord.z * in.lightmap_texcoord.z;
-        let clear = fogged(shade_out.colour, in.world, in.view_depth, in.slots)
-            - fogged(vec3<f32>(0.0), in.world, in.view_depth, in.slots);
+        let clear = fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x)
+            - fogged(vec3<f32>(0.0), in.world, in.view_depth, in.slots, in.lightmap_texcoord.x);
         return vec4<f32>(target_out(clear * weight), 1.0);
     }
     return vec4<f32>(
-        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
         shaded.a
     );
 }
@@ -261,7 +261,7 @@ fn fs_main_blend_velocity(in: VertexOutput) -> BlendMrtOutput {
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return BlendMrtOutput(
         vec4<f32>(
-            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
             shaded.a
         ),
         vec4<f32>(velocity_of(in), 0.0, shaded.a),
@@ -307,7 +307,7 @@ fn alpha_test_out(in: VertexOutput) -> vec4<f32> {
     }
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return vec4<f32>(
-        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+        target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
         stamped_alpha(in, shaded.a)
     );
 }
@@ -359,7 +359,7 @@ fn fs_main_alpha_test_velocity(in: VertexOutput) -> MrtOutput {
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
     return MrtOutput(
         vec4<f32>(
-            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
+            target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots, in.lightmap_texcoord.x), shade_out.after_fog)),
             stamped_alpha(in, shaded.a)
         ),
         velocity_of(in),

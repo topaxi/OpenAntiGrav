@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pure]
-updated: 2026-11-30
-summary: "Open on the Pure grid pairs: a missing banner and billboard, other screen pictures, a darker now-playing fade, a bright last row"
+updated: 2026-12-26
+summary: "Open on the Pure grid pairs: a Sol 2 card's animation frame, a darker now-playing fade, a bright last row"
 size: S (30)
 ---
 
@@ -12,16 +12,16 @@ Seen on the twelve `data/reference/compare-page/pure-psp/` Time Trial pairs, by 
 
 ## Open
 
-- Citta Nuova: the original draws a blue and white banner behind the centre building; ours does not.
-- Sol 2: the original draws a billboard top left, behind the `CURRENT` clock; ours draws sky there.
+- Sol 2: at the original's advert seed all six slots hold the original's models, but the card left of the grid is at
+  another frame of its own animation (green and an orange band where the original shows dark shapes). Which clock
+  drives a card model on Pure is not read.
 - Sinucit: the screens above the chevrons show another picture than the original's (possibly only the animation
-  phase).
+  phase; not re-read since the seed was wired).
 - Sebenco Climb: the fading now-playing lines read light grey on the original and dark with a halo on ours.
 - Vineta K: ours' row 270 is lighter than the rows around it (grey about 85 against 43 at x 100); the original's is
   not.
 
 ## Next Steps
 
-1. For the banner and billboard, find the batches in a GE list of each state (`scripts/psp-ge-dump.py`) and check
-   whether ours' draw list carries them.
+1. For the Sol 2 card, read what clock the card pass hands its model and compare ours' scenery clock.
 2. For the now-playing fade, record the original's two text passes' alphas during the fade.

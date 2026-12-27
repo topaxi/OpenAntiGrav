@@ -421,7 +421,7 @@ Orange2048 while held), the launch carries it
 (medal targets, shield pools, opponent skill; the card shows what the race is judged on). **The pause screen's box is
 inert** (it takes the tap and does nothing): ours fixes the rung at launch, so the pause names the rung the race runs
 at. **Omega: checked, differs** for the rung and the `_BW` emblem: its HD campaign runs HD's `PI001` front end with
-HD's own difficulty screens (Easy by default on HD, `oag_game::campaign::with_opening_difficulty`) and no 2048 card or
+HD's own difficulty screens (Easy by default on HD, `oag_raceplay::campaign::screens::with_opening_difficulty`) and no 2048 card or
 `Callout`. The cell card's leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages differ from 2048's and are **not
 read in full**: ours draws 2048's two for them.
 

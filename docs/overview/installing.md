@@ -25,8 +25,9 @@ newest numbered release. The names below are for 0.5.0.
 | **Mac** (Apple Silicon, macOS 11 or newer) | `OpenAntiGrav-0.5.0-macos-arm64.zip` | Unzip, move `OpenAntiGrav.app` to Applications. It is not notarized: the first launch needs Open Anyway in System Settings, Privacy & Security (macOS 15) or right-click, Open (older). See [macOS](../tools/macos.md). |
 | **Arch Linux** | the AUR packages `openantigrav-bin` or `openantigrav-git` | Install like any AUR package, once they are published. |
 
-**Linux needs** a Vulkan graphics driver, the PipeWire and ALSA libraries,
-glibc 2.35 or newer and the libstdc++ of GCC 12 or newer.
+**Linux needs** a Vulkan graphics driver, the ALSA library, the PipeWire library
+(the AppImage brings its own if you have none), glibc 2.35 or newer and the
+libstdc++ of GCC 12 or newer.
 
 **No FUSE, or the AppImage will not mount?** Take the `.tar.gz` of the same name.
 Unpack it, keep the `mods` folder beside `oag-game`, and run `oag-game`.
@@ -699,7 +700,7 @@ do not expect a finished game outside Pulse.
 | `This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.` | The image is the encrypted redump dump, which this program does not decrypt. Use a decrypted image of your own disc or an extracted game folder. With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
 | The intro has no picture, and the log line `... will not decode, so it has no picture` | The movie would not decode (`--no-video` gives no picture too, and logs nothing). Report the line. The game is otherwise fine |
 | Window opens black, or no window | Vulkan driver missing or broken. The terminal prints a `renderer: vulkan: ...` line naming the adapter. A CPU adapter such as `llvmpipe` works but is slow |
-| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` | Install the PipeWire client library from the table in section 1 |
+| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` | Install the PipeWire client library from the table in section 1. An AppImage brings its own copy, except a 0.5.0 one downloaded before 2026-12-26: download it again |
 | A `frame: 50 ms` warning, then `frame: N more over 40 ms in the last 5.0 s` every few seconds | Frames are running slow, most often on a CPU renderer. Lower RENDER SCALE in the options |
 
 If something else fails, the log file named above has the detail. Include it

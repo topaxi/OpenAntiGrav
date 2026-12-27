@@ -39,7 +39,7 @@ pub fn apply_record_target(
 /// the ghost row, and whether the title's clock counts up.
 pub fn dress_record_target(
     target: &mut Option<oag_hud::RecordTarget>,
-    player: &crate::settings::Player,
+    player: &oag_ui_screens::player::Player,
     total_counts_up: bool,
 ) {
     if let Some(target) = target {
@@ -415,11 +415,7 @@ impl HudCount<'_> {
     pub fn text<'a>(&'a self, strings: &'a oag_ui::language::StringTable) -> Option<String> {
         match self {
             Self::Resume(text) => Some((*text).to_string()),
-            Self::Start(word) => strings.get(word.string).map(|full| {
-                full.chars()
-                    .take(word.typed.unwrap_or(usize::MAX))
-                    .collect()
-            }),
+            Self::Start(word) => word.text(strings),
         }
     }
 }

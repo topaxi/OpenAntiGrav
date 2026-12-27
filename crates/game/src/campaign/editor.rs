@@ -293,6 +293,9 @@ pub struct Editor {
     seed: u32,
     /// The lowest and highest class index a filled cell draws, inclusive.
     bounds: (usize, usize),
+    /// What each circuit of `choices.tracks` calls each class, where it has its own names
+    /// ([`crate::class_names`]); empty where no circuit does.
+    circuit_classes: Vec<Vec<Option<String>>>,
 }
 
 /// Where a slot's hex stands, in hex-widths and hex-heights: odd columns half a
@@ -321,7 +324,16 @@ impl Editor {
             progression: 0,
             seed: 1,
             bounds: (0, classes.saturating_sub(1)),
+            circuit_classes: Vec::new(),
         }
+    }
+
+    /// The names the circuits' own class names replace, per circuit and class in the order of
+    /// the choices.
+    #[must_use]
+    pub fn with_circuit_classes(mut self, names: Vec<Vec<Option<String>>>) -> Self {
+        self.circuit_classes = names;
+        self
     }
 
     /// Takes the words the screen shows from `say` (a string id and its English).
@@ -531,7 +543,9 @@ impl Editor {
             Field::Mode => self.say(MODES[draft.mode].1, MODES[draft.mode].2),
             Field::Circuit => pick(&self.choices.tracks, draft.track),
             Field::Class if MODES[draft.mode].0 == "zone" => "-".to_string(),
-            Field::Class => pick(&self.choices.classes, draft.class),
+            Field::Class => (self.circuit_classes.get(draft.track))
+                .and_then(|names| names.get(draft.class).cloned().flatten())
+                .unwrap_or_else(|| pick(&self.choices.classes, draft.class)),
             Field::Team => match draft.team {
                 0 => self.say("OAG_EDITOR_TEAM_CHOOSE", "PLAYER CHOOSES"),
                 n => pick(&self.choices.teams, n - 1),

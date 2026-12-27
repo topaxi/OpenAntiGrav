@@ -107,7 +107,7 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
     # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
     # has no frames).
-    "crates/game/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
+    "crates/raceplay/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
     # `poll` and `read_into`: the `screen-scan` job (and `Catalogue::load` at start-up, before
     # the first frame).
     "crates/game/src/screen.rs": ("poll", "read_into"),
@@ -155,7 +155,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/boot/roster.rs": 4,
     "crates/game/src/boot/scene.rs": 2,
     "crates/game/src/boot/screens.rs": 3,
-    "crates/game/src/campaign.rs": 13,
+    "crates/game/src/campaign.rs": 6,
     "crates/game/src/campaign/custom.rs": 1,
     "crates/game/src/campaign/medal_art.rs": 1,
     "crates/game/src/campaign/pure_art.rs": 1,
@@ -166,7 +166,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/capture/video.rs": 1,
     "crates/game/src/custom_tracks/cache.rs": 1,
     "crates/game/src/endrace.rs": 5,
-    "crates/game/src/endrace/pure.rs": 2,
     "crates/game/src/endrace/touch.rs": 1,
     "crates/game/src/flyer.rs": 1,
     "crates/game/src/flyer/shell.rs": 2,
@@ -177,7 +176,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/loading/track.rs": 2,
     "crates/game/src/music_state.rs": 1,
     "crates/game/src/prefetch.rs": 1,
-    "crates/game/src/preview.rs": 7,
+    "crates/game/src/preview.rs": 4,
     "crates/game/src/preview/psp2_scene.rs": 5,
     "crates/game/src/preview/track_model.rs": 1,
     "crates/game/src/profile.rs": 2,
@@ -195,6 +194,7 @@ BASELINE: dict[str, int] = {
     "crates/raceplay/src/adverts.rs": 1,
     "crates/raceplay/src/assets.rs": 9,
     "crates/raceplay/src/breadcrumbs.rs": 2,
+    "crates/raceplay/src/campaign.rs": 3,
     "crates/raceplay/src/catalogue.rs": 3,
     "crates/raceplay/src/catalogue/modes.rs": 1,
     "crates/raceplay/src/demo_overlay.rs": 2,
@@ -217,6 +217,8 @@ BASELINE: dict[str, int] = {
     "crates/raceplay/src/score_law.rs": 1,
     "crates/raceplay/src/sh_probes.rs": 1,
     "crates/raceplay/src/shadow.rs": 1,
+    "crates/raceplay/src/ship_select/hull.rs": 1,
+    "crates/raceplay/src/ship_select/show.rs": 2,
     "crates/raceplay/src/stages.rs": 1,
     "crates/raceplay/src/taken_effects.rs": 1,
     "crates/raceplay/src/track_panel.rs": 2,
@@ -235,7 +237,9 @@ BASELINE: dict[str, int] = {
     "crates/sound/src/sfx/xfade.rs": 2,
     "crates/ui/src/font.rs": 2,
     "crates/ui/src/language/load.rs": 6,
+    "crates/ui-screens/src/shell/campaign.rs": 4,
     "crates/ui-screens/src/shell/endrace.rs": 1,
+    "crates/ui-screens/src/shell/endrace/pure.rs": 2,
     "crates/ui-screens/src/shell/fonts.rs": 6,
     "crates/ui-screens/src/shell/headings.rs": 1,
     "crates/ui-screens/src/shell/pause.rs": 3,

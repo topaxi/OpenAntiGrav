@@ -4,7 +4,7 @@
 //! one to [`MAX_VIEWPORTS`] is testable without a window. What draws into each
 //! rectangle is the caller's business: the scene is rendered once per rectangle
 //! with its own camera, and the aspect and field of view follow the rectangle
-//! through [`crate::camera::projection`] and [`crate::camera::fit_vertical_fov`].
+//! through [`oag_mesh::camera::projection`] and [`oag_mesh::camera::fit_vertical_fov`].
 //!
 //! # What is a reading of the original and what is chosen
 //!

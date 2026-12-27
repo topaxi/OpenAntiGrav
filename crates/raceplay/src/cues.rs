@@ -219,9 +219,9 @@ impl RaceSim {
         [a, b]: [usize; 2],
         contact: &oag_physics::pair::PairContact,
     ) {
-        let (point, impulse) = (contact.point, contact.impulse);
-        self.report_contact(a, point, contact.normal, impulse, true);
-        self.report_contact(b, point, -contact.normal, impulse, true);
+        let point = contact.point;
+        self.report_contact(a, point, contact.normal, contact.impulse_a, true);
+        self.report_contact(b, point, -contact.normal, contact.impulse_b, true);
     }
 
     /// Notes `slot`'s contact this tick as its [`ContactReport`].

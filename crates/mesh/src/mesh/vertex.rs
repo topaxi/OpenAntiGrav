@@ -212,6 +212,12 @@ impl TangentFrame {
 /// surface; see [`road_texture`].
 pub const ROAD_MARK: f32 = 1.0;
 
+/// [`GpuVertex::lightmap_texcoord`]`[0]` on a `.vex` vertex whose batch is drawn with fog
+/// disabled (`oag_vex::vex::Batch::takes_no_fog`). A `.vex` model binds a white 1x1 lightmap,
+/// so the coordinate samples nothing; the slot word has no free bit. `fog.wesl` tests for a
+/// value below half of this, which no authored lightmap coordinate reaches.
+pub const NO_FOG_MARK: f32 = -65536.0;
+
 /// Whether a texture's label names a road surface: the disc's own name for the
 /// tarmac, `Dsurface6_1.tga` on Fort Gale, so a name test and not a guess at
 /// geometry. Chosen, not measured: no field on the disc says "road", this reads

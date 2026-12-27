@@ -29,7 +29,7 @@ One-time setup: the pinned nightly the threaded module is built with
 wasm32-unknown-unknown`; `OAG_WEB_TOOLCHAIN` overrides the name, and the
 script says which it wants), the `wasm-bindgen` CLI at the exact version
 `Cargo.lock` pins (`cargo install wasm-bindgen-cli --version <v>`; the script
-says which), `wasm-opt` from binaryen (any recent release; 130 is what CI
+says which), `wasm-opt` from binaryen (any recent release; 134.a is what CI
 pins), and `node` for the codec module, whose build downloads its own compiler
 (the wasi-sdk release) and FFmpeg's tarball, both checked by hash ("Codecs"). The rest of the workspace stays on the pinned stable toolchain; the web
 build has a target directory of its own, `target/web-threads`, because its
@@ -1022,7 +1022,7 @@ curl -sI -H 'Origin: https://play.oag.topaxi.com' \
 The workflow: `build` checks out with the submodules (the official mods) and
 runs `scripts/build-web.sh` on `ubuntu-latest` with the
 pinned nightly (`nightly-2026-10-08`, `rust-src`, the wasm32 target),
-`wasm-bindgen` at the `Cargo.lock` version and binaryen 130 from their release
+`wasm-bindgen` at the `Cargo.lock` version and binaryen 134.a from their release
 tarballs, then uploads `target/web/dist` as the `web-dist` artifact;
 `deploy-cloudflare` downloads it, uploads the modules (above) and runs `cloudflare/wrangler-action@v4` with
 `pages deploy dist --project-name oag-play --branch main`, the token from
@@ -1700,10 +1700,10 @@ the tarball `crates/avcodec/build.rs` pins, configured for `wasm32` (`--target-o
 --arch=wasm32 --disable-asm --disable-pthreads`) with the decoders `atrac3p`,
 `binkaudio_dct`, `binkaudio_rdft`, `mpeg2video`, `ipu` and `bink`, and the desktop's shim
 `crates/avcodec/shim/oag_av.c`, linked as a WASI reactor against `wasi-libc` and
-compiler-rt. The whole toolchain is the wasi-sdk-34 release for the host (clang 23,
+compiler-rt. The whole toolchain is the wasi-sdk-35 release for the host (clang 23,
 `wasm-ld`, `llvm-ar`, the builtins and the sysroot; SHA-256 per host pinned in the
 script), so a local build and `pages.yml`'s use the same compiler and the host needs
-none. The script unpacks 236 MB of the 192 MB download into `target/web-avcodec/wasi`.
+none. The script unpacks 222 MB of the download into `target/web-avcodec/wasi`, the whole `include` tree among it: wasi-sdk 35 keeps the libc headers there, shared by every target.
 A build from empty caches took 43 s, and `target/web-avcodec/cache` keeps it. `scripts/check-web-avcodec.mjs` then opens every decoder by name under Node,
 and the build fails on one that does not open; configure ignores a misspelt
 `--enable-decoder` without a word. `scripts/build-web.sh` runs it and puts the module in

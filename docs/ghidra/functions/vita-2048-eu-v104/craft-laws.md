@@ -23,7 +23,7 @@ the medium slot.
 | `0x811d3164` | `Body_ApplyImpulseAtPoint` | 80 | `v(+0x90) += p * invMass`; `L(+0x200) -= M48 * cross(r, p) * body+0x424`; `omega(+0x1a0) = M160 * L`; HD's `0x000f6348` |
 | `0x811d30b0` | `Body_AddTorque` | 72 | the resolver's tail hands it the steer-away vector; HD's `0x000f5848` by position, body not read |
 | `0x811d3eaa` | `Body_ResolveContact` | 84 | [below](#the-wall-point-rate-is-body-local) |
-| `0x811d38f6` | `Body_ResolveContactPair` | 70 | the two-owner branch of the contact loop; only its point-velocity head was read |
+| `0x811d38f6` | `Body_ResolveContactPair` | 94 | the two-owner branch of the contact loop: [craft-pair-contact.md](craft-pair-contact.md) |
 | `0x811d41c4` | `Physics_StepWorld` | 78 | integrates each body (`0x811d2742`), then walks the contact array through `Collision_GetContact` into the two resolvers |
 | `0x8118b884` | `Collision_GetContact` | 84 | `index < world+0x7440 ? world + 0x440 + index * 0x38 : 0` |
 | `0x811a19fc` | `Collision_PairRestitution` | 84 | a switch over two material ids returning floats of one table; `0x8151fc34` for a craft (`0`) against ids `4`, `5`, `6` |

@@ -62,7 +62,7 @@ const SLOT_GLOW_BATCH: u32 = 8192u;
 // PSP's rule, the fragment's own alpha on a glow batch on the PS2's.
 fn stamp_value(in: VertexOutput, shaded_alpha: f32) -> f32 {
     let ps2 = select(0.0, shaded_alpha, (in.slots & SLOT_GLOW_BATCH) != 0u);
-    return mix(mix(in.glow, ps2, glow_texel), program_glow(in.glow, shaded_alpha), glow_program);
+    return mix(mix(in.glow.x, ps2, glow_texel), program_glow(in.glow.x, shaded_alpha), glow_program);
 }
 
 // The opaque and cutout pipelines' alpha: `1.0` as it always was, or the

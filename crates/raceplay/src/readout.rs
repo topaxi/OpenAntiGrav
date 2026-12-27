@@ -88,6 +88,7 @@ impl SimRace {
             craft: self.slot_team(slot).map(str::to_string),
             pilot_assist: self.sim.pilot_assist_shown(slot),
             mode: self.sim.world.mode(),
+            time_left_ticks: self.sim.eliminator_time_left(),
             kill_target: if self.sim.world.mode() == oag_race::Mode::Eliminator {
                 self.sim.eliminator_kill_target
             } else {

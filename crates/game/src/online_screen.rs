@@ -207,7 +207,15 @@ pub fn room_line(
     let mut line = format!(
         "{} / {} / {}",
         track.to_uppercase(),
-        room.settings.class.to_uppercase(),
+        {
+            let title = crate::class_names::title_named(&room.settings.title);
+            let circuit = if room.settings.track.is_empty() {
+                title.map_or("", |title| title.race.track)
+            } else {
+                &room.settings.track
+            };
+            crate::class_names::shown_or_own(title, circuit, &room.settings.class, strings)
+        },
         oag_net::series::mode(&room.settings.mode).map_or_else(
             || room.settings.mode.replace('_', " ").to_uppercase(),
             |mode| oag_ui::menu::mode_label(mode, strings).to_uppercase()

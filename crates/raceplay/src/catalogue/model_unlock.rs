@@ -3,7 +3,7 @@
 //! The attribute names are the ones the `<Unlock>` parser compares
 //! (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`): `Team`, `Grid`, `MedalCount`,
 //! `MedalCountHD`, `MedalCountFURY`, `Loyalty`, case-insensitively. Whether a row holds is
-//! `oag_game::unlock::ModelGate`'s, which needs the profile's records.
+//! `campaign::unlock::model_gate::ModelGate`'s, which needs the profile's records.
 
 use oag_tables::fexml::Node;
 
@@ -14,7 +14,7 @@ pub struct ModelUnlock {
     pub team: Option<String>,
     /// `loyalty`: the running total the team must reach.
     pub loyalty: Option<u32>,
-    /// `MedalCount`, `MedalCountHD` or `MedalCountFURY`: gold medals the profile must hold.
+    /// `MedalCount`, `MedalCountHD` or `MedalCountFURY`: medals of any colour the profile must hold.
     pub medals: Option<MedalCount>,
     /// `grid`: the campaign grid whose own points must be met, by name (`grid8`).
     pub grid: Option<String>,

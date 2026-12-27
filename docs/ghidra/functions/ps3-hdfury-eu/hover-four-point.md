@@ -133,10 +133,10 @@ give 131 escape rows (PHANTOM Feisar and Venom Harimau on Ubermall). Largest-onl
 90**. The `+0.02` escape-row bias is there too. The material
 type `2` skip and the magnet-lock gate are not ported (no row of this capture reaches them).
 Pulse and Pure keep the largest-only choice: whether Pulse's loop re-reads its heights between
-escapes is unread. **Omega and 2048: not checkable in this lane.** Both fly Pulse's two-point rig
-(`hover_rig: None`) until their own springs are read; the sum rides on the rig, so it waits for that: the loop the law lives in is not read on
-Omega yet, and 2048's hover is not located. Omega's `Craft_UpdateSurfaceProbes` (`0x0131b510`) carries HD's probe layout forward, so
-the same loop is the expected reading there.
+escapes is unread. **Omega: ported** with its rig (2026-12-21,
+[craft-update.md](../ps4-omega-eu/craft-update.md#craft_hoverfourpoint-is-hds)). **2048: not
+checkable in this lane**: it flies Pulse's two-point rig (`hover_rig: None`) until its own springs
+are read; its hover is not located.
 
 **The escape does not wait for contact (2026-10-20, `pulse-air-pitch`).** The translate at
 `0x000ee6ac` comes before the contact test at `0x000ee268`, so a probe under `1.0` moves the body
@@ -245,11 +245,10 @@ under `speed * R * 9 * 0.001 / 21.6` (`I_yy`) less `5 * w` damping: HD's `I_yy` 
 
 ## Omega and 2048
 
-- **Omega**: checked, applies, not wired. `Craft_UpdateSurfaceProbes` (`0x0131b510`) marches four
-  hull segments `+0x180..+0x1b0` to `+0x1c0..+0x1f0` with no speed test, hit bytes at
-  `+0x324..+0x327` and `0x60`-byte records from `+0x330`, then three more: HD's layout carried
-  forward. Its spring's share and probe offsets are not read; Omega's race keeps `hover_rig: None`
-  until they are.
+- **Omega**: ported (2026-12-21), as `oag_omega::race::HOVER_RIG`. Its `Craft_HoverFourPoint` (v1.07
+  `0x01344e30`) is this loop with this page's offsets and share, less the bank-to-yaw epilogue
+  ([craft-update.md](../ps4-omega-eu/craft-update.md#craft_hoverfourpoint-is-hds)), and one step of
+  ours from each frame of the running original lands on its next one.
 - **2048**: not checked in this pass (the Vita executable is open in Ghidra; its hover was not
   located).
 
@@ -378,8 +377,10 @@ sites is wired.
   `landing_rebound`). Omega's executable keeps the mask as an `imm32` (`mov edx,0x206040; bt` at
   `0x0150bb28` in `FUN_0150b8f0`, and in `FUN_015314b0` and `FUN_0157f360`); a compiler that folds
   the test another way would not show up in that search, so three is a floor. Its hover selector was
-  not located. Omega's race flies Pulse's two-point rig (`hover_rig: None`), so HD's ray
-  on it would be a hybrid nobody measured: not wired. Its Zone bank-to-yaw is inherited from HD (`30`).
+  not located there. **Ported since (2026-12-21)**: its v1.07 craft update tests `0x8181` on the mode less 6
+  before it turns the ray on and the brakes off (`0x01342f12`, `0x01341781`), with HD's `0.5` and `3.0`
+  ([craft-update.md](../ps4-omega-eu/craft-update.md#craft_hoverfourpoint-is-hds)); read, not flown live. Its Zone has no
+  bank-to-yaw.
 - **2048**: not checkable here. The v1.04 `eboot.elf` holds no `0x206040` literal (an ARM build would
   split it into `movw`/`movt`; not searched). The base package's ships are PFS-encrypted; the HD pack
   (`2048-PCSF00007-dlc1.vpk`) ships `data/art/published/hdships/Zone/handlingstats.xml`, HD's file.

@@ -38,6 +38,8 @@ pub struct Rewind {
     saved: RaceSim,
     /// The recording the live race was making, put back with it.
     paused: Paused,
+    /// The live race's `WrongWay` warnings, put back with it.
+    warnings: [oag_race::wrong_way::Warning; oag_gameplay::MAX_SHIPS],
     /// The inputs and events that move the race; `None` for a race that records nothing.
     replay: Option<Arc<Replay>>,
     /// The live tick: the furthest forward a seek goes.
@@ -60,6 +62,7 @@ impl Rewind {
         let replay = keeper.visit(race).recording();
         Some(Self {
             saved: race.snapshot_sim(),
+            warnings: race.wrong_way,
             paused: race.pause_recording(),
             replay,
             live,
@@ -113,6 +116,8 @@ impl Rewind {
         race.restore_sim(&timeline.probe().core.sim);
         race.settle_poses();
         self.at = timeline.tick();
+        // With no recording no tick is played into the frame, so no warning is known.
+        race.rewound_to(if self.replay.is_some() { self.at } else { 0 });
         if let Some(replay) = self.replay.clone() {
             while self.at < target {
                 if !self.advance(race, &replay) {
@@ -167,6 +172,7 @@ impl Rewind {
             self.seek(keeper, race, self.live);
         }
         race.restore_sim(&self.saved);
+        race.wrong_way = self.warnings;
         race.settle_poses();
         race.resume_recording(self.paused);
         race.photo_repose();

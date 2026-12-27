@@ -39,6 +39,9 @@ pub(super) struct GlobalTunables {
     /// `<Collision shipWallCofR>`, or `None` where the file authors none (Pulse, Pure):
     /// the craft-wall restitution then stays the engine's own.
     pub(super) wall_restitution: Option<f32>,
+    /// `<Collision shipShipCofR>`, or `None` where the file authors none: where the title's pair
+    /// resolver reads it, craft rebound off each other at it.
+    pub(super) pair_restitution: Option<f32>,
     /// `<GlobalClass><AIShipKillBalancing/></GlobalClass>` for this race's rung, where the
     /// title's damage code reads it (`crate::ai_kill_floor`).
     pub(super) ai_kill_floor: Option<handling::AiShipKill>,
@@ -234,6 +237,16 @@ pub(super) fn resolve(
         ),
     });
 
+    let pair_restitution = global
+        .and_then(|global| global.collision)
+        .map(|collision| collision.ship_ship_cof_r);
+    report.push(match pair_restitution {
+        Some(e) => {
+            format!("<Collision shipShipCofR>: two craft rebound at {e} where the title reads it")
+        }
+        None => "<Collision>: absent, so a pair rebounds at the engine's own".to_string(),
+    });
+
     let ai_kill_floor = ai_kill_floor(circuit, title, &options.class, report);
 
     let ship = stats.class_named(&options.class);
@@ -248,6 +261,7 @@ pub(super) fn resolve(
         zone,
         weapon_pad_refresh,
         wall_restitution,
+        pair_restitution,
         ai_kill_floor,
     }
 }

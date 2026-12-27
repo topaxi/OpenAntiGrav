@@ -2515,7 +2515,7 @@ text at y 76 and the footer rule at y 990 where unscaled they sit at 56 and 1010
 safe area, so it probably shares the same value). The consumer in the executable was not read, so the
 link to the slider rests on the value 96 matching on the same save, not on an address.
 
-Ours: `oag_game::render::inset` (one `Renderer::set_inset`, applied per draw in `render_with`,
+Ours: `oag_hud::safe_area` (one `Renderer::set_inset`, applied per draw in `render_with`,
 `MenuStage` and the headless menu-page capture), the scale from `HudArt::safe_area_scale`
 (`[graphics] hud_safe_area`, default 90 = the disc's, written by the SCREEN SIZE row on the DISPLAY page; the live
 Game Options screen is our `menu.toml`, the disc's `additional_definition.xml` screen is not drawn), pointer hits moved back out in

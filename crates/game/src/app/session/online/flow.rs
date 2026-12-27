@@ -9,7 +9,7 @@ use oag_net::wt::CertRefusal;
 use crate::app::overlay::OnlineField as Field;
 use crate::online_screen::with_port;
 use crate::settings::Online as Saved;
-use crate::settings::player::clean_name;
+use oag_ui_screens::player::clean_name;
 
 /// The lobby a connection is for, as the settings spell it: an empty `address` is the default
 /// lobby, which a later build may move.

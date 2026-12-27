@@ -66,6 +66,7 @@ fn model(vertices: Vec<GpuVertex>, moving: bool) -> Model {
     };
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -114,6 +115,7 @@ fn model(vertices: Vec<GpuVertex>, moving: bool) -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),

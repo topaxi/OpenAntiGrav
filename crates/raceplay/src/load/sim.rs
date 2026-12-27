@@ -123,6 +123,8 @@ pub struct SimLoad {
     /// The player's alternate hull and the circuit's own hull, resolved.
     pub hull_variant: Option<&'static str>,
     pub circuit_hull: Option<&'static str>,
+    /// Each grid slot's hull file in place of its team's ordinary one.
+    pub slot_hulls: Vec<Option<String>>,
     /// Whether the race flies a Zone file's classless block.
     pub zone_file_read: bool,
     /// Every mod on for this race, which a recording of it carries (`Header::active_mods`).
@@ -236,6 +238,7 @@ fn on_shared_circuit(
     })
 }
 
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLoad> {
     let mut report = Vec::new();
     let mut seams = Seams::default();
@@ -350,6 +353,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         speedup_pads,
         weapon_pads,
         pad_rules,
+        air_seconds,
         props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
@@ -496,6 +500,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
         ai_kill_floor,
     } = global::resolve(
         craft_global.as_ref(),
@@ -583,6 +588,29 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         ChaseParams {
             view_sheared: sheared,
             ..crate::camera::chase_params_for(stats.external_camera_far, craft_title, options.mode)
+        }
+    };
+
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    let camera_setup = {
+        let (far, close, internal, backward) = super::cameras::resolve(
+            craft_title,
+            &stats,
+            &stats_name,
+            options,
+            &handling,
+            &team,
+            zone_handling.is_some(),
+            &mut report,
+        );
+        crate::race_camera::CameraSetup {
+            rigs: crate::race_camera::Rigs {
+                far,
+                close,
+                internal,
+                backward,
+            },
+            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
         }
     };
 
@@ -818,6 +846,9 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let setup = SimSetup {
         mode: options.mode,
         eliminator_kill_target: rule.target,
+        eliminator_time_limit: (options.mode == Mode::Eliminator)
+            .then_some(options.eliminator_time_limit)
+            .flatten(),
         laps_override: crate::catalogue::launch_laps(title, &track, options),
         weapons_override: options.weapons_override,
         difficulty: options.difficulty,
@@ -843,6 +874,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .applies_everywhere(),
         free_lap_turbo: title.free_lap_turbo(&track, options.add_on_campaign.as_deref()),
         grid_frame_from_sample: extents || whole_sixth,
+        grid_drop: title.race.grid_drop,
+        grid_holds_whole_pose: craft_title
+            .race
+            .circuit_lineage(&track)
+            .is_some_and(|lineage| lineage.grid_holds_whole_pose),
         slot_teams: slot_teams.clone(),
         hit_shake: crate::hit_shake::HitShakeRules::of(craft_title, &stats, &shake_scales),
         row_teams: slot_teams
@@ -860,6 +896,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         armament: oag_weapons::armament::CraftArmament::from_stats(&stats),
         opponent_armament,
         chase,
+        #[cfg(all(feature = "camera", not(feature = "view")))]
+        camera: camera_setup,
         cannon_flash: muzzle::cannon_flash(
             craft_of(&mut craft, &mut archives),
             craft_title,
@@ -920,6 +958,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         blast_push: craft_title.weapons.blast_push.value,
         bomb_reach: craft_title.weapons.bomb_reach.value,
         leach_beams: craft_title.weapons.leach_beams.value,
+        weapon_shields: craft_title.weapon_shields(&track, options.add_on_campaign.as_deref()),
         quake_hit: craft_title.weapons.quake_hit,
         autopilot_absorb_cancels: craft_title.weapons.autopilot_absorb_cancels.value,
         cannon_absorb_by_magazine: craft_title.weapons.cannon_absorb_by_magazine.value,
@@ -935,7 +974,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         rocket_open_air: craft_title.weapons.rocket_open_air.value,
         plasma_fall: craft_title.weapons.plasma_fall.value,
         missile_endings: craft_title.weapons.missile_endings.value,
-        reset_triggers: crate::respawn::reset_triggers_for(&title.reset_enables),
+        reset_triggers: crate::respawn::reset_triggers_for(
+            &title.reset_enables,
+            title.reset_clocks.on(&track),
+            air_seconds,
+        ),
         contact_cues: craft_title.contact_cues,
         opponent_fire: craft_title.weapons.opponent_fire.value,
         score_law: rule.law,
@@ -968,6 +1011,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         start_boost,
         pilot_assist,
         wall_restitution,
+        pair_restitution,
+        shares_hull_contacts: craft_title
+            .race
+            .circuit_lineage(&track)
+            .is_some_and(|lineage| lineage.shares_hull_contacts),
         ai_kill_floor,
         pose_override,
         field_poses: options.field.clone(),
@@ -976,7 +1024,15 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         capture_zone: options.hud.as_ref().and_then(|hud| hud.zone),
     };
     seams.mark(Seam::Finish, &report);
+    let slot_hulls = muzzle::slot_hulls(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &slot_teams,
+        options,
+        (hull_variant, circuit_hull),
+    );
     Ok(SimLoad {
+        slot_hulls,
         active_mods,
         race_mods,
         mods_differ: mods_differ.clone(),

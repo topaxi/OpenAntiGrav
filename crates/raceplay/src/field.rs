@@ -13,6 +13,7 @@ mod fire_law;
 mod opponent_autopilot;
 mod opponent_weapons;
 mod pad_seek;
+mod pair_sides;
 
 pub use fire_law::FireLaw;
 pub(crate) use fire_law::{fire_terms, fold};
@@ -366,6 +367,10 @@ impl SimRace {
         let now = timer - self.sim.dt;
         self.sim.world.ships[slot].autopilot_timer = now.max(0.0);
         if now <= 0.0 {
+            // A hand-back borrows the timer and is no pickup, so its end takes no Shield down.
+            if !self.sim.world.ships[slot].handback {
+                self.sim.weapon_ends_shield(slot);
+            }
             self.sim.world.ships[slot].handback = false;
         }
         if now < AUTOPILOT_WARNING_SECONDS && timer > AUTOPILOT_WARNING_SECONDS {
@@ -428,6 +433,9 @@ impl Race {
         if !self.core.sim.world.mode().pickups_absorb() && !ship.pickup.is_empty() && !ship.handback
         {
             self.eliminator_absorb(slot);
+        }
+        if !handback {
+            self.core.sim.weapon_ends_shield(slot);
         }
         let left = self.core.sim.world.ships[slot].autopilot_timer;
         self.core.sim.world.ships[slot].autopilot_timer = 0.0;
@@ -856,6 +864,7 @@ impl Race {
             // line the instant the race loads while the player is still held for
             // the "3, 2, 1, go" countdown, which is not a driving skill gap, just
             // an ungated AI path.
+            self.core.sim.steady_on_the_grid(slot, &mut controls);
             if RaceState::thrust_gated(self.core.sim.world.tick) {
                 controls.thrust = 0.0;
             }
@@ -888,7 +897,7 @@ impl Race {
                 self.spend_opponent_pickup(slot, &controls, &field);
             }
             if armed || self.core.sim.extensions.any() {
-                occupied = self.core.sim.world.projectiles.occupied();
+                self.core.sim.world.projectiles.count_in(&mut occupied);
             }
 
             // The driver just located itself, and the line is index-parallel to
@@ -1241,6 +1250,8 @@ impl Race {
     /// **A touch costs both hulls energy**: [`oag_physics::damage::apply_pair`], the
     /// wall's law on the pair's impulse, for player and opponents alike, so a rival can
     /// be wrecked by a bump.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn resolve_craft_pairs(&mut self) {
         #[cfg(feature = "view")]
         self.view.clear_pair_contacts();
@@ -1250,6 +1261,7 @@ impl Race {
         }
         let eliminator_route = self.core.sim.eliminator_route();
         let rules = self.core.sim.damage_rules();
+        let laws = self.core.sim.physics_laws;
         let mut touched = [false; oag_gameplay::MAX_SHIPS];
         for a in 0..self.core.sim.world.ship_count as usize {
             for b in (a + 1)..self.core.sim.world.ship_count as usize {
@@ -1267,28 +1279,17 @@ impl Race {
                 ) {
                     continue;
                 }
-                let (first, second) = self.core.sim.world.ships.split_at_mut(b);
-                let ship_a = &mut first[a];
-                let ship_b = &mut second[0];
-                let a_size = ship_a.handling.dimensions;
-                let b_size = ship_b.handling.dimensions;
-                let touched_pair = oag_physics::pair::resolve(
-                    &mut ship_a.physics,
-                    &a_size,
-                    &mut ship_b.physics,
-                    &b_size,
-                );
+                let touched_pair = pair_sides::resolve(&laws, &mut self.core.sim.world.ships, a, b);
                 if let Some(contact) = touched_pair {
                     // Both bodies' rings get the record (`Body_RecordPairContact`), so each
                     // hull throws from its own nearest locator.
                     #[cfg(feature = "fx")]
-                    for slot in [a, b] {
+                    for (slot, impulse) in [(a, contact.impulse_a), (b, contact.impulse_b)] {
                         let draw = self.draws();
-                        self.contact_spark(slot, contact.point, contact.impulse, true, draw);
+                        self.contact_spark(slot, contact.point, impulse, true, draw);
                         #[cfg(feature = "view")]
                         if draw {
-                            self.view
-                                .note_pair_contact(slot, contact.point, contact.impulse);
+                            self.view.note_pair_contact(slot, contact.point, impulse);
                         }
                     }
                     // The ring loop's friction test passes for a pair record, then splits on the
@@ -1306,10 +1307,8 @@ impl Race {
                     // held before: zero on a craft whose slot no track contact has used
                     // (collision-cues.md, "A pair record has no normal"). The stale normal
                     // that slot otherwise holds is not modelled.
-                    for slot in [a, b] {
-                        self.core
-                            .sim
-                            .note_contact_impulse(slot, contact.impulse, true, 0.0);
+                    for (slot, impulse) in [(a, contact.impulse_a), (b, contact.impulse_b)] {
+                        self.core.sim.note_contact_impulse(slot, impulse, true, 0.0);
                     }
                     // The original driver reads the record next tick: its lane
                     // planner pushes away from the rival and its rail lets go.
@@ -1335,7 +1334,7 @@ impl Race {
                         }
                     }
                     self.core.sim.report_pair_contact([a, b], &contact);
-                    for slot in [a, b] {
+                    for (slot, impulse) in [(a, contact.impulse_a), (b, contact.impulse_b)] {
                         let ship = &mut self.core.sim.world.ships[slot];
                         let racing = ship.physics.craft_state == oag_physics::CraftState::Racing;
                         let shielded = ship.physics.shield_pickup_timer > 0.0;
@@ -1343,7 +1342,7 @@ impl Race {
                         let report = oag_physics::damage::apply_pair(
                             &mut ship.physics,
                             &dimensions,
-                            contact.impulse,
+                            impulse,
                             rules,
                         );
                         self.core.sim.pair_damage[slot] += report.lost;
@@ -1362,7 +1361,7 @@ impl Race {
                     #[cfg(test)]
                     {
                         self.pair_contacts.push((a, b));
-                        self.pair_impulses.push(contact.impulse);
+                        self.pair_impulses.push(contact.impulse_a);
                     }
                 }
             }

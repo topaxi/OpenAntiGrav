@@ -1324,7 +1324,8 @@ def missing_safe_area(dirs):
 
 
 def manifest(out_path, dirs):
-    """A page manifest with one entry per non-refused `pair.json` under `dirs`, paths relative to it."""
+    """A page manifest with one entry per non-refused `pair.json` under `dirs`, paths relative to it. A weather caveat
+    is left to the page's own weather line (`compare-page.py`, `weather_note`)."""
     out = Path(out_path).resolve()
     entries = []
     for d in dirs:
@@ -1360,7 +1361,8 @@ def manifest(out_path, dirs):
                 "state = %s" % toml_str(m.get("state", "")),
                 "setting = %s" % toml_str("%s %s, %s; ours %s" % (plat["emulator"]["name"], plat["emulator"].get("version", ""),
                                                                  size_text(plat), size_text(plat))),
-                "note = %s" % toml_str(" ".join([m.get("note", "")] + [("Not matched: " + c.rstrip(".") + ".") for c in rec.get("caveats", [])]).strip()),
+                "note = %s" % toml_str(" ".join([m.get("note", "")] + [("Not matched: " + c.rstrip(".") + ".") for c in rec.get("caveats", [])
+                                               if not c.startswith(("weather off", "weather on"))]).strip()),
                 "",
                 "[entry.environment]",
                 *("%s = %s" % (k, toml_str(v)) for k, v in environment_fields(rec).items()),

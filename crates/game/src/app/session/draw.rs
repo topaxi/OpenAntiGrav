@@ -1261,7 +1261,7 @@ impl Session {
                 crate::render::from_grid(
                     space,
                     rect,
-                    crate::render::inset::inset_point(at, inset, space),
+                    oag_hud::safe_area::inset_point(at, inset, space),
                 )
             }),
             _ => None,

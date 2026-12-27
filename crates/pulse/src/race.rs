@@ -27,6 +27,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hull_by_track_type: &[],
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
+    class_rules: &[],
+    class_names: &[],
     zone: oag_title::ZoneCircuit::Prefixed(ZONE_TRACK_PREFIX),
     // The one variant with a recovered selector behind it rather than a name
     // probe: `Ship_LoadModel`'s `case 6`. See `ships::ZONE_HULL`.
@@ -55,6 +57,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(false),
     exact_record_scale: false,
+    grid_drop: None,
     free_lap_turbo: oag_title::pre_race::Sourced::measured(true),
     zone_handling: None,
     craft_laws: None,
@@ -746,6 +749,7 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
     // `Ship_UpdateCraft` skips `Ship_UpdateBrakes` on mode 6 (`0x08849ab8`-`0x08849ac4`); live,
     // never entered with the mode at 6, entered every frame at 1.
     brakes_off: oag_title::pre_race::Sourced::measured(true),
+    grid_damped: oag_title::pre_race::Sourced::chosen(false),
 };
 
 /// The paint names `Ship_LoadModel` looks up for the field.

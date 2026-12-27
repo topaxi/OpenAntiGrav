@@ -59,10 +59,11 @@ pub const CONFIG_SETTINGS: &[(&str, &[&str])] = &[
 /// The state keys a running race decides by its own ticks, with no thread answering on the wall
 /// clock (`endrace` only until a screen is up: its pages are built on a worker while the race
 /// runs, and the waits after that are paced).
-const RACE_KEYS: [&str; 6] = [
+const RACE_KEYS: [&str; 7] = [
     "stage",
     "sim_tick",
     "race_seed",
+    "event_medal",
     "humans",
     "endrace",
     "count",

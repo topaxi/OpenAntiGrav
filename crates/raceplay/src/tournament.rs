@@ -11,7 +11,13 @@
 
 use oag_gameplay::MAX_SHIPS;
 
+use crate::Options;
 use crate::scoreboard::Board;
+
+#[cfg(feature = "endrace-pages")]
+mod pages;
+#[cfg(feature = "endrace-pages")]
+pub use pages::tournament_results;
 
 /// Which order a later leg's grid takes, front to back.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -125,6 +131,22 @@ impl Progress {
         self.current_leg + 1 >= self.legs.len()
     }
 
+    /// Writes the current leg into the options of the race before it: its circuit, the field
+    /// that race drew (`field`, so every leg races leg 1's opponents on the same slots and the
+    /// standings stay with their teams) and the standings' own grid order
+    /// (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
+    /// `false`, writing nothing, where the leg names no circuit.
+    pub fn set_leg(&self, options: &mut Options, field: Option<u64>) -> bool {
+        let Some(track) = self.current_track() else {
+            return false;
+        };
+        options.track = Some(track.to_string());
+        options.roster_seed = field.or(options.roster_seed);
+        options.tournament_grid = self.grid_order().to_vec();
+        options.tournament_grid_places_people = self.grid_places_people();
+        true
+    }
+
     /// The craft by slot, front of the grid first, for the current leg: slot order on the
     /// first, then by [`GridRule`]. Under [`GridRule::Original`] the person (slot 0) is not
     /// listed and starts last.
@@ -184,6 +206,13 @@ impl Progress {
     #[must_use]
     pub fn points(&self, slot: usize) -> u32 {
         self.standings.totals().get(slot).copied().unwrap_or(0)
+    }
+
+    /// [`Self::rank`] once the leg recorded is the last, what a campaign cell's medal is
+    /// judged on; `None` before it.
+    #[must_use]
+    pub fn final_rank(&self, slot: usize) -> Option<u8> {
+        self.is_last_leg().then(|| self.rank(slot))
     }
 
     /// `slot`'s own standings rank, 1-based - the value

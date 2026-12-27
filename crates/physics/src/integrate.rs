@@ -46,10 +46,10 @@ use oag_core::math::{Quat, Vec3};
 use crate::collide::Raycaster;
 use crate::forces::{self, Environment, Evaluated};
 use crate::hover;
-use crate::laws::BodyDamping;
+use crate::laws::{BodyDamping, Laws};
 use crate::params::Handling;
-use crate::ship::{Body, InertiaFrame, MAX_DT, SUBSTEPS, ShipControls, ShipState};
-use crate::wall;
+use crate::ship::{Body, InertiaFrame, MAX_DT, ShipControls, ShipState};
+use crate::wall::{self, OpeningClip};
 
 /// Clamps a measured frame delta to what the original will integrate:
 /// `clamp(measured_dt, 0, MAX_DT)`. A `NaN` stays `NaN` on purpose: a broken clock should
@@ -141,23 +141,24 @@ pub fn clamp_dt(measured_dt: f32) -> f32 {
 /// ([`BodyDamping`]). A zero coefficient skips the subtraction, so a title without it
 /// integrates bit for bit as before.
 pub fn integrate(body: &mut Body, frame: InertiaFrame, damping: BodyDamping, dt: f32) {
-    integrate_in(body, frame, damping, SUBSTEPS, dt);
+    let laws = Laws {
+        body_damping: damping,
+        ..Laws::PULSE
+    };
+    integrate_under(body, frame, &laws, dt);
 }
 
-/// [`integrate`] in a title's own number of sub-steps
-/// ([`crate::laws::Laws::integrator_steps`]): `steps` explicit Euler steps of `dt / steps`.
+/// [`integrate`] under a title's laws: its damping, its count of sub-steps
+/// ([`Laws::integrator_steps`]) and which frame keeps the angular momentum while the body turns
+/// ([`Laws::momentum_rides_body`]).
 ///
 /// The count is not a precision setting. Position advances by the velocity of the start of each
 /// sub-step, so `n` of them put the body `a * dt^2 * (n - 1) / 2n` further along its
 /// acceleration than one does, and that is part of how deep a craft pressed against a wall sits
 /// in it.
-pub fn integrate_in(
-    body: &mut Body,
-    frame: InertiaFrame,
-    damping: BodyDamping,
-    steps: u32,
-    dt: f32,
-) {
+pub fn integrate_under(body: &mut Body, frame: InertiaFrame, laws: &Laws, dt: f32) {
+    let damping = laws.body_damping;
+    let steps = laws.integrator_steps;
     debug_assert!(steps > 0, "an integrator that takes no step");
     // A `NaN` or infinite delta is a no-op, not a body full of `NaN`. `clamp_dt` preserves a
     // `NaN` so a broken clock is visible at the boundary; past this point it would poison the
@@ -189,20 +190,28 @@ pub fn integrate_in(
         body.position += velocity * h;
         body.linear_velocity = damped(velocity + acceleration * h, h, damping.linear);
 
-        let spin = Quat::from_xyzw(
-            angular_velocity.x,
-            angular_velocity.y,
-            angular_velocity.z,
-            0.0,
-        );
-        let derivative = spin * body.orientation * 0.5;
-        body.orientation = normalise_or_identity(body.orientation + derivative * h);
+        let before = body.orientation;
+        body.orientation = turned(before, angular_velocity, h);
+        if laws.momentum_rides_body {
+            let momentum = before.inverse() * (angular_velocity * body.inertia);
+            let carried = body.orientation * momentum + body.torque * h;
+            body.angular_velocity =
+                divide_by_inertia(damped(carried, h, damping.angular), body.inertia);
+            continue;
+        }
         body.angular_velocity = damped(
             angular_velocity + angular_acceleration * h,
             h,
             damping.angular,
         );
     }
+}
+
+/// `orientation` turned at the world-axis `rate` for `h` seconds, one Euler step of the quaternion.
+pub(crate) fn turned(orientation: Quat, rate: Vec3, h: f32) -> Quat {
+    let spin = Quat::from_xyzw(rate.x, rate.y, rate.z, 0.0);
+    let derivative = spin * orientation * 0.5;
+    normalise_or_identity(orientation + derivative * h)
 }
 
 /// `v - v * h * c`, in the original's order; `v` untouched for a zero coefficient.
@@ -240,6 +249,24 @@ fn normalise_or_identity(q: Quat) -> Quat {
         q / length_squared.sqrt()
     } else {
         Quat::IDENTITY
+    }
+}
+
+/// The clip the title's step opens with. Pulse's moves the body here; Omega's returns its move,
+/// for the caller to apply after the forces ([`wall::slowing_clip`]).
+pub fn open_step<R: Raycaster + ?Sized>(
+    state: &mut ShipState,
+    handling: &Handling,
+    env: &Environment,
+    raycaster: &R,
+    dt: f32,
+) -> Vec3 {
+    match env.laws.opening_clip {
+        OpeningClip::Back => {
+            wall::pre_integration_clip(state, handling, env, raycaster, dt);
+            Vec3::ZERO
+        }
+        OpeningClip::Slowing => wall::slowing_clip(state, handling, env, raycaster, dt),
     }
 }
 
@@ -286,26 +313,27 @@ pub fn step<R: Raycaster + ?Sized>(
     // accumulators were cleared ([`ShipState::wall_torque`]).
     state.body.torque += state.wall_torque;
     state.wall_torque = Vec3::ZERO;
-    wall::pre_integration_clip(state, handling, env, raycaster, dt);
+    let clipped = open_step(state, handling, env, raycaster, dt);
     let mut evaluated = forces::evaluate(state, controls, handling, env, raycaster, dt);
+    state.body.position += clipped;
 
     let before_integration = state.body.position;
-    integrate_in(
-        &mut state.body,
-        state.inertia_frame,
-        env.laws.body_damping,
-        env.laws.integrator_steps,
-        dt,
-    );
+    integrate_under(&mut state.body, state.inertia_frame, &env.laws, dt);
 
     // **Ours, the only mechanism this crate adds rather than reproduces.** The recovered
     // contact test casts downward only, so a hull that crosses a surface between ticks stays
     // on the wrong side and no probe can find its way back ([`hover::sweep`]).
     //
-    // Unconditional. Gating on `state.grounded == 0` was exactly wrong: `evaluate` sets it
+    // Not on a title whose opening clip takes the speed off a craft about to cross: its centre
+    // never passes a surface.
+    //
+    // Unconditional otherwise. Gating on `state.grounded == 0` was exactly wrong: `evaluate` sets it
     // *before* the integrator moves the craft, so on the tick the hull crosses the surface it
     // still reads the contact from the way in.
-    if let Some((correction, velocity)) = hover::sweep(state, env, raycaster, before_integration) {
+    if env.laws.opening_clip == OpeningClip::Back
+        && let Some((correction, velocity)) =
+            hover::sweep(state, env, raycaster, before_integration)
+    {
         state.body.position += correction;
         state.body.linear_velocity = velocity;
     }
@@ -490,6 +518,40 @@ mod tests {
         assert_ne!(one_frame.position, three_frames.position);
     }
 
+    /// With the momentum riding the body, a turn carries it: a yawing craft with a pitch rate
+    /// keeps that rate about its own right axis, where Pulse's world-axis rate stays put.
+    #[test]
+    fn a_momentum_that_rides_the_body_turns_with_it() {
+        let laws = Laws {
+            integrator_steps: 1,
+            body_damping: BodyDamping::NONE,
+            momentum_rides_body: true,
+            ..Laws::PULSE
+        };
+        let start = Body {
+            angular_velocity: Vec3::new(0.2, 1.5, 0.0),
+            inertia: Vec3::new(17.333, 24.0, 17.333),
+            ..Body::default()
+        };
+        let mut body = start;
+        integrate_under(&mut body, InertiaFrame::World, &laws, 0.02);
+        let local =
+            |body: &Body| body.orientation.inverse() * (body.angular_velocity * body.inertia);
+        let (before, after) = (local(&start), local(&body));
+        assert!(
+            (after - before).length() < 1.0e-4,
+            "{before:?} to {after:?}"
+        );
+        assert!(
+            body.angular_velocity.z.abs() > 1.0e-3,
+            "the world rate moved"
+        );
+
+        let mut pulse = start;
+        integrate(&mut pulse, InertiaFrame::World, BodyDamping::NONE, 0.02);
+        assert_eq!(pulse.angular_velocity, start.angular_velocity);
+    }
+
     /// The body's damping takes `v * h * c` off both velocities each sub-step, after the
     /// forces: with no force, three sub-steps leave `v * (1 - h * c)^3`.
     #[test]
@@ -574,13 +636,12 @@ mod tests {
         };
         let moved = |steps| {
             let mut body = body;
-            integrate_in(
-                &mut body,
-                InertiaFrame::World,
-                BodyDamping::NONE,
-                steps,
-                1.0,
-            );
+            let laws = Laws {
+                integrator_steps: steps,
+                body_damping: BodyDamping::NONE,
+                ..Laws::PULSE
+            };
+            integrate_under(&mut body, InertiaFrame::World, &laws, 1.0);
             body
         };
         let (one, three) = (moved(1), moved(3));

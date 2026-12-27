@@ -293,4 +293,84 @@ mod race {
         assert_eq!(weather.section(), 1, "the start line is in section 1");
         assert!(mist.opacity() < 1e-3, "{}", mist.opacity());
     }
+
+    /// A capture's pin ([`race::CaptureWeather`]) changes only what it names, and an empty one
+    /// changes nothing: a race that is not pinned draws what it always drew.
+    #[test]
+    #[ignore = "needs data/images/pulse-psp-usa.chd"]
+    fn a_weather_pin_changes_only_what_it_names() {
+        let Some(loaded) = load(r"14_Track\track_reversed.vex") else {
+            return;
+        };
+        let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        for _ in 0..120 {
+            race.tick(&PlayerInputs::none());
+        }
+        let drawn = |race: &race::Race| {
+            let weather = race.scenery_fx().weather();
+            let (mut additive, mut over) = (Vec::new(), Vec::new());
+            weather.extend_vertices(
+                &mut additive,
+                &mut over,
+                Frame::IDENTITY,
+                oag_core::math::Vec3::X,
+                oag_core::math::Vec3::Y,
+                oag_fx::psys::Cull::NONE,
+            );
+            let mist = weather.mist().and_then(|m| m.vertices(0.6249, 1.0));
+            (
+                format!("{additive:?}{over:?}"),
+                format!("{mist:?}"),
+                weather.lens().alive_count(),
+            )
+        };
+        let (sprites, mist, drops) = drawn(&race);
+        assert!(drops > 0 && !sprites.is_empty());
+
+        race.pin_weather(&race::CaptureWeather::default());
+        assert_eq!(drawn(&race), (sprites.clone(), mist.clone(), drops));
+
+        race.pin_weather(&race::CaptureWeather {
+            lens_dry: true,
+            ..race::CaptureWeather::default()
+        });
+        let (dry_sprites, dry_mist, dry_drops) = drawn(&race);
+        assert_eq!((dry_drops, &dry_mist), (0, &mist));
+        assert_ne!(dry_sprites, sprites, "the drops left the frame");
+
+        let layer = oag_fx::mist::PinnedLayer {
+            phase: 0.25,
+            scroll: [0.1, 0.2],
+            turn: [0.0, 0.0],
+            offset: [0.3, 0.4],
+        };
+        race.pin_weather(&race::CaptureWeather {
+            mist: Some(race::CaptureMist {
+                opacity: 0.2,
+                layers: [
+                    layer,
+                    oag_fx::mist::PinnedLayer {
+                        phase: 0.75,
+                        ..layer
+                    },
+                ],
+            }),
+            ..race::CaptureWeather::default()
+        });
+        assert_eq!(
+            race.scenery_fx().weather().mist().map(|m| m.opacity()),
+            Some(0.2)
+        );
+        assert_ne!(drawn(&race).1, mist, "the mist takes the pinned layers");
+
+        race.pin_weather(&race::CaptureWeather {
+            off: true,
+            ..race::CaptureWeather::default()
+        });
+        let (none_sprites, none_mist, _) = drawn(&race);
+        assert_eq!(
+            (none_sprites.as_str(), none_mist.as_str()),
+            ("[][]", "None")
+        );
+    }
 }

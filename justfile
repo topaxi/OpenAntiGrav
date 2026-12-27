@@ -167,6 +167,7 @@ lint:
     # A console port's build: the race with its effects (`fx`) and no renderer, which the
     # workspace run never compiles either (`docs/architecture/workspace-layout.md`).
     cargo clippy -p oag-raceplay --no-default-features --features fx --lib --test fx_ground_truth -- -D warnings
+    cargo clippy -p oag-raceplay --no-default-features --features camera --lib -- -D warnings
 
 # The `ballisticng` feature (BallisticNG Workshop tracks as foreign circuits) is
 # off by default and enabled by no build, so nothing above compiles it. This
@@ -1655,6 +1656,7 @@ check-pair-provenance:
     python3 scripts/hd_ship_step.py selftest
     python3 scripts/vita_2048_field.py selftest
     python3 scripts/psp-tour.py selftest
+    python3 scripts/pcsx2-tour.py selftest
     python3 scripts/compare-rerender-all.py selftest
     python3 scripts/compare_provenance.py scan
 

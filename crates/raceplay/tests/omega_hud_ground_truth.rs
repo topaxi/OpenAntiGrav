@@ -753,23 +753,25 @@ fn a_held_pickup_draws_its_disc_in_the_slot(loaded: &oag_raceplay::Loaded) {
     assert_eq!(seen.len(), 11, "every weapon 2048 grants");
 }
 
-/// **The race the Race Box starts on a 2048-era circuit runs 2048's lap counts**: the original
-/// reads `LAP 1/4` at C CLASS (seven circuits) and `LAP 1/5` at A CLASS (Sol), where the engine's
-/// table gives 3 and 4 for the rungs this project maps them to. Measured rungs only: C and A.
-/// An HD-era circuit keeps the engine's table.
+/// **The race the Race Box starts on a 2048-era circuit runs the executable's lap table**, D to
+/// A+ (`docs/formats/omega-status.md`, "Laps."): the original reads `LAP 1/4` at C (Flash) and B
+/// (Rapier) and `LAP 1/5` at A (Phantom). A time trial runs the same counts, a Speed Lap none, and
+/// an HD-era circuit keeps the engine's table.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
 fn a_2048_era_circuit_runs_the_original_s_laps_per_class() {
     if omega().is_none() {
         return;
     }
-    let laps_of = |track: &str, class: &str| {
+    let laps_in = |mode: oag_race::Mode, track: &str, class: &str| {
         let source = omega().expect("checked above");
         let sim = oag_raceplay::load_sim(&oag_raceplay::Options {
             source: source.display().to_string(),
             track: Some(track.to_string()),
             class: class.to_string(),
-            mode: oag_race::Mode::SingleRace,
+            // 2048's own ships are the ones that author the SUPERPHANTOM class.
+            team: Some(r"Feisar2048\3".to_string()),
+            mode,
             seed: Some(1),
             no_effects: true,
             ..oag_raceplay::Options::default()
@@ -779,8 +781,21 @@ fn a_2048_era_circuit_runs_the_original_s_laps_per_class() {
             .readout()
             .laps
     };
-    assert_eq!(laps_of(ALTIMA_2048, "venom"), 4, "C CLASS");
-    assert_eq!(laps_of(ALTIMA_2048, "rapier"), 5, "A CLASS");
+    let laps_of = |track: &str, class: &str| laps_in(oag_race::Mode::SingleRace, track, class);
+    for (class, laps) in [
+        ("venom", 3),
+        ("flash", 4),
+        ("rapier", 4),
+        ("phantom", 5),
+        ("superphantom", 6),
+    ] {
+        assert_eq!(laps_of(ALTIMA_2048, class), laps, "{class}");
+    }
+    assert_eq!(
+        laps_in(oag_race::Mode::TimeTrial, ALTIMA_2048, "superphantom"),
+        6,
+        "a time trial reads the same table"
+    );
     assert_eq!(
         laps_of(TECH_DE_RA, "venom"),
         3,

@@ -456,7 +456,7 @@ fn grid_title(grid_name: &str, strings: &StringTable) -> String {
 /// [`oag_ui::menu::mode_label`]'s own `MSC_EVENT_*`-head-before-the-colon
 /// reading, which [`oag_race::Mode`] does not have variants to receive
 /// `Tournament`/`Head2Head` through - `oag_ui` cannot call
-/// `oag_game::campaign::race_mode_for_cell` either way, the dependency rule
+/// `oag_raceplay::campaign::race_mode_for_cell` either way, the dependency rule
 /// this crate is on the wrong side of (`crate::campaign`'s own module doc
 /// links the two). `MSC_EVENT_TOURN`/`MSC_EVENT_HTH` exist on disc and are
 /// read the identical way, unmeasured against a live frame but the same

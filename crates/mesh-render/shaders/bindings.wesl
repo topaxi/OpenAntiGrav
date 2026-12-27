@@ -1,6 +1,6 @@
 // The mesh shader's bind groups 0-3: per-draw, per-material, scene and animation resources.
 
-import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
+import package::types::{Emissives, NodeAnims, Scene, SpotTable, TexAnims, Uniforms};
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 
@@ -141,6 +141,9 @@ import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
 // where there is none.
 @group(2) @binding(19) var<uniform> light_select_table: array<vec4<u32>, 1024>;
 
+// Wipeout HD's spot lights of the circuit (`spot_light.wesl`), a count of zero where there are none.
+@group(2) @binding(20) var<uniform> spot_table: SpotTable;
+
 @group(3) @binding(0) var<uniform> anims: TexAnims;
 
 @group(3) @binding(1) var<uniform> node_anims: NodeAnims;
@@ -159,6 +162,12 @@ override emissive_rows: u32 = 1u;
 // test reads the constant zero and the driver drops it: a craft hull names rows for its glow
 // alone, and so kept every title's program branches. 1.0, the table deciding, by default.
 override programs_present: f32 = 1.0;
+
+// **Whether a spot lamp can reach any surface this pipeline shades** (`Scope::spot_lamps`):
+// 0.0 on a title with no authored lamps and a circuit without a table, so `spot_sum` and the
+// highlight it feeds are constant zeros the driver drops. 1.0, the table's count deciding,
+// by default.
+override spot_lamps: f32 = 1.0;
 
 // **Whether any row of `emissives` is a weapon glow's** (`weapon_glow.wesl`, program 44;
 // `mesh_render::specialise::weapon_glow_rows`). It has a constant of its own because the programs

@@ -49,7 +49,7 @@ confidence 60 that it is there, lower for any stated cause.
 | 12 | Turbo 0.3 s (`turbo`) | 120294 | 106 / 105 | 33 | 3965 | nearly the same |
 | 13 | Quake travelling 0.45 s (`quake-travel`) | 80798 | 93 / 62 | 46 | 3719 | the original's crest glows orange; ours lifts the road with black patches on it |
 | 14 | Plasma charge 0.9 s (`plasma-charge`) | 100723 | 94 / 90 | 32 | 3251 | the original's blue ring is a faint pink one in ours |
-| 15 | Shield up 2 s (`shield`) | 74413 | 108 / 111 | 29 | 2173 | ours' cyan lattice is heavier and more regular |
+| 15 | Shield up 2 s (`shield`) | 74413 | 108 / 111 | 29 | 2173 | ours' cyan lattice is heavier and more regular; fixed since ([shield.md](../ghidra/functions/vita-2048-eu-v104/shield.md#the-shells-look)), and the row's score predates it |
 | 16 | Plasma in flight 1.4 s (`plasma-flight`) | 74873 | 91 / 74 | 27 | 2040 | the original shows a blue ring travelling away; ours shows no shot |
 | 17 | Missile in flight 0.4 s (`missile-flight`) | 51836 | 84 / 78 | 32 | 1639 | close |
 | 18 | Cannon firing 0.85 s (`cannon-fire`) | 40962 | 116 / 96 | 38 | 1575 | casings and smoke wired since ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)); the row's score predates them |

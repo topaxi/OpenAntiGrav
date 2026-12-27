@@ -6,11 +6,12 @@
 //! `docs/formats/rcsmaterial.md`, "Omega's constant diffuse families"). 2048's
 //! `diffuse_spec_constant` multiplies `diffuse` and `fc05_colour_lambert` multiplies
 //! `ColourDiffuse` by the lightmap light (`vita-usse.py disasm`; same page, "2048's
-//! constant diffuse families").
+//! constant diffuse families"), and its lit signs are a constant with no light at all (same page,
+//! "2048's signs without a picture").
 //!
 //! The diffuse parameters are [`crate::mesh::rcs::skin`]'s table where HD's microcode reads
 //! them. Its other rows (`dc_constantglow`, `cf_constantcolourglow`, `dc_glowlightband`,
-//! `mesh_colour_constant`) stay unwired here until their programs are read.
+//! `mesh_colour_constant`) stay unwired on Omega until its programs are read.
 
 use crate::mesh::ModelTexture;
 use oag_rcs::rcsmaterial::name_hash;
@@ -19,9 +20,21 @@ use oag_rcs::rcsmodel::psp2::{lighting_only, material::Material};
 const DIFFUSE_FAMILIES: [&str; 3] = ["metallic", "dc_metallic", "diffuse_spec_constant"];
 
 /// The 2048 families read, each with its colour parameter's name.
-const VITA_FAMILIES: [(&str, &str); 2] = [
+const VITA_FAMILIES: [(&str, &str); 7] = [
     ("diffuse_spec_constant", "diffuse"),
     ("fc05_colour_lambert", "ColourDiffuse"),
+    ("fc05_simplecolouremissive", "Constant1"),
+    ("dc_metallic_noref", "DiffuseColour"),
+    ("fc01_colour_emissive", "Colour"),
+    ("cf_constantcolourglow", "Constant1"),
+    ("dc_constantglow", "ColourConstant"),
+];
+
+/// Those of [`VITA_FAMILIES`] whose programs are the constant under the fog, with no light.
+const VITA_UNLIT: [&str; 3] = [
+    "fc01_colour_emissive",
+    "cf_constantcolourglow",
+    "dc_constantglow",
 ];
 
 /// The one-texel picture of `material`'s constant diffuse, encoded for Omega's scene: its
@@ -56,6 +69,12 @@ pub(super) fn vita_diffuse(material: &Material) -> Option<ModelTexture> {
         [channel(0)?, channel(1)?, channel(2)?],
         oag_display::scene_store::SceneStore::Squared,
     ))
+}
+
+/// Whether a 2048 `material` is its constant under the fog, unlit
+/// (`docs/formats/rcsmaterial.md`, "2048's signs without a picture").
+pub(super) fn is_vita_unlit(material: &Material) -> bool {
+    VITA_UNLIT.contains(&lighting_only::family(material).as_str())
 }
 
 /// `EmissiveColour` of an `emissive` material: drawn unlit, as the program takes no light.
@@ -130,6 +149,15 @@ mod tests {
         let phong = material("fc05_colour_phong", &[("ColourDiffuse", [0.5; 3])]);
         assert!(vita_diffuse(&phong).is_none());
         assert_eq!(name_hash("ColourDiffuse"), 0x7819_cc87);
+        assert_eq!(name_hash("Colour"), 0x02ab_9f07);
+    }
+
+    #[test]
+    fn a_sign_without_a_picture_is_unlit_and_a_constant_wall_is_not() {
+        assert!(is_vita_unlit(&material("fc01_Colour_emissive", &[])));
+        assert!(is_vita_unlit(&material("dc_constantglow", &[])));
+        assert!(!is_vita_unlit(&material("fc05_colour_lambert", &[])));
+        assert!(!is_vita_unlit(&material("fc05_simplecolouremissive", &[])));
     }
 
     #[test]

@@ -21,7 +21,7 @@ mod add_on_pads;
 mod advert_views;
 mod autopilot;
 mod between_ticks;
-mod bindless;
+pub(crate) mod bindless;
 mod blast_push;
 mod bloom_switch;
 mod camera;
@@ -154,6 +154,8 @@ mod pure_absorb_bar;
 mod pure_destroyed;
 mod pure_stepped_size;
 mod quake_armed;
+mod quake_forks;
+mod quake_forks_psp;
 mod quake_lift;
 mod reconcile;
 mod reconcile_cost;
@@ -214,7 +216,9 @@ mod vertex_chunks;
 mod view_squeeze;
 mod viewer;
 mod viewpoint;
+mod wall_laws;
 mod way_back;
+mod weapon_shields;
 mod weapons;
 mod who_pays;
 mod windowed;
@@ -233,6 +237,7 @@ mod zoom;
 pub(crate) fn model(slots: usize, decoded: usize) -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -269,6 +274,7 @@ pub(crate) fn model(slots: usize, decoded: usize) -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -362,12 +368,15 @@ fn setup(handling: Handling) -> SimSetup {
         foreign: None,
         mode: Mode::TimeTrial,
         eliminator_kill_target: None,
+        eliminator_time_limit: None,
         laps_override: None,
         weapons_override: None,
         difficulty: oag_ai::Difficulty::default(),
         ai_measured: oag_ai::Tuning::default(),
         class: "VENOM".to_string(),
         wall_restitution: None,
+        pair_restitution: None,
+        shares_hull_contacts: false,
         ai_kill_floor: None,
         opponents: false,
         no_opponents: false,
@@ -387,6 +396,8 @@ fn setup(handling: Handling) -> SimSetup {
         laid_mines_outlive_the_last: false,
         free_lap_turbo: true,
         grid_frame_from_sample: false,
+        grid_drop: None,
+        grid_holds_whole_pose: false,
         finished_thrust: None,
         original_tables: None,
         slot_teams: Vec::new(),
@@ -435,6 +446,7 @@ fn setup(handling: Handling) -> SimSetup {
         blast_push: oag_title::weapons::BlastPush::Posted,
         bomb_reach: oag_title::weapons::BombReach::Everyone,
         leach_beams: 8,
+        weapon_shields: oag_title::weapons::WeaponShields::NONE,
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Chosen,
         },
@@ -590,7 +602,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         },
         // The cockpit view. `length` positive puts the eye ahead of the
         // craft's origin, which is the sign the original's own measured
-        // sample pins - see `oag_render::camera::internal`.
+        // sample pins - see `oag_mesh::camera::internal`.
         internal: InternalParams {
             fov: 65.0,
             headtilt: Some(3.0),
@@ -599,7 +611,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
             pitch: 0.0,
         },
         // The look-back view: three units behind the origin, no pitch.
-        backward: oag_render::camera::backward::BackwardParams {
+        backward: oag_mesh::camera::backward::BackwardParams {
             fov: 65.0,
             length: 3.0,
             pitch: 0.0,

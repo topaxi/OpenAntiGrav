@@ -12,7 +12,7 @@ use oag_display::display::{Fov, MotionBlur, ScenerySort, Shadows};
 fn foliage_track() -> oag_mesh::mesh::Model {
     let mut track = triangle();
     let mut draw = track.draws.remove(0);
-    draw.depth_point = Some([0.0; 3]);
+    draw.depth_point = Some(oag_mesh::mesh::DepthPoint::ViewDepth([0.0; 3]));
     track.transparent_draws = vec![draw];
     track
 }

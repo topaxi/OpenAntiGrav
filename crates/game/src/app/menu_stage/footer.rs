@@ -168,6 +168,12 @@ impl MenuStage {
         tips: &[String],
     ) -> Option<(Vec<Draw>, TickerClip)> {
         let own = picker.filter(|p| !p.layout.is_hd() && self.ticker.is_some())?;
+        // The reason an entry cannot be raced is typed where the ticker runs.
+        let tips = if own.model.unavailable().is_some() {
+            &[]
+        } else {
+            tips
+        };
         Some(self.masked_footer_overlay(Vec::new(), tips, own.layout.screen.navigation_buttons))
     }
 

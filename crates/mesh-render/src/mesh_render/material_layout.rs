@@ -20,43 +20,25 @@ pub fn material_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
 
 /// [`material_bind_group_layout`]'s entries.
 pub(super) fn entries() -> [wgpu::BindGroupLayoutEntry; 7] {
+    use super::layouts::{sampler, texture};
     [
-        texture(0),
-        wgpu::BindGroupLayoutEntry {
-            binding: 1,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-            count: None,
-        },
+        texture(0, false),
+        sampler(1, true),
         // The lightmap shares the albedo's sampler: it is the same filtering on
         // the same kind of texture, and a second sampler would be a second thing
         // to keep in step for no difference in the picture.
-        texture(2),
+        texture(2, false),
         // HD's pad mask, `_ne`, and whatever else a family binds third: sampled
         // only where its flag is set, a flat placeholder everywhere else.
-        texture(3),
+        texture(3, false),
         // HD's magstrip wave, and whatever else a family binds fourth.
-        texture(4),
+        texture(4, false),
         // A material's fifth and sixth pictures, for the HD programs that sample
         // more than four units (`Model::fifth_maps`, `Model::sixth_maps`); a
         // white 1x1 everywhere else.
-        texture(5),
-        texture(6),
+        texture(5, false),
+        texture(6, false),
     ]
-}
-
-/// A fragment-stage 2D float texture at `binding`.
-fn texture(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
 }
 
 #[cfg(test)]

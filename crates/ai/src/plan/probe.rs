@@ -287,7 +287,8 @@ pub fn stages<R: Raycaster + ?Sized>(
     state.body.clear_accumulators();
     state.body.torque += state.wall_torque;
     state.wall_torque = Vec3::ZERO;
-    oag_physics::wall::pre_integration_clip(state, &craft.handling, &env, course.raycaster, dt);
+    let clipped =
+        oag_physics::integrate::open_step(state, &craft.handling, &env, course.raycaster, dt);
     note("pre_integration_clip", state);
     let evaluated = oag_physics::forces::evaluate(
         state,
@@ -297,20 +298,16 @@ pub fn stages<R: Raycaster + ?Sized>(
         course.raycaster,
         dt,
     );
+    state.body.position += clipped;
     note("forces::evaluate", state);
     let mag_lock = evaluated.mag_lock;
     let escape = evaluated.hover.escape;
     let before_integration = state.body.position;
-    oag_physics::integrate_in(
-        &mut state.body,
-        state.inertia_frame,
-        env.laws.body_damping,
-        env.laws.integrator_steps,
-        dt,
-    );
+    oag_physics::integrate::integrate_under(&mut state.body, state.inertia_frame, &env.laws, dt);
     note("integrate", state);
-    if let Some((correction, velocity)) =
-        oag_physics::hover::sweep(state, &env, course.raycaster, before_integration)
+    if env.laws.opening_clip == oag_physics::wall::OpeningClip::Back
+        && let Some((correction, velocity)) =
+            oag_physics::hover::sweep(state, &env, course.raycaster, before_integration)
     {
         state.body.position += correction;
         state.body.linear_velocity = velocity;

@@ -213,16 +213,23 @@ pub(super) fn second_uv(
             .checked_sub(1)
             .and_then(|i| table.get(i as usize));
         let surface = layer.map(|layer| layer.surface);
-        // The stand glass's `bwgradient` and `sebenco_snow`'s mask (`super::snow_rock`).
+        // The stand glass's `bwgradient`, and `sebenco_snow`'s and the ice tunnel's masks
+        // (`super::snow_rock`, `super::ice_tunnel`).
         let glass = roles & slots::ADD_SECOND != 0 && matches!(surface, Some(Surface::BwGlass));
-        let snow = matches!(surface, Some(Surface::Snow { .. }));
+        let snow = matches!(
+            surface,
+            Some(Surface::Snow { .. } | Surface::IceTunnel { .. })
+        );
         // A reflective window's glow mask (`super::window_glass`).
         let window = layer
             .is_some_and(|layer| matches!(layer.reflection, Reflection::Window { glow: true, .. }));
         // The laser-rail cap's scrolling glow (`super::cap_scroll`).
         let cap = super::cap_scroll::is_cap(roles, table);
-        // The cloud plate's mask (`super::layered_ground`).
-        let cloud = matches!(surface, Some(Surface::CloudPlate { .. }));
+        // The cloud plate's and the cloud overlay's mask (`super::layered_ground`).
+        let cloud = matches!(
+            surface,
+            Some(Surface::CloudPlate { .. } | Surface::CloudOverlay { .. })
+        );
         (glass || window || cap || cloud || snow)
             .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
             .flatten()

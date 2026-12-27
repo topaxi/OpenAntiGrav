@@ -62,6 +62,78 @@ pub struct Geometry {
     pub bars: Vec<Fill>,
 }
 
+/// A title's own `Name` and `Tag` rows as its disc authors them, read once and opened any number
+/// of times.
+#[derive(Debug, Clone)]
+pub struct Rows {
+    name: Geometry,
+    tag: Geometry,
+    alphabet: &'static str,
+}
+
+impl Rows {
+    /// The front end's root entry and the hash of the `TagInput` screens entry, which a caller
+    /// reads off its disc for [`Self::parse`]. The error says why the title has no rows.
+    pub fn sources(title: &oag_title::Title) -> Result<(&'static str, u32), &'static str> {
+        let data = title
+            .profile
+            .tag_input
+            .ok_or("this title has no TagInput of its own")?;
+        let root = title.front_end.ok_or("this title has no front end")?.root;
+        Ok((root, data.screens))
+    }
+
+    /// `title`'s rows out of the two entries [`Self::sources`] names. The error says why there
+    /// are none, and the caller offers the grid instead.
+    pub fn parse(
+        title: &oag_title::Title,
+        root: &[u8],
+        screens: &[u8],
+    ) -> Result<Self, &'static str> {
+        let data = title
+            .profile
+            .tag_input
+            .ok_or("this title has no TagInput of its own")?;
+        let skin_xml = oag_tables::fexml::text(root).map_err(|_| "front-end root is not text")?;
+        let globals = oag_ui::screen::Screens::from_xml(&skin_xml).globals;
+        let xml = oag_tables::fexml::text(screens).map_err(|_| "TagInput entry is not text")?;
+        let widget =
+            |name| geometry(&xml, &globals, name).ok_or("that TagInput was not found in it");
+        Ok(Self {
+            name: widget("Name")?,
+            tag: widget("Tag")?,
+            alphabet: data.alphabet,
+        })
+    }
+
+    /// The row of `widget`, `Name` or `Tag`, on `text`, over the alphabet narrowed to what
+    /// `accepts` allows.
+    ///
+    /// **Every glyph `text` already holds must be one the authored alphabet can show**, checked
+    /// before the row is built, so a character it cannot display is never silently dropped.
+    pub fn row(
+        &self,
+        widget: &str,
+        text: &str,
+        labels: Labels,
+        accepts: impl Fn(char) -> bool,
+    ) -> Result<TagEntry, &'static str> {
+        let geometry = match widget {
+            "Name" => &self.name,
+            "Tag" => &self.tag,
+            _ => return Err("no TagInput of that name is read"),
+        };
+        let alphabet: String = self.alphabet.chars().filter(|&c| accepts(c)).collect();
+        if text.chars().count() as u32 > geometry.tag_input.length {
+            return Err("the name is longer than the authored row");
+        }
+        if !text.chars().all(|c| alphabet.contains(c)) {
+            return Err("the name has a character the authored alphabet cannot show");
+        }
+        Ok(TagEntry::new(labels, geometry.clone(), &alphabet, text))
+    }
+}
+
 /// Reads one `<TagInput name="{widget_name}">` screen's own geometry out of
 /// `document` (already-expanded front-end XML), resolving `FEGlobals->`
 /// through `globals` - the caller's own read of `Skin.xml`, since neither

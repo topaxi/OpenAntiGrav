@@ -64,6 +64,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
 import compare_provenance as cp  # noqa: E402
+import psp_weather  # noqa: E402
 
 #: Our race's tick at which the race clock leaves 0: `oag_race::COUNTDOWN_TICKS`, read from ours by `compare_env.go_tick` (one
 #: length for every title today; it was a hard-coded 276 here until 2026-10-21, 4 ticks late).
@@ -274,8 +275,11 @@ def hud_readout_flags(pair, clock):
     craft is at rest and ours' readout would read speed 0, a full shield and no pickup. The values are the original's
     own, read at the frame's stop (`hud_at_freeze`, `original.hud`), the same as a race shot's."""
     h = pair.rec["original"]["hud"]
+    # On the first lap the race clock is the lap clock, and the one read from RAM stands a frame behind the HUD's: the
+    # record countdown drawn from it reads a tenth high.
+    race = h["lap_time_s"] if h["lap_number"] == 1 else clock
     return ["--hud-state", "%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f" % (
-        h["place"], h["lap_number"], h["lap_time_s"], clock, h["speed_kmh"],
+        h["place"], h["lap_number"], h["lap_time_s"], race, h["speed_kmh"],
         100.0 * h["shield"] / h["shield_max"], h["best_lap_s"])] + held_pickup_hud_flags(pair) + autopilot_hud_flags(pair) \
         + ce.shield_flash_flags(h)
 
@@ -610,7 +614,9 @@ def field_pair(args, pair, plat, out, image, facts, flags, csv, theirs_row, thei
     ours_csv = out / "ours-trace.csv"
     # `--ticks 0` writes the one row the frame is drawn from (after the warm-up, the boost and the lean), so the display columns checked below are the picture's
     run(base + ["--ticks", 0, "--trace-out", ours_csv], stdout=subprocess.DEVNULL)
-    run(base + ["--ticks", 0] + view_flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
+    pair.rec["ours"]["flags"] += args.weather_flags
+    run(base + ["--ticks", 0] + view_flags + args.weather_flags + ["--screenshot", out / "ours.png"],
+        stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:
@@ -640,6 +646,11 @@ def main():
     ap.add_argument("--home", default=os.environ.get("PP_HOME"), help="the instance's own HOME (PP_HOME)")
     ap.add_argument("--platform", default="pulse-psp")
     ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
+    ap.add_argument("--emulator-binary", help="the running PPSSPPSDL, recorded with its hash in original.emulator")
+    ap.add_argument("--emulator-patch", help="what that build changes from the release, recorded beside it")
+    ap.add_argument("--chase-camera", choices=("openantigrav", "original"), default="openantigrav",
+                    help="our [graphics] chase_camera: original flies the far view on the game's own rig, "
+                         "which differs from the default only where the craft's up is off world up")
     ap.add_argument("--ours-ticks", type=int, default=None,
                     help="ticks our race runs before the frame. Default: GO_TICK + the original's race clock, read "
                          "out of its RAM (%#x, seconds as a float) after the load, so both sides are the same "
@@ -687,6 +698,10 @@ def main():
                     help="after the load, write this held id into the player's pickup record (4 Turbo, 0 Rocket, -1 nothing: the "
                          "control) and check at the frame's stop that the HUD's pickup widgets are settled; pass --run-ticks 90 "
                          "and --hud-readout so ours draws `--hud-pickup`")
+    ap.add_argument("--weather", choices=("off", "read"),
+                    help="on a circuit with weather: `off` writes the original's mist and rain, snow and lens draws off and renders "
+                         "ours with --weather-off; `read` leaves them and hands ours the mist state and a dry lens "
+                         "(docs/tools/compare-page.md, \"Weather in a pair\")")
     ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
     cp.add_arguments(ap)
     args = ap.parse_args()
@@ -708,6 +723,10 @@ def main():
     facts = ce.state_facts(args.state)
     pair.rec["original"]["state"] = {"file": args.state, **facts}
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
+    if args.emulator_binary:
+        built = ce.binary_record(args.emulator_binary)
+        pair.rec["original"]["emulator"].update(binary=built["path"], binary_sha256_12=built["sha256_12"],
+                                                patch=args.emulator_patch)
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
 
     profile_dir = Path(os.environ["XDG_CONFIG_HOME"]).parent
@@ -754,6 +773,9 @@ def main():
         restore_autopilot_timer(args.port, pair)
     if args.hold is not None:
         pickup_widget_state(args.port, args.hold, pair)
+    args.weather_flags = []
+    if args.weather:
+        args.weather_flags = psp_weather.apply(args.port, "pulse", args.weather, pair, args.ram_write)
     clock = Debugger(args.port).read_f32(CLOCK_ADDRESS)
     ram_fov = Debugger(args.port).read_f32(CAMERA_FOV_ADDRESS)
     if not 0.0 <= clock <= 3600.0:
@@ -867,7 +889,8 @@ def main():
     pair.rec["original"]["camera_view"] = {"view": view, "source": "camera-to-craft distance (%.2f units; the chase "
                                            "views sit 11.64 away, the cockpit view 3.0)" % camera_craft_distance(theirs_row)}
     pair.rec["ours"]["camera_view"] = view
-    view_flags = ["--camera-view", view]
+    pair.rec["ours"]["chase_camera"] = args.chase_camera
+    view_flags = ["--camera-view", view, "--chase-camera", args.chase_camera]
     pair.check_size("original", out / "theirs.png")
     pair.check("no emulator notification over the original's frame", not ce.toast_over_frame(out / "theirs.png"),
                "PPSSPP's green 'Game controller connected' banner (any pad appearing on the machine raises it) covers the top-left")
@@ -924,9 +947,10 @@ def main():
     ours_csv = out / "ours-trace.csv"
     cmd = base + ["--pose-hold"]
     pair.rec["ours"]["pose_hold"] = True
-    pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]] + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks]
-    run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] + view_flags + ["--screenshot", out / "ours.png"],
-        stdout=subprocess.DEVNULL)
+    pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]] + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] \
+        + args.weather_flags
+    run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks] + view_flags + args.weather_flags
+        + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
     run(cmd + ["--camera-fov", "%.4f" % fov, "--ticks", args.ours_ticks, "--trace-out", ours_csv],
         stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, profile_dir)

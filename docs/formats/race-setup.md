@@ -165,7 +165,7 @@ which its race box here does not offer, so Venom there is **inherited from Pulse
 The stored `race.class` is never written. `--class` on the command line is not
 changed by the rule.
 
-A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cell_for`,
+A campaign Zone cell races the same Venom (`oag_raceplay::campaign::launch::plan_cell_for`,
 2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
 it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
 author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from
@@ -509,7 +509,7 @@ template in its own executable) and still start it at `Info`, where Pulse's
 Zone chain is a `Zone` state inside `screen_zone.xml`. `screen_m.xml` and
 `screen_tt.xml` (split screen, time trial) exist beside them and are **not
 read**: choosing between them needs a race-mode parameter
-`oag_game::preview::slideshow` does not take, and on the circuit checked all
+`oag_raceplay::ship_select::show::slideshow` does not take, and on the circuit checked all
 three name the same three stills.
 
 #### How the 3D reading went wrong
@@ -725,7 +725,7 @@ team (`race-box-screens.md`, "Traced 2026-10-02"); that is why craft
 availability cannot be modelled with the circuit unlock's shape.
 
 **Status 2026-10-08 (implemented, Pulse PSP and PS2).** Track Select drops a circuit whose
-`<Unlock Grid>` is unmet (`oag_game::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
+`<Unlock Grid>` is unmet (`oag_raceplay::campaign::unlock::Gate`, list absent not greyed, as `TrackSelection_PopulateList`
 does); a fresh profile lists 3 circuits on PSP and on PS2 (same `Definition.xml` rows, same shared code, no
 title branch: `Campaign::circuit_unlocks`). Craft variants gate on the two loyalty rows
 (`loyalty_unlocked`). `--unlock-all` is ours. Per title census, `<Unlock` elements in `PI001/Definition.xml`
@@ -743,17 +743,17 @@ Feisar, in hex-column order:
 
 | Model | Races | Opens when |
 | --- | --- | --- |
-| `chrome_c1` | `Feisar_c1` in `livery4` | gold on all 80 `Fury` campaign cells (`MedalCountFURY="80"`) |
+| `chrome_c1` | `Feisar_c1` in `livery4` | a medal of any colour on all 80 `Fury` campaign cells (`MedalCountFURY="80"`) |
 | `nitro` | `Feisar_n1` | `grid8`'s own points met (`grid="grid8"`) |
 | `concept1` | `Feisar_c1` | always |
 | `normal` | `Feisar` | always |
 | `SKIN1` | `Feisar` in `livery2` | Feisar loyalty 4000 |
 | `SKIN2` | `Feisar` in `livery3` | Feisar loyalty 8000 |
-| `chrome` | `Feisar` in `livery4` | gold on all 87 `HD` campaign cells (`MedalCountHD="87"`) |
+| `chrome` | `Feisar` in `livery4` | a medal of any colour on all 87 `HD` campaign cells (`MedalCountHD="87"`) |
 
 **Status 2026-11-14 (implemented, HD and Omega).** `oag_raceplay::catalogue::ModelUnlock` reads the
-rows; `oag_game::unlock::ModelGate` evaluates them against the records and the title's campaign grids
-(`oag_title::Campaign::model_unlocks`); Ship Select's model row (`livery_row::gated_variant_choices`)
+rows; `oag_raceplay::campaign::unlock::model_gate::ModelGate` evaluates them against the records and the title's campaign grids
+(`oag_title::Campaign::model_unlocks`); Ship Select's model row (`ship_select::livery_row::gated_variant_choices`)
 offers the open models in file order, so `Down` steps down the column, and a locked model is a
 padlock. A model is stored as its variant id: the directory suffix (`""`, `_c1`, `_n1`) for the
 directory's own model, the suffix and its `texturelocation` after an `@` (`"@livery2"`,

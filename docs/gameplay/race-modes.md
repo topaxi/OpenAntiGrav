@@ -1868,7 +1868,7 @@ page](../ui/hud.md#eliminator).
 
 ## Tournament
 
-**Built.** `oag_game::campaign::race_mode_for_cell` maps a campaign cell's
+**Built.** `oag_raceplay::campaign::race_mode_for_cell` maps a campaign cell's
 `Tournament` onto [`oag_race::Mode::Tournament`], and a campaign cell in
 that mode now launches its first leg, carries points across a leg boundary
 and ends on a medal-eligible final standing. The law is recovered at high
@@ -1987,7 +1987,7 @@ across several launches: [tournament.md](../networking/tournament.md).
 
 ## Head2Head
 
-**Built.** `oag_game::campaign::race_mode_for_cell` maps a campaign cell's
+**Built.** `oag_raceplay::campaign::race_mode_for_cell` maps a campaign cell's
 `Head2Head` onto [`oag_race::Mode::Head2Head`], and a campaign cell in that
 mode now launches: a two-craft field, weapons locked off, the cell's own
 laps, and the campaign's ordinary win-or-nothing medal. The law is recovered

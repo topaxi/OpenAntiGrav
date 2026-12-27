@@ -140,7 +140,15 @@ fn the_lift_decays_by_one_minus_eight_dt_with_no_wave() {
     let mut ships = [Ship::default(); crate::MAX_SHIPS];
     ships[1] = ship_at(5.0);
     ships[1].quake_lift = 1.0;
-    Wave::update_lift(None, &mut ships, 2, None, RING, LiftLaw::Smoothed, DT);
+    Wave::update_lift(
+        None,
+        &mut ships,
+        2,
+        &Road::NONE,
+        RING,
+        LiftLaw::Smoothed,
+        DT,
+    );
     assert!((ships[1].quake_lift - (1.0 - 8.0 * DT)).abs() < 1e-6);
     assert!((ships[1].quake_lift - 0.866_666_7).abs() < 1e-6);
     assert_eq!(smooth_lift(1.0, 0.0, DT), ships[1].quake_lift);
@@ -195,7 +203,7 @@ fn a_wave_in_flight_lifts_a_craft_under_it_and_no_other() {
         Some(&wave),
         &mut ships,
         3,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -220,7 +228,7 @@ fn the_hit_lands_once_on_the_first_tick_the_lift_passes_a_tenth() {
         Some(&wave),
         &mut ships,
         2,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -243,7 +251,7 @@ fn the_hit_lands_once_on_the_first_tick_the_lift_passes_a_tenth() {
         Some(&wave),
         &mut ships,
         2,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -274,7 +282,7 @@ fn late_in_the_waves_life_the_hit_lands_a_tick_late() {
             Some(&wave),
             &mut ships,
             2,
-            None,
+            &Road::NONE,
             RING,
             LiftLaw::Smoothed,
             DT,
@@ -307,7 +315,7 @@ fn under_a_tenth_of_amplitude_the_wave_never_hits() {
             Some(&wave),
             &mut ships,
             2,
-            None,
+            &Road::NONE,
             RING,
             LiftLaw::Smoothed,
             DT,
@@ -381,7 +389,7 @@ fn the_firing_crafts_lift_integrates_but_its_latch_never_sets() {
         Some(&wave),
         &mut ships,
         2,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -410,7 +418,7 @@ fn a_shielded_craft_takes_no_hit_and_absorbed_is_not_set() {
         Some(&wave),
         &mut ships,
         2,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -445,7 +453,7 @@ fn an_inactive_or_unlocated_ship_is_skipped() {
         Some(&wave),
         &mut ships,
         3,
-        None,
+        &Road::NONE,
         RING,
         LiftLaw::Smoothed,
         DT,
@@ -554,7 +562,7 @@ fn the_hit_costs_the_firers_damage_multiplier() {
             Some(&wave),
             &mut ships,
             2,
-            None,
+            &Road::NONE,
             RING,
             LiftLaw::Smoothed,
             DT,

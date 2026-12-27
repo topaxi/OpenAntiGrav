@@ -10,6 +10,10 @@ rust-version.workspace = true
 [dependencies]
 log.workspace = true
 
+# A thread's own scheduling priority (`lower_priority`), without `unsafe`.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+rustix = { version = "1", default-features = false, features = ["process"] }
+
 # Workers for the web build's threads (`web`). See docs/tools/web.md.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3.107"

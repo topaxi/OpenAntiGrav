@@ -556,7 +556,7 @@ fn one(
             Some(geometry) => {
                 let zone = zone_livery::swap(ships, ctx.mode, ctx.zone_liveries, team, report);
                 let mut textures =
-                    zone_livery::Reads::new(zone.or(worn)).named(entry::craft_label(ctx.mode));
+                    zone_livery::Reads::new(zone.or(worn)).named(ctx.mode.craft_label());
                 let built = if mesh::rcs::psp2::is_psp2(&geometry) {
                     mesh::rcs::psp2::build(&hull_name, &geometry, None, &mut |path| {
                         textures.read(archives, path)

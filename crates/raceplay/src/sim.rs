@@ -275,6 +275,8 @@ pub struct RaceSim {
     /// The kill count that ends an Eliminator event - see
     /// [`SimSetup::eliminator_kill_target`].
     pub(super) eliminator_kill_target: u32,
+    /// The Eliminator's clock in seconds: [`SimSetup::eliminator_time_limit`].
+    pub(super) eliminator_time_limit: Option<u32>,
     /// Whether a destroyed craft comes back as the Eliminator brings it back, whatever the
     /// mode: [`Self::set_respawn_destroyed`]. A constant of the load, not hashed.
     pub(super) respawn_destroyed: bool,
@@ -496,6 +498,8 @@ pub struct RaceSim {
     pub(super) inertia_frame: oag_physics::InertiaFrame,
     /// Every craft's force-law constants, the title's - see [`SimSetup::craft_laws`].
     pub(super) physics_laws: oag_physics::laws::Laws,
+    /// The slots every craft is put back on until the green light, on a title that does it.
+    pub(super) grid_hold: super::launch_hover::GridHold,
     /// The damage-off recovery, the title's ([`SimSetup::craft_laws`]).
     pub(super) damage_recovery: oag_physics::Recovery,
     /// Whether an ungifted Cannon's absorb pays the share of its magazine left - see
@@ -516,6 +520,9 @@ pub struct RaceSim {
     pub(super) bomb_reach: oag_title::weapons::BombReach,
     /// How many LeachBeams may be live at once - see [`SimSetup::leach_beams`].
     pub(super) leach_beams: u8,
+    /// What an Autopilot and a LeachBeam do to their firer's Shield - see
+    /// [`SimSetup::weapon_shields`].
+    pub(super) weapon_shields: oag_title::weapons::WeaponShields,
     /// How a Quake's wave reaches a craft - see [`SimSetup::quake_hit`].
     pub(super) quake_hit: oag_title::weapons::QuakeHit,
     /// Whether an absorb cancels a running Autopilot - see [`SimSetup::autopilot_absorb_cancels`].

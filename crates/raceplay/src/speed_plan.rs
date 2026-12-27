@@ -642,6 +642,7 @@ impl RaceSim {
         let reset =
             |state: &oag_physics::ShipState, env: &Environment, before: oag_core::math::Vec3| {
                 oag_physics::reset::contact(state, &handling, env, &sim.collision, before).is_some()
+                    || sim.upside_down_too_long(state)
             };
         // `Race::pad_sweep` and `Race::test_speedup_pads` without their
         // per-slot caches: the same sweep and the same first-pad-wins test.
@@ -683,7 +684,7 @@ impl RaceSim {
             off_line: sim.rescue_distance,
             respawn: &respawn,
             reset: &reset,
-            max_airborne: oag_race::recovery::AIRBORNE_RESET_SECONDS,
+            max_airborne: sim.reset_triggers.airborne_seconds,
             beneath: if sim.reset_triggers.beneath.enabled {
                 sim.reset_triggers.beneath_line
             } else {

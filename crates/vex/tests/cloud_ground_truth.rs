@@ -254,3 +254,41 @@ fn the_shared_cloud_texture_is_in_data_wad() {
         entry.expect("checked above").size
     );
 }
+
+/// Wipeout HD's `12_Sol_2` authors clouds on both layouts: 15
+/// `cloudGroup` nodes (8 with a cube of their own) and 85 `cloudCube` leaves
+/// each. The cubes are `kind` 0 and 1, and every group that builds carries an
+/// authored `Seed`, so no field there needs a chosen one.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso; run with `just test-data`"]
+fn hd_sol_2_authors_85_cubes_of_two_kinds_from_authored_seeds() {
+    let Some(path) = image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    for (archive, file) in [("DATA02", "track"), ("DATA03", "track_reversed")] {
+        let spec = format!("{}:PS3_GAME/USRDIR/{archive}.PSARC", path.display());
+        let mut psarc = oag_assets::psarc::Archive::open(&spec).expect("open psarc");
+        let blob = psarc
+            .read_path(&format!("/data/environments/12_sol_2/{file}.vex"))
+            .expect("Sol 2's track");
+        let nodes = vex::nodes(&blob).expect("node tree");
+        let count = |class| nodes.iter().filter(|n| n.class_id == class).count();
+        assert_eq!(count(cloud::CLASS_CLOUD_GROUP), 15, "{file}");
+        assert_eq!(count(cloud::CLASS_CLOUD_CUBE), 85, "{file}");
+        assert_eq!(cloud::clouds(&blob, &nodes).len(), 85, "{file}");
+        let groups = cloud::cloud_groups(&blob, &nodes);
+        assert_eq!(groups.len(), 8, "{file}: groups with a cube");
+        assert_eq!(groups.iter().map(|g| g.cubes.len()).sum::<usize>(), 85);
+        let kinds = |kind| {
+            groups
+                .iter()
+                .flat_map(|g| &g.cubes)
+                .filter(|c| c.kind == kind)
+                .count()
+        };
+        assert_eq!((kinds(0), kinds(1)), (56, 29), "{file}: sprite variants");
+        for group in &groups {
+            assert!(group.attributes.seed > 0.0, "{file}: authored Seed");
+        }
+    }
+}

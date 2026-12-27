@@ -72,6 +72,26 @@ pub fn spark_art(
     SparkArt { library, spark }
 }
 
+/// [`spark_art`] for a program that draws the collision spark and no other effect: the
+/// library holds that one effect and its sprite, and nothing else is read or decoded.
+pub fn collision_spark_art(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    report: &mut Vec<String>,
+) -> SparkArt {
+    let mut library = psys::Library::new();
+    if title.looks.every_texture_lod_levels() != 0.0 {
+        library.chain_every_sprite();
+    }
+    crate::load::effect_library::load_collision_spark(archives, title, track, &mut library, report);
+    let spark = title
+        .effect_on(Trigger::CollisionSpark)
+        .and_then(|spec| library.get(spec.effect))
+        .cloned();
+    SparkArt { library, spark }
+}
+
 /// The exhaust flicker seed for one craft.
 ///
 /// Slot 0 is [`EXHAUST_SEED`] itself and an opponent is that plus its slot, so
@@ -188,7 +208,7 @@ impl IndexMut<usize> for Exhausts {
 
 /// What a race without the `view` feature keeps of its craft's exhausts.
 #[cfg(not(feature = "view"))]
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct CraftFx {
     pub(crate) exhaust: Exhausts,
     /// Each craft's `Engine Flare` locator, model space.
@@ -201,6 +221,41 @@ pub(crate) struct CraftFx {
     pub(crate) absorb: [AbsorbWindow; MAX_SHIPS],
     /// The weapons' flares.
     pub(crate) weapons: Box<crate::weapon_fx::port::PortWeaponFx>,
+    /// Each craft's airbrake flaps, left then right, on `0..=100`.
+    #[cfg(feature = "camera")]
+    pub(crate) flaps: [[f32; 2]; MAX_SHIPS],
+    /// The player's team's `<AirbrakeGraphics>`, which the desktop gives the whole field.
+    #[cfg(feature = "camera")]
+    pub(crate) airbrakes: oag_gameplay::AirbrakeGraphics,
+}
+
+#[cfg(not(feature = "view"))]
+impl CraftFx {
+    /// A race's opening state: every flap out on the grid.
+    pub(crate) fn starting(
+        #[cfg(feature = "camera")] airbrakes: oag_gameplay::AirbrakeGraphics,
+    ) -> Box<Self> {
+        Box::new(Self {
+            exhaust: Exhausts::new(),
+            nozzles: Default::default(),
+            wall: Default::default(),
+            spark: None,
+            collision_fx: Vec::new(),
+            absorb: Default::default(),
+            weapons: Default::default(),
+            #[cfg(feature = "camera")]
+            flaps: [[crate::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
+            #[cfg(feature = "camera")]
+            airbrakes,
+        })
+    }
+
+    /// One tick of every flap, after the tick's step.
+    #[cfg(feature = "camera")]
+    pub(crate) fn advance_flaps(&mut self, core: &SimRace) {
+        let phase = crate::airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
+        crate::airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
+    }
 }
 
 /// What a Pulse (or Pure) race's exhaust is drawn with, read off the disc.

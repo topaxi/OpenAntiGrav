@@ -369,6 +369,8 @@ class OAG_PT_track(Panel):
         box.prop(sc, "oag_track_title")
         box.prop(sc, "oag_track_host")
         box.prop(sc, "oag_track_titles")
+        box.prop(sc, "oag_track_previews")
+        box.prop(sc, "oag_track_air_seconds")
         box.prop(sc, "oag_track_channels")
         box.prop(sc, "oag_track_notes")
         row = layout.row(align=True)
@@ -532,6 +534,18 @@ def _props():
         name="Offered on",
         description="Comma-separated title slugs the track is offered on (e.g. wipeout-pulse, wipeout-hd); empty is every title",
     )
+    sc.oag_track_previews = StringProperty(
+        name="Preview pictures",
+        description="Comma-separated picture files beside the track file, shown on the track screen. "
+        "An export does not copy them",
+    )
+    sc.oag_track_air_seconds = FloatProperty(
+        name="Seconds in the air",
+        description="How long a craft may stay in the air before it is put back, 1 to 60; 0 is the game's own rule",
+        default=0.0,
+        min=0.0,
+        max=model.AIR_SECONDS[1],
+    )
     sc.oag_track_channels = StringProperty(
         name="Channels published",
         description="Comma-separated event channels the track sends (`<mod id>/<name>`); a trigger's Emit names one",
@@ -646,6 +660,8 @@ def _unprops():
         "oag_track_title",
         "oag_track_host",
         "oag_track_titles",
+        "oag_track_previews",
+        "oag_track_air_seconds",
         "oag_track_channels",
         "oag_track_notes",
         "oag_sun",

@@ -3,11 +3,12 @@
 use anyhow::{Context, Result};
 use log::{error, info, warn};
 
-use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
+use crate::scoreboard::speed_class_choices;
 use crate::{boot, movie, settings};
 use oag_display::display;
 use oag_raceplay::catalogue;
+use oag_raceplay::ship_select::livery_row::{gated_variant_choices, mode_choices};
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 
@@ -18,17 +19,6 @@ use crate::app::stage::{Stage, StageKind};
 use crate::app::window::monitor_names;
 
 use super::{Session, picker, queries};
-
-/// Moved to `crate::scoreboard::speed_class_choices`, re-exported here
-/// under its own name so every call site in this module (and
-/// `crate::app::records_page`, which names this exact path in its own doc)
-/// keeps working unchanged. It moved because `crate::capture::menu_page` -
-/// the `--menu-page records` still - needs the identical list for the
-/// RECORDS page's own per-class table, and this binary's `session` module is
-/// not reachable from the library crate that lives in. See that function's
-/// own doc for the full reasoning, including the `oag_title::SpeedClasses::
-/// is_offered_on_race_page` confinement.
-pub(crate) use crate::scoreboard::speed_class_choices;
 
 /// [`speed_class_choices`]' shared tail, so the per-title row and a two-title race page's
 /// union spell a class exactly the same way.
@@ -71,7 +61,7 @@ fn resolve_race_page_class(
     mode: oag_race::Mode,
     stored: &str,
 ) -> Option<String> {
-    let stored = crate::pending_race::raced_class(mode, stored);
+    let stored = oag_raceplay::campaign::raced_class(mode, stored);
     let stored = stored.as_str();
     if stored.is_empty() {
         return None;
@@ -212,7 +202,7 @@ impl Session {
         // source arrived.
         renderer.set_space(skin.space());
         // The front end's widgets are drawn inside the title's `Safe Area Setting`, as the
-        // original's are (`crate::render::inset`); `1.0` on a title without one.
+        // original's are (`oag_hud::safe_area`); `1.0` on a title without one.
         renderer.set_inset(
             shell
                 .title
@@ -318,15 +308,10 @@ impl Session {
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some()),
             pens: oag_ui_screens::shell::fonts::pens_of(shell.menu_skin),
-            frame: if pause_view.is_some() {
-                // The pause screen keeps the front end's row budget: its hints sit where
-                // that frame's footer does.
-                oag_ui::menu::Frame {
-                    floor: shell.frame.content_bottom(skin.space()),
-                    ..shell.frame.without_marks()
-                }
-            } else if pause_scrim.is_some() {
-                shell.frame.without_footer(skin.space().size.1)
+            frame: if pause_view.is_some() || pause_scrim.is_some() {
+                shell
+                    .frame
+                    .over_parked_race(skin.space(), pause_view.is_some())
             } else {
                 shell.frame.clone()
             },
@@ -423,9 +408,9 @@ impl Session {
             // value until the player picks one.
             let value = match (key, &value) {
                 // A class the profile has not opened reads as the one the race will run.
-                ("race.class", menu::Value::Text(text)) => {
-                    menu::Value::Text(crate::unlock::open_class(title, &self.records, text))
-                }
+                ("race.class", menu::Value::Text(text)) => menu::Value::Text(
+                    oag_raceplay::campaign::unlock::open_class(title, &self.records, text),
+                ),
                 ("graphics.render_scale", _) => {
                     menu::Value::Text(self.render_scale_for(rect).to_string())
                 }
@@ -497,11 +482,47 @@ impl Session {
             pending = crate::pending_race::PendingRace::on_page(mode, &self.settings.race);
             // The previews, lap counts and circuit gate read the class that will be raced.
             if mode.fixed_class().is_none() {
-                pending.class =
-                    crate::unlock::open_class(shell.title, &self.records, &pending.class);
+                pending.class = oag_raceplay::campaign::unlock::open_class(
+                    shell.title,
+                    &self.records,
+                    &pending.class,
+                );
             }
         }
         pending
+    }
+
+    /// The TRACK row's circuits for the mode and class the page is set to.
+    pub(super) fn track_choices(&self, shell: &super::Shell) -> Vec<menu::Choice> {
+        let mode = self.race_mode();
+        let raced = oag_raceplay::campaign::unlock::Raced {
+            mode,
+            class: &self.settings.race.class,
+        };
+        let tracks = (shell.tracks_for(mode).iter()).map(|(track, name)| (track, name.clone()));
+        crate::track_rows::choices(shell.title, tracks, raced, &shell.strings)
+    }
+
+    /// The SPEED CLASS row's choices, named for the circuit picked
+    /// ([`crate::class_names`]).
+    fn speed_class_rows(&self, shell: &super::Shell) -> Vec<menu::Choice> {
+        let circuit = crate::class_names::circuit_of(
+            (shell.tracks_for(self.race_mode()).iter()).map(|(track, _)| track),
+            &self.settings.race.track,
+        );
+        let mut rows = crate::unlock::race_page_classes(shell.title, &self.records);
+        crate::class_names::relabel(&mut rows, shell.title, circuit, &shell.strings);
+        rows
+    }
+
+    /// Renames the SPEED CLASS row after the circuit changed under it.
+    pub(crate) fn resupply_speed_classes(&mut self) {
+        let Some(rows) = (self.shell.as_ref()).map(|shell| self.speed_class_rows(shell)) else {
+            return;
+        };
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.menu.supply(menu::ValueSource::SpeedClasses, &rows);
+        }
     }
 
     /// Re-supplies the CIRCUIT row from whichever list the current
@@ -522,16 +543,12 @@ impl Session {
     /// loaded a shell yet - both real states elsewhere in this module, not
     /// oversights here.
     pub(crate) fn resupply_tracks_for_mode(&mut self) {
-        let mode = self.race_mode();
         let Some(shell) = &self.shell else { return };
-        let tracks: Vec<menu::Choice> = shell
-            .tracks_for(mode)
-            .iter()
-            .map(|(track, name)| menu::Choice::labelled(&track.id, name))
-            .collect();
+        let tracks = self.track_choices(shell);
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
         }
+        self.resupply_speed_classes();
     }
 
     /// The RACE page's START, and the join screen's: through the race box's own
@@ -543,6 +560,10 @@ impl Session {
     /// takes the same path, except on a title whose own chain has no team step
     /// in it ([`picker::skips_team_step`]).
     pub(crate) fn start_race_box(&mut self) {
+        // The page already says why under its rows.
+        if (self.stack.menus()).is_some_and(|stage| stage.menu.is_unusable("race.track")) {
+            return;
+        }
         // The RACE page's own race: a run left over from an abandoned campaign launch must not
         // make the selection screens read its cell's mode ([`Self::pending_race`]).
         self.end_run();
@@ -812,23 +833,33 @@ impl Session {
                 network && mode == oag_race::Mode::Eliminator,
             )
         });
-        let chosen = self.shell.as_ref().and_then(|shell| {
-            shell
-                .track(race_options.mode, &self.settings.race.track)
-                .or_else(|| {
-                    warn!(
-                        "this source does not offer {:?}; racing the first \
+        let own_file = self.own_circuit_file();
+        let chosen = self
+            .shell
+            .as_ref()
+            .filter(|_| own_file.is_none())
+            .and_then(|shell| {
+                shell
+                    .track(race_options.mode, &self.settings.race.track)
+                    .or_else(|| {
+                        warn!(
+                            "this source does not offer {:?}; racing the first \
                                  circuit it does offer, which is what the menu shows",
-                        self.settings.race.track
-                    );
-                    shell
-                        .tracks_for(race_options.mode)
-                        .first()
-                        .map(|(track, _)| track)
-                })
-                .map(catalogue::Track::entry_name)
-        });
+                            self.settings.race.track
+                        );
+                        shell
+                            .tracks_for(race_options.mode)
+                            .first()
+                            .map(|(track, _)| track)
+                    })
+                    .map(catalogue::Track::entry_name)
+            });
         match chosen {
+            _ if own_file.is_some() => {
+                if let Some(file) = &own_file {
+                    crate::custom_tracks::apply(&mut race_options, file);
+                }
+            }
             Some(entry) => race_options.track = Some(entry),
             None => warn!(
                 "this source offers no circuit at all; racing whatever was \
@@ -870,7 +901,11 @@ impl Session {
         let picked = title.map_or_else(
             || self.settings.race.class.trim().to_string(),
             |title| {
-                crate::unlock::open_class(title, &self.records, self.settings.race.class.trim())
+                oag_raceplay::campaign::unlock::open_class(
+                    title,
+                    &self.records,
+                    self.settings.race.class.trim(),
+                )
             },
         );
         if let Some(class) = resolve_race_page_class(title, race_options.mode, &picked) {
@@ -1197,11 +1232,7 @@ impl Session {
         // just after the row is next touched. See `Self::race_mode` and
         // `Self::resupply_tracks_for_mode`, which keeps the two in step
         // whenever MODE changes while the menus stay open.
-        let tracks: Vec<menu::Choice> = shell
-            .tracks_for(self.race_mode())
-            .iter()
-            .map(|(track, name)| menu::Choice::labelled(&track.id, name))
-            .collect();
+        let tracks = self.track_choices(shell);
         model.supply(menu::ValueSource::Tracks, &tracks);
         self.settings.race.note_native(shell.title.race);
         model.supply(menu::ValueSource::Teams, &self.room_teams());
@@ -1233,7 +1264,7 @@ impl Session {
         // rather than lending that title another's measurement.
         model.supply(
             menu::ValueSource::SpeedClasses,
-            &crate::unlock::race_page_classes(shell.title, &self.records),
+            &self.speed_class_rows(shell),
         );
         // Every available title's ladder, for a `speed_classes_union` row. A mod row's
         // saved class is settled against it by `Session::resolve_menu_queries`, which leaves
@@ -1277,7 +1308,7 @@ impl Session {
         model.supply(
             menu::ValueSource::HudStyles,
             &menu::hud_style_choices(shell.title, &shell.strings, |skin| {
-                crate::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
+                oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
             }),
         );
         model.supply(
@@ -1378,7 +1409,7 @@ impl Session {
         model.supply(menu::ValueSource::Replays, &replays);
         self.seed_menu(&mut model, shell.title, shell.platform);
         self.label_rate_rows(&mut model);
-        self.resolve_menu_queries(&mut model, &shell.modes);
+        self.resolve_menu_queries(&mut model, shell);
         settings::supply_reset(&mut model, shell.title, shell.platform, &shell.strings);
         // After the seed: it reads which filter the row holds, and a parked row
         // is not seeded.

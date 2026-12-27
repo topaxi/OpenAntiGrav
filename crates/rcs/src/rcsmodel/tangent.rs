@@ -120,6 +120,7 @@ mod tests {
             decl: None,
             space: Space::World,
             render_flags: 0,
+            spot_lights: [None; crate::rcsmodel::SPOTS_PER_CHUNK],
             extra_surfaces: Vec::new(),
         }
     }

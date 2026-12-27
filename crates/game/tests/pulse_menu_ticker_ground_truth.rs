@@ -36,7 +36,7 @@ fn images() -> Vec<(&'static str, PathBuf)> {
 
 /// The front-end root's own text, off `archives` - the same
 /// `fexml::text`-over-`read_name` step `pulse_frame_ground_truth.rs` and
-/// `oag_game::campaign::read_footer` both take.
+/// `oag_ui_screens::shell::campaign::read_footer` both take.
 fn front_end_root_xml(archives: &mut oag_assets::Archives) -> String {
     let raw = archives
         .read_name(oag_pulse::names::FRONTEND_ROOT)
@@ -98,7 +98,7 @@ fn a_fresh_saves_ticker_plays_the_untried_mode_tips() {
     let mut opened =
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .unwrap_or_else(|e| panic!("{label}: opening the source: {e}"));
-    layout.news = oag_game::campaign::read_news(&mut opened.archives, opened.title);
+    layout.news = oag_ui_screens::shell::campaign::read_news(&mut opened.archives, opened.title);
     let plugins = opened
         .title
         .front_end
@@ -178,7 +178,7 @@ fn pulses_news_items_are_the_discs_list() {
         let mut opened =
             oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
                 .unwrap_or_else(|e| panic!("{label}: opening the source: {e}"));
-        let feed = oag_game::campaign::read_news(&mut opened.archives, opened.title);
+        let feed = oag_ui_screens::shell::campaign::read_news(&mut opened.archives, opened.title);
         assert_eq!(feed.items.len(), rows, "{label}: PI_News rows");
         let total: u32 = feed
             .items
@@ -280,7 +280,7 @@ fn pulses_footer_tag_and_card_titles_author_their_glow() {
         );
 
         let cell = archives
-            .read_name(oag_game::campaign::SCREEN_ENTRY)
+            .read_name(oag_ui_screens::shell::campaign::SCREEN_ENTRY)
             .unwrap_or_else(|e| panic!("{label}: {e}"));
         let cell = Screens::from_xml(&fexml::text(&cell).expect("text"));
         for (screen, string) in [

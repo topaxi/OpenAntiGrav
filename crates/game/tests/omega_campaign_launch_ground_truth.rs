@@ -8,7 +8,7 @@
 //!     -E 'test(/^omega_campaign_launch_ground_truth::/)'
 //! ```
 
-use oag_game::campaign::launch::{self, CellPlan, Refusal};
+use oag_raceplay::campaign::launch::{self, CellPlan, Refusal};
 use oag_tables::race_campaign::{self, Cell};
 
 /// Omega's raceable and Zone circuits, as the front end offers them: declared
@@ -143,7 +143,7 @@ fn every_parsed_cell_resolves_its_circuits_or_is_refused_for_its_mode() {
         match plan(&omega, cell) {
             Ok(plan) => {
                 planned += 1;
-                if cell.mode.as_str() == oag_game::campaign::DETONATOR_CELL_MODE {
+                if cell.mode.as_str() == oag_raceplay::campaign::DETONATOR_CELL_MODE {
                     detonator += 1;
                     assert_eq!(plan.mode, oag_race::Mode::Detonator, "{}", cell.name);
                     rungs += check_detonator_medal(cell, counting);

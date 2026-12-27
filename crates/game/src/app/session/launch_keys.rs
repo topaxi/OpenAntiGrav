@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use log::{error, info, warn};
 
-use crate::pending_race::raced_class;
+use oag_raceplay::campaign::raced_class;
 use oag_raceplay::{Options, catalogue};
 use oag_ui::{menu, strings};
 use oag_ui_screens::shell::launcher::Candidate;
@@ -123,7 +123,7 @@ pub(crate) fn apply_two_source(
     // Carried as a **name**, see the same assignment in `menus.rs`. The union the class
     // came from is built from the ladders of the titles this machine can open, so
     // `VECTOR` is in it exactly when Pure's data is present. Zone and Detonator race their
-    // own class whatever the page holds (`pending_race::raced_class`).
+    // own class whatever the page holds (`oag_raceplay::campaign::raced_class`).
     let class = raced_class(race_options.mode, inputs.class.trim());
     if !class.is_empty() {
         race_options.class.clone_from(&class);

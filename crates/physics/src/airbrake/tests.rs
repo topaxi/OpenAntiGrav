@@ -683,3 +683,15 @@ fn a_zero_handling_ship_gets_nothing_from_the_airbrake_path() {
     advance_sideshift(&mut fired, &input, 1.0 / 60.0);
     assert_eq!(sideshift_force(&fired, &Handling::ZERO, 1.0), Vec3::ZERO);
 }
+
+/// Omega cuts the summed airbrake force against the travel: a push along it goes, a drag stays,
+/// and what is across the travel is untouched.
+#[test]
+fn an_airbrake_that_never_pushes_keeps_its_drag_and_its_side_force() {
+    let velocity = Vec3::new(0.0, 0.0, -80.0);
+    let pushing = Vec3::new(3.0, 0.0, -7.0);
+    assert_eq!(without_push(pushing, velocity), Vec3::new(3.0, 0.0, 0.0));
+    let dragging = Vec3::new(3.0, 0.0, 7.0);
+    assert_eq!(without_push(dragging, velocity), dragging);
+    assert_eq!(without_push(pushing, Vec3::ZERO), pushing);
+}

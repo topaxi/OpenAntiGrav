@@ -105,6 +105,13 @@
 //! `models`, `capture` (the headless path), `held_buttons` (the input a capture
 //! drives).
 
+// Run-once functions are built for size on the consoles (`docs/tools/releases.md`,
+// "What a console build leaves out").
+#![cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    feature(optimize_attribute)
+)]
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -133,6 +140,10 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
+#[cfg(feature = "view")]
+use oag_mesh::camera::chase::Chase;
+#[cfg(feature = "view")]
+use oag_mesh::camera::internal::InternalParams;
 #[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
@@ -152,10 +163,6 @@ use oag_race::chase_rig::{ChaseParams, Target};
 use oag_race::recovery::{PLAYER_RESCUE_HALF_WIDTHS, RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP};
 use oag_race::sight;
 use oag_race::{Course, Mode, RaceState};
-#[cfg(feature = "view")]
-use oag_render::camera::chase::Chase;
-#[cfg(feature = "view")]
-use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
 #[cfg(feature = "view")]
@@ -182,6 +189,7 @@ mod blast_models;
 mod bomb_blast;
 mod breadcrumbs;
 mod camera;
+pub mod campaign;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
@@ -196,6 +204,8 @@ pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
+#[cfg(feature = "camera")]
+pub mod race_camera;
 mod repeat_falls;
 #[cfg(feature = "fx")]
 mod sections;
@@ -221,6 +231,8 @@ mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;
+#[cfg(feature = "fx")]
+pub mod craft_edges;
 #[cfg(feature = "view")]
 mod craft_flash;
 mod cues;
@@ -348,6 +360,8 @@ mod quake_road;
 #[cfg(feature = "sound")]
 pub mod sound;
 mod sound_edges;
+#[cfg(feature = "view")]
+mod spot_lights;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
@@ -371,6 +385,8 @@ pub mod player_step;
 mod player_tags;
 #[cfg(feature = "view")]
 mod portal_view;
+#[cfg(feature = "endrace-pages")]
+pub mod pure_pages;
 pub mod race_mods;
 #[cfg(feature = "hud")]
 mod readout;
@@ -407,6 +423,8 @@ pub mod sh_probes;
 pub mod shadow;
 #[cfg(feature = "view")]
 mod ship_debris;
+#[cfg(feature = "ship-select")]
+pub mod ship_select;
 #[cfg(feature = "view")]
 mod shockwaves;
 mod sim;
@@ -503,7 +521,6 @@ pub use hit_shake::HitShakeRules;
 pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
-pub use load::authored_length;
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
@@ -512,6 +529,7 @@ pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};
+pub use load::{authored_length, circuit_stats, stats_entry};
 #[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]
@@ -527,6 +545,8 @@ pub use options::{
     CaptureSong, CaptureZone, LaidPoses, Loaded, Options, PoseRequest, SeatPick, Sighting,
     SimSetup, ViewSetup, WingtipContrails,
 };
+#[cfg(feature = "fx")]
+pub use options::{CaptureMist, CaptureWeather};
 pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 #[cfg(feature = "view")]
 pub use replay::{Ghost, GhostCapture};
@@ -573,7 +593,7 @@ pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
 use assets::{unrecovered_or_absent, untextured_note};
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 use camera::target_of;
 #[cfg(all(test, feature = "view"))]
 pub(crate) use drawable::Uniforms;
@@ -980,6 +1000,9 @@ pub struct Race {
     /// The exhausts of a race with no view, see [`craft_fx`].
     #[cfg(all(feature = "fx", not(feature = "view")))]
     fx: Box<craft_fx::CraftFx>,
+    /// The follow camera of a race with no view, see [`race_camera`].
+    #[cfg(all(feature = "camera", not(feature = "view")))]
+    camera: Box<race_camera::RaceCamera>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].

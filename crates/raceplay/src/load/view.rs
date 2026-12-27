@@ -41,6 +41,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         team,
         hull_variant,
         circuit_hull,
+        slot_hulls: _,
         zone_file_read,
         extension_sources,
         track_stats,
@@ -124,24 +125,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         zone_file_read,
         &mut report,
     );
-    // The title's view matrix: a shear where the original's camera node is one. The lock-on's
-    // rig below never draws, so it keeps the flag off.
-    let (chase, chase_close) = {
-        let sheared = craft_title
-            .race
-            .craft_laws
-            .is_some_and(|laws| laws.chase_view_sheared.value);
-        (
-            ChaseParams {
-                view_sheared: sheared,
-                ..chase
-            },
-            ChaseParams {
-                view_sheared: sheared,
-                ..chase_close
-            },
-        )
-    };
     debug_assert_eq!(
         chase, setup.chase,
         "the drawn far view and the simulation's lock-on rig are the same rig"
@@ -253,7 +236,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // game. The shell beside it *is* per team and loads with the livery above.
     let (shield_cockpit, shield_cockpit_alpha) = oag_livery::cockpit_shield(
         craft_of(&mut craft, &mut archives),
-        wm.cockpit_shield,
+        wm.cockpit_shield
+            .filter(|_| roster::own_event(options, craft_title, &track)),
         store,
         &mut report,
     );
@@ -343,7 +327,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             &crate::scene::early::Staged {
                 light,
                 circuit_lighting: options.circuit_lighting,
-                disc_lod_bias: title.looks.every_texture_lod_levels(),
+                looks: title.looks,
                 zone_grade: zone_grade.clone(),
                 hd_bloom,
                 omega_tonemap,
@@ -506,6 +490,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         water::apply(&mut track_model, options.water, title, &track, &mut report);
         geometry::with_batch_cull(track_model, title.looks, archives.layout.platform)
     };
+    environment::settle_spots(&mut archives, &track, &mut track_model, &mut report);
     pads::match_pad_bars(
         &mut track_model,
         &track_blob,
@@ -801,8 +786,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         gantry_visibility::gantry_card(title),
         gantry_visibility::zone_shares_texture(title, options.mode, fallback),
         fallback.is_some(),
-        options.mode,
-        options.campaign_board.as_deref(),
+        options,
         start_position.as_ref(),
         screens.as_mut(),
         &mut report,
@@ -1140,7 +1124,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         options.language.as_deref(),
         &mut report,
     );
-    let clouds = cloud_layer(&mut archives, &track_blob, vex_geometry, &mut report);
+    let look = title.clouds.filter(|_| !ribbon);
+    let clouds = cloud_layer(&mut archives, &track_blob, look, options.mode, &mut report);
     let cannon_quad_textures =
         weapon_models::cannon_quads(craft_of(&mut craft, &mut archives), wm, &mut report);
     let ghost_static =
@@ -1161,13 +1146,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         shield_targets: roster::shield_targets(
             options,
             craft_title,
-            craft_of(&mut craft, &mut archives).layout.platform,
+            (craft_of(&mut craft, &mut archives).layout.platform, &track),
             (&liveries, shield_cockpit_alpha),
         ),
         shield_palette: roster::shield_palette(
             options,
             craft_title,
-            craft_of(&mut craft, &mut archives).layout.platform,
+            (craft_of(&mut craft, &mut archives).layout.platform, &track),
         ),
         hd_plasma_blast: wm.plasma_blast_hd.is_some(),
         plasma_blast_law: wm.plasma_blast_pulse.map(|blast| blast.law),

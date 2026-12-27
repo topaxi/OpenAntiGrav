@@ -122,7 +122,7 @@ pub(super) struct Pool {
     /// Which projectile slots held a Plasma on the last tick.
     bolts: [bool; MAX_PROJECTILES],
     /// Seconds to the Quake's next ring.
-    quake_in: f32,
+    quake_in: [f32; 2],
     /// Seconds since the player's craft left a race that ends with it coming apart.
     end: Option<f32>,
     rng: Rng,
@@ -145,7 +145,7 @@ impl Pool {
             laws,
             live: Vec::with_capacity(MAX_RINGS),
             bolts: [false; MAX_PROJECTILES],
-            quake_in: 0.0,
+            quake_in: [0.0; 2],
             end: None,
             rng: Rng::new(QUAKE_SEED),
         }
@@ -233,16 +233,23 @@ impl Pool {
     }
 
     /// One tick of the Quake whose wave stands between `left` and `right`.
-    pub(super) fn advance_quake(&mut self, left: Vec3, right: Vec3, up: Vec3, dt: f32) {
+    pub(super) fn advance_quake(
+        &mut self,
+        front: usize,
+        left: Vec3,
+        right: Vec3,
+        up: Vec3,
+        dt: f32,
+    ) {
         let Laws::Rings(Shockwaves {
             quake: Some(quake), ..
         }) = self.laws
         else {
             return;
         };
-        self.quake_in -= dt;
+        self.quake_in[front] -= dt;
         // Six ticks are a tenth of a second, less what the six subtractions round off.
-        if self.quake_in > 1e-4 {
+        if self.quake_in[front] > 1e-4 {
             return;
         }
         let at = left + (right - left) * self.rng.next_f32() + up * quake.height;
@@ -253,7 +260,7 @@ impl Pool {
             Rides::Nothing,
             SeenFrom::Anywhere,
         );
-        self.quake_in = quake.every;
+        self.quake_in[front] = quake.every;
     }
 }
 

@@ -141,7 +141,7 @@ fn a_plasma_launch_raises_two_rings_that_ride_the_bolt() {
 
     let only = |race: &Race| race.shockwave_rings(Mat4::IDENTITY).expect("one").0[0].radii;
     assert_eq!(only(&race), pair[0].from.radii, "from outside");
-    race.view.camera_view = oag_display::display::CameraView::Internal;
+    race.view.rig.view = oag_display::display::CameraView::Internal;
     assert_eq!(drawn(&race), 1);
     assert_eq!(only(&race), pair[1].from.radii, "from inside");
 
@@ -162,7 +162,7 @@ fn a_quake_raises_a_ring_every_six_ticks_across_the_road() {
     let (left, right) = (Vec3::new(-20.0, 1.0, 5.0), Vec3::new(20.0, 1.0, 5.0));
     let pool = race.view.shockwaves.as_mut().expect("a pool");
     for _ in 0..31 {
-        pool.advance_quake(left, right, Vec3::Y, dt);
+        pool.advance_quake(0, left, right, Vec3::Y, dt);
     }
     let rings = live(&race);
     assert_eq!(rings.len(), 6);
@@ -217,7 +217,7 @@ fn an_absorb_ring_rides_its_locator() {
     let at = crate::model_matrix_of(&race.core.sim.world.ships[0]).transform_point3(local);
     assert_eq!(live(&race), [(laws().absorb.expect("2048 has one"), at)]);
     assert_eq!(drawn(&race), 1);
-    race.view.camera_view = oag_display::display::CameraView::Internal;
+    race.view.rig.view = oag_display::display::CameraView::Internal;
     assert_eq!(drawn(&race), 0);
 }
 

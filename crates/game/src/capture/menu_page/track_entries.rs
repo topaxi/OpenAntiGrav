@@ -46,7 +46,7 @@ pub(super) fn track_entries(
                 title,
                 &track.id,
                 mode,
-                crate::pending_race::raced_class(mode, settings.race.class.trim()).as_str(),
+                oag_raceplay::campaign::raced_class(mode, settings.race.class.trim()).as_str(),
             );
             let measured = distance.filter(|_| track.id == settings.race.track);
             let empty = || {
@@ -69,8 +69,11 @@ pub(super) fn track_entries(
                 (None, _) => ["-".into(), empty(), empty()],
             };
             let info = if zone_panel {
-                let [zones, score] =
-                    crate::scoreboard::zone_panel_rows(title.name, &track.entry_name(), &records);
+                let [zones, score] = oag_raceplay::ship_select::tracks::zone_panel_rows(
+                    title.name,
+                    &track.entry_name(),
+                    &records,
+                );
                 let [distance, _, _] = info;
                 [distance, zones, score]
             } else {
@@ -89,7 +92,11 @@ pub(super) fn track_entries(
                     },
                 },
                 title.front_end.and_then(|front_end| {
-                    crate::preview::track_entry(front_end, &track.location, track.reversed)
+                    oag_raceplay::ship_select::show::track_entry(
+                        front_end,
+                        &track.location,
+                        track.reversed,
+                    )
                 }),
             )
         })

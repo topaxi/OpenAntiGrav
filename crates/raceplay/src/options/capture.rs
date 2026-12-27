@@ -116,6 +116,32 @@ pub struct CaptureHeadToHead {
     pub player_leads: bool,
 }
 
+/// The weather as a capture's frame draws it, against a still of the original
+/// (`docs/tools/compare-page.md`, "Weather in a pair"). The mist's pattern and the lens's drops
+/// are random and are held state, so a posed craft cannot reach the original's by running.
+///
+/// Applied after the ticks, to what is drawn; `None` in every race.
+#[cfg(feature = "fx")]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CaptureWeather {
+    /// Draw no mist, no lens drops, no rain or snow.
+    pub off: bool,
+    /// Wipe the lens, as the original's is once it has driven under cover.
+    pub lens_dry: bool,
+    /// The mist overlay's opacity and layer state, read out of the original at its frame.
+    pub mist: Option<CaptureMist>,
+}
+
+/// The original's mist overlay at a frame: the node's opacity and the two layers.
+#[cfg(feature = "fx")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CaptureMist {
+    /// `node+0x450` on Pulse PSP.
+    pub opacity: f32,
+    /// The overlay's two layers.
+    pub layers: [oag_fx::mist::PinnedLayer; 2],
+}
+
 /// Zone mode's own counters, read out of the original's RAM at the stop a Zone pair is taken at
 /// (Pulse PSP: the mode object's `+0x1a10` zone number, `+0x1a1c` score and `+0x1a24` dwell timer,
 /// `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`). They are written into the race's own state

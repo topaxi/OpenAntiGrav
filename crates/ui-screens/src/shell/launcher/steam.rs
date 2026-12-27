@@ -9,10 +9,10 @@
 use std::collections::BTreeSet;
 
 use oag_gameplay::input::Button;
-use oag_ui::frontend::{Align, Draw};
+use oag_ui::frontend::Draw;
 use oag_ui::hints::Entry;
 
-use super::{Candidate, Chooser, DIM, HEADING, MARGIN, TEXT, text};
+use super::{Candidate, Chooser, text};
 
 /// The id a title goes by in a shortcut and on the command line:
 /// [`oag_title::Title::slug`] and the platform in lowercase, so Pulse on PSP
@@ -257,13 +257,13 @@ impl Chooser {
         let width = ui.words.badge.chars().count() as f32 * 6.0 + 6.0;
         out.push(Draw::Fill {
             rect: [rect[0] + 3.0, rect[1] + 3.0, width, 11.0],
-            color: super::cards::DISC_BACK,
+            color: self.theme.shade,
         });
         out.push(text(
             rect[0] + 6.0,
             rect[1] + 4.0,
             1.0,
-            TEXT,
+            self.theme.shade_text,
             &ui.words.badge,
         ));
     }
@@ -272,19 +272,20 @@ impl Chooser {
     pub(super) fn draw_steam_message(&self, out: &mut Vec<Draw>) {
         let Some(ui) = &self.steam else { return };
         let (text, colour) = match &ui.message {
-            Some((text, _)) => (text.clone(), HEADING),
+            Some((text, _)) => (text.clone(), self.theme.text),
             None => match self.steam_hint() {
-                Some(entries) => (oag_ui::hints::line_text(&entries), DIM),
+                Some(entries) => (oag_ui::hints::line_text(&entries), self.theme.quiet_text),
                 None => return,
             },
         };
+        let line = self.edges().steam;
         out.push(Draw::Text {
-            x: oag_display::space::SCREEN.0 - MARGIN,
-            y: 24.0,
-            scale: 1.0,
+            x: line.x,
+            y: line.y,
+            scale: line.scale,
             color: colour,
             border: None,
-            align: Align::Right,
+            align: line.align,
             text,
             wrap_width: None,
         });

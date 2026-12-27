@@ -74,6 +74,7 @@ impl RaceSim {
                 self.missile_endings,
                 self.own_craft_box_hides_track,
                 self.surface_probe_lengths,
+                self.weapon_shields,
             ),
         );
         // What an Eliminator is won and flown by.
@@ -87,12 +88,17 @@ impl RaceSim {
             self.held_weapon_fires_after,
             self.respawn_destroyed,
         );
+        if let Some(limit) = self.eliminator_time_limit {
+            let _ = write!(text, "limit{limit}");
+        }
         // Where a laid Mine or Bomb starts and how long a Mine lives.
         let _ = write!(
             text,
             "{:?}{:?}",
             self.laid_from_rear, self.laid_mines_outlive_the_last,
         );
+        // When a craft is put back.
+        let _ = write!(text, "{:?}", self.reset_triggers);
         // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
         // zones drive the engine up.
         if let Some(setup) = &self.zone_battle_setup {
@@ -130,6 +136,7 @@ impl RaceSim {
     /// kick, the airbrake flaps and the blast flashes all have their own
     /// generators and none of them may reach the simulation. See
     /// [`RaceView::boost_kick`].
+    #[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
     #[must_use]
     pub fn state_hash(&self) -> u64 {
         let mut hasher = oag_core::hash::StateHasher::new();

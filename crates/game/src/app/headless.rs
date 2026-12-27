@@ -336,6 +336,7 @@ pub(crate) fn run_windowless(
                 settings: settings::Settings {
                     graphics: settings::Graphics {
                         camera_view: cli.camera_view.unwrap_or(settings.graphics.camera_view),
+                        chase_camera: cli.chase_camera.unwrap_or(settings.graphics.chase_camera),
                         pvs_culling: cli.render.pvs.unwrap_or(settings.graphics.pvs_culling),
                         ..settings.graphics.clone()
                     },
@@ -960,6 +961,7 @@ pub(crate) fn race_launch(
                 anim_seconds: cli.anim_seconds,
                 boost_fov_kick: settings.graphics.boost_fov_kick,
                 camera_view: cli.camera_view.unwrap_or(settings.graphics.camera_view),
+                chase_camera: cli.chase_camera.unwrap_or(settings.graphics.chase_camera),
                 look_back: cli.look_back,
                 msaa: render_profile.msaa,
                 motion_blur: render_profile.motion_blur,
@@ -994,6 +996,7 @@ pub(crate) fn race_launch(
                 pose_launch: crate::app::args::pose_launch(cli.pose_hold_launch())?,
                 pose_lean: pose_lean(cli)?,
                 pose_flaps: pose_flaps(cli)?,
+                weather_pin: cli.weather.pin()?,
                 stow_grid_flaps: cli.pose_draw.no_grid_flaps
                     || cli.placement.pose_from.is_some()
                     || cli.placement.field_from.is_some()

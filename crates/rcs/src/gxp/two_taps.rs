@@ -61,3 +61,73 @@ pub fn taps_in_order(data: &[u8], samplers: &[&str], uniforms: &[&str]) -> bool 
     }
     matched > 0 && uniforms.iter().all(|u| declared.iter().any(|d| d == u))
 }
+
+/// `f16` literals of the curved banners' lit programs (`docs/formats/rcsmaterial.md`, "The curved
+/// banners"): the `0.333` of the art's sum, the `2.998` of the grazing mix, and the specular power
+/// `300`.
+const SUM_THIRD: u32 = 0x3554;
+const GRAZING: [u32; 2] = [0x41ff, 0xc1ff];
+const POWER_300: u32 = 0x5cb0;
+
+/// Where a lit banner program's specular power comes from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CellPower {
+    /// The program declares no sun specular.
+    None,
+    /// The material's own `Constant1`.
+    Constant1,
+    /// A literal in the program.
+    Literal(f32),
+}
+
+/// The law one file's lit banner programs share.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CellMix {
+    /// The mix weight is `sat(2.998 (1 - N.V))`; otherwise `N.V` itself.
+    pub grazing: bool,
+    /// The specular power.
+    pub power: CellPower,
+}
+
+/// The law every lit fragment program of `data` that declares `cells` shares, or `None` when they
+/// differ, one is not of the shape, or there is none. These programs fetch their pictures through
+/// fragment inputs, not `smp`, so [`taps_in_order`] cannot read them.
+#[must_use]
+pub fn cell_mix(data: &[u8], cells: &str) -> Option<CellMix> {
+    let mut found: Option<CellMix> = None;
+    for (_, program) in programs(data) {
+        let program = program.ok()?;
+        let has_uniform = |name: &str| {
+            program
+                .parameters
+                .iter()
+                .any(|p| p.category == Category::Uniform && p.name == name)
+        };
+        let declares = program
+            .parameters
+            .iter()
+            .any(|p| p.category == Category::Sampler && p.name == cells);
+        if !program.is_fragment() || !declares || !has_uniform("liveLighting0direction") {
+            continue;
+        }
+        let has = |want: u32| program.literals.iter().any(|&(_, v)| v == want);
+        if !has(SUM_THIRD) {
+            return None;
+        }
+        let power = match (has_uniform("liveLighting0specular"), has(POWER_300)) {
+            (false, _) => CellPower::None,
+            (true, true) => CellPower::Literal(300.0),
+            (true, false) if has_uniform("Constant1") => CellPower::Constant1,
+            _ => return None,
+        };
+        let law = CellMix {
+            grazing: GRAZING.iter().all(|&l| has(l)),
+            power,
+        };
+        if found.is_some_and(|f| f != law) {
+            return None;
+        }
+        found = Some(law);
+    }
+    found
+}

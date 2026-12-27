@@ -206,7 +206,7 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
         .circuit_lineage("Data/Environments2048/Altima/track.vex")
         .expect("a 2048-era circuit");
     assert_eq!(found.layouts.arcade, r"Data\XML\2048_hud\Arcade_HUD.xml");
-    assert_eq!(found.laps_by_class, Some([4, 4, 5, 5]));
+    assert_eq!(found.laps_by_class, Some([3, 4, 4, 5, 6]));
     assert_eq!(found.grid, Some(oag_title::Platform::Vita));
     for hd in [
         r"Data\environments\tech_de_ra\track.vex",
@@ -313,12 +313,63 @@ fn omega_lets_the_player_turn_zoom_and_pan_its_craft() {
 }
 
 /// Omega's craft take the shade of the circuit's pieces in their light column and of the craft
-/// itself, 377 units toward the sun (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`,
+/// itself, 755 units toward the sun (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`,
 /// "The circuit's pieces cast onto craft").
 #[test]
-fn hull_shade_is_the_circuit_and_the_craft_at_377() {
+fn hull_shade_is_the_circuit_and_the_craft_at_755() {
     assert_eq!(
         TITLE.hull_shade,
-        oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 }
+        oag_title::shadow::HullShade::CircuitAndSelf { reach: 755.0 }
     );
+}
+
+/// Omega's race box opens Sol in A and A+ alone, in every mode of 2048's but Zone; its other
+/// circuits, HD's Sol 2 among them, open in every class.
+#[test]
+fn sol_is_raced_in_a_and_a_plus_alone() {
+    let hint = |circuit: &str, mode, class| {
+        let rule = TITLE.race.class_refusal(circuit, mode, class);
+        rule.map(|rule| rule.hint)
+    };
+    const SOL: &str = r"data\environments2048\sol";
+    for mode in [
+        "single_race",
+        "tournament",
+        "time_trial",
+        "speed_lap",
+        "eliminator",
+    ] {
+        for class in ["VENOM", "Flash", "RAPIER"] {
+            assert_eq!(hint(SOL, mode, class), Some("SolHint"), "{mode} {class}");
+        }
+        for class in ["PHANTOM", "SUPERPHANTOM"] {
+            assert_eq!(hint(SOL, mode, class), None, "{mode} {class}");
+        }
+    }
+    assert_eq!(hint(SOL, "zone", "VENOM"), None);
+    // A race's own file, either slash.
+    let file = "Data/Environments2048/Sol/track.vex";
+    assert_eq!(hint(file, "single_race", "VENOM"), Some("SolHint"));
+    for open in [
+        r"Data\Environments\12_Sol_2",
+        r"data\environments2048\tower",
+        r"data\environments2048\solar",
+    ] {
+        assert_eq!(hint(open, "single_race", "VENOM"), None, "{open}");
+    }
+}
+
+/// 2048's circuits give every craft 2048's eight seconds, HD's their four
+/// (`docs/gameplay/leaving-the-track.md`, "The circuit decides").
+#[test]
+fn the_circuit_decides_when_a_craft_is_put_back() {
+    use oag_title::recovery::ResetClocks;
+    let on = |circuit| TITLE.reset_clocks.on(circuit);
+    assert_eq!(
+        on("data/environments2048/altima/track.vex"),
+        ResetClocks::OWN_2048
+    );
+    for hd in [r"Data\Environments\12_Sol_2\track.vex", "foreign:x"] {
+        assert_eq!(on(hd), ResetClocks::HD_EVENTS, "{hd}");
+    }
 }
