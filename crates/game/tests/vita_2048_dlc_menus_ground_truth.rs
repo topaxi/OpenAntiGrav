@@ -417,6 +417,69 @@ fn every_cell_plans_onto_a_held_circuit_or_is_refused_for_its_mode() {
         refused.is_empty(),
         "every cell launches, Fury's NitroBattle as Zone Battle: {refused:?}"
     );
+    check_cell_skill_scales(campaigns);
+}
+
+/// The opponents' skill scale each cell with a field resolves off its own circuit's stats file,
+/// reversed ones off `stats_reversed.xml`: how many move off the `2.0` a tier race otherwise
+/// flies, per campaign and rung (`docs/gameplay/ai.md`, the campaign skill section).
+fn check_cell_skill_scales(mut campaigns: Campaigns) {
+    let cells: Vec<(&'static str, Cell, CellPlan)> = campaigns
+        .cells()
+        .into_iter()
+        .filter_map(|(campaign, _, cell)| {
+            Some((campaign, cell.clone(), campaigns.plan(cell).ok()?))
+        })
+        .collect();
+    let mut moved = std::collections::BTreeMap::new();
+    let (mut fielded, mut unauthored) = (0, 0);
+    let mut unauthored_circuits = std::collections::BTreeSet::new();
+    let mut largest: Vec<(f32, String)> = Vec::new();
+    for (campaign, cell, plan) in &cells {
+        if !plan.mode.has_opponents() {
+            continue;
+        }
+        fielded += 1;
+        let entry = oag_raceplay::stats_entry(&plan.leg_entries[0]).expect("a stats entry");
+        let blob = campaigns
+            .archives
+            .read_name(&entry)
+            .expect("the stats file");
+        let stats = oag_tables::track_stats::from_blob(&blob).expect("it parses");
+        if !stats.authors_skill_levels {
+            unauthored_circuits.insert(entry.clone());
+        }
+        for rung in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
+            let Some(scale) = launch_scale(cell, rung, &stats) else {
+                unauthored += 1;
+                continue;
+            };
+            if (scale - 2.0).abs() > 1e-3 {
+                *moved.entry((*campaign, format!("{rung:?}"))).or_insert(0) += 1;
+                largest.push((
+                    (scale - 2.0).abs(),
+                    format!(
+                        "{campaign} {} {rung:?} {} {entry} {scale:.3}",
+                        cell.name, cell.class
+                    ),
+                ));
+            }
+        }
+    }
+    largest.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    println!("cells with a field {fielded}, rungs with no skill {unauthored}, moved {moved:?}");
+    println!("circuits authoring no curve: {unauthored_circuits:?}");
+    for (_, line) in largest.iter().take(12) {
+        println!("  {line}");
+    }
+}
+
+fn launch_scale(
+    cell: &Cell,
+    rung: Difficulty,
+    stats: &oag_tables::track_stats::TrackStats,
+) -> Option<f32> {
+    oag_raceplay::campaign::cell::skill_scale(cell, Some(rung), Some(stats))
 }
 
 /// A Detonator cell's medal is the score reached, compared `>=` against the rung's own targets
