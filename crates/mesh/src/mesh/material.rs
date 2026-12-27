@@ -127,7 +127,8 @@ pub enum Surface {
         weight: [f32; 3],
         picture: bool,
         diffuse_colour: Option<f32>,
-        picture_scale: f32,
+        /// The factor on the grab, after the program's closing `/2` where it has one.
+        grab_scale: f32,
         /// Whether the sample point and the light take the program's A/G normal map, bound
         /// third (`psp2::refraction`).
         bent: bool,

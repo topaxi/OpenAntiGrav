@@ -91,7 +91,10 @@ pub(super) fn hull_normal(
         ) else {
             continue;
         };
-        let normal_unit = if declared
+        let glass = super::refraction::declares_the_grab(&declared);
+        let normal_unit = if glass {
+            super::refraction::NORMAL_UNIT
+        } else if declared
             .samplers
             .contains(&(super::alpha_emissive::SPECULAR_REFLECTION, NORMAL_UNIT))
         {
@@ -118,9 +121,11 @@ pub(super) fn hull_normal(
         let packed = !program.samples_as_normal(lane)
             && program.samples_as_packed_normal(lane)
             && !another_normal;
-        if !packed && !program.samples_as_normal(lane) {
+        if !packed && (glass || !program.samples_as_normal(lane)) {
             continue;
         }
+        // The tunnel glass's own branch of `shade.wesl` reads the A/G map as it ships.
+        let packed = packed && !glass;
         let Some(path) = material
             .samplers
             .iter()

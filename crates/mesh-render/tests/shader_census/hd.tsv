@@ -348,7 +348,7 @@
 927d96151e15ac1f	generic
 92c0b3f9897ae255	matcher:vertex_scroll
 92e988b24fad6691	generic
-931de32d3af0e662	matcher:refraction
+931de32d3af0e662	matcher:hull_normal+refraction
 941623508c032af6	generic
 9455a9da19591a67	matcher:rim_glow
 9498515f0f60f52f	generic
@@ -521,7 +521,7 @@ d7bfa4c24751b675	generic
 d7fda2785c928542	matcher:rock_blend
 d813d0a7393a2477	generic
 d8af219383076948	generic
-d96fe2b4b67b7351	matcher:refraction
+d96fe2b4b67b7351	matcher:hull_normal+refraction
 d9c142c46fa79345	generic
 daa2dc56263281af	generic
 db84b371b3ceb0c8	matcher:mine_rim
