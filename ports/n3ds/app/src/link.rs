@@ -14,6 +14,9 @@ unsafe extern "C" {
 
 const FOLDER: &str = "sdmc:/oag-n3ds";
 const LOG: &str = "sdmc:/oag-n3ds/log.txt";
+/// Lines waiting this long are written without being asked for, about every half minute of a
+/// race.
+const SAVE_AT: usize = 16 * 1024;
 
 pub struct Link {
     /// What `stderr` wrote to before the socket took its place.
@@ -59,6 +62,9 @@ impl Link {
         self.send(line);
         self.unwritten.push_str(line);
         self.unwritten.push('\n');
+        if self.unwritten.len() >= SAVE_AT {
+            self.save();
+        }
     }
 
     /// To the PC only.

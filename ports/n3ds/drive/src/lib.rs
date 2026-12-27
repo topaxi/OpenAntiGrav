@@ -24,6 +24,7 @@ pub mod plans;
 pub mod pure_results;
 pub mod records;
 pub mod replay;
+pub mod report;
 pub mod results;
 pub mod screens;
 pub mod shell;

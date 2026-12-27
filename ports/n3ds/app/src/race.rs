@@ -31,6 +31,7 @@ use n3ds_drive::luck::Dealer;
 use n3ds_drive::menu::{Front, cell_choice, choice};
 use oag_raceplay::front::{Offer, Pick};
 use n3ds_drive::replay::Pad;
+use n3ds_drive::report;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
@@ -682,6 +683,7 @@ fn run(
         report.push("no weapon-mods.txt values: the disc's own weapon numbers".to_owned());
     }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
+    let mut left_out = 0;
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     let sound = audio.line().to_owned();
     println!("{sound}");
@@ -1440,6 +1442,7 @@ fn run(
                 link.line(&format!("{what} {figures}"));
                 line.clone_from(&figures);
                 report.push(format!("frame {frames} {what}: {figures}"));
+                report::keep_ends(&mut report, &mut left_out);
             }
             if down.contains(KeyPad::ZR) {
                 screen.settle();
@@ -1609,6 +1612,7 @@ fn run(
                 link.line(&figures);
                 report.push(figures);
             }
+            report::keep_ends(&mut report, &mut left_out);
         }
         if frames % 12 == 3 && menu.is_none() {
             let state = format!(
