@@ -263,20 +263,20 @@ fn reversed_cells_resolve_their_own_circuits_stats() {
         };
         let source = path.display().to_string();
         let mut archives = oag_pulse::open(&source).expect("open as Pulse");
-        let got = reversed_cells(&source, &mut archives, &oag_pulse::TITLE, None);
+        let got = reversed_cells(&source, &mut archives, oag_pulse::TITLE, None);
         assert_eq!(got, want, "{name}");
     }
     if let Some(path) = oag_testdata::image("hdfury-ps3-eu-dec.iso") {
         let source = path.display().to_string();
         let mut archives = oag_hd::open(&source).expect("open as HD");
-        let got = reversed_cells(&source, &mut archives, &oag_hd::TITLE, None);
+        let got = reversed_cells(&source, &mut archives, oag_hd::TITLE, None);
         assert_eq!(got, (20, 16, 0), "hd");
     }
     if let Some(path) = oag_testdata::exact("data/extracted/ps4") {
         let source = path.display().to_string();
         let mut archives = oag_omega::open(&source).expect("open as Omega");
         let grids = Some(oag_omega::campaign::DEFINITION_ENTRY);
-        let got = reversed_cells(&source, &mut archives, &oag_omega::TITLE, grids);
+        let got = reversed_cells(&source, &mut archives, oag_omega::TITLE, grids);
         assert_eq!(got, (20, 16, 0), "omega");
     }
 }
