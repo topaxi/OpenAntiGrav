@@ -273,7 +273,8 @@ impl TeamSelect {
         };
         let hull =
             oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
-        let entry = oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
+        let entry =
+            oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
         Ok(Some(Craft {
             pack: hull_pack(&entry),
             entry,
@@ -304,11 +305,7 @@ impl TeamSelect {
         look: &Look<'_>,
         placed: &dyn Fn(&str) -> Option<Placed>,
         measure: &dyn Fn(&str) -> f32,
-        help: (
-            &oag_ui::font::Atlas,
-            Option<&oag_ui::font::Atlas>,
-            oag_ui::font::Pens,
-        ),
+        help: HelpFaces<'_>,
     ) -> Vec<Draw> {
         let mut layers = draw_list(
             &self.picker,
@@ -320,19 +317,9 @@ impl TeamSelect {
             placed,
             measure,
         );
-        if self.picker.help_open()
-            && let Some(layout) = &self.layout.help
-        {
-            let small = self.layout.faces.small_role.zip(help.1);
-            let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
-                role,
-                atlas,
-                pens: help.2,
-            });
-            layers
-                .body
-                .extend(layout.draw(placed, help.0, small, self.picker.help_text()));
-        }
+        layers
+            .body
+            .extend(help_layer(&self.picker, &self.layout, placed, help));
         let mut list = layers.flatten();
         if let Some(legend) = &self.nav_legend {
             let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
@@ -396,4 +383,31 @@ impl ForCell {
             },
         }
     }
+}
+
+/// What the `Help` overlay is set in: the rows' face, the third slot's (the `small` face, as
+/// the desktop sets it) and the pen.
+pub type HelpFaces<'a> = (
+    &'a oag_ui::font::Atlas,
+    Option<&'a oag_ui::font::Atlas>,
+    oag_ui::font::Pens,
+);
+
+/// A selection screen's `Help` over the page, nothing while it is closed.
+pub(crate) fn help_layer(
+    picker: &Picker,
+    layout: &Layout,
+    placed: &dyn Fn(&str) -> Option<Placed>,
+    help: HelpFaces<'_>,
+) -> Vec<Draw> {
+    let Some(overlay) = layout.help.as_ref().filter(|_| picker.help_open()) else {
+        return Vec::new();
+    };
+    let small = layout.faces.small_role.zip(help.1);
+    let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
+        role,
+        atlas,
+        pens: help.2,
+    });
+    overlay.draw(placed, help.0, small, picker.help_text())
 }

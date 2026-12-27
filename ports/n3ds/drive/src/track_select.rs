@@ -28,6 +28,7 @@ use oag_ui_screens::shell::selection::{read_selection, selection_layout};
 
 use crate::campaign::Look;
 use crate::locks::Locks;
+use crate::team_select::{HelpFaces, help_layer};
 
 /// How long the cursor rests before the circuit under it is read. Chosen, not measured.
 const REST_SECONDS: f32 = 6.0 * crate::TICK_SECONDS;
@@ -181,6 +182,7 @@ impl TrackSelect {
             return Err("Track Select offers no circuit".into());
         }
         let mut picker = page.picker(&listed, columns, selected);
+        picker.set_help_available(screen.layout.help.is_some());
         picker.hide_playlist_prompt();
         let first = &listed[picker.index()].0;
         if archives
@@ -347,6 +349,12 @@ impl TrackSelect {
         })
     }
 
+    /// Whether `Help` covers the page, the outline with it.
+    #[must_use]
+    pub fn help_open(&self) -> bool {
+        self.picker.help_open()
+    }
+
     /// The stills and outline [`Self::load`] read.
     #[must_use]
     pub fn cards(&self) -> &Cards {
@@ -370,9 +378,15 @@ impl TrackSelect {
             .or_else(|| self.sprites.get(src))
     }
 
-    /// The page as it stands. `measure` is the text's ink width.
+    /// The page as it stands. `measure` is the text's ink width and `help` what the `Help`
+    /// overlay is set in.
     #[must_use]
-    pub fn draw(&self, look: &Look<'_>, measure: &dyn Fn(&str) -> f32) -> Vec<Draw> {
+    pub fn draw(
+        &self,
+        look: &Look<'_>,
+        measure: &dyn Fn(&str) -> f32,
+        help: HelpFaces<'_>,
+    ) -> Vec<Draw> {
         let placed = |src: &str| self.placed(src);
         let mut layers = draw_list(
             &self.picker,
@@ -396,6 +410,9 @@ impl TrackSelect {
                     .map(|draw| fade_draw(draw, alpha)),
             );
         }
+        layers
+            .body
+            .extend(help_layer(&self.picker, &self.layout, &placed, help));
         let mut list = layers.flatten();
         if let Some(legend) = &self.nav_legend {
             let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
