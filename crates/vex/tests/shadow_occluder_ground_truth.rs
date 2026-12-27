@@ -41,7 +41,8 @@
 //!   (`shadowShape`, `shadow_lodShape`, `shadow_agsShape`, `shadow_mineShape`);
 //!   10 sit at track coordinates, unnamed: a craft's shadow hull and a track-side
 //!   occluder are different features.
-//! - **Wipeout Pure authors none**, so its shadow tier is honest absence.
+//! - **Wipeout Pure authors both the hull and the `shadow` locator**, under its own class ids
+//!   (`0x375`, `0x37d`): searched for Pulse's ids it reads as authoring none.
 //!
 //! # The records are a convex hull: `n` planes and `m` vertices
 //!
@@ -142,10 +143,8 @@ const PULSE_VERSIONS: [u32; 1] = [6];
 
 /// The two Pure ships: version 4, with 15 version-3 files among them.
 ///
-/// **Both are searched for Pulse's own class ids, soundly**: the exporter's 22
-/// class names are one contiguous run in `BOOT.BIN`, identical on both titles,
-/// ids consecutive along it ([`pure-status.md`](../../../docs/formats/pure-status.md));
-/// Pure's version-3 files share version 4's class-ID space.
+/// Both read their class ids off [`vex::classes_of`]: Pure's numbering is not Pulse's
+/// ([`pure-status.md`](../../../docs/formats/pure-status.md)).
 const PURE_VERSIONS: [u32; 2] = [3, 4];
 
 /// Version-6 `.vex` files on the Pulse PSP disc.
@@ -493,9 +492,26 @@ fn the_three_classes_that_sound_like_shadow_are_authored_zero_times() {
     }
 }
 
+/// Pure's `Dynamic Shadow Occluder` nodes across the disc.
+const PURE_OCCLUDERS: usize = 133;
+
+/// A vertex of [`PURE_SHORT_OCCLUDERS`]: the position alone, without the leading `w`.
+const PURE_SHORT_VERTEX: usize = 12;
+
+/// How many of [`PURE_OCCLUDERS`] store [`PURE_SHORT_VERTEX`]. All are craft; no circuit has one,
+/// and `Occluder::parse` refuses them.
+const PURE_SHORT_OCCLUDERS: usize = 23;
+
+/// Pure's `shadow` locators: one a circuit that says which way its shadow falls.
+const PURE_LOCATORS: usize = 4;
+
+/// Pure authors both classes, under its own class ids, and every hull closes: 110 by Pulse's
+/// formula and [`PURE_SHORT_OCCLUDERS`] with a shorter vertex.
+///
+/// `TrackShadow` is read on Sol 2, whose nine free-standing hulls throw the band across the road.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd; run with `just test-data`"]
-fn wipeout_pure_authors_no_shadow_class_at_all() {
+fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
     let Some(path) = image("pure-psp-eu.chd") else {
         return;
     };
@@ -503,15 +519,59 @@ fn wipeout_pure_authors_no_shadow_class_at_all() {
     let files = vex_files(&mut disc, &PURE_VERSIONS);
     assert_eq!(files.len(), PURE_VEX_FILES, "Pure .vex files walked");
 
-    for (class_id, name) in INERT_CLASSES
-        .into_iter()
-        .chain([(CLASS_OCCLUDER, "Dynamic Shadow Occluder")])
-    {
-        let count: usize = files
-            .iter()
-            .map(|file| vex::nodes_by_class(&file.tree, class_id).count())
-            .sum();
-        assert_eq!(count, 0, "{name} {class_id:#05x} is authored {count} times");
+    let (mut hulls, mut locators, mut short) = (0, 0, 0);
+    let mut circuits = Vec::new();
+    for file in &files {
+        let classes = vex::classes_of(&file.bytes).expect("a known version");
+        let of =
+            |class: Option<u32>| class.map_or(0, |c| vex::nodes_by_class(&file.tree, c).count());
+        hulls += of(classes.shadow_occluder);
+        locators += of(classes.shadow);
+        for node in vex::nodes_by_class(&file.tree, classes.shadow_occluder.unwrap_or(u32::MAX)) {
+            let payload = &file.bytes[node.payload()];
+            let (n, m) = (
+                usize::from(u16_at(payload, 0)),
+                usize::from(u16_at(payload, 2)),
+            );
+            let vertices = payload.len() - HEADER_LEN - RECORD_A_STRIDE * n;
+            match vertices / m {
+                RECORD_B_STRIDE => {}
+                PURE_SHORT_VERTEX => short += 1,
+                other => panic!("{} {:?}: {other} bytes a vertex", file.label, node.name),
+            }
+            assert_eq!(vertices % m, 0, "{} {:?}", file.label, node.name);
+        }
+        if vex::nodes_by_class(&file.tree, classes.wo_track.unwrap_or(u32::MAX))
+            .next()
+            .is_some()
+            && let Some(shadow) = oag_vex::track_shadow::TrackShadow::of_model(&file.bytes)
+        {
+            assert_eq!(shadow.unread, 0, "{}", file.label);
+            circuits.push((file.label.clone(), shadow));
+        }
+    }
+    let table: Vec<_> = circuits
+        .iter()
+        .map(|(label, s)| (label.as_str(), s.hulls.len(), s.moving, s.darkness))
+        .collect();
+    assert_eq!(
+        (hulls, locators, short),
+        (PURE_OCCLUDERS, PURE_LOCATORS, PURE_SHORT_OCCLUDERS),
+        "{table:?}"
+    );
+
+    // Sol 2 is the one circuit with nine hulls standing still.
+    let (label, sol) = circuits
+        .iter()
+        .find(|(_, s)| s.hulls.len() == 9)
+        .expect("Sol 2");
+    assert_eq!(sol.darkness, 0.34, "{label}");
+    for (axis, want) in [0.3118_f32, -0.9059, 0.2865].into_iter().enumerate() {
+        assert!(
+            (sol.direction[axis] - want).abs() < 1e-4,
+            "{:?}",
+            sol.direction
+        );
     }
 }
 

@@ -270,6 +270,13 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Only(&[oag_title::Platform::Psp]),
         origin: Origin::InheritedFrom("Wipeout Pulse"),
     },
+    // The circuit's own shadow hulls and `shadow` locator, read off the volume renderer
+    // (`FUN_0886a0c4`), the darkening quad (`FUN_08867678`) and Sol 2's GE list
+    // (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`).
+    circuit_shadow_hulls: Rule {
+        on: Platforms::Only(&[oag_title::Platform::Psp]),
+        origin: Origin::Measured,
+    },
     // The sun's lens flare, read off `FxLensflare` and measured live on PPSSPP
     // (`docs/rendering/lens-flare.md`): drawn where the circuit authors a node.
     lens_flare: Rule {

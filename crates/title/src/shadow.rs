@@ -15,12 +15,8 @@ pub enum OriginalShadows {
     /// coverage map, 2048's road sun-occlusion atlas on the hull. The shadow
     /// setting defaults to `original`.
     Built,
-    /// The title authors no shadow of any kind, so `original` would draw
-    /// nothing (Wipeout Pure). The setting defaults to `off`, which says the
-    /// same thing without running a pass.
-    Absent,
     /// The title has a mechanism this project has not built (Omega's road
-    /// `S`). `original` does not draw it yet, so the default is `off`.
+    /// `S`, Pure's craft hulls). `original` does not draw it yet, so the default is `off`.
     Unbuilt,
 }
 

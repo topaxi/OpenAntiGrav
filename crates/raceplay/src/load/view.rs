@@ -488,6 +488,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             ps2_track_textures = Some(external);
         }
         water::apply(&mut track_model, options.water, title, &track, &mut report);
+        track_shadow::apply(
+            &mut track_model,
+            &track_blob,
+            (title, archives.layout.platform),
+            &mut report,
+        );
         geometry::with_batch_cull(track_model, title.looks, archives.layout.platform)
     };
     environment::settle_spots(&mut archives, &track, &mut track_model, &mut report);

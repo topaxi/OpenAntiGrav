@@ -30,9 +30,8 @@
 //!   the same cost to draw, and this is kept **one profile per (title,
 //!   original platform) pair**, not a shared value or a two-way
 //!   "classic/modern" grouping: a grouping bakes in a guess about relative
-//!   cost that does not hold even within a pair - Pulse authors 129 dynamic
-//!   shadow-occluder hulls across 83 WADs, Pure authors none, despite being
-//!   "the same era". The platform half of the key exists for the same
+//!   cost that does not hold even within a pair of titles of one era. The
+//!   platform half of the key exists for the same
 //!   reason one level up: Pulse's PSP and PS2 releases are different
 //!   scenes - different geometry payloads, different textures, the PS2's
 //!   own engine flare - so the title alone is not a fine enough key.

@@ -45,6 +45,7 @@ pub mod shprobes;
 pub mod sound_emitters;
 pub mod track;
 pub mod track_coverage;
+pub mod track_shadow;
 pub mod vex;
 pub mod vif;
 pub mod weather;

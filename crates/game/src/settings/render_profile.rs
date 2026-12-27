@@ -217,7 +217,7 @@ pub struct RenderProfile {
     ///
     /// **Defaults per title, from [`oag_title::Title::original_shadows`]:**
     /// `original` where that tier is built and draws (Pulse, HD/Fury, 2048),
-    /// `off` where it is not (Pure authors no shadow; Omega is unbuilt).
+    /// `off` where it is not (Pure's craft hulls are not wired; Omega is unbuilt).
     /// A generated falloff is never a default - see
     /// [`oag_display::display::Shadows::Off`]. The serde default of an absent
     /// key is `off`; [`seed_shadow_defaults`] and [`RenderProfile::for_title`]

@@ -147,7 +147,7 @@ fn hull_lights_are_the_circuits_own(report: &str) {
 /// `load::environment::unlit_sky` puts it back through the stand-in rig.
 #[test]
 #[ignore = "needs data/images/pure-psp-usa.chd"]
-fn chenghous_sky_cube_draws_unlit() {
+fn chenghous_sky_cube_draws_unlit_and_its_circuit_shades_itself() {
     let Some(image) = image() else { return };
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
@@ -163,5 +163,19 @@ fn chenghous_sky_cube_draws_unlit() {
                 == "sky: 486 vertices author no colour, drawn unlit at the GE's white material"),
         "{}",
         loaded.report.join("\n")
+    );
+    its_hulls_shade_it(&loaded.report);
+}
+
+/// Chenghou authors twenty shadow hulls, one of them on its train, at a darkness of 0.4
+/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`). Dropping
+/// `oag_pure::effects::LOOKS.circuit_shadow_hulls` or the load step loses the line.
+fn its_hulls_shade_it(report: &[String]) {
+    assert!(
+        report
+            .iter()
+            .any(|l| l.starts_with("circuit shadows: 19 hull(s) at 0.40 dark over ")),
+        "{}",
+        report.join("\n")
     );
 }

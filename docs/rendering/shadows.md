@@ -53,7 +53,7 @@ fraction of one tick.
 | --- | --- | --- | --- |
 | `off` | nothing | - | - |
 | `blob` | each craft | HD: the disc's own `ambient_shadow.gtf`; 2048 and Omega: theirs for the Zone craft. Elsewhere: a generated radial falloff, **as a substitute for a missing asset only** | the track ribbon under the craft |
-| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: **nothing, and it says so** | per title |
+| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: the craft's hulls are authored and **not drawn yet**; its circuits' own hulls always are ("A circuit's own shadows") | per title |
 | `mapped` | what moves: craft, wrecks, weapon bodies, the circuit's animated parts (since 2026-10-25; every mesh before) | a two-layer depth map rendered from the light | every mesh in the scene |
 
 **`mapped` is a change of *scope*, not a promotion over `original`.** On a title
@@ -64,7 +64,7 @@ and in doing so **discards art the disc authored**. See
 
 **The default is per title (decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
-and HD/Fury `original`; Pure `off` (it authors no shadow, so `original` would
+and HD/Fury `original`; Pure `off` (its craft's hulls are not wired, so `original` would
 draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
 road's sun-occlusion atlas on the hull, matched against 15 pairs); Omega `off` (its road `S`
 is not built - see "2048's and Omega's `original`" below). The answer is
@@ -98,20 +98,34 @@ Measured across all 382 version-6 `.vex` files in every `.wad` on
 | `lensflare` `0x3de` | **0** | inert |
 | `DirectionalLight` `0x131` | 142 | already a converged negative; see the roadmap |
 
-Wipeout Pure authors **none of the seven**, across all 222 of its `.vex` files
-on `pure-psp-eu.chd`. Its shadow tier is honest absence, stated in the loader
-report and not substituted for.
+Wipeout Pure authors the first two under its own class ids: `Dynamic Shadow Occluder` is `0x375` and `shadow`
+`0x37d`, 133 hulls and 4 locators across the 222 `.vex` files of `pure-psp-eu.chd`. **A sweep for Pulse's ids
+reads zero of both**, which is how this page once called Pure's shadow tier absent: the ids follow each title's
+own class table ([`pure-status.md`](../formats/pure-status.md)), so read them off `oag_vex::vex::classes_of`. The
+test pins the file count per disc as well, because a walk that covers less also returns a plausible zero.
 
-**That zero took a version filter to earn, and the first attempt at it was a
-false negative.** Pulse is version 6 throughout; Pure is version 4 with 15
-version-3 files ([`pure-status.md`](../formats/pure-status.md)), so a sweep
-hard-coded to version 6 walks **zero** Pure files and reports zero occluders -
-which reads exactly like the finding. Searching Pure for *Pulse's* class ids is
-sound because the exporter's 22 class names are one contiguous run in `BOOT.BIN`
-that is identical string for string and index for index on both titles, with
-ids running consecutively along it. The test pins the file count per disc for
-this reason: a walk that covers less now fails on the count rather than
-returning a plausible zero.
+### A circuit's own shadows
+
+Six Pure circuits author hulls that stand on the track and shade it: Sol 2 (9), Sebenco Climb (5), Citta Nuova
+(10), Chenghou Project (20), Modesto Heights (2) and Vineta K (4). Sol 2's throw the wide band across the road a
+third of the way round. The law and its evidence are in
+[shadow-occluder.md](../ghidra/functions/psp-pure-usa/shadow-occluder.md): a volume per hull along the locator's
+direction, then one black quad at the locator's darkness over the scene layer.
+
+Hulls and light both stand still, so ours cuts the shadow into the circuit once, at load:
+`oag_vex::track_shadow` reads the hulls, and `oag_mesh::mesh::track_shadow::darken` splits every scene-layer
+triangle at each volume's sides and multiplies the vertex colours inside by what the quad leaves. No pass and no
+shader is added, so a frame costs only the extra triangles (8,209 on Sebenco Climb, the most of any circuit). It
+is the circuit's art, not a craft's shadow: the SHADOWS setting does not switch it off, and the title rule is
+`Looks::circuit_shadow_hulls`.
+
+Three things differ from the original:
+
+1. The quad darkens the fogged colour; ours fogs the darkened one. They agree where the fog is thin.
+2. A craft inside the shadow is darkened by the original and not by ours.
+3. A hull under an `Anim Transform` casts nothing (Chenghou's train, Modesto's monorail). The loader line counts them.
+
+Pulse authors such hulls on four circuit files. That rule is unread there: checked, applies, not wired.
 
 ### The occluder payload closes at `0x50 + 32n + 16m`
 
@@ -922,7 +936,7 @@ Each step is a landing that can be reviewed on its own.
    [`skycube_ground_truth.rs`](../../crates/vex/tests/skycube_ground_truth.rs),
    pinning the counts above, the `0x50 + 32n + 16m` closure on 129/129, the two
    constants, the unit-vector record heads, the 97/129 padded box, the 119/10
-   split and Pure's zero. Every number on this page is asserted there, so the
+   split and Pure's two classes. Every number on this page is asserted there, so the
    design below rests on something `just test-data` can re-check rather than on
    a survey nobody can reproduce.
 2. **The setting, with only `off` and `blob` live - done, 2026-09-04.**

@@ -54,8 +54,9 @@ The list's stencil state, by batch (`STENCILTEST` func `ALWAYS`, ref in bits 8 t
 - transparent batches without the glow bits: the stencil test is off, so alpha is kept: rule 3;
 - PRIMs 265 and 266 are the craft's shadow volume (colour masked, `STENCILOP` `INCR` and `DECR`
   on the depth-fail word `0x400`/`0x500`) and 267 and 268 a quad with ref `4` and `REPLACE` on all
-  three outcomes (`STENCILOP 0x20202`): the same pair Pulse's list shows after the shadow volume
-  (`docs/rendering/glow-mask.md`, "The hull overlay's mask is wiped"); not read further here.
+  three outcomes (`STENCILOP 0x20202`): the shadow quads
+  ([shadow-occluder.md](shadow-occluder.md)), the same pair Pulse's list shows after the shadow volume
+  (`docs/rendering/glow-mask.md`, "The hull overlay's mask is wiped").
 
 The mask read out of EDRAM after replaying the list (`0x04000000`, 480 x 272 at stride 512) holds
 `4` over 125,374 pixels, `0x9e` over 3,452, `0xff` over 707, `0` over 665, `0xb7` over 346 and
