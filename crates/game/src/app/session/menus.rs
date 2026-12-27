@@ -308,15 +308,10 @@ impl Session {
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some()),
             pens: oag_ui_screens::shell::fonts::pens_of(shell.menu_skin),
-            frame: if pause_view.is_some() {
-                // The pause screen keeps the front end's row budget: its hints sit where
-                // that frame's footer does.
-                oag_ui::menu::Frame {
-                    floor: shell.frame.content_bottom(skin.space()),
-                    ..shell.frame.without_marks()
-                }
-            } else if pause_scrim.is_some() {
-                shell.frame.without_footer(skin.space().size.1)
+            frame: if pause_view.is_some() || pause_scrim.is_some() {
+                shell
+                    .frame
+                    .over_parked_race(skin.space(), pause_view.is_some())
             } else {
                 shell.frame.clone()
             },
