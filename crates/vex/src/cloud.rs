@@ -190,7 +190,7 @@ fn cloud_classes(data: &[u8]) -> Option<(u32, u32)> {
     Some((classes.cloud_cube?, classes.cloud_group?))
 }
 
-/// World matrix of every node, treating **both** [`vex::CLASS_TRANSFORM`] and
+/// World matrix of every node, treating **both** the file's own `Transform` class and
 /// [`CLASS_CLOUD_GROUP`] as matrix-contributing classes.
 ///
 /// [`vex::world_transforms`] cannot be reused: it treats every class but
@@ -202,14 +202,14 @@ fn cloud_classes(data: &[u8]) -> Option<(u32, u32)> {
 pub fn cloud_world_transforms(data: &[u8], nodes: &[Node]) -> Vec<[f32; 16]> {
     let order = byte_order(data);
     let group_class = cloud_classes(data).map(|(_, group)| group);
+    let transform_class = vex::classes_of(data).ok().and_then(|c| c.transform);
     let mut out: Vec<[f32; 16]> = Vec::with_capacity(nodes.len());
     for node in nodes {
         let parent = node
             .parent
             .and_then(|p| out.get(p).copied())
             .unwrap_or(IDENTITY);
-        let local = if node.class_id == vex::CLASS_TRANSFORM
-            || Some(node.class_id) == group_class
+        let local = if Some(node.class_id) == transform_class || Some(node.class_id) == group_class
         {
             data.get(node.payload())
                 .and_then(|payload| transform(payload, order))
