@@ -179,6 +179,18 @@ pub fn idle() {
     unsafe { sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait) };
 }
 
+/// Held by whatever owns memory the GE reads, as its first field: dropping it waits for the
+/// GE, one list behind, before the fields after it are let go.
+#[allow(dead_code)] // the race program's menu
+#[derive(Default)]
+pub struct Waits;
+
+impl Drop for Waits {
+    fn drop(&mut self) {
+        idle();
+    }
+}
+
 /// The screen's blanks so far.
 pub fn blanks() -> u32 {
     // SAFETY: reads a counter.

@@ -98,6 +98,7 @@ pub enum Finished {
 /// `RACE CAMPAIGN`'s screens while they are up, with their own sheet's pages: the menu's and
 /// the hex grid's.
 struct CampaignPages {
+    _chip: gu::Waits,
     campaign: Campaign,
     sheet: Vec<Band>,
     placed: Vec<(String, Placed)>,
@@ -109,6 +110,7 @@ struct CampaignPages {
 /// The faces in the order their pages are kept: rows, body, title.
 
 pub struct Front {
+    _chip: gu::Waits,
     sheet: Vec<Band>,
     atlases: [Option<Atlas>; 3],
     faces: [Vec<Band>; 3],
@@ -168,19 +170,6 @@ pub struct Front {
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
-}
-
-// The GE may still be drawing from the pages a `Front` or its campaign owns, one list behind.
-impl Drop for Front {
-    fn drop(&mut self) {
-        gu::idle();
-    }
-}
-
-impl Drop for CampaignPages {
-    fn drop(&mut self) {
-        gu::idle();
-    }
 }
 
 impl Front {
@@ -283,6 +272,7 @@ impl Front {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
         let mut front = Self {
+            _chip: gu::Waits,
             sheet,
             atlases,
             faces,
@@ -398,6 +388,7 @@ impl Front {
                 ));
                 self.note = None;
                 self.campaign = Some(Box::new(CampaignPages {
+                    _chip: gu::Waits,
                     campaign,
                     sheet,
                     placed,
@@ -431,7 +422,7 @@ impl Front {
 
     /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
     pub fn opening(&self) -> bool {
-        self.opening
+        self.opening || self.choosing.is_some()
     }
 
     /// A line drawn over the page until the next press.
