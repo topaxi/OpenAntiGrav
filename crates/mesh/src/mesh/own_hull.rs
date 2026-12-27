@@ -429,7 +429,7 @@ fn emit(model: &mut Model, transform: Mat4, node: u32, surface: &Surface, templa
             vertices: base..model.vertices.len() as u32,
         },
         bounds: Bounds { centre, radius },
-        depth_point: template.draw.depth_point.map(|_| centre),
+        depth_point: template.draw.depth_point.map(|at| at.moved_to(centre)),
         node: Some(node),
         ..template.draw.clone()
     };
@@ -460,6 +460,7 @@ impl Model {
             pad_bars: Vec::new(),
             airbrakes: [None, None],
             stray_looks: Vec::new(),
+            clamp_textures: false,
             ..self.clone()
         };
         model.caustic.draws.clear();

@@ -90,6 +90,11 @@ pub(crate) fn card_band(top: u32, texture: &oag_texture::texture::Texture) -> Op
     Some(Band::owned(top, picture.with_palette(&texture.palette)))
 }
 
+/// Whether the GE can read `sheet` where it lies.
+pub(crate) fn fits_in_place(sheet: &oag_hud::sprite::Sheet) -> bool {
+    sheet.width % 4 == 0 && sheet.width as usize <= 2 * painter::MOST
+}
+
 /// The sheet read by the GE where it lies, with no copy of it: its pixels are put into the
 /// GE's blocks, so nothing else can read them afterwards. Its width is a multiple of four, so
 /// that a row is one of the GE's.
@@ -100,7 +105,7 @@ pub(crate) fn card_band(top: u32, texture: &oag_texture::texture::Texture) -> Op
 pub(crate) unsafe fn sheet_in_place(
     sheet: &mut oag_hud::sprite::Sheet,
 ) -> Result<Vec<Band>, String> {
-    if sheet.width % 4 != 0 || sheet.width as usize > 2 * painter::MOST {
+    if !fits_in_place(sheet) {
         return Err(format!(
             "a sheet {} wide cannot be read in place",
             sheet.width
@@ -108,7 +113,10 @@ pub(crate) unsafe fn sheet_in_place(
     }
     let row = sheet.width as usize * 4;
     let rows = sheet.height.next_multiple_of(BLOCK);
-    sheet.rgba.resize(rows as usize * row, 0);
+    let len = rows as usize * row;
+    // Exactly: a buffer grown by doubling would keep a second sheet's worth of room.
+    sheet.rgba.reserve_exact(len - sheet.rgba.len());
+    sheet.rgba.resize(len, 0);
     // SAFETY: any bytes are a whole number.
     let (before, texels, _) = unsafe { sheet.rgba.align_to_mut::<u128>() };
     if !before.is_empty() {

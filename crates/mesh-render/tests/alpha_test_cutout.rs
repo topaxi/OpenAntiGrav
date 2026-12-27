@@ -66,6 +66,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 fn model(albedo: Arc<ModelTexture>, reference: Option<f32>) -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

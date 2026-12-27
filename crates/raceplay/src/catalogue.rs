@@ -62,7 +62,7 @@ pub fn race_laps(mode: oag_race::Mode, class: &str) -> Option<u32> {
     mode.laps_target(oag_race::SpeedClass::census(class)?)
 }
 
-/// The lap count a circuit family fixes for a single race on it, if `circuit` is in one
+/// The lap count a circuit family fixes for a race on it, if `circuit` is in one
 /// ([`oag_title::race::CircuitLineage::laps_by_class`]); `None` leaves the engine's count.
 #[must_use]
 pub fn lineage_laps(
@@ -72,10 +72,17 @@ pub fn lineage_laps(
     class: &str,
 ) -> Option<u32> {
     let laps = title.race.circuit_lineage(circuit)?.laps_by_class?;
-    (mode == oag_race::Mode::SingleRace)
-        .then(|| oag_race::SpeedClass::census(class))
-        .flatten()
-        .map(|rung| laps[rung.index()])
+    if !matches!(
+        mode,
+        oag_race::Mode::SingleRace | oag_race::Mode::Tournament | oag_race::Mode::TimeTrial
+    ) {
+        return None;
+    }
+    let class = oag_race::SpeedClass::named(class)?;
+    let rung = class
+        .slot()
+        .or((class == oag_race::SpeedClass::SUPER_PHANTOM).then_some(4))?;
+    Some(laps[rung])
 }
 
 /// The lap count a launch pins: the caller's own [`crate::Options::laps_override`], else

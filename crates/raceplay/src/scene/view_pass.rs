@@ -5,6 +5,8 @@
 //! **Nothing here may name a GPU type.** `tests::view_pass_names_no_gpu_type` reads this file's
 //! source for it; the handles a pass records with are `record.rs`'s `ViewHandles`.
 
+use oag_mesh::mesh::BlendedView;
+
 use super::draw_ids::DrawId;
 use super::viewports::Layer;
 use super::*;
@@ -131,9 +133,8 @@ pub(super) struct ViewPass {
     pub(super) viewport: (f32, f32, f32, f32),
     /// Where the camera is: the depth prepass's order is sorted from it.
     pub(super) eye: Vec3,
-    /// The fourth row of the unjittered view-projection matrix: `clip.w`, the view
-    /// depth the blended list's list-B meshes are put in order by.
-    pub(super) depth_plane: [f32; 4],
+    /// The unjittered view the blended list is put in order by.
+    pub(super) blended_view: BlendedView,
     /// Whether the circuit's blended foliage lays its own depth down (`ScenerySort::Depth`).
     pub(super) foliage_depth: bool,
     /// The queue key of each craft's engine flare that is drawn among the circuit's blended

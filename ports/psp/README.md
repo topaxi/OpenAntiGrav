@@ -43,7 +43,8 @@ Measure with the word `console`: without it PPSSPP reads 5 MB more free than a c
 Figures are the result files' `lowest free in the race`, which includes the load.
 
 `alloc_impl.rs` cuts requests up to 16 KiB out of 256 KiB chunks and gives a larger one a
-kernel block of its own, returned when freed. A chunk holds its memory until `oag_trim_heap`,
+kernel block of its own, returned when freed. Its two entry points are kept out
+of line: inlined at every allocation they were 938 KB of the program. A chunk holds its memory until `oag_trim_heap`,
 which the menu calls between races, finds nothing live in it: without that the second race of a
 sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB every
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
@@ -271,8 +272,10 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
 instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
-OPTIONS holds GRAPHICS (CAMERA VIEW), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
-ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a
+OPTIONS holds DISPLAY (SCREEN SIZE, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
+and on ADVANCED FIELD OF VIEW and BOOST FOV KICK), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
+ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST, MENU
+BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a
 person drives, `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no
 MASTER VOLUME row: the console has its own volume control, so the master stays at full. SELECT in
 a race cycles the camera view
@@ -283,7 +286,8 @@ there); this draws it flat, and its painter keeps the draws that did not change.
 The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast) and POWER MODE
 (a device setting). As on the desktop, the volumes and MUSIC ORDER act on the race as it resumes,
-and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the
+and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the
 disc's song picker (no in-race music buttons yet) and PHOTO MODE (no photo mode).
 
 Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the

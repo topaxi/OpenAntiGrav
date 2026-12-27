@@ -28,6 +28,8 @@ pub struct Shell {
     pub archives: oag_assets::Archives,
     /// Whose disc the front end came from.
     pub title: &'static oag_title::Title,
+    /// MENU BACK exchanges the disc's circle and triangle glyphs ([`crate::buttons`]).
+    pub glyph_swap: bool,
     pub sheet: Sheet,
     /// Where each picture sits on the sheet, for the widgets that name one.
     pub placed: Vec<(String, Placed)>,
@@ -385,6 +387,7 @@ pub fn load(
     Ok(Shell {
         archives,
         title,
+        glyph_swap: false,
         sheet,
         placed,
         atlases,
@@ -457,11 +460,12 @@ pub fn pause_menu(
     title: &'static oag_title::Title,
     mode: &str,
 ) -> Result<Menu, String> {
-    crate::menu::pause_tree(support, strings, title, mode).map(paused)
+    crate::menu::pause_tree(support, strings, title, mode).map(|tree| paused(tree, title, strings))
 }
 
-fn paused(tree: Definition) -> Menu {
+fn paused(tree: Definition, title: &oag_title::Title, strings: &StringTable) -> Menu {
     let mut menu = Menu::new(tree);
+    crate::menu::supply_screen(&mut menu, title, strings);
     menu.set_pause_screen(true);
     menu.settle();
     menu
@@ -519,7 +523,7 @@ impl PauseTrees {
         language: &str,
     ) -> Result<Menu, String> {
         self.ready(support, strings, title, mode, language)
-            .map(|tree| paused(tree.clone()))
+            .map(|tree| paused(tree.clone(), title, strings))
     }
 }
 
@@ -539,7 +543,8 @@ pub struct PauseArt<'a> {
 }
 
 /// `menu`, a pause page, over the race behind it: the disc's own screen where the title authors
-/// one, and otherwise the scrim and the front end's list, with no footer strips.
+/// one, and otherwise the scrim and the front end's list, with no footer strips. Drawn once a
+/// step, it moves the cursor's light on: the disc's screen shows the row picked by nothing else.
 pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
     let PauseArt {
         title,
@@ -552,6 +557,7 @@ pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
         screens,
     } = art;
     let (wide, high) = skin.space().size;
+    menu.tick_focus(skin.blocks().map_or(1.0, |blocks| blocks.ease));
     let table = title.pause_menu;
     let authored = table.and_then(|table| {
         let screen = screens?.on_page(&menu.page().id)?;

@@ -35,10 +35,9 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
 
 ### Worth a lane now
 
-- **Tech De Ra's `shade.wesl` change costs 2048, Pulse and Pure 0.8 to 3 % of `gpu_us`.** Fold its
-  cloud, heat haze and `lambert_spec` branches out of pipelines that cannot take them, as
-  `spot_lamps` does for HD's lamps. Numbers: `docs/rendering/hd-spot-lights.md`, "A race no lamp
-  can reach compiles the lamps out".
+- **2048's `gpu_us` is about 1 % over `d1b2bce39c`, not resolved** (9 rounds 1.5 %, 39 paired rounds
+  1.1 % with quartiles -5 and +3 %). Re-time on a quiet machine before acting. Numbers:
+  `docs/architecture/load-time.md`, "A circuit-only program compiles out of the other pipelines".
 
 3. ~~**Every HUD and menu fragment fetches four textures and keeps one.**~~ **Closed, flat; not landed**
    (`ui.wesl`, `fs_main`). A flat-`mode` branch (with the derivative diagnostic off) moved the HUD frame pass by

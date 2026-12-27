@@ -78,6 +78,7 @@ fn vertex(position: [f32; 3], lit: f32) -> GpuVertex {
 pub(crate) fn model(albedo: Arc<ModelTexture>, lit: f32) -> Model {
     Model {
         stray_looks: Vec::new(),
+        clamp_textures: false,
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

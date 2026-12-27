@@ -239,60 +239,57 @@ pub(crate) fn draws(
     slots: &[Option<BombBlast>; BOMB_BLAST_SLOTS],
     eye: Vec3,
 ) -> [Option<BombBlastDraw>; BOMB_BLAST_SLOTS] {
-    std::array::from_fn(|slot| {
-        slots[slot].map(|blast| {
-            if blast.kind == BlastKind::Gaseous {
-                let matrix = billboard_matrix(blast.position, eye)
-                    * Mat4::from_scale(Vec3::splat(blast.shockwave_scale));
-                return BombBlastDraw {
-                    hemisphere_matrix: Mat4::IDENTITY,
-                    hemisphere_visible: false,
-                    shockwave_matrix: Mat4::IDENTITY,
-                    shockwave_visible: false,
-                    shockwave_alpha: 1.0,
-                    gaseous: Some((matrix, gaseous_grey(blast.age))),
-                    age: blast.age,
-                };
-            }
-            if blast.kind == BlastKind::ShipExplosion {
-                return BombBlastDraw {
-                    hemisphere_matrix: Mat4::IDENTITY,
-                    hemisphere_visible: false,
-                    shockwave_matrix: bomb_blast_basis(blast.position, blast.dir)
-                        * Mat4::from_scale(Vec3::splat(blast.shockwave_scale)),
-                    shockwave_visible: true,
-                    shockwave_alpha: blast.shockwave_alpha,
-                    gaseous: None,
-                    age: blast.age,
-                };
-            }
-            let basis = bomb_blast_basis(blast.position, blast.dir);
-            // The shockwave's own copy of the basis, pulled back along
-            // `dir` by a fixed `1.0` - `DAT_08ab1070`, read directly.
-            let shockwave_position = blast.position - blast.dir * SHOCKWAVE_PULLBACK;
-            let shockwave_basis = bomb_blast_basis(shockwave_position, blast.dir);
-            BombBlastDraw {
-                hemisphere_matrix: basis * Mat4::from_scale(Vec3::splat(blast.hemisphere_scale)),
-                hemisphere_visible: blast.age < HEMISPHERE_HIDE_AT_SECONDS,
-                // Row 0 (`right`) and row 2 (the orthogonalised
-                // reference) scale; row 1 (`dir`, this basis's own `Y`
-                // column) does not - see [`bomb_blast_basis`]'s own doc
-                // comment for the column order this depends on. A flat
-                // ring growing in the plane perpendicular to its own
-                // `dir`, i.e. staying level while it widens.
-                shockwave_matrix: shockwave_basis
-                    * Mat4::from_scale(Vec3::new(
-                        blast.shockwave_scale,
-                        1.0,
-                        blast.shockwave_scale,
-                    )),
-                shockwave_visible: true,
-                shockwave_alpha: blast.shockwave_alpha,
-                gaseous: None,
-                age: blast.age,
-            }
-        })
-    })
+    std::array::from_fn(|slot| slots[slot].as_ref().map(|blast| draw_of(blast, eye)))
+}
+
+/// How `blast` stands this tick, seen from `eye`.
+fn draw_of(blast: &BombBlast, eye: Vec3) -> BombBlastDraw {
+    if blast.kind == BlastKind::Gaseous {
+        let matrix = billboard_matrix(blast.position, eye)
+            * Mat4::from_scale(Vec3::splat(blast.shockwave_scale));
+        return BombBlastDraw {
+            hemisphere_matrix: Mat4::IDENTITY,
+            hemisphere_visible: false,
+            shockwave_matrix: Mat4::IDENTITY,
+            shockwave_visible: false,
+            shockwave_alpha: 1.0,
+            gaseous: Some((matrix, gaseous_grey(blast.age))),
+            age: blast.age,
+        };
+    }
+    if blast.kind == BlastKind::ShipExplosion {
+        return BombBlastDraw {
+            hemisphere_matrix: Mat4::IDENTITY,
+            hemisphere_visible: false,
+            shockwave_matrix: bomb_blast_basis(blast.position, blast.dir)
+                * Mat4::from_scale(Vec3::splat(blast.shockwave_scale)),
+            shockwave_visible: true,
+            shockwave_alpha: blast.shockwave_alpha,
+            gaseous: None,
+            age: blast.age,
+        };
+    }
+    let basis = bomb_blast_basis(blast.position, blast.dir);
+    // The shockwave's own copy of the basis, pulled back along
+    // `dir` by a fixed `1.0` - `DAT_08ab1070`, read directly.
+    let shockwave_position = blast.position - blast.dir * SHOCKWAVE_PULLBACK;
+    let shockwave_basis = bomb_blast_basis(shockwave_position, blast.dir);
+    BombBlastDraw {
+        hemisphere_matrix: basis * Mat4::from_scale(Vec3::splat(blast.hemisphere_scale)),
+        hemisphere_visible: blast.age < HEMISPHERE_HIDE_AT_SECONDS,
+        // Row 0 (`right`) and row 2 (the orthogonalised
+        // reference) scale; row 1 (`dir`, this basis's own `Y`
+        // column) does not - see [`bomb_blast_basis`]'s own doc
+        // comment for the column order this depends on. A flat
+        // ring growing in the plane perpendicular to its own
+        // `dir`, i.e. staying level while it widens.
+        shockwave_matrix: shockwave_basis
+            * Mat4::from_scale(Vec3::new(blast.shockwave_scale, 1.0, blast.shockwave_scale)),
+        shockwave_visible: true,
+        shockwave_alpha: blast.shockwave_alpha,
+        gaseous: None,
+        age: blast.age,
+    }
 }
 
 /// A billboard basis at `position`, facing `camera_position` - see
@@ -326,6 +323,16 @@ pub(crate) fn billboard_matrix(position: Vec3, camera_position: Vec3) -> Mat4 {
 }
 
 impl crate::Race {
+    /// [`Self::bomb_blast_draws_seen_from`]'s live ones alone. The full list is over 20 KB,
+    /// which a console builds in half a millisecond with no blast in it.
+    pub fn live_bomb_blasts(&self, eye: Vec3) -> impl Iterator<Item = BombBlastDraw> + '_ {
+        #[cfg(feature = "view")]
+        let slots = &self.view.bomb_blasts;
+        #[cfg(not(feature = "view"))]
+        let slots = &self.fx.weapons.bomb_blasts;
+        slots.iter().flatten().map(move |blast| draw_of(blast, eye))
+    }
+
     /// The Bomb blasts as this tick's state has them, seen from `eye`, in pool slot order: what
     /// a renderer of its own draws the title's hemisphere and shockwave models with.
     #[must_use]

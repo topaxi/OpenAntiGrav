@@ -441,6 +441,8 @@ fn build_or_request(
         constants.push(("program_codes", f64::from(programs as u32)));
         constants.push(("program_codes_hi", f64::from((programs >> 32) as u32)));
         constants.push(("rate_codes", f64::from(rates)));
+    } else if let Some(high) = specialise::late_codes_off_circuit(model, present) {
+        constants.push(("program_codes_hi", f64::from(high)));
     }
     constants.extend(specialise::scope_constants_for(model, prepass));
     if pipeline_cache::scope_craft() {
@@ -1160,10 +1162,15 @@ fn build_or_request(
         queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&model.indices));
     }
 
+    let address = if model.clamp_textures {
+        wgpu::AddressMode::ClampToEdge
+    } else {
+        wgpu::AddressMode::Repeat
+    };
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("albedo"),
-        address_mode_u: wgpu::AddressMode::Repeat,
-        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_u: address,
+        address_mode_v: address,
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,

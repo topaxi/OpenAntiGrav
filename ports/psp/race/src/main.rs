@@ -182,6 +182,7 @@ fn recorded(data: &SceCtrlData) -> Pad {
         held,
         x: axis(data.lx),
         y: -axis(data.ly),
+        brake: false,
     }
 }
 
@@ -418,7 +419,9 @@ impl Session {
     /// the tick places.
     fn tell_effects(&mut self) {
         let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back);
+        let (view, _, _) =
+            self.views
+                .of(ship, &self.camera, self.look_back, &self.field.lens);
         let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let hidden = !self.views.draws_own_ship(self.look_back);
         self.field.race.set_effect_camera_back(back);
@@ -429,7 +432,7 @@ impl Session {
     #[inline(never)]
     fn listener(&self) -> oag_audio::Listener {
         let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back);
+        let (view, _, _) = self.views.of(ship, &self.camera, self.look_back, &self.field.lens);
         oag_raceplay::sound::listener_of_view(view)
     }
 
@@ -498,6 +501,8 @@ fn start_sound(
 #[inline(never)]
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
     options.apply(&mut session.field.race.core.sim);
+    session.field.set_screen_size(options.graphics.hud_safe_area);
+    session.field.load_camera(&options.graphics);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
     }
@@ -531,6 +536,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
             held: word(0),
             x: i16::from_le_bytes([record[4], record[5]]),
             y: i16::from_le_bytes([record[6], record[7]]),
+            brake: false,
         };
         let want = u64::from_le_bytes(record[8..16].try_into().unwrap_or_default());
         let before = now();
@@ -795,9 +801,12 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let (view, fov, eye) = session
-            .views
-            .of(ship_state, &session.camera, session.look_back);
+        let (view, fov, eye) = session.views.of(
+            ship_state,
+            &session.camera,
+            session.look_back,
+            &session.field.lens,
+        );
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
@@ -1063,7 +1072,12 @@ fn exhaust(
     let (look_back, own) = (session.look_back, session.slot);
     let world = &session.field.race.core.sim.world;
     let ship = &world.ships[session.slot].physics;
-    let (view, fov, eye) = session.views.of(ship, &session.camera, session.look_back);
+    let (view, fov, eye) = session.views.of(
+        ship,
+        &session.camera,
+        session.look_back,
+        &session.field.lens,
+    );
     let tan_y = (fov * 0.5).tan();
     flame.draw(
         screen,
@@ -1157,7 +1171,7 @@ fn race(
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
-    let mut painter = match painter::Painter::new(&session.field) {
+    let mut painter = match painter::Painter::new(&mut session.field) {
         Ok(painter) => painter,
         Err(error) => report.stop(&error),
     };
@@ -1278,6 +1292,10 @@ fn race(
                 sound.set_mix(volumes);
             }
             sound.follow(pausing.paused());
+        }
+        if let Some(graphics) = &press.graphics {
+            session.field.set_screen_size(graphics.hud_safe_area);
+            session.field.follow_camera(graphics);
         }
         if let Some(volumes) = press.mix.clone() {
             mix = volumes;

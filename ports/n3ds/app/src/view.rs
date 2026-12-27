@@ -8,6 +8,7 @@ use oag_tables::handling::{ExternalCamera, Stats};
 use oag_title::look_back::LookBackRig;
 
 use crate::{backward, chase, internal};
+use n3ds_drive::lens::Lens;
 
 /// The two lines `oag_raceplay` widens its view by: degrees a unit of forward speed, and
 /// the field of view's authored shape (`speed_widened_fov_deg`, `AUTHORED_ASPECT`).
@@ -100,12 +101,13 @@ impl Views {
     }
 
     /// The view matrix, the vertical field of view in radians (the authored one, widened
-    /// with speed, fitted to this narrower screen) and where the eye is.
+    /// with speed, then as `lens` has it, fitted to this narrower screen) and where the eye is.
     pub fn of(
         &self,
         ship: &ShipState,
         camera: &chase::Chase,
         look_back: bool,
+        lens: &Lens,
     ) -> (Mat4, f32, Vec3) {
         let target = target_of(ship);
         let speed = ship.body.linear_velocity.dot(ship.body.forward());
@@ -119,7 +121,8 @@ impl Views {
         };
         let gain = if widen { SPEED_FOV_GAIN_DEG } else { 0.0 };
         let degrees = (authored + gain * speed).clamp(1.0, 179.0);
-        let half = (degrees.to_radians() * 0.5).tan() * AUTHORED_ASPECT / (400.0 / 240.0);
+        let widened = lens.widen(degrees.to_radians());
+        let half = (widened * 0.5).tan() * AUTHORED_ASPECT / (400.0 / 240.0);
         let fov = 2.0 * half.atan();
         if look_back {
             let view = backward::view(
@@ -141,8 +144,9 @@ impl Views {
             );
             return (view, fov, internal::eye(target, &self.cockpit, 0.0));
         }
-        let eye = camera.eye(target, self.chase());
-        (camera.view(target, self.chase()), fov, eye)
+        let flown = lens.chase_camera().for_view(self.view);
+        let eye = camera.eye_with(target, self.chase(), flown);
+        (camera.view_with(target, self.chase(), flown), fov, eye)
     }
 }
 

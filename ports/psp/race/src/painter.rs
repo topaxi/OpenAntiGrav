@@ -206,7 +206,10 @@ struct Kept {
 pub struct Painter {
     /// The HUD sheet, cut as the menu's is: Pure's is higher than the GE reads.
     sheet: Vec<Band>,
-    fonts: [Picture; 4],
+    /// The glyph pages, one for each plane a face shares.
+    pages: Vec<Picture>,
+    /// The page of each of the four faces.
+    fonts: [usize; 4],
     /// Lays out the draws that changed.
     screen: Screen,
     kept: [Vec<Kept>; FACES.len()],
@@ -214,21 +217,27 @@ pub struct Painter {
 
 impl Painter {
     #[inline(never)]
-    pub fn new(field: &Field) -> Result<Self, std::string::String> {
+    ///
+    /// The HUD's sheet is read by the GE where it lies where its width allows: its pixels are
+    /// the GE's from here, so the field outlives the painter and nothing reads them again.
+    pub fn new(field: &mut Field) -> Result<Self, std::string::String> {
+        let sheet = if pages::fits_in_place(&field.hud.sheet) {
+            // SAFETY: the caller keeps the field's sheet as long as the painter, and the race
+            // reads only its placements.
+            unsafe { pages::sheet_in_place(&mut field.hud.sheet) }?
+        } else {
+            pages::sheet_bands(&field.hud.sheet)?
+        };
         let hud = &field.hud;
         let big = |w, h| format!("a HUD page of {w} by {h} does not fit two windows of {MOST}");
-        let sheet = pages::sheet_bands(&hud.sheet)?;
         let font = |atlas: &oag_ui::font::Atlas| {
             glyphs(atlas, 0..atlas.height).ok_or_else(|| big(atlas.width, atlas.height))
         };
-        let fonts = [
-            font(&hud.font)?,
-            font(&hud.small_font)?,
-            font(&hud.default_font)?,
-            font(&hud.skin_font)?,
-        ];
+        let (distinct, fonts) = n3ds_drive::painter::distinct(n3ds_drive::painter::faces(hud));
+        let pages = distinct.into_iter().map(font).collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             sheet,
+            pages,
             fonts,
             screen: Screen::default(),
             kept: Default::default(),
@@ -237,7 +246,7 @@ impl Painter {
 
     /// The pages' bytes.
     pub fn bytes(&self) -> usize {
-        let fonts: usize = self.fonts.iter().map(Picture::bytes).sum();
+        let fonts: usize = self.pages.iter().map(Picture::bytes).sum();
         fonts + self.sheet.iter().map(Band::bytes).sum::<usize>()
     }
 
@@ -375,7 +384,7 @@ impl Painter {
                         let (band, top) = pages::band_of(&self.sheet, triangle);
                         (band, top, self.sheet[band].page.wide())
                     } else {
-                        (0, 0.0, self.fonts[face].width)
+                        (0, 0.0, self.pages[self.fonts[face]].width)
                     };
                     for v in triangle {
                         // A glyph's first corner is its left one, so past the line it is all
@@ -428,7 +437,7 @@ impl Painter {
         let page = if part.texture == Texture::Sheet {
             self.sheet[part.band].page
         } else {
-            self.fonts[face].page()
+            self.pages[self.fonts[face]].page()
         };
         let colors = part.colors.map(|[body, _]| body);
         // SAFETY: the caller's.

@@ -131,6 +131,8 @@ impl Shown {
         hid.scan_input();
         input.begin_frame(held(hid.keys_held()));
         let mut ready = false;
+        // The chooser stands before any title, so MENU BACK holds as the player wrote it.
+        let back = oag_ui::roles::chooser_back(crate::picks::options().menu_back());
         let picked = loop {
             if !apt.main_loop() {
                 return None;
@@ -140,7 +142,7 @@ impl Shown {
                 return None;
             }
             input.begin_frame(held(hid.keys_held()));
-            if let Some(source) = self.chooser.update(&mut input, Button::Circle) {
+            if let Some(source) = self.chooser.update(&mut input, back) {
                 break source;
             }
             let (list, layers) = self.chooser.draw_layered(&self.sheet);
@@ -216,7 +218,7 @@ const IDENTITY: [[f32; 4]; 4] = [
 
 /// The presses as the menu reads them, and Y for the next picture.
 fn held(keys: KeyPad) -> u32 {
-    menu_held(keys)
+    menu_held(keys, false)
         | if keys.contains(KeyPad::Y) {
             Button::Square.bit()
         } else {

@@ -3429,3 +3429,26 @@ Chenghou's black `NOVAColor` and by the other two's lightmaps. The quad's materi
 panel is the screen quad, above). Omega's Tower board is on `fc06_lambert_emissive`: it drew black until 2026-12-25, when
 its GCN programs were read and the add they end on was applied
 ([rcsmaterial.md](../formats/rcsmaterial.md), "Omega's `fc06_lambert_emissive`").
+
+## A tour grid that reads a bright `GO` over a faded one is the strobe's phase (2026-12-27)
+
+Three tour grids (Pulse PS2 Edgewinter White and Gemini Dam Black, PSP Fort Gale White) show the
+original's `GO` almost gone where ours is full white. **Both fade: the two pictures catch different
+moments of one strobe** (confidence 85).
+
+- **PS2, asset time against brightness.** From the grid's own grab state, stepping PCSX2 two frames at a
+  time, reading the gantry's time (`0x006cf3c0` in that state) and photographing the board: it dims at
+  asset times 4.16 and 4.91 s (screenshot lag of four frames taken off), ours at 4.12 and 4.88 s. Same
+  low and high brightness (162 and 208 against 159 and 210 of 255, the board's box).
+- **Ours reaches the same picture.** Edgewinter at tick 1876 (16 ticks before the pair's), Gemini Dam at
+  1621 or 1701 (the pair is at 1725) and Fort Gale at tick 689 (one tick after the pair's, at the loop's
+  seam, where the frame is the dim `3 2 1` ghost) look as the originals do.
+- **Why the phase differs on the PS2.** The original's loop there lasted 2.162 s of HUD clock (the
+  gantry time wraps with that period), ours lasts 126 ticks (2.1 s). The likely cause (not read on the
+  PS2) is that it steps the gantry by its own frame, about 0.039 s, and resets only once it has read at
+  or past 5.5 s, so the loop's length follows the frame rate. After a dozen loops the phase is anywhere. On the PSP the measured loop
+  is 139 calls, the same as ours, and Fort Gale is one tick apart, inside the unread order of the reset
+  and the draw.
+
+Nothing is wired: matching a tour picture would fit the phase to one frame rate and one capture. The
+board-box scores of these three places move with the phase of the grab, not with a fault.

@@ -73,6 +73,7 @@ fn main() -> Result<()> {
         held: 0,
         x: 0,
         y: 0,
+        brake: false,
     };
     let mut commands = Vec::new();
     for _ in 0..ticks.parse::<u32>().context("ticks")? {

@@ -177,10 +177,10 @@ pub const LOOKS: &Looks = &Looks {
         on: PSP,
         origin: Origin::Measured,
     },
-    // The caustic pass: the law is the PSP executable's (`caustic-pass.md`) and only the PS2
-    // disc's Vostok Reef carries a flagged batch, so the PS2 draws it by the PSP's law.
+    // The caustic pass: the PSP draws it on Vostok Reef. The PS2 ships the same code behind a
+    // switch that is off and no frame draws it (`caustic-pass.md`, "The PS2 never draws it").
     track_caustic: Rule {
-        on: Platforms::Any,
+        on: PSP,
         origin: Origin::Measured,
     },
     // GE lights, glow mask, quake: `scene-light.md`, `docs/rendering/glow-mask.md`.

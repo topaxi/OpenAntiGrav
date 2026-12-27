@@ -35,6 +35,7 @@ fn the_psp_would_show_these_rows() {
             "race: POWER MODE",
             "race: START",
             "race: BACK",
+            "options: DISPLAY",
             "options: GRAPHICS",
             "options: AUDIO",
             "options: CONTROLS",
@@ -47,7 +48,11 @@ fn the_psp_would_show_these_rows() {
             "records: BACK",
             "extras: LICENCES",
             "extras: BACK",
+            "display: SCREEN SIZE",
+            "display: BACK",
             "graphics: CAMERA VIEW",
+            "graphics: CHASE CAMERA",
+            "graphics: ADVANCED",
             "graphics: BACK",
             "audio: MUSIC VOLUME",
             "audio: SFX VOLUME",
@@ -56,9 +61,13 @@ fn the_psp_would_show_these_rows() {
             "audio: BACK",
             "controls: SIDESHIFT",
             "controls: PILOT ASSIST",
+            "controls: MENU BACK",
             "controls: BACK",
             "licences: COMPONENT",
             "licences: BACK",
+            "graphics_advanced: FIELD OF VIEW",
+            "graphics_advanced: BOOST FOV KICK",
+            "graphics_advanced: BACK",
         ]
     );
 }

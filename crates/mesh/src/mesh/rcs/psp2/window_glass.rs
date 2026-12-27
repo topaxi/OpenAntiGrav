@@ -82,16 +82,18 @@ impl Plan {
         self.pane(material)?.mask.as_ref()
     }
 
-    /// The second coordinate pair of a window's vertex, which the mask is read at.
-    pub(super) fn texcoord2(
+    /// A window vertex's `(texcoord, texcoord2)`, off the packed `Uv1_Uv2`: the facade's pair and
+    /// the mask's. The declaration's own `Uv1` can name the second pair
+    /// (`docs/formats/2048-material-params.md`, "The reflective windows").
+    pub(super) fn coordinates(
         &self,
         material: Option<usize>,
         submesh: &SubMesh,
         vertex: usize,
-    ) -> Option<[f32; 2]> {
+    ) -> Option<([f32; 2], [f32; 2])> {
         self.pane(material)?;
-        let pairs = submesh.packed_texcoords.get(vertex)?;
-        Some([pairs[2], pairs[3]])
+        let &[a, b, c, d] = submesh.packed_texcoords.get(vertex)?;
+        Some(([a, b], [c, d]))
     }
 }
 

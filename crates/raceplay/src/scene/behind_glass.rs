@@ -582,7 +582,7 @@ impl Target {
                 chunks,
                 frustum,
                 Lists::Blended {
-                    depth_plane: None,
+                    view: None,
                     between: None,
                     foliage_depth: false,
                 },

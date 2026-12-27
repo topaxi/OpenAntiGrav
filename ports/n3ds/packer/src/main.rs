@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
 use oag_console_pack::craft;
-use oag_mesh::mesh::{self, DrawCall, Model, Texels};
+use oag_mesh::mesh::{self, DepthPoint, DrawCall, Model, Texels};
 use oag_mesh::pvs::{DrawSections, TrackSets};
 use oag_vex::vex;
 
@@ -450,7 +450,10 @@ fn main() -> Result<()> {
                 keys.push(call.range.start);
                 queue.push(oag_console_pack::moving::Queue {
                     layer: call.layer,
-                    depth_point: call.depth_point,
+                    depth_point: call.depth_point.and_then(|point| match point {
+                        DepthPoint::ViewDepth(at) => Some(at),
+                        DepthPoint::EyeDistance(_) => None,
+                    }),
                 });
             };
             for triangle in indices.as_chunks::<3>().0 {

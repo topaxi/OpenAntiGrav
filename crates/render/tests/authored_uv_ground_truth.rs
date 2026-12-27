@@ -246,6 +246,11 @@ fn every_shipped_model_fits_the_track_table_and_no_sky_animates() {
             continue;
         }
         skies += 1;
+        assert_eq!(
+            sky.clamp_textures,
+            sky.anim_tracks.is_empty(),
+            "{name}: a sky clamps unless its texture drifts"
+        );
         for drift in sky.anim_tracks.iter().filter_map(psp) {
             drifting_skies.push(name.clone());
             // The one authored case is a 2000-frame drift. Anything an order

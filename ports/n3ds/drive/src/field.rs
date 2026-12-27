@@ -37,6 +37,8 @@ pub struct Choice {
     pub tuning: oag_raceplay::front::tuning::Tuning,
     /// The language the race's strings are read in; the source's default when `None`.
     pub language: Option<String>,
+    /// The HUD STYLE row, `None` until it is changed.
+    pub hud_style: Option<String>,
     /// The campaign cell this race was launched from.
     pub cell: Option<Box<CellRace>>,
     /// The race's luck ([`crate::luck::Dealer`]).
@@ -94,6 +96,7 @@ impl Default for Choice {
             difficulty: oag_ai::Difficulty::default(),
             tuning: oag_raceplay::front::tuning::Tuning::default(),
             language: None,
+            hud_style: None,
             cell: None,
             seed: crate::luck::TEST_SEED,
             roster_seed: None,
@@ -119,6 +122,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         roster_seed: choice.roster_seed,
         difficulty: choice.difficulty,
         language: choice.language.clone(),
+        hud_style: choice.hud_style.clone(),
         ..Options::default()
     };
     if let Some(race) = &choice.cell {
@@ -197,6 +201,10 @@ pub struct Field {
     hulls: Vec<Option<Occluder>>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
+    /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
+    screen_scale: f32,
+    /// The camera's GRAPHICS rows.
+    pub lens: crate::lens::Lens,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
     /// the player's own best once [`Self::chase`] has run.
     pub(crate) record: Option<oag_hud::RecordTarget>,
@@ -313,6 +321,8 @@ impl Field {
             stats,
             filing,
             hud,
+            screen_scale: 1.0,
+            lens: crate::lens::Lens::default(),
             hulls,
             slot_hulls,
             race,
@@ -370,9 +380,31 @@ impl Field {
             default_border: layout.default_border(),
             tag_label: hud.tag_label.as_ref(),
         };
-        let mut frame = oag_hud::draw_list(&cx, &self.readout());
+        // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown,
+        // outside the Safe Area Setting.
+        let mut frame = if hud.hidden {
+            oag_hud::Frame::default()
+        } else {
+            let list = oag_hud::draw_list(&cx, &self.readout());
+            oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
+        };
         self.append_start_word(&mut frame, &cx);
         Some(frame)
+    }
+
+    /// Takes the camera rows that apply to this race while it runs.
+    pub fn follow_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
+        self.lens.follow(graphics, self.title);
+    }
+
+    /// Takes the camera rows a race reads once, as it loads.
+    pub fn load_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
+        self.lens.load(graphics, self.title);
+    }
+
+    /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
+    pub fn set_screen_size(&mut self, percent: Option<u8>) {
+        self.screen_scale = self.hud.art.safe_area_scale(percent);
     }
 
     /// The start's word widget (`ReadyText`, `GoText`), put in the HUD's frame as the
@@ -555,6 +587,8 @@ impl Field {
         self.race.tick(&inputs);
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
+        self.lens
+            .step(ship.physics.pad_timer > 0.0, self.race.core.sim.dt());
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
         let absorbing = self.race.absorb_window_active(slot);

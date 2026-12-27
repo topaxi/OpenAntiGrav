@@ -89,7 +89,7 @@ impl Blasts {
                 model.draw_faded(screen, place, alpha, weight);
             }
         }
-        for draw in race.plasma_blast_draws(camera).iter().flatten() {
+        for draw in race.live_plasma_blasts(camera) {
             for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
             {
                 if let Some(model) = model
@@ -100,7 +100,7 @@ impl Blasts {
                 }
             }
         }
-        for draw in race.bomb_blast_draws_seen_from(eye).iter().flatten() {
+        for draw in race.live_bomb_blasts(eye) {
             if draw.hemisphere_visible
                 && let Some(model) = &mut self.hemisphere
                 && shown(model, draw.hemisphere_matrix)

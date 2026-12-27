@@ -40,9 +40,10 @@ impl Pause {
         options: &mut Options,
         view: &mut ViewPick,
         now: CameraView,
+        title: &Title,
     ) -> (Self, bool) {
         let taken = view.taken(now).map(|view| options.graphics.camera_view = view);
-        options.seed(&mut menu);
+        options.seed(&mut menu, title);
         menu.settle();
         let pause = Self {
             menu,
