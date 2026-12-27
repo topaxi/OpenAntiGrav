@@ -98,6 +98,11 @@ lanes) reads the `Material`. `just check-material-encoding` refuses a row (`Emis
 `mesh_render/encode`, and a texel glow, a `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bit or a role
 bit a `Material` sets anywhere in `oag-mesh`'s code but `vertex.rs`, which defines them.
 
+The shaders ask for a row's program by name: `shaders/modes.wesl` holds a `MODE_` constant per program
+they test, and `just check-program-numbers` refuses one whose number is not the `PROGRAM_` constant's
+of the same name, and a number written out in a shader. `scripts/check-program-numbers.py --write`
+writes the module.
+
 The slot word's bits are lowered the same way. A loader says what each draw looks like as a
 whole `Material` in `Model::looks`, and `DrawCall::look` names that entry and the vertices the
 draw emitted (a span, not the index range: a chunk can carry vertices no index names, and their

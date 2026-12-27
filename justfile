@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web check-consoles test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web check-consoles test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-program-numbers check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -326,14 +326,14 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web check-consoles test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web check-consoles test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-program-numbers check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The checks of `gate-affected` and `check` that compile nothing: `scripts/gate-run.sh`
 # runs them before it queues for the gate lock and ends there if one fails. They run again
 # under the lock, on the tree as it is then. `check-gate-run` holds this list to a subset
 # of both gates.
 [parallel]
-gate-early: fmt-check check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use
+gate-early: fmt-check check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-program-numbers check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -1506,6 +1506,12 @@ check-too-many-args:
 # `oag-mesh` holds no glow-table row (its `Model` carries `Material`s), no `PROGRAM_` constant is named outside `oag-mesh-render`'s `mesh_render::encode`, and no loader (`oag-mesh`, `oag-game`'s previews) writes a slot word's lighting or role bits or a vertex glow: `Model::looks` says what a draw looks like and `encode/slot_word.rs` lowers it (ADR-0123 step 2, ADR-0127, ADR-0128)
 check-material-encoding:
     python3 -I scripts/check-material-encoding.py
+
+# The mesh shaders ask for a program by name (`MODE_`, `shaders/modes.wesl`), and each name has the
+# number `mesh_render::encode::programs` gives it: a renumbering cannot leave a shader behind.
+check-program-numbers:
+    python3 -I scripts/check-program-numbers.py --self-check
+    python3 -I scripts/check-program-numbers.py
 
 # A ratchet on history in code comments: a date, "maintainer" or a drive lane
 # name in a `.rs`/`.wgsl`/`.wesl` comment (CLAUDE.md, "Code comments"). A crate
