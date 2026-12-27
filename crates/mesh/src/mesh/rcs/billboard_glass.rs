@@ -213,9 +213,13 @@ pub(super) fn second_uv(
             .checked_sub(1)
             .and_then(|i| table.get(i as usize));
         let surface = layer.map(|layer| layer.surface);
-        // The stand glass's `bwgradient` and `sebenco_snow`'s mask (`super::snow_rock`).
+        // The stand glass's `bwgradient`, and `sebenco_snow`'s and the ice tunnel's masks
+        // (`super::snow_rock`, `super::ice_tunnel`).
         let glass = roles & slots::ADD_SECOND != 0 && matches!(surface, Some(Surface::BwGlass));
-        let snow = matches!(surface, Some(Surface::Snow { .. }));
+        let snow = matches!(
+            surface,
+            Some(Surface::Snow { .. } | Surface::IceTunnel { .. })
+        );
         // A reflective window's glow mask (`super::window_glass`).
         let window = layer
             .is_some_and(|layer| matches!(layer.reflection, Reflection::Window { glow: true, .. }));

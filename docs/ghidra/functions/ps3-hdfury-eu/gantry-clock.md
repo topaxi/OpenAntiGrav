@@ -422,3 +422,8 @@ On `anulpha-pass-reverse/lap-17` a pin of `flame_clock_s - 0.05` to `- 0.075` s 
 than the usual `- 0.025` (rmse 0.086 and 0.085 against 0.094). The loop runs after the view's chunk
 submission, so a curve's value may reach the picture a frame later than `time`; that order was not
 followed through the SPU jobs and the pin is unchanged. No race shows the difference.
+
+**One pinned place scores worse, and it is the pin.** `the-amphiseum/lap-83`'s hologram glass goes from rmse 0.061
+to 0.068 at the usual pin of `- 0.025` s. Its wide streaks now stand where the original's do, but its
+one-pixel scan lines scroll fast enough to be out of phase; at the recorded clock itself the place is
+0.052. The pin is a fit of the flame's phase and stays as it is.

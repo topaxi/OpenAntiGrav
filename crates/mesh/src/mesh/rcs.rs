@@ -185,6 +185,7 @@ mod holo_billboard;
 pub mod hud_glow;
 mod hull_charge;
 mod hull_normal;
+mod ice_tunnel;
 mod isolate;
 mod layered_ground;
 mod light_cone;

@@ -43,13 +43,13 @@
 //! "The specular map of `dn_diffuse_specular_emiss`"). `OAG_SPECULAR_PICTURE_OFF=1` leaves the
 //! map unbound.
 
-use crate::mesh::material::{Material, Surface};
+use crate::mesh::material::{LobeMap, Material, Surface};
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
 use std::sync::Arc;
 
-use crate::mesh::{ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TangentFrame, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::{Pick, decode_texture};
@@ -70,19 +70,23 @@ const SPECULAR_REFLECTION: u32 = 0x68a7_41d2;
 /// `0x152839b8`: the second sampler of `mt_diffuse_specular` and
 /// `pb_diffusealfa4opacity_specscalar`, their `_s` map.
 const S_MAP: u32 = 0x1528_39b8;
+/// `~crc32("Specular")`: `track_coloured_specular`'s and its `_alpha4glow` twin's map.
+const COLOURED_SPECULAR: u32 = 0xf476_bff0;
 /// `Texture1`, `art2_basic`'s picture.
 const ART_PICTURE: u32 = 0x3bdc_0403;
 
 /// The sun-lobe mask a material carries: `d_s_n_r`'s `D_Specular_A_Reflection`,
 /// `mt_diffuse_specular`'s and `pb_diffusealfa4opacity_specscalar`'s `_s` map, `art2_basic`'s picture or `cf_diff_spec`'s
 /// `SpecularTexture` (`docs/formats/rcsmaterial.md`,
-/// "The lobe masks the authored exponents need").
+/// "The lobe masks the authored exponents need"), or `track_coloured_specular`'s `Specular`
+/// ("The solar wall's specular map").
 fn lobe_map(material: &rcsmodel::Material) -> Option<&str> {
     let hash = match super::emissive::family(material) {
         "mt_diffuse_specular" | "pb_diffusealfa4opacity_specscalar" => S_MAP,
         // `art2_basic` multiplies the lobe by its own picture's colour.
         "art2_basic" => ART_PICTURE,
         // The two names share their programs.
+        "track_coloured_specular" | "track_coloured_specular_alpha4glow" => COLOURED_SPECULAR,
         "cf_diff_spec" | "base_diffusespecular" => SPECULAR,
         _ => SPECULAR_REFLECTION,
     };
@@ -97,24 +101,30 @@ fn lobe_map(material: &rcsmodel::Material) -> Option<&str> {
 /// other program holds: the same entry as `dn_diffuse_specular_emiss`'s with no glow colour
 /// (`docs/formats/rcsmaterial.md`, "The specular map of `d_s_n_r`"). The albedo's alpha is
 /// solid there, so the generic gloss mask drew a full lobe across the road.
+///
+/// A slot whose third binding is its normal map (`tangent` carried) takes the map fourth, in the
+/// second table returned.
 pub(super) fn specular_reflection(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    thirds: &TextureSlots,
+    (thirds, fourths, tangent): (&TextureSlots, &TextureSlots, &[TangentFrame]),
     packed: &mut [u32],
     table: &mut Vec<Material>,
     report: &mut Report,
-) -> TextureSlots {
+) -> (TextureSlots, TextureSlots) {
     let mut maps: TextureSlots = vec![None; model.materials.len()];
+    let mut fourth: TextureSlots = vec![None; model.materials.len()];
     if super::isolate::specular_picture_off() {
-        return maps;
+        return (maps, fourth);
     }
     let mut decoded: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
         Default::default();
     for (slot, material) in model.materials.iter().enumerate() {
+        let third_held = thirds.get(slot).is_some_and(Option::is_some);
+        let bumped = tangent.get(slot).is_some_and(|t| t.carried());
         if variants.get(slot).copied().flatten().is_none()
-            || thirds.get(slot).is_some_and(Option::is_some)
+            || (third_held && (!bumped || fourths.get(slot).is_some_and(Option::is_some)))
         {
             continue;
         }
@@ -124,6 +134,9 @@ pub(super) fn specular_reflection(
         let Some(word) = packed.get_mut(slot) else {
             continue;
         };
+        // `MAD H1.xyz, D, D.wwww, lit` (block #7 `@0x39`): the solar wall's lit chevrons.
+        let self_glow =
+            third_held && super::emissive::family(material) == "track_coloured_specular_alpha4glow";
         let map = decoded
             .entry(path.to_string())
             .or_insert_with(|| {
@@ -133,8 +146,12 @@ pub(super) fn specular_reflection(
             })
             .clone();
         let layer = Material::of(Surface::PictureAlphaEmissive {
-            tint: [0.0; 3],
-            specular_map: true,
+            tint: if self_glow { [1.0; 3] } else { [0.0; 3] },
+            specular_map: match (third_held, self_glow) {
+                (false, _) => LobeMap::Third,
+                (true, false) => LobeMap::Fourth,
+                (true, true) => LobeMap::FourthSelfGlow,
+            },
         });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
@@ -153,11 +170,12 @@ pub(super) fn specular_reflection(
             continue;
         };
         *word |= index << slots::MATERIAL_SHIFT;
-        maps[slot] = Some(map);
+        let bound = if third_held { &mut fourth } else { &mut maps };
+        bound[slot] = Some(map);
         super::census::claim(slot, "specular_reflection", super::census::Outcome::Drawn);
         report.specular_reflection_bound += 1;
     }
-    maps
+    (maps, fourth)
 }
 
 /// Writes each admitted material's colour into the glow table as an entry of
@@ -235,7 +253,11 @@ pub(super) fn alpha_emissive(
         });
         let layer = Material::of(Surface::PictureAlphaEmissive {
             tint: [value.value[0], value.value[1], value.value[2]],
-            specular_map: specular.is_some(),
+            specular_map: if specular.is_some() {
+                LobeMap::Third
+            } else {
+                LobeMap::None
+            },
         });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {

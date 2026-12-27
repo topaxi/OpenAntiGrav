@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::material::{Material, Reflection, Surface};
+use oag_mesh::mesh::material::{LobeMap, Material, Reflection, Surface};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
@@ -259,7 +259,7 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
         if program {
             model.materials[0] = Material::of(Surface::PictureAlphaEmissive {
                 tint,
-                specular_map: false,
+                specular_map: LobeMap::None,
             });
         }
         for vertex in &mut model.vertices {
@@ -336,7 +336,11 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
         model.pad_masks = vec![Some(texture("specular", map))];
         model.materials[0] = Material::of(Surface::PictureAlphaEmissive {
             tint: [0.0; 3],
-            specular_map,
+            specular_map: if specular_map {
+                LobeMap::Third
+            } else {
+                LobeMap::None
+            },
         });
         for vertex in &mut model.vertices {
             vertex.slots = word;

@@ -18,11 +18,13 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, BombPart, ChevronCombine, GantryKind, GlowWeight, Material, PhongPicture, Reflection,
-    Surface, WaveCombine, ZoneRole,
+    AddKind, BombPart, ChevronCombine, GantryKind, GlowWeight, LobeMap, Material, PhongPicture,
+    Reflection, Surface, WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
-pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
+pub use programs::{
+    ALPHA_EMISSIVE_SELF_GLOW, ALPHA_EMISSIVE_SPECULAR_FOURTH, ALPHA_EMISSIVE_SPECULAR_MAP,
+};
 use programs::{
     PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BUBBLE_FALL, PROGRAM_BULLET_GAUGE,
     PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON,
@@ -40,7 +42,7 @@ use programs::{
     PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TRAFFIC, PROGRAM_TWIN_BLEND,
     PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND,
     PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT, PROGRAM_VITA_TINTED_EMISSIVE,
-    PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
+    PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW, SNOW_ICE_TUNNEL,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -511,6 +513,11 @@ fn surface_row(surface: &Surface) -> Emissive {
             scale,
             rock_exponent,
         } => program(pale, snow_exponent, scale, [PROGRAM_SNOW, rock_exponent]),
+        Surface::IceTunnel {
+            pale,
+            exponent,
+            scale,
+        } => program(pale, exponent, scale, [PROGRAM_SNOW, SNOW_ICE_TUNNEL]),
         Surface::RockBlend {
             tint,
             spec_power,
@@ -555,10 +562,11 @@ fn surface_row(surface: &Surface) -> Emissive {
             1.0,
             [
                 PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                if specular_map {
-                    ALPHA_EMISSIVE_SPECULAR_MAP
-                } else {
-                    0.0
+                match specular_map {
+                    LobeMap::None => 0.0,
+                    LobeMap::Third => ALPHA_EMISSIVE_SPECULAR_MAP,
+                    LobeMap::Fourth => ALPHA_EMISSIVE_SPECULAR_FOURTH,
+                    LobeMap::FourthSelfGlow => ALPHA_EMISSIVE_SELF_GLOW,
                 },
             ],
         ),

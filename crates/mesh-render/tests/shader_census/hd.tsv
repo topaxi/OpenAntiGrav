@@ -68,7 +68,7 @@
 20792413a02562e5	matcher:picture_tint
 20792413a02562e5	matcher:picture_tint+spec_mult
 20792413a02562e5	matcher:spec_mult
-209c6ff4cc25ecc1	matcher:hull_normal
+209c6ff4cc25ecc1	matcher:hull_normal+specular_reflection
 2144833a5ef28dc3	generic
 217f8cf1dcfbc380	generic
 218c7d1ae025ce38	matcher:cap_scroll
@@ -168,7 +168,7 @@
 48929cc84561b734	matcher:specular_reflection
 48ba28926d7625be	matcher:specular_reflection
 495176c0172ac603	generic
-49644510ac93f932	matcher:hull_normal
+49644510ac93f932	matcher:hull_normal+specular_reflection
 49682b36bb385949	generic
 4ba3922744c9722c	matcher:rim_glow
 4ba9af5260169b50	generic
@@ -253,7 +253,7 @@
 697ed95525ffc02a	matcher:ice
 6a4f1bcd643471a5	generic
 6acf0ea4df519ffe	generic
-6b3e1a5e56da3d73	matcher:hull_normal
+6b3e1a5e56da3d73	matcher:hull_normal+specular_reflection
 6bc85e6a6ce8bb08	generic
 6c0ce6175c765d52	matcher:mag_wave
 6c6e958d267fbbb5	generic
@@ -433,7 +433,7 @@ b4ae4b662806defb	generic
 b53c91404dd17e7a	generic
 b65c10ce094eb03a	matcher:waterfall
 b6c4270e51ad2fdf	generic
-b6cddaaa621a3b89	generic
+b6cddaaa621a3b89	matcher:ice_tunnel
 b7230f11b45fdcc0	matcher:hull_normal
 b7230f11b45fdcc0	matcher:hull_normal+probe_lit
 b74aa8b58237cb1d	generic
@@ -558,7 +558,7 @@ e6a614c25c262c2e	generic
 e6c4f89c578c2ca4	generic
 e79a15ec3b620013	matcher:window_glass
 e7ab1c44609e1aee	matcher:specular_reflection
-e7e3aea5066f98b7	matcher:hull_normal
+e7e3aea5066f98b7	matcher:chevron_pulse+hull_normal
 e8003e619b77dd70	generic
 e8afafee5b08ce40	generic
 e9093fb58937039f	matcher:water

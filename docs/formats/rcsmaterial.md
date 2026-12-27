@@ -6075,3 +6075,66 @@ none of those two circuits' places got worse.
 On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
 69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
 masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.
+
+## The solar wall's specular map (2026-12-27, `hd-obvious`)
+
+Sebenco Climb's banked walls (`track_coloured_specular`, and `_alpha4glow` in the shade) drew a white
+band where the sun hits them, and white chevrons where it does not. Fragment block #7 of the first
+(`@0x6b10`) and of the second (`@0x5490`), `scripts/ps3-microcode.py fp-file`, confidence 95:
+
+```text
+N    = unit 1 as a tangent normal                                              @0x00..@0x21
+lobe = (N.H)^32 sat(8 N.L) lightmap.a sun.a sun                                @0x27..@0x3a
+rgb  = fog(light D + [D D.a, _alpha4glow only] + lobe S.rgb) / 2      D unit 0, S unit 2
+```
+
+`S` is the sampler `Specular` (`0xf476bff0`, `ds_solarwall_s` and `ds_solarsurface_s`). Three things
+were wrong, one behind the other:
+
+1. **`S` was not bound**, because the third binding holds the normal map: it now rides the fourth
+   (`LobeMap::Fourth`, the same row as "The specular map of `d_s_n_r`").
+2. **On `_alpha4glow` `S` was the picture.** Its file order is normal, `S`, picture. `Specular` joins
+   `skin::NOT_A_PICTURE`; its 41 binds on the five circuits dumped are the two `_s` maps.
+3. **`D D.a` was not drawn** (`LobeMap::FourthSelfGlow`): the chevrons light themselves in the shade.
+   The Zone variants (blocks #15 to #19) have no such term.
+
+`S`'s gamma is the colour units' decode: **chosen, not measured**. The census moves three program keys
+(233, 53 and 4 chunks), all Sebenco's.
+
+**2048: ported** (`nova_phong`, the same two files in DLC1). **Omega: checked, applies, not wired**:
+it draws `track_coloured_specular_displacement*` (239 chunks) and `mr_coloured_specular` (86) generic.
+
+## Sebenco's ice tunnel (2026-12-27, `hd-obvious`)
+
+`cf_icetunnel` (one slot per direction, 17,133 triangles) drew its first sampler as a flat grey picture.
+The program is the snow-capped rock's combine with the mask turned round and a constant in place of
+the rock; block #5 `@0x30e0`, confidence 93:
+
+```text
+m    = and_snow_ice_transition(second pair).x             1 is snow
+N    = lerp(and_ice_norm(uv 0x591c1bc2), cf_ice2_norm(uv), m)
+snow = lerp(0x4042b6e6, and_snow4alpha(uv).rgb, N.V)
+d    = lerp(0xef8869cd, snow, m)
+rim  = 0.3 sat(1 - N.V)^6 (1 - m)                          unlit
+rgb  = fog(light d + rim + (N.H)^0x244cd369 sat(8 N.L) sun.a snow.a 0x54d8a0ff sun) / 2
+```
+
+The vertex program (`@0x2e30`) sends the light raised to `lightmapPower` and scaled, the prelit alpha as
+the sun mask, and attribute `0x1aefe524`'s two pairs. It draws under the rock's program (`mesh::rcs::ice_tunnel`,
+the row's second lane negative), so no other pipeline compiles it. The rim is the white ripple on every
+ring of the tunnel.
+
+**2048: checked, differs**: DLC1's Sebenco ships `IceCaveTEST` and no `cf_icetunnel`. **Omega:
+checked, differs**: `rt_icetunnel`, a refraction (its page).
+
+| Place (rmse) | before | after |
+| --- | ---: | ---: |
+| `sebenco-climb/lap-17` | 0.125 | 0.070 |
+| `sebenco-climb/lap-83` | 0.116 | 0.069 |
+| `sebenco-climb/lap-67` | 0.051 | 0.032 |
+| `sebenco-climb-reverse/grid` | 0.141 | 0.085 |
+| `sebenco-climb-reverse/lap-67` | 0.079 | 0.034 |
+| `sebenco-climb-reverse/lap-33` | 0.064 | 0.054 |
+
+All twelve Sebenco places get better. Pinned by `hd_snow_rock_lit_path` (both laws, no game content),
+`hd_snow_rock_ground_truth` and `hd_lightmapped_albedo_ground_truth`.

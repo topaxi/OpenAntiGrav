@@ -10,8 +10,8 @@ hd_water_ground_truth::no_other_circuit_is_reached_02::textured /data/environmen
 hd_water_ground_truth::no_other_circuit_is_reached_02::textured /data/environments/02_track/track.vex	71d246945bb69831
 hd_water_ground_truth::no_other_circuit_is_reached_12::textured /data/environments/12_sol_2/track_reversed.vex	7e7dfcd0d9fd556f
 hd_water_ground_truth::no_other_circuit_is_reached_12::textured /data/environments/12_sol_2/track.vex	d315ba7bfccef031
-hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track_reversed.vex	8c1b878360dc381a
-hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track.vex	c162e5b01beaddc8
+hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track_reversed.vex	3944c136fc3539db
+hd_water_ground_truth::no_other_circuit_is_reached_15::textured /data/environments/15_anulpha_pass/track.vex	8ef96fd41c7df12f
 hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track_reversed.vex	b18cdc49cad268ee
 hd_water_ground_truth::no_other_circuit_is_reached_talons::textured /data/environments/talons_junction/track.vex	9101196f56eb1c55
 hd_water_ground_truth::no_other_circuit_is_reached_tech::textured /data/environments/tech_de_ra/track_reversed.vex	5009474dd4912f94
@@ -20,8 +20,8 @@ hd_water_ground_truth::no_other_circuit_is_reached_zone1::textured /data/environ
 hd_water_ground_truth::no_other_circuit_is_reached_zone2::textured /data/environments/zone_2/track.vex	36f0ac40900948a3
 hd_water_ground_truth::no_other_circuit_is_reached_zone3::textured /data/environments/zone_3/track.vex	87dba38f370d7861
 hd_water_ground_truth::no_other_circuit_is_reached_zone4::textured /data/environments/zone_4/track.vex	b26265a605ad3210
-hd_water_ground_truth::sebenco_climb_has_three_ice_materials_per_direction::textured /data/environments/10_sebenco_climb/track_reversed.vex	c4c3ec0332cc7aba
-hd_water_ground_truth::sebenco_climb_has_three_ice_materials_per_direction::textured /data/environments/10_sebenco_climb/track.vex	e0e6eda82a61c6e4
+hd_water_ground_truth::sebenco_climb_has_three_ice_materials_per_direction::textured /data/environments/10_sebenco_climb/track_reversed.vex	2b108b495b460242
+hd_water_ground_truth::sebenco_climb_has_three_ice_materials_per_direction::textured /data/environments/10_sebenco_climb/track.vex	28a920f6c2d1af25
 hd_water_ground_truth::ubermall_has_thirteen_sea_chunks_forward_and_seven_reversed::textured /data/environments/05_ubermall/track_reversed.vex	b3cac41445373ae4
 hd_water_ground_truth::ubermall_has_thirteen_sea_chunks_forward_and_seven_reversed::textured /data/environments/05_ubermall/track.vex	aa4ad3cfcbd6bb54
 hd_water_ground_truth::vineta_k_has_two_lit_colour_chunks_and_three_glint_chunks_per_direction::textured /data/environments/01_vineta_k/track_reversed.vex	49b8daf5a6a0989b

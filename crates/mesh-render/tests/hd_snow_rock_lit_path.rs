@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::material::{LobeMap, Material, Surface};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
@@ -247,6 +247,89 @@ fn the_vertex_weight_picks_the_rock_and_the_floors_vertex_colour_tints_it() {
     assert!(
         red[0] > red[1] && red[0] > red[2] && white[1] > red[1] && white[2] > red[2],
         "the floor's picture takes the vertex colour: {red:?} then {white:?}"
+    );
+}
+
+/// The ice tunnel and the solar wall on the same fixture, under a sun down the view axis.
+fn sunlit(model: &Model) -> Option<[u8; 4]> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("sunlit", &adapter)),
+    )
+    .expect("requesting the device");
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.light.direction = [0.0, 0.0, 1.0];
+    scene.light.sun = [0.3, 0.3, 0.3];
+    scene.light.specular_scale = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    Some(draw(&device, &queue, model, scene))
+}
+
+#[test]
+fn the_ice_tunnels_mask_draws_snow_over_a_constant_ice() {
+    let tunnel = |mask: u8| {
+        let mut model = model(mask, true);
+        model.materials[0] = Material::of(Surface::IceTunnel {
+            pale: [0.23, 0.47, 0.54],
+            exponent: 24.4,
+            scale: 2.0,
+        });
+        // The ice's colour, green.
+        model.materials[2] = Material::of(Surface::Constants {
+            tint: [0.0, 1.0, 0.0],
+            offset: 0.0,
+            scale: 0.0,
+        });
+        model.fifth_maps = vec![None];
+        sunlit(&model)
+    };
+    let (Some(ice), Some(snow)) = (tunnel(0), tunnel(255)) else {
+        return;
+    };
+    assert!(
+        ice[1] > ice[0].saturating_add(30) && ice[1] > ice[2].saturating_add(30),
+        "a mask of 0 is the constant green ice: {ice:?}"
+    );
+    assert!(
+        snow[0].abs_diff(snow[1]) <= 2 && snow[0] > ice[0].saturating_add(30),
+        "a mask of 1 is the white snow: {snow:?}"
+    );
+}
+
+#[test]
+fn the_solar_walls_highlight_takes_its_fourth_map_and_its_chevrons_glow() {
+    let wall = |map: [u8; 4], alpha: u8, lobe: LobeMap| {
+        let mut model = model(0, true);
+        model.materials[0] = Material::of(Surface::PictureAlphaEmissive {
+            tint: [1.0; 3],
+            specular_map: lobe,
+        });
+        model.textures = vec![texture("wall", [128, 64, 0, alpha])];
+        model.pad_masks = vec![texture("wall normal", [128, 128, 255, 255])];
+        model.wave_maps = vec![texture("wall specular", map)];
+        sunlit(&model)
+    };
+    let (black, blue) = ([0, 0, 0, 255], [0, 0, 255, 255]);
+    let glow = LobeMap::FourthSelfGlow;
+    let (Some(dull), Some(shiny), Some(lit)) = (
+        wall(black, 0, glow),
+        wall(blue, 0, glow),
+        wall(black, 255, glow),
+    ) else {
+        return;
+    };
+    assert!(
+        shiny[2] > dull[2].saturating_add(20) && shiny[0].abs_diff(dull[0]) <= 2,
+        "a blue map leaves a blue highlight: {dull:?} then {shiny:?}"
+    );
+    assert!(
+        lit[0] > dull[0].saturating_add(20) && lit[2].abs_diff(dull[2]) <= 2,
+        "the picture's alpha adds the picture's colour: {dull:?} then {lit:?}"
     );
 }
 

@@ -16,7 +16,8 @@
 
 use crate::archive_cache;
 
-use oag_mesh::mesh;
+use oag_mesh::mesh::{self, slots};
+use oag_mesh_render::mesh_render::encode::Program;
 
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
@@ -216,10 +217,21 @@ fn sebencos_solar_wall_binds_its_picture_not_its_normal_map() {
                 continue;
             };
             assert!(
-                !texture.label.to_ascii_lowercase().contains("_n."),
-                "{track} slot {slot} binds the normal map {}",
+                texture.label.to_ascii_lowercase().contains("_withglow"),
+                "{track} slot {slot} binds {}",
                 texture.label
             );
+            // The normal map third, the map that weights the highlight fourth.
+            for (maps, name) in [(&model.pad_masks, "_n."), (&model.wave_maps, "_s.")] {
+                let label = maps[slot].as_ref().map(|t| t.label.to_ascii_lowercase());
+                assert!(
+                    label.as_ref().is_some_and(|l| l.contains(name)),
+                    "{track} slot {slot}: {label:?} is not the {name} map"
+                );
+            }
+            let entry = slots::material_index(model.material_slots[slot]) as usize;
+            let row = oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]);
+            assert_eq!(row.program, [Program::PictureAlphaEmissive.lane(), 3.0]);
             checked += 1;
         }
     }

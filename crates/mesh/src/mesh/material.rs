@@ -171,6 +171,13 @@ pub enum Surface {
         scale: f32,
         rock_exponent: f32,
     },
+    /// `cf_icetunnel`'s first row (`mesh::rcs::ice_tunnel`); its specular colour and the ice's
+    /// colour follow as [`Self::Constants`].
+    IceTunnel {
+        pale: [f32; 3],
+        exponent: f32,
+        scale: f32,
+    },
     /// Tech de Ra's rock (`mesh::rcs::rock_blend`): the sand's tint and the specular exponent of a
     /// blend, or the floor's tint. A blend's rock tint and specular colour follow as
     /// [`Self::Constants`].
@@ -201,9 +208,12 @@ pub enum Surface {
     },
     /// One colour of a [`Surface::Gantry`] entry.
     GantryColour { tint: [f32; 3] },
-    /// HD's emissive-in-alpha families; `specular_map` says the third binding is the specular
-    /// map (`mesh::rcs::alpha_emissive`).
-    PictureAlphaEmissive { tint: [f32; 3], specular_map: bool },
+    /// HD's emissive-in-alpha families, and the binding of the map that weights their specular
+    /// (`mesh::rcs::alpha_emissive`).
+    PictureAlphaEmissive {
+        tint: [f32; 3],
+        specular_map: LobeMap,
+    },
     /// HD's `uvdistortion_diff_vertexcol`: `VertexColour1 tint clouds diffuse.a` added to the
     /// lit diffuse, sampled at `diffuse_scale` times the coordinate (`mesh::rcs::uv_overlay`).
     UvDistort {
@@ -538,6 +548,17 @@ pub enum ChevronCombine {
     Lineage,
     /// The centre lane: `E.a * tint * W` after the light, the surface lit by its colour.
     Centre,
+}
+
+/// Which binding holds the map a [`Surface::PictureAlphaEmissive`] multiplies its specular by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LobeMap {
+    None,
+    Third,
+    /// The third binding holds the material's normal map.
+    Fourth,
+    /// [`Self::Fourth`], and the glow is the picture times its own alpha (times the tint).
+    FourthSelfGlow,
 }
 
 /// What the fourth binding is to a [`Surface::VitaPhongSpecPow`].
