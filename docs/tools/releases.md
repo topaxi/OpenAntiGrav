@@ -127,6 +127,13 @@ The 3DS also builds `std` without its `backtrace` feature
 no symboliser, and the same flag made its program 177,000 bytes larger, so it keeps
 the default.
 
+The PSP program aborts on a panic (`panic = "abort"`), as the 3DS one does: no unwind
+tables and no landing pads, 1,948,000 bytes off the `EBOOT.PBP`. An abort on the PSP is a
+CPU trap, so the panic hook writes `panic.txt` beside the program and then leaves to the
+system menu the way HOME does, from whichever thread panicked. Checked in PPSSPP with a
+deliberate panic on the main, sound, music decode, music output, records and report
+threads; without the exit the same build stops on a memory fault.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow

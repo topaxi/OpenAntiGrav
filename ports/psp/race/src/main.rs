@@ -1660,15 +1660,18 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     while race(&mut report, camera, picture, false, &course, pausing) {}
 }
 
-/// Writes what went wrong where the person can read it.
+/// Writes what went wrong where the person can read it, then ends the program. The build
+/// aborts on a panic, and an abort on the PSP is a CPU trap, so the hook leaves first.
 fn report_panics() {
     std::panic::set_hook(std::boxed::Box::new(|info| {
         let text = format!("PANIC: {info}\n");
         psp::dprintln!("{}", text);
+        // A thread of ours has no working directory, so the whole path.
+        let path = format!("{}panic.txt\0", report::folder().unwrap_or(""));
         // SAFETY: the path ends in a nul and the handle is closed.
         unsafe {
             let file = sys::sceIoOpen(
-                c"panic.txt".as_ptr().cast(),
+                path.as_ptr(),
                 sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
                 0o777,
             );
@@ -1677,6 +1680,7 @@ fn report_panics() {
                 sys::sceIoClose(file);
             }
         }
+        power::exit_program();
     }));
 }
 
