@@ -28,27 +28,6 @@
 //! [ADR-0022]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0022-title-packages.md
 //! [ADR-0023]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0023-boot-sequence-as-title-data.md
 
-/// A title's recorded render pipelines, for [`Title::race_pipelines`]: a list for
-/// wgpu, which a console build does not link, so it carries none
-/// (`docs/tools/releases.md`, "What a console build leaves out"). The argument is
-/// not expanded there, so the file is not linked in.
-#[cfg(not(any(target_os = "psp", target_os = "horizon")))]
-#[macro_export]
-macro_rules! recorded_pipelines {
-    ($list:expr) => {
-        Some($list)
-    };
-}
-
-/// A console build's form: no list.
-#[cfg(any(target_os = "psp", target_os = "horizon"))]
-#[macro_export]
-macro_rules! recorded_pipelines {
-    ($list:expr) => {
-        None
-    };
-}
-
 pub mod adverts;
 pub mod autopilot_engine;
 pub mod boot;
@@ -95,6 +74,7 @@ pub mod profile;
 pub mod prompts;
 pub mod race;
 pub mod race_song;
+mod recorded;
 pub mod recovery;
 pub mod rumble;
 pub mod shadow;
