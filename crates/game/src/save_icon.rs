@@ -211,3 +211,42 @@ fn image(src: &str, rgba: Vec<u8>, width: u32, height: u32) -> DecodedImage {
         blend: None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_title::save_icon::ProgramPicture;
+
+    /// Pure's picture with a check that no disc's bytes pass.
+    static REFUSED: ProgramPicture = ProgramPicture {
+        crc32: !oag_pure::save_icon::PICTURE.crc32,
+        ..oag_pure::save_icon::PICTURE
+    };
+
+    #[test]
+    #[ignore = "needs a Pure disc image under data/images/"]
+    fn a_picture_that_does_not_check_out_leaves_our_drawing_and_says_so() {
+        let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
+            return;
+        };
+        let mut archives =
+            oag_assets::Archives::open(&image.display().to_string(), oag_pure::TITLE)
+                .expect("the Pure disc");
+        let mut report = Vec::new();
+        let images = disc_images(
+            &mut archives,
+            &SaveArt::Program(&REFUSED),
+            false,
+            &mut report,
+        );
+        let sizes: Vec<_> = images
+            .iter()
+            .map(|image| (image.src.as_str(), image.height))
+            .collect();
+        assert_eq!(sizes, [(PROFILE, SIDE)], "our drawing, at its own size");
+        assert!(
+            report.iter().any(|line| line.starts_with("save icon:")),
+            "{report:?}"
+        );
+    }
+}
