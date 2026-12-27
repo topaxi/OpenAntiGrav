@@ -3969,3 +3969,15 @@ from the original grabs with the state's own mist. Ours draws no mist on that di
 The page's own line for such a place comes from `original.weather.mode` (`compare-page.py`, `weather_note`): `off`
 and `read` each have one; `covered` (a place under cover whose original frame was kept, with only ours re-rendered
 with `--weather-off`, the mode set by hand in its `pair.json`) has none.
+
+## 2048 tour places whose craft drifted during the grab (2026-12-27)
+
+Moa Therma lap 33 % scores mean grey 33.9 although the two pictures look alike: ours sits about
+17 px off vertically (a translation fitted over the upper frame takes the mean absolute difference
+from 39.2 to 19.4; both pictures are 960x544, rotation and scale barely contribute). Its
+`pair.json` records `window_drift` 0.96: the original's craft was that far off the pose while the
+frames were grabbed. Over the tour, 8 of the 9 places with a drift of 0.5 units or more are shifted
+4 px or more, against 7 of the 95 held within 0.05. **Likely the capture, not our camera**
+(correlation only; no re-capture tried). The drifting places are mostly banked ones. It is not a
+pack-circuit matter: most pack circuits show no such shift. A score at such a place measures the
+pose more than the materials.

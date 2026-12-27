@@ -56,7 +56,7 @@
 22fff80ca2f26493	generic
 2382f460affc92bf	generic
 24818565380bd32a	generic
-24beb698fa373195	generic
+24beb698fa373195	matcher:vita_window_glass
 255c6d9389d7527a	generic
 25ddc2ecdcb72391	generic
 269c623980c13d5e	generic
@@ -226,12 +226,12 @@
 8e926fc57deb7948	generic
 8f6b0f698fd609e4	generic
 8f71445ec1bc4001	matcher:emissive_add
-8fcc2218e2253a8a	generic
+8fcc2218e2253a8a	matcher:vita_window_glass
 90763226aa3cc288	matcher:emissive_add
 90763226aa3cc288	matcher:emissive_add+pad_bars
 90e7142d58bf852a	matcher:emissive_add
 90e7142d58bf852a	matcher:emissive_add+pad_bars
-91a004d1ab7393dc	generic
+91a004d1ab7393dc	matcher:vita_window_glass
 934c3099d6ea80ad	generic
 95d700670f169c53	matcher:fragment_clock
 972cefb0e4e42801	generic
@@ -247,7 +247,7 @@
 9c107da3f6f1d911	matcher:emissive_add
 9c1a7ca67920ae82	matcher:zone_colour
 9d3429108641f44f	matcher:hull_colour
-9d35c5c6421f7fd7	generic
+9d35c5c6421f7fd7	matcher:vita_window_glass
 9fa2723880c9cd43	generic
 9fb7f58936ecc6ba	matcher:emissive_add
 9fc83d08c2fb9a17	generic
@@ -313,7 +313,7 @@ be527e811635f1b3	generic
 be799cd0d561be2d	matcher:glow_layer
 c0463e8610c1c9fd	generic
 c0e0c33db4712f45	matcher:emissive_add
-c17b623ba6865067	generic
+c17b623ba6865067	matcher:vita_window_glass
 c21ad02c0228324b	matcher:emissive_add
 c28c67a73c7ceb34	generic
 c34fb69801f20ddd	matcher:emissive_add
@@ -379,7 +379,7 @@ e3eddcc031b88d4a	generic
 e4257174aed4c8f2	generic
 e450bd25100aacdf	generic
 e54c73ca4b8889c2	generic
-e5ba12b805b85407	generic
+e5ba12b805b85407	matcher:vita_window_glass
 e6697a845779271a	generic
 e6697a845779271a	matcher:emissive_add
 e67be1325b17ed74	generic

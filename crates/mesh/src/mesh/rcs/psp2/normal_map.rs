@@ -135,6 +135,10 @@ fn vita_normal_map_sampler(material: &psp2::material::Material) -> Option<u32> {
         | "2048_ship_tech.rcsmaterial"
         | "diffuse_with_specular_from_alpha_n_vcol.rcsmaterial"
         | "diffuse_with_specular_from_alpha_n.rcsmaterial" => Some(SHIP_NORMAL_MAP_HASH),
+        // The decal road's program reads its `NormalMap` for the sun highlight.
+        "fc17_blend_tracksurface_decal_lerp.rcsmaterial" => {
+            Some(oag_rcs::rcsmaterial::name_hash("NormalMap"))
+        }
         _ => None,
     }
 }

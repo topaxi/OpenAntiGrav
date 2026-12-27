@@ -859,13 +859,18 @@ impl Scene {
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
-        let sky_probe = sky_model
+        // 2048 ships the map baked beside the circuit, and the track model carries it.
+        let sky_probe = track_model
+            .sky_reflection
             .as_ref()
-            .and_then(|sky| {
-                mesh::sky_paraboloid::from_sky(sky).or_else(|| {
-                    mesh::vex_water::is_tagged(&track_model)
-                        .then(|| mesh::sky_paraboloid::from_mesh(sky))
-                        .flatten()
+            .map(|map| map.to_vec())
+            .or_else(|| {
+                sky_model.as_ref().and_then(|sky| {
+                    mesh::sky_paraboloid::from_sky(sky).or_else(|| {
+                        mesh::vex_water::is_tagged(&track_model)
+                            .then(|| mesh::sky_paraboloid::from_mesh(sky))
+                            .flatten()
+                    })
                 })
             })
             .map(|map| mesh_render::upload_sky_probe(device, queue, &map));

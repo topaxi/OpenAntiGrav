@@ -975,6 +975,13 @@
 0x009201d8	data	PI_Cell_ModeNameTable	95	cell-medal-award.md
 0x00166210	function	Definition_ParseUnlock	80	model-unlock.md
 0x008ab8e0	data	Unlock_ConditionNameTable	75	model-unlock.md
+0x00167fc0	function	Definition_IsUnlocked	88	model-unlock.md
+0x00166c98	function	Unlock_ContextMet	80	model-unlock.md
+0x00167708	function	Unlock_GridPointsMet	85	model-unlock.md
+0x00167a08	function	Unlock_LoyaltyMet	80	model-unlock.md
+0x00167d10	function	Unlock_MedalMet	75	model-unlock.md
+0x0015d628	function	Campaign_CountMedalsAtLeast	85	model-unlock.md
+0x001e3670	function	Grid_CountMedalsAtLeast	85	model-unlock.md
 # 2026-11-15 hd-sound-audit: the remaining grain opcodes, the cue variables and the SPEEDUPPAD call path (cue-variables.md)
 0x00625d50	function	Scream_DoGrainRandomBend	88	cue-variables.md
 0x006242b0	function	Scream_DoGrainSetBend	82	cue-variables.md

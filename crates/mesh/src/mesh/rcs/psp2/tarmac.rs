@@ -154,6 +154,7 @@ pub(super) fn plan(
         let entry = Described::of(Surface::Tarmac {
             emissive_picture: has_emissive,
             dirt_weight,
+            specular_power: 0.0,
         });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {

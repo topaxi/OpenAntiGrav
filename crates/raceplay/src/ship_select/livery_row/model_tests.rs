@@ -82,7 +82,7 @@ fn feisar_loyalty_opens_skin1_then_skin2() {
     assert_eq!(offered(&records), ["_c1", "", "@livery2", "@livery3"]);
 }
 
-/// Gold medals in the grids whose `Campaign` is `HD` open `chrome`; in `Fury`'s, `chrome_c1`
+/// Medals in the grids whose `Campaign` is `HD` open `chrome`; in `Fury`'s, `chrome_c1`
 /// (on Feisar's Fury hull) and, since `grid8`'s own points are met, `nitro`.
 #[test]
 fn hd_medals_open_chrome_and_fury_medals_chrome_c1() {
@@ -94,13 +94,30 @@ fn hd_medals_open_chrome_and_fury_medals_chrome_c1() {
     assert_eq!(offered(&records), ["_c1@livery4", "_n1", "_c1", ""]);
 }
 
-/// One silver in `grid8` is two points of its three: `nitro` waits for the grid's own points.
+/// `Definition_IsUnlocked` counts medals of any colour: two bronzes open `chrome` and `chrome_c1`,
+/// one short of the threshold opens neither, and `grid8`'s two points leave `nitro` closed.
+#[test]
+fn medals_of_any_colour_count_toward_chrome() {
+    let bronze = |cells: &[&str]| {
+        let mut records = Store::default();
+        for cell in cells {
+            records.record_campaign(CAMPAIGN, cell, Some(Medal::Bronze), None);
+        }
+        offered(&records)
+    };
+    assert_eq!(bronze(&["grid0_1"]), ["_c1", ""], "one medal of two");
+    assert_eq!(bronze(&["grid0_1", "grid0_2"]), ["_c1", "", "@livery4"]);
+    assert_eq!(bronze(&["grid8_1", "grid8_2"]), ["_c1@livery4", "_c1", ""]);
+}
+
+/// One silver in `grid8` is two points of its three, a gold in the same cell all three: `nitro`
+/// waits for the grid's own points, and one medal is short of `chrome_c1`'s two.
 #[test]
 fn nitro_waits_for_grid8s_own_points() {
     let mut records = Store::default();
     records.record_campaign(CAMPAIGN, "grid8_1", Some(Medal::Silver), None);
     assert_eq!(offered(&records), ["_c1", ""]);
-    records.record_campaign(CAMPAIGN, "grid8_2", Some(Medal::Bronze), None);
+    records.record_campaign(CAMPAIGN, "grid8_1", Some(Medal::Gold), None);
     assert_eq!(offered(&records), ["_n1", "_c1", ""]);
 }
 

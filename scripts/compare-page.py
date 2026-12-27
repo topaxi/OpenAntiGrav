@@ -214,7 +214,8 @@ def magick_to(out: Path, *args):
     run (the --serve watcher beside compare-rerender-ours) never reads a half-written PNG."""
     tmp = out.with_name(f".{out.stem}.{os.getpid()}.tmp.png")
     try:
-        magick(*args, f"png:{tmp}")
+        # No dates in the file: an unchanged picture stays byte-identical and is not uploaded again.
+        magick(*args, "-define", "png:exclude-chunks=date,time", f"png:{tmp}")
         os.replace(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
