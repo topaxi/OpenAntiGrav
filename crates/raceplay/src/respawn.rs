@@ -615,6 +615,8 @@ impl Race {
 
         #[cfg(feature = "view")]
         self.view.flash_player_reset(&self.core, slot);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        self.fx.weapons.flash_player_reset(&self.core, slot);
         self.core.sim.extensions.put_back(slot);
         self.core.sim.respawns[slot] += 1;
         self.core.sim.respawns_in_a_row[slot] += 1;

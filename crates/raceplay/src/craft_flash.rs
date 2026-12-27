@@ -119,12 +119,7 @@ impl RaceView {
                 self.arm_player_blast_shake(core, slot, STATE_5_SHAKE);
             }
             if blew_up && let Some((at, model)) = self.craft_flashes.wrecked_at[slot].take() {
-                let kind = if slot == player {
-                    oag_fx::flash::PLAYER_DESTROYED
-                } else {
-                    oag_fx::flash::BLAST
-                };
-                self.start_flash(kind, at);
+                self.start_flash(crate::weapon_fx::flash::blown_kind(slot, player), at);
                 self.throw_wreck_explosion(core, slot, model);
                 self.throw_gaseous_flash(core, at);
                 if slot == player {

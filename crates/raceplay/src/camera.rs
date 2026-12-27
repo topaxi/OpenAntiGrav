@@ -475,7 +475,9 @@ impl RaceSim {
             state.state_timer = oag_physics::damage::DESTROYED_DURATION;
         }
     }
+}
 
+impl RaceSim {
     /// Throws the craft in `slot` sideways to its right at 600 units a second, for
     /// `--force-wall-slide`, so it meets a wall where the circuit has one on that side: the wall
     /// contact that follows is the simulation's own. A verification aid and nothing
