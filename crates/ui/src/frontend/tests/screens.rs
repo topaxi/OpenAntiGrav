@@ -189,6 +189,35 @@ fn the_storage_warning_is_worded_for_a_machine_with_storage() {
     );
 }
 
+/// Every sentence of the warning, and the disc's prompt, follow the chosen language.
+#[test]
+fn the_storage_warning_follows_the_chosen_language() {
+    let mut frontend = pure(60);
+    let mut input = Input::new();
+    input.begin_frame(Button::Cross.bit());
+    frontend.update(FRAME, &mut input, None);
+    run_until(&mut frontend, &mut input, 1200, |f| {
+        f.machine().is(pure_states::MEMORY_STICK_WARNING)
+    });
+    frontend.strings = crate::strings::project_table(Some("German"));
+    frontend
+        .strings
+        .merge([("Press X2 to Continue".to_string(), "Weiter".to_string())].into());
+
+    let text: String = frontend
+        .draw_list()
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    for word in ["SPEICHERT", "FORTSCHRITT", "BLINKT", "Weiter"] {
+        assert!(text.contains(word), "{word} is missing from {text:?}");
+    }
+}
+
 /// One renderer, one set of planes, one video draw - so one video per list.
 ///
 /// `sync_video` takes the *first* video in a list and the renderer takes the

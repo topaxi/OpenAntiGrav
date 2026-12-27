@@ -697,6 +697,9 @@ OAG_SAVE_FAILED = { text = "SAVE FAILED. TRY AGAIN?", human = false }
 OAG_SAVE_FAILED_LINE = { text = "SAVE FAILED", human = false }
 OAG_SAVE_RETRY = { text = "TRY AGAIN", human = false }
 OAG_SAVE_DISMISS = { text = "CONTINUE", human = false }
+OAG_STORAGE_AUTOSAVE = { text = "THIS GAME SAVES AUTOMATICALLY.", human = false }
+OAG_STORAGE_WHEN = { text = "PROGRESS IS WRITTEN WHEN A RACE ENDS AND\u2028WHEN A SETTING CHANGES.", human = false }
+OAG_STORAGE_SWITCH_OFF = { text = "DO NOT SWITCH OFF WHILE THE ICON IS FLASHING.", human = false }
 OAG_PHOTO_CAMERA = { text = "CAMERA", human = false }
 OAG_PHOTO_INTERNAL = { text = "INTERNAL", human = false }
 OAG_PHOTO_CLOSE = { text = "CLOSE", human = false }

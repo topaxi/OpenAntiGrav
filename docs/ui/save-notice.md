@@ -103,18 +103,25 @@ Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse
 - Its alpha runs 255 down to 15 and back in steps of 20 at 30 a second, a cycle of 0.8 s (30 s
   filmed, 16 cycles).
 - Pulse draws it RGB(51, 166, 185) on the boot notice (32x32 at (107, 104)) and in the profile
-  save dialog, and RGB(16, 172, 208) on the after-race autosave screen (sampled from a video of
-  the USA pressing, not dumped), with the same pulse. Its own `Data.wad` holds the picture at
+  save dialog, and RGB(16, 172, 208) on the after-race autosave screen, with the same pulse. The
+  blue is sampled from a video of the USA pressing, not dumped, and its confidence is 65. Its own `Data.wad` holds the picture at
   entry `0x075EFED6` (name not recovered). `memory_stick_anim.vex` was not on the notice or the
   dialog.
 
 Our Pure draws the same icon on its boot notice, at the original's (192, 162, 64x64) and with
-the same pulse, under our own wording.
+the same pulse, under our own wording: one string per sentence (`OAG_STORAGE_*`), wrapped inside
+the disc's 15-unit margin, and the disc's own `Press X2 to Continue` for the prompt.
 
 **The PlayStation 2's Pulse is not measured.** Its disc ships no entry `0x075EFED6` and no
 picture with those pixels. It ships `data/hud/textures/memstick` (128x128, a white Memory Stick
-with a label window, also on the PSP), and its `MC_AUTOSAVING` string speaks of a "memory card (PS2)", so either stick may
-be the wrong picture there. Ours keeps the model's texture until the original is seen saving.
+with a label window, also on the PSP), and its `MC_AUTOSAVING` string speaks of a "memory card
+(PS2)", so either stick may be the wrong picture there.
+
+A PCSX2 run of the EU pressing on a fresh memory card (2026-12-28, 100 frames at 2 a second)
+showed the autosave warning, the card check, the format, the profile save and "SAVE OK": every
+one is text only, with no icon (confidence 80). The silent autosave after a race or an options
+change was not seen. `PRERACE.WAD`, which `oag-wad` refuses, is a PS2 voice bank
+([ps2-voice.md](../formats/ps2-voice.md)), not an archive. Ours keeps the model's texture.
 
 **Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
 every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave
