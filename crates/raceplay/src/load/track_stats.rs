@@ -2,7 +2,8 @@
 //! the HUD's `RECORD` readout counts down to.
 //!
 //! Pulse's PSP disc keeps it in `FEData.wad`, beside the per-track front-end
-//! screens, **not** in the `Data.wad` the race reads its geometry from -
+//! screens, **not** in the `Data.wad` the race reads its geometry from (a
+//! downloadable circuit's sits in its pack, beside its geometry) -
 //! `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s `TrackStats_Load`
 //! opens `"<track directory>\stats.xml"` (`stats_reversed.xml` for a reversed
 //! circuit). Every other pressing keeps it among the race's own archives under
@@ -25,14 +26,24 @@ pub fn authored_length(
     title: &oag_title::Title,
     track: &str,
 ) -> Option<f32> {
+    circuit_stats(source, archives, title, track)?.length
+}
+
+/// The whole record [`authored_length`] takes one field of, read the way a race reads it.
+pub fn circuit_stats(
+    source: &str,
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    track: &str,
+) -> Option<TrackStats> {
     let in_fedata = super::pulse_psp::is_pulse_psp(title, archives);
-    read(source, archives, track, in_fedata, &mut Vec::new())?.length
+    read(source, archives, track, in_fedata, &mut Vec::new())
 }
 
 /// The stats for `track` (a `.vex` entry name), or `None` where the file is
 /// absent or unreadable. Says which in `report`. `in_fedata` is Pulse's PSP
 /// disc, whose file sits in `FEData.wad`; every other title reads it out of the
-/// race's own `archives`.
+/// race's own `archives`, which also hold a mounted pack's.
 pub(super) fn read(
     source: &str,
     archives: &mut oag_assets::Archives,
@@ -42,7 +53,9 @@ pub(super) fn read(
 ) -> Option<TrackStats> {
     let entry = entry_for(track)?;
     let blob = if in_fedata {
-        open_fedata(source).and_then(|mut archive| archive.read_name(&entry))
+        open_fedata(source)
+            .and_then(|mut archive| archive.read_name(&entry))
+            .or_else(|_| archives.read_name(&entry))
     } else {
         archives.read_name(&entry)
     }
