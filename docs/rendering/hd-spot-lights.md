@@ -148,6 +148,42 @@ law, its addresses and the boxes against the original are on
 - **Scenery casts nothing.** The original gives a chunk a lamp's map only under render-block flag
   `0x40`, which no chunk of the ten circuits with a table sets ("Which lights a draw takes").
 
+## The craft's hull (confidence 88)
+
+Ship chunks list no lamp. The craft as a whole takes up to two, the ones it casts into, picked per
+frame ([spot-shadow-maps.md](../ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md), "Which lamps a
+craft takes"). `Ship_DrawModels` (`0x003ea368`) reads their count from model `+0x100`, puts it in
+the program variant (`<< 3`) and sets each lamp's position, projection, colour, falloff, cookie and
+shadow map. In the Chenghou frame 17 hull draws run 14 programs that sample a cookie and a lamp
+map.
+
+Read from one of them, a one-lamp `HalfBrightIBL` hull block of that frame:
+
+    S         = linear(cookie(P)) * colour * (q.w > 0) * atten * shadow
+    diffuse  += S * sat(N.l)                     beside the probe and the sun
+    specular += S * colour.w * sat(N.h)^e * sat(8 N.l)
+    out       = vertex colour * (albedo * diffuse + albedo.a * specular)
+
+It is the road's law with one difference: `e` is the material's own exponent (160 in this block,
+the one its sun term uses), where the road's blocks hold 32. The lamp's map holds the craft itself,
+so a wing shadows the fuselage.
+
+The engine writes the craft's two lamps into the header of the hull's own copy of the table, once
+per view. The hull takes the light under every shadow setting.
+
+| Place and patch | Original | No spot light | Ours |
+| --- | --- | --- | --- |
+| Metropia lap-83, left wing `850,630-880,680` | 81.3 | 47.3 | 81.8 |
+| Metropia lap-83, right wing `1015,640-1045,690` | 95.2 | 54.6 | 97.5 |
+| Metropia lap-83, body `925,740-970,780` | 76.5 | 49.8 | 77.7 |
+| Chenghou Project Reverse lap-50, left wing `780,750-850,800` | 90.3 | 36.1 | 89.0 |
+| Chenghou Project Reverse lap-50, right wing `1070,750-1140,800` | 77.0 | 33.6 | 77.6 |
+| Chenghou Project Reverse lap-50, nose `900,640-940,660` | 84.0 | 47.2 | 100.6 |
+
+**The nose is not the lamp's error.** At Chenghou the sun lights the right side of our craft and
+its nose inside the tunnel, with the lamp or without, and does not in the original. That is the
+sun mask of the hull, not read further here.
+
 ## The other titles
 
 - **2048 and Omega: checked, differs.** Their materials name shader parameters as strings, and no
@@ -156,6 +192,3 @@ law, its addresses and the boxes against the original are on
   executables (`eboot-vita-2048-eu-v104`, `eboot-ps4-omega-eu-v107`) keep a `SpotLight` class
   string whose use is not read. Nothing is wired for them, and the colour, cookie and mag strip
   laws above have no table to act on there.
-
-The craft's own hull takes no spot light here: ship chunks list none. Whether the original's hull
-programs sample them is not read.

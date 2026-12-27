@@ -116,11 +116,12 @@ fn chenghous_road_reads_as_the_originals() {
     );
 }
 
-/// The craft of the frame, held where it was: its shadow from the lamp falls behind it
-/// (`docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md`, "Against the original").
+/// The craft of the frame, held where it was: its shadow from the lamp falls behind it and the
+/// lamp lights its hull (`docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md`, "Against the
+/// original").
 #[test]
 #[ignore = "needs the HD disc image"]
-fn metropias_lamp_throws_the_crafts_shadow() {
+fn metropias_lamp_lights_and_shadows_the_craft() {
     road_reads(
         "hd-spot-shadow-metropia",
         r"Data\Environments\02_Track\track.vex",
@@ -139,7 +140,7 @@ fn metropias_lamp_throws_the_crafts_shadow() {
 
 #[test]
 #[ignore = "needs the HD disc image"]
-fn chenghous_lamp_throws_the_crafts_shadow() {
+fn chenghous_lamp_lights_and_shadows_the_craft() {
     road_reads(
         "hd-spot-shadow-chenghou",
         r"Data\Environments\04_Chenghou_Project\track_reversed.vex",
@@ -149,6 +150,11 @@ fn chenghous_lamp_throws_the_crafts_shadow() {
             team: "AG_Systems_c1",
             pose: "0.247363,0.004713,0.968911,0.09267,0.995289,-0.0285,-0.964481,0.096839,0.245761,-22.095598,-5.138898,-418.80069",
         }),
-        &[((940, 1000, 1060, 1060), 27.7)],
+        &[
+            ((940, 1000, 1060, 1060), 27.7),
+            // The lit wings.
+            ((780, 750, 850, 800), 90.3),
+            ((1070, 750, 1140, 800), 77.0),
+        ],
     );
 }

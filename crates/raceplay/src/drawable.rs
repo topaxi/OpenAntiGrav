@@ -533,6 +533,17 @@ impl Drawable {
         self.zone_rebind.write_spot_visibility(writes, mask);
     }
 
+    /// Which two spot lights this hull takes in the view being written, and which have a map.
+    pub(super) fn write_hull_spots(
+        &self,
+        writes: &dyn oag_gpu::writes::Writes,
+        taken: crate::spot_lights::Taken,
+        maps: [u32; 4],
+    ) {
+        let packed = oag_mesh::mesh::spot_bound(taken).map_or(0, |bound| bound as u32 + 1);
+        self.zone_rebind.write_hull_spots(writes, packed, maps);
+    }
+
     /// Which of the model's spot lights have a shadow map in the view being written.
     pub(super) fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
         self.zone_rebind.write_spot_maps(writes, maps);

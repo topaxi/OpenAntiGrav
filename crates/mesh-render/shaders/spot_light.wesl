@@ -64,8 +64,9 @@ fn lamp_shadow(i: u32, q: vec4<f32>) -> f32 {
 }
 
 // The lights the chunk lists, packed as `(first + 1) + 128 * (second + 1)`
-// (`oag_mesh::mesh::spot_bound`). `normal` and `to_eye` are unit vectors.
-fn spot_sum(world: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, pair: u32) -> SpotSum {
+// (`oag_mesh::mesh::spot_bound`). `normal` and `to_eye` are unit vectors, `exponent` the
+// highlight's.
+fn spot_sum(world: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, pair: u32, exponent: f32) -> SpotSum {
     var sum = SpotSum(vec3<f32>(0.0), vec3<f32>(0.0));
     let count = min(spot_table.count.x, 32u);
     if pair == 0u || count == 0u {
@@ -98,7 +99,7 @@ fn spot_sum(world: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, pair: u32) -
         sum.diffuse += radiance * max(ndl, 0.0);
         let h = l + to_eye;
         let ndh = clamp(dot(normal, h) / max(length(h), 1e-6), 0.0, 1.0);
-        sum.specular += radiance * (colour.w * pow(ndh, 32.0) * clamp(8.0 * ndl, 0.0, 1.0));
+        sum.specular += radiance * (colour.w * pow(ndh, exponent) * clamp(8.0 * ndl, 0.0, 1.0));
     }
     return sum;
 }

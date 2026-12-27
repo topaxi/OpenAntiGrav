@@ -418,6 +418,21 @@ impl RebindResources {
         );
     }
 
+    /// Says which two spot lights this craft's hull takes, packed as
+    /// `super::spot_table::HULL_OFFSET` has it, and which have a shadow map.
+    pub fn write_hull_spots(
+        &self,
+        writes: &dyn oag_gpu::writes::Writes,
+        taken: u32,
+        [a, b, c, d]: [u32; 4],
+    ) {
+        writes.write_buffer(
+            &self.shadow.spot_table_buffer,
+            super::spot_table::HULL_OFFSET,
+            bytemuck::cast_slice(&[taken, 0, a, b, c, d]),
+        );
+    }
+
     /// Says which spot lights have a shadow map in this view (`super::spot_table::pack_maps`).
     pub fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
         writes.write_buffer(

@@ -589,6 +589,63 @@ fn a_spot_lights_map_shadows_what_is_behind_its_texels() {
     }
 }
 
+/// A craft's hull takes the two lights its table's header names, multiplied by its vertex colour
+/// as its sun is, with the highlight at its material's own exponent; the track ignores that word
+/// and keeps the exponent its programs hold (`docs/rendering/hd-spot-lights.md`, "The craft's
+/// hull").
+#[test]
+fn a_hull_takes_the_spot_lights_its_draw_names() {
+    use mesh_render::ShadowReceiver::{Both, Mapped};
+    use oag_mesh::mesh::{factor_sun_mask, pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    // Sixty degrees off the normal, so the half vector is thirty off it.
+    let entry = SpotEntry {
+        position: [173.2, 0.0, 100.5],
+        outer: 400.0,
+        inverse_range: 1.0,
+        colour: [0.8; 3],
+        specular_scale: 1.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [0.5, 0.5, 0.0, 1.0]],
+    };
+    let mut words = spot_table::words(&[entry], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+    words[spot_table::HULL_OFFSET as usize / 4] = 1;
+    let red = |exponent: f32, colour: f32, listed: bool, receiver| {
+        let mut surface = model();
+        for v in &mut surface.vertices {
+            v.specular_exponent = exponent;
+            v.colour = [colour, colour, colour, 1.0];
+            v.sun_mask = factor_sun_mask(1.0);
+            v.quake = pack_quake(false, listed.then_some(()).and(spot_bound([Some(0), None])));
+        }
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(&words[..]),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_as((&device, &queue), &surface, black_rig(), maps, receiver)[0]
+    };
+    let [sharp, wide] = [160.0, 4.0].map(|exponent| red(exponent, 1.0, false, Mapped));
+    assert!(sharp > 0, "the hull is lit");
+    assert!(
+        wide > sharp + 20,
+        "the material's exponent: {wide}, {sharp}"
+    );
+    let tinted = red(4.0, 0.5, false, Mapped);
+    assert!(
+        tinted < wide,
+        "the vertex colour is a factor: {tinted}, {wide}"
+    );
+    assert_eq!(red(4.0, 1.0, false, Both), 0, "the track lists its own");
+    assert_eq!(red(4.0, 1.0, true, Both), red(160.0, 1.0, true, Both));
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
@@ -635,13 +692,25 @@ fn draw_with(
     scene: Scene,
     shadow_maps: mesh_render::ShadowMaps<'_>,
 ) -> [u8; 4] {
+    let never = mesh_render::ShadowReceiver::Never;
+    draw_as((device, queue), model, scene, shadow_maps, never)
+}
+
+/// [`draw_with`], as a surface that receives what `receives_shadow` says: `Both` is the track.
+fn draw_as(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    model: &Model,
+    scene: Scene,
+    shadow_maps: mesh_render::ShadowMaps<'_>,
+    receives_shadow: mesh_render::ShadowReceiver,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
         model,
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
+            receives_shadow,
             shadow_maps,
             ..mesh_render::BuildOptions::new(FORMAT)
         },

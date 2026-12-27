@@ -1,5 +1,5 @@
-//! The shadows of a circuit's spot lights: which lamps shadow which craft in the view being drawn,
-//! and the maps that hold it
+//! A circuit's spot lights on the craft: which lamps light and shadow which craft in the view being
+//! drawn, and the maps that hold it
 //! ([`spot-shadow-maps.md`](../../../../../docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md)).
 
 use oag_core::math::Mat4;
@@ -36,7 +36,7 @@ impl SpotRig {
 }
 
 /// Whether `shadows` draws the lamps' maps: the tiers that draw a craft's own shape.
-pub(in crate::scene) fn drawn_under(shadows: Shadows) -> bool {
+fn drawn_under(shadows: Shadows) -> bool {
     matches!(shadows, Shadows::Original | Shadows::Mapped)
 }
 
@@ -58,7 +58,8 @@ impl super::super::Scene {
     }
 
     /// Draws the maps of the lamps nearest this view's eye that hold a craft the view sees, and
-    /// says which light has which.
+    /// says which light has which. The lamps a craft casts into are the ones its hull is lit by,
+    /// under any shadow setting.
     ///
     /// **Per view, unlike the craft's sun maps**: the original picks the lamps by the camera's
     /// distance and frustum. Each view of a split is submitted before the next is prepared, so
@@ -82,7 +83,6 @@ impl super::super::Scene {
             spot_lights::nearest_first(&rig.lamps, mask, race.view.camera_position(&race.core));
         let onlookers = self.onlookers(frustum);
         let craft: Vec<(usize, Mat4, Taken)> = (0..usize::from(race.core.sim.ship_count()))
-            .filter(|_| drawn_under(shadows) && !order.is_empty())
             .filter(|&slot| race.ship_drawn(slot))
             .filter(|&slot| onlookers.any(|frustum| self.hull_seen(race, slot, frustum)))
             .filter_map(|slot| {
@@ -96,8 +96,12 @@ impl super::super::Scene {
                 ))
             })
             .collect();
-        let taken: Vec<Taken> = craft.iter().map(|&(_, _, taken)| taken).collect();
-        let ranked = spot_lights::mapped(&order, &taken);
+        let ranked = if drawn_under(shadows) {
+            let taken: Vec<Taken> = craft.iter().map(|&(_, _, taken)| taken).collect();
+            spot_lights::mapped(&order, &taken)
+        } else {
+            Vec::new()
+        };
         let draws: Vec<LampDraw<'_>> = ranked
             .iter()
             .enumerate()
@@ -113,8 +117,11 @@ impl super::super::Scene {
             })
             .collect();
         rig.maps.borrow_mut().render(queue, encoder, &draws);
-        self.track
-            .write_spot_maps(queue, spot_table::pack_maps(&ranked));
+        let maps = spot_table::pack_maps(&ranked);
+        self.track.write_spot_maps(queue, maps);
+        for (slot, _, taken) in craft {
+            self.ships[slot].write_hull_spots(queue, taken, maps);
+        }
     }
 
     /// How many draws the last view's lamp maps took, `None` for a circuit with no spot light.

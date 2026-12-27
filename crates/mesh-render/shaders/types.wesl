@@ -497,7 +497,8 @@ struct SpotEntry {
 }
 
 struct SpotTable {
-    // The light count, then the lights this view's frustum holds as a bit mask.
+    // The light count, the lights this view's frustum holds as a bit mask, then the two a craft's
+    // hull takes, packed as a chunk's are (zero on every table but a hull's).
     count: vec4<u32>,
     // Which lights have a shadow map: four bits a light, the map's rank plus one.
     maps: vec4<u32>,

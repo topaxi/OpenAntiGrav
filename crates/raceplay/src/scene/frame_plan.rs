@@ -274,7 +274,8 @@ pub(super) struct FrameFacts {
     pub(super) frame_work: bool,
     /// Whether this is a mod's secondary view, drawn inside another view's frame.
     pub(super) portal: bool,
-    /// Whether every view draws shadow maps of its own: the `mapped` tier's, or a spot light's.
+    /// Whether every view has shadow work of its own: the `mapped` tier's map, or a circuit's spot
+    /// lights, whose maps and whose share of each hull depend on the eye.
     pub(super) own_shadows: bool,
     pub(super) glass: Option<GlassFacts>,
     pub(super) probes: bool,
@@ -660,8 +661,7 @@ impl Scene {
             frame_work: self.does_frame_work(),
             portal: settings.portal.is_some(),
             own_shadows: settings.shadows == oag_display::display::Shadows::Mapped
-                || (self.spots.is_some()
-                    && super::frame::lamp_shadow::drawn_under(settings.shadows)),
+                || self.spots.is_some(),
             glass: self.glass_facts(),
             probes: self.env_probes.is_some(),
             post,

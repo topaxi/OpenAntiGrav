@@ -13,6 +13,10 @@ const VEC4S_PER_LIGHT: usize = 7;
 /// with a clear bit lights nothing.
 pub const VISIBILITY_OFFSET: u64 = 4;
 
+/// Byte offset of the word a craft's hull reads its two lights from, packed as a chunk's list is
+/// ([`oag_mesh::mesh::spot_bound`]), zero for none. The track's table leaves it zero.
+pub const HULL_OFFSET: u64 = 8;
+
 /// Byte offset of the four words that say which light has a shadow map this view: four bits a
 /// light, the map's rank plus one, zero for a light nothing shadows ([`pack_maps`]).
 pub const MAPS_OFFSET: u64 = 16;

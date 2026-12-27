@@ -85,7 +85,8 @@ draws in the frame: address `0x60030303` (clamp to edge, depth function `GEQUAL`
 where the texel is at least its depth), filter `0x02062000` (linear), no bias. The hardware compares
 each of the four texels first and filters the answers. The result multiplies the attenuation, so it
 takes away the lamp's diffuse and its specular and nothing else: the sun, the ambient and the
-lightmap keep lighting the shadow.
+lightmap keep lighting the shadow. The craft's hull reads the same map with the same compare
+([hd-spot-lights.md](../../../rendering/hd-spot-lights.md), "The craft's hull").
 
 ## Here
 
@@ -94,6 +95,11 @@ lightmap keep lighting the shadow.
 scene's bind group already holds the sixteen sampled textures WebGPU promises, and they hold 32 bits
 a texel. The sides scale with the shadow resolution setting; at its `original` step they are the
 original's.
+
+What a view pays, counted on 2026-12-27: one pass and the craft's opaque ranges, 30 draws at the
+Chenghou pose (AG Systems) and 24 at Metropia's (Assegai), where the original's frame has 38. A
+grid start on Metropia, no craft under a lamp, records no pass. Two seats under neighbouring
+Chenghou lamps draw 59 each, both craft being in both views.
 
 ## Against the original
 
