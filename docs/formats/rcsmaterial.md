@@ -3727,6 +3727,8 @@ with a constant output alpha, so it is not a blended surface in the authored sen
 something that includes it. `mt_tunnelhex_d` has alpha 0 on the frame struts and 255 in the panes, which is why the
 frames stay metal and the panes show the sea. Drawn as an ordinary opaque lit surface, `C` alone is black.
 
+**Corrected 2026-12-27:** both programs double the grab and halve the sum, so `cl`'s `W` counts once ([below](#the-tunnel-glass-reads-encoded-values-along-a-bent-normal-2026-12-27-hd-obvious)).
+
 **Superseded 2026-10-07 (`hd-behind-glass`):** the grab is not the frame behind the glass but the behind-the-glass
 target, and the glass is one opaque draw that reads it; see "The behind-the-glass target is drawn" in section 3 below.
 The two-pass reading that follows is kept as the record of what was drawn until then.
@@ -3781,6 +3783,8 @@ first in the file is a map the program reads as a scalar or a normal.**
 | `track_coloured_specular_alpha4glow` (Sebenco, the solar wall, slot 102) | `ds_solarwall_n` (normal map, sampler `0x48f37f5a`, entry 0) as colour: the violet wall | the picture is `ds_solarwall_c_withglow` at unit 0 (`0x3bdc0403`, entry 2) | `0x48f37f5a` joins `skin::NOT_A_PICTURE` (confidence 85: its 5 binds disc-wide are `ds_solarwall_n`, `tracknormal`, `aadc_build_g_window_n`, `jd_chenghou_windowtrans_01_n`) |
 | `sebenco_ice` (Sebenco, the pool, slot 366 and 5 more) | `and_ice1` (purple, mean `(69,25,160)`) | `TEX H1.x ... unit0`: one lane, a specular-power scalar (`H0.w = H1.x * 296.89`). The colour is constants (`(0.0475,0.106,0.147)` deep, `(0.13,0.755,0.872)` cyan, `(0.66,0.76,1.0)` pale) lerped by the pond mask (unit 1, `.x`) and `and_snow3alpha`'s `.xyz` (unit 2), plus the paraboloid reflection (`0x9edd3243`, engine-bound) times parameters that are 0 on this material | `Program::samples_colour(unit)`; the first entry the program reads as a colour wins, then the first declared. Binds `and_snow3alpha` (white). The constant water/ice lerp is drawn since 2026-10-07: see "Water family" below |
 | `and_rocktosand` (Vineta K backdrop terrain, slot 26) | `j_rockblend5`, a red-channel blend mask, as the terrain's colour: the red shape behind the glass | mask at unit 2 (one lane), sand `and_sand_sand` unit 0, rock `and_rock4` unit 1 (colour lane `Mixed`) | opaque materials: the same `declared_picture` rule in `skin::picks`' fallback, so it binds `and_rock4` |
+
+**The solar wall again, 2026-12-27:** its `_alpha4glow` twin had since come to bind the specular map as its picture; see "The solar wall's specular map" below.
 
 **This corrects two earlier readings.** The 2026-10-07 `hd-vineta-floor` section's `sebenco_ice` change (`and_ice2` ->
 `and_ice1`, "no reference frame taken") **was wrong**: `and_ice1` is the purple scalar map; the reference pool is white with
