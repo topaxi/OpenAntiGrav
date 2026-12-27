@@ -130,4 +130,8 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 1. Omega: find the placement, then a `tour-places-omega.json`, the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`,
    and a tour script.
 2. The Zone circuits of Pure and HD/Fury.
-3. One command that re-renders ours for every tour and lists the places that got worse.
+3. Stage the other tours' pairs as `rpcs3-hd-tour.py` does (`tour_places.commit`): `vita-2048-tour.py`, `psp-tour.py`
+   and `pcsx2-tour.py` still remove a place's pair and write into `--tours` directly, so a run that dies leaves a circuit
+   half replaced.
+4. `compare-rerender-ours.py`'s closing "per title" summary names a tour's pairs by their circuit folder, not by title;
+   `--regressions` groups them correctly, so fold the older summary into it.
