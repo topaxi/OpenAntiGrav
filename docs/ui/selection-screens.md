@@ -609,6 +609,10 @@ down all stay in the left frame clear of the stat panel (read in a six-frame she
 and `craft_frame::tests`.
 HD and Omega are unchanged (their laws have a non-zero `zoom_scale`).
 
+**A turned craft is drawn at float depth** (2026-12-27). The rest pose is drawn in the original's 480
+depth steps; from below those tie the two faces of a thin wing ([batch-cull.md](../rendering/batch-cull.md),
+"Hulls").
+
 ### The row a fresh profile opens on (2026-11-23)
 
 A profile that has never picked a team opens Team Selection on the list's **first row** on both PSP titles, which is

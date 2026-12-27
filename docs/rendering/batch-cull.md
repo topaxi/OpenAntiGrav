@@ -76,7 +76,7 @@ PS2, inherited from the PSP): where either applies, the loader sets `Model::per_
 model, and `mesh_render::build_with` builds the culling twin of the opaque, depth-prepass and cutout
 pipelines for it, which the draws select by their own `culled` (the way HD's per-material cull has worked
 since `hd-backface-cull`). The circuit's shine pass, a second `Drawable` over copies of its batches, carries the
-flag so it culls what the base pass culls. Only the circuit: the hulls, pads, plume, gantry and weapon models are untouched,
+flag so it culls what the base pass culls. Pads, plume, gantry and weapon models are untouched (the craft: "Hulls" below),
 and blended draws already selected a culled or two-sided pipeline by `culled`.
 
 **Before and after, 29 race pairs** (26 Pulse PSP time-trial and Zone, 2 PSP single race, the PS2 pair;
@@ -87,6 +87,31 @@ the original draws dark red, ours drew pink and white), moa-therma-black 0.0417 
 moved 2 pixels (`0.1777` both ways): the PS2 circuit's batches author the same bit but the pair's frame
 holds no board. No geometry vanished in any pair read (outpost-7-black and talons-black have more "worse"
 than "better" pixels in a 100 by 70 region, and the frames show a stray speckle gone and nothing missing).
+
+## Hulls (2026-12-27)
+
+A player turning a craft on Ship Select saw black patches move over its wings. The hulls' batches author
+the same bit and every `.vex` hull was drawn two-sided. The title rule
+(`Looks::culls_batch_back_faces`) now covers the front end's craft (Ship Select, its stills) and every
+race livery's hull and wreck. Debris, shields, plumes, pads and shadows are untouched.
+
+**The cull alone does not clear Qirex.** Its thin wings are two-sided batches front and back whose depths tie
+in the 480 steps the original draws Ship Select in (`preview/stepped_hull.rs`). The original never turns
+this craft (the right stick is ours), so a turned craft is drawn at float depth, and the authored rest pose
+stays the stepped one. The inner-wing glints of the rest pose are absent while the craft is turned.
+Turned underside, Assegai, Qirex and Feisar, pixels above 25 % grey in the craft's box: 14,769 to 26,115
+before, 1,629 to 4,120 after. At rest the cull moves 44 pixels of a 960x544 Ship Select still.
+
+**Census** (`airbrake_flaps_ground_truth`, printed per team and file; culled of all opaque batches). PSP
+race hulls: Assegai 11/11, Feisar 13/13, Triakis 13/13, AG-Systems 6/10, Piranha 6/10, Qirex 6/11, EGX
+2/10, Goteki 2/10; Zone hulls 9/11; wrecks no opaque batch. PS2 authors far fewer: Qirex 0/19, EGX 0/19,
+Feisar 0/22, Assegai 4/19, AG-Systems 7/16, Goteki 7/21, Triakis 10/19, Piranha 16/19, so the PS2 change is
+small. A clear bit stays two-sided.
+
+**Other titles.** HD, 2048 and Omega craft cull per material and are untouched. One view from below each
+of HD and 2048 (`--pose 0,500,0,0 --camera-pose 3,493,3,...`): 2048's hull reads as a dark underside;
+HD's shows lettering under the wing, not judged against the original. Pure: not wired, as for its circuits
+(`Mesh_InitBatch` unread).
 
 ## Lineage
 
