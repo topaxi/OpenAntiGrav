@@ -61,12 +61,12 @@ manifest, one library, the one `classes.dex` and the signature, nothing else.
    `data/README.md`). A multi-gigabyte `adb push` takes minutes; the files directory
    is app-private on Android 11 and later, so a file manager cannot see it, but
    `adb` can.
-4. Launch "OpenAntiGrav". Logs: `adb logcat -s oag`, and the same lines with
+4. Launch "OpenAntiGrav" ("OpenAntiGrav (dev)" after `just deploy android`). Logs: `adb logcat -s oag`, and the same lines with
    timestamps in `files/state/oag/logs/oag-game.log` (`adb pull`).
 
 From a checkout, `just deploy android` does step 2 (it builds the APK first, arm64 only when the picked device is arm64 - the x86_64 library is for Waydroid alone;
 `--skip-build`, `--serial S`, `--dry-run`), and `just push-data android` does
-step 3: an fzf multiselect over every disc image, DLC zip, unpacked 2048 or
+step 3 for that app: an fzf multiselect over every disc image, DLC zip, unpacked 2048 or
 Omega package, each row marked `on device`, `partial`
 or `-`, copied into `files/data/oag/`, the app's `XDG_DATA_HOME` (both that and
 `files/data/images` are searched). Only missing or changed files go over; globs
@@ -109,7 +109,7 @@ An installed app signed with another key (built elsewhere, or before the key mov
 out of `target/`) cannot be updated in place: `adb install -r` fails with
 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. `just deploy android` then offers to
 reinstall, keeping the app's data: everything the app writes lives under
-`/sdcard/Android/data/org.openantigrav.game`, which it moves aside on the device,
+`/sdcard/Android/data/<application id>`, which it moves aside on the device,
 then uninstalls, installs, starts the app once and copies the kept files back in.
 Copied, not moved: a directory carried over from the previous install stays
 unreadable to the new one (`Permission denied` on `settings.toml`, no image found,
@@ -423,7 +423,16 @@ minus what a phone cannot do):
 files directory, so games, settings and saves are not shared:
 `/sdcard/Android/data/org.openantigrav.game.nightly/files`. A nightly from before 2026-12-25 used
 the release's id, so a release installs over it and keeps its data; the new nightly starts empty.
-`just deploy android` and every other local build keep the release's id.
+`just apk` keeps the release's id.
+
+**`just deploy android` is its own app too:** `org.openantigrav.game.dev`, labelled
+"OpenAntiGrav (dev)", with the nightly's icon (`scripts/build-apk.sh --dev`). It replaces
+neither the release nor the nightly, keeps its own settings and saves, and plays the release's
+games where both are signed with the same key. That key is `~/.android/oag-debug.keystore`: on
+the machine whose key the nightlies are signed with, all three match; a key made elsewhere
+installs the dev app as well, only without the release's games. An APK or an older rev without
+`--dev` is installed as the app it is. `just launch-android` and `just push-data android` take
+the dev app where the phone has it, else the release; `--app release|nightly|dev` says which.
 
 **Testing without touching the real app.** `OAG_APK_PACKAGE=org.example.test scripts/build-apk.sh`
 builds the same APK under another application id (its own, empty, files directory), named
@@ -464,7 +473,7 @@ a race read in place with no copy made, a renamed folder and a moved file.
 
 ## Sharing games between the release and the nightly
 
-A nightly lists the games in the installed release's games folder and reads them
+A nightly (and a dev build, `just deploy android`) lists the games in the installed release's games folder and reads them
 there; the card says IN RELEASE. The release needs no switch and shows
 nothing. Settings and saves stay separate.
 
@@ -472,7 +481,7 @@ nothing. Settings and saves stay separate.
   release's game does not start to answer. It lists the files of its games folder
   and opens one by plain name; `..` and any path are refused, as is every write.
 - **Guard.** `<package>.permission.READ_GAMES`, protection level `signature`: the
-  two must be signed with the same key. A nightly declares the use of the
+  two must be signed with the same key. A nightly or dev build declares the use of the
   release's permission (`scripts/build-apk.sh`); a test pair is `X` and
   `X.nightly`.
 - **Asked through** an unstable provider client, so a release that is updated or

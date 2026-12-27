@@ -226,7 +226,7 @@ public class OagActivity extends NativeActivity {
 
     /**
      * The games read in place, one entry each as "origin\ngroup\nname\nsize\nmodified\nkey":
-     * the installed release's (a nightly only), the documents the player chose to use without
+     * the installed release's (a nightly or a dev build only), the documents the player chose to use without
      * copying, and the files in the folders they added. A document that will not open any more
      * has size -1; a release that is not installed offers none. Files picked together and files
      * of one folder share a group.
@@ -248,10 +248,15 @@ public class OagActivity extends NativeActivity {
         return out.toArray(new String[0]);
     }
 
-    /** The release's package when this is a nightly, else null. */
+    /** The release's package when this is a nightly or a dev build, else null. */
     private String release() {
         String name = getPackageName();
-        return name.endsWith(".nightly") ? name.substring(0, name.length() - 8) : null;
+        for (String edition : new String[] {".nightly", ".dev"}) {
+            if (name.endsWith(edition)) {
+                return name.substring(0, name.length() - edition.length());
+            }
+        }
+        return null;
     }
 
     private void releaseGames(ArrayList<String> out) {

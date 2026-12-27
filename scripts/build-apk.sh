@@ -3,7 +3,10 @@
 # class (crates/mobile/java, the document picker's result), no game
 # content (the official mods ride along as assets). Output: target/apk/OpenAntiGrav-<version>-android-arm64.apk
 #
-#   scripts/build-apk.sh [--version V] [--debug] [--arm64-only]
+#   scripts/build-apk.sh [--version V] [--debug] [--arm64-only] [--dev]
+#
+# --dev names the app "OpenAntiGrav (dev)", with the nightly's icon and an application id of
+# its own, so it installs beside the release and the nightly. `just deploy android` builds it.
 #
 # The APK also carries an x86_64 library when the x86_64-linux-android rust target
 # is installed (and `--arm64-only` is not given): a phone ignores it, and it is
@@ -26,11 +29,13 @@ cd "$root"
 version=""
 profile=dist
 x86=auto
+dev=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --version) version="$2"; shift 2 ;;
         --debug) profile=debug; shift ;;
         --arm64-only) x86=no; shift ;;
+        --dev) dev=1; shift ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -126,6 +131,12 @@ case "$version" in
         ;;
 esac
 apk_name="OpenAntiGrav-$version-android-arm64.apk"
+if [ "$dev" = 1 ]; then
+    package="$release_package.dev"
+    label="OpenAntiGrav (dev)"
+    icon_args=(--icon-nightly)
+    apk_name="OpenAntiGrav-dev-$version-android-arm64.apk"
+fi
 if [ -n "${OAG_APK_PACKAGE:-}" ] && [ "$OAG_APK_PACKAGE" != "$package" ]; then
     package="$OAG_APK_PACKAGE"
     label="OAG test"
@@ -134,11 +145,11 @@ fi
 
 # Sharing games (docs/tools/android.md, "Sharing games between the release and the
 # nightly"): every build offers its games to apps signed with the same key, and a nightly
-# also asks to read the release's. A test pair is `X` and `X.nightly`.
+# or a dev build also asks to read the release's. A test pair is `X` and `X.nightly`.
 share_permission='<permission android:name="'"$package"'.permission.READ_GAMES" android:protectionLevel="signature" />'
 share_use=""
-if [[ "$package" == *.nightly ]]; then
-    shared_from="${package%.nightly}"
+if [[ "$package" == *.nightly || "$package" == *.dev ]]; then
+    shared_from="${package%.*}"
     share_use='<uses-permission android:name="'"$shared_from"'.permission.READ_GAMES" />
     <queries><package android:name="'"$shared_from"'" /></queries>'
 fi

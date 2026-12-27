@@ -91,7 +91,12 @@ echo "building $rev ($hash) in $wt (removed afterwards)"
 git -C "$wt" submodule update --init assets/mods/official
 
 if [[ $target == android ]]; then
-    built="$("$wt/scripts/build-apk.sh" --arm64-only | tail -n1)"
+    dev_arg=(--dev)
+    if ! grep -q -e '--dev)' "$wt/scripts/build-apk.sh"; then
+        dev_arg=()
+        echo "note: $hash is older than the dev app, so this installs over the release"
+    fi
+    built="$("$wt/scripts/build-apk.sh" "${dev_arg[@]}" --arm64-only | tail -n1)"
     [[ -f $built ]] || die "build-apk.sh did not produce an APK for $hash"
     apk="$project_root/data/deploy-builds/OpenAntiGrav-$hash-android-arm64.apk"
     cp "$built" "$apk"
