@@ -14,29 +14,40 @@ const WATCHED: usize = 300;
 /// Ticks of racing before the put-back, past the countdown.
 const SETTLE: usize = 500;
 
-/// A route's own samples that lie well away from the ring, a quarter, half and three quarters
-/// along the stretch of them, as `(route number, position)`.
-fn arm_places(sim: &RaceSim) -> Vec<(u16, Vec3)> {
+/// Each route's own samples that lie well away from the ring, by route number.
+fn arms(sim: &RaceSim) -> Vec<(u16, Vec<Vec3>)> {
     let ring: Vec<Vec3> = sim
         .ai_order
         .iter()
         .filter_map(|&i| sim.spline.sample(i as usize))
         .map(|s| Vec3::from_array(s.pos))
         .collect();
-    let mut places = Vec::new();
-    for (k, route) in sim.routes.iter().enumerate() {
-        let apart: Vec<Vec3> = (route.kept..route.order.len())
-            .filter_map(|i| sim.spline.sample(route.order[i] as usize))
-            .map(|s| Vec3::from_array(s.pos))
-            .filter(|&p| ring.iter().all(|r| r.distance(p) >= APART))
-            .collect();
-        for quarter in 1..4 {
-            if let Some(&p) = apart.get(apart.len() * quarter / 4) {
-                places.push((k as u16 + 1, p));
-            }
-        }
-    }
-    places
+    sim.routes
+        .iter()
+        .zip(1..)
+        .map(|(route, number)| {
+            let apart = (route.kept..route.order.len())
+                .filter_map(|i| sim.spline.sample(route.order[i] as usize))
+                .map(|s| Vec3::from_array(s.pos))
+                .filter(|&p| ring.iter().all(|r| r.distance(p) >= APART))
+                .collect();
+            (number, apart)
+        })
+        .collect()
+}
+
+/// A quarter, half and three quarters along each arm, as `(route number, position)`.
+fn arm_places(sim: &RaceSim) -> Vec<(u16, Vec3)> {
+    arms(sim)
+        .into_iter()
+        .flat_map(|(route, apart)| {
+            (1..4).filter_map(move |quarter| {
+                apart
+                    .get(apart.len() * quarter / 4)
+                    .map(|&place| (route, place))
+            })
+        })
+        .collect()
 }
 
 /// Puts slot 0 back from a crumb at `crumb`, as a `Reset` contact would.
@@ -49,23 +60,38 @@ fn put_back_from(race: &mut Race, crumb: Vec3) {
     race.reset(0, None);
 }
 
-/// Of the [`WATCHED`] ticks after now, how many slot 0 spends moving against the road it is on.
-fn ticks_against_the_lap(race: &mut Race) -> usize {
-    (0..WATCHED)
-        .filter(|_| {
-            race.tick(&PlayerInputs::none());
-            let body = &race.core.sim.world.ships[0].physics.body;
-            // The spline's nearest sample rather than the lap tracker's road, whose memory
-            // is still of the place the craft was taken from. Beside an arm it is the arm's.
-            race.core
-                .sim
-                .spline
-                .nearest(body.position)
-                .is_some_and(|(_, sample, _)| {
-                    body.linear_velocity.dot(Vec3::from_array(sample.tangent)) < -20.0
-                })
-        })
-        .count()
+/// What slot 0 did in the [`WATCHED`] ticks after now.
+#[derive(Debug, Default, Clone, Copy)]
+struct Watched {
+    /// Ticks moving against the road it is on.
+    against: usize,
+    /// Ticks touching a wall.
+    wall: usize,
+}
+
+fn watch(race: &mut Race) -> Watched {
+    let mut seen = Watched::default();
+    for _ in 0..WATCHED {
+        race.tick(&PlayerInputs::none());
+        let physics = &race.core.sim.world.ships[0].physics;
+        // The spline's nearest sample rather than the lap tracker's road, whose memory is
+        // still of the place the craft was taken from. Beside an arm it is the arm's.
+        let against = race
+            .core
+            .sim
+            .spline
+            .nearest(physics.body.position)
+            .is_some_and(|(_, sample, _)| {
+                physics
+                    .body
+                    .linear_velocity
+                    .dot(Vec3::from_array(sample.tangent))
+                    < -20.0
+            });
+        seen.against += usize::from(against);
+        seen.wall += usize::from(physics.wall_contact_prev);
+    }
+    seen
 }
 
 fn settled(mut race: Race) -> Race {
@@ -100,9 +126,9 @@ fn the_ring_stays_the_ring(name: &str, sim: &RaceSim) {
     );
 }
 
-/// Puts slot 0 back on each arm of `circuit`'s forks and watches it for five seconds.
-fn every_arm_is_driven_on(name: &str, image: &str, entry: &str) {
-    let loaded = crate::load(&crate::Options {
+/// A single race on `entry`, ready to start as often as wanted, each past the countdown.
+fn circuit(name: &str, image: &str, entry: &str) -> impl Fn() -> Race {
+    let setup = crate::load(&crate::Options {
         source: image.to_string(),
         class: "VENOM".to_string(),
         mode: Mode::SingleRace,
@@ -111,15 +137,20 @@ fn every_arm_is_driven_on(name: &str, image: &str, entry: &str) {
         no_effects: true,
         ..crate::Options::default()
     })
-    .unwrap_or_else(|e| panic!("{name}: {e}"));
-    let setup = loaded.setup;
-    let start = || {
+    .unwrap_or_else(|e| panic!("{name}: {e}"))
+    .setup;
+    move || {
         settled(Race::start(
             setup.clone(),
             crate::tests::fixture_view(),
             crate::extensions::Prepared::default(),
         ))
-    };
+    }
+}
+
+/// Puts slot 0 back on each arm of `circuit`'s forks and watches it for five seconds.
+fn every_arm_is_driven_on(name: &str, image: &str, entry: &str) {
+    let start = circuit(name, image, entry);
     let mut race = start();
     the_ring_stays_the_ring(name, &race.core.sim);
     let places = arm_places(&race.core.sim);
@@ -129,7 +160,7 @@ fn every_arm_is_driven_on(name: &str, image: &str, entry: &str) {
         race = start();
         put_back_from(&mut race, place);
         let seated = race.core.sim.world.ships[0].driver.branching.route;
-        let against = ticks_against_the_lap(&mut race);
+        let against = watch(&mut race).against;
         println!("{name}: route {route} at {place:?}: seated on {seated}, {against} ticks against");
         // Another route's line may share the sample (a fork inside a fork).
         if seated == 0 || against > 0 {
@@ -174,16 +205,75 @@ fn a_craft_put_back_on_a_2048_fork_arm_drives_on_along_it() {
         return;
     };
     let source = source.display().to_string();
-    let mut archives = oag_2048::open(&source).expect("mounting 2048");
+    let entry = mall_entry(&source);
+    every_arm_is_driven_on("mall", &source, &entry);
+}
+
+fn mall_entry(source: &str) -> String {
+    let mut archives = oag_2048::open(source).expect("mounting 2048");
     let mut names = vec![oag_2048::TITLE.plugin_definition];
     names.extend(oag_2048::TITLE.track_plugin_definition);
     let documents = crate::catalogue::documents(&mut archives, &names);
-    let entry = crate::catalogue::every_track(&documents)
+    crate::catalogue::every_track(&documents)
         .into_iter()
         .find(|t| t.id == "mall")
         .expect("2048 ships mall")
-        .entry_name();
-    every_arm_is_driven_on("mall", &source, &entry);
+        .entry_name()
+}
+
+/// Every tenth sample of every arm, not the three the tests take. Prints, asserts nothing:
+/// `docs/gameplay/ai.md`, "A craft put down on a route".
+#[test]
+#[ignore = "a scratch sweep: set OAG_SWEEP=1, read the table"]
+fn put_back_road_sweep() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let pulse = oag_testdata::image("pulse-psp-eu.chd").map(|p| p.display().to_string());
+    let hd = oag_testdata::image("hdfury-ps3-eu-dec.iso").map(|p| p.display().to_string());
+    let vita =
+        oag_testdata::exact("data/extracted/vita/PCSF00007").map(|p| p.display().to_string());
+    let (Some(pulse), Some(hd), Some(vita)) = (pulse, hd, vita) else {
+        return;
+    };
+    let mall = mall_entry(&vita);
+    let mut list: Vec<(&str, &str, String)> = ["05_Track", "07_Track", "14_Track"]
+        .iter()
+        .map(|&t| {
+            (
+                t,
+                pulse.as_str(),
+                format!(r"Data\Environments\{t}\track.vex"),
+            )
+        })
+        .collect();
+    list.push((
+        "anulpha_pass",
+        &hd,
+        r"Data\Environments\15_anulpha_pass\track.vex".to_string(),
+    ));
+    list.push(("mall", &vita, mall));
+    for (name, image, entry) in list {
+        let start = circuit(name, image, &entry);
+        let places: Vec<Vec3> = arms(&start().core.sim)
+            .into_iter()
+            .flat_map(|(_, apart)| apart.into_iter().step_by(10))
+            .collect();
+        let (mut against, mut wall, mut put_backs) = (0, 0, 0);
+        for &place in &places {
+            let mut race = start();
+            put_back_from(&mut race, place);
+            let before = race.core.sim.respawns[0];
+            let seen = watch(&mut race);
+            against += seen.against;
+            wall += seen.wall;
+            put_backs += race.core.sim.respawns[0] - before;
+        }
+        println!(
+            "{name}: {} places, {against} ticks against, {wall} wall ticks, {put_backs} further put-backs",
+            places.len()
+        );
+    }
 }
 
 /// The paths of [`forked_oval`].
@@ -294,6 +384,6 @@ fn a_craft_put_back_on_a_track_files_fork_arm_drives_on_along_it() {
             .map(|i| line.point(i).distance(position))
             .fold(f32::MAX, f32::min);
         assert!(near < 25.0, "{near} units off its line");
-        assert_eq!(ticks_against_the_lap(&mut race), 0);
+        assert_eq!(watch(&mut race).against, 0);
     }
 }
