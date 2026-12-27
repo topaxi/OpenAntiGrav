@@ -16,7 +16,7 @@
 //!
 //! Pure's class-ID table is renumbered (`docs/formats/vex.md`): its cube and group are
 //! `0x38a` and `0x38b` (`classes::V4`), so every reader here takes the ids from the file's
-//! own version.
+//! own version. Its draw is measured on `docs/ghidra/functions/psp-pure-usa/clouds.md`.
 //!
 //! # `cloudCube`'s payload: 16 bytes, byte-identical on every shipped instance
 //!
