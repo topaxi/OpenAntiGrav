@@ -457,11 +457,70 @@ pub fn pause_menu(
     title: &'static oag_title::Title,
     mode: &str,
 ) -> Result<Menu, String> {
-    let tree = crate::menu::pause_tree(support, strings, title, mode)?;
+    crate::menu::pause_tree(support, strings, title, mode).map(paused)
+}
+
+fn paused(tree: Definition) -> Menu {
     let mut menu = Menu::new(tree);
     menu.set_pause_screen(true);
     menu.settle();
-    Ok(menu)
+    menu
+}
+
+/// The pause page's tree, built once for a race and copied for each pause: building it reads
+/// the whole menu file, which takes many times the memory of the tree it leaves.
+#[derive(Default)]
+pub struct PauseTrees {
+    /// The mode and language `.2` was built in.
+    held: Option<(String, String, Definition)>,
+}
+
+impl PauseTrees {
+    /// Builds the tree unless the one held is of `mode` in `language`, the one `strings` are
+    /// in. Called as a race loads, so that no pause has to build it.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::menu::pause_tree`]'s.
+    pub fn ready(
+        &mut self,
+        support: &str,
+        strings: &StringTable,
+        title: &'static oag_title::Title,
+        mode: &str,
+        language: &str,
+    ) -> Result<&Definition, String> {
+        let held = self
+            .held
+            .take()
+            .filter(|(of, worded, _)| of == mode && worded == language);
+        let held = match held {
+            Some(held) => held,
+            None => {
+                let tree = crate::menu::pause_tree(support, strings, title, mode)?;
+                // The copy takes a third of the memory: the build's vectors have room to spare.
+                (mode.to_owned(), language.to_owned(), tree.clone())
+            }
+        };
+        Ok(&self.held.insert(held).2)
+    }
+
+    /// [`pause_menu`] from the tree held.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::ready`]'s.
+    pub fn menu(
+        &mut self,
+        support: &str,
+        strings: &StringTable,
+        title: &'static oag_title::Title,
+        mode: &str,
+        language: &str,
+    ) -> Result<Menu, String> {
+        self.ready(support, strings, title, mode, language)
+            .map(|tree| paused(tree.clone()))
+    }
 }
 
 /// What [`pause_list`] draws a pause page with.

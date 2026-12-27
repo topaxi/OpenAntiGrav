@@ -32,8 +32,9 @@ it fly four laps first and show their figures. A `.3dsx` with a pack inside is g
 `drive/` is what both console ports keep around the engine's own race (load, menu, HUD,
 results, sounds), and `check/` (`n3ds-check`'s tools) holds it against the desktop race.
 
-`race.3dsx` is the game: a race behind a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
-Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. The
+`race.3dsx` is the game: a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
+Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. No race is
+loaded while the menu is open: START loads it and leaving it lets it go (`app/src/loaded.rs`). The
 program holds no game data. It reads data folders that `convert` writes from your own discs,
 from `sdmc:/oag-n3ds/` (or from its RomFS in a test build), and refuses a folder of another
 format version.
@@ -99,7 +100,8 @@ The steps of the walk (menu, loading, race, pause, results) and what each press 
 are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
 START there advances them like A, and START closes the pause page.
 
-The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
+The pause page's tree is built as the race loads and copied at each pause
+(`n3ds_drive::shell::PauseTrees`), on both consoles. The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast). As on the
 desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
 and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the disc's song picker (no in-race

@@ -30,11 +30,21 @@ fn full() -> Definition {
 
 /// The words of every row of Pulse's pause screens, each saying its own id.
 pub fn pause_words() -> StringTable {
+    pause_words_saying("")
+}
+
+/// Every word of the pause screens, saying `prefix` and then itself.
+pub fn pause_words_saying(prefix: &str) -> StringTable {
     let pause = oag_pulse::TITLE.pause_menu.expect("Pulse's pause screen");
-    let words = std::iter::once(pause.heading)
-        .chain(pause.screens.iter().flat_map(|screen| screen.rows).map(|row| row.word));
+    let words = std::iter::once(pause.heading).chain(
+        pause
+            .screens
+            .iter()
+            .flat_map(|screen| screen.rows)
+            .map(|row| row.word),
+    );
     let entries: String = words
-        .map(|word| format!(r#"<Entry ID="{word}" String="{word}"/>"#))
+        .map(|word| format!(r#"<Entry ID="{word}" String="{prefix}{word}"/>"#))
         .collect();
     StringTable::from_xml(&format!("<Strings>{entries}</Strings>"))
 }
