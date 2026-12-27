@@ -10,7 +10,7 @@ use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
 use n3ds_drive::luck::Dealer;
 use oag_raceplay::flow::{Flow, Press};
-use psp::sys::CtrlButtons;
+use psp::sys::{CtrlButtons, SceCtrlLatch};
 
 use crate::music;
 use crate::pause::Pausing;
@@ -174,8 +174,12 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
     let mut input = Input::default();
     let mut held = pad().buttons;
     let mut frame = 0_u32;
+    // Presses made before the page was up were not made at it.
+    tapped();
     let picked = loop {
-        let data = pad();
+        let mut data = pad();
+        // A press made while a page loaded, and let go again, is one all the same.
+        data.buttons |= tapped();
         if data.buttons.bits() != held.bits() {
             *idle = u32::MAX;
         }
@@ -219,6 +223,14 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
     // The GE is done with the menu's pages before they are let go.
     screen.reset_buffers();
     picked
+}
+
+/// The buttons pressed since this was last asked, held or not.
+fn tapped() -> CtrlButtons {
+    let mut latch = SceCtrlLatch::default();
+    // SAFETY: one record is given.
+    unsafe { psp::sys::sceCtrlReadLatch(&mut latch) };
+    CtrlButtons::from_bits_truncate(latch.ui_make)
 }
 
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
