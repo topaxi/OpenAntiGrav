@@ -457,6 +457,32 @@ impl RaceSim {
         true
     }
 
+    /// The route a craft put down at `position` stands on, as `(k + 1, line index)`: one whose
+    /// road holds it where the ring's does not (another arm, or another level of the lap).
+    /// `None` on the ring's own road, shared mouths included, and off every road.
+    pub(super) fn route_under(&self, position: Vec3) -> Option<(u16, usize)> {
+        // Nearest first: a craft where nothing forks reads the ring and stops here.
+        let holds = |order: &[u32], from: usize| {
+            (from..order.len())
+                .filter_map(|i| Some((i, self.spline.sample(order[i] as usize)?)))
+                .filter(|(_, sample)| road_holds(sample, position))
+                .map(|(i, sample)| (i, Vec3::from_array(sample.pos).distance_squared(position)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        if self.routes.is_empty() || holds(&self.ai_order, 0).is_some() {
+            return None;
+        }
+        self.routes
+            .iter()
+            .enumerate()
+            .filter_map(|(k, r)| {
+                let (at, distance) = holds(&r.order, r.kept)?;
+                Some((u16::try_from(k + 1).ok()?, at, distance))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(route, at, _)| (route, at))
+    }
+
     /// The nearest point of any route's own samples (past its ring stretch)
     /// to `position`: the route number (`k + 1`), the line index and the
     /// squared distance. For a cold locate, which otherwise only sees the ring.
@@ -759,6 +785,22 @@ fn own_record(spline: &Spline, seed: usize, position: Vec3) -> Option<(Record, u
 fn placement_score(record: &Record, position: Vec3) -> f32 {
     let (outside, height) = placement(record, position);
     outside * 10.0 + height
+}
+
+/// How far off a road's surface a craft put on it can stand: over the reset's lift and every
+/// hull's spawn height, under the 26 units the closest two decks of a circuit are apart. Ours.
+const PUT_DOWN_HEIGHT: f32 = 16.0;
+
+/// How far along the road from a sample a position still belongs to it, past the spacing
+/// between two samples. Ours.
+const PUT_DOWN_REACH: f32 = 12.0;
+
+/// Whether `sample`'s piece of road holds `position`: within its width, near its surface and
+/// beside it rather than further along.
+fn road_holds(sample: &Sample, position: Vec3) -> bool {
+    let (outside, height) = placement(&Record::sample(sample), position);
+    let along = (position - Vec3::from_array(sample.pos)).dot(Vec3::from_array(sample.tangent));
+    outside == 0.0 && height <= PUT_DOWN_HEIGHT && along.abs() <= PUT_DOWN_REACH
 }
 
 /// Whether `position` is on the track at `record`, the re-commit's first test
