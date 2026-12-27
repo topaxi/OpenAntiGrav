@@ -75,8 +75,8 @@ fn check(image: &str) {
     let mut bad = Vec::new();
     for mode in [oag_race::Mode::TimeTrial, oag_race::Mode::Zone] {
         for team in &teams {
-            let entry = oag_game::preview::ship_entry(title, &team.location, mode);
-            let race_hull = oag_game::preview::race_hull_entry(title, &team.id, mode)
+            let entry = oag_raceplay::ship_select::hull::ship_entry(title, &team.location, mode);
+            let race_hull = oag_raceplay::ship_select::hull::race_hull_entry(title, &team.id, mode)
                 .unwrap_or_else(|| panic!("{}: Pulse previews a front-end twin", team.id));
             let (preview, _) = oag_game::preview::variant::model_or_default(
                 &mut archives,

@@ -10,6 +10,7 @@ default-run = "n3ds-packer"
 anyhow = "1"
 oag-console-pack = { path = "../pack" }
 oag-assets = { path = "../../../crates/assets" }
+oag-display = { path = "../../../crates/display" }
 oag-pulse = { path = "../../../crates/pulse" }
 # With its `view` feature: the start gantry's own placement.
 oag-raceplay = { path = "../../../crates/raceplay" }

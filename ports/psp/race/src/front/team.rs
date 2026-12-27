@@ -25,7 +25,7 @@ use crate::pages::{Band, sheet_bands};
 
 pub(super) struct TeamPages {
     _chip: gu::Waits,
-    for_cell: ForCell,
+    pub(super) for_cell: ForCell,
     pub(super) sheet: Vec<Band>,
     pub(super) placed: Vec<(alloc::string::String, Placed)>,
 }
@@ -37,12 +37,13 @@ impl TeamPages {
         look: &Look<'_>,
         placed: &dyn Fn(&str) -> Option<Placed>,
         rows: &Atlas,
+        small: Option<&Atlas>,
         pens: oag_ui::font::Pens,
     ) -> Vec<Draw> {
         let measure = oag_ui_screens::shell::fonts::text_ink(rows, pens);
         self.for_cell
             .page()
-            .draw(look, placed, &measure, (rows, None))
+            .draw(look, placed, &measure, (rows, small, pens))
     }
 }
 

@@ -60,25 +60,78 @@ impl Flap {
         node: &vex::Node,
         span: std::ops::Range<u32>,
     ) {
-        let Some(brake) = node.parent else { return };
-        if span.is_empty()
-            || !nodes
-                .get(brake)
-                .is_some_and(|n| Some(n.class_id) == classes.airbrake)
-        {
+        if span.is_empty() {
             return;
         }
-        let Some(hinge) = nodes[brake].parent else {
+        let Some((side, hinge)) = Self::hinge_of(nodes, classes, anchors, node) else {
             return;
         };
-        let Some(side) = side_of(&nodes[brake]) else {
-            return;
+        Self::record(&mut airbrakes[side], span, hinge);
+    }
+
+    /// The side (`0` left, `1` right) and hinge of a mesh under an `Airbrake` node.
+    #[must_use]
+    pub fn hinge_of(
+        nodes: &[vex::Node],
+        classes: vex::classes::Classes,
+        anchors: &[vex::Anchored],
+        node: &vex::Node,
+    ) -> Option<(usize, Mat4)> {
+        let brake = node.parent?;
+        if Some(nodes.get(brake)?.class_id) != classes.airbrake {
+            return None;
+        }
+        let hinge = nodes[brake].parent?;
+        let side = side_of(&nodes[brake])?;
+        Some((side, Mat4::from_cols_array(&anchors[hinge].local)))
+    }
+
+    /// A hull's flap hinges and where each side's mesh rests (the centre of its batches'
+    /// bounds), for a reader that places a flap without building a [`super::Model`].
+    #[must_use]
+    pub fn sites(data: &[u8]) -> [Option<(Mat4, Vec3)>; 2] {
+        let mut sites: [Option<(Mat4, Vec3, f32)>; 2] = [None, None];
+        let (Ok(nodes), Ok(classes)) = (vex::nodes(data), vex::classes_of(data)) else {
+            return [None, None];
         };
-        Self::record(
-            &mut airbrakes[side],
-            span,
-            Mat4::from_cols_array(&anchors[hinge].local),
-        );
+        let world = vex::world_transforms(data, &nodes);
+        let anchors = vex::anim_anchors(data, &nodes);
+        for (index, node) in nodes.iter().enumerate() {
+            if Some(node.class_id) != classes.mesh {
+                continue;
+            }
+            let Some((side, hinge)) = Self::hinge_of(&nodes, classes, &anchors, node) else {
+                continue;
+            };
+            let place = Mat4::from_cols_array(&world[index]);
+            let Some(centre) = Self::centre_of(&data[node.payload()], place) else {
+                continue;
+            };
+            let site = sites[side].get_or_insert((hinge, Vec3::ZERO, 0.0));
+            site.1 += centre;
+            site.2 += 1.0;
+        }
+        sites.map(|site| site.map(|(hinge, sum, many)| (hinge, sum / many)))
+    }
+
+    /// The centre of a mesh's batch bounds under `place`.
+    #[must_use]
+    pub fn centre_of(payload: &[u8], place: Mat4) -> Option<Vec3> {
+        let (mut low, mut high) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for list in [0, 1] {
+            for span in vex::mesh_batch_spans(payload, list).ok()? {
+                low = low.min(Vec3::from(span.batch.bounds.0));
+                high = high.max(Vec3::from(span.batch.bounds.1));
+            }
+        }
+        (low.x <= high.x).then(|| place.transform_point3((low + high) * 0.5))
+    }
+
+    /// Whether a flap resting at `have` with no hinge is still in its hinge's own space: it
+    /// lands nearer `want`, the race hull's flap, once carried through `hinge`.
+    #[must_use]
+    pub fn seats(hinge: Mat4, have: Vec3, want: Vec3) -> bool {
+        (hinge.transform_point3(have) - want).length() < (have - want).length()
     }
 
     /// Adds `span` to `slot`: the flap's first vertices, or an extension of
@@ -230,7 +283,7 @@ impl super::Model {
             ) else {
                 continue;
             };
-            if (theirs.hinge.transform_point3(have) - want).length() < (have - want).length() {
+            if Flap::seats(theirs.hinge, have, want) {
                 own.seat(&mut self.vertices, theirs.hinge);
             } else {
                 own.hinge = theirs.hinge;

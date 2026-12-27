@@ -156,6 +156,16 @@ impl ShipPaths {
         )
     }
 
+    /// The hull files of this project's own a race draws on its hull
+    /// ([`DetonatorCraft::own_hull`]) when `detonator`; empty for none.
+    #[must_use]
+    pub fn own_hull_files(self, detonator: bool) -> &'static [&'static str] {
+        detonator
+            .then_some(self.detonator)
+            .flatten()
+            .map_or(&[][..], |craft| craft.own_hull)
+    }
+
     /// The craft a race flies when it is the mode's own, or `None` for the team's ordinary
     /// hull: Zone's ([`Self::zone`]) when `zone`, Detonator's ([`DetonatorCraft::hull`]) when
     /// `detonator` and this title ships one.

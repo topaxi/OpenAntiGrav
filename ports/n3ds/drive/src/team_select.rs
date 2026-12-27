@@ -8,6 +8,8 @@
 //! craft.
 
 use oag_core::buttons::Input;
+use oag_core::math::Mat4;
+use oag_display::space::Space;
 use oag_race::Mode;
 use oag_raceplay::campaign::unlock::{gates_variants, model_gate::ModelGate};
 use oag_raceplay::front::Item;
@@ -18,7 +20,7 @@ use oag_title::Title;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
-use oag_ui_screens::picker::{Event, Layout, Picker, draw_list};
+use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
 use oag_ui_screens::shell::selection::{read_ship_select, ship_select_layout};
 
 use crate::campaign::Look;
@@ -46,11 +48,40 @@ pub struct Opening<'a> {
     pub selected: &'a str,
 }
 
+/// The file name a port's converted front-end hull goes by, from its disc entry.
+#[must_use]
+pub fn hull_pack(entry: &str) -> String {
+    let lower = entry.to_ascii_lowercase();
+    let short = lower.strip_prefix(r"data\ships\").unwrap_or(&lower);
+    let short = short.strip_suffix(".vex").unwrap_or(short);
+    format!("fe-{}", short.replace('\\', "-"))
+}
+
 pub struct TeamSelect {
     picker: Picker,
     layout: Layout,
     sprites: oag_hud::sprite::Sheet,
     nav_legend: Option<NavigationLegend>,
+    craft: CraftSource,
+}
+
+/// What the turning ship of the selected team is read from.
+struct CraftSource {
+    title: &'static Title,
+    mode: Mode,
+    globals: Vec<(String, String)>,
+    locations: Vec<(String, String)>,
+}
+
+/// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
+/// screen's own camera and pose.
+pub struct Craft {
+    /// The name of the model a port converts this hull to ([`hull_pack`]).
+    pub pack: String,
+    pub entry: String,
+    pub race_entry: Option<String>,
+    pub view_projection: Mat4,
+    pub place: Mat4,
 }
 
 impl TeamSelect {
@@ -88,7 +119,11 @@ impl TeamSelect {
             &race_box,
             title,
             strings,
-            layout.faces,
+            // The desktop's: `default` text in the `Default` face, which the menu loads.
+            oag_ui_screens::picker::FaceScales {
+                native_default: true,
+                ..layout.faces
+            },
             layout.grid,
             &globals,
         )
@@ -127,12 +162,23 @@ impl TeamSelect {
         }
         let mut picker = page.picker(rows, selected, "", &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
+        // Neither console has a music playlist to open.
+        picker.hide_playlist_prompt();
         Ok((
             Self {
                 picker,
                 layout: screen.layout,
                 sprites: screen.sprites,
                 nav_legend: screen.nav_legend,
+                craft: CraftSource {
+                    title,
+                    mode,
+                    globals: layout.globals.clone(),
+                    locations: details
+                        .iter()
+                        .map(|team| (team.id.clone(), team.location.clone()))
+                        .collect(),
+                },
             },
             report,
         ))
@@ -161,6 +207,81 @@ impl TeamSelect {
         self.picker.selected().map(|entry| entry.id.as_str())
     }
 
+    /// Whether `Ship Help` covers the page, the ship with it.
+    #[must_use]
+    pub fn help_open(&self) -> bool {
+        self.picker.help_open()
+    }
+
+    /// The selected team's turning ship, [`Self::craft_of`].
+    ///
+    /// # Errors
+    ///
+    /// The team's `screen.xml` does not read.
+    pub fn craft(
+        &self,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+        space: Space,
+    ) -> Result<Option<Craft>, String> {
+        match self.selected() {
+            Some(team) => self.craft_of(team, archives, strings, space),
+            None => Ok(None),
+        }
+    }
+
+    /// `team`'s turning ship, `None` where its screen authors no `<Mode3D>`.
+    ///
+    /// # Errors
+    ///
+    /// The team's `screen.xml` does not read.
+    pub fn craft_of(
+        &self,
+        team: &str,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+        space: Space,
+    ) -> Result<Option<Craft>, String> {
+        let source = &self.craft;
+        let Some((_, location)) = source.locations.iter().find(|(id, _)| id == team) else {
+            return Ok(None);
+        };
+        let globals: Vec<(&str, &str)> = source
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let mut report = Vec::new();
+        let (show, _) = oag_raceplay::ship_select::show::slideshow(
+            archives,
+            location,
+            false,
+            &globals,
+            strings,
+            &mut report,
+        )
+        .map_err(|e| format!("{e:#}"))?;
+        let Some(model) = show.model else {
+            return Ok(None);
+        };
+        let model = oag_raceplay::ship_select::show::placed_mode3d(&model, Kind::Ship, space);
+        let Some((view_projection, place)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection(&model, space)
+        else {
+            return Ok(None);
+        };
+        let hull =
+            oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
+        let entry = oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
+        Ok(Some(Craft {
+            pack: hull_pack(&entry),
+            entry,
+            race_entry: hull.map(|hull| hull.entry),
+            view_projection,
+            place,
+        }))
+    }
+
     /// How many liveries the selected team's row holds: none shows no cycler.
     #[must_use]
     pub fn liveries(&self) -> usize {
@@ -174,7 +295,8 @@ impl TeamSelect {
     }
 
     /// The page as it stands. `placed` finds a picture on [`Self::sheet`], `measure` is the
-    /// text's ink width and `help` the faces `Ship Help`'s overlay is set in.
+    /// text's ink width and `help` what `Ship Help`'s overlay is set in: the rows' face, the
+    /// third slot's (the `small` face, as the desktop sets it) and the pen.
     #[must_use]
     pub fn draw(
         &self,
@@ -183,7 +305,8 @@ impl TeamSelect {
         measure: &dyn Fn(&str) -> f32,
         help: (
             &oag_ui::font::Atlas,
-            Option<oag_ui_screens::campaign::HelpFace<'_>>,
+            Option<&oag_ui::font::Atlas>,
+            oag_ui::font::Pens,
         ),
     ) -> Vec<Draw> {
         let mut layers = draw_list(
@@ -199,9 +322,15 @@ impl TeamSelect {
         if self.picker.help_open()
             && let Some(layout) = &self.layout.help
         {
+            let small = self.layout.faces.small_role.zip(help.1);
+            let small = small.map(|(role, atlas)| oag_ui_screens::campaign::HelpFace {
+                role,
+                atlas,
+                pens: help.2,
+            });
             layers
                 .body
-                .extend(layout.draw(placed, help.0, help.1, self.picker.help_text()));
+                .extend(layout.draw(placed, help.0, small, self.picker.help_text()));
         }
         let mut list = layers.flatten();
         if let Some(legend) = &self.nav_legend {

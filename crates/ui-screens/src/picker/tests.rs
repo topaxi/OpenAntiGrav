@@ -19,6 +19,7 @@ const XML: &str = r#"
 <LeftLayer transition="0.5">
 <Image name="up arrow" x="117" y="30" U="242" V="71" width="17" height="14" TxtrWidth="17" TxtrHeight="14" color="0xffffffff" src="Data\FE\Images\pulse_assets.mip"></Image>
 <Text name="honey" String="1/1" x="135" y="213" color="0xffffffff"></Text>
+<Text name="Music Text" String="Music playlist" x="210" y="252"></Text>
 </LeftLayer>
 <LeftLayer transition="0.5" OffsetX="290" OffsetY="25">
 <Image width="85" height="1" Color1="0x00ffffff" Color2="0x00ffffff" Color3="0xffffffff" Color4="0xffffffff"></Image>
@@ -243,6 +244,42 @@ fn default_role_text_draws_in_its_own_face_when_there_is_one() {
         !scaled.iter().any(|d| matches!(d, Draw::FacedText { .. })),
         "without the face, nothing asks for it"
     );
+}
+
+#[test]
+fn a_host_without_a_music_playlist_draws_no_prompt_for_one() {
+    let layout = Layout::read(
+        &Screens::from_xml(XML),
+        Kind::Track,
+        &strings(),
+        FaceScales::default(),
+        PSP,
+    )
+    .unwrap();
+    let skin = Skin::new(
+        oag_pulse::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    let shows = |picker: &mut Picker| {
+        picker.tick(2.0);
+        let drawn = draw_list(
+            picker,
+            &layout,
+            &skin,
+            &Frame::default(),
+            None,
+            false,
+            &|_| None,
+            &|text| text.len() as f32,
+        )
+        .flatten();
+        format!("{drawn:?}").contains("Music playlist")
+    };
+    let mut picker = Picker::new(Kind::Track, entries(), None, None);
+    assert!(shows(&mut picker));
+    picker.hide_playlist_prompt();
+    assert!(!shows(&mut picker));
 }
 
 #[test]

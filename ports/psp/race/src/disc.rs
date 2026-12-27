@@ -406,6 +406,17 @@ impl Circuit {
     /// A circuit's or a craft's `.vex` file.
     /// `both` keeps the coarse tiers too, for [`Circuit::draw_at`] to choose from.
     pub fn from_vex(data: &[u8], both: bool) -> Result<Self, std::string::String> {
+        Self::from_vex_seated(data, both, &[None, None])
+    }
+
+    /// [`Circuit::from_vex`] for a front-end hull, whose flaps hang in their hinges' own space:
+    /// each is carried through `flaps`, the race hull's (`oag_mesh::mesh::Flap::sites`), where
+    /// that is where it belongs.
+    pub fn from_vex_seated(
+        data: &[u8],
+        both: bool,
+        flaps: &[Option<(Mat4, Vec3)>; 2],
+    ) -> Result<Self, std::string::String> {
         let text = |e: vex::Error| e.to_string();
         let nodes = vex::nodes(data).map_err(text)?;
         let classes = vex::classes_of(data).map_err(text)?;
@@ -500,6 +511,13 @@ impl Circuit {
                 (Some(_), Some(anchored)) => &anchored.local,
                 _ => &world[index],
             });
+            let seat = oag_mesh::mesh::Flap::hinge_of(&nodes, classes, &anchors, node)
+                .and_then(|(side, _)| flaps[side])
+                .filter(|&(hinge, want)| {
+                    oag_mesh::mesh::Flap::centre_of(payload, place)
+                        .is_some_and(|have| oag_mesh::mesh::Flap::seats(hinge, have, want))
+                });
+            let place = seat.map_or(place, |(hinge, _)| hinge * place);
             let transforms = vex::mesh_tex_transforms(payload);
             // A pad stands outside the visibility partition, as on the desktop.
             let sections = governing
