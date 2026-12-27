@@ -389,10 +389,12 @@ impl Session {
     /// Which way the camera looks, and whether it hides the craft's own hull, for the picture
     /// and for the effects the next tick places.
     fn tell_effects(&mut self) {
-        let view = self.picture().view;
+        let picture = self.picture();
+        let view = picture.view;
         let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let hidden = !self.field.race.draws_own_ship();
         self.field.race.set_effect_camera_back(back);
+        self.field.race.set_effect_camera_eye(picture.eye);
         self.field.race.set_own_hull_hidden(hidden);
     }
 
@@ -1323,6 +1325,9 @@ fn race(
         let mut particles = 0;
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
+            if script.wrecks(world_tick(&session)) {
+                session.field.wreck_ahead();
+            }
             if let Some(since) = script.heavy_since(world_tick(&session)) {
                 session.field.heavy(since);
             }

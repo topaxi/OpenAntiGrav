@@ -155,6 +155,15 @@ impl Race {
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(super) fn tick_destroyed_craft(&mut self) {
+        self.destroyed_craft_pass();
+        // After the pass, whichever way it ends: the washes read the states it leaves.
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_destroyed(&self.core);
+        }
+    }
+
+    fn destroyed_craft_pass(&mut self) {
         let down = (0..self.core.sim.world.ship_count as usize).fold(0_u32, |mask, slot| {
             let ship = &self.core.sim.world.ships[slot];
             let down = ship.active && ship.physics.craft_state != oag_physics::CraftState::Racing;

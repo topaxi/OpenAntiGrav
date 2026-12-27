@@ -13,10 +13,6 @@ pub(crate) const POOL: usize = oag_weapons::projectile::leach_beam::POOL_SIZE;
 
 /// One locked beam's step this tick.
 #[derive(Debug, Clone, Copy)]
-#[cfg_attr(
-    not(feature = "view"),
-    allow(dead_code, reason = "only the ribbon reads it")
-)]
 pub(crate) struct LeachPulse {
     pub(crate) chain: Chain,
     /// Whether this tick ran the pulse block.
@@ -30,6 +26,10 @@ impl Race {
     /// Steps each pool entry's chain and raises `Cue::LeachEnergy` on a pulse. An entry with no
     /// locked beam forgets its chain, so the next beam pulses on its first tick.
     pub(crate) fn advance_leach_pulses(&mut self) -> [Option<LeachPulse>; POOL] {
+        #[cfg(feature = "view")]
+        let pictured = true;
+        #[cfg(not(feature = "view"))]
+        let pictured = self.fx.weapons.armed();
         std::array::from_fn(|at| {
             let locked = self.core.sim.world.leach_beams[at]
                 .filter(|beam| beam.kind == oag_weapons::projectile::leach_beam::Kind::Locked);
@@ -46,7 +46,7 @@ impl Race {
             let spline = &self.core.sim.spline;
             // The effect follows the point every tick; the cue needs it on a pulse only, and
             // each link of the chain is a search of the spline.
-            let point = (cfg!(feature = "view") || pulsed)
+            let point = (pictured || pulsed)
                 .then(|| chain.energy_point(owner, target, beam.range, &|p| spline.tube_frame(p)))
                 .flatten();
             if pulsed && let Some(point) = point {
