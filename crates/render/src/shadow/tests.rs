@@ -7,7 +7,7 @@
 //! [`super::fade`].
 
 use super::*;
-use oag_core::math::{Mat4, Quat, Vec3};
+use oag_core::math::{Mat4, Vec3};
 use oag_mesh::craft_shadow::*;
 use oag_vex::shadow_occluder::Occluder;
 
@@ -476,9 +476,9 @@ fn the_cast_axis_is_a_world_vector_the_crafts_rotation_does_not_turn() {
 }
 
 #[test]
-fn a_banked_road_carries_the_axis_with_it() {
-    // On a 50 degree bank the same shadow falls the same way relative to the
-    // road as on level ground, instead of sliding down the slope.
+fn a_banked_road_does_not_turn_the_axis() {
+    // On a 50 degree bank the shadow still falls along the world's axis, down the slope
+    // (`docs/rendering/shadows.md`, "The direction is the world's on a bank too").
     let hull = hull();
     let axis = Vec3::new(0.0976, -0.9759, 0.1952);
     let normal = Vec3::new(
@@ -498,16 +498,19 @@ fn a_banked_road_carries_the_axis_with_it() {
         &mut out,
     );
     assert!(!out.is_empty());
-    let direction = Quat::from_rotation_arc(Vec3::Y, normal) * axis;
     for vertex in &out {
+        assert_eq!(
+            vertex.lit, DEPTH_PULL,
+            "a road drawn above the floor would bury it"
+        );
         let p = Vec3::from_array(vertex.position) - normal * LIFT;
         assert!(p.dot(normal).abs() < 1e-3, "{p:?} is on the road plane");
         let on_ray = hull.vertices.iter().any(|v| {
             let w = model.transform_point3(Vec3::from_array(*v));
-            let q = w + direction * (-w.dot(normal) / direction.dot(normal));
+            let q = w + axis * (-w.dot(normal) / axis.dot(normal));
             (q - p).length() < 1e-3
         });
-        assert!(on_ray, "{p:?} is not a corner cast along the tilted axis");
+        assert!(on_ray, "{p:?} is not a corner cast along the world axis");
     }
 }
 

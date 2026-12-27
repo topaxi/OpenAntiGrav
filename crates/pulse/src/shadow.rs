@@ -1,7 +1,7 @@
 //! The direction a Pulse shadow is cast along.
 //!
 //! One constant, and it is **this title's**: the same three immediates appear
-//! once each in both shipped Pulse executables and in neither Pure build - see
+//! once each in both shipped Pulse executables, and in Pure's - see
 //! [`AUTHORED_AXIS`]. A title package is where a value like that belongs
 //! ([ADR-0022](../../../docs/architecture/adr/0022-title-packages.md)), rather
 //! than in the renderer, where the next title's answer would land beside it as
@@ -24,13 +24,10 @@
 /// fixed in the world, see [`WORLD_AXIS`]. Pulse has no light rig to take a
 /// direction from, which this is the other half of.
 ///
-/// **Two builds carry it and Pure carries none.** The three immediates
-/// (`0x3dc7dd06`, `0xbf79d448`, `0x3e47dd06`) appear exactly once each, paired
-/// with their `ori` halves, in `pulse-psp-usa` (`0x0892351c`) and
-/// `pulse-psp-eu` (`0x08922ff8`) - and **zero times** in either Pure
-/// executable, which is a converged negative rather than a gap: whatever Pure
-/// does for a shadow, it does not do it along this vector. Reproduce with
-/// [`scripts/psp-reloc.py`](../../../scripts/psp-reloc.py).
+/// The three immediates (`0x3dc7dd06`, `0xbf79d448`, `0x3e47dd06`) appear once each in
+/// `pulse-psp-usa` (`0x0892351c`) and `pulse-psp-eu` (`0x08922ff8`), and Pure's
+/// `Shadow_RegisterClass` writes the same three
+/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`).
 ///
 /// **It is `4.8e-6` short of unit, uniformly, and that is a fact about how it
 /// was made rather than noise to round away.** Its length is `0.9999952`, and
@@ -61,8 +58,7 @@ pub const AUTHORED_AXIS: [f32; 3] = [0.097_589_54, -0.975_895_4, 0.195_179_08];
 /// (mean over the 24 grid pairs 4.86 to 2.69). `Shadow_RenderOccluderVolume`'s `vtfm4` by the
 /// node's matrix (`self+0xb0`) reads as a local axis, so what that matrix
 /// holds for a craft's shadow node is not the craft's rotation; the
-/// instruction read is left as it was. Measured on level ground; on a bank
-/// `oag_mesh::craft_shadow::hull_triangles` carries it with the road's tilt.
+/// instruction read is left as it was. It holds on banked roads too.
 /// See `docs/rendering/shadows.md`.
 pub const WORLD_AXIS: [f32; 3] = AUTHORED_AXIS;
 
