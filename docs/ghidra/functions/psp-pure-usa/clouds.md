@@ -42,6 +42,17 @@ The groups that drew here had authored seeds. A group with no `Seed` is re-rolle
 original at construction (Pulse's law), so ours uses a chosen seed and its sprites differ
 from any one boot's.
 
+## Which kinds were seen
+
+| Claim | Evidence | Confidence |
+| --- | --- | ---: |
+| The 39 drawn sprites are kind 0 (cells 0 to 3) | Both cloud prims in the dump use the atlas's top row only | 92 |
+| Sol 2 also builds kind 2 (cells 6 and 7); Citta Nuova V builds kind 0 alone | Record counts per cube: Sol 2 27 cubes of kind 0 and 2 of kind 2; Citta Nuova V's cubes of kinds 1 and 2 hold no record | 90 |
+| Pure's cell table is Pulse's | `BOOT.BIN` file offset `0x2a7bbc` (EU `0x2a13bc`) holds the words `0,1,2,3,4,5,6,7,0`, the layout of Pulse's four tables; the function reading it was not traced | 80 |
+
+Kind 2's draws (cells, phase, rate) were not watched on Pure, and kinds 1 and 3 build nothing
+there: their rates and phase bounds are Pulse's.
+
 ## The roll rate: 30 draws a second
 
 The draw adds each sprite's rotation rate to its phase with no time step (Pulse's law,
@@ -53,7 +64,8 @@ times the number of draws a second.
 | All 39 sprites roll by their own authored rate | Two GE dumps of Sol 2 a few seconds apart: each sprite's change of corner angle over the rate we build for it is one and the same draw count for all 39 (458 in one pair, 607 in another; negated by the view's handedness) | 92 |
 | The draw runs 30 times a second | The 607-draw pair spans 4.496e9 emulated CPU ticks, 20.25 s at 222 MHz: 30.0 draws a second. At 333 MHz it would be 45, which is no frame rate | 85 |
 
-Ours ticks at 60 Hz, so Pure's `CloudLook::draws_per_tick` is 0.5
+Ours advances a layer once per drawn frame whose tick changed, so the rate holds at 60 drawn
+frames a second or more and falls with a lower frame cap. Ours ticks at 60 Hz, so Pure's `CloudLook::draws_per_tick` is 0.5
 (`pure_s_puffs_roll_thirty_draws_a_second`). Pulse's draw rate on the original was not
 measured; its `draws_per_tick` stays 1.0, which would turn its puffs twice too fast if Pulse
 also draws 30 times a second.
