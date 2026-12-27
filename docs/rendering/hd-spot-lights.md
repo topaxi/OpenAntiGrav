@@ -61,13 +61,18 @@ Read on 2026-12-27 from the HD EU executable, confidence 85.
 So a light behind the camera lights nothing, even on road ahead that lists it, which matters
 because no distance term would otherwise dim it (below). The same function has a second path for
 chunks whose light-block flag has bit `0x80` or `0x40`, testing spheres against the chunk's
-bounds; none of the 41 lit chunks checked on Moa Therma Reverse sets either. Not read further.
+bounds. No chunk, lit or unlit, sets either bit in any of the ten `.rcsmodel` files that carry a spot
+table. Not read further.
 
 Wired as a per-view mask. On the 144 HD tour poses it changes no pixel (2026-12-27): no light
 whose sphere misses the view reaches anything drawn at those poses. A mask forced to zero does
 remove the light, so the word reaches the shader.
 
 ### What does not fit yet
+
+Lit surfaces read about 1.3 times the original's at Metropia lap-83: mean grey 189 against 140 on
+the right barrier near the craft, 106 against 82 on the lit road and wall to the left. No cause is
+read, and nothing is tuned to close it.
 
 At Chenghou Project Reverse lap-50 the road tens of units ahead stays brighter than the original's
 (mean grey 62 against 43 far, 32 against 21 mid). Lights 6 and 7 there are about 47 and 86 units
