@@ -136,6 +136,26 @@ impl Session {
             // branch has.
             // The finished player's thrust reads the same scale:
             // `AI_ResolveSkillScale` is its one source too.
+            // A downloadable tier cell's comes from the stats this race's load read: the
+            // original loads the circuit's curve into its track record and applies the cell's
+            // skill to it (`docs/ghidra/functions/vita-2048-eu-v104/ai-controls.md`,
+            // "A downloadable campaign cell").
+            if race_stage.run.campaign_skill_from_load
+                && race_stage.run.campaign_ai_skill_scale.is_none()
+            {
+                let stats = race_stage
+                    .kept
+                    .as_ref()
+                    .and_then(|kept| kept.track_stats.as_ref());
+                race_stage.run.campaign_ai_skill_scale =
+                    race_stage.run.campaign_cell.as_ref().and_then(|cell| {
+                        oag_raceplay::campaign::cell::skill_scale(
+                            cell,
+                            race_stage.run.campaign_difficulty,
+                            stats,
+                        )
+                    });
+            }
             if let Some(scale) = race_stage.run.campaign_ai_skill_scale {
                 race_stage.race.core.sim.apply_campaign_skill(scale);
             }

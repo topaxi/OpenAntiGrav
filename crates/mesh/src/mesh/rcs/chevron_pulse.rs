@@ -23,8 +23,20 @@
 //! [`AnimTrack::Param`] whose row the glow-table entry names, and `mesh.wesl` lays the wave's
 //! coordinate in the vertex stage, where the animation table is bound. The emask rides the
 //! fifth binding and the wave the sixth, so the normal map keeps the third
-//! (`super::hull_normal`). The clock is the scenery's animation clock: **chosen, not
-//! measured** (which clock a scenery material's curve runs on is unread).
+//! (`super::hull_normal`). The clock is the frame context's
+//! (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`, "The circuit's material curves").
+//!
+//! **The centre lane, `cf_centre_plasma_pulse`**, is the same pulse with other inputs (fragment
+//! block #7 `@0xf1e0`): the mask is the normal map's alpha (unit 1, `0xe4eeaa66`), there is no
+//! `Colour`, and the surface lights its own colour, not its alpha:
+//!
+//! ```text
+//! @0x00  TEX R2, f[TC4] unit1                          n = normal map, n.a the mask
+//! @0x11  MAD R2.xy, f[TC4].xy, [k], [offset].xx        uv * k + offset
+//! @0x39  MUL H0.xyz, H0, H2                            albedo.rgb * light
+//! @0x3d  TEX H2.xyz, R2 unit3                          w = wave
+//! @0x3e  MAD H2.xyz, R2.wwww, H2, H0                   n.a * w + that
+//! ```
 
 use crate::mesh::material::{ChevronCombine, Material, Surface};
 use std::sync::Arc;
@@ -47,17 +59,24 @@ pub(super) const SCALE: u32 = 0x220c_f0e6;
 pub(super) const OFFSET: u32 = 0xa6f5_352f;
 /// `~crc32("time")`: the magstrip family declares it and this one does not.
 const TIME: u32 = 0x906b_67ba;
+/// The centre lane's normal map, whose alpha is the pulse's mask.
+const NORMAL_EMISS_MASK: u32 = 0xe4ee_aa66;
 
-/// Whether a resolved program is the chevron's, by what it declares: the emask and the wave
-/// with `offset` in place of the magstrips' clock.
-fn takes_pulse(declared: &rcsmaterial::Declared) -> bool {
+/// Which pulse a resolved program is, by what it declares: a mask and the wave with `offset`
+/// in place of the magstrips' clock.
+fn pulse_of(declared: &rcsmaterial::Declared) -> Option<ChevronCombine> {
     let sampler = |h: u32| declared.samplers.iter().any(|&(s, _)| s == h);
-    sampler(EMISSIVE_SAMPLER)
-        && sampler(WAVE_SAMPLER)
-        && [COLOUR, SCALE, OFFSET]
-            .iter()
-            .all(|h| declared.parameters.contains(h))
-        && !declared.parameters.contains(&TIME)
+    let parameter = |h: u32| declared.parameters.contains(&h);
+    if !sampler(WAVE_SAMPLER) || !parameter(SCALE) || !parameter(OFFSET) || parameter(TIME) {
+        return None;
+    }
+    if sampler(EMISSIVE_SAMPLER) && parameter(COLOUR) {
+        Some(ChevronCombine::Hd)
+    } else if sampler(NORMAL_EMISS_MASK) {
+        Some(ChevronCombine::Centre)
+    } else {
+        None
+    }
 }
 
 /// Binds each chevron material's emask and wave and gives it a glow-table entry of mode
@@ -91,15 +110,17 @@ pub(super) fn chevron_pulse(
         else {
             continue;
         };
-        if !takes_pulse(&declared) {
+        let Some(combine) = pulse_of(&declared) else {
             continue;
-        }
+        };
+        let centre = combine == ChevronCombine::Centre;
         let Some(word) = packed.get_mut(slot) else {
             continue;
         };
-        // The program lights the albedo's alpha, which `skin` says with `LIT_ALPHA`; a slot
-        // read otherwise, or one whose glow index is taken, keeps its reading.
-        if *word & slots::LIT_ALPHA == 0 || slots::material_index(*word) != 0 {
+        // The chevron lights the albedo's alpha, which `skin` says with `LIT_ALPHA`, and the
+        // centre lane its colour; a slot read otherwise, or one whose glow index is taken,
+        // keeps its reading.
+        if (*word & slots::LIT_ALPHA == 0) != centre || slots::material_index(*word) != 0 {
             super::census::claim(slot, "chevron_pulse", super::census::Outcome::NotDrawn);
             report.chevron_pulse_unread += 1;
             continue;
@@ -123,9 +144,18 @@ pub(super) fn chevron_pulse(
         };
         let value_of = |hash: u32| material.parameters.iter().find(|p| p.hash == hash);
         let (Some(emask), Some(wave), Some(colour), Some(scale)) = (
-            path_of(EMISSIVE_SAMPLER).and_then(&mut load),
+            path_of(if centre {
+                NORMAL_EMISS_MASK
+            } else {
+                EMISSIVE_SAMPLER
+            })
+            .and_then(&mut load),
             path_of(WAVE_SAMPLER).and_then(&mut load),
-            value_of(COLOUR),
+            if centre {
+                Some([1.0; 3])
+            } else {
+                value_of(COLOUR).map(|c| [c.value[0], c.value[1], c.value[2]])
+            },
             value_of(SCALE),
         ) else {
             super::census::claim(slot, "chevron_pulse", super::census::Outcome::NotDrawn);
@@ -151,10 +181,10 @@ pub(super) fn chevron_pulse(
         #[allow(clippy::cast_precision_loss)]
         let curve_row = row as f32;
         let layer = Material::of(Surface::Chevron {
-            colour: [colour.value[0], colour.value[1], colour.value[2]],
+            colour,
             row: curve_row,
             scale: scale.value[0],
-            combine: ChevronCombine::Hd,
+            combine,
         });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {

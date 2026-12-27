@@ -60,6 +60,37 @@ Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.
 against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
 wall sparks.
 
+### The memory ratchet
+
+`check-memory.py` holds the figures of `memory-limits.tsv`: a figure may get better freely and
+may not get worse. A deliberate rise changes the row in the same commit, with the reason in the
+commit message; a clear gain (over 64 KiB) makes the script name the new figure for the row.
+Its logic is tested by `python3 -I test_check_memory.py`.
+
+| Row | Figure | Better |
+| --- | --- | --- |
+| `program` | the loadable segments of the program, `.bss` included (not the file's size) | smaller |
+| `race <circuit>` | `lowest free in the race` | larger |
+| `load <circuit>` | `lowest free loading the race`: the ISO's race data and pictures, before the race's own mark | larger |
+
+`build-race.sh` checks `program` at its end and fails on it; no emulator or game data is needed.
+The race rows are checked by hand, against the figures of one start of PPSSPP with `quick.txt`
+
+```
+front console image=pulse race=07_Track race=03_Track race=16_Track
+```
+
+and then, with `result.txt` left beside `result-menu.txt`:
+
+```sh
+python3 -I check-memory.py --program target/mipsel-sony-psp/release/psp-race.EBOOT.PBP <folder>/result-menu.txt
+```
+
+A circuit's figure depends on the races before it, so another `quick.txt` gives other figures.
+The last line says how far each circuit's program and race are from what a game gets on a
+PSP-1000 (25,165,824 B): the program, plus what was free at the start, less the lowest free. It
+fails nothing. The figures are the emulator's, not a console's.
+
 The PSP builds each particle quad list to 384 quads (`oag_fx::psys::Cull::most`). Unbounded, a
 player firing rockets without end on `16_Track` grew the lists past 1,900 quads and the lowest
 free fell to 4.49 MB; bounded it is 6.56 MB, and the same race without weapons given keeps its

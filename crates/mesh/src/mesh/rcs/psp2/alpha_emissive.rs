@@ -34,7 +34,7 @@ use oag_rcs::rcsmodel::psp2::{self, specular_picture};
 use super::emissive_add::{Add, Plan};
 use super::{Report, glow};
 use crate::mesh::ModelTexture;
-use crate::mesh::material::{Material as Described, Surface};
+use crate::mesh::material::{LobeMap, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::alpha_emissive::{COLOUR, PICTURE};
 
@@ -105,7 +105,11 @@ pub(super) fn plan(
         let channel = |i: usize| tint.as_ref().and_then(|t| t.get(i)).copied().unwrap_or(0.0);
         let entry = Described::of(Surface::PictureAlphaEmissive {
             tint: [channel(0), channel(1), channel(2)],
-            specular_map: specular.is_some(),
+            specular_map: if specular.is_some() {
+                LobeMap::Third
+            } else {
+                LobeMap::None
+            },
         });
         let emissive = &mut glow.emissive;
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {

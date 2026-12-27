@@ -324,8 +324,14 @@ fn one_race(
     ));
     report_race.save();
     front.ready_pause(choice.mode.name());
+    // The race's own low mark starts later; this one is the load before it.
+    crate::mark_free();
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
     front.read_pages(&mut |line| report_race.say(line));
+    report_race.say(format!(
+        "lowest free loading the race: {} B",
+        crate::lowest_free()
+    ));
     let after = free();
     report.say(format!(
         "race loaded from the ISO; free: largest {} total {} B",

@@ -469,6 +469,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // normal at the coordinate itself).
     let snow_entry = material_row(in.slots);
     let snow = snow_entry != 0u && program_in(row_scale.z, 4u, 4u);
+    // `cf_icetunnel` (`oag_mesh::mesh::rcs::ice_tunnel`), the same combine.
+    let ice_tunnel = snow && row_scale.w < 0.0;
     var snow_mask = 0.0;
     var rock = vec4<f32>(0.0);
     // **Tech de Ra's rock** (mode 61, `oag_mesh::mesh::rcs::rock_blend`): `VertexColour1.x`, in
@@ -489,7 +491,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     } else if snow {
         let rock_uv = in.texcoord * row_scale.x;
         snow_mask = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).x;
-        rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
+        // The ice tunnel's mask counts the snow, and its ice is a constant.
+        if ice_tunnel {
+            snow_mask = 1.0 - snow_mask;
+        } else {
+            rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
+        }
         let bump = mix(
             material_sample(MATERIAL_WAVE_MAP, in.texcoord),
             material_sample(MATERIAL_SIXTH_MAP, rock_uv),
@@ -1780,6 +1787,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // variants of these programs do not declare the colour, so a Zone race adds nothing.
     if program_in(glow_program, 12u, 12u) {
         emissive_add = first.a * glow_tint_offset.rgb * (1.0 - zone_program);
+        // The solar wall's chevrons glow in the picture's own colour.
+        if tangents_present != 0.0 && row_scale.w > 2.5 {
+            emissive_add *= decode(picture.rgb);
+        }
+    }
+    // The ice tunnel's rim: `0.3 sat(1 - N.V)^6` where the mask leaves the ice bare, unlit.
+    if ice_tunnel {
+        let facing = dot(n_lit, normalize(scene.fog.camera - in.world));
+        emissive_add = vec3<f32>(0.3 * pow(clamp(1.0 - facing, 0.0, 1.0), 6.0) * snow_mask)
+            * (1.0 - zone_program);
     }
     // No Zone variant of an `_ne` program on the disc adds its light-bar colour (77 materials,
     // `hd_zone_ne_census_ground_truth`), so a chunk on the Zone surface drops the term; a pad drawn
@@ -2027,6 +2044,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 rock.a * emissive_tint(snow_entry + 2u).rgb,
                 snow_mask,
             );
+            if ice_tunnel {
+                albedo_linear = mix(shaded, emissive_tint(snow_entry + 2u).rgb, snow_mask);
+                specular_exponent = snow_c.w;
+                specular_tint = texel.a * emissive_tint(snow_entry + 1u).rgb;
+            }
         }
         // **Tech de Ra's rock**: the sand and the rock times their tints, mixed by the weight,
         // with the specular `VertexColour1.x normal.a` in the entry's colour; the floor's picture
@@ -2108,7 +2130,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         // coordinate. No alpha gates it: the picture's alpha is the glow mask, not a gloss.
         if program_in(glow_program, 12u, 12u) && row_scale.w > 0.5 {
             specular_mask = 1.0;
-            specular_tint = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb);
+            // The fourth binding instead (lane 2) where the third is the slot's normal map.
+            if tangents_present != 0.0 && row_scale.w > 1.5 {
+                specular_tint = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
+            } else {
+                specular_tint = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb);
+            }
         }
         var specular = vec3<f32>(0.0);
         if rig_specular != 0.0 {

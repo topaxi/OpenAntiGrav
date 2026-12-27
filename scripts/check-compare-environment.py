@@ -8,12 +8,15 @@ explanations arrive, that a pair without recorded times shows none (no file-time
 """
 import argparse
 import importlib.util
+import io
 import json
 import struct
 import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -662,6 +665,88 @@ def check_pure_presented_lag(root):
         assert ce.pure_lag_flags(other, ["--ticks", "9"], go) == ["--ticks", "9"], other
 
 
+def check_rerender_report(root):
+    """A 2048 circuit tour is redrawn with weapons off and no other 2048 pair is; `--regressions` lists a title's worse
+    places, groups a tour by its title and exits 2 past a whole mean grey."""
+    spec = importlib.util.spec_from_file_location("compare_rerender_ours_report", HERE / "compare-rerender-ours.py")
+    rerender = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rerender)
+    grey = root / "grey.png"
+    subprocess.run(["magick", "-size", "48x27", "xc:gray30", "-define", "png:color-type=2", str(grey)], check=True)
+    fake = root / "fake-oag-game"
+    fake.write_text('#!/bin/sh\n[ "$1" = --version ] && exit 0\ncp "$XDG_CONFIG_HOME/oag/settings.toml" "$SEEN"\n'
+                    'while [ "$1" != --screenshot ]; do shift; done\ncp "%s" "$2"\n' % grey)
+    fake.chmod(0o755)
+
+    def pair(where, before):
+        d = root / "pairs" / where
+        d.mkdir(parents=True)
+        subprocess.run(["magick", "-size", "48x27", "xc:gray30", str(d / "theirs.png")], check=True)
+        rec = {"profile": "2048", "output": [48, 27], "kind": "race", "original": {},
+               "ours": {"flags": ["--race"]}, "overlap": {"mean_grey": before}}
+        (d / "pair.json").write_text(json.dumps(rec))
+        return d / "pair.json"
+
+    def weapons(pj):
+        seen = root / "seen.toml"
+        with mock.patch.dict(os.environ, SEEN=str(seen)):
+            assert rerender.rerender(pj, fake).startswith("ok")
+        return 'weapons = "Off"' in seen.read_text()
+
+    assert weapons(pair("tours/2048/altima/start", 0.0)), "a 2048 circuit tour draws no weapon pads"
+    assert not weapons(pair("2048/altima-race", 0.0))
+
+    for where, before in (("tours/2048/altima/share-10", 5.0), ("hd/moa", 0.0)):
+        pair(where, before)
+
+    def run():
+        argv = ["x", "--no-build", "--no-page", "--jobs", "1", "--regressions", str(root / "pairs")]
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, SEEN=str(root / "seen.toml")), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(rerender, "BINARY", fake), redirect_stdout(out):
+            try:
+                rerender.main()
+            except SystemExit as stop:
+                return stop.code, out.getvalue()
+        raise AssertionError("main did not exit")
+
+    # Every pair's ours is now the original's picture, so only the previous score says which way it moved.
+    for pj in (root / "pairs").rglob("pair.json"):
+        rec = json.loads(pj.read_text())
+        rec["overlap"] = {"mean_grey": 5.0 if "share-10" in str(pj) else 0.0}
+        pj.write_text(json.dumps(rec))
+    code, out = run()
+    assert code == 0, (code, out)
+    assert "tours/2048: 2 place(s)" in out and "best  -5.00 5.0 -> 0.0 tours/2048/altima/share-10" in out, out
+    black = root / "black.png"
+    subprocess.run(["magick", "-size", "48x27", "xc:black", "-define", "png:color-type=2", str(black)], check=True)
+    fake.write_text(fake.read_text().replace(str(grey), str(black)))
+    code, out = run()
+    assert code == 2 and "worse +" in out and "hd/moa" in out, (code, out)
+
+
+def check_hd_tour_staging(root):
+    """The HD tour takes a pair into its staging folder, never straight into the tours."""
+    spec = importlib.util.spec_from_file_location("rpcs3_hd_tour", HERE / "rpcs3-hd-tour.py")
+    tour = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tour)
+
+    def shot(cmd, *_):
+        out = Path(cmd[cmd.index("--out") + 1])
+        out.mkdir(parents=True)
+        (out / "pair.json").write_text("{}")
+        (out / "ours.png").write_bytes(b"")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    args = argparse.Namespace(tours=root / "tours", staging=root / "staging", work=root, oag_game=Path("g"),
+                              image=Path("i"), place_settle=None)
+    doc = {"title": "hd", "divisions": 6, "circuits": []}
+    circuit = {"id": "c", "name": "C", "ship": "Feisar", "track": "t"}
+    with mock.patch.object(tour, "run", shot):
+        tour.take_pair(args, {}, doc, circuit, "grid", None, None)
+    assert (root / "staging" / "hd" / "c" / "grid" / "pair.json").is_file() and not (root / "tours").exists()
+
+
 def check_ps2_widened(root):
     """A stored PS2 race pair rebuilt from its grab: `theirs.png` at the output size, the note once, and the manifest
     takes the pair's metrics and the sentence without losing its own note."""
@@ -733,6 +818,10 @@ def main():
         check_ps2_refresh()
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_ps2_widened(Path(t))
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
+        check_rerender_report(Path(t))
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
+        check_hd_tour_staging(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_loading_bar(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:

@@ -694,6 +694,13 @@ move; the other 132 are pixel-identical.
   and a white one below it. The place's mean grey error rises from 8.21 to
   9.97, the one place that gets worse by more than 0.5.
 
+- **Reverse 67 % (rmse 0.147) cannot be reproduced from the pair (2026-12-27, `hd-obvious`).** The field is
+  authored (another `CHOSEN_SEEDS` leaves the frame pixel-identical), but a `kind` 0 puff's roll is
+  `phase + rate * draws since load`, and neither the pair nor its pause recorded the draw count. A scratch build swept 0 to
+  9,000 draws in steps of 1,000, with the camera roll added, ignored and negated: the box `900x330+230+110` scores 0.113 to
+  0.133 with no minimum. The next read is the sprite records themselves (`CloudGroup_Draw`, `0x002e8548`) in the same pause
+  as a frame, which would also settle the assumed camera-roll term.
+
 Section 53 is visible from the craft's section at both places (12 and 15) by
 the `.vex` rows, so Pulse's gate would not remove either. HD's own gate is
 unread, and why the original leaves those patches clear is not found
