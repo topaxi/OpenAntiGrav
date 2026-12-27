@@ -28,6 +28,8 @@ pub struct Shell {
     pub archives: oag_assets::Archives,
     /// Whose disc the front end came from.
     pub title: &'static oag_title::Title,
+    /// MENU BACK exchanges the disc's circle and triangle glyphs ([`crate::buttons`]).
+    pub glyph_swap: bool,
     pub sheet: Sheet,
     /// Where each picture sits on the sheet, for the widgets that name one.
     pub placed: Vec<(String, Placed)>,
@@ -385,6 +387,7 @@ pub fn load(
     Ok(Shell {
         archives,
         title,
+        glyph_swap: false,
         sheet,
         placed,
         atlases,

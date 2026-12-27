@@ -44,6 +44,11 @@ impl Naming {
         self
     }
 
+    /// The pad's own names for the next prompt's hint.
+    pub fn set_button_names(&mut self, names: ButtonNames) {
+        self.buttons = Some(names);
+    }
+
     /// Words the next prompt's hint with `back` as the button that leaves.
     pub fn set_back(&mut self, back: Button) {
         self.back = Some(back);

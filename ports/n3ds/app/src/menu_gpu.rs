@@ -9,11 +9,9 @@ use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
 use oag_hud::sprite::Sheet;
-use oag_title::prompts::{Prompt, PromptFamily, Prompts};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
 use oag_ui::menu::Menu;
-use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::player::Player;
 
@@ -160,7 +158,7 @@ impl Pages {
         let Some(rows) = shell.atlases[ROWS].as_ref() else {
             return;
         };
-        let buttons = nintendo(shell.prompts);
+        let buttons = n3ds_drive::buttons::substitution(shell.prompts, shell.glyph_swap);
         let faces = Faces {
             atlas: rows,
             face_atlas: shell.atlases[BODY].as_ref(),
@@ -233,18 +231,6 @@ impl Pages {
             screen.draw(buffer, first, &self.indices, 0, run.count as u32, None);
         }
     }
-}
-
-/// The hints' buttons as a Nintendo pad names them. `A` confirms here, so the disc's cross is
-/// drawn as the glyph of the east button and its circle as the south one's; the desktop, which
-/// confirms on the south button, draws them the other way round.
-fn nintendo(prompts: &Prompts) -> Substitution {
-    let shown = |prompt| match prompt {
-        Prompt::Cross => Prompt::Circle,
-        Prompt::Circle => Prompt::Cross,
-        other => other,
-    };
-    Substitution::of_family(prompts, PromptFamily::Nintendo, &shown, &|_| Vec::new())
 }
 
 /// The disc's front end off `disc/`, the extraction the converter writes; `None` where the

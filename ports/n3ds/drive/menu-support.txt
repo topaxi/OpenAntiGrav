@@ -81,7 +81,7 @@ lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
 lacks setting:benchmark.vsync no benchmark runs on a console yet
-lacks setting:controls.menu_back the row's words name PlayStation buttons, awaiting wording
+serves setting:controls.menu_back
 lacks setting:controls.rumble no rumble motor
 lacks setting:controls.touch_go_zones no on-screen pads on the touch screen
 lacks setting:controls.touch_opacity no on-screen pads on the touch screen

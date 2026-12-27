@@ -64,6 +64,7 @@ fn the_3ds_shows_these_rows() {
             "controls: SIDESHIFT",
             "controls: TRIGGERS",
             "controls: PILOT ASSIST",
+            "controls: MENU BACK",
             "controls: BACK",
             "licences: COMPONENT",
             "licences: BACK",
@@ -121,6 +122,9 @@ fn an_old_3ds_has_no_triggers_row_to_offer() {
             oag_pulse::TITLE,
         )
         .expect("the tree");
-        assert_eq!(rows(&tree).contains(&"controls: TRIGGERS".to_string()), offered);
+        assert_eq!(
+            rows(&tree).contains(&"controls: TRIGGERS".to_string()),
+            offered
+        );
     }
 }

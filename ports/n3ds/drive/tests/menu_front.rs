@@ -222,6 +222,74 @@ fn a_menu_reads_the_triangle_and_the_circle_as_each_other_under_menu_back() {
 }
 
 #[test]
+fn the_3ds_names_its_own_buttons_and_follows_menu_back() {
+    use n3ds_drive::buttons;
+    use oag_title::prompts::Prompt;
+    let prompts = oag_pulse::TITLE.prompts;
+    let mut options = oag_raceplay::front::options::Options::default();
+    for (choice, back, drawn) in [
+        (
+            "original",
+            "B",
+            [Prompt::Circle, Prompt::Cross, Prompt::Triangle],
+        ),
+        (
+            "circle",
+            "B",
+            [Prompt::Circle, Prompt::Cross, Prompt::Triangle],
+        ),
+        (
+            "triangle",
+            "X",
+            [Prompt::Circle, Prompt::Triangle, Prompt::Cross],
+        ),
+    ] {
+        options.controls.menu_back = choice.to_owned();
+        let menu = buttons::menu_buttons(&options, oag_pulse::TITLE);
+        assert_eq!(buttons::back_name(menu), back, "{choice}");
+        assert_eq!(buttons::button_names(menu).back, back, "{choice}");
+        let substitution = buttons::substitution(prompts, menu.glyph_swap);
+        // The disc's cross, circle and triangle stand-ins, each as the art of one Nintendo
+        // button: the cross glyph is the south button (B), the circle the east (A).
+        let shown = ['\u{3b5}', '\u{3b3}', '\u{3b2}']
+            .map(|stand_in| substitution.button_drawn(stand_in, true));
+        assert_eq!(shown, drawn.map(Some), "{choice}");
+    }
+}
+
+#[test]
+fn the_menu_back_row_reads_as_the_3dss_buttons() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
+        .expect("the menu")
+        .in_3ds_buttons();
+    // RACE CAMPAIGN, RACEBOX, OPTIONS, then CONTROLS.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "controls");
+    let labels: Vec<String> = front
+        .menu_mut()
+        .page()
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            oag_ui::menu::Entry::Choice {
+                setting, values, ..
+            } if setting == "controls.menu_back" => Some(values),
+            _ => None,
+        })
+        .flatten()
+        .map(|choice| choice.label.clone())
+        .collect();
+    assert_eq!(labels, ["original", "B", "X"]);
+}
+
+#[test]
 fn the_new_3dss_triggers_do_what_the_desktops_do() {
     use n3ds_drive::replay::Pad;
     use oag_gameplay::triggers::TriggerMode;

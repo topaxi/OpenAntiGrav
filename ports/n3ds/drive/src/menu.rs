@@ -6,7 +6,7 @@
 //! does not link: the page is drawn in the HUD's faces over a dimmed grid until that loader
 //! moves (ADR-0133).
 
-use oag_core::buttons::Input;
+use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::{Circuits, Offer, Pick};
 use oag_records::Store;
@@ -21,6 +21,7 @@ use oag_ui_screens::licences::{Labels, Reader};
 use oag_ui_screens::player::Player;
 use oag_ui_screens::player::entry::Field;
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::prompt::hints::ButtonNames;
 use oag_ui_screens::records;
 
 use crate::field::Choice;
@@ -46,7 +47,10 @@ pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
 /// Gives the DISPLAY page's rows `title`'s own values.
 pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title, strings: &StringTable) {
-    menu.supply(ValueSource::SafeAreas, &oag_ui::menu::safe_area_choices(title));
+    menu.supply(
+        ValueSource::SafeAreas,
+        &oag_ui::menu::safe_area_choices(title),
+    );
     // The consoles' titles open every skin from the start (`loyalty` 0), so no record is read.
     let styles = oag_ui::menu::hud_style_choices(title, strings, |skin| {
         oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &Store::default(), title)
@@ -559,6 +563,21 @@ impl Front {
             &self.strings,
             &self.circuits,
         )
+    }
+
+    /// The MENU BACK row's values in the 3DS's button names ([`crate::buttons`]).
+    #[must_use]
+    pub fn in_3ds_buttons(mut self) -> Self {
+        for (value, button) in [("circle", Button::Circle), ("triangle", Button::Triangle)] {
+            self.menu
+                .relabel_choice("controls.menu_back", value, crate::buttons::name(button));
+        }
+        self
+    }
+
+    /// The names the next name or tag prompt words itself with.
+    pub fn set_button_names(&mut self, names: ButtonNames) {
+        self.naming.set_button_names(names);
     }
 
     /// The name and tag prompts' state, for the host's presses and its next menu.

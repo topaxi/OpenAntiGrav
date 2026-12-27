@@ -3,6 +3,7 @@
 //! `oag_raceplay`'s.
 
 pub mod art;
+pub mod buttons;
 pub mod campaign;
 pub mod countdown;
 pub mod disc_offer;
@@ -11,6 +12,7 @@ pub mod folders;
 pub mod fx;
 pub mod gantry;
 pub mod glow;
+pub mod lens;
 pub mod licences;
 pub mod locks;
 pub mod luck;
@@ -24,7 +26,6 @@ pub mod plans;
 pub mod pure_results;
 pub mod records;
 pub mod replay;
-pub mod lens;
 pub mod report;
 pub mod results;
 pub mod screens;

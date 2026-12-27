@@ -197,6 +197,7 @@ impl Front {
         let Shell {
             mut archives,
             title: _,
+            glyph_swap: _,
             plugins,
             sheet,
             placed,
