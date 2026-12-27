@@ -172,7 +172,7 @@ Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetc
 copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
 `CARGO_HOME` receive the dependencies, as for any build.
 
-Its folder holds `EBOOT.PBP`, `handling.xml`, and from your own disc:
+Its folder holds `EBOOT.PBP`, and from your own disc:
 
 ```sh
 cargo run --release -p n3ds-check --bin field -- <pulse-psp image> <dir>   # in ports/n3ds:

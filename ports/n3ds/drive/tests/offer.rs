@@ -242,9 +242,8 @@ fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
     }
 }
 
-/// The ports frame a race from the player team's `handlingstats.xml` (the converter's
-/// `handling/<team>.xml`, the PSP's own read of the disc). Pulse's Zone craft is the team's own
-/// ship, so the desktop's Zone race must frame from the same five blocks
+/// The ports frame a race from the player team's `handlingstats.xml`, read from the disc.
+/// Pulse's Zone craft is the team's own ship, so the desktop's Zone race must frame from the same five blocks
 /// (`docs/gameplay/race-modes.md`, "Pure's Zone cameras are `Zone_01`'s own").
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
