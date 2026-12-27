@@ -147,6 +147,16 @@ pub(super) fn flags(data: &[u8], at: usize) -> Result<u16> {
     Ok(ByteOrder::Big.u16(data, record + RENDER_FLAGS))
 }
 
+/// The spot lights a chunk header at `at` lists through its render block.
+/// The record's bounds are [`flags`]'s check, which every caller has passed.
+pub(super) fn spot_lights(data: &[u8], at: usize) -> [Option<u8>; super::SPOTS_PER_CHUNK] {
+    let record = ByteOrder::Big.u32(data, at + RENDER_BLOCK) as usize;
+    if record == 0 {
+        return [None; super::SPOTS_PER_CHUNK];
+    }
+    super::spot_light::listed(data, record)
+}
+
 impl Mesh {
     /// Whether this chunk is track surface - bit 0 of [`Self::render_flags`],
     /// see [`RENDER_TRACK`].
