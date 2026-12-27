@@ -6,7 +6,8 @@
     scripts/record-race-pipelines.py --check TITLE IMAGE [--ps2]
 
 Races every circuit the image and its packs offer, a Zone race too where the circuit has one, and every craft on
-the first circuit, for one tick without a window, and merges what each asked for into `crates/TITLE/src/race_pipelines.tsv`. An image replaces
+the first circuit, each under every setting that changes what is asked for (water, scenery sort, own shield), for one
+tick without a window, and merges what each asked for into `crates/TITLE/src/race_pipelines.tsv`. An image replaces
 its own races in the file and keeps the others', so a title with two pressings is recorded in two runs.
 Run it after a change to `mesh.wesl`'s overrides or entry points, to a pipeline's state, or to what a circuit's
 materials ask for; `ahead_pipelines_ground_truth` fails where it is needed. `--check` writes nothing and
@@ -34,8 +35,19 @@ CRAFT = "*craft"
 HEADER = [
     "# The render pipelines this title's races ask for. Written by scripts/record-race-pipelines.py; do not edit.",
     "# state: what the pipeline is created from but for its overrides, as TOML.",
-    "# A pipeline: the circuits (bit n: the nth of them), its state and its overrides (the nth of each, from 0).",
+    "# A pipeline: the circuits (bit n: the nth of them), the settings they ask for it under (bit n: the variant",
+    "# with index n, `recorded::Variant`), its state and its overrides (the nth of each, from 0).",
 ]
+#: The `[render_profiles]` keys a race's settings file is written under, every title's.
+PROFILES = ["Wipeout Pulse (PSP)", "Wipeout Pulse (PS2)", "Wipeout Pure (PSP)", "Wipeout HD (PS3)",
+            "Wipeout 2048 (Vita)", "Wipeout Omega Collection (PS4)"]
+#: `Variant::index`: water (0 original, 1 off, 2 enhanced), foliage depth, own shield.
+WATER = ["original", "off", "enhanced"]
+VARIANTS = 12
+
+
+def variant(water: int, depth: int, shield: int) -> int:
+    return water + 3 * depth + 6 * shield
 
 
 def name_of(entry: str, kind: str) -> str:
@@ -43,32 +55,37 @@ def name_of(entry: str, kind: str) -> str:
     return entry.replace("\\", "/").split("/")[-2].lower() + kind
 
 
-def read(path: Path) -> dict[str, set[str]]:
-    """What each circuit in the file asks for."""
+def merge(into: dict[str, int], more: dict[str, int]) -> None:
+    for line, mask in more.items():
+        into[line] = into.get(line, 0) | mask
+
+
+def read(path: Path) -> dict[str, dict[str, int]]:
+    """What each circuit in the file asks for, and under which variants (a bit set)."""
     circuits: list[str] = []
     states: list[str] = []
     overrides: list[str] = []
-    asked: dict[str, set[str]] = {}
+    asked: dict[str, dict[str, int]] = {}
     for line in path.read_text().splitlines() if path.exists() else []:
         if not line or line.startswith("# "):
             continue
         first, rest = line.split("\t", 1)
         if first == "circuits":
             circuits = [name for name in rest.split("\t") if name]
-            asked = {name: set() for name in circuits}
+            asked = {name: {} for name in circuits}
             continue
         if first in ("state", "override"):
             (states if first == "state" else overrides).append(rest)
             continue
-        state, _, chosen = rest.partition("\t")
+        variants, state, chosen = rest.split("\t", 2)
         whole = states[int(state)] + "\t" + " ".join(overrides[int(at)] for at in chosen.split())
         for at, name in enumerate(circuits):
             if int(first, 16) >> at & 1:
-                asked[name].add(whole)
+                asked[name][whole] = asked[name].get(whole, 0) | int(variants, 16)
     return asked
 
 
-def text(asked: dict[str, set[str]]) -> str:
+def text(asked: dict[str, dict[str, int]]) -> str:
     """The file, the pipelines most races share first: they are compiled in this order."""
     circuits = sorted(name for name in asked if asked[name])
     if len(circuits) > 128:
@@ -79,25 +96,36 @@ def text(asked: dict[str, set[str]]) -> str:
     overrides = {pair: at for at, pair in enumerate(sorted({pair for _, pairs in split for pair in pairs.split()}))}
     rows = []
     for line, (state, pairs) in zip(everything, split):
-        bits = sum(1 << at for at, name in enumerate(circuits) if line in asked[name])
         chosen = " ".join(str(overrides[pair]) for pair in pairs.split())
-        rows.append((-bits.bit_count(), line, f"{bits:x}\t{states[state]}\t{chosen}"))
+        of_variants: dict[int, int] = {}
+        for at, name in enumerate(circuits):
+            if mask := asked[name].get(line):
+                of_variants[mask] = of_variants.get(mask, 0) | 1 << at
+        shared = -sum(bits.bit_count() for bits in of_variants.values())
+        rows += [(shared, line, f"{bits:x}\t{mask:x}\t{states[state]}\t{chosen}")
+                 for mask, bits in sorted(of_variants.items())]
     lines = [*HEADER, "\t".join(["circuits", *circuits])]
     lines += [f"state\t{state}" for state in states] + [f"override\t{pair}" for pair in overrides]
     lines += [row for *_, row in sorted(rows)]
     return "\n".join(lines) + "\n"
 
 
-def race(image: str, entry: str, mode: str, scratch: Path, craft: tuple[str, str] | None = None) -> set[str] | None:
+def race(image: str, entry: str, mode: str, scratch: Path, craft: tuple[str, str] | None,
+         water: int, depth: int, shield: int) -> set[str] | None:
     folder = Path(tempfile.mkdtemp(dir=scratch))
     out = folder / "asked"
     env = {name: value for name, value in os.environ.items() if name not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env |= {"OAG_RECORD_PIPELINES": str(out), "OAG_NO_AUDIO": "1", "OAG_MODS": str(folder / "mods")}
     env |= {f"XDG_{name}_HOME": str(folder / name.lower()) for name in ("CONFIG", "DATA", "STATE")}
+    settings = "".join(f'[render_profiles."{key}"]\nwater = "{WATER[water]}"\n' for key in PROFILES)
+    settings += f"[graphics]\nown_shield = {str(bool(shield)).lower()}\n"
+    (folder / "config" / "oag").mkdir(parents=True)
+    (folder / "config" / "oag" / "settings.toml").write_text(settings)
     # Four samples and the simplified lighting: what the reader takes out again (`recorded::Settings`).
     command = [RELEASE / "oag-game", image, "--race", "--no-audio", "--no-soundtrack", "--track", entry, "--mode",
-               mode, "--msaa", "4x", "--circuit-lighting", "simplified", "--seed", "7", "--ticks", "1", "--size",
-               "640x360", "--screenshot", str(folder / "frame.png")]
+               mode, "--msaa", "4x", "--circuit-lighting", "simplified", "--scenery-sort",
+               "depth" if depth else "original", "--seed", "7", "--ticks", "1", "--size", "640x360",
+               "--screenshot", str(folder / "frame.png")]
     if craft:
         command += ["--team", craft[0]] + (["--variant", craft[1]] if craft[1] else [])
     done = subprocess.run(command, env=env, capture_output=True, text=True)
@@ -105,6 +133,39 @@ def race(image: str, entry: str, mode: str, scratch: Path, craft: tuple[str, str
         print(f"{entry} ({mode}) does not race, skipped: {done.stderr.strip()[-300:]}", file=sys.stderr)
         return None
     return {line for line in out.read_text().splitlines() if line}
+
+
+def every_variant(image: str, entry: str, mode: str, scratch: Path,
+                  craft: tuple[str, str] | None) -> dict[str, int] | None:
+    """What one race asks for under every variant. A setting that leaves this race as it was is
+    not raced together with another, nor is the own shield raced with any: what it changes about a
+    race's set (lines it takes away and adds) it changes under every water and foliage setting."""
+    def ask(water: int, depth: int, shield: int = 0) -> set[str] | None:
+        return race(image, entry, mode, scratch, craft, water, depth, shield)
+
+    base = ask(0, 0)
+    if base is None:
+        return None
+    # A craft's own pipelines follow no circuit setting.
+    waters = [0] if craft else [1, 2]
+    asked = {(0, 0): base} | {(water, 0): ask(water, 0) for water in waters if water}
+    deep = base if craft else ask(0, 1)
+    asked[0, 1] = deep
+    for water in waters:
+        if water:
+            alone = asked[water, 0]
+            asked[water, 1] = alone if deep == base else deep if alone == base else ask(water, 1)
+    shielded = ask(0, 0, 1)
+    if shielded is None or any(run is None for run in asked.values()):
+        sys.exit(f"{entry} ({mode}) races without a setting and not with it")
+    if craft:
+        asked |= {(water, depth): asked[0, 0] for water in (1, 2) for depth in (0, 1)}
+    found: dict[str, int] = {}
+    for (water, depth), lines in asked.items():
+        for shield, of in ((0, lines), (1, (lines - (base - shielded)) | (shielded - base))):
+            for line in of:
+                found[line] = found.get(line, 0) | 1 << variant(water, depth, shield)
+    return found
 
 
 def main() -> None:
@@ -128,22 +189,27 @@ def main() -> None:
         circuits = [row[1] for row in offered if row[0] == ("zone" if mode == "zone" else "race")]
         races += [(name_of(entry, pressing + mark), mode, entry, None) for entry in circuits]
         races += [(CRAFT + pressing + mark, mode, circuits[0], craft) for craft in crafts if circuits]
-    found: dict[str, set[str]] = {}
-    of_crafts: dict[str, list[set[str]]] = {}
+    found: dict[str, dict[str, int]] = {}
+    of_crafts: dict[str, list[dict[str, int]]] = {}
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as scratch, ThreadPoolExecutor(args.jobs) as pool:
-        asks = [pool.submit(race, args.image, entry, mode, Path(scratch), craft) for _, mode, entry, craft in races]
+        asks = [pool.submit(every_variant, args.image, entry, mode, Path(scratch), craft)
+                for _, mode, entry, craft in races]
         for (name, _, _, craft), ask in zip(races, asks):
             if (asked := ask.result()) is None:
                 continue
             if craft:
                 of_crafts.setdefault(name, []).append(asked)
             else:
-                found.setdefault(name, set()).update(asked)
-                print(f"{name}: {len(asked)}", file=sys.stderr)
+                merge(found.setdefault(name, {}), asked)
+                print(f"{name}: {len(asked)}", file=sys.stderr, flush=True)
     # What differs between two craft on one circuit is a craft's own; the rest is in every circuit's race.
     for name, runs in of_crafts.items():
-        found[name] = set().union(*runs) - set.intersection(*runs)
-        print(f"{name}: {len(found[name])}", file=sys.stderr)
+        own: dict[str, int] = {}
+        for bit in range(VARIANTS):
+            sets = [{line for line, mask in run.items() if mask >> bit & 1} for run in runs]
+            merge(own, {line: 1 << bit for line in set().union(*sets) - set.intersection(*sets)})
+        found[name] = own
+        print(f"{name}: {len(own)}", file=sys.stderr)
     kept = {name: asked for name, asked in read(path).items() if ("#ps2" in name) != args.ps2}
     new = text(kept | found)
     if args.check:

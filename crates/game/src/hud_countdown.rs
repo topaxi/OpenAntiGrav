@@ -180,6 +180,9 @@ impl Countdown {
         widget: &oag_hud::Model,
         pass: CountdownPass,
     ) -> anyhow::Result<Self> {
+        // In a scope, so the pipelines are recorded and compiled ahead of the race in the menus.
+        let scope = oag_mesh_render::mesh_render::BuildCacheScope::open();
+        scope.draws_to_window();
         let built = build(
             device,
             queue,
