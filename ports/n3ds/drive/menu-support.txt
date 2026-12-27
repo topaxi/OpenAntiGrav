@@ -70,12 +70,12 @@ lacks page:music no song picker is wired yet
 lacks page:pilots no pilot editor
 lacks page:replays no replays are recorded
 lacks page:touch_controls no on-screen pads on the touch screen
-lacks setting:ai.prototypes the console races without prototypes
-lacks setting:display.opponent_paint the field wears the original paint; no choice is wired yet
+lacks setting:ai.prototypes only 2048 has a prototype roster; the desktop has no such row on these titles
+lacks setting:display.opponent_paint waits for the skin row; a paint per opponent is not yet measured for memory
 lacks setting:audio.master_volume the console has its own volume control
 lacks setting:audio.music_pool the console plays the disc's soundtrack alone
 lacks setting:audio.music_source one disc, so nothing to choose
-lacks setting:audio.spatial_audio only the original placement is wired
+lacks setting:audio.spatial_audio the rear cue already plays; headphone placement has no measured cost yet
 serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet

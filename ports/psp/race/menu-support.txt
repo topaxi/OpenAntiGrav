@@ -71,12 +71,12 @@ lacks page:pilots no pilot editor
 lacks page:replays no replays are recorded
 lacks page:touch_controls no touch screen
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
-lacks setting:ai.prototypes the console races without prototypes
-lacks setting:display.opponent_paint the field wears the original paint; no choice is wired yet
+lacks setting:ai.prototypes only 2048 has a prototype roster; the desktop has no such row on these titles
+lacks setting:display.opponent_paint waits for the skin row; a paint per opponent is not yet measured for memory
 lacks setting:audio.master_volume the console has its own volume control
 lacks setting:audio.music_pool the console plays the disc's soundtrack alone
 lacks setting:audio.music_source one disc, so nothing to choose
-lacks setting:audio.spatial_audio only the original placement is wired
+lacks setting:audio.spatial_audio the sound chip takes only a level per side
 serves setting:audio.speech_volume
 lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
