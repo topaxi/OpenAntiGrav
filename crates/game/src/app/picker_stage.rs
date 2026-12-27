@@ -972,6 +972,10 @@ pub(crate) fn read_preview(
         model.per_batch_cull = previews
             .title
             .is_some_and(|title| title.looks.culls_batch_back_faces(archives.layout.platform));
+        model.viewer_floor = previews
+            .front_end
+            .and_then(|front_end| front_end.ship_control)
+            .is_some_and(|control| control.turned_floor > 0.0);
     }
     let craft = previews.title.zip(previews.ship_hull).is_some()
         && matches!(source, PreviewSource::Ship { .. });

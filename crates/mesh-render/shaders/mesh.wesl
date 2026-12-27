@@ -6,7 +6,7 @@
 // black.
 
 import package::alpha_test::{alpha_test_ref};
-import package::bindings::{anims, emissive_scale, emissive_tint, material_row, node_anims, program_in, scene, uniforms};
+import package::bindings::{anims, emissive_scale, emissive_tint, material_row, node_anims, program_in, scene, uniforms, viewer_floor};
 import package::depth_bias::{biased_clip};
 import package::fog::{fogged, plus_after_fog};
 import package::glow::{stamp_discards, stamp_value, stamped_alpha};
@@ -221,7 +221,7 @@ fn opaque_out(in: VertexOutput) -> vec4<f32> {
     // **A turned selection craft's floor** (`Light::viewer_fill`): the Ship Select hull
     // authors an all but black underside, so surfaces facing the viewer never read darker than
     // this grey. Opaque draws alone, so the plume's black quads stay clear.
-    if scene.light.viewer_fill.w > 0.0 {
+    if viewer_floor > 0.5 && scene.light.viewer_fill.w > 0.0 {
         let towards = max(dot(normalize(in.normal), scene.light.viewer_fill.xyz), 0.0);
         rgb = max(rgb, vec3<f32>(scene.light.viewer_fill.w * towards));
     }

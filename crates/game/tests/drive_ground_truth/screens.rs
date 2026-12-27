@@ -671,15 +671,19 @@ fn a_pulse_craft_turned_underside_shows_no_patches() {
     };
     let shots = oag_testdata::scratch::dir("ship-underside");
     let shot = |name: &str| shots.join(format!("{name}.png"));
-    let settle = "until background_reads=idle within 3000; ticks 300";
+    // The preview's name is set once its model is read and its pipelines compiled, which on a
+    // cold shader cache is far longer than any tick count.
+    let settle = |team: &str| format!("until screen.preview={team} within 200000; ticks 300");
     let turn = "rstick 0 1 70; ticks 30";
     let script = format!(
         "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
          select launch_race; press cross; until screen.id=track-select; ticks 30; \
-         press cross; until screen.id=ship-select; {settle}; screenshot {}; {turn}; screenshot {}; \
-         press down; ticks 300; {settle}; {turn}; screenshot {}",
+         press cross; until screen.id=ship-select; {}; screenshot {}; {turn}; screenshot {}; \
+         press down; {}; {turn}; screenshot {}",
+        settle("Assegai"),
         shot("rest").display(),
         shot("assegai").display(),
+        settle("Qirex"),
         shot("qirex").display(),
     );
     without_mods(&image, "screens-ship-underside", &script);
