@@ -105,21 +105,20 @@ fn light_hulls(
     nodes: &[oag_vex::vex::Node],
     shine_lit: bool,
 ) {
-    match oag_mesh::hull_lights::HullLights::from_track(track_blob, nodes, 256) {
-        Some(hull) => {
+    match crate::craft_light::HullRig::from_track(track_blob, nodes) {
+        Some(rig) => {
             loaded.report.push(format!(
                 "hull lights: the circuit's own, ambient {:?}, diffuse {:?}",
-                hull.ambient, hull.diffuse
+                rig.lights.ambient, rig.lights.diffuse
             ));
-            let directionals = hull.direction.iter().filter(|d| d[3] > 0.5).count();
-            loaded.view.hull_points =
-                oag_mesh::hull_points::HullPointLights::from_track(track_blob, nodes, directionals);
+            let directionals = rig.directionals();
+            loaded.view.hull_points = rig.points;
             loaded.report.push(format!(
                 "hull point lights: {} wopoint/wospot nodes, {} free slot(s) after {directionals} directional(s)",
                 loaded.view.hull_points.len(),
                 4 - directionals.min(4),
             ));
-            loaded.light.hull = hull;
+            loaded.light.hull = rig.lights;
             let marked =
                 oag_mesh::hull_lights::mark_rig_vertices(&mut loaded.track_model, RIG_HELD_BACK);
             loaded.report.push(format!(

@@ -102,7 +102,7 @@ impl HullPointLights {
         [point, spot]: [u8; 2],
     ) -> [HullPoint; HULL_POINT_SLOTS] {
         let mut out = [[0.0; 4]; HULL_POINT_SLOTS];
-        for (slot, (light, s)) in self.chosen(position, seconds).into_iter().enumerate() {
+        for (slot, (light, s)) in self.chosen(position, seconds).enumerate() {
             let to = [
                 light.position[0] - position[0],
                 light.position[1] - position[1],
@@ -131,38 +131,44 @@ impl HullPointLights {
 impl HullPointLights {
     /// The lights that take the free slots for a craft at `position`, each with
     /// its strength there times 255: the strongest, in the order the builder
-    /// keeps them (a later light replaces the weakest kept one).
-    fn chosen(&self, position: [f32; 3], seconds: f32) -> Vec<(WorldLight, f32)> {
-        let mut chosen: Vec<(WorldLight, f32)> = Vec::new();
-        if self.is_empty() {
-            return chosen;
-        }
+    /// keeps them (a later light replaces the weakest kept one). Allocates nothing:
+    /// it runs for every craft of every picture.
+    fn chosen(&self, position: [f32; 3], seconds: f32) -> impl Iterator<Item = (WorldLight, f32)> {
+        let mut kept: [Option<(WorldLight, f32)>; HULL_POINT_SLOTS] = [None; HULL_POINT_SLOTS];
+        let mut count = 0;
         let mut weakest = f32::MAX;
-        for placed in &self.lights {
+        let lights = if self.is_empty() {
+            &[][..]
+        } else {
+            &self.lights
+        };
+        for placed in lights {
             let light = placed.at(seconds);
             let s = strength(&light, position) * 255.0;
             if s.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
-                || (chosen.len() == self.slots && weakest > s)
+                || (count == self.slots && weakest > s)
             {
                 continue;
             }
-            if chosen.len() < self.slots {
-                chosen.push((light, s));
+            if count < self.slots {
+                kept[count] = Some((light, s));
+                count += 1;
                 weakest = weakest.min(s);
             } else if weakest < s {
-                let at = chosen
+                let at = kept[..count]
                     .iter()
+                    .flatten()
                     .enumerate()
                     .fold(
                         (f32::MAX, 0),
                         |best, (i, c)| if c.1 < best.0 { (c.1, i) } else { best },
                     )
                     .1;
-                chosen[at] = (light, s);
-                weakest = chosen.iter().fold(f32::MAX, |m, c| m.min(c.1));
+                kept[at] = Some((light, s));
+                weakest = kept.iter().flatten().fold(f32::MAX, |m, c| m.min(c.1));
             }
         }
-        chosen
+        kept.into_iter().flatten()
     }
 
     /// What the chosen lights add to the colour the builder returns
