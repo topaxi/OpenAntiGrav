@@ -269,3 +269,92 @@ fn a_pulse_zone_race_frames_from_the_file_the_ports_read() {
     assert_eq!(desktop.external_camera_far, ports.external_camera_far);
     assert_eq!(desktop.external_camera_close, ports.external_camera_close);
 }
+
+/// A change of language redoes the words alone where the faces stay. In every language of every
+/// disc that gives the front end a fresh load would: strings, menu tree, footer, results
+/// screens, and the faces and sheet it keeps.
+#[test]
+#[ignore = "needs a Wipeout Pure disc image in data/images/"]
+fn a_reworded_front_end_is_the_one_loaded_again() {
+    for name in [
+        "pulse-psp-eu.chd",
+        "pulse-psp-usa.chd",
+        "pure-psp-eu.chd",
+        "pure-psp-usa.chd",
+    ] {
+        let image = oag_testdata::image(name).expect("the image");
+        let image = image.to_str().expect("a path");
+        let title = oag_source::title::open_server_source(image, Vec::new(), Vec::new())
+            .expect("the disc opens")
+            .title;
+        let load = |preferred| {
+            n3ds_drive::shell::load(
+                image,
+                n3ds_drive::menu::SUPPORT,
+                title,
+                preferred,
+                &mut Vec::new(),
+            )
+            .expect("the menu reads")
+        };
+        let first = load(None);
+        let from = n3ds_drive::shell::Worded {
+            plugins: &first.plugins,
+            language: &first.language,
+            layout: &first.layout,
+        };
+        let mut reworded = Vec::new();
+        for language in &first.languages {
+            let mut archives =
+                oag_assets::Archives::open(image, title).expect("the disc opens again");
+            let words = n3ds_drive::shell::reword(
+                &mut archives,
+                n3ds_drive::menu::SUPPORT,
+                title,
+                &from,
+                Some(&language.value),
+                &mut Vec::new(),
+            )
+            .expect("the words read");
+            let Some(words) = words else {
+                continue;
+            };
+            reworded.push(language.value.clone());
+            let fresh = load(Some(language.value.as_str()));
+            let at = format!("{name} {}", language.value);
+            assert_eq!(words.language, fresh.language, "{at}");
+            assert_eq!(words.strings, fresh.strings, "{at}");
+            assert_eq!(words.definition, fresh.definition, "{at}");
+            assert_eq!(
+                format!("{:?}", words.legend),
+                format!("{:?}", fresh.legend),
+                "{at}"
+            );
+            assert_eq!(words.end_race.is_some(), fresh.end_race.is_some(), "{at}");
+            if let (Some(a), Some(b)) = (&words.end_race, &fresh.end_race) {
+                assert_eq!(
+                    format!("{:?} {:?} {:?}", a.results, a.menu, a.rewards),
+                    format!("{:?} {:?} {:?}", b.results, b.menu, b.rewards),
+                    "{at}"
+                );
+            }
+            assert_eq!(fresh.placed, first.placed, "{at}");
+            assert_eq!(fresh.body_role, first.body_role, "{at}");
+            for (slot, (a, b)) in fresh.atlases.iter().zip(&first.atlases).enumerate() {
+                let drawn = |atlas: &oag_ui::font::Atlas| {
+                    (
+                        atlas.line_height,
+                        atlas.coverage.clone(),
+                        atlas.luma.clone(),
+                    )
+                };
+                assert!(
+                    a.as_ref().map(drawn) == b.as_ref().map(drawn),
+                    "{at}: face {slot}"
+                );
+            }
+        }
+        println!("{name}: reworded {reworded:?} of {}", first.languages.len());
+        assert!(reworded.len() >= 2, "{name}: {reworded:?}");
+    }
+}
