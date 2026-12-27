@@ -1,7 +1,7 @@
-//! Pulse's caustic pass reaches the frame a player sees, on Vostok Reef's PS2 circuit, and Pure's
-//! on Vineta K (sixteen frames embedded in the circuit's `.vex`, not read off an archive entry).
+//! Pulse's caustic pass reaches the frame a player sees, on Vostok Reef's PSP circuit (and not on
+//! the PS2's), and Pure's on Vineta K (sixteen frames embedded in the circuit's `.vex`, not read off an archive entry).
 //!
-//! **`#[ignore]`d and never run in CI.** It needs the Pulse PS2 EU disc image under
+//! **`#[ignore]`d and never run in CI.** It needs the Pulse and Pure disc images under
 //! `data/images/` and a GPU adapter.
 //!
 //! ```sh
@@ -91,6 +91,12 @@ fn capture_with(
     (water, clock): (&str, &str),
 ) -> Vec<u8> {
     std::fs::create_dir_all(scratch).expect("a scratch directory");
+    let dlc = if profile == "Wipeout Pulse (PSP)" {
+        // Vostok Reef is in the downloadable packs.
+        oag_testdata::repo_root().join("data/dlc")
+    } else {
+        scratch.join("no-dlc")
+    };
     let out = scratch.join(format!("caustic-{water}-{clock}.png"));
     let status = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
@@ -116,6 +122,7 @@ fn capture_with(
         .args(pose)
         .arg("--screenshot")
         .arg(&out)
+        .env("OAG_DLC", dlc)
         .env("XDG_CONFIG_HOME", config(scratch, profile, water))
         .env("XDG_STATE_HOME", scratch.join("state"))
         .env("XDG_DATA_HOME", scratch.join("data"))
@@ -126,15 +133,31 @@ fn capture_with(
 }
 
 #[test]
-#[ignore = "needs the Pulse PS2 EU disc image in data/images/ and a GPU adapter"]
-fn vostok_reefs_floor_draws_its_caustics_and_they_follow_the_clock() {
-    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+#[ignore = "needs the Pulse PSP USA disc image in data/images/ and a GPU adapter"]
+fn vostok_reefs_floor_draws_its_caustics_on_the_psp_and_they_follow_the_clock() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("caustic");
+    let disc = (image.as_path(), "Wipeout Pulse (PSP)");
+    check_pass(disc, &scratch, (VOSTOK, OVER_THE_FLOOR));
+}
+
+#[test]
+#[ignore = "needs the Pulse PS2 EU disc image in data/images/ and a GPU adapter"]
+fn the_ps2_draws_no_caustics_over_vostok_reefs_floor() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("caustic-ps2");
     let disc = (image.as_path(), "Wipeout Pulse (PS2)");
     let at = (VOSTOK, OVER_THE_FLOOR);
-    check_pass(disc, &scratch, at);
+    let off = capture(disc, &scratch, at, ("off", "1.01"));
+    let on = capture(disc, &scratch, at, ("original", "1.01"));
+    let off_later = capture(disc, &scratch, at, ("off", "1.0767"));
+    let later = capture(disc, &scratch, at, ("original", "1.0767"));
+    assert_eq!(off, on, "the PS2 draws no caustic pass at {at:?}");
+    assert_eq!(off_later, later, "and none two frames on at {at:?}");
 }
 
 /// `off` twice is one picture, `original` differs from it, and `original` two frames later differs
