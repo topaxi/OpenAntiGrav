@@ -82,7 +82,8 @@ fn lobe_map(material: &rcsmodel::Material) -> Option<&str> {
         "mt_diffuse_specular" | "pb_diffusealfa4opacity_specscalar" => S_MAP,
         // `art2_basic` multiplies the lobe by its own picture's colour.
         "art2_basic" => ART_PICTURE,
-        "cf_diff_spec" => SPECULAR,
+        // The two names share their programs.
+        "cf_diff_spec" | "base_diffusespecular" => SPECULAR,
         _ => SPECULAR_REFLECTION,
     };
     material

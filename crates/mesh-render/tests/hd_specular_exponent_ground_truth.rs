@@ -20,7 +20,7 @@ use crate::archive_cache;
 
 /// Builds `path` out of `archive` and asserts each row's distinct exponents, and that each of
 /// `masked`'s slots that has a program carries a material entry (its lobe mask). `no_room` is
-/// how many `cf_diff_spec` slots already hold an additive picture, so their map cannot bind.
+/// how many `cf_diff_spec` and `base_diffusespecular` slots already hold an additive picture, so their map cannot bind.
 fn check(archive: &str, path: &str, rows: &[(&str, &[f32])], masked: &[&str], no_room: usize) {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
@@ -106,7 +106,7 @@ fn amphiseum() {
             ),
         ],
         &[],
-        2,
+        4,
     );
 }
 
@@ -131,8 +131,8 @@ fn modesto_heights() {
             ),
             ("diffuse_colourtint_seperate_specular", &[50.0]),
         ],
-        &["cf_diff_spec"],
-        7,
+        &["cf_diff_spec", "base_diffusespecular"],
+        9,
     );
 }
 

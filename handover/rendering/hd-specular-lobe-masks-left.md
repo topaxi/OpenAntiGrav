@@ -16,7 +16,7 @@ patches the `MUL`"). What a low exponent still lacks, confidence 85:
 
 1. `mr_diffuse_emissive_alpha_glow_specular` stays at 32 (`light_inputs::UNMASKED`): its lobe is
    times `D.a` times `0xeca14ca6`, and its slot's glow entry has no room for that colour.
-2. Nine `cf_diff_spec` slots on Modesto Heights (7) and Amphiseum (2) hold an additive-picture
+2. Thirteen `cf_diff_spec` and `base_diffusespecular` slots on Modesto Heights (9) and Amphiseum (4) hold an additive-picture
    entry, so `SpecularTexture` cannot bind and they are drawn unmasked.
 3. `ab_diff_spec_facing`, put back at 32, scored 0.35 grey better on Modesto Heights 33 %
    (before the `cf_diff_spec` mask). No factor has been read from its program.
@@ -26,4 +26,4 @@ patches the `MUL`"). What a low exponent still lacks, confidence 85:
 ## Next Steps
 
 1. Read `ab_diff_spec_facing`'s fragment program for a lobe factor.
-2. Give the `AddPicture` entry a specular map, or show the nine slots are never in view.
+2. Give the `AddPicture` entry a specular map, or show the slots are never in view.

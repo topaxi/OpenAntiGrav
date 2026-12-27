@@ -6058,7 +6058,7 @@ program. Confidence 90 (static reads, scores below).
 | Family | Lobe is multiplied by | Where it rides |
 |---|---|---|
 | `mt_diffuse_specular`, `pb_diffusealfa4opacity_specscalar` | the `_s` map, sampler `0x152839b8` | third binding, as `d_s_n_r`'s map |
-| `cf_diff_spec` | `SpecularTexture` | the same |
+| `cf_diff_spec`, `base_diffusespecular` (the same programs) | `SpecularTexture` | the same |
 | `art2_basic` | its own picture's colour | the same |
 | `outersurround01` | the picture's alpha times `0x9fc347ff`, zero on the adverts it also dresses | `spec_mult` |
 
@@ -6067,10 +6067,10 @@ program. Confidence 90 (static reads, scores below).
 at 32 (`light_inputs::UNMASKED`): at its authored 1 Vineta K Reverse's 83 % place scored 0.15
 grey worse.
 
-Nine `cf_diff_spec` slots on Modesto Heights (7) and Amphiseum (2) already hold an additive
-picture entry, so their map cannot bind: they draw their authored exponent unmasked, and none of
-those two circuits' places got worse.
+Thirteen slots of that pair of names on Modesto Heights (9) and Amphiseum (4) already hold an
+additive picture entry, so their map cannot bind: they draw their authored exponent unmasked, and
+none of those two circuits' places got worse.
 
-On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.164:
+On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
 69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
 masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.

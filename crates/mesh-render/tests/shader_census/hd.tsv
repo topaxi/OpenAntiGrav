@@ -1,4 +1,4 @@
-004fdd083f19b3ef	generic
+004fdd083f19b3ef	matcher:specular_reflection
 0156ca59e25f2888	matcher:hull_normal
 01720080f33544cc	matcher:hull_normal
 01c217ecadcd787a	generic
@@ -19,7 +19,7 @@
 0a4aa5743ab0b738	generic
 0a5666ab58a14df7	matcher:hull_normal
 0a7c1bbcc6caea4e	matcher:vertex_scroll
-0ae04d4fe1c377ea	generic
+0ae04d4fe1c377ea	matcher:specular_reflection
 0b2efc4fe94de451	generic
 0b678f0c0c2d8020	generic
 0badb542bfd78fc2	matcher:alpha_emissive
@@ -66,6 +66,7 @@
 20332f9c738c9ffe	generic
 20792413a02562e5	generic
 20792413a02562e5	matcher:picture_tint
+20792413a02562e5	matcher:picture_tint+spec_mult
 20792413a02562e5	matcher:spec_mult
 209c6ff4cc25ecc1	matcher:hull_normal
 2144833a5ef28dc3	generic
@@ -85,7 +86,7 @@
 2652597a50ea8b21	generic
 27789b2b54859a78	matcher:spec_mult
 27d90eba0f2f28da	matcher:hull_normal
-28c247f5134d68ca	generic
+28c247f5134d68ca	matcher:specular_reflection
 28e35b31187e9ee2	matcher:layered_ground
 2a53a85789adc3e1	generic
 2a633c69fbeedfba	generic
@@ -164,7 +165,7 @@
 47a6c4ed6fe8cdbe	generic
 47a6c4ed6fe8cdbe	matcher:cap_scroll
 47bed95aed13239c	matcher:hull_normal
-48929cc84561b734	generic
+48929cc84561b734	matcher:specular_reflection
 48ba28926d7625be	matcher:specular_reflection
 495176c0172ac603	generic
 49644510ac93f932	matcher:hull_normal
@@ -277,13 +278,13 @@
 718f44fe11e7bfd9	generic
 71e1c1fb5460e259	generic
 732f47ed6fcbf8f6	matcher:hull_normal
-739de6f974602bf6	generic
+739de6f974602bf6	matcher:specular_reflection
 73ad4e855b9616d8	generic
 7443eb39a037bce5	matcher:uv_overlay
 745c63f8866030b1	generic
 75438ac7b16e3dde	generic
 75508fa4a0b4e074	matcher:ice
-75a075d8843f00fd	generic
+75a075d8843f00fd	matcher:specular_reflection
 7681432f381c2ba7	matcher:window_glass
 778f9a5f3fe6a1c7	generic
 77cc06e072afde04	generic
@@ -393,7 +394,7 @@ a2bf3c7f6b8ea829	generic
 a2ff0f74572833ca	generic
 a375295e30958725	generic
 a454335de4b47b51	generic
-a472ffd645f6f8c7	generic
+a472ffd645f6f8c7	matcher:specular_reflection
 a4e8dc6b762f3efd	matcher:hologram_static2
 a56b9d973c063bf5	generic
 a6f30ee5a67db70b	generic
@@ -442,7 +443,7 @@ b8ac6156117b7f6e	generic
 b9431072ec065d76	generic
 b94f2d81edf019c3	generic
 ba8b53f896689b31	generic
-bac49c53cba5b824	generic
+bac49c53cba5b824	matcher:specular_reflection
 bae2fc8125a9a66e	generic
 bb149383efbee7c9	generic
 bb450f434b291105	matcher:cannon_bolt
@@ -470,7 +471,7 @@ c60c2e50925a4b47	matcher:hull_normal
 c61afc49ac5fc299	generic
 c63946e704c3df19	generic
 c67e4d9e2a53afff	matcher:water
-c6f387aa871dd7c6	generic
+c6f387aa871dd7c6	matcher:specular_reflection
 c7953088c60bce6b	generic
 c79de597bc9d4ff2	generic
 c7bead45525edfcd	matcher:water
@@ -547,7 +548,7 @@ e26a8ba0f8168afd	generic
 e2720aa1c115da2f	generic
 e3c894cb60f31d95	generic
 e3cc99b031c923b0	generic
-e5550a4702f14c96	generic
+e5550a4702f14c96	unread:specular_reflection
 e5a857af3daed20a	generic
 e5a857af3daed20a	matcher:cap_scroll
 e61211b496e49fa0	generic
@@ -556,7 +557,7 @@ e630e892203e6869	matcher:hull_normal
 e6a614c25c262c2e	generic
 e6c4f89c578c2ca4	generic
 e79a15ec3b620013	matcher:window_glass
-e7ab1c44609e1aee	generic
+e7ab1c44609e1aee	matcher:specular_reflection
 e7e3aea5066f98b7	matcher:hull_normal
 e8003e619b77dd70	generic
 e8afafee5b08ce40	generic
