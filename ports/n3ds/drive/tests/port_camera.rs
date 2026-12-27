@@ -2,6 +2,7 @@
 
 use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field::Field;
+use n3ds_drive::forced::Forced;
 use oag_display::display::CameraView;
 use oag_gameplay::InputSnapshot;
 use oag_raceplay::race_camera::Picture;
@@ -26,7 +27,7 @@ fn a_consoles_camera_follows_its_craft_and_its_air_brakes_open() {
     let slot = field.race.core.player_slot();
     field.race.core.sim.set_autopilot(true);
     let start = picture(&mut field);
-    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    let seconds = |s: f32| (s / TICK_SECONDS) as u32;
     for _ in 0..seconds(20.0) {
         field.tick(InputSnapshot::EMPTY);
     }
@@ -72,7 +73,7 @@ fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
     let mut field = Field::load(source, &Default::default()).expect("loads");
     let slot = field.race.core.player_slot();
     field.race.core.sim.set_autopilot(true);
-    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    let seconds = |s: f32| (s / TICK_SECONDS) as u32;
     for _ in 0..seconds(8.0) {
         field.tick(InputSnapshot::EMPTY);
     }
@@ -148,7 +149,7 @@ fn a_consoles_camera_shakes_as_its_craft_blows_up() {
     let mut field = Field::load(source, &Default::default()).expect("loads");
     let slot = field.race.core.player_slot();
     field.race.core.sim.set_autopilot(true);
-    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    let seconds = |s: f32| (s / TICK_SECONDS) as u32;
     for _ in 0..seconds(8.0) {
         field.tick(InputSnapshot::EMPTY);
     }
@@ -169,19 +170,20 @@ fn a_consoles_weapon_hit_throws_the_cockpit_static() {
     };
     let source = image.to_str().expect("a path");
     let mut field = Field::load(source, &Default::default()).expect("loads");
-    let slot = field.race.core.player_slot();
     assert!(field.race.cockpit_hit_noise().is_some(), "the noise did not load");
     field.race.core.sim.set_autopilot(true);
-    for _ in 0..(8.0 / TICK_SECONDS as f32) as u32 {
+    for _ in 0..(8.0 / TICK_SECONDS) as u32 {
         field.tick(InputSnapshot::EMPTY);
     }
-    field.race.force_weapon_hit(slot);
+    let mut forced = Forced::default();
+    assert!(forced.take("hit@1"), "the test word");
+    forced.apply(&mut field, 1);
     field.tick(InputSnapshot::EMPTY);
     assert!(field.race.cockpit_hit_running_for_tests(), "the hit armed nothing");
     assert!(field.race.cockpit_hit_strips().is_none(), "drawn from behind");
     field.race.set_camera_view(CameraView::Internal);
     assert!(field.race.cockpit_hit_strips().is_some(), "not drawn in the cockpit");
-    for _ in 0..(1.0 / TICK_SECONDS as f32) as u32 {
+    for _ in 0..(1.0 / TICK_SECONDS) as u32 {
         field.tick(InputSnapshot::EMPTY);
     }
     assert!(!field.race.cockpit_hit_running_for_tests(), "it never ended");
@@ -196,15 +198,16 @@ fn a_consoles_wreck_is_watched_from_the_circuits_own_camera() {
     };
     let source = image.to_str().expect("a path");
     let mut field = Field::load(source, &Default::default()).expect("loads");
-    let slot = field.race.core.player_slot();
     field.race.core.sim.set_autopilot(true);
-    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    let seconds = |s: f32| (s / TICK_SECONDS) as u32;
     for _ in 0..seconds(8.0) {
         field.tick(InputSnapshot::EMPTY);
     }
     let chased = picture(&mut field);
     assert!(!field.race.off_craft_camera(), "off the craft before anything");
-    field.race.core.sim.force_destroy(slot);
+    let mut forced = Forced::default();
+    assert!(forced.take("wreck-own@1"), "the test word");
+    forced.apply(&mut field, 1);
     for _ in 0..seconds(1.0) {
         field.tick(InputSnapshot::EMPTY);
     }
@@ -257,7 +260,7 @@ fn a_consoles_wreck_hands_over_to_the_spectator() {
 }
 
 fn seconds(s: f32) -> u32 {
-    (s / TICK_SECONDS as f32) as u32
+    (s / TICK_SECONDS) as u32
 }
 
 /// A loaded race eight seconds in, flown by the autopilot.

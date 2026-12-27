@@ -619,6 +619,18 @@ impl Field {
         }
     }
 
+    /// Lands a weapon hit on the person's craft, for a test run.
+    pub fn hit_own(&mut self) {
+        let player = self.race.core.player_slot();
+        self.race.force_weapon_hit(player);
+    }
+
+    /// Destroys the person's craft, for a test run.
+    pub fn wreck_own(&mut self) {
+        let player = self.race.core.player_slot();
+        self.race.core.sim.force_destroy(player);
+    }
+
     /// The heaviest moment of weapon effects a race really has, for a test run: `since` ticks
     /// after its start the nearest craft ahead drops a Bomb, then the person and the two
     /// nearest craft each fire their rockets, half a second apart.

@@ -5,7 +5,7 @@
 //!
 //! The folder holds `version`, `choices.txt` (what the menu offers, with the disc's own
 //! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
-//! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>-<mode>-<weapons>.bin`.
+//! `plans/<circuit>-<class>-<team>-<mode>-<weapons>.bin`.
 
 use n3ds_drive::fx::{effect_entry, shield_entries};
 use oag_raceplay::port_arming::{EffectModel, shield_file};
@@ -273,7 +273,7 @@ fn main() -> Result<()> {
         tuning: mods.clone(),
         ..Choice::default()
     };
-    for folder in ["disc", "handling", "plans", "circuits"] {
+    for folder in ["disc", "plans", "circuits"] {
         std::fs::create_dir_all(out.join(folder))?;
     }
 
@@ -281,7 +281,6 @@ fn main() -> Result<()> {
     let mut circuit_hulls = BTreeSet::new();
     // Everything a race of any choice reads of the disc, recorded over one load of each.
     oag_assets::record::start(Path::new(image));
-    let mut handling = Vec::new();
     let mut sound = Sound::new(sound::RATE);
     // Every team some grid has flown.
     let mut dealt = BTreeSet::new();
@@ -341,12 +340,11 @@ fn main() -> Result<()> {
             dealt.insert(team.id.to_lowercase());
         }
     }
+    // Read for the recorder: a team no field was dealt still needs its numbers in `disc/`.
     for Item { id: team, .. } in &lists.teams {
         let dir = title.race.handling_dir_for(team);
-        let file = disc
-            .archives
+        disc.archives
             .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))?;
-        handling.push((team.clone(), file));
     }
     // And what the menu draws with.
     let shell = n3ds_drive::shell::load(
@@ -487,9 +485,6 @@ fn main() -> Result<()> {
         ..Manifest::default()
     };
     std::fs::write(out.join("disc").join(MANIFEST), manifest.to_text())?;
-    for (team, file) in handling {
-        std::fs::write(out.join(format!("handling/{team}.xml")), file)?;
-    }
 
     // Speed plans, learned here as the console would learn them. The original's driver reads
     // none on a closed lap; a forked circuit's routes still need theirs.
