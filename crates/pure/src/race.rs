@@ -133,7 +133,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_frame: None,
     zoom_ring: None,
     borrows_zoom_ring: true,
-    game_options: oag_title::race::GameOptions::NONE,
+    // Pure's own list has no Multiplayer Tags row and draws its tags always; ours offers
+    // the switch, on by default.
+    game_options: oag_title::race::GameOptions {
+        multiplayer_tags: true,
+        ..oag_title::race::GameOptions::NONE
+    },
     zone_stage_textures: None,
     zone_fallback: None,
     // `None` for the same reason as Pulse's.

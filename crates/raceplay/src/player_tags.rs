@@ -11,15 +11,48 @@ use crate::SimRace;
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_hud::PlayerTag;
-use oag_hud::player_tags::{alpha, anchor, in_view_row, step_fade};
+use oag_hud::player_tags::{alpha, anchor, in_view_row, printed, scale, step_fade};
+use oag_title::player_tags::TagLaw;
 
 use crate::Race;
 
+/// What a race writes over other craft: the name tags and the look-back markers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TagSettings {
+    /// [`Race::set_player_tags`].
+    pub multiplayer: bool,
+    /// [`Race::set_player_tag_law`].
+    pub law: Option<TagLaw>,
+    /// [`Race::set_rear_markers`].
+    pub rear_markers: bool,
+}
+
 impl Race {
+    pub fn set_tags(&mut self, tags: TagSettings) {
+        self.set_player_tags(tags.multiplayer);
+        self.set_player_tag_law(tags.law);
+        self.set_rear_markers(tags.rear_markers);
+    }
+
+    /// Whether the player wants look-back markers (`REAR MARKERS`). Read only on a title
+    /// whose look back takes the HUD off; the others always draw their own.
+    pub fn set_rear_markers(&mut self, on: bool) {
+        for hud in &mut self.view.huds {
+            hud.rear_markers_on = on;
+        }
+    }
+
     /// Whether multiplayer tags are drawn (Pulse's `Multiplayer Tags`). Off, every view's
     /// readout carries none. Display state, so the frame loop may set it every frame.
     pub fn set_player_tags(&mut self, on: bool) {
         self.view.player_tags_on = on;
+    }
+
+    /// The title's tag law (`oag_title::HudLayouts::player_tags`).
+    pub fn set_player_tag_law(&mut self, law: Option<TagLaw>) {
+        for hud in &mut self.view.huds {
+            hud.tag_law = law;
+        }
     }
 }
 
@@ -35,17 +68,35 @@ impl RaceSim {
 }
 
 impl SimRace {
+    /// Whether this is one person's race against the computer, here and not over a network.
+    pub(crate) fn single_player(&self) -> bool {
+        self.sim.people <= 1 && self.outcome.seat.is_none()
+    }
+
     /// The name over `slot`'s craft: the one [`Self::set_person_names`] gave it (the lobby's in a
     /// network race, the stored player name for seat 1 in a local one), else `Player N` (a stop
     /// gap; the original's own fallback string is one shared `PLAYER`).
     #[must_use]
     pub fn tag_name(&self, slot: usize) -> String {
+        self.given_name(slot)
+            .unwrap_or_else(|| format!("Player {}", slot + 1))
+    }
+
+    fn given_name(&self, slot: usize) -> Option<String> {
         self.outcome
             .person_names
             .get(slot)
             .filter(|name| !name.is_empty())
             .cloned()
-            .unwrap_or_else(|| format!("Player {}", slot + 1))
+    }
+
+    /// [`Self::tag_name`] as `law` prints it. A law that cuts names short would cut every
+    /// `Player N` to the same letters, so the stop gap is `PN` there.
+    fn printed_tag_name(&self, law: TagLaw, slot: usize) -> String {
+        match self.given_name(slot) {
+            None if law.name_chars.is_some() => format!("P{}", slot + 1),
+            _ => printed(law, &self.tag_name(slot)),
+        }
     }
 }
 
@@ -63,6 +114,9 @@ impl Race {
         if !self.view.player_tags_on || viewer >= MAX_SHIPS {
             return Vec::new();
         }
+        let Some(law) = self.view.huds[viewer].tag_law else {
+            return Vec::new();
+        };
         let primary = viewer == self.core.player_slot();
         let screen = if primary {
             self.view.sight.screen()
@@ -83,13 +137,14 @@ impl Race {
                 let body = self.view.body_between(&self.core, target);
                 let anchor = Vec3::from_array(anchor(body.position.to_array(), fade));
                 let projected = self.view.project_for_sight(&self.core, anchor, screen)?;
-                let alpha = alpha(fade, projected.distance, true);
+                let alpha = alpha(law, fade, projected.distance, true);
                 (alpha > 0.0).then(|| PlayerTag {
                     screen: self
                         .view
                         .hud_point(&self.core, anchor, screen, projected.screen),
                     alpha,
-                    name: self.core.tag_name(target),
+                    name: self.core.printed_tag_name(law, target),
+                    scale: scale(law, projected.distance),
                 })
             })
             .collect();

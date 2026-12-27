@@ -278,6 +278,7 @@ impl Definition {
                 Some("display.ghost_ship_visible") => offered.ship_visible,
                 Some("display.auto_load_ghost") => offered.auto_load,
                 Some("display.multiplayer_tags") => offered.multiplayer_tags,
+                Some("display.rear_markers") => title.race.look_back_hides_hud.value,
                 _ => true,
             });
         }

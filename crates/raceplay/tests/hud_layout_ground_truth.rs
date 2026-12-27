@@ -883,7 +883,7 @@ fn ps2_layouts() -> [&'static str; 5] {
         hud.elimination,
         hud.time_trial,
         hud.zone,
-        hud.player_tags.expect("the tags' layout"),
+        hud.player_tags.expect("the tags' layout").layout,
     ]
 }
 
