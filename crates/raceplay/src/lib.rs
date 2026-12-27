@@ -191,7 +191,7 @@ mod breadcrumbs;
 mod camera;
 pub mod campaign;
 #[cfg(feature = "fx")]
-mod cannon_quads;
+pub mod cannon_quads;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;

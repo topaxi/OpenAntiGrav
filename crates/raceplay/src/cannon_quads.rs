@@ -4,12 +4,23 @@
 
 use oag_core::TickRate;
 use oag_core::math::Vec3;
+use oag_fx::psys::ViewCone;
 use oag_fx::weapon_quads::{geometry, random};
 use oag_mesh::mesh::GpuVertex;
 use oag_title::weapons::CannonLook;
 use oag_weapons::projectile::Projectile;
 
 use crate::{Race, RaceSim};
+
+/// A `sees` for [`Race::port_cannon_quads`] that refuses a quad with no part in `cone`.
+pub fn in_view(cone: ViewCone) -> impl Fn(&[GpuVertex]) -> bool {
+    move |quad| {
+        let corners = || quad.iter().map(|vertex| Vec3::from(vertex.position));
+        let centre = corners().sum::<Vec3>() / quad.len().max(1) as f32;
+        let radius = corners().fold(0.0_f32, |most, corner| most.max(corner.distance(centre)));
+        cone.sees(centre, radius)
+    }
+}
 
 /// How one title draws its rounds.
 pub(crate) struct Style<M> {
@@ -151,5 +162,22 @@ impl Race {
         self.core
             .sim
             .cannon_quads(&style, (right, up), sees, bolt, flash);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A quad ahead of an eye looking down -Z is built; one behind it is not.
+    #[test]
+    fn a_quad_out_of_the_cone_is_refused() {
+        let cone = ViewCone::new(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::NEG_Z, [1.0, 1.0]);
+        let sees = in_view(cone);
+        let quad = |z: f32| {
+            geometry::flash_vertices(Vec3::new(0.0, 0.0, z), Vec3::X, Vec3::Y, 1.0, 0.0, 1.0)
+        };
+        assert!(sees(&quad(-10.0)));
+        assert!(!sees(&quad(10.0)));
     }
 }

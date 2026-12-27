@@ -1,5 +1,5 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
-//! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
+//! (SQUARE on the even ticks), `fire-held`, `hold` (thrust held, no autopilot), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
 //! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
 //! tick (`Field::heavy`), and `wreck@<tick>` destroys the nearest craft ahead at it.
@@ -94,7 +94,11 @@ pub fn launcher() -> bool {
 #[derive(Default)]
 pub struct Script {
     every_other: bool,
+    /// SQUARE down on every tick, which is what fires a Cannon.
+    held_fire: bool,
     back: bool,
+    /// CROSS down on every tick, and no autopilot.
+    pub hold: bool,
     fire: Option<u64>,
     absorb: Option<u64>,
     heavy: Option<u64>,
@@ -116,6 +120,10 @@ impl Script {
         for word in text.split_whitespace() {
             if word == "fire" {
                 script.every_other = true;
+            } else if word == "fire-held" {
+                script.held_fire = true;
+            } else if word == "hold" {
+                script.hold = true;
             } else if word == "back" {
                 script.back = true;
             } else if let Some(tick) = word.strip_prefix("fire@") {
@@ -140,7 +148,9 @@ impl Script {
     /// Whether the file presses or hands over anything: a test's race.
     pub fn drives(&self) -> bool {
         self.every_other
+            || self.held_fire
             || self.back
+            || self.hold
             || self.fire.is_some()
             || self.absorb.is_some()
             || self.give.is_some()
@@ -167,8 +177,14 @@ impl Script {
 
     /// `pad` with what the script holds at `tick` added.
     pub fn press(&self, mut pad: Pad, tick: u64) -> Pad {
-        if (self.every_other && tick.is_multiple_of(2)) || self.fire == Some(tick) {
+        if self.held_fire
+            || (self.every_other && tick.is_multiple_of(2))
+            || self.fire == Some(tick)
+        {
             pad.held |= Button::Square.bit();
+        }
+        if self.hold {
+            pad.held |= Button::Cross.bit();
         }
         if self.back {
             pad.held |= Button::Triangle.bit();

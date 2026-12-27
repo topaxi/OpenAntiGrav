@@ -330,10 +330,10 @@ fn fly_itself(session: &mut Session) {
     });
 }
 
-/// A test file's `<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>] [give=<weapon>]`, run as `oag-game --race`
+/// A test file's `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [give=<weapon>]`, run as `oag-game --race`
 /// runs the same: the autopilot flies the person's craft (`--autopilot`), or with `hold`
 /// thrust is held (`--hold cross`); `back` also holds the rear view, `fire` presses square
-/// on the even ticks (`--press square`), `fire@` on that tick alone (as an `--input-script`
+/// on the even ticks (`--press square`), `fire-held` holds it, as a Cannon needs, `fire@` on that tick alone (as an `--input-script`
 /// does), `absorb@` circle likewise, and `give` keeps the pickup slot full (`--give`).
 fn fly_test(session: &mut Session, asked: &str) {
     session.field.leave_no_record();
@@ -345,6 +345,7 @@ fn fly_test(session: &mut Session, asked: &str) {
         match word {
             "hold" => (hold, held) = (true, held | Button::Cross.bit()),
             "back" => held |= Button::Triangle.bit(),
+            "fire-held" => held |= Button::Square.bit(),
             "fire" => pressed |= Button::Square.bit(),
             _ if word.starts_with("fire@") => once = word[5..].parse().ok(),
             _ if word.starts_with("absorb@") => absorb = word[7..].parse().ok(),
