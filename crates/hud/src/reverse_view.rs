@@ -194,6 +194,8 @@ fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alph
         [x - BOX_HALF, y + BOX_HALF],
         [x + BOX_HALF, y + BOX_HALF],
     ];
+    // The box's blend class, which Pulse's hexagon takes too: the same white over the same road.
+    let mut blend = None;
     for (i, name) in brackets.iter().enumerate() {
         let Some(placed) = model_art(cx, name) else {
             continue;
@@ -206,6 +208,7 @@ fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alph
             rotation: oag_race::sight::BRACKET_ROTATIONS[i],
             blend: placed.blend,
         });
+        blend = placed.blend;
     }
     if marker.armed {
         // Under the box: beside it, a rival's marker can stand on either side.
@@ -215,7 +218,7 @@ fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alph
             ICON_SIDE,
             ICON_SIDE,
         ];
-        armed_icon(frame, cx, slot, color);
+        armed_icon(frame, cx, slot, color, blend);
     }
     let Some(label) = cx.tag_label else {
         return;
@@ -302,36 +305,47 @@ pub fn white_mask(src: &str, width: u32, height: u32, rgba: &[u8]) -> DecodedIma
 
 /// The title's own empty pickup slot fitted into `slot`: the grid model behind Pure's icons,
 /// or Pulse's [`EMPTY_SLOT`] sprite. It says that a craft is armed and not with what.
-fn armed_icon(frame: &mut Frame, cx: &Context<'_>, slot: [f32; 4], color: [f32; 4]) {
-    if let Some(name) = cx.art.pickup_icon_backdrop_model {
-        let mask = cx
+fn armed_icon(
+    frame: &mut Frame,
+    cx: &Context<'_>,
+    slot: [f32; 4],
+    color: [f32; 4],
+    blend: Option<oag_vex::vex::BlendClass>,
+) {
+    let (uv, rect, blend) = if let Some(name) = cx.art.pickup_icon_backdrop_model {
+        let Some(placed) = cx
             .layout
             .models
             .iter()
             .find(|model| model.name == name)
-            .and_then(|model| cx.sheet.get(&mask_src(&model.src)));
-        if let Some(placed) = mask {
-            // As wide as the slot, at the picture's own shape.
-            let [x, y, side, _] = slot;
-            let height = side * placed.height as f32 / placed.width.max(1) as f32;
-            frame.sprites.push(Draw::BlendedSprite {
-                rect: [x, y + (side - height) * 0.5, side, height],
-                uv: uv_of(placed),
-                color,
-                rotation: 0.0,
-                blend: None,
-            });
-        }
-    } else if let Some(sprite) = sprite_named(cx, EMPTY_SLOT) {
-        let placed = Sprite {
-            rect: slot,
-            color,
-            ..sprite.clone()
+            .and_then(|model| cx.sheet.get(&mask_src(&model.src)))
+        else {
+            return;
         };
-        frame
-            .sprites
-            .extend(crate::draw::sprite_draw(&placed, cx.sheet));
-    }
+        // As wide as the slot, at the picture's own shape, and source-over.
+        let [x, y, side, _] = slot;
+        let height = side * placed.height as f32 / placed.width.max(1) as f32;
+        (
+            uv_of(placed),
+            [x, y + (side - height) * 0.5, side, height],
+            None,
+        )
+    } else {
+        let Some(sprite) = sprite_named(cx, EMPTY_SLOT) else {
+            return;
+        };
+        let Some(placed) = cx.sheet.get(&sprite.src) else {
+            return;
+        };
+        (placed.sheet_rect(sprite.uv), slot, blend)
+    };
+    frame.sprites.push(Draw::BlendedSprite {
+        rect,
+        uv,
+        color,
+        rotation: 0.0,
+        blend,
+    });
 }
 
 #[cfg(test)]
