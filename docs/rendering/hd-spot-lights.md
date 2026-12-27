@@ -17,12 +17,48 @@ Read on 2026-12-27.
   (`crates/rcs/tests/rcsmodel_ground_truth.rs`).
 - The cookie is a 512x512 DXT1 radial grey disc (`spot_single_01.gtf`), authored per circuit.
 
-## Colour (confidence 80)
+## Colour: only the first record is scaled (confidence 90)
 
-Each frame `FUN_00410f70` (called by the scene's frame preparation at `0x003aa888`) sets each
-light's colour to the authored colour times `Lighting.Spotlight colour scale`, and its `w` to
-`Lighting.Spotlight specular scale`. Both are per circuit: 2.0 on Metropia, 0.8 on Chenghou
-Project, specular 1.0 on both.
+`Lighting.Spotlight colour scale` (2.0 on Metropia and Moa Therma, 0.8 on Chenghou Project, 1.0 on
+Anulpha Pass) reaches **record 0 of the circuit's table and no other**. `FUN_00410f70` runs each
+frame and, per record, multiplies the colour in place by the previous scale's inverse (one global
+at `+0x8d10`, loaded at `0x00411bcc`) and by the current scale, then stores `1 / scale` back to
+that global (`0x00411d24`) inside the loop (`0x00411b80`-`0x00411db0`). Record 0 takes the global
+the last frame left, which cancels; every later record takes the value its predecessor just
+stored, which cancels too. The one write that does not cancel is record 0's on the first frame,
+where the global still holds 1. The same pass writes `Lighting.Spotlight specular scale` into
+every record's `w`.
+
+Read on the running original on 2026-12-27:
+
+| Circuit | Record 0 in RAM | Later records | Disc |
+| --- | --- | --- | --- |
+| Chenghou Project Reverse | (0.68, 0.664, 0.64) | (0.85, 0.83, 0.80), all nine | (0.85, 0.83, 0.80), all ten |
+| Moa Therma Reverse | 1.44 grey | none | 0.72 grey |
+
+The colour constant patched into the Chenghou frame's spot programs is (0.85, 0.82994, 0.79985)
+for lamp 5.
+
+The global outlives a circuit, so after a race on another circuit record 0 would take
+`scale / previous scale`. The engine reproduces the first race after boot.
+
+## The cookie is decoded (confidence 90)
+
+The spot programs' cookie sampler has `SET_TEXTURE_ADDRESS` `0x60750505`: the gamma nibble (bits
+20-23) is 7, so the hardware decodes R, G and B from sRGB before filtering, as it does for the
+albedo (`0x60710101`). A texel of 148 of 255 therefore throws 0.30 of the light, not 0.58. The
+block the shader reads holds the decoded value in 16 bits
+(`oag_mesh_render::mesh_render::spot_table`).
+
+## The mag strip takes none (confidence 75)
+
+At Moa Therma Reverse lap-50 the one light passes the view test (`+0xf4` bit 0) and our reader
+finds it listed by the chunks of the mag strip in view, yet all 49 `mageffect08` draws of the
+original's frame run blocks 7, 12 and 14, none of which samples a cookie, and no program of the
+frame's 900 draws samples one. The material ships spot variants (block 37 among them). Painting the
+lamp (80, 0, 0) on the running game adds no red to the picture. The engine gives `mageffect08` no
+spot light (`oag_mesh::mesh::takes_spots`). What in the original's selection refuses it is not
+read, and no other material was checked this way.
 
 ## The program's sum (confidence 85)
 
@@ -30,7 +66,7 @@ Read from the `Spot1SVC0` and `Spot2SVC1` fragment blocks of `diffuse_normal_spe
 (`SpotN` in a variant's name is the number of lights it samples):
 
     l = normalize(light - P)
-    S = cookie(P) * colour * (q.w >= 0) * atten * shadow
+    S = linear(cookie(P)) * colour * (q.w >= 0) * atten * shadow
     diffuse  += S * sat(N.l)                          (the pre-albedo sum)
     specular += S * colour.w * sat(N.h)^32 * sat(8 N.l)   (under the gloss alpha, as the sun's is)
 
@@ -68,22 +104,22 @@ Wired as a per-view mask. On the 144 HD tour poses it changes no pixel (2026-12-
 whose sphere misses the view reaches anything drawn at those poses. A mask forced to zero does
 remove the light, so the word reaches the shader.
 
-### What does not fit yet
+### Against the original
 
-Lit surfaces read about 1.3 times the original's at Metropia lap-83: mean grey 189 against 140 on
-the right barrier near the craft, 106 against 82 on the lit road and wall to the left. No cause is
-read, and nothing is tuned to close it.
+Mean grey of a patch of each frame, at 1920x1080, on 2026-12-27:
 
-At Chenghou Project Reverse lap-50 the road tens of units ahead stays brighter than the original's
-(mean grey 62 against 43 far, 32 against 21 mid). Lights 6 and 7 there are about 47 and 86 units
-from the craft and, with the distance at 1, reach the road they are listed on. The program gives no
-distance term to explain the fade; the cookie, the cone and the per-light shadow map are the
-places left to read.
+| Place and patch | Original | No spot light | Ours |
+| --- | --- | --- | --- |
+| Metropia lap-83, road left | 78 | 23 | 79 |
+| Metropia lap-83, road right | 79 | 33 | 80 |
+| Metropia lap-83, right barrier | 73 | 20 | 74 |
+| Chenghou Project Reverse lap-50, road left | 88 | 30 | 88 |
+| Chenghou Project Reverse lap-50, road right | 78 | 29 | 77 |
+| Chenghou Project Reverse lap-50, road ahead | 49 | 54 | 50 |
 
-Moa Therma Reverse lap-50 is worse with the light than without (mean grey 7.07 to 11.12): ours
-lights a wall panel and a strip of road beside the craft that the original leaves dark. The one
-light there is 78 units away, inside its radius and the view. The per-light shadow map, not drawn
-here, is the unread candidate.
+Over the 144 HD tour places, six move by more than 0.3 mean-grey error and none ends further
+from the original than it was without the light. Metropia lap-83 goes from 32.0 to 8.9,
+Chenghou Project Reverse lap-50 from 17.3 to 3.8.
 
 ## What is ours
 
@@ -93,8 +129,13 @@ table is a uniform of up to 32 lights plus the cookie's authored 64x64 mip
 
 ## Not drawn yet
 
-- **The craft's shadow from a spot light.** The `shadow` factor above is a per-light shadow map
-  that only craft cast (`RenderSpotShadowMaps`); the engine takes it as 1.
+- **The craft's shadow from a spot light.** The `shadow` factor above is a depth map the engine
+  takes as 1. What a Chenghou frame showed on 2026-12-27 (confidence 80):
+  - a 1024x1024 `DEPTH16` linear target (RSX format `0xb2`, at `0x2387600` in that frame);
+  - rendered once a frame by 38 depth-only draws (108-145), before the scene;
+  - sampled by the spot programs with the same projective coordinates as the cookie, so through
+    the light's own matrix;
+  - a light with no map binds a 2x2 `DEPTH24_D8` placeholder.
 - The per-frame visibility test on each light (record `+0xf4`), which only skips lights off screen,
   and the sphere test that chunks with render-block flags `0xC0` make (no such chunk on Metropia
   or Chenghou).
@@ -105,7 +146,8 @@ table is a uniform of up to 32 lights plus the cookie's authored 64x64 mip
   `textureSpot*` or `Spot0` name occurs in any of 2048's 2,452 `.rcsmaterial` and 1,174
   `.rcsmodel` files or Omega's 23,697 and 1,272 (a `fogColour` control is found in them). Both
   executables (`eboot-vita-2048-eu-v104`, `eboot-ps4-omega-eu-v107`) keep a `SpotLight` class
-  string whose use is not read. Nothing is wired for them.
+  string whose use is not read. Nothing is wired for them, and the colour, cookie and mag strip
+  laws above have no table to act on there.
 
 The craft's own hull takes no spot light here: ship chunks list none. Whether the original's hull
 programs sample them is not read.

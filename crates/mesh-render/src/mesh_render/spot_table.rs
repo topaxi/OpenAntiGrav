@@ -15,7 +15,20 @@ pub const VISIBILITY_OFFSET: u64 = 4;
 
 /// Bytes of the block: the count, [`MAX_SPOTS`] lights and the cookie.
 pub const SPOT_TABLE_BYTES: u64 =
-    (16 + MAX_SPOTS * VEC4S_PER_LIGHT * 16 + COOKIE_SIZE * COOKIE_SIZE) as u64;
+    (16 + MAX_SPOTS * VEC4S_PER_LIGHT * 16 + COOKIE_SIZE * COOKIE_SIZE * 2) as u64;
+
+/// A cookie texel as the original samples it: its sampler decodes sRGB before filtering
+/// (`docs/rendering/hd-spot-lights.md`, "The cookie is decoded"), kept in 16 bits so the
+/// darks survive.
+fn linear(texel: u8) -> u16 {
+    let c = f32::from(texel) / 255.0;
+    let l = if c <= 0.040_45 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    };
+    (l * 65_535.0).round() as u16
+}
 
 /// One light as the block states it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,7 +36,8 @@ pub struct SpotEntry {
     pub position: [f32; 3],
     pub outer: f32,
     pub inverse_range: f32,
-    /// Already scaled by the circuit's `Lighting.Spotlight colour scale`.
+    /// As the circuit's program constant holds it, any `Lighting.Spotlight colour scale`
+    /// already applied.
     pub colour: [f32; 3],
     /// `Lighting.Spotlight specular scale`.
     pub specular_scale: f32,
@@ -58,8 +72,8 @@ pub fn words(lights: &[SpotEntry], cookie: &[u8]) -> Vec<u32> {
         }
     }
     let base = 4 + MAX_SPOTS * VEC4S_PER_LIGHT * 4;
-    for (i, texels) in cookie.as_chunks::<4>().0.iter().enumerate() {
-        out[base + i] = u32::from_le_bytes([texels[0], texels[1], texels[2], texels[3]]);
+    for (i, &[first, second]) in cookie.as_chunks::<2>().0.iter().enumerate() {
+        out[base + i] = u32::from(linear(first)) | u32::from(linear(second)) << 16;
     }
     out
 }

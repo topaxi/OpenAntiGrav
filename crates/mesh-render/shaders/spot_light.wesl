@@ -12,8 +12,8 @@ const COOKIE: i32 = 64;
 
 fn cookie_texel(x: i32, y: i32) -> f32 {
     let at = u32(clamp(y, 0, COOKIE - 1) * COOKIE + clamp(x, 0, COOKIE - 1));
-    let word = spot_table.gobo[at >> 4u][(at >> 2u) & 3u];
-    return f32((word >> ((at & 3u) * 8u)) & 0xffu) / 255.0;
+    let word = spot_table.gobo[at >> 3u][(at >> 1u) & 3u];
+    return f32((word >> ((at & 1u) * 16u)) & 0xffffu) / 65535.0;
 }
 
 // Bilinear, clamped to the edge, as the original's sampler state is.

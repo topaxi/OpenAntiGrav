@@ -14,11 +14,17 @@ pub fn words(set: Option<&SpotSet>) -> Option<Vec<u32>> {
     let lights: Vec<SpotEntry> = set
         .lights
         .iter()
-        .map(|light| SpotEntry {
+        .enumerate()
+        .map(|(index, light)| SpotEntry {
             position: light.position,
             outer: light.outer,
             inverse_range: light.inverse_range,
-            colour: std::array::from_fn(|i| light.colour[i] * set.colour_scale[i]),
+            // The original's per-frame pass scales only the table's first record
+            // (`docs/rendering/hd-spot-lights.md`, "Colour").
+            colour: match index {
+                0 => std::array::from_fn(|i| light.colour[i] * set.colour_scale[i]),
+                _ => light.colour,
+            },
             specular_scale: set.specular_scale,
             proj: light.proj,
         })
@@ -53,6 +59,32 @@ pub fn visible(spheres: &[(Vec3, f32)], frustum: &Frustum) -> u32 {
 mod tests {
     use super::*;
     use oag_core::math::Mat4;
+
+    /// Chenghou's authored colour under its 0.8 scale: the first record is scaled and the
+    /// second is not.
+    #[test]
+    fn only_the_first_light_takes_the_circuits_colour_scale() {
+        let light = oag_rcs::rcsmodel::SpotLight {
+            position: [0.0; 3],
+            proj: [[0.0; 4]; 4],
+            colour: [0.85, 0.83, 0.8],
+            outer: 30.0,
+            inverse_range: 0.2,
+            cone_angle: std::f32::consts::FRAC_PI_2,
+            cookie: String::new(),
+            id: 0,
+        };
+        let set = SpotSet {
+            lights: vec![light.clone(), light],
+            cookie: vec![0; spot_table::COOKIE_SIZE.pow(2)],
+            colour_scale: [0.8; 3],
+            specular_scale: 1.0,
+        };
+        let words = words(Some(&set)).expect("a table");
+        // Four header words, then seven vec4s a light; the colour is the second vec4.
+        let red = |k: usize| f32::from_bits(words[4 + k * 28 + 4]);
+        assert_eq!([red(0), red(1)], [0.85 * 0.8, 0.85]);
+    }
 
     #[test]
     fn a_light_whose_sphere_misses_the_frustum_loses_its_bit() {

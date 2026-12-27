@@ -413,6 +413,28 @@ fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
         (0, 0, 0),
         "a light outside the view lights nothing"
     );
+    // The original decodes the cookie from sRGB, so a texel of 148 throws 0.2961 of the
+    // colour, not 148/255 of it.
+    let through = |cookie: u8, scale: f32| {
+        let entry = SpotEntry {
+            colour: COLOUR.map(|c| c * scale),
+            ..entry
+        };
+        let words = spot_table::words(&[entry], &[cookie; spot_table::COOKIE_SIZE.pow(2)]);
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(&words[..]),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_with(&device, &queue, &listed, black_rig(), maps)
+    };
+    let (grey, decoded) = (through(148, 1.0), through(255, 0.2961));
+    assert!(
+        grey[..3]
+            .iter()
+            .zip(&decoded[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 1),
+        "a cookie texel of 148 drew {grey:?}, its linear value {decoded:?}"
+    );
 }
 
 /// Identity camera and model, so clip space is model space.

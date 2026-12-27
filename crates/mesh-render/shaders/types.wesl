@@ -500,5 +500,5 @@ struct SpotTable {
     count: vec4<u32>,
     lights: array<SpotEntry, 32>,
     // The circuit's cookie, 64x64 texels of one channel, four to a word.
-    gobo: array<vec4<u32>, 256>,
+    gobo: array<vec4<u32>, 512>,
 }

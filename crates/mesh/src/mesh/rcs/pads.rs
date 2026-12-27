@@ -583,7 +583,7 @@ pub(super) fn emit_chunk(
                     vertex_light: vertex_light.as_deref(),
                     indices: &indices,
                     chunk: u32::try_from(chunk_index).ok(),
-                    spot_bound: crate::mesh::spot_bound(mesh.spot_lights),
+                    spot_bound: crate::mesh::spot_set::chunk_bound(model, mesh),
                 },
                 &anim_node::Placement::STATIC,
                 None,
