@@ -80,25 +80,6 @@ pub fn draws_mesh(title: &oag_title::Title, kind: oag_ui_screens::picker::Kind) 
         || draws_circuit_model(title.front_end, kind)
 }
 
-/// The archive entry a circuit's selection screen draws as its model.
-///
-/// Pulse's is the outline ribbon, `<location>\FE\forward.vex` or
-/// `reverse.vex`. A title with a [`oag_title::FrontEnd::circuit_models`]
-/// table (HD) names each circuit's own scene, and a circuit with no row has
-/// no model: `None`, and the screen draws nothing for it.
-#[must_use]
-pub fn track_entry(
-    front_end: &oag_title::FrontEnd,
-    location: &str,
-    reversed: bool,
-) -> Option<String> {
-    if !front_end.draws_circuit_models() {
-        let run = if reversed { "reverse" } else { "forward" };
-        return Some(format!(r"{location}\FE\{run}.vex"));
-    }
-    front_end.circuit_model(location)
-}
-
 /// Draws the race's own hull ([`oag_raceplay::ship_select::hull::RaceHull::own_hull`]) on the front-end twin `model` read from
 /// `entry`, with the flaps on its own hinges: `true` where it did, so the caller does not seat
 /// them again. Each file that does not fit is a `warn`, as in a race.

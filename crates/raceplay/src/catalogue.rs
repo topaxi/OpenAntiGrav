@@ -102,7 +102,7 @@ pub fn race_laps_on(
     lineage_laps(title, circuit, mode, class).or_else(|| race_laps(mode, class))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// Lays a title's circuits out the way Wipeout HD/Fury's `Track Creation`
 /// grid does: every forward circuit in list order, then every reverse one in
 /// the same order, and the number of columns that makes (`0` where the two
@@ -164,7 +164,7 @@ pub fn direction_rows(
     (out, columns)
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// The sheet name of `track`'s own emblem, for a title whose track screen
 /// draws one (`oag_title::FrontEnd::track_select`) and `None` for the rest.
 #[must_use]
@@ -175,7 +175,7 @@ pub fn track_emblem(title: &oag_title::Title, track: &Track) -> Option<String> {
         .then(|| oag_ui_screens::picker::hd::track::emblem_src(&track.location))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "ship-select")]
 /// The sheet name of `track`'s white icon, the picture its hexagon carries in
 /// HD's `Track Creation` grid, on the titles whose track screen has one.
 #[must_use]

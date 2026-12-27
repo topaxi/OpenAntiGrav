@@ -92,7 +92,11 @@ pub(super) fn track_entries(
                     },
                 },
                 title.front_end.and_then(|front_end| {
-                    crate::preview::track_entry(front_end, &track.location, track.reversed)
+                    oag_raceplay::ship_select::show::track_entry(
+                        front_end,
+                        &track.location,
+                        track.reversed,
+                    )
                 }),
             )
         })

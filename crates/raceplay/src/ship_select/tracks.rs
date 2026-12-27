@@ -34,7 +34,7 @@ pub fn zone_panel_rows(title_name: &str, entry_name: &str, store: &Store) -> [St
 }
 
 /// The screen as this race opens it.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct TrackPage<'a> {
     pub title: &'static Title,
     pub layout: &'a Layout,

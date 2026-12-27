@@ -106,7 +106,7 @@ impl PreviewSource {
     /// wrong picture survives review.
     ///
     /// `None` for a circuit its title draws no model for - see
-    /// [`crate::preview::track_entry`].
+    /// [`oag_raceplay::ship_select::show::track_entry`].
     fn entry_name(
         &self,
         ship_hull: Option<&str>,
@@ -115,7 +115,7 @@ impl PreviewSource {
         match self {
             Self::Track {
                 location, reversed, ..
-            } => crate::preview::track_entry(front_end?, location, *reversed),
+            } => oag_raceplay::ship_select::show::track_entry(front_end?, location, *reversed),
             Self::Ship {
                 own_entry: Some((entry, _)),
                 ..
