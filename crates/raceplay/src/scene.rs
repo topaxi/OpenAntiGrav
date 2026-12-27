@@ -43,6 +43,8 @@ mod wake;
 pub(crate) use record::{TRACK_STAGES, TrackStage, track_blended};
 mod caustic;
 mod closing;
+#[cfg(test)]
+mod msaa_tests;
 mod ribbons;
 mod scene_blocks;
 mod scratch;
