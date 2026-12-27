@@ -368,8 +368,11 @@ Two traps, both seen: reading a probe a fixed 0.3 s after one write (nine ticks,
 pose walked 27 units down the track; and working out ours' attitude at the moved pose leaves the body unheld for some seconds, after which the
 first moves are stray (-0.21 where the settled answer is 0), which made the pose alternate between two heights for ever.
 
-The eleven places taken again with it (2026-12-27, one Vita3K v0.2.1 4285 boot per circuit; mean absolute grey difference against ours, best
-whole-picture shift in px; ours built at `2bd5089`):
+The eleven places taken again with the rested pose (2026-12-27, Vita3K v0.2.1 4285; mean absolute grey difference against ours, best
+whole-picture shift in px; ours built at `2bd5089`).
+Subway was taken with the method above. The other ten were taken with its first form (the median of three single writes, each read at the
+first move, shifting the whole 3-D step): their off-axis part, `pose - pose_requested` less its share along up, is at most 0.063 units
+(Capital Reach lap-83; Queens Mall 0.020, Rockway lap-83 0.014, 0.000 at the rest):
 
 | Place | Drift before | Moved along up | Grey before | Grey after | Shift before (x, y) |
 | --- | --- | --- | --- | --- | --- |
@@ -385,7 +388,11 @@ whole-picture shift in px; ours built at `2bd5089`):
 | Capital Reach lap-83 | 0.40 | 0.877 | 19.2 | 18.3 | 0, 0 |
 | Rockway Stadium lap-83 | 0.33 | 0.785 | 20.7 | 18.5 | 0, 0 |
 
-After: drift at most 0.0002 and shift (0, 0) at all eleven. So the camera needed no separate fix. The pairs before had a different grab time and
+After: drift at most 0.0002 and shift (0, 0) at all eleven. So the camera needed no separate fix.
+Not settled by this: Sol lap-33's red and white panels are still dim in the original and bright in ours, and no `--world-clock-offset` from
+-30 to +30 s changes them in ours. Rockway Stadium lap-67 matches best 3 s past the clock read (whole-picture grey 13.9 to 12.0, repeating
+every 25 s), so its clock read or our phase is off by that much. Four places outside the eleven had drift past 0.05 before and were not
+taken again: Unity Square lap-83 (0.133), Downtown lap-83 (0.122), Talon's Junction lap-67 (0.098), Tech De Ra lap-33 (0.071). The pairs before had a different grab time and
 world clock each, so a grey change mixes the pose with the animation phase where the shift was already 0.
 
 **Booting Vita3K for this**: it hangs on the Sony card or stops at 56 % of a race load on many boots, far more under a load average past 25;
