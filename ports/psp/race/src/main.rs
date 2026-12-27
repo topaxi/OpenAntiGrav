@@ -185,6 +185,24 @@ fn recorded(data: &SceCtrlData) -> Pad {
     }
 }
 
+/// [`recorded`] for a menu: where MENU BACK makes the triangle leave, it and the circle are
+/// read as each other, so that every screen keeps leaving on its own circle.
+fn menu_pad(data: &SceCtrlData, triangle_leaves: bool) -> Pad {
+    let mut pad = recorded(data);
+    if triangle_leaves {
+        let (circle, triangle) = (Button::Circle.bit(), Button::Triangle.bit());
+        let held = pad.held;
+        pad.held &= !(circle | triangle);
+        if held & circle != 0 {
+            pad.held |= triangle;
+        }
+        if held & triangle != 0 {
+            pad.held |= circle;
+        }
+    }
+    pad
+}
+
 /// A figure every tenth, so that a long load is not taken for a hang.
 fn progress(done: usize, of: usize) {
     let tenth = (of / 10).max(1);

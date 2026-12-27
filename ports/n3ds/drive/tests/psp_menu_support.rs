@@ -59,6 +59,7 @@ fn the_psp_would_show_these_rows() {
             "audio: BACK",
             "controls: SIDESHIFT",
             "controls: PILOT ASSIST",
+            "controls: MENU BACK",
             "controls: BACK",
             "licences: COMPONENT",
             "licences: BACK",

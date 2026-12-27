@@ -20,6 +20,7 @@ serves setting:audio.music_order
 serves setting:audio.music_volume
 serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
+serves setting:controls.menu_back
 serves setting:controls.scheme
 serves setting:display.hud_style
 serves setting:graphics.camera_view
@@ -78,7 +79,6 @@ lacks setting:benchmark.frame_limit no benchmark runs on a console yet
 lacks setting:benchmark.mods no benchmark runs on a console yet
 lacks setting:benchmark.preset no benchmark runs on a console yet
 lacks setting:benchmark.vsync no benchmark runs on a console yet
-lacks setting:controls.menu_back the pause and results screens take the console's own back
 lacks setting:controls.rumble no rumble motor
 lacks setting:controls.touch_go_zones no touch screen
 lacks setting:controls.touch_opacity no touch screen

@@ -5,6 +5,7 @@ use oag_display::display::CameraView;
 use oag_gameplay::ControlScheme;
 use oag_gameplay::triggers::TriggerMode;
 use oag_physics::pilot_assist::Level;
+use oag_title::prompts::{MenuBack, MenuButtons, Prompt};
 use oag_ui::menu::{Menu, Value};
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +88,9 @@ pub struct Pilot {
     /// The TRIGGERS row, as `oag_gameplay::triggers::TriggerMode` spells it.
     #[serde(default = "triggers")]
     pub triggers: String,
+    /// The MENU BACK row, as `oag_title::prompts::MenuBack` spells it.
+    #[serde(default = "menu_back")]
+    pub menu_back: String,
 }
 
 impl Default for Pilot {
@@ -95,6 +99,7 @@ impl Default for Pilot {
             scheme: scheme(),
             pilot_assist: pilot_assist(),
             triggers: triggers(),
+            menu_back: menu_back(),
         }
     }
 }
@@ -109,6 +114,10 @@ fn music_order() -> String {
 
 fn scheme() -> String {
     ControlScheme::default().name().into()
+}
+
+fn menu_back() -> String {
+    MenuBack::default().name().into()
 }
 
 fn triggers() -> String {
@@ -137,6 +146,7 @@ impl Options {
             ("controls.scheme", self.controls.scheme.clone()),
             ("controls.pilot_assist", self.controls.pilot_assist.clone()),
             ("controls.triggers", self.controls.triggers.clone()),
+            ("controls.menu_back", self.controls.menu_back.clone()),
             (
                 "graphics.camera_view",
                 self.graphics.camera_view.to_string(),
@@ -169,6 +179,7 @@ impl Options {
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
             "controls.triggers" => self.controls.triggers = value.into(),
+            "controls.menu_back" => self.controls.menu_back = value.into(),
             "language" => self.language = Some(value.into()),
             "display.hud_style" => self.display.hud_style = Some(value.into()),
             "graphics.hud_safe_area" => {
@@ -190,6 +201,23 @@ impl Options {
     #[must_use]
     pub fn trigger_mode(&self) -> TriggerMode {
         TriggerMode::from_name(&self.controls.triggers).unwrap_or_default()
+    }
+
+    /// The MENU BACK row's choice; a word that names none leaves the default.
+    #[must_use]
+    pub fn menu_back(&self) -> MenuBack {
+        MenuBack::from_name(&self.controls.menu_back).unwrap_or_default()
+    }
+
+    /// Which buttons leave and help on `title`'s `platform`, under the MENU BACK row
+    /// (`oag_title::Title::menu_buttons`).
+    #[must_use]
+    pub fn menu_buttons(
+        &self,
+        title: &oag_title::Title,
+        platform: oag_title::Platform,
+    ) -> MenuButtons {
+        title.menu_buttons(platform, self.menu_back(), Prompt::Triangle)
     }
 
     /// Gives the race that is about to start the pilot's choices. A word that names no
@@ -243,6 +271,7 @@ mod tests {
         assert_eq!(options.controls.scheme, "veteran");
         assert_eq!(options.controls.pilot_assist, "off");
         assert_eq!(options.trigger_mode(), TriggerMode::Airbrakes);
+        assert_eq!(options.menu_back(), MenuBack::Original);
         assert_eq!(options.graphics.camera_view, CameraView::Close);
     }
 
@@ -261,6 +290,7 @@ mod tests {
         assert!(options.change("graphics.camera_view", "far"));
         assert!(options.change("graphics.hud_safe_area", "96"));
         assert!(options.change("controls.triggers", "thrust_brake"));
+        assert!(options.change("controls.menu_back", "triangle"));
         assert!(options.change("display.hud_style", "OFF"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
@@ -272,7 +302,24 @@ mod tests {
         assert_eq!(read.audio.music_order, "random");
         assert_eq!(read.graphics.hud_safe_area, Some(96));
         assert_eq!(read.trigger_mode(), TriggerMode::ThrustBrake);
+        assert_eq!(read.menu_back(), MenuBack::Triangle);
         assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
+    }
+
+    #[test]
+    fn menu_back_reads_as_the_titles_psp_disc_authors_it() {
+        use oag_title::prompts::Prompt;
+        let back = |title, choice: &str| {
+            let mut options = Options::default();
+            options.change("controls.menu_back", choice);
+            let buttons = options.menu_buttons(title, oag_title::Platform::Psp);
+            (buttons.back, buttons.glyph_swap)
+        };
+        let (pulse, pure) = (oag_pulse::TITLE, oag_pure::TITLE);
+        assert_eq!(back(pulse, "original"), (Prompt::Circle, false));
+        assert_eq!(back(pure, "original"), (Prompt::Triangle, false));
+        assert_eq!(back(pulse, "triangle"), (Prompt::Triangle, true));
+        assert_eq!(back(pure, "circle"), (Prompt::Circle, true));
     }
 
     #[test]

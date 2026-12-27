@@ -10,7 +10,7 @@ use oag_raceplay::front::options::Volumes;
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
-use crate::recorded;
+use crate::menu_pad;
 
 /// What one tick's presses asked of the race.
 #[derive(Default)]
@@ -173,7 +173,8 @@ impl<'a> Pausing<'a> {
         note: &mut impl FnMut(&str),
     ) -> Press {
         let mut press = Press::default();
-        recorded(data).snapshot(&mut self.input);
+        let triangle_leaves = self.front.as_deref().is_some_and(Front::triangle_leaves);
+        menu_pad(data, triangle_leaves).snapshot(&mut self.input);
         let start = down.contains(CtrlButtons::START);
         if let Some(board) = &mut self.board {
             let chosen = match board {

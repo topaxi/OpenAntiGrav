@@ -275,6 +275,12 @@ impl Front {
             (&languages, &language),
         );
         let mut naming = Naming::new(settings.player.cleaned(), names);
+        let buttons = settings
+            .options
+            .menu_buttons(title, oag_title::Platform::Psp);
+        if buttons.back == oag_title::prompts::Prompt::Triangle {
+            naming.set_back(Button::Triangle);
+        }
         naming.ask(title, &strings, crate::script::attended());
         let mut legend = legend;
         if let Some(legend) = &mut legend {
@@ -503,6 +509,12 @@ impl Front {
 
     /// One frame's presses; `Some` when START is taken, the picks kept on the card.
     pub fn update(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        let back = if self.triangle_leaves() {
+            Button::Triangle
+        } else {
+            Button::Circle
+        };
+        self.naming.set_back(back);
         self.skin.tick_pulse(1.0 / 60.0);
         if let Some(reader) = &mut self.reading {
             if reader.update(input) == Outcome::Cancelled {
@@ -729,6 +741,18 @@ impl Front {
     /// What the OPTIONS rows hold, for the race about to start: not read back from the card.
     pub fn options(&self) -> Options {
         self.settings.options.clone()
+    }
+
+    /// The buttons of the menus under the MENU BACK row.
+    fn menu_buttons(&self) -> oag_title::prompts::MenuButtons {
+        let title = self.offer.title();
+        let platform = oag_title::Platform::Psp;
+        self.settings.options.menu_buttons(title, platform)
+    }
+
+    /// Whether the triangle leaves a page, and the circle helps.
+    pub fn triangle_leaves(&self) -> bool {
+        self.menu_buttons().back == oag_title::prompts::Prompt::Triangle
     }
 
     /// Takes the view SELECT left a race on, and writes it.
@@ -984,7 +1008,13 @@ impl Front {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
-        let none = Substitution::none();
+        let title = self.offer.title();
+        let substitution = if self.menu_buttons().glyph_swap {
+            use oag_title::prompts::Prompt;
+            Substitution::exchanging(title.prompts, Prompt::Circle, Prompt::Triangle)
+        } else {
+            Substitution::none()
+        };
         let space = self.skin.space();
         let scale = self.settings.options.screen_scale(self.offer.title());
         let list = oag_hud::safe_area::inset_list(list, scale, space);
@@ -994,7 +1024,7 @@ impl Front {
             face_role: self.body_role,
             buttons_atlas: self.atlases[TITLE].as_ref(),
             buttons_role: self.title_role,
-            substitution: &none,
+            substitution: &substitution,
             hud: HudStretch::default(),
         };
         self.screen.clear();

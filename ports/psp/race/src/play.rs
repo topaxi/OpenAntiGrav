@@ -17,7 +17,7 @@ use crate::pause::Pausing;
 use crate::power::{self, Power};
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
-    hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
+    hulls_of, iso, launcher, now, menu_pad, pad, race, scene, script, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -187,7 +187,7 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
             *idle = u32::MAX;
         }
         held = data.buttons;
-        recorded(&data).snapshot(&mut input);
+        menu_pad(&data, front.triangle_leaves()).snapshot(&mut input);
         if power::leaving() {
             front.flush();
             loop {
