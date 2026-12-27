@@ -392,7 +392,8 @@ A `*.track.toml` whose `track.host` is `wipeout-pulse` is a circuit in Pulse's o
 - **Which files**: the CUSTOM survey's own-format files (`oag_game::own_circuits::rows`), with the
   same search path and mods. A mod that is off adds none. A file with `track.titles` leaving out Pulse, or
   one that does not load, is listed dimmed with its reason and cannot be confirmed. A file with no
-  `host` is not listed. A disc circuit costs no more than before.
+  `host` is not listed, and neither is a second file with an id already listed (the debug log names it).
+  A disc circuit costs no more than before.
 - **Which screens**: a track screen that draws an outline mesh over its stills
   (`FrontEnd::preview_meshes` with no `circuit_models`): Pulse, PSP and PS2 alike.
 - **Which modes**: every race-box mode Pulse offers (time trial, speed lap, Zone, single race,

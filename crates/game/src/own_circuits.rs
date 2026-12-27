@@ -2,6 +2,8 @@
 //! (`docs/architecture/menus.md`, "Own circuits in Pulse's Track Creation"): the rows, the
 //! outline built from the track's spline and the stills cut to the disc's card.
 
+use std::path::PathBuf;
+
 use oag_ui_screens::picker::{Details, Entry};
 
 use crate::app::picker_stage::PreviewSource;
@@ -60,12 +62,38 @@ pub(crate) fn raceable(listing: &Listing, title: &oag_title::Title) -> bool {
         && crate::custom_tracks::not_offered(listing, Some(title)).is_none()
 }
 
+/// The files Track Creation lists for `title`, in the scan's order: its own-format files hosted
+/// by it, one per id. A later file with an id already listed is left out: a pick, and a record,
+/// name a circuit by its id.
+fn listed_for<'a>(scan: &'a Scan, title: &oag_title::Title) -> Vec<&'a Listing> {
+    let mut out: Vec<&Listing> = Vec::new();
+    for listing in scan.listed().iter().filter(|l| hosted_by(l, title)) {
+        match out.iter().find(|first| first.id == listing.id) {
+            Some(first) => log::debug!(
+                "{}: not listed, {} has the same id",
+                listing.path.display(),
+                first.path.display()
+            ),
+            None => out.push(listing),
+        }
+    }
+    out
+}
+
+/// The file a launch off `title`'s Track Creation races for the pick `key`: the listed row's.
+pub(crate) fn file_for(scan: &Scan, key: &str, title: &oag_title::Title) -> Option<PathBuf> {
+    listed_for(scan, title)
+        .into_iter()
+        .find(|listing| listing.id == key)
+        .filter(|listing| raceable(listing, title))
+        .map(|listing| listing.path.clone())
+}
+
 /// The finished scan's own-format files whose host is the screen's title, in the scan's order.
 /// Nothing until the scan has finished.
 pub(crate) fn rows(scan: &Scan, listed: &Listed<'_>) -> Vec<Row> {
-    scan.listed()
-        .iter()
-        .filter(|l| hosted_by(l, listed.title))
+    listed_for(scan, listed.title)
+        .into_iter()
         .map(|listing| {
             let reason = listing
                 .problem

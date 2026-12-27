@@ -48,10 +48,7 @@ impl Session {
             return None;
         }
         let title = self.shell.as_ref()?.title;
-        self.custom_tracks
-            .by_key(&self.settings.race.track)
-            .filter(|listing| crate::own_circuits::raceable(listing, title))
-            .map(|listing| listing.path.clone())
+        crate::own_circuits::file_for(&self.custom_tracks, &self.settings.race.track, title)
     }
 
     /// Adds the own circuits to a Track Creation that opened before their scan had finished.
