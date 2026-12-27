@@ -150,9 +150,10 @@ Measured 2026-12-27 (confidence 90). The PS2 carries the pass's code and none of
   replay the very state its tour screenshot was taken from. `scripts/pcsx2-gsdump.py` reads them.
 - **Pictures.** The PCSX2 frames of the same places show a plain road and tunnel.
 
-This engine draws no pass on the PS2 disc (`looks.track_caustic` names the PSP only). Redrawing the
-twelve PS2 tour places of Vostok Reef, six come closer to the PCSX2 frames (white lap 67, RMSE 0.119
-to 0.110; black lap 17, 0.107 to 0.092; black lap 83, 0.097 to 0.084) and none gets worse.
+This engine draws no pass on the PS2 disc (`looks.track_caustic` names the PSP only), and its
+redraws of the twelve PS2 tour places of Vostok Reef show no web. Five come much closer to the
+PCSX2 frames (RMSE: white lap 67, 0.119 to 0.101; black lap 17, 0.107 to 0.086; black lap 33, 0.086
+to 0.069; black lap 83, 0.097 to 0.074; white lap 83, 0.088 to 0.073) and none gets worse.
 
 What the writer of the switch was meant to be is not found: no code writes it.
 
