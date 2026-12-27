@@ -466,6 +466,23 @@ fn check_cell_skill_scales(mut campaigns: Campaigns) {
             }
         }
     }
+    // HD's 35 move on every rung, Fury's 52 on two and 50 on the third.
+    assert_eq!((fielded, unauthored), (87, 0));
+    let counts: Vec<_> = moved
+        .iter()
+        .map(|((campaign, rung), count)| (*campaign, rung.as_str(), *count))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("Fury", "Easy", 52),
+            ("Fury", "Hard", 50),
+            ("Fury", "Medium", 52),
+            ("HD", "Easy", 35),
+            ("HD", "Hard", 35),
+            ("HD", "Medium", 35),
+        ]
+    );
     largest.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     println!("cells with a field {fielded}, rungs with no skill {unauthored}, moved {moved:?}");
     println!("circuits authoring no curve: {unauthored_circuits:?}");
