@@ -6044,6 +6044,33 @@ family is pinned by `mesh-render/tests/hd_specular_exponent_ground_truth.rs`.
 
 What still draws 32 with a parameter that looks like an exponent: programs whose power reads an
 `ADD_sat` or a `DIV_sat` rather than a half-vector dot (`flame_test`, `holographic_test`,
-`detonator_*`), which are rims and fades, not Blinn terms (not traced live).
+`detonator_*`), which are rims and fades, not Blinn terms (not traced live), and
+`mr_diffuse_emissive_alpha_glow_specular` (below).
 
 2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs.
+
+## The lobe masks the authored exponents need (2026-12-27)
+
+A low authored exponent spreads the lobe over the whole surface, so a mask the program applies
+and ours did not now shows. Each was found as a tour place that got worse, and read in the
+program. Confidence 90 (static reads, scores below).
+
+| Family | Lobe is multiplied by | Where it rides |
+|---|---|---|
+| `mt_diffuse_specular`, `pb_diffusealfa4opacity_specscalar` | the `_s` map, sampler `0x152839b8` | third binding, as `d_s_n_r`'s map |
+| `cf_diff_spec` | `SpecularTexture` | the same |
+| `art2_basic` | its own picture's colour | the same |
+| `outersurround01` | the picture's alpha times `0x9fc347ff`, zero on the adverts it also dresses | `spec_mult` |
+
+`mr_diffuse_emissive_alpha_glow_specular` multiplies its lobe by the picture's alpha times
+`0xeca14ca6` (about 0.04), and its slot's glow entry leaves no room for that colour, so it stays
+at 32 (`light_inputs::UNMASKED`): at its authored 1 Vineta K Reverse's 83 % place scored 0.15
+grey worse.
+
+Nine `cf_diff_spec` slots on Modesto Heights (7) and Amphiseum (2) already hold an additive
+picture entry, so their map cannot bind: they draw their authored exponent unmasked, and none of
+those two circuits' places got worse.
+
+On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.164:
+69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
+masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.

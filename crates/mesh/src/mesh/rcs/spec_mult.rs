@@ -10,6 +10,10 @@
 //! the circuit's sky map (`mesh::sky_paraboloid`) at the reflected view. The material lists its
 //! emissive map first, so the picture is bound here by its own sampler. `ColourMult` is
 //! [`super::picture_tint`]'s.
+//!
+//! `outersurround01` weighs the same lobe by `D.a` times its own colour, `0x9fc347ff`, which is
+//! zero on the adverts it also dresses (`docs/formats/rcsmaterial.md`, "The lobe masks the
+//! authored exponents need").
 
 use std::sync::Arc;
 
@@ -23,11 +27,15 @@ use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
 
 /// The families whose lit programs were read.
-const FAMILIES: [&str; 3] = [
+const FAMILIES: [&str; 4] = [
     "lambert_spec_mult",
     "lambert_spec_reflect_mult",
     "lambert_spec_reflect_mult_emissive",
+    SURROUND,
 ];
+const SURROUND: &str = "outersurround01";
+/// `outersurround01`'s specular colour.
+const SURROUND_SPEC: u32 = 0x9fc3_47ff;
 /// `Texture1`.
 const PICTURE: u32 = 0x3bdc_0403;
 const EMISSIVE: u32 = 0xfa79_b1cd;
@@ -134,11 +142,16 @@ fn read(
         let [r, g, b] = value(hash)?;
         (r == g && g == b).then_some(r)
     };
-    if !fragment.parameters.contains(&SPEC_MULT) {
+    let spec = if super::emissive::family(material) == SURROUND {
+        SURROUND_SPEC
+    } else {
+        SPEC_MULT
+    };
+    if !fragment.parameters.contains(&spec) {
         return None;
     }
     Some(Surface::SpecMult {
-        specular: value(SPEC_MULT)?,
+        specular: value(spec)?,
         reflect: weight(REFLECT_MULT)?,
         emissive: weight(EMISSIVE_MULT)?,
     })

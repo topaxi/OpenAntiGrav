@@ -52,6 +52,11 @@ pub(super) fn colour_factor(
     !fed.is_empty() && fed.iter().all(|&n| program.input_is_only_a_factor(n))
 }
 
+/// Materials whose authored exponent is left at the stand-in: their lobe is also weighed by a
+/// term no binding of ours can carry (`docs/formats/rcsmaterial.md`, "The lobe masks the
+/// authored exponents need").
+const UNMASKED: [&str; 1] = ["mr_diffuse_emissive_alpha_glow_specular"];
+
 /// The exponent this material's specular term is drawn with: its own chain's
 /// literal, [`crate::mesh::NO_SPECULAR`] for a program with no `LG2` reading a dot
 /// product, else the shared stand-in.
@@ -70,6 +75,9 @@ pub(super) fn specular_exponent(
     // The literal is used where nothing patches it, or the material authors no value for it; a
     // literal `0.0` is not a shininess and falls back to `DEFAULT_SPECULAR_EXPONENT`.
     let resolved = program.and_then(|program| {
+        if UNMASKED.contains(&super::super::emissive::family(material)) {
+            return None;
+        }
         let patched = program.specular_exponent_parameter().and_then(|hash| {
             material
                 .parameters

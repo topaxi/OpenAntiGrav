@@ -18,8 +18,10 @@ use oag_mesh::mesh;
 
 use crate::archive_cache;
 
-/// Builds `path` out of `archive` and asserts each row's distinct exponents.
-fn check(archive: &str, path: &str, rows: &[(&str, &[f32])]) {
+/// Builds `path` out of `archive` and asserts each row's distinct exponents, and that each of
+/// `masked`'s slots that has a program carries a material entry (its lobe mask). `no_room` is
+/// how many `cf_diff_spec` slots already hold an additive picture, so their map cannot bind.
+fn check(archive: &str, path: &str, rows: &[(&str, &[f32])], masked: &[&str], no_room: usize) {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
@@ -27,7 +29,7 @@ fn check(archive: &str, path: &str, rows: &[(&str, &[f32])]) {
     let data = archive_cache::read(&spec, path).expect("the .vex reads");
     let geometry = mesh::rcs::sibling_geometry(&spec, path, &data).expect("a sibling .rcsmodel");
     let rcs = oag_rcs::rcsmodel::Model::parse(&geometry).expect("the .rcsmodel parses");
-    let (model, _) = mesh::rcs::build_scene(
+    let (model, report) = mesh::rcs::build_scene(
         path,
         &data,
         &geometry,
@@ -47,6 +49,38 @@ fn check(archive: &str, path: &str, rows: &[(&str, &[f32])]) {
             .collect();
         let want: BTreeSet<u32> = want.iter().map(|e| (e * 1000.0).round() as u32).collect();
         assert_eq!(got, want, "{path}: {material} exponents, in thousandths");
+    }
+    // A slot with no free binding or table entry draws the low exponent unmasked.
+    assert_eq!(report.specular_reflection_unread, no_room, "{path}");
+    assert_eq!(report.spec_mult_unread, 0, "{path}");
+    for &material in masked {
+        let file = format!("/{material}.rcsmaterial");
+        let slots: Vec<usize> = rcs
+            .materials
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.name.ends_with(&file))
+            .map(|(slot, _)| slot)
+            .filter(|&slot| {
+                model
+                    .material_variants
+                    .get(slot)
+                    .copied()
+                    .flatten()
+                    .is_some()
+            })
+            .collect();
+        assert!(
+            !slots.is_empty(),
+            "{path}: no {material} slot with a program"
+        );
+        for slot in slots {
+            assert_ne!(
+                oag_mesh::mesh::slots::material_index(model.material_slots[slot]),
+                0,
+                "{path}: {material} slot {slot} has no lobe mask"
+            );
+        }
     }
 }
 
@@ -71,6 +105,8 @@ fn amphiseum() {
                 ],
             ),
         ],
+        &[],
+        2,
     );
 }
 
@@ -95,6 +131,8 @@ fn modesto_heights() {
             ),
             ("diffuse_colourtint_seperate_specular", &[50.0]),
         ],
+        &["cf_diff_spec"],
+        7,
     );
 }
 
@@ -107,6 +145,8 @@ fn moa_therma() {
         "DATA02.PSARC",
         "/data/environments/03_track/track.vex",
         &[("dc_whiteplastic", &[80.0]), ("dc_windows_a", &[2.0, 30.9])],
+        &[],
+        0,
     );
 }
 
@@ -117,6 +157,8 @@ fn anulpha_pass() {
         "DATA02.PSARC",
         "/data/environments/15_anulpha_pass/track.vex",
         &[("mt_diffuse_specular", &[1.0])],
+        &["mt_diffuse_specular"],
+        0,
     );
 }
 
@@ -131,6 +173,8 @@ fn tech_de_ra() {
             ("orange_glass", &[50.0]),
             ("solar_iridescence_reflect", &[60.0]),
         ],
+        &["art2_basic"],
+        0,
     );
 }
 
@@ -144,6 +188,8 @@ fn talons_junction() {
             ("outersurround01", &[1.0, 20.0, 20.326, 50.0]),
             ("glasstest", &[80.0]),
         ],
+        &["outersurround01"],
+        0,
     );
 }
 
@@ -154,6 +200,8 @@ fn ubermall() {
         "DATA02.PSARC",
         "/data/environments/05_ubermall/track.vex",
         &[("mr_stem", &[1.0, 1.2, 40.0])],
+        &[],
+        0,
     );
 }
 
@@ -164,6 +212,8 @@ fn vineta_k() {
         "DATA02.PSARC",
         "/data/environments/01_vineta_k/track.vex",
         &[("and_spec_power", &[9.794]), ("and_tunnelmat", &[5.0])],
+        &[],
+        0,
     );
 }
 
@@ -174,6 +224,8 @@ fn metropia() {
         "DATA02.PSARC",
         "/data/environments/02_track/track.vex",
         &[("nr_greyscale2colour", &[300.0])],
+        &["pb_diffusealfa4opacity_specscalar"],
+        0,
     );
 }
 
@@ -187,5 +239,21 @@ fn a_nitro_hull() {
             ("nitro_body_new", &[260.0]),
             ("nitro_perspex_new", &[260.0]),
         ],
+        &[],
+        0,
+    );
+}
+
+/// `mr_diffuse_emissive_alpha_glow_specular`'s authored exponent 1 stays unread: its lobe mask
+/// is a colour its slot's glow entry leaves no room for.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn vineta_ks_unmasked_glow_keeps_the_stand_in() {
+    check(
+        "DATA03.PSARC",
+        "/data/environments/01_vineta_k/track_reversed.vex",
+        &[("mr_diffuse_emissive_alpha_glow_specular", &[32.0])],
+        &[],
+        0,
     );
 }
