@@ -4,7 +4,7 @@
 use n3ds_drive::campaign::{Campaign, Outcome};
 use n3ds_drive::field::Field;
 use n3ds_drive::luck::Dealer;
-use n3ds_drive::menu::{SUPPORT, cell_choice};
+use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
 use n3ds_drive::records::Records;
 use n3ds_drive::results::Board;
 use n3ds_drive::{Button, Input, disc_offer, shell};
@@ -140,7 +140,7 @@ fn every_cell_is_a_race_the_console_offers() {
     )
     .expect("grids");
     let field = Field::load(source, &Default::default()).expect("loads");
-    let (mut raced, mut tournaments, mut refused) = (0, 0, Vec::new());
+    let (mut raced, mut others, mut tournaments, mut refused) = (0, 0, 0, Vec::new());
     for cell in grids.iter().flat_map(|grid| &grid.cells) {
         for difficulty in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
             let choice = match cell_choice(&pick, &offer, cell, difficulty) {
@@ -151,6 +151,16 @@ fn every_cell_is_a_race_the_console_offers() {
                 }
             };
             raced += 1;
+            let shown = flown(&pick, &offer, &choice);
+            let circuits = offer.circuits.of(choice.mode);
+            let drawn = circuits.iter().find(|c| c.id == shown.circuit);
+            assert_eq!(
+                drawn.map(|c| &c.entry),
+                Some(&choice.track),
+                "{}",
+                cell.name
+            );
+            others += usize::from(shown.circuit != pick.circuit);
             let Some(run) = choice.cell.as_ref().and_then(|c| c.tournament.as_ref()) else {
                 continue;
             };
@@ -191,6 +201,7 @@ fn every_cell_is_a_race_the_console_offers() {
     );
     assert_eq!(refused, Vec::<String>::new());
     assert_eq!(tournaments, 3 * 27);
+    assert!(others > raced / 2, "most cells are off the picked circuit");
 }
 
 /// Red if a Tournament leg stops scoring, the next one loses the field, the standings or the
@@ -271,6 +282,9 @@ fn a_tournament_is_raced_leg_by_leg_to_its_medal() {
         assert_eq!(next.is_some(), leg < legs);
         let Some(mut next) = next else { break };
         assert!(next.later_leg());
+        let shown = flown(&pick, &offer, &next).circuit;
+        let drawn = offer.circuits.of(next.mode).iter().find(|c| c.id == shown);
+        assert_eq!(drawn.map(|c| &c.entry), Some(&next.track));
         dealer.again(&mut next, 1000 + leg as u64 * 1000);
         let carried = next.cell.as_ref().and_then(|c| c.tournament.as_ref());
         let carried = carried.expect("the run goes on");

@@ -53,7 +53,7 @@ impl Races {
     }
 
     fn write(&mut self, session: &Session, audio: &sound::Audio) -> Vec<String> {
-        let pick = &session.pick;
+        let pick = &session.flown;
         let slot = session.field.race.core.player_slot();
         let world = &session.field.race.core.sim.world;
         let laps: Vec<String> = world.race[slot]
@@ -70,7 +70,7 @@ impl Races {
             format!("== race {VERSION}"),
             format!(
                 "{} {} {} {} weapons {} difficulty {} driver {}",
-                pick.mode,
+                session.choice.mode.name(),
                 pick.circuit,
                 pick.team,
                 pick.class,

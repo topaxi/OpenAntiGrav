@@ -27,7 +27,7 @@ use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::campaign::Outcome as Campaigned;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::luck::Dealer;
-use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
+use n3ds_drive::menu::{Front, cell_choice, choice, flown, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
@@ -150,12 +150,12 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
         return None;
     }
     // The converter's: missing or stale ones are learned.
-    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick)))
+    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick, choice.mode)))
         && field.take_plans(&baked).is_ok()
     {
         return None;
     }
-    let path = plans::path(Path::new(LEARNED), plans_parts(pick));
+    let path = plans::path(Path::new(LEARNED), plans_parts(pick, choice.mode));
     // Without a key nothing is saved, and the race goes on.
     let key = field.plans_key("disc", choice).ok()?;
     (!field.take_saved(&path, key)).then_some((path, key))
@@ -167,6 +167,9 @@ struct Session {
     /// Whose disc the data folder was made from.
     title: &'static oag_title::Title,
     pick: Pick,
+    /// The picks as the race flies them: what its pictures are read by, with [`Self::choice`]'s
+    /// mode.
+    flown: Pick,
     field: Field,
     views: view::Views,
     camera: chase::Chase,
@@ -216,7 +219,8 @@ impl Session {
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
-        let unsaved = saved_plans(&mut field, pick, &choice);
+        let flown = flown(pick, offer, &choice);
+        let unsaved = saved_plans(&mut field, &flown, &choice);
         let learned = ms((now() - learning) as f64);
         let views = view::Views::new(&stats, title.race.look_back_rig);
         let slot = field.race.core.player_slot();
@@ -228,6 +232,7 @@ impl Session {
             effects,
             weapons: choice.weapons,
             pick: pick.clone(),
+            flown,
             language: choice.language.clone(),
             choice,
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
@@ -756,8 +761,8 @@ fn fly_test(session: &mut Session, asked: &str) {
 /// Everything of the pictures a race takes from the files: dropped whole for another.
 fn load_world(session: &Session) -> Result<World, String> {
     let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
-    let mut at = format!("circuits/{}", session.pick.circuit);
-    if session.pick.mode() == oag_race::Mode::Zone {
+    let mut at = format!("circuits/{}", session.flown.circuit);
+    if session.choice.mode == oag_race::Mode::Zone {
         at = format!("{at}/{}", pack::ZONE_FOLDER);
     }
     let bytes = read(&format!("{at}/circuit.pack"))
@@ -767,7 +772,7 @@ fn load_world(session: &Session) -> Result<World, String> {
     let mut hulls = Vec::new();
     let mut slots = Vec::new();
     for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
-        let file = field::hull_file(session.pick.mode(), team, own.as_deref());
+        let file = field::hull_file(session.choice.mode, team, own.as_deref());
         let at = match files.iter().position(|f| *f == file) {
             Some(at) => at,
             None => {
@@ -1073,7 +1078,7 @@ fn run(
     let mut audio = sound::Audio::open(root, mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.music_line());
-    report.extend(audio.load(&offer, &mut session));
+    report.extend(audio.load(&mut session));
     apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
         report.push(audio.mix_test(&mut session, ticks)?);
@@ -1569,7 +1574,7 @@ fn run(
                 })?;
                 world.pages = pages;
                 restart = false;
-                for line in audio.load(&offer, &mut session) {
+                for line in audio.load(&mut session) {
                     link.line(&line);
                 }
                 link.line(&format!(
@@ -1599,7 +1604,7 @@ fn run(
             }
             session = Session::of(&offer, &session.pick.clone(), race)?;
             keeper.chase(&mut session.field);
-            for line in audio.load(&offer, &mut session) {
+            for line in audio.load(&mut session) {
                 link.line(&line);
             }
             println!("\x1b[2J");
@@ -1889,7 +1894,7 @@ fn run(
         println!("\x1b[2J\x1b[Hloading the next pass...");
         audio.stop();
         session = Session::new(&offer, &session.pick.clone())?;
-        for line in audio.load(&offer, &mut session) {
+        for line in audio.load(&mut session) {
             link.line(&line);
         }
         fly_itself(&mut session);
