@@ -422,6 +422,29 @@ pub(crate) fn arm_struck(shake: &mut Shake, rng: &mut Rng, struck: Struck) {
     shake.arm(struck.severity, side, rng);
 }
 
+/// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
+/// (magnitude, duration in seconds, side).
+const STATE_5_SHAKE: (f32, f32, Side) = (0.3, 0.4, Side::Ahead);
+
+/// `FUN_088407b0`'s `Camera_ArmShake(0.8, 0.6, camera, 1)` at state 6.
+const STATE_6_SHAKE: (f32, f32, Side) = (0.8, 0.6, Side::Elsewhere);
+
+/// What a person's own craft's state edges do to its camera's shake: the entry to state 4
+/// cancels a running one (`Ship_SetState` case 4 zeroes its duration), and the two
+/// explosions arm one.
+pub(crate) fn shake_for_edges(shake: &mut Shake, rng: &mut Rng, edges: crate::craft_edges::Edges) {
+    if edges.wrecked {
+        shake.cancel();
+    }
+    let armed = [
+        (edges.out_of_race, STATE_5_SHAKE),
+        (edges.blew_up, STATE_6_SHAKE),
+    ];
+    for (magnitude, duration, side) in armed.iter().filter(|a| a.0).map(|a| a.1) {
+        shake.arm_with(magnitude, duration, side, rng);
+    }
+}
+
 /// The camera a race's picture is taken through, shake included.
 #[derive(Debug, Clone, Copy)]
 pub struct Picture {
@@ -601,6 +624,13 @@ mod port {
             let scale = self.core.sim.hit_shake.craft_scale[slot];
             self.camera.shake.set_craft_scale(scale);
             self.camera.shake.advance(self.core.sim.dt);
+        }
+
+        /// The shake of the player's own craft's explosions.
+        #[inline(never)]
+        pub(crate) fn shake_on_blast(&mut self, edges: crate::craft_edges::Edges) {
+            let camera = &mut self.camera;
+            super::shake_for_edges(&mut camera.shake, &mut camera.shake_rng, edges);
         }
 
         /// Arms the shake with `slot`'s wall or craft contact, the player's alone.

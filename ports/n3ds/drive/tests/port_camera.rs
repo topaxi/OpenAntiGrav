@@ -135,3 +135,26 @@ fn a_consoles_race_flies_over_the_grid_and_cross_skips_it() {
     assert!(field.race.core.sim.world.tick > 0);
     assert!(field.hud_frame().is_some(), "the HUD never came back");
 }
+
+/// Red if the player's own explosion leaves a console's camera still.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_camera_shakes_as_its_craft_blows_up() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let slot = field.race.core.player_slot();
+    field.race.core.sim.set_autopilot(true);
+    let seconds = |s: f32| (s / TICK_SECONDS as f32) as u32;
+    for _ in 0..seconds(8.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    field.race.core.sim.force_destroy(slot);
+    let shook = (0..seconds(4.0)).any(|_| {
+        field.tick(InputSnapshot::EMPTY);
+        field.race.shaking_for_tests()
+    });
+    assert!(shook, "the explosion left it still");
+}
