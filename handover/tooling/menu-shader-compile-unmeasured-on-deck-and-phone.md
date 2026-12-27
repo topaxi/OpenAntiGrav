@@ -19,6 +19,9 @@ compiling ahead" and "The uncovered settings, the countdown and the thread count
 
 - **A first HD race after 20 s of menus is still about 14 s on the Deck.** Under 6 s needs four compile
   threads, which slows twice as many menu seconds as the two in use.
+- **More race-load workers gain about 2 s on HD on the Deck** (7 against 4, two launches), for a worst
+  loading-screen frame of 35 to 44 ms against 31 to 37. Not wired: memory and other core counts unmeasured.
+- **HD Sebenco's GPU time on the Deck** against `727b174838` is to be measured another day.
 - **HD's main menu has one second of p99 over 30 ms** in some launches as the pass starts. The second slow
   frame is not identified.
 - **The HUD overlay (about 0.4 s cold on Pulse) compiles outside the pass.**

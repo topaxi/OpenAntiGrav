@@ -3361,6 +3361,13 @@ A first HD race under 6 s needs at least four threads, which slows twice as many
 the count was not raised. Running the pass's threads under `SCHED_IDLE` was tried with a polling helper
 that itself took processor time, so those runs say nothing either way.
 
+**More threads once the menus are gone** is measured but not wired. The race load compiles on
+`compile::default_workers` (half the hardware threads, at most 6: four on a Deck). With
+`OAG_PIPELINE_WORKERS=7` and the pass on two threads, same Deck runs, HD started in 11.7 and 12.4 s
+against 13.8 to 14.4 s in four runs on the default. The worst loading-screen frame over 16.7 ms was 35 and
+44 ms against 31 to 37 ms, with 7 such frames a launch against 1 to 3: it dips and does not freeze. Peak
+memory in the load grows with the workers ("Fourteenth round"), and no phone or other core count was run.
+
 **The order** puts what every recorded race asks for before the guessed circuit's own. HD Talon's Junction
 asks for 89 pipelines, 53 of them in every race, so the order alone gains about nothing at 20 s. Weapon
 pipelines are not a tier of their own: the recording cannot tell them apart and every race with weapons
