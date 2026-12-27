@@ -103,7 +103,14 @@ The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a n
 the menu again beside the race; the row can return when that load is small and fast). As on the
 desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
 and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the disc's song picker (no in-race
-music buttons yet) and PHOTO MODE (no photo mode). A title whose race ends on
+music buttons yet) and PHOTO MODE (no photo mode).
+
+Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the
+desktop draws it with (`oag_ui_screens::pause`); Pulse's is the front end's list. The screen is
+read off `disc/`, so a folder converted before it was read draws the list until it is converted
+again.
+
+A title whose race ends on
 Pure's chain shows its own pages (`drive/src/pure_results.rs`), read off `disc/` as the program
 starts and kept; `Next Race` runs the folder's next circuit, or the same one where it holds one.
 

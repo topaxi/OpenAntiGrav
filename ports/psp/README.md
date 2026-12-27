@@ -231,6 +231,9 @@ the menu again beside the race; the row can return when that load is small and f
 and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. Not drawn: the
 disc's song picker (no in-race music buttons yet) and PHOTO MODE (no photo mode).
 
+Where a title authors its pause screen (Pure), the pause page is that screen, drawn by the code the
+desktop draws it with (`oag_ui_screens::pause`); Pulse's is the front end's list.
+
 LANGUAGE lists what
 the desktop offers for the disc and reloads the menu in it, with no restart.
 Open: the first-boot language picker (the disc's own screen, which no port runs).

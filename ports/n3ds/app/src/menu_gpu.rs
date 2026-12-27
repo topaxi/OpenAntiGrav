@@ -3,6 +3,7 @@
 
 use n3ds_drive::menu::Front;
 use n3ds_drive::painter::{self, Fit, Page, Run, Vertex};
+use n3ds_drive::pause::Pause;
 use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
@@ -278,17 +279,22 @@ pub fn board_page(board: &Board, shell: &mut Shell) -> Option<Vec<Draw>> {
 }
 
 /// The pause page over the race.
-pub fn pause_page(menu: &mut Menu, shell: &mut Shell) -> Option<Vec<Draw>> {
+pub fn pause_page(page: &mut Pause, shell: &mut Shell) -> Option<Vec<Draw>> {
     let rows = shell.atlases[shell::ROWS].as_ref()?;
     shell.skin.tick_pulse(1.0 / 60.0);
+    let (menu, screens) = page.drawn();
     Some(shell::pause_list(
-        shell.title,
         menu,
-        &shell.skin,
-        &shell.frame,
-        shell.legend.as_ref(),
-        rows,
-        shell.pens,
+        shell::PauseArt {
+            title: shell.title,
+            skin: &shell.skin,
+            frame: &shell.frame,
+            legend: shell.legend.as_ref(),
+            rows,
+            pens: shell.pens,
+            placed: &shell.placed,
+            screens,
+        },
     ))
 }
 

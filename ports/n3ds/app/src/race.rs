@@ -1397,7 +1397,11 @@ fn run(
                 .ok()
                 .map(|menu| {
                     let naming = naming(&player, shell.names.clone());
-                    (Pause::new(menu, &options), naming)
+                    let screens = shell
+                        .title
+                        .pause_menu
+                        .and_then(|table| shell.pause_screens.for_mode(table, mode));
+                    (Pause::new(menu, &options).with_screens(screens), naming)
                 });
                 // What is held as START is pressed is not a press on the page.
                 menu_input.begin_frame(menu_held(hid.keys_held()));
@@ -1763,7 +1767,7 @@ fn run(
         } else if let (true, Some((page, naming)), Some(shell)) =
             (flow.paused(), &mut disc_pause, &mut disc)
         {
-            listed = menu_gpu::pause_page(page.menu_mut(), shell);
+            listed = menu_gpu::pause_page(page, shell);
             if let Some(list) = &mut listed {
                 list.extend(naming.draw(&shell.skin));
             }

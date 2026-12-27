@@ -20,6 +20,7 @@ use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::{cell_choice, choice};
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Asked, Pause};
+use oag_ui_screens::shell::pause::PauseScreens;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -159,6 +160,7 @@ pub struct Front {
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
+    pause_screens: PauseScreens,
 }
 
 impl Front {
@@ -193,6 +195,7 @@ impl Front {
             // The disc draws this console's own buttons.
             prompts: _,
             names,
+            pause_screens,
         } = shell::load(
             source,
             support,
@@ -277,6 +280,7 @@ impl Front {
             language,
             support: support.into(),
             placed,
+            pause_screens,
             board: end_race,
             pure_pages,
             pure_loaded: None,
@@ -422,7 +426,14 @@ impl Front {
     /// The disc's pause pages for a race in `mode`, on the options as kept.
     pub fn pause_menu(&self, mode: &str) -> Result<Pause, String> {
         shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)
-            .map(|menu| Pause::new(menu, &self.settings.options))
+            .map(|menu| {
+                let screens = self
+                    .offer
+                    .title()
+                    .pause_menu
+                    .and_then(|table| self.pause_screens.for_mode(table, mode));
+                Pause::new(menu, &self.settings.options).with_screens(screens)
+            })
     }
 
     /// One tick on the pause pages: what was changed stands in the settings, and on the card once
@@ -743,14 +754,19 @@ impl Front {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
+        let (menu, screens) = pause.drawn();
         let mut list = shell::pause_list(
-            self.offer.title(),
-            pause.menu_mut(),
-            &self.skin,
-            &self.frame,
-            self.legend.as_ref(),
-            rows,
-            self.pens,
+            menu,
+            shell::PauseArt {
+                title: self.offer.title(),
+                skin: &self.skin,
+                frame: &self.frame,
+                legend: self.legend.as_ref(),
+                rows,
+                pens: self.pens,
+                placed: &self.placed,
+                screens,
+            },
         );
         list.extend(self.naming.draw(&self.skin));
         self.paint(&list);

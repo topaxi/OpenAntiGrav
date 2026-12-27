@@ -10,6 +10,7 @@ use oag_ui::menu::{Action, Menu, MenuEvent, Value};
 
 use crate::naming::Naming;
 use oag_ui_screens::player::entry::Field;
+use oag_ui_screens::shell::pause::RaceScreens;
 
 /// What one tick's presses asked of the host.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +27,7 @@ pub struct Asked {
 pub struct Pause {
     menu: Menu,
     unwritten: Unwritten,
+    screens: Option<RaceScreens>,
 }
 
 impl Pause {
@@ -37,7 +39,20 @@ impl Pause {
         Self {
             menu,
             unwritten: Unwritten::default(),
+            screens: None,
         }
+    }
+
+    /// The disc's authored screens of the race held ([`oag_ui_screens::shell::pause`]).
+    #[must_use]
+    pub fn with_screens(mut self, screens: Option<RaceScreens>) -> Self {
+        self.screens = screens;
+        self
+    }
+
+    /// The page and the disc's screens it is drawn from, for the painter.
+    pub fn drawn(&mut self) -> (&mut Menu, Option<&RaceScreens>) {
+        (&mut self.menu, self.screens.as_ref())
     }
 
     #[must_use]

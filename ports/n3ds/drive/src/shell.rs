@@ -13,6 +13,7 @@ use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::picker::FaceScales;
 use oag_ui_screens::shell::endrace::read_pulse;
+use oag_ui_screens::shell::pause::{self as shell_pause, PauseScreens, RaceScreens};
 use oag_ui_screens::shell::{fonts, headings, screens, sprites};
 
 /// The faces, by the slot each draws from: the rows', the screen title's and the third.
@@ -53,6 +54,8 @@ pub struct Shell {
     pub layout: Layout,
     /// The title's own rows for typing a name and a tag, where the disc gives them.
     pub names: Option<oag_ui_screens::tag_entry::Rows>,
+    /// The disc's authored pause screens; empty for a title whose pause is the front end's list.
+    pub pause_screens: PauseScreens,
 }
 
 /// The face scales, the design grid and the front-end root's globals of a loaded front end.
@@ -201,6 +204,24 @@ pub fn load(
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
+    let mut pause_screens = shell_pause::read_pause_screens(
+        &mut archives,
+        shell_pause::PauseSources {
+            title,
+            globals: &shell.globals,
+            served: &strings,
+            entries: None,
+            entries_archive: "",
+            faces: shell_pause::faces(
+                font.line_height,
+                menu_font.as_ref().map(|menu| menu.line_height),
+            ),
+            space,
+        },
+        report,
+    );
+    // The rows' words are the served table's; a second copy of it is not kept.
+    pause_screens.strings = StringTable::default();
     let line_height = menu_font.as_ref().unwrap_or(&font).line_height;
     let skin = Skin::new(menu_skin, space, line_height);
     let scales = FaceScales {
@@ -274,6 +295,7 @@ pub fn load(
         legend,
         layout,
         names,
+        pause_screens,
     })
 }
 
@@ -333,29 +355,64 @@ pub fn pause_menu(
     Ok(menu)
 }
 
-/// `menu`, a pause page, over the race behind it: the disc's scrim and no footer strips.
-pub fn pause_list(
-    title: &'static oag_title::Title,
-    menu: &mut Menu,
-    skin: &Skin,
-    frame: &Frame,
-    legend: Option<&NavigationLegend>,
-    rows: &Atlas,
-    pens: oag_ui::font::Pens,
-) -> Vec<Draw> {
+/// What [`pause_list`] draws a pause page with.
+#[derive(Clone, Copy)]
+pub struct PauseArt<'a> {
+    pub title: &'static oag_title::Title,
+    pub skin: &'a Skin,
+    pub frame: &'a Frame,
+    pub legend: Option<&'a NavigationLegend>,
+    pub rows: &'a Atlas,
+    pub pens: oag_ui::font::Pens,
+    /// Where each picture sits on the menu's sheet.
+    pub placed: &'a [(String, Placed)],
+    /// The disc's screens of the race held, where the title authors them.
+    pub screens: Option<&'a RaceScreens>,
+}
+
+/// `menu`, a pause page, over the race behind it: the disc's own screen where the title authors
+/// one, and otherwise the scrim and the front end's list, with no footer strips.
+pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
+    let PauseArt {
+        title,
+        skin,
+        frame,
+        legend,
+        rows,
+        pens,
+        placed,
+        screens,
+    } = art;
     let (wide, high) = skin.space().size;
-    let frame = frame.without_footer(high);
-    let scrim = title
-        .pause_menu
-        .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
-    let mut over: Vec<Draw> = scrim
+    let table = title.pause_menu;
+    let authored = table.and_then(|table| {
+        let screen = screens?.on_page(&menu.page().id)?;
+        Some((table, screen))
+    });
+    let tint = table.and_then(|table| {
+        oag_ui_screens::pause::page_tint(table, authored.is_some())
+            .or_else(|| Some(oag_ui::screen::argb_to_rgba(table.scrim_argb)))
+    });
+    let mut over: Vec<Draw> = tint
         .map(|color| Draw::Fill {
             rect: [0.0, 0.0, wide, high],
             color,
         })
         .into_iter()
         .collect();
-    over.extend(list(menu, skin, &frame, legend, rows, pens, true));
+    if let Some((table, screen)) = authored {
+        let sprites = |src: &str| {
+            placed
+                .iter()
+                .find(|(path, _)| path == src)
+                .map(|(_, placed)| *placed)
+        };
+        let drawn = oag_ui_screens::pause::draw_list(screen, table, menu, skin, frame, &sprites);
+        over.extend(drawn.flatten());
+    } else {
+        let frame = frame.over_parked_race(skin.space(), screens.is_some());
+        over.extend(list(menu, skin, &frame, legend, rows, pens, true));
+    }
     over
 }
 
