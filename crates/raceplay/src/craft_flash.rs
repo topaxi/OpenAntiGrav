@@ -86,12 +86,10 @@ impl RaceView {
                 crate::race_camera::shake_for_edges(shake, rng, edges);
             }
             let blast_at = core.sim.destroyed.blast_at;
-            if wrecked {
-                if blast_at == oag_title::destroyed::BlastAt::Explosion {
-                    // `Ship_PlayDestroyExplosion`, on the entry to state 4.
-                    let model = self.drawn_model(core, slot);
-                    self.throw_wreck_explosion(core, slot, model);
-                }
+            if wrecked && blast_at == oag_title::destroyed::BlastAt::Explosion {
+                // `Ship_PlayDestroyExplosion`, on the entry to state 4.
+                let model = self.drawn_model(core, slot);
+                self.throw_wreck_explosion(core, slot, model);
             }
             if out_of_race {
                 self.throw_gaseous_flash(core, position);
