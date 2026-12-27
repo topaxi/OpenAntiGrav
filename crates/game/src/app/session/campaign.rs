@@ -614,8 +614,14 @@ impl Session {
         let ours = extras
             .as_ref()
             .is_some_and(|e| e.ai == crate::campaign::custom::Ai::Ours);
+        // A downloadable tier cell opens no campaign screen: `arrange_race` resolves its
+        // scale from the stats the race load reads.
+        let skill_from_load = self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.campaign_add_on.is_some());
         let ai_skill_scale = difficulty
-            .filter(|_| !ours && other_disc.is_none() && track_file.is_none())
+            .filter(|_| !skill_from_load && !ours && other_disc.is_none() && track_file.is_none())
             .and_then(|rung| {
                 let track = shell.track(mode, &first_track)?;
                 self.resolve_campaign_ai_skill_scale(&cell, rung, track)
@@ -659,6 +665,7 @@ impl Session {
                 });
         run.campaign_difficulty = difficulty;
         run.campaign_ai_skill_scale = ai_skill_scale;
+        run.campaign_skill_from_load = skill_from_load;
         run.tournament = is_tournament
             .then(|| oag_raceplay::tournament::Progress::new(leg_entries).with_rule(grid_rule));
         if matches!(

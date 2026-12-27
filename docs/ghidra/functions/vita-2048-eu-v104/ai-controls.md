@@ -151,6 +151,34 @@ effect at once (used below). `SP.xml` authors `M_SKILLSCALE` on 56 of 141 events
 reads, `g_GameState+0xe0`, is the event's `+0x1a4`, `1` from the constructor and
 authored by no field. Confidence 90.
 
+### A downloadable campaign cell
+
+**Confidence 90**, static (2026-12-27); no skill value was read off a running pack race.
+
+The HD and Fury campaign nodes set no current mode (`HDCampaignNode_Select`, `0x810f7060`, writes
+`g_HdFuryCampaignNode`), so `AI_ResolveSkillScale` reads the circuit's curve and, with that node set,
+replaces the value with the cell's skill on it:
+
+```text
+if g_HdFuryCampaignNode != 0 && (DAT_8153fc90 == 0 || *(DAT_8153fc90 + 0xc0) == 0):
+    t = Cell_SkillForDifficulty(node, g_skill_level)        // 0x810bcce4
+    s = t < 2 ? lerp(curve[class][0], curve[class][1], t - 1) : lerp(curve[class][1], curve[class][2], t - 2)
+```
+
+No clamp: a `t` outside `1..3` extrapolates. This is Pulse's cell branch
+([race-campaign.md](../psp-pulse-usa/race-campaign.md), `0x08834df4`).
+
+| Input | Where | Evidence |
+| --- | --- | --- |
+| the cell's three skills | node `+0x120` (level 0), `+0x11c` (1), `+0x124` (2) | `Cell_SkillForDifficulty`; `PICell_ParseValues` (`0x810bbfce`) stores `skill` at `+0x11c`, `skillEasy` at `+0x120`, `skillHard` at `+0x124`, defaulting to `2`, `skill - 1` and `skill + 1` |
+| `g_skill_level` | the node's `SkillLevel` option | `RaceSetup_ApplyFrontEndOptions` (`0x81077462`) |
+| the curve | track record `+0x114 + class * 0xc + level * 4` | `TrackStats_Load` (`0x810c1e7a`) opens `%s\stats.xml`, or `stats_reversed.xml` under the record's `+0x1d9`, fills `1`, `2`, `3`, then `TrackStats_ParseElement` (`0x810c1810`) writes each `SkillScaleValue` |
+
+What `DAT_8153fc90 + 0xc0` is was not read.
+
+**Omega: ported.** It mounts no add-on campaign; its HD and Fury cells reach the curve
+through the campaign screen ([ai.md](../../../gameplay/ai.md), the campaign skill section).
+
 ## The event tuning
 
 `Ai_SetEventTuning` (`0x8119853c`), called at the end of `Ai_Construct`. Under an HD
