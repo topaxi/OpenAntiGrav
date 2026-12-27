@@ -2510,3 +2510,25 @@ map second, which on 2048 is the lightmap), and the tangent-space normal map on 
 **Omega: checked, applies, not wired.** It ships the three names on Metropia; its programs are GCN
 and were not read, and the `psp2` route skips PS4 here. **HD: checked, differs** only in the tint and
 the `/2`; HD already draws all three (`mesh::rcs::window_glass`).
+
+## The decal road's sun highlight (2026-12-27, `vita-worst`)
+
+Capital Reach's paving draws a warm, grainy glare in the original at lap 83 %; ours drew none.
+The road there is `shared/objectlibrary/materials/fc17_blend_tracksurface_decal_lerp` (bridge
+`track.rcsmodel` material 1177), drawn through the tarmac bindings, which carried no specular and
+no normal map. Its program #14 (`data.psarc`, confidence 85) adds, after the light:
+
+```text
+liveLighting0specular * (D.a + Decal.a) * sunVis * sat(R.L)^SpecPower
+```
+
+`R` is the view reflected about the `NormalMap` normal, `D.a` and `Decal.a` the two albedo taps'
+alphas, `SpecPower` the instance's own (50 here). The loader gives the tarmac row the exponent and
+binds the normal map third; `shade.wesl` adds the term. Capital Reach lap 83 % RMSE 0.133 to
+0.128, and the glare sits where the original's does.
+
+**Not wired**: `_alpha` of this file (one gloss alpha), `fc18_blend_tracksurface_decal_lerp` and
+`fc20_blend_tracksurface_decal` (both take a `SpecTint` and mix the alphas differently).
+**Omega: checked, applies, not wired.** It ships the four files re-cooked; its GCN programs were
+not read, and `psp2::decal_lerp` skips PS4. **HD: not checkable here**: the law is read off the
+Vita programs and HD draws these roads through its own materials.

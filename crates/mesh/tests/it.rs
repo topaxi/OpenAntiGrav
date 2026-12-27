@@ -22,6 +22,7 @@ mod omega_vertex_lit_ground_truth;
 mod psp2_airbrake_flaps_ground_truth;
 mod psp2_backface_cull_ground_truth;
 mod psp2_banner_skin_ground_truth;
+mod psp2_decal_road_ground_truth;
 mod psp2_material_clock_ground_truth;
 mod psp2_nitro_hull_ground_truth;
 mod psp2_scenery_animation_ground_truth;
