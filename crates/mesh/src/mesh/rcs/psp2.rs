@@ -980,9 +980,9 @@ fn build_scanned(
             };
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
-            let texcoord2 = panes
-                .texcoord2(submesh.material, submesh, i)
-                .unwrap_or(texcoord2);
+            let (texcoord, texcoord2) = panes
+                .coordinates(submesh.material, submesh, i)
+                .unwrap_or((texcoord, texcoord2));
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (

@@ -2501,9 +2501,24 @@ Sol 2 render pixel-identical with and without the map bound (control, weights le
 differ on Metropia lap 17 %). 2048's seas take no sky-reading branch. The reorder keeps 128 rows per
 unit of `y` where the disc map has 256.
 
-Not explained: Chenghou Project's background towers draw as vertical streaks, before and after
-this law, where the original shows floors, which points at the coordinate pair they are read at.
-Vineta K's liner slats come out darker than the original's.
+**The pairs come off `Uv1_Uv2`, not off the file's `Uv1`** (2026-12-27, confidence 90). The programs
+declare one four-half input, `Uv1_Uv2`, and the fragment stage reads the picture at the interpolant
+before the mask's (Chenghou Project's and Metropia's `glass_2nduv_reflect_glow`, program #14:
+`texture1_alpha_for_reflect` at 3, `Texture2_alpha_for_glow` at 4). The declaration also lists a
+`Uv1` entry, and on 633 of the 856 window draws of the five circuits it points at the second pair.
+Reading the picture there drew Chenghou Project's towers as vertical streaks (lap 17 %) and smeared
+Metropia's office blocks; at the packed pair the floors stand where the original has them. Mean
+error over the pixels that change at Chenghou lap 17 %: 22.0 before, 15.1 after. Metropia's lap 17 %
+changes 34860 pixels and gets no nearer in the mean (29.7 against 32.0 on those pixels): the
+floors are right, and the panes are lighter than the original's, which the smear hid.
+
+The same `Uv1` entry points at the second pair in 27 more material families of the circuits
+(`videoscreen_fc02_patternoverlay` 232 draws, `cf_laserrail_cap` 208, `2uv_offset_lights` 86,
+`fc02_effects_uscroll_scanlines_emissive` 85 and others with fewer). Which picture each of them
+reads at which pair is per program and is not swept here; the decal roads and Tech De Ra's clouds
+already take theirs from the packed input.
+
+Not explained: Vineta K's liner slats come out darker than the original's.
 
 **The map ships on the disc**: `<circuit>/skyParaboloid.gxt`, a 512x256 dual paraboloid with the
 city's skyline, the exact shape HD builds from `sky.gtf` at load. That the engine binds this file to
@@ -2603,6 +2618,8 @@ check is a sweep of our clock over 0 to 43 s at lap-67. Boxes are mean RGB:
 
 The entrance panel (`lambert_spec_mult_scroll`, lap-83, 647,0..859,171) reads `(32, 34, 40)` in the original, `(17, 20, 24)` before and
 `(30, 32, 37)` after; the lamp strips (`tech_de_ra_emissive`) glow at lap-17 and lap-83 as the original's do.
+The haze sheet (`emissive_alpha_heathaze_test`, lap-33, 593,0..729,71) reads `(20, 17, 16)` in the original, `(28, 21, 18)` before
+and `(20, 16, 14)` after.
 
 Tests: `vita_tech_de_ra` (rows, pictures, coordinates and roles on the circuit's own file) and `vita_nova_phong_lit_path` (the shader).
 
