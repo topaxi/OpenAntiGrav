@@ -22,15 +22,6 @@ texts = ["LICENSE-0BSD#0fa13159f9", "LICENSE-APACHE#498247d433", "LICENSE-MIT#8c
 targets = ["psp"]
 
 [[component]]
-name = "aes"
-version = "0.9.4"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2018-2024 The RustCrypto Project Developers", "Copyright (c) 2018 Artyom Pavlov"]
-source = "https://github.com/RustCrypto/block-ciphers"
-texts = ["Apache-2.0", "LICENSE-MIT#17f2bc3f5d"]
-targets = ["psp"]
-
-[[component]]
 name = "aho-corasick"
 version = "1.1.5"
 license = "Unlicense OR MIT"
@@ -130,15 +121,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#073e810ec6"]
 targets = ["psp"]
 
 [[component]]
-name = "cipher"
-version = "0.5.3"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2016-2025 RustCrypto Developers"]
-source = "https://github.com/RustCrypto/traits"
-texts = ["Apache-2.0", "LICENSE-MIT#9f38feaec5"]
-targets = ["psp"]
-
-[[component]]
 name = "clap"
 version = "4.6.10"
 license = "MIT OR Apache-2.0"
@@ -190,15 +172,6 @@ license = "Apache-2.0 OR MIT"
 copyright = ["Copyright (c) 2020-2026 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/formats"
 texts = ["Apache-2.0", "LICENSE-MIT#cd4f1d1a34"]
-targets = ["psp"]
-
-[[component]]
-name = "cpubits"
-version = "0.1.1"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2023-2026 The RustCrypto Project Developers"]
-source = "https://github.com/RustCrypto/utils"
-texts = ["Apache-2.0", "LICENSE-MIT#5ed1e37f12"]
 targets = ["psp"]
 
 [[component]]
@@ -328,15 +301,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#3949e50c2c"]
 targets = ["psp"]
 
 [[component]]
-name = "inout"
-version = "0.2.6"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2022-2025 The RustCrypto Project Developers", "Copyright (c) 2022 Artyom Pavlov"]
-source = "https://github.com/RustCrypto/utils"
-texts = ["Apache-2.0", "LICENSE-MIT#fa647af0e5"]
-targets = ["psp"]
-
-[[component]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 license = "MIT OR Apache-2.0"
@@ -436,29 +400,11 @@ texts = ["LICENSE#048974586d", "Apache-2.0", "LICENSE-ZLIB.md#2d519d4754"]
 targets = ["psp"]
 
 [[component]]
-name = "num-bigint"
-version = "0.5.1"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2014 The Rust Project Developers"]
-source = "https://github.com/rust-num/num-bigint"
-texts = ["Apache-2.0", "LICENSE-MIT#0a8c387a83"]
-targets = ["psp"]
-
-[[component]]
 name = "num-complex"
 version = "0.4.6"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 The Rust Project Developers"]
 source = "https://github.com/rust-num/num-complex"
-texts = ["Apache-2.0", "LICENSE-MIT#0a8c387a83"]
-targets = ["psp"]
-
-[[component]]
-name = "num-integer"
-version = "0.1.47"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2014 The Rust Project Developers"]
-source = "https://github.com/rust-num/num-integer"
 texts = ["Apache-2.0", "LICENSE-MIT#0a8c387a83"]
 targets = ["psp"]
 
@@ -2067,34 +2013,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 '''
-"LICENSE-MIT#17f2bc3f5d" = '''
-Copyright (c) 2018-2024 The RustCrypto Project Developers
-Copyright (c) 2018 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#33b5d8ff27" = '''
 The MIT License (MIT)
 
@@ -2325,33 +2243,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#5ed1e37f12" = '''
-Copyright (c) 2023-2026 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#753092aade" = '''
 MIT License
 
@@ -2464,33 +2355,6 @@ Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov
 Copyright (c) 2009-2013 Mozilla Foundation
 Copyright (c) 2006-2009 Graydon Hoare
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
-"LICENSE-MIT#9f38feaec5" = '''
-Copyright (c) 2016-2025 RustCrypto Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2703,34 +2567,6 @@ DEALINGS IN THE SOFTWARE.
 '''
 "LICENSE-MIT#efc284d759" = '''
 Copyright (c) 2018 The Servo Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
-"LICENSE-MIT#fa647af0e5" = '''
-Copyright (c) 2022-2025 The RustCrypto Project Developers
-Copyright (c) 2022 Artyom Pavlov
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
