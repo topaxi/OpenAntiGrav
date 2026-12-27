@@ -81,6 +81,7 @@ pub mod refraction;
 pub mod refraction_only;
 mod report;
 mod road;
+mod rock_floor;
 mod shield_lightning;
 mod sky_reflection;
 mod snow;
@@ -609,6 +610,7 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    let floor = rock_floor::plan(&decoded, ps4, &mut glow.emissive);
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
@@ -1063,6 +1065,9 @@ fn build_scanned(
             let (texcoord, texcoord2) = clocked
                 .cloud_coordinates(submesh.material, submesh.packed_texcoords.get(i))
                 .unwrap_or((texcoord, texcoord2));
+            let (lightmap_texcoord, texcoord2) = floor
+                .pairs(submesh.material, submesh.vita_vertex_colour1.get(i))
+                .unwrap_or((lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
                 .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))
@@ -1120,6 +1125,7 @@ fn build_scanned(
                     | snow.role(submesh.material)
                     | weapon_glow.role(submesh.material)
                     | phong.role(submesh.material)
+                    | floor.role(submesh.material)
                     | holo.role(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))

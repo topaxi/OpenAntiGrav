@@ -127,11 +127,40 @@ fn clouds_and_haze(model: &Model) {
     }
 }
 
+/// The floor's row is its `Colour_Mult`, and its vertices carry `VertexColour1`. Drop
+/// `psp2::rock_floor` and this fails.
+fn rock_floor(parsed: &psp2::Model, model: &Model) {
+    let floors: Vec<_> = drawn(model, Program::RockBlend);
+    assert_eq!(floors.len(), 7, "rock floors");
+    let authored: Vec<[u8; 4]> = parsed
+        .submeshes
+        .iter()
+        .filter(|s| {
+            s.material
+                .is_some_and(|m| stem(&parsed.materials[m]) == "tech_de_ra_rock_floor")
+        })
+        .flat_map(|s| s.vita_vertex_colour1.iter().copied())
+        .collect();
+    for (slot, row, v) in floors {
+        assert!(close(&row.tint, &[0.5732, 0.6992, 0.4683]), "{row:?}");
+        assert_eq!(row.scale, 1.0, "the floor, not a blend");
+        assert!(label(&model.textures, slot).contains("rocks_01_sand"));
+        let carried = [v.texcoord2[0], v.texcoord2[1], v.lightmap_texcoord[0]];
+        assert!(
+            authored
+                .iter()
+                .any(|c| close(&carried, &[c[0], c[1], c[2]].map(|b| f32::from(b) / 255.0))),
+            "{carried:?} is no authored colour"
+        );
+    }
+}
+
 /// Checks `model`, built from `entry`, and returns how many tinted materials it draws.
 pub fn check(entry: &str, parsed: &psp2::Model, model: &Model) -> usize {
     let path = entry.to_ascii_lowercase();
     if path.contains(TECH_DE_RA) {
         clouds_and_haze(model);
+        rock_floor(parsed, model);
     }
     tints(entry, parsed, model)
 }
