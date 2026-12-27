@@ -819,7 +819,9 @@ fn build_scanned(
             lighting = Lighting::UNLIT;
             report.unlit_picture_submeshes += usize::from(ps4 && !place.hidden);
         }
-        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
+        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit)
+            || clocked.unlit(submesh.material)
+        {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
@@ -1058,6 +1060,9 @@ fn build_scanned(
                     submesh.uv4_texcoords.get(i),
                 )
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
+            let (texcoord, texcoord2) = clocked
+                .cloud_coordinates(submesh.material, submesh.packed_texcoords.get(i))
+                .unwrap_or((texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (colour, specular_exponent) = emissive_add
                 .vertex_tint(submesh.material, vertex_colour1.get(i), (colour, sun_mask))

@@ -2568,3 +2568,46 @@ the panels being the largest error of the tour's Tech De Ra places:
 Test: `vita_tech_de_ra::tints`, over every circuit the start-laser walk builds. **HD:** its `lambert_spec_mult` tint is baked the
 same way (`mesh::rcs::picture_tint`). **Omega: not checkable by file name:** its Tech De Ra ships no
 `fc06_lambert_simple_coltint`; whether another circuit's copy tints is not read.
+
+## Tech De Ra's own programs (2026-12-27, `tdr-2048`)
+
+Six files only this circuit carries (`dlc2.psarc`, both directions), read off `scripts/vita-usse.py disasm` and the literal tables. `T` is
+the texel, `lit` the permutation's light, `mask` the baked sun mask, `R` the view reflected about the vertex normal.
+
+| File | Law | Confidence |
+| --- | --- | --- |
+| `tech_de_ra_cloud_effect` #3, vertex #42 | `over(Constant2, over(B^2, A^2)) * lit`, alpha `M.r^2` at `Uv1_Uv2`'s second pair | 93 |
+| `emissive_alpha_heathaze_test` #1 | `P = Colour_Alpha(uv + 0.01 DistortionAmplitude n)`, `n = Noise(uv (4, 1) Frequency + time DistortionSpeed).r^2`; `EmissiveMult P^2`, unlit, killed under alpha 0.5 | 85 |
+| `tech_de_ra_rock_floor` #12, vertex #45 | `T^2 * Colour_Mult * VertexColour1.rgb * lit` | 88 |
+| `lambert_spec_mult` #12 | `T^2 ColourMult lit + T.a SpecMult sunSpecular mask sat(R.L)^Constant1` | 88 |
+| `lambert_spec_mult_scroll` #12, #14 | the same with `SpecPower`, plus `EmissiveMult E^2`, `E` at `(Ustretch u + time Time_Mult, v)` | 91 |
+| `tech_de_ra_emissive` #12, #14 | `T^2 (lit + 1) + T^2 sunSpecular mask sat(R.L)^32` | 91 |
+
+- **The clouds.** `A` is `Texture2` moved along `u` by `Constant1` (0.05 a second), `B` is `Texture1` moved by `U_offest_per_second`
+  (0.02), both along `v` by `V_offest_per_second` (0.06). The names are crossed: the secondary program multiplies `time` by each and
+  the dependent-sampler table says which tap takes which. `over(a, b)` is `2ab` where `a < 0.5` and `1 - 2(1 - a)(1 - b)` elsewhere.
+  This is HD's law with HD's constants (`docs/formats/rcsmaterial.md`), so it runs HD's shader mode, as the haze does.
+- **The floor.** `NOVAColor.a` rides beside `VertexColour1.rgb` in one interpolant and is the sun's mask, not a colour.
+- **The specular** is `R.L` with no `sat(8 N.L)` gate, unlike HD's `N.H` form of the same file. None of the three families has the
+  `s.w` cut and lobe of the program-40 law, so their row on that mode says so.
+- `lambert_spec_mult`'s `ColourMult` is 1 on every instance shipped.
+
+**Against the original.** The clouds' scroll phase differs between the two captures, and it moves the sheet's brightness a lot, so the
+check is a sweep of our clock over 0 to 43 s at lap-67. Boxes are mean RGB:
+
+| Box (960x544) | original | ours, eight phases | ours, 23 s on |
+| --- | --- | --- | --- |
+| 625,250..880,540 | 94, 91, 76 | 76..105, 77..100, 67..82 | 99, 94, 78 |
+| 700,300..860,470 | 89, 85, 70 | 61..98, 64..93, 56..74 | 89, 86, 70 |
+| 757,102..819,145 | 54, 48, 44 | 49..67, 44..58, 43..51 | 57, 50, 46 |
+
+The entrance panel (`lambert_spec_mult_scroll`, lap-83, 647,0..859,171) reads `(32, 34, 40)` in the original, `(17, 20, 24)` before and
+`(30, 32, 37)` after; the lamp strips (`tech_de_ra_emissive`) glow at lap-17 and lap-83 as the original's do.
+
+Tests: `vita_tech_de_ra` (rows, pictures, coordinates and roles on the circuit's own file) and `vita_nova_phong_lit_path` (the shader).
+
+**Omega: checked, applies by name, not wired.** Its Tech De Ra ships all six files with the same parameter and sampler names (the
+strings of each `.rcsmaterial`), compiled for the PS4; those programs are not read, so the laws are not assumed.
+
+**Not wired:** `lambert_spec_mult_emissive_scroll` (10 submeshes, the rail towers): the scroll law plus a reflection of the sky times
+`ReflectMult` and a second emissive factor.
