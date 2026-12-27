@@ -3114,10 +3114,16 @@ the settings. So the menus create them, and the race finds them made.
 Detonator race, and every craft. A line is one pipeline: the circuits that asked for it, its state and
 its overrides. The recorder races with 4x MSAA and the simplified lighting, so a line says by itself
 what follows a setting, and `recorded::Settings::apply` puts the player's MSAA, texture filter, scene
-precision and lighting back. A setting that changes starts a new pass with the new set.
+precision and lighting back. Water (original, off, enhanced), foliage depth (SCENERY SORT `depth`, or a
+stereo view) and our own shield add and remove pipelines of the circuit's content that `apply` cannot
+derive, so the recorder races each of them and a line also says under which of the twelve combinations it
+is asked for (`recorded::Variant`). The pass compiles only the set for the settings in force. A setting
+that changes starts a new pass with the new set. The countdown's 3-2-1 models are compiled the same way;
+their lines are marked as drawing into the window, so they take the window's format.
 
-**In which order.** The confirmed circuit's own first; without one, the common set (what at least half
-of the title's circuits ask for), then the rest of the circuit the RACE page stands on, then the crafts'.
+**In which order.** The confirmed circuit's own first; without one, what every recorded race asks for, then
+the circuit the RACE page stands on, then what at least half of the title's circuits ask for, then the
+crafts'.
 2048 starts a race from that page and confirms no circuit, so the page is followed once it has stood
 on a circuit for a second (chosen, not measured); running through the circuits starts nothing.
 
@@ -3170,11 +3176,10 @@ alternating rounds per title at load 6 to 26, the first 0.5 s left out:
 HD's one long frame a run falls after the compiles and is there without them. Four more rounds at
 load 42 to 99 had long frames in both arms, no more of them with the compiles running.
 
-**Memory**: [memory.md](memory.md), "Shaders compiled in the menus". The recordings add 0.42 MB to a
-binary (32 KB compressed).
+**Memory**: [memory.md](memory.md), "Shaders compiled in the menus". The recordings add 0.60 MB to a
+binary (42 KB compressed).
 
-Not covered: a race with SCENERY SORT `depth` asks for 8 more on Pulse, compiled in its load as
-before; Omega's `Zone_3` does not race yet and is not recorded.
+Not covered: Omega's `Zone_3` does not race yet and is not recorded.
 
 ### A first race on a Steam Deck, with the menus compiling ahead (2026-12-27)
 
@@ -3320,6 +3325,53 @@ renders 1920x1080 inside the 3840x2160 window):
 | Talon's Junction 3840x2160 | 5.08 | 10.14 | 11.37 |
 
 The `frame-log` reports a per-second mean frame time, not a p50.
+
+### The uncovered settings, the countdown and the thread count (2026-12-27)
+
+**Settings.** `water`, SCENERY SORT and `own_shield` are recorded (see above). Every other render setting
+was then raced at every value on one circuit each of Pulse, Pure, HD and 2048, comparing what the race
+asks for with what the recording and `apply` give: shadows and their resolution, reflection resolution,
+bloom, motion blur, reconstruction, trails, weather, glow offset, model and texture detail, render scale,
+quake effects, boost zoom, wingtip contrails, advert cards, culling and stereo. Only Pulse stereo (forced
+foliage depth) and water `off` on Pure and 2048 asked for anything else, and both are variants. MSAA,
+anisotropy, scene precision and circuit lighting are put back by `apply`. Omega was not swept; its
+recording carries the same variants (ported), and its race passes `ahead_pipelines_ground_truth`.
+
+**`scene attachments`.** On a cold load it is the countdown: `hud_countdown::StartModels` built the digit
+and ring pipelines outside any pipeline scope, one by one on the main thread. Measured on the workstation
+with an empty driver cache: 6,641 ms on Pulse PSP and 2,937 ms on Pure (loaded machine, so read the sizes,
+not the milliseconds); after the menus it takes 1.0 and 0.4 ms. HD, 2048 and Omega draw no countdown model.
+The HUD overlay (about 0.4 s on Pulse) stays outside the pass.
+
+**The thread count stays at a quarter of the hardware's, at most three** (two on a Deck). LCD Deck, HD
+Talon's Junction, cold, default profile, 20 s of menus, build `25e9fef10e` with a temporary override of the
+count, two to four launches a row. A menu second counts as slow when its `p99_ms` is over 10 ms, of the 23
+before the load:
+
+| Pass threads | Confirm to first race frame, s | Slow menu seconds |
+| --- | ---: | ---: |
+| 0 (off) | 31.8 to 32.2 | 0 to 1 |
+| 1 (one launch) | 21.2 | not scored |
+| 2 | 13.8 to 14.4 | 3 to 7 |
+| 3 | 8.2 to 9.6 | 9 to 12 |
+| 4 | 5.5 to 6.6 | 13 |
+| 6 | 4.2 to 5.9 | 20 to 21 |
+
+A first HD race under 6 s needs at least four threads, which slows twice as many menu seconds as two, so
+the count was not raised. Running the pass's threads under `SCHED_IDLE` was tried with a polling helper
+that itself took processor time, so those runs say nothing either way.
+
+**The order** puts what every recorded race asks for before the guessed circuit's own. HD Talon's Junction
+asks for 89 pipelines, 53 of them in every race, so the order alone gains about nothing at 20 s. Weapon
+pipelines are not a tier of their own: the recording cannot tell them apart and every race with weapons
+needs them.
+
+**The hitch as the main menu opens** is not fixed. The frame that opens the menu takes 26 to 44 ms with the
+pass off too; the second in which the pass starts has a p99 over 30 ms in some launches and about 10 ms in
+others. What the second slow frame is has not been found.
+
+**Not re-timed on a Deck** with the settings variants and the countdown in the lists: the other titles'
+tables above predate them.
 
 ### A circuit-only program compiles out of the other pipelines
 
