@@ -1,4 +1,10 @@
-//! Omega's sky reflection map: the circuit's `skyCube.gnf`, which the circuit loader opens beside
+//! The sky reflection map of a 2048 or Omega model.
+//!
+//! **2048** ships it baked: `skyParaboloid.gxt` beside the circuit's `track.rcsmodel`, 512x256, the
+//! dual-paraboloid layout `paraboloidReflectionTex` is read in. Only a model with a
+//! reflective window loads it ([`super::window_glass`]).
+//!
+//! **Omega**: the circuit's `skyCube.gnf`, which the circuit loader opens beside
 //! `skycube.rcsmodel` and binds as `cubeReflectionTex`
 //! (`docs/ghidra/functions/ps4-omega-eu/panel-displacement.md`, "The CPU side" and
 //! "`skyCube.gnf`"). Four cubes, each one blur step past the last, become the four levels of a
@@ -32,4 +38,43 @@ pub(super) fn load(label: &str, ps4: bool, textures: Textures<'_>) -> Option<Arc
         .collect::<Option<Vec<_>>>()?;
     let side = (texture.width >> FIRST_LEVEL).max(1);
     Some(Arc::new(sky_paraboloid::from_cubes(&cubes, side)))
+}
+
+/// The map 2048 ships beside a circuit's model `label`; `None` where there is none or it does not
+/// read.
+///
+/// The programs add the map's texels as stored, without squaring them as they square their
+/// pictures, and the scene binds it sRGB-decoded, so the stored texels are written back encoded.
+pub(super) fn baked(label: &str, textures: Textures<'_>) -> Option<Arc<Vec<u8>>> {
+    let (dir, _) = label.rsplit_once(['/', '\\'])?;
+    let path = format!("{dir}/skyParaboloid.gxt");
+    let blob = textures(&path)?;
+    let picture = oag_texture::decode::decode_named(&path, &blob).ok()?;
+    let (width, height) = (picture.width as usize, picture.height as usize);
+    if (width, height) != (sky_paraboloid::SIZE.0 as usize, sky_paraboloid::SIZE.1 as usize) {
+        return None;
+    }
+    let row = width * 4;
+    let mut rows: Vec<&[u8]> = picture.rgba.chunks_exact(row).collect();
+    if picture.bottom_up {
+        rows.reverse();
+    }
+    let mut map = rows.concat();
+    for texel in map.chunks_exact_mut(4) {
+        for channel in &mut texel[..3] {
+            *channel = srgb_encode(*channel);
+        }
+    }
+    Some(Arc::new(map))
+}
+
+/// The sRGB byte that decodes to the linear value `stored / 255`.
+fn srgb_encode(stored: u8) -> u8 {
+    let linear = f32::from(stored) / 255.0;
+    let encoded = if linear <= 0.003_130_8 {
+        linear * 12.92
+    } else {
+        1.055 * linear.powf(1.0 / 2.4) - 0.055
+    };
+    (encoded * 255.0).round() as u8
 }

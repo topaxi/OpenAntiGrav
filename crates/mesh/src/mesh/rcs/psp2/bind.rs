@@ -20,6 +20,7 @@ pub(super) type Plans<'a> = (
     &'a super::water::Plan,
     &'a holo_billboard::Plan,
     &'a light_cone::Plan,
+    &'a window_glass::Plan,
 );
 
 /// Binds each draw to its own submesh's material's texture.
@@ -47,6 +48,7 @@ pub(super) fn bind_textures(
         sea,
         holo,
         cones,
+        panes,
     ): Plans<'_>,
     mut diffuses: Pictures,
     model: &mut Model,
@@ -91,6 +93,7 @@ pub(super) fn bind_textures(
             let rule = lighting_rule(material, ps4, &mut rules, &mut *textures);
             let refused: Vec<u32> = rule.as_ref().map_or_else(Vec::new, |r| r.refused.clone());
             let path = match layer {
+                _ if panes.picture(Some(index)).is_some() => panes.picture(Some(index)),
                 _ if twin_here.is_some() => twin_here.map(|t| t.first.as_str()),
                 _ if cones.of(Some(index)).is_some() => {
                     cones.of(Some(index)).map(|c| c.ramp.as_str())
@@ -225,6 +228,7 @@ pub(super) fn bind_textures(
                 || blend.any()
                 || clocked.any()
                 || holo.any()
+                || panes.any()
             {
                 debug_assert_eq!(model.pad_masks.len(), at);
                 model.pad_masks.push(
@@ -234,7 +238,8 @@ pub(super) fn bind_textures(
                         .or_else(|| normals.of(Some(index)).cloned())
                         .or_else(|| clocked.third(Some(index)).cloned())
                         .or_else(|| blend.second(Some(index)).cloned())
-                        .or_else(|| holo.layer(Some(index)).cloned()),
+                        .or_else(|| holo.layer(Some(index)).cloned())
+                        .or_else(|| panes.mask(Some(index)).cloned()),
                 );
             }
             if tarmac.any() || chevron.any() || snow.any() || clocked.any_high() {
