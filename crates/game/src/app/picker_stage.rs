@@ -442,14 +442,17 @@ impl PickerStage {
     /// Whether what is built is another selection's picture that has had its [`STALE_TICKS`]:
     /// it is not drawn under this one's name.
     fn outdated(&self) -> bool {
-        let source = self
-            .requested
-            .as_ref()
-            .and_then(|(index, _)| self.sources.get(*index));
         self.built_for != self.requested
             && self.stale > STALE_TICKS
-            && source.is_some_and(PreviewSource::hides_the_last)
+            && self.selection_hides_the_last()
             && !self.holds_last_picture()
+    }
+
+    fn selection_hides_the_last(&self) -> bool {
+        self.requested
+            .as_ref()
+            .and_then(|(index, _)| self.sources.get(*index))
+            .is_some_and(PreviewSource::hides_the_last)
     }
 
     /// Whether the last picture stays until the next is ready, however long that takes: a craft
@@ -460,9 +463,10 @@ impl PickerStage {
 
     fn finish(&mut self, pending: Pending) {
         match pending.join() {
-            // A craft the cursor has left is not worth a picture: the next read starts.
+            // An entry the cursor has left is not worth a picture under a craft or an own
+            // circuit: the next read starts.
             Some(read)
-                if self.model.kind() == picker::Kind::Ship
+                if self.selection_hides_the_last()
                     && Some(&read.key) != self.requested.as_ref() => {}
             Some(read) => self.land(read),
             None => {
