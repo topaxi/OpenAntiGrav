@@ -2620,6 +2620,15 @@ The entrance panel (`lambert_spec_mult_scroll`, lap-83, 647,0..859,171) reads `(
 `(30, 32, 37)` after; the lamp strips (`tech_de_ra_emissive`) glow at lap-17 and lap-83 as the original's do.
 The haze sheet (`emissive_alpha_heathaze_test`, lap-33, 593,0..729,71) reads `(20, 17, 16)` in the original, `(28, 21, 18)` before
 and `(20, 16, 14)` after.
+Two more places were captured for it (23 % and 75 % of the lap, Vita3K). Over the pixels the sheet covers, mean RGB:
+
+| Place | Pixels | original | before | after | error before, after |
+| --- | --- | --- | --- | --- | --- |
+| lap 75 % | 9800 | 32, 33, 29 | 70, 71, 62 | 41, 38, 32 | 37.1, 16.9 |
+| lap 23 % | 7983 | 52, 58, 53 | 73, 70, 58 | 41, 46, 41 | 21.6, 14.8 |
+
+**Not judged against the original:** `lambert_spec_mult`'s lobe adds under one grey level where it shows (lap 23 %, 1283 pixels: error 6.9
+before, 7.0 after), and `tech_de_ra_rock_floor` is on no pixel at 47 even shares of the lap, so both rest on the program alone.
 
 Tests: `vita_tech_de_ra` (rows, pictures, coordinates and roles on the circuit's own file) and `vita_nova_phong_lit_path` (the shader).
 
