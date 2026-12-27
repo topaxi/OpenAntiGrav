@@ -47,5 +47,22 @@ from any one boot's.
 - The vertex colour's scale and the draw's texture function were not decoded; the picture
   matches with Pulse's (a gamma-authored multiply).
 - No depth fade: both drawn prims carry full alpha. A sprite near the eye was not watched.
-- The groups that build no sprite here (their cubes hold under one record) match the
-  original's law; not checked against a live group list.
+- Sol 2's four groups with no cube build nothing (the original destroys such a group,
+  Pulse's law); not checked against a live group list.
+- Citta Nuova V's 14 groups all author no `Seed`, so its puffs are placed from chosen seeds
+  and cannot match any one boot of the original sprite for sprite.
+
+## The sky cube clamps
+
+A `.vex` sky is six textured faces, and the original samples them with `TEXWRAP` 257 (clamp U
+and V); repeating instead blends a face's opposite edge into its seam, which showed as thin
+bright lines across Sol 2's sky.
+
+| Claim | Evidence | Confidence |
+| --- | --- | ---: |
+| Pure's sky faces clamp | Sol 2 grid GE list: the 81-vertex, 100-unit faces (256x256 textures) draw with `texwrap` 257 | 95 |
+| Pulse's do too | A recorded Arc Prime race frame: the same 81-vertex faces draw with `texwrap` 257 | 90 |
+| A drifting sky keeps repeating | Vertica's sky (`06_Track`) slides its texture across the face edge; its wrap state was not read, so ours leaves it as it was | 50 |
+
+`oag_mesh::mesh::build_sky` sets `Model::clamp_textures` on a sky with no animated track
+(`crates/mesh-render/tests/clamp_textures.rs`). PS2 takes the same loader and was not watched.
