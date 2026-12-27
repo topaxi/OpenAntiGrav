@@ -21,15 +21,11 @@ pub(in crate::scene) struct SpotRig {
 }
 
 impl SpotRig {
-    /// The rig over `lamps`, drawing into the lamp layer of `map`.
-    pub(in crate::scene) fn new(
-        device: &wgpu::Device,
-        lamps: Vec<Lamp>,
-        map: &oag_render::shadow::map::Map,
-    ) -> Self {
+    /// The rig over `lamps`, drawing into `maps`.
+    pub(in crate::scene) fn new(lamps: Vec<Lamp>, maps: Maps) -> Self {
         Self {
             lamps,
-            maps: std::cell::RefCell::new(Maps::new(device, map.depth_texture())),
+            maps: std::cell::RefCell::new(maps),
             in_view: std::cell::Cell::new(0),
         }
     }
@@ -57,24 +53,23 @@ impl super::super::Scene {
         self.track.write_spot_visibility(queue, mask);
     }
 
-    /// Draws the maps of the lamps nearest this view's eye that hold a craft the view sees, and
-    /// says which light has which. The lamps a craft casts into are the ones its hull is lit by,
-    /// under any shadow setting.
+    /// What the maps of the lamps nearest this view's eye hold: the craft the view sees. Says
+    /// which light has which map; [`Self::spot_maps`] draws them. The lamps a craft casts into
+    /// are the ones its hull is lit by, under any shadow setting.
     ///
     /// **Per view, unlike the craft's sun maps**: the original picks the lamps by the camera's
     /// distance and frustum. Each view of a split is submitted before the next is prepared, so
     /// one layer serves them all. A 3D frame's second eye keeps the first's maps, which count a
     /// light either eye sees. No craft under a lamp in view, no pass.
-    pub(super) fn render_lamp_shadows(
+    pub(super) fn choose_lamp_shadows(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
         race: &Race,
         shadows: Shadows,
         frustum: Option<&Frustum>,
-    ) {
+    ) -> Vec<LampDraw<'_>> {
         let Some(rig) = &self.spots else {
-            return;
+            return Vec::new();
         };
         let other = self.second_eye_frustum.get();
         let mask =
@@ -116,12 +111,17 @@ impl super::super::Scene {
                     })
             })
             .collect();
-        rig.maps.borrow_mut().render(queue, encoder, &draws);
         let maps = spot_table::pack_maps(&ranked);
         self.track.write_spot_maps(queue, maps);
         for (slot, _, taken) in craft {
             self.ships[slot].write_hull_spots(queue, taken, maps);
         }
+        draws
+    }
+
+    /// The spot lights' maps, `None` for a circuit with no spot light.
+    pub(super) fn spot_maps(&self) -> Option<std::cell::RefMut<'_, Maps>> {
+        self.spots.as_ref().map(|rig| rig.maps.borrow_mut())
     }
 
     /// How many draws the last view's lamp maps took, `None` for a circuit with no spot light.

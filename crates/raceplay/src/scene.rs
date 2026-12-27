@@ -848,7 +848,8 @@ impl Scene {
         );
         let spots = track_model.spot_lights.as_deref().map(|set| {
             let lamps = crate::spot_lights::lamps(set);
-            frame::lamp_shadow::SpotRig::new(device, lamps, &shadow_map)
+            let maps = oag_render::shadow::lamp::Maps::new(device, shadow_map.depth_texture());
+            frame::lamp_shadow::SpotRig::new(lamps, maps)
         });
         let mut sun_occlusion = oag_render::shadow::occlusion::Maps::new(
             device,

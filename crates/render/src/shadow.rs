@@ -609,6 +609,7 @@ impl Drawer {
     }
 }
 
+mod caster_rig;
 pub mod lamp;
 mod layer_uniforms;
 pub mod map;

@@ -12,17 +12,13 @@
 //! bits where the original's hold 16.
 
 use oag_core::math::Mat4;
-use oag_mesh::mesh::GpuVertex;
-use oag_mesh_render::mesh_render::SHADOW_DEPTH_FORMAT;
 use oag_mesh_render::mesh_render::spot_table::{LAMP_LAYER, LAMP_MAPS, lamp_square};
 
+use super::caster_rig::{CasterRig, UNIFORM_STRIDE, begin_depth_pass};
 use super::layer_uniforms::LayerUniforms;
 use super::map::{Caster, DEPTH_LAYERS};
 
 const _: () = assert!(LAMP_LAYER == DEPTH_LAYERS);
-
-/// Bytes per caster uniform: one `mat4x4`, padded to the dynamic-offset alignment.
-const UNIFORM_STRIDE: u64 = 256;
 
 /// The most casters one view draws: a craft casts into two lamps at most, and there are eight.
 const MAX_DRAWS: usize = 16;
@@ -61,78 +57,18 @@ impl Maps {
             array_layer_count: Some(1),
             ..Default::default()
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("lamp shadow caster"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/caster.wgsl")).into(),
-            ),
-        });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lamp shadow caster"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: std::num::NonZeroU64::new(64),
-                },
-                count: None,
-            }],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("lamp shadow caster"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("lamp shadow caster"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
-                })],
-                compilation_options: Default::default(),
-            },
-            fragment: None,
-            primitive: wgpu::PrimitiveState {
-                // The original's `SET_CULL_FACE` `0x404`: the map holds a craft's far side.
-                cull_mode: Some(wgpu::Face::Front),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: SHADOW_DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
-        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lamp shadow caster uniforms"),
-            size: UNIFORM_STRIDE * MAX_DRAWS as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("lamp shadow caster"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &uniforms,
-                    offset: 0,
-                    size: std::num::NonZeroU64::new(64),
-                }),
-            }],
-        });
+        let label = "lamp shadow caster";
+        let rig = CasterRig::new(device, label, true);
+        // The original's `SET_CULL_FACE` `0x404`: the map holds a craft's far side.
+        let pipeline = rig.depth_pipeline(
+            device,
+            label,
+            Some(wgpu::Face::Front),
+            wgpu::CompareFunction::LessEqual,
+            Default::default(),
+        );
+        let uniforms = CasterRig::uniforms(device, "lamp shadow caster uniforms", MAX_DRAWS as u64);
+        let bind = rig.bind(device, label, &uniforms, 0);
         Self {
             view,
             size: depth.width(),
@@ -165,21 +101,7 @@ impl Maps {
         }
         self.staged.write(queue, &self.uniforms);
         let stamp = oag_gpu::timing::stamp("lamp shadow maps");
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("lamp shadow maps"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass = begin_depth_pass(encoder, "lamp shadow maps", &self.view, stamp.as_ref());
         oag_gpu::perfprobe::marks::mark(&mut pass, "lamp shadow maps");
         pass.set_pipeline(&self.pipeline);
         for (slot, draw) in draws.iter().enumerate() {

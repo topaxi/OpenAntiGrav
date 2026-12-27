@@ -100,9 +100,13 @@ impl super::super::Scene {
         shadows: oag_display::display::Shadows,
         frustum: Option<&Frustum>,
     ) {
+        let lamps = self.choose_lamp_shadows(queue, race, shadows, frustum);
+        if let Some(mut maps) = self.spot_maps() {
+            maps.render(queue, encoder, &lamps);
+        }
         if !self.does_frame_work() {
             // The `mapped` tier's map is fitted on the craft the view follows, so
-            // a later view does it itself, as it does the lamps' maps. Each view is its own
+            // a later view does it itself. Each view is its own
             // submission, and a queue write lands before the submission that
             // follows it, so this view's fit and caster uniforms cannot reach an
             // earlier view's draws.
@@ -110,7 +114,6 @@ impl super::super::Scene {
                 let mut map = self.shadow_map.borrow_mut();
                 self.render_depth_map(&mut map, queue, encoder, race);
             }
-            self.render_lamp_shadows(queue, encoder, race, shadows, frustum);
             return;
         }
         self.frame_work.update(|w| FrameWork {
@@ -120,7 +123,6 @@ impl super::super::Scene {
         let onlookers = self.onlookers(frustum);
         self.render_shadow_map(queue, encoder, race, shadows, &onlookers);
         self.render_sun_occlusion(queue, encoder, race, shadows, &onlookers);
-        self.render_lamp_shadows(queue, encoder, race, shadows, frustum);
     }
 
     /// Whether the hull of the craft in `slot` is drawn in the view `frustum` culls by:
