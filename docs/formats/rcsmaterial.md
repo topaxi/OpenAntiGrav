@@ -5023,7 +5023,7 @@ moves (the family has one slot).
 115,000 px and the GO glyph R +32 G +29 B +15 (next section); `glass_2uv_rgb_reflect_glow` slot 31, the cream tower
 right of frame, R -9.5 G -9.9 B -9.9 over 78,406 px (the section after).
 
-**Omega: checked, applies, not wired.** Omega ships the material for Metropia (`data02`, `data05`) with the
+**Omega: names checked, not wired.** Omega ships the material for Metropia (`data02`, `data05`) with the
 names above; 2048's `dlc1.psarc` copy declares `texture1_alpha_for_reflect`, `Texture2_alpha_for_glow`,
 `TextureSpecular` and `Glow_colour_strength2` in its GXP. **2048: ported** (2026-12-27), read off its own GXP program,
 [2048-material-params.md](2048-material-params.md), "The reflective windows". Omega's combine is still unread.
