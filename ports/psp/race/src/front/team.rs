@@ -178,7 +178,13 @@ impl Front {
             .clone();
         let started = crate::now();
         let free = crate::free().1;
+        // A campaign cell races the RACE page's hull too.
+        let hull_of = |team: &str| {
+            let variants = self.variants.as_ref()?;
+            variants.hull_shown(team, &self.pick.variant, &self.records)
+        };
         let (page, lines) = TeamSelect::open(&Opening {
+            hull_of: &hull_of,
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,

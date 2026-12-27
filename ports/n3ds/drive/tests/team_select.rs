@@ -46,6 +46,7 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
         earned
     }] {
         let (mut page, _) = TeamSelect::open(&Opening {
+            hull_of: &|_| None,
             source,
             title,
             layout: &front.layout,
@@ -103,4 +104,40 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
         assert_eq!(team, desktop[2]);
         assert!(matches!(press(&mut page, Button::Circle), Outcome::Back));
     }
+
+    // Where the race flies the Concept hull, the page turns it and seats it from its own file.
+    let concept = desktop[2].clone();
+    let shown = |team: &str| (team == concept).then(|| "extra".to_owned());
+    let (page, _) = TeamSelect::open(&Opening {
+        hull_of: &shown,
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: &Store::default(),
+        teams: &offer.teams,
+        mode: oag_race::Mode::TimeTrial,
+        selected: &concept,
+    })
+    .expect("the page");
+    let craft_of = |team: &str, archives: &mut oag_assets::Archives| {
+        page.craft_of(
+            team,
+            archives,
+            &front.strings,
+            oag_display::space::Space::PSP,
+        )
+        .expect("the team's screen reads")
+        .expect("a ship")
+    };
+    let craft = craft_of(&concept, &mut archives);
+    assert_eq!(craft.entry, format!(r"Data\Ships\{concept}\extra_FE.vex"));
+    assert_eq!(
+        craft.race_entry,
+        Some(format!(r"Data\Ships\{concept}\extra.vex"))
+    );
+    let data = archives.read_name(&craft.entry).expect("the Concept hull");
+    assert!(!data.is_empty());
+    let ordinary = craft_of(&desktop[0], &mut archives);
+    assert!(ordinary.entry.ends_with(r"\ship_FE.vex"));
 }

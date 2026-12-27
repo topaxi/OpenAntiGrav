@@ -152,7 +152,12 @@ impl Front {
         let started = crate::now();
         let free = crate::free().1;
         let mode = choice(&self.pick, &self.offer).mode;
+        let hull_of = |team: &str| {
+            let variants = self.variants.as_ref()?;
+            variants.hull_shown(team, &self.pick.variant, &self.records)
+        };
         let (page, lines) = TeamSelect::open(&team_select::Opening {
+            hull_of: &hull_of,
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,

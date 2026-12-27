@@ -46,6 +46,9 @@ pub struct Opening<'a> {
     pub mode: Mode,
     /// The team the page opens on.
     pub selected: &'a str,
+    /// The hull a team shows other than its ordinary one, the one its race flies
+    /// ([`crate::variants::Variants::hull_shown`]).
+    pub hull_of: &'a dyn Fn(&str) -> Option<String>,
 }
 
 /// The file name a port's converted front-end hull goes by, from its disc entry.
@@ -71,6 +74,8 @@ struct CraftSource {
     mode: Mode,
     globals: Vec<(String, String)>,
     locations: Vec<(String, String)>,
+    /// The teams that show another hull than their ordinary one, with its stem.
+    hulls: Vec<(String, String)>,
 }
 
 /// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
@@ -98,6 +103,7 @@ impl TeamSelect {
             teams,
             mode,
             selected,
+            hull_of,
         } = *opening;
         let mut report = Vec::new();
         let base = crate::shell::menu_sheet(source, title, &mut report)?;
@@ -178,6 +184,10 @@ impl TeamSelect {
                     locations: details
                         .iter()
                         .map(|team| (team.id.clone(), team.location.clone()))
+                        .collect(),
+                    hulls: details
+                        .iter()
+                        .filter_map(|team| Some((team.id.clone(), hull_of(&team.id)?)))
                         .collect(),
                 },
             },
@@ -271,14 +281,29 @@ impl TeamSelect {
         else {
             return Ok(None);
         };
-        let hull =
-            oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
-        let entry =
-            oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
+        let ships = source.title.race.ships_for(team);
+        // A mode's own craft is flown whatever the VARIANT row says.
+        let own = ships.own_craft(source.mode == Mode::Zone, source.mode == Mode::Detonator);
+        let variant = source
+            .hulls
+            .iter()
+            .find(|(id, _)| id == team && own.is_none())
+            .map(|(_, stem)| stem.as_str());
+        let preview = variant
+            .map(|stem| (format!(r"{location}\{stem}_FE.vex"), stem))
+            .filter(|(entry, _)| archives.locate(entry).is_some());
+        let (entry, race_entry) = match preview {
+            Some((entry, stem)) => (entry, Some(ships.hull_entry_name(team, None, Some(stem)))),
+            None => (
+                oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode),
+                oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode)
+                    .map(|hull| hull.entry),
+            ),
+        };
         Ok(Some(Craft {
             pack: hull_pack(&entry),
             entry,
-            race_entry: hull.map(|hull| hull.entry),
+            race_entry,
             view_projection,
             place,
         }))
