@@ -30,7 +30,7 @@ impl MenuStage {
             return None;
         }
         let view = self.pause_view.as_mut()?;
-        let at = view.screen.mode_callout()?;
+        let at = view.screens.screen.mode_callout()?;
         Some((at, view.card.as_mut()?))
     }
 

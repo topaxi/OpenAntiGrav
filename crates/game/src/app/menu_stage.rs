@@ -33,10 +33,7 @@ pub(crate) use screens::PAUSE_OVERLAY;
 /// The pause screen drawn from the disc's own widgets: the screen read for this race's mode and
 /// the title's table that says which row each widget is.
 pub(crate) struct PauseView {
-    pub(crate) screen: oag_ui_screens::pause::PauseScreen,
-    /// The screens its rows open as pages of their own (the QUIT and RESTART rows' confirm
-    /// screens, the ghost list), where the title authors them.
-    pub(crate) opened: Vec<oag_ui_screens::pause::PauseScreen>,
+    pub(crate) screens: oag_ui_screens::shell::pause::RaceScreens,
     pub(crate) table: &'static oag_title::PauseMenu,
     /// Where the screen's textures sit on the menus' sprite sheet.
     pub(crate) sprites: Vec<(String, oag_ui::frontend::Placed)>,
@@ -306,12 +303,7 @@ impl MenuStage {
     /// the page of one of its rows stands for.
     pub(crate) fn pause_screen_on_page(&self) -> Option<&oag_ui_screens::pause::PauseScreen> {
         let view = self.pause_view.as_ref()?;
-        let id = self.menu.page().id.as_str();
-        if id == menu::PAUSE_PAGE {
-            return Some(&view.screen);
-        }
-        let name = id.strip_prefix(menu::SCREEN_PAGE_PREFIX)?;
-        view.opened.iter().find(|screen| screen.name() == name)
+        view.screens.on_page(&self.menu.page().id)
     }
 
     /// Advances the backdrop by one tick.
@@ -339,7 +331,7 @@ impl MenuStage {
         let blurs = self
             .pause_view
             .as_ref()
-            .is_some_and(|view| view.screen.blurs_scene());
+            .is_some_and(|view| view.screens.screen.blurs_scene());
         self.scene_blur = scene_blur_tick(self.scene_blur, blurs);
         // One clip frame per tick: the original counts its clip up once per
         // rendered frame at sixty, and the stage's step is the same sixty.
