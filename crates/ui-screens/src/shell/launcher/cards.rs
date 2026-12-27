@@ -539,6 +539,20 @@ impl Chooser {
             self.draw_disc(out, sheet, rect, focused);
         }
         self.draw_steam_badge(out, rect, row);
+        if let Some(label) = self.shared_label(row) {
+            let width = label.len() as f32 * BADGE_CHAR + 6.0;
+            out.push(Draw::Fill {
+                rect: [x + 3.0, y + h - BADGE - 3.0, width, BADGE],
+                color: self.theme.shade,
+            });
+            out.push(text(
+                x + 6.0,
+                y + h - BADGE - 2.0,
+                1.0,
+                self.theme.shade_text,
+                &label,
+            ));
+        }
         if badge {
             let label = row.platform.to_string();
             let width = label.len() as f32 * BADGE_CHAR + 6.0;

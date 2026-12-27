@@ -14,6 +14,9 @@
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
 use oag_ui_screens::player::Player;
+use oag_ui_screens::prompt::hints::ButtonNames;
+use oag_ui_screens::tag_entry::Rows;
+use n3ds_drive::variants::Variants;
 use n3ds_drive::naming::Naming;
 use ctru::prelude::*;
 use finished::Finished;
@@ -24,7 +27,7 @@ use oag_raceplay::front::tuning::{self, Tuning};
 use n3ds_drive::campaign::Outcome as Campaigned;
 use n3ds_drive::locks::{Locks, NOTHING_TO_RACE, fitted, nothing_to_race};
 use n3ds_drive::luck::Dealer;
-use n3ds_drive::menu::{Front, cell_choice, choice, plans_file, plans_parts};
+use n3ds_drive::menu::{Front, cell_choice, choice, flown, plans_file, plans_parts};
 use oag_raceplay::front::{Kept, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
@@ -147,12 +150,12 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
         return None;
     }
     // The converter's: missing or stale ones are learned.
-    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick)))
+    if let Some(baked) = plans::read_capped(Path::new(&plans_file(pick, choice.mode)))
         && field.take_plans(&baked).is_ok()
     {
         return None;
     }
-    let path = plans::path(Path::new(LEARNED), plans_parts(pick));
+    let path = plans::path(Path::new(LEARNED), plans_parts(pick, choice.mode));
     // Without a key nothing is saved, and the race goes on.
     let key = field.plans_key("disc", choice).ok()?;
     (!field.take_saved(&path, key)).then_some((path, key))
@@ -164,6 +167,9 @@ struct Session {
     /// Whose disc the data folder was made from.
     title: &'static oag_title::Title,
     pick: Pick,
+    /// The picks as the race flies them: what its pictures are read by, with [`Self::choice`]'s
+    /// mode.
+    flown: Pick,
     field: Field,
     views: view::Views,
     camera: chase::Chase,
@@ -213,7 +219,8 @@ impl Session {
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
-        let unsaved = saved_plans(&mut field, pick, &choice);
+        let flown = flown(pick, offer, &choice);
+        let unsaved = saved_plans(&mut field, &flown, &choice);
         let learned = ms((now() - learning) as f64);
         let views = view::Views::new(&stats, title.race.look_back_rig);
         let slot = field.race.core.player_slot();
@@ -225,6 +232,7 @@ impl Session {
             effects,
             weapons: choice.weapons,
             pick: pick.clone(),
+            flown,
             language: choice.language.clone(),
             choice,
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
@@ -753,21 +761,21 @@ fn fly_test(session: &mut Session, asked: &str) {
 /// Everything of the pictures a race takes from the files: dropped whole for another.
 fn load_world(session: &Session) -> Result<World, String> {
     let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
-    let mut at = format!("circuits/{}", session.pick.circuit);
-    if session.pick.mode() == oag_race::Mode::Zone {
+    let mut at = format!("circuits/{}", session.flown.circuit);
+    if session.choice.mode == oag_race::Mode::Zone {
         at = format!("{at}/{}", pack::ZONE_FOLDER);
     }
     let bytes = read(&format!("{at}/circuit.pack"))
         .map_err(|e| format!("{e}\nConvert your disc again."))?;
     let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
-    let mut teams: Vec<&str> = Vec::new();
+    let mut files: Vec<String> = Vec::new();
     let mut hulls = Vec::new();
     let mut slots = Vec::new();
-    for team in &session.field.teams {
-        let at = match teams.iter().position(|t| t == team) {
+    for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
+        let file = field::hull_file(session.choice.mode, team, own.as_deref());
+        let at = match files.iter().position(|f| *f == file) {
             Some(at) => at,
             None => {
-                let file = field::hull_file(session.pick.mode(), team, session.field.circuit_hull);
                 let bytes = read(&format!("{file}.pack"))?;
                 let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
                 let mut hull = Scene::load(&ship)?;
@@ -776,8 +784,8 @@ fn load_world(session: &Session) -> Result<World, String> {
                     hull.set_craft(&bytes)?;
                 }
                 hulls.push(hull);
-                teams.push(team);
-                teams.len() - 1
+                files.push(file);
+                files.len() - 1
             }
         };
         slots.push(at);
@@ -885,7 +893,9 @@ fn front(
                 .with_locks(locks.clone(), offer.clone(), records.clone())
                 .with_languages(&held_languages(shell), &shell.language)
                 .with_options(options.clone())
-                .with_naming(Naming::new(player.clone(), shell.names.clone()), ask)
+                .with_records(records.clone())
+                .with_variants(variants(offer))
+                .with_naming(naming(player, shell.names.clone()), ask)
         });
     }
     let mut strings = session.field.hud.strings.clone();
@@ -900,8 +910,19 @@ fn front(
         front
             .with_locks(locks.clone(), offer.clone(), records.clone())
             .with_options(options.clone())
-            .with_naming(Naming::new(player.clone(), None), ask)
+            .with_records(records.clone())
+            .with_variants(variants(offer))
+            .with_naming(naming(player, None), ask)
     })
+}
+
+/// The VARIANT row of the data folder, whose hulls are the packs the converter wrote.
+fn variants(offer: &Offer) -> Option<Variants> {
+    let held = Box::new(|team: &str, stem: &str| {
+        let file = field::hull_file(oag_race::Mode::SingleRace, team, Some(stem));
+        std::path::Path::new(&format!("{file}.pack")).exists()
+    });
+    Variants::read("disc", offer.title(), held).ok()
 }
 
 /// The languages of `shell` the data folder words its choices in; a folder converted before
@@ -934,6 +955,15 @@ fn menu_help(testing: bool) -> &'static str {
     } else {
         "D-pad picks, A takes, START leaves."
     }
+}
+
+/// The prompt for the name and tag, worded with this pad's buttons: A takes, Y deletes, B backs out.
+fn naming(player: &Player, rows: Option<Rows>) -> Naming {
+    Naming::new(player.clone(), rows).with_button_names(ButtonNames {
+        accept: "A",
+        delete: "Y",
+        back: "B",
+    })
 }
 
 /// The menu's presses: A takes and B goes back, where in a race B thrusts.
@@ -1048,7 +1078,7 @@ fn run(
     let mut audio = sound::Audio::open(root, mix.is_some());
     report.push(audio.line().to_owned());
     report.extend(audio.music_line());
-    report.extend(audio.load(&offer, &mut session));
+    report.extend(audio.load(&mut session));
     apply_options(&options, &mut session, &mut audio);
     if let Some(ticks) = mix {
         report.push(audio.mix_test(&mut session, ticks)?);
@@ -1255,6 +1285,10 @@ fn run(
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
             }
+            // And the delete the prompt names.
+            if naming && hid.keys_held().contains(KeyPad::Y) {
+                held |= Button::Square.bit();
+            }
             menu_input.begin_frame(held);
             let face = disc
                 .as_ref()
@@ -1320,7 +1354,7 @@ fn run(
                 touched = at;
             }
             let idle = ms((at - touched) as f64) >= IDLE_SECONDS * 1e3;
-            if testing && (down.contains(KeyPad::Y) || idle) {
+            if testing && ((down.contains(KeyPad::Y) && !naming) || idle) {
                 menu = None;
                 flow.press(Press::Start);
                 flow.loaded();
@@ -1410,6 +1444,7 @@ fn run(
                 // What is held as the line is crossed is not a press on the table.
                 None => board = Some(Finished::of(&session.field, shell, pages.as_ref())),
                 Some(shown) => {
+                    shown.advance((ms((at - last) as f64) / 1e3) as f32);
                     let pressed = down.contains(KeyPad::START);
                     let chosen = shown.press(&session.field, shell, &mut menu_input, pressed);
                     if chosen.again {
@@ -1419,8 +1454,13 @@ fn run(
                     } else if chosen.next {
                         // The race starts as one picked in the menu does.
                         flow.again();
-                        let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
-                        start = Some(finished::next(&shown, &session.pick));
+                        if let Some(leg) = session.field.next_leg() {
+                            cell_race = Some(leg);
+                            start = Some(session.pick.clone());
+                        } else {
+                            let shown = locks.offer(&offer, &keeper.store(), &session.pick.class);
+                            start = Some(finished::next(&shown, &session.pick));
+                        }
                     }
                 }
             }
@@ -1520,7 +1560,11 @@ fn run(
                 println!("\x1b[2J\x1b[Hloading...");
                 audio.stop();
                 let mut race = cell_race.take().unwrap_or_else(|| choice(&pick, &offer));
-                dealer.start(&mut race, now());
+                if race.later_leg() {
+                    dealer.again(&mut race, now());
+                } else {
+                    dealer.start(&mut race, now());
+                }
                 session = Session::of(&offer, &pick, race)?;
                 keeper.chase(&mut session.field);
                 let pages = world.pages.take();
@@ -1530,7 +1574,7 @@ fn run(
                 })?;
                 world.pages = pages;
                 restart = false;
-                for line in audio.load(&offer, &mut session) {
+                for line in audio.load(&mut session) {
                     link.line(&line);
                 }
                 link.line(&format!(
@@ -1560,7 +1604,7 @@ fn run(
             }
             session = Session::of(&offer, &session.pick.clone(), race)?;
             keeper.chase(&mut session.field);
-            for line in audio.load(&offer, &mut session) {
+            for line in audio.load(&mut session) {
                 link.line(&line);
             }
             println!("\x1b[2J");
@@ -1850,7 +1894,7 @@ fn run(
         println!("\x1b[2J\x1b[Hloading the next pass...");
         audio.stop();
         session = Session::new(&offer, &session.pick.clone())?;
-        for line in audio.load(&offer, &mut session) {
+        for line in audio.load(&mut session) {
             link.line(&line);
         }
         fly_itself(&mut session);

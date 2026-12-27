@@ -196,6 +196,7 @@ mod pad_ne;
 mod pads;
 mod picture_tint;
 mod refraction;
+mod rock_blend;
 pub mod shared_pictures;
 mod shield_scroll;
 mod snow_rock;
@@ -1058,6 +1059,15 @@ fn build_with_options(
                     (mesh, model_blob, submesh, stride),
                     (texcoords, lightmap_texcoords),
                 );
+                let (lightmap_texcoords, texcoords2, vertex_light) = match rock_blend::route(
+                    surface.roles,
+                    &out.materials,
+                    (mesh, model_blob, submesh, stride),
+                    lightmap_texcoords.as_deref(),
+                ) {
+                    Some(lanes) => (Some(lanes.lightmap), Some(lanes.second), lanes.light),
+                    None => (lightmap_texcoords, texcoords2, vertex_light),
+                };
                 let tangents = if surface.tangent.carried() {
                     let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials)
                         || bomb_tint::part(surface.roles, &out.materials).is_some();

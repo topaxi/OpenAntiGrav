@@ -956,7 +956,7 @@ shadow copy of `race.track`/`race.mode` would need its own
 reader-visible benefit.
 
 **Which of `best_lap_ticks`/`best_total_ticks` fills the time column depends
-on the mode**, off `scoreboard::show_total`: Speed Lap and Zone never
+on the mode**, off `oag_ui_screens::records::show_total`: Speed Lap and Zone never
 finish a race at all - `oag_game::records`'s own module doc names both by
 name for why `Record::best_total_ticks` is permanently `None` there - so
 their column reads the best single lap instead. Every other mode reads the
@@ -978,10 +978,10 @@ room a page reserves - the exact AI-PILOTS-preview-on-the-footer mismatch
 this page's own "The general fix has landed" paragraph above already
 records paying for once.
 
-The pure resolution behind the table lives in `oag_game::scoreboard`, not in
-the `main` binary: `scoreboard::records_table` is the page-id guard, row
-resolution and per-class lookup together, and `scoreboard::class_table`/
-`scoreboard::show_total`/`scoreboard::speed_class_choices` are its own
+The pure resolution behind the table lives in `oag_ui_screens::records`, which
+the desktop and both console ports draw through: `oag_ui_screens::records::records_table` is the page-id guard, row
+resolution and per-class lookup together, and `oag_ui_screens::records::class_table`/
+`oag_ui_screens::records::show_total`/`oag_ui_screens::records::speed_class_choices` are its own
 pieces, each unit-tested with a hand-built class list, `Menu` fixture and
 `Store` - no `Shell`, no `'static oag_title::Title` boot and no window to
 fabricate. `crates/game/src/app/records_page.rs` is now a thin wrapper: its
@@ -994,7 +994,7 @@ drawing half, and `crate::menu_stage::MenuStage::render` wires it in next to
 **`--menu-page records --screenshot` now shows the table too, not only
 MODE/TRACK/BACK.** `crates/game/src/capture/menu_page.rs`'s own
 `records_draws(model, skin, title, tracks, records)` calls the same
-`scoreboard::records_table`, supplying a track lookup over its own
+`oag_ui_screens::records::records_table`, supplying a track lookup over its own
 boot-survey `tracks` list in place of `Shell::tracks_for`, and draws the
 result through `oag_ui_screens::prompt::record_row_draw` the same way
 `MenuStage::render` does - the one

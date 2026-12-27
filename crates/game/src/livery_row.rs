@@ -210,11 +210,7 @@ pub fn gated_variant_choices(
         return choices;
     }
     choices.retain(|choice| {
-        declared
-            .hull_unlocks
-            .iter()
-            .filter(|(stem, _)| stem.eq_ignore_ascii_case(&choice.value))
-            .all(|(_, rows)| loyalty_unlocked(rows, records, title))
+        oag_raceplay::campaign::unlock::open_hull(title, declared, &choice.value, records)
     });
     choices
 }

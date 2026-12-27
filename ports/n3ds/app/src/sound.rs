@@ -11,7 +11,7 @@ use n3ds_drive::sound::{RATE, Sound, Tape, pcm16};
 use oag_audio::MixerHandle;
 
 use crate::music::Music;
-use crate::{Offer, Pad, Session, machine};
+use crate::{Pad, Session, machine};
 
 /// Frames a buffer, and how many are queued: 62 ms in all, as the desktop keeps 60 ms
 /// rendered ahead.
@@ -157,14 +157,13 @@ impl Audio {
     }
 
     /// Loads the banks of the race `session` holds, saying what it took.
-    pub fn load(&mut self, offer: &Offer, session: &mut Session) -> Vec<String> {
+    pub fn load(&mut self, session: &mut Session) -> Vec<String> {
         let Some(sound) = &mut self.sound else {
             return Vec::new();
         };
         self.voices = Voices::Stopped;
         let (began, used) = (crate::now(), machine::used_heap());
-        let choice = n3ds_drive::menu::choice(&session.pick, offer);
-        let loaded = sound.load("disc", &choice, &mut session.field);
+        let loaded = sound.load("disc", &session.choice, &mut session.field);
         let took = crate::ms((crate::now() - began) as f64);
         let grown = machine::used_heap().saturating_sub(used) as f64 / 1_048_576.0;
         match loaded {

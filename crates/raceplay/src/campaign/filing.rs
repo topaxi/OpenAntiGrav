@@ -17,6 +17,9 @@ pub struct CellRun<'a> {
     pub title: &'a str,
     /// The title's [`oag_title::Campaign::counting_modes`].
     pub counting: &'a [&'a str],
+    /// The person's standings place on a Tournament's finished last leg
+    /// ([`crate::tournament::Progress::final_rank`]), else `None`.
+    pub tournament_rank: Option<u8>,
 }
 
 /// The tier `cell`'s targets on `difficulty` give a race whose figure [`value::cell_value`]
@@ -73,7 +76,7 @@ impl SimRace {
                 mod_targets: false,
                 finished: observed.finished,
                 best_lap_ticks: self.player_standing().best_lap_ticks,
-                tournament_rank: None,
+                tournament_rank: run.tournament_rank,
             },
         );
         Observation {

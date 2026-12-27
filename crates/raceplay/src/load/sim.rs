@@ -123,6 +123,8 @@ pub struct SimLoad {
     /// The player's alternate hull and the circuit's own hull, resolved.
     pub hull_variant: Option<&'static str>,
     pub circuit_hull: Option<&'static str>,
+    /// Each grid slot's hull file in place of its team's ordinary one.
+    pub slot_hulls: Vec<Option<String>>,
     /// Whether the race flies a Zone file's classless block.
     pub zone_file_read: bool,
     /// Every mod on for this race, which a recording of it carries (`Header::active_mods`).
@@ -350,6 +352,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         speedup_pads,
         weapon_pads,
         pad_rules,
+        air_seconds,
         props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
@@ -945,7 +948,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         rocket_open_air: craft_title.weapons.rocket_open_air.value,
         plasma_fall: craft_title.weapons.plasma_fall.value,
         missile_endings: craft_title.weapons.missile_endings.value,
-        reset_triggers: crate::respawn::reset_triggers_for(&title.reset_enables),
+        reset_triggers: crate::respawn::reset_triggers_for(
+            &title.reset_enables,
+            title.reset_clocks.on(&track),
+            air_seconds,
+        ),
         contact_cues: craft_title.contact_cues,
         opponent_fire: craft_title.weapons.opponent_fire.value,
         score_law: rule.law,
@@ -991,7 +998,15 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         capture_zone: options.hud.as_ref().and_then(|hud| hud.zone),
     };
     seams.mark(Seam::Finish, &report);
+    let slot_hulls = muzzle::slot_hulls(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &slot_teams,
+        options,
+        (hull_variant, circuit_hull),
+    );
     Ok(SimLoad {
+        slot_hulls,
         active_mods,
         race_mods,
         mods_differ: mods_differ.clone(),

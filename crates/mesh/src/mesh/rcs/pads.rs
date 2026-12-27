@@ -554,6 +554,15 @@ pub(super) fn emit_chunk(
                 (mesh, model_blob, submesh, stride),
                 (texcoords, lightmap_texcoords),
             );
+            let (lightmap_texcoords, texcoords2, vertex_light) = match super::rock_blend::route(
+                surface.roles,
+                &out.materials,
+                (mesh, model_blob, submesh, stride),
+                lightmap_texcoords.as_deref(),
+            ) {
+                Some(lanes) => (Some(lanes.lightmap), Some(lanes.second), lanes.light),
+                None => (lightmap_texcoords, texcoords2, vertex_light),
+            };
             // The authored tangent, where the material reads a normal map (`hull_normal`); the
             // circuits' road and walls are world-pass chunks and carried none until this read it.
             let tangents = if surface.tangent.carried() {

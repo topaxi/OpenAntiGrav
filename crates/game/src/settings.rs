@@ -75,7 +75,7 @@ pub mod notices;
 mod online;
 pub mod platform;
 mod quake_fx;
-mod render_profile;
+pub(crate) mod render_profile;
 mod rescue;
 mod room;
 mod stereo;

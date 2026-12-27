@@ -358,3 +358,18 @@ fn sol_is_raced_in_a_and_a_plus_alone() {
         assert_eq!(hint(open, "single_race", "VENOM"), None, "{open}");
     }
 }
+
+/// 2048's circuits give every craft 2048's eight seconds, HD's their four
+/// (`docs/gameplay/leaving-the-track.md`, "The circuit decides").
+#[test]
+fn the_circuit_decides_when_a_craft_is_put_back() {
+    use oag_title::recovery::ResetClocks;
+    let on = |circuit| TITLE.reset_clocks.on(circuit);
+    assert_eq!(
+        on("data/environments2048/altima/track.vex"),
+        ResetClocks::OWN_2048
+    );
+    for hd in [r"Data\Environments\12_Sol_2\track.vex", "foreign:x"] {
+        assert_eq!(on(hd), ResetClocks::HD_EVENTS, "{hd}");
+    }
+}

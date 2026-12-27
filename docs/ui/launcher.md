@@ -379,6 +379,7 @@ while the art is being read.
 | a real Pulse DLC zip, a real mod and a real second game added from the populated chooser | `crates/game/tests/launcher_add_ground_truth.rs` |
 | a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |
 | stage, cancel, refusal, rename and copying moves | `crates/install/src/tests.rs` |
+| a game read where it is: the question, the folder button, the gone row and its removal, the own copy winning | `crates/game/src/launcher/add/shared/tests.rs`, `crates/game/src/shared_games.rs` (tests); [on Android](../tools/android.md#playing-a-game-where-it-is) |
 | a folder that goes along with a game | `crates/install/src/folder/tests.rs`, `crates/game/src/app/launcher_stage/adding/tests/update.rs` |
 
 ## Open

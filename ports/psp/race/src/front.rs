@@ -17,16 +17,19 @@ use n3ds_drive::campaign::{self, Campaign};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::locks::{Locks, fitted};
+use n3ds_drive::menu::records_table;
 use n3ds_drive::menu::{cell_choice, choice};
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
+use n3ds_drive::variants::Variants;
 use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
+use oag_records::Store;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::{Language, StringTable};
@@ -135,12 +138,14 @@ pub struct Front {
     /// What the profile has opened of it: what the RACE page offers.
     shown: Offer,
     locks: Locks,
-    /// The card's records the locks were last answered from.
+    /// The card's records, as the locks, the VARIANT row and the RECORDS page read them.
     records: oag_records::Store,
     pick: Pick,
     settings: Settings,
     /// Why the last race did not start, drawn over the page.
     note: Option<String>,
+    /// The VARIANT row's source; the row is not shown without it.
+    variants: Option<Variants>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
@@ -270,7 +275,7 @@ impl Front {
         if let Some(legend) = &mut legend {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
-        Ok(Self {
+        let mut front = Self {
             sheet,
             atlases,
             faces,
@@ -300,6 +305,7 @@ impl Front {
             pick,
             settings,
             note: None,
+            variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
             legend,
             naming,
             start_held: false,
@@ -309,7 +315,21 @@ impl Front {
             resume_campaign: None,
             lines: Vec::new(),
             layout,
-        })
+        };
+        front.offer_variants();
+        Ok(front)
+    }
+
+    /// What the records file holds now.
+    pub fn set_records(&mut self, records: Store) {
+        self.records = records;
+        self.offer_variants();
+    }
+
+    fn offer_variants(&mut self) {
+        if let Some(variants) = &self.variants {
+            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+        }
     }
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
@@ -330,6 +350,7 @@ impl Front {
             &self.strings,
             (&self.languages, &self.language),
         );
+        self.offer_variants();
         if self.resume_campaign.is_some() {
             self.say_loading();
             self.opening = true;
@@ -502,6 +523,9 @@ impl Front {
                             &setting,
                             value,
                         );
+                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                            self.offer_variants();
+                        }
                     }
                 }
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
@@ -567,6 +591,7 @@ impl Front {
                 next.menu.restore_trail(&trail);
                 next.unwritten = core::mem::take(&mut self.unwritten);
                 next.naming = core::mem::take(&mut self.naming);
+                next.records = core::mem::take(&mut self.records);
                 *self = next;
             }
             Err(error) => {
@@ -714,6 +739,7 @@ impl Front {
             self.paint(&list);
             return;
         }
+        let records = self.record_rows();
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -750,8 +776,34 @@ impl Front {
         if let Some(note) = &self.note {
             list.push(note_draw(note));
         }
+        self.record_lines(&records, &mut list);
         list.extend(self.naming.draw(&self.skin));
         self.paint(&list);
+    }
+
+    /// The RECORDS page's rows, which the list makes room for. Apart from [`Front::draw`]:
+    /// with it inline that function is too long for the CPU's branches.
+    #[inline(never)]
+    fn record_rows(&mut self) -> Vec<(String, String)> {
+        let rows = records_table(
+            &self.menu,
+            self.offer.title(),
+            &self.records,
+            &self.strings,
+            &self.offer.circuits,
+        );
+        self.menu.set_lines_below(rows.len());
+        rows
+    }
+
+    #[inline(never)]
+    fn record_lines(&self, rows: &[(String, String)], list: &mut Vec<Draw>) {
+        list.extend(oag_ui_screens::records::lines(
+            &self.menu,
+            &self.skin,
+            self.frame.ink,
+            rows,
+        ));
     }
 
     /// Draws `menu`, a pause screen, over the race in the frame being built.

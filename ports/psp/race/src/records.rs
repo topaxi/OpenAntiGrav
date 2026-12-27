@@ -11,11 +11,12 @@ use std::vec::Vec;
 
 use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
+use oag_records::Store;
 use oag_records::copies::{self, Card, Slot};
 use psp::sys::{self, IoOpenFlags, SceUid, ThreadAttributes};
 
 use crate::report::{self, Report};
-use crate::power;
+use crate::{platform, power};
 
 /// What the firmware answers for a file that is not there.
 const NOT_FOUND: u32 = 0x8001_0002;
@@ -170,6 +171,16 @@ impl Job {
     }
 }
 
+/// What the card holds, for the menu, with the lines to log.
+#[inline(never)]
+pub fn stored(report: &mut Report) -> Store {
+    let (keeper, lines) = Keeper::open();
+    for line in lines {
+        report.say(line);
+    }
+    keeper.records.store().clone()
+}
+
 /// One race's records, from its load to its end.
 pub struct Keeper {
     records: Records,
@@ -237,7 +248,10 @@ impl Keeper {
                 folder,
                 name: records_name(),
             }),
-            None => (Records::default(), vec!["no records: no folder".to_string()]),
+            None => (
+                Records::default(),
+                vec!["no records: no folder".to_string()],
+            ),
         };
         (
             Self {
@@ -278,7 +292,10 @@ impl Keeper {
     /// Files the race, once, and writes the card off this thread.
     fn file(&mut self, report: &mut Report, field: &mut Field) {
         let (text, name) = if core::mem::take(&mut self.save_test) {
-            (Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)), SAVE_TEST)
+            (
+                Some("# a save test\n".repeat(SAVE_TEST_BYTES / 14)),
+                SAVE_TEST,
+            )
         } else {
             (self.records.file(field), records_name())
         };
@@ -314,6 +331,9 @@ impl Keeper {
             if started {
                 self.writing = Some((thread, job));
             } else {
+                if thread.0 >= 0 {
+                    sys::sceKernelDeleteThread(thread);
+                }
                 let mut job = Box::from_raw(job);
                 job.run();
                 for line in job.lines {
@@ -328,11 +348,9 @@ impl Keeper {
         let Some((thread, job)) = self.writing.take() else {
             return;
         };
-        // SAFETY: the thread's own id; once it has ended the job is this thread's again.
-        let lines = unsafe {
-            sys::sceKernelWaitThreadEnd(thread, core::ptr::null_mut());
-            Box::from_raw(job).lines
-        };
+        platform::join(thread);
+        // SAFETY: the writing thread has ended, so the job is this thread's again.
+        let lines = unsafe { Box::from_raw(job).lines };
         for line in lines {
             report.say(line);
         }
@@ -347,9 +365,6 @@ impl Keeper {
 
 unsafe extern "C" fn write_thread(_: usize, args: *mut c_void) -> i32 {
     // SAFETY: the pointer `file` copied here, live until this thread has ended.
-    unsafe {
-        (**args.cast::<*mut Job>()).run();
-        sys::sceKernelExitDeleteThread(0);
-    }
+    unsafe { (**args.cast::<*mut Job>()).run() };
     0
 }

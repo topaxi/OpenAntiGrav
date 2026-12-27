@@ -357,13 +357,17 @@ pub(super) fn campaign_page(
     );
     // A mod campaign's `open`/`requires` locks and hidden cells, as
     // `CampaignStage::open_cell_selection` applies them.
+    let folders = crate::class_names::folders(tracks);
     let cell_model = |cells: Vec<oag_tables::race_campaign::Cell>, which: usize| {
         let build = |cells: Vec<oag_tables::race_campaign::Cell>| {
             let model = oag_ui_screens::campaign::CellSelection::with_medals(cells, &|name| {
                 campaign_tier(records.campaign_medal(&campaign_title, name)?, &tiers)
             })
             .with_medal_art(medal_art.clone())
-            .with_tiers(tiers.clone());
+            .with_tiers(tiers.clone())
+            .with_class_words(&|cell| {
+                crate::class_names::event_word(title, &folders, cell, strings)
+            });
             // The earned rung picks the atlas block; the swatch ignores it, and a still of the
             // swatch keeps drawing the row text it always did.
             let model = if medal_art == oag_ui_screens::campaign::MedalArt::Swatch {

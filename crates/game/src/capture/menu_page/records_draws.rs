@@ -10,7 +10,7 @@ pub(super) struct Look<'a> {
 /// page but RECORDS, or while `model`'s own MODE/TRACK rows have not
 /// resolved a track this capture's `tracks` list carries.
 ///
-/// `crate::scoreboard::records_table` is the one function the live session
+/// `oag_ui_screens::records::records_table` is the one function the live session
 /// draws this same table through - see its own doc for why the track lookup
 /// here (this capture's own boot-survey `tracks`, with no distinct Zone
 /// list) can differ from `Shell::tracks_for(mode)` without the two pages
@@ -34,25 +34,11 @@ pub(super) fn records_draws(
             .find(|track| track.id == track_id)
             .map(oag_raceplay::catalogue::Track::entry_name)
     };
-    let Some(rows) = crate::scoreboard::records_table(model, title, records, strings, entry)
-        .or_else(|| crate::mods::table_for(model, mods, strings))
-    else {
+    let classes = crate::class_names::on_circuit(title, strings);
+    let table =
+        oag_ui_screens::records::records_table(model, title, records, strings, classes, entry);
+    let Some(rows) = table.or_else(|| crate::mods::table_for(model, mods, strings)) else {
         return Vec::new();
     };
-    rows.iter()
-        .enumerate()
-        .flat_map(|(index, (label, value))| {
-            let banded = crate::scoreboard::lines_are_banded(&model.page().id);
-            let back = banded.then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
-            back.into_iter()
-                .chain(oag_ui_screens::prompt::record_row_draw(
-                    model,
-                    skin,
-                    index,
-                    label,
-                    value,
-                    skin.detail_color(frame_ink, banded),
-                ))
-        })
-        .collect()
+    oag_ui_screens::records::lines(model, skin, frame_ink, &rows)
 }

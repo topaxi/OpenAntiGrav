@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 
 pub use error::Error;
 pub use manifest::{FORMAT_MAJOR, SCHEMA_KIND};
-pub use model::{ABSENT, Loaded, Loading, Track};
+pub use model::{ABSENT, AIR_SECONDS, Loaded, Loading, Track};
 pub use pads::{MAX_WEAPON_SETS, PadRule, PadRules};
 
 /// A manifest and its glb as bytes: what [`write`] puts on disk.

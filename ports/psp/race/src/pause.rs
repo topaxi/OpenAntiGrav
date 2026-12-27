@@ -2,7 +2,7 @@
 //! as the desktop draws it, else the port's text list.
 
 use n3ds_drive::Input;
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field};
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
 use oag_ui::menu::{Action, Menu, MenuEvent};
 use psp::sys::{CtrlButtons, SceCtrlData};
@@ -33,6 +33,10 @@ pub(crate) struct Pausing<'a> {
     tick: u64,
     /// NEXT RACE was taken.
     next: bool,
+    /// The race of a tournament's next leg, where the finished race was one with another.
+    leg: Option<Choice>,
+    /// The system timer at the finished race's last picture.
+    shown_at: u64,
     input: Input,
 }
 
@@ -45,6 +49,8 @@ impl<'a> Pausing<'a> {
             board: None,
             tick: 0,
             next: false,
+            leg: None,
+            shown_at: 0,
             input: Input::default(),
         }
     }
@@ -80,6 +86,7 @@ impl<'a> Pausing<'a> {
     }
 
     pub fn close(&mut self) {
+        self.leg = None;
         self.disc = None;
         self.board = None;
     }
@@ -99,6 +106,11 @@ impl<'a> Pausing<'a> {
         core::mem::take(&mut self.next)
     }
 
+    /// The tournament's next leg, for NEXT RACE.
+    pub fn take_leg(&mut self) -> Option<Choice> {
+        self.leg.take()
+    }
+
     /// The circuit NEXT RACE runs after `current`.
     pub fn next_circuit(&self, current: &str, mode: oag_race::Mode) -> Option<String> {
         self.front.as_deref()?.next_circuit(current, mode)
@@ -112,13 +124,18 @@ impl<'a> Pausing<'a> {
         let Some(front) = self.front.as_deref_mut() else {
             return false;
         };
-        if let Some(Finished::Pure(pages)) = &mut self.board {
-            front.refresh(pages, field);
+        let now = crate::play::clock();
+        let passed = now.wrapping_sub(core::mem::replace(&mut self.shown_at, now));
+        match &mut self.board {
+            Some(Finished::Pure(pages)) => front.refresh(pages, field),
+            Some(Finished::Table(board)) => board.advance(passed as f32 / 1e6),
+            None => {}
         }
         if self.board.is_some() || !front.has_results() {
             return false;
         }
         self.board = front.finished(field);
+        self.leg = field.next_leg();
         if matches!(self.board, Some(Finished::Pure(_))) {
             note(&format!("results pages up, free {} B", crate::free().1));
         }

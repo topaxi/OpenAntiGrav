@@ -34,11 +34,12 @@ use programs::{
     PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL,
     PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
     PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
-    PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
-    PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
-    PROGRAM_TARMAC, PROGRAM_TRAFFIC, PROGRAM_TWIN_BLEND, PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT,
-    PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
+    PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_ROCK_BLEND, PROGRAM_SCREEN_CELL,
+    PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW,
+    PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TRAFFIC, PROGRAM_TWIN_BLEND,
+    PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND,
+    PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT, PROGRAM_VITA_TINTED_EMISSIVE,
+    PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -56,6 +57,7 @@ pub enum Program {
     BwGlass,
     Chevron,
     Snow,
+    RockBlend,
     ShineMask,
     TwinBlend,
     StaticHologram,
@@ -128,6 +130,7 @@ impl Program {
             Self::BwGlass => PROGRAM_BW_GLASS,
             Self::Chevron => PROGRAM_CHEVRON,
             Self::Snow => PROGRAM_SNOW,
+            Self::RockBlend => PROGRAM_ROCK_BLEND,
             Self::ShineMask => PROGRAM_SHINE_MASK,
             Self::TwinBlend => PROGRAM_TWIN_BLEND,
             Self::StaticHologram => PROGRAM_STATIC_HOLOGRAM,
@@ -501,6 +504,16 @@ fn surface_row(surface: &Surface) -> Emissive {
             scale,
             rock_exponent,
         } => program(pale, snow_exponent, scale, [PROGRAM_SNOW, rock_exponent]),
+        Surface::RockBlend {
+            tint,
+            spec_power,
+            floor,
+        } => program(
+            tint,
+            spec_power,
+            if floor { 1.0 } else { 0.0 },
+            [PROGRAM_ROCK_BLEND, 0.0],
+        ),
         Surface::TwinBlend { rate } => {
             program([rate, 0.0, 0.0], 0.0, 0.0, [PROGRAM_TWIN_BLEND, 0.0])
         }
@@ -547,7 +560,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::CloudPlate { specular, rate } => {
             program(specular, rate, 0.0, [PROGRAM_CLOUD_PLATE, 0.0])
         }
-        Surface::GreyscaleColour => program([0.0; 3], 0.0, 0.0, [PROGRAM_GREYSCALE_COLOUR, 0.0]),
+        Surface::GreyscaleColour { vita } => program(
+            [0.0; 3],
+            vita.map_or(0.0, |v| v.power),
+            0.0,
+            [
+                PROGRAM_GREYSCALE_COLOUR,
+                vita.map_or(0.0, |v| if v.grazing { 2.0 } else { 1.0 }),
+            ],
+        ),
         Surface::LcdStrips { alpha } => program([0.0; 3], 0.0, alpha, [PROGRAM_LCD_STRIPS, 0.0]),
         Surface::GrassGround { tint, scale } => {
             program(tint, scale, 0.0, [PROGRAM_GRASS_GROUND, 0.0])

@@ -97,6 +97,8 @@ impl RaceSim {
             "{:?}{:?}",
             self.laid_from_rear, self.laid_mines_outlive_the_last,
         );
+        // When a craft is put back.
+        let _ = write!(text, "{:?}", self.reset_triggers);
         // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
         // zones drive the engine up.
         if let Some(setup) = &self.zone_battle_setup {

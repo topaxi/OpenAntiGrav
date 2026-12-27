@@ -61,6 +61,16 @@ pub enum GantryKind {
     Ramp,
 }
 
+/// 2048's own reading of `nr_greyscale2colour`: the cells come from the third binding at the
+/// second coordinate pair.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VitaCells {
+    /// The mix weight is `sat(2.998 (1 - N.V))`; otherwise `N.V`.
+    pub grazing: bool,
+    /// The sun's Phong power, `0.0` for a program with no specular.
+    pub power: f32,
+}
+
 /// A shader program, or the plain additive layer a row without one carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Surface {
@@ -161,11 +171,19 @@ pub enum Surface {
         scale: f32,
         rock_exponent: f32,
     },
+    /// Tech de Ra's rock (`mesh::rcs::rock_blend`): the sand's tint and the specular exponent of a
+    /// blend, or the floor's tint. A blend's rock tint and specular colour follow as
+    /// [`Self::Constants`].
+    RockBlend {
+        tint: [f32; 3],
+        spec_power: f32,
+        floor: bool,
+    },
     /// `nr_twinblend`: the wipe scrolls at `rate` (`mesh::rcs::twin_blend`).
     TwinBlend { rate: f32 },
-    /// `nr_greyscale2colour`: the art, greyed and patterned where the surface faces the eye
-    /// (`mesh::rcs::banner_art`).
-    GreyscaleColour,
+    /// `nr_greyscale2colour`: the art, greyed and patterned by the cells (`mesh::rcs::banner_art`).
+    /// `vita` is `None` for HD's program and 2048's own law otherwise.
+    GreyscaleColour { vita: Option<VitaCells> },
     /// `nr_lcd_strips_alpha`: the art lit and glinted through its noise, blended at `alpha`.
     LcdStrips { alpha: f32 },
     /// `dc_hologramwithstatic` (`mesh::rcs::static_hologram`).

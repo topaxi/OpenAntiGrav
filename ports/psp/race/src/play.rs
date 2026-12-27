@@ -126,6 +126,7 @@ pub(crate) fn menu(report: &mut Report) {
                 Power::Performance,
             )
         });
+        front.set_records(crate::records::stored(report));
         music::enter_menu(front.options().audio.music_volume);
         let dealt = |(mut choice, power)| {
             dealer.start(&mut choice, clock());
@@ -254,11 +255,10 @@ fn run(
     (power, dealer): (Power, Dealer),
 ) -> Result<(), String> {
     let mut choice = choice.clone();
-    while let Some(track) = one_race(report, flow, front, source, &choice, (power, dealer))? {
-        report.say(format!("next race: {track}"));
+    while let Some(next) = one_race(report, flow, front, source, &choice, (power, dealer))? {
+        report.say(format!("next race: {}", next.track));
         report.save();
-        choice.track = track;
-        dealer.start(&mut choice, clock());
+        choice = next;
         // As between races from the menu: what the last one cut and no longer holds.
         crate::oag_trim_heap();
     }
@@ -272,7 +272,7 @@ fn run(
     Ok(())
 }
 
-/// One race of `choice`, run again while RACE AGAIN asks; the circuit NEXT RACE runs, where
+/// One race of `choice`, run again while RACE AGAIN asks; the race NEXT RACE runs, where
 /// that was taken. Everything the race loaded is let go on return.
 #[inline(never)]
 fn one_race(
@@ -282,7 +282,7 @@ fn one_race(
     source: &str,
     choice: &Choice,
     (power, dealer): (Power, Dealer),
-) -> Result<Option<String>, String> {
+) -> Result<Option<Choice>, String> {
     let mut report_race = Report::appending(c"result-menu.txt");
     report_race.say(crate::NAME.into());
     report_race.say(format!(
@@ -335,14 +335,25 @@ fn one_race(
         }
     }
     music::hold();
+    if !pausing.take_next() {
+        return Ok(None);
+    }
+    if let Some(mut leg) = pausing.take_leg() {
+        dealer.again(&mut leg, clock());
+        return Ok(Some(leg));
+    }
     Ok(pausing
-        .take_next()
-        .then(|| pausing.next_circuit(&choice.track, choice.mode))
-        .flatten())
+        .next_circuit(&choice.track, choice.mode)
+        .map(|track| {
+            let mut next = choice.clone();
+            next.track = track;
+            dealer.start(&mut next, clock());
+            next
+        }))
 }
 
 /// The system timer: what a race's seed is drawn from.
-fn clock() -> u64 {
+pub(crate) fn clock() -> u64 {
     // SAFETY: reads the system timer.
     unsafe { psp::sys::sceKernelGetSystemTimeWide() as u64 }
 }
@@ -372,20 +383,23 @@ impl Picture {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
-        let (title, circuit_hull) = (loaded.title, loaded.circuit_hull);
+        let title = loaded.title;
         let teams = loaded.teams.clone();
+        let flown = loaded.slot_hulls.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
-        let mut names: Vec<String> = Vec::new();
+        let mut crafts: Vec<(String, Option<String>)> = Vec::new();
         let slots = teams
             .iter()
-            .map(|team| {
-                names
+            .zip(flown)
+            .map(|craft| {
+                let craft = (craft.0.clone(), craft.1);
+                crafts
                     .iter()
-                    .position(|name| name == team)
+                    .position(|held| *held == craft)
                     .unwrap_or_else(|| {
-                        names.push(team.clone());
-                        names.len() - 1
+                        crafts.push(craft);
+                        crafts.len() - 1
                     })
             })
             .collect();
@@ -393,7 +407,7 @@ impl Picture {
             crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, title, |line| report.say(line));
-        let disc_hulls = hulls_of(source, (choice.mode, circuit_hull), &names)?;
+        let disc_hulls = hulls_of(source, choice.mode, &crafts)?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
             crate::now().wrapping_sub(started) / 1000 - loaded_ms - circuit_ms
@@ -407,7 +421,7 @@ impl Picture {
             hulls: Vec::<scene::Scene>::new(),
             far_hulls: Vec::new(),
             disc_hulls,
-            teams: names,
+            teams: crafts.into_iter().map(|(team, _)| team).collect(),
             slots,
             disc,
             gantry,

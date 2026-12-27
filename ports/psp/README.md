@@ -173,13 +173,15 @@ Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
 what the desktop's launch writes; its results are followed by `EndRace Rewards` (medal and
 loyalty) and RETURN TO GRID lands on the cell. Open, not decisions of the port: there is no
 Team Selection screen yet, so a cell flies the RACE page's TEAM; trophies are not drawn; the
-screens have no title ticker or hex glow; the desktop's in-race medal message is not shown; a Tournament cell shows its lock because the port
-cannot run its legs yet.
+screens have no title ticker or hex glow; the desktop's in-race medal message is not shown. A
+Tournament cell runs leg by leg with Next Race; quitting or switching off between legs loses it,
+as on the desktop.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit, speed class or team the records have not opened is absent, and a pick that has become
 locked falls back to the first open one. A disc whose campaign does not read locks nothing and
-says so in the result file.
+says so in the result file. VARIANT lists what the desktop lists for a Pulse team, Normal and
+Concept once that team's loyalty has earned it, both read off the disc.
 
 For a test run, the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
 `--unlock-all` does (`front unlockall` for the menu). A race named there (`race=`, `mode=`)

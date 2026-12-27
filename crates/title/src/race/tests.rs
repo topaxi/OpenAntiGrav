@@ -399,6 +399,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
     class_rules: &[],
+    class_names: &[],
     zone: ZoneCircuit::Prefixed("zone_"),
     zone_craft: PAINTED,
     zone_team_step: ZoneTeamStep::Offered,

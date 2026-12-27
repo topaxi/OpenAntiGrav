@@ -545,7 +545,7 @@ impl MenuStage {
         // `oag_records::Store` either. Empty off any page but RECORDS; see
         // `crate::app::records_page::table_for`'s own doc for why this is several
         // lines rather than the single one `axis_preview` occupies, and
-        // `oag_ui_screens::prompt::record_row_draw` for how each pair is drawn.
+        // `oag_ui_screens::records::lines` for how each pair is drawn.
         records_table: &[(String, String)],
         // This source's honest tip rotation - see `crate::records::ticker_tips`.
         ticker_tips: &[String],
@@ -1182,30 +1182,13 @@ impl MenuStage {
         // the same reason `axis_preview` above is: the row list it lines up
         // against is a zoomed, fading picture during a tween.
         let list: Vec<Draw> = if self.change.is_none() {
-            list.into_iter()
-                .chain(
-                    records_table
-                        .iter()
-                        .enumerate()
-                        .flat_map(|(index, (label, value))| {
-                            let banded = crate::scoreboard::lines_are_banded(&self.menu.page().id);
-                            let back = banded.then(|| {
-                                oag_ui_screens::prompt::record_row_back(
-                                    &self.menu, &self.skin, index,
-                                )
-                            });
-                            back.into_iter()
-                                .chain(oag_ui_screens::prompt::record_row_draw(
-                                    &self.menu,
-                                    &self.skin,
-                                    index,
-                                    label,
-                                    value,
-                                    self.skin.detail_color(self.frame.ink, banded),
-                                ))
-                        }),
-                )
-                .collect()
+            let table = oag_ui_screens::records::lines(
+                &self.menu,
+                &self.skin,
+                self.frame.ink,
+                records_table,
+            );
+            list.into_iter().chain(table).collect()
         } else {
             list
         };

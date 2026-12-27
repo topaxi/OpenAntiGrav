@@ -1,25 +1,27 @@
 ---
-status: re-first
+status: measure
 titles: [2048, omega]
 updated: 2026-12-26
-summary: "2048's and Omega's curved banners carry HD's inputs, but their own programs are unread, so they draw by the generic reading"
+summary: "2048's curved banners draw their own compiled laws; Metropia's white stripes stay too bright, and Omega's programs are unread"
 categories: [rendering]
 difficulty: medium (50)
 ---
 
-# 2048's and Omega's curved banners draw by the generic reading
+# Curved banners: Metropia's brightness and Omega
 
-HD's law is wired ([`docs/formats/rcsmaterial.md`](../../docs/formats/rcsmaterial.md), "The curved
-banners"). 2048 ships `nr_greyscale2colour`, Omega that and `NR_LCD_strips_alpha`, with the same
-sampler hashes.
+HD's and 2048's laws are wired ([`docs/formats/rcsmaterial.md`](../../docs/formats/rcsmaterial.md),
+"The curved banners").
 
 ## Open
 
-- What 2048 and Omega draw on these slots today against their originals is not looked at.
-- Their fragment programs (Vita GXP, PS4) are not read, so HD's law is not assumed for them.
-- Their declarations put both named pairs on the `float4`'s second half; the vertex programs
-  say which halves are really read.
+- 2048 Metropia: the white stripes are about 146 in the original and 240 in ours at tour place
+  lap 33 %. The mix weight is near 1 there, so `a` is close to `cells^2` for white art. The cell
+  picture's values and the program variant the original draws with are not compared.
+- 2048 Tech De Ra: no tour place shows a banner, so it has no comparison frame.
+- Omega ships `NR_greyscale2colour` and `NR_LCD_strips_alpha` and draws them by the generic
+  reading; its PS4 programs are unread. 2048's differ per circuit, so none is assumed.
 
 ## Next Steps
 
-Frame a DLC Sol 2 banner on 2048, then read its GXP; same for Omega.
+Read Metropia's cell texture and its non-static-directional fragment permutations (#41's
+siblings). Frame a Tech De Ra banner on Vita3K. Read Omega's three circuits' programs.

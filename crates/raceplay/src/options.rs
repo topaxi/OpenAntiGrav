@@ -570,6 +570,8 @@ pub use capture::{
     CameraOverride, CaptureHeadToHead, CaptureHud, CaptureShieldFlash, CaptureSong, CaptureZone,
     PoseRequest,
 };
+#[cfg(feature = "fx")]
+pub use capture::{CaptureMist, CaptureWeather};
 
 /// [`Options`]' `Default`.
 mod defaults;
@@ -860,7 +862,8 @@ pub struct SimSetup {
     pub missile_endings: oag_title::weapons::MissileEndings,
     /// Which ways a craft is put back are on, and the numbers they fire on:
     /// `oag_race::recovery::ResetTriggers::PULSE` with the title's
-    /// `oag_title::Title::reset_enables` applied.
+    /// `oag_title::Title::reset_enables` and the circuit's `oag_title::Title::reset_clocks`
+    /// applied.
     pub reset_triggers: oag_race::recovery::ResetTriggers,
     /// How a craft's contact with the track or another craft is heard,
     /// `oag_title::Title::contact_cues`.

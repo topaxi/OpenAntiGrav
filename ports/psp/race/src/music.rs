@@ -367,11 +367,8 @@ fn halt() {
     for holds in [&OUTPUT, &DECODER] {
         let thread = holds.swap(-1, Ordering::Relaxed);
         if thread >= 0 {
-            // SAFETY: the thread sees `STOP` within a block and ends.
-            unsafe {
-                sys::sceKernelWaitThreadEnd(sys::SceUid(thread), core::ptr::null_mut());
-                sys::sceKernelDeleteThread(sys::SceUid(thread));
-            }
+            // The thread sees `STOP` within a block and ends.
+            crate::platform::join(sys::SceUid(thread));
         }
     }
     let song = PLAYING.swap(MENU_SONG, Ordering::Relaxed);

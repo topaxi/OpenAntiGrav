@@ -236,6 +236,7 @@ pub fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<Draw>> {
         rect: [-wide / 4.0, -high / 4.0, wide * 1.5, high * 1.5],
         color: [0.0, 0.0, 0.0, 1.0],
     }];
+    let records = front.record_rows();
     list.extend(shell::list(
         front.menu_mut(),
         &shell.skin,
@@ -244,6 +245,12 @@ pub fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<Draw>> {
         rows,
         shell.pens,
         false,
+    ));
+    list.extend(oag_ui_screens::records::lines(
+        front.menu_mut(),
+        &shell.skin,
+        shell.frame.ink,
+        &records,
     ));
     list.extend(front.prompt(&shell.skin));
     Some(list)

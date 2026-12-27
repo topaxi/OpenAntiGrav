@@ -3,7 +3,8 @@
 
 use super::{Action, Definition, Entry, Page, RowMeta, StringTable};
 use crate::menu::{
-    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW, Shows,
+    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW, Query,
+    Shows, ValueSource,
 };
 
 impl Definition {
@@ -427,6 +428,37 @@ impl Definition {
                 }
             }
         }
+    }
+
+    /// Each row listing [`ValueSource::SpeedClassesUnion`] on a page with a `tracks_of` row, as
+    /// (its setting, the setting naming the track's title, the track row's setting).
+    #[must_use]
+    pub fn union_class_rows(&self) -> Vec<(String, String, String)> {
+        let mut rows = Vec::new();
+        for page in &self.pages {
+            let track = page.entries.iter().find_map(|entry| match entry {
+                Entry::Choice {
+                    setting,
+                    query: Some(query),
+                    ..
+                } if query.query == Query::TracksOf => Some((&query.of, setting)),
+                _ => None,
+            });
+            let Some((title, track)) = track else {
+                continue;
+            };
+            for entry in &page.entries {
+                if let Entry::Choice {
+                    setting,
+                    source: Some(ValueSource::SpeedClassesUnion),
+                    ..
+                } = entry
+                {
+                    rows.push((setting.clone(), title.clone(), track.clone()));
+                }
+            }
+        }
+        rows
     }
 
     /// Words every pinned label that names a `disc_string_id` as `strings` has it; the

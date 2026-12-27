@@ -256,7 +256,7 @@ OAG_RACE_START = { text = "DÉPART", human = false }
 
 # Rows a page reads from Rust: the custom-track title and a class with no driver.
 OAG_RACE_NO_DRIVER = { text = "AUCUN ADVERSAIRE : PAS DE PILOTE POUR CETTE CLASSE", human = false }
-OAG_RACE_SOL_CLASS = { text = "SOL EXIGE LA CLASSE PHANTOM", human = false }
+OAG_RACE_SOL_CLASS = { text = "SOL EXIGE LA CLASSE A", human = false }
 OAG_CUSTOM_TRACKS = { text = "PERSONNALISÉ", human = false }
 OAG_CUSTOM_TRACKS_CHECKING = { text = "vérification du fichier en cours", human = false }
 OAG_REMIX_CHECKING_DISC = { text = "vérification du disque en cours", human = false }
@@ -418,6 +418,14 @@ OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 OAG_ADD_HEADING = { text = "PAS ENCORE DE JEU", human = false }
 OAG_ADD_INTRO = { text = "Ajoutez votre propre copie d'un jeu Wipeout pour y jouer.", human = false }
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER JEU, DLC OU MOD", human = false }
+OAG_ADD_BUTTON_IN_PLACE = { text = "SANS COPIER", human = false }
+OAG_ADD_IN_PLACE_NOTE = { text = "Le fichier reste à sa place. Ne le déplacez pas.", human = false }
+OAG_ADD_BUTTON_GAMES_FOLDER = { text = "AJOUTER UN DOSSIER DE JEUX", human = false }
+OAG_CARD_NOT_COPIED = { text = "NON COPIÉ", human = false }
+OAG_CARD_FROM_RELEASE = { text = "VERSION STABLE", human = false }
+OAG_SHARED_NO_NEW = { text = "AUCUN NOUVEAU JEU TROUVÉ DANS CE DOSSIER.", human = false }
+OAG_SHARED_GONE = { text = "Fichier introuvable. Ajoutez-le à nouveau.", human = false }
+OAG_SHARED_REMOVE = { text = "RETIRER DE LA LISTE", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod. Skins : .png ou .zip.", human = false }

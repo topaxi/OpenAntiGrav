@@ -197,6 +197,7 @@ fn the_desktop_and_a_port_store_the_same_file_for_one_finished_race() {
             difficulty: Difficulty::Medium,
             title,
             counting: PULSE,
+            tournament_rank: None,
         }),
     );
 
@@ -223,6 +224,7 @@ fn a_port_keeps_a_row_only_where_the_desktop_would() {
                 difficulty,
                 title: "pulse",
                 counting: PULSE,
+                tournament_rank: None,
             }),
         );
         store

@@ -8,6 +8,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
 
@@ -20,6 +21,8 @@ pub struct Choice {
     /// The circuit's `.vex` entry.
     pub track: String,
     pub team: String,
+    /// The player's hull stem in place of the team's ordinary one; empty for that one.
+    pub hull: String,
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
     /// The WEAPONS row's pick; a mode that fixes it ignores this.
@@ -43,6 +46,13 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// Whether this is a tournament's leg after its first, which keeps the field.
+    #[must_use]
+    pub fn later_leg(&self) -> bool {
+        let run = self.cell.as_ref().and_then(|cell| cell.tournament.as_ref());
+        run.is_some_and(|run| run.progress.leg_number() > 1)
+    }
+
     /// What the opposing field is drawn from.
     #[must_use]
     pub fn roster(&self) -> u64 {
@@ -57,6 +67,17 @@ pub struct CellRace {
     pub cell: oag_tables::race_campaign::Cell,
     pub difficulty: oag_tables::race_campaign::Difficulty,
     pub plan: oag_raceplay::campaign::launch::CellPlan,
+    /// A Tournament cell's run of legs, standing at the leg this race is.
+    pub tournament: Option<Tournament>,
+}
+
+/// What a Tournament carries from leg to leg.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tournament {
+    pub progress: Progress,
+    /// The opponents' skill the first leg resolved, which every leg flies at
+    /// (`crates/game/src/app/session/campaign.rs`, `ai_skill_scale`).
+    pub skill_scale: Option<f32>,
 }
 
 impl Default for Choice {
@@ -65,6 +86,7 @@ impl Default for Choice {
             mode: oag_race::Mode::SingleRace,
             track: TRACK.to_string(),
             team: "Assegai".to_string(),
+            hull: String::new(),
             class: "VENOM".to_string(),
             weapons: true,
             kill_target: None,
@@ -88,6 +110,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         race_layering: Some(choice.tuning.layering()),
         track: Some(choice.track.clone()),
         team: Some(choice.team.clone()),
+        hull_variant: Some(choice.hull.clone()).filter(|hull| !hull.is_empty()),
         class: choice.class.clone(),
         mode: choice.mode,
         weapons_override: choice.mode.weapons_choosable().then_some(choice.weapons),
@@ -108,33 +131,39 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         options.skill_level =
             oag_raceplay::campaign::cell::campaign_skill_level(true, None, Some(race.difficulty));
         options.campaign = true;
+        // A later leg's circuit and grid; the first leg's are the cell's own.
+        if let Some(run) = &race.tournament
+            && run.progress.leg_number() > 1
+        {
+            run.progress.set_leg(&mut options, choice.roster_seed);
+        }
     }
     options
 }
 
 /// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
-/// one (Zone), else the circuit's own hull where the title flies one on it (`circuit_hull`), as
+/// one (Zone), else the hull file named (`hull`, [`Field::slot_hulls`]), as
 /// the desktop picks it (`oag_raceplay::shadow`).
 #[must_use]
 pub fn hull_entry(
     title: &oag_title::Title,
     mode: oag_race::Mode,
     team: &str,
-    circuit_hull: Option<&str>,
+    hull: Option<&str>,
 ) -> String {
     let ships = title.race.ships_for(team);
     let craft = ships.own_craft(
         mode == oag_race::Mode::Zone,
         mode == oag_race::Mode::Detonator,
     );
-    ships.hull_entry_name(team, craft, circuit_hull)
+    ships.hull_entry_name(team, craft, hull)
 }
 
 /// The data folder's name, without extension, for the packed hull of [`hull_entry`].
 #[must_use]
-pub fn hull_file(mode: oag_race::Mode, team: &str, circuit_hull: Option<&str>) -> String {
+pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
     let team = team.to_lowercase();
-    match circuit_hull {
+    match hull {
         _ if mode == oag_race::Mode::Zone => format!("ship-{team}-zone"),
         // The title's name for it is a path under the team's directory (`VR\Ship`).
         Some(hull) => {
@@ -160,6 +189,8 @@ pub struct Field {
     pub title: &'static oag_title::Title,
     /// The hull every craft flies on this circuit, where the title swaps it.
     pub circuit_hull: Option<&'static str>,
+    /// Each grid slot's hull file in place of its team's ordinary one.
+    pub slot_hulls: Vec<Option<String>>,
     /// Each grid slot's team, for its hull.
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
@@ -190,6 +221,12 @@ pub struct Field {
     /// file: read again for the sound, its megabytes would have to fit beside the pictures.
     #[cfg(feature = "sound")]
     pub(crate) emitters: oag_sound::sfx::TrackEmitters,
+    /// What the race was loaded from: a tournament's next leg is made of it.
+    choice: Choice,
+    /// The opponents' skill a cell's race flies at.
+    skill_scale: Option<f32>,
+    /// A tournament's standings with this leg scored, from the tick it finished.
+    scored: Option<Progress>,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
 }
@@ -204,6 +241,7 @@ impl Field {
         let circuit_hull = loaded.circuit_hull;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
+        let slot_hulls = loaded.slot_hulls;
         let mut record = oag_hud::RecordTarget::new(
             choice.mode,
             &choice.class,
@@ -220,12 +258,21 @@ impl Field {
         // original's driver flies the opponents, on the race box's default rung,
         // unless AI DRIVER says ours. Its own fallbacks keep our driver where the
         // tables do not read.
+        let mut skill_scale = None;
         if let Some(cell) = &choice.cell {
-            let scale = oag_raceplay::campaign::cell::skill_scale(
-                &cell.cell,
-                Some(cell.difficulty),
-                stats.as_ref(),
-            );
+            let later = cell
+                .tournament
+                .as_ref()
+                .filter(|run| run.progress.leg_number() > 1);
+            let scale = match later {
+                Some(run) => run.skill_scale,
+                None => oag_raceplay::campaign::cell::skill_scale(
+                    &cell.cell,
+                    Some(cell.difficulty),
+                    stats.as_ref(),
+                ),
+            };
+            skill_scale = scale;
             oag_raceplay::campaign::cell::start_opponents(
                 &mut race.core.sim,
                 scale,
@@ -242,10 +289,11 @@ impl Field {
         let mut locators = Vec::with_capacity(teams.len());
         let hulls = teams
             .iter()
-            .map(|team| {
+            .zip(&slot_hulls)
+            .map(|(team, hull)| {
                 let model = disc
                     .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team, circuit_hull))
+                    .read_name(&hull_entry(disc.title, choice.mode, team, hull.as_deref()))
                     .map_err(|e| e.to_string())?;
                 locators.push(Race::hull_locators(&model));
                 Ok(Occluder::of_model(&model).map(|found| found.0))
@@ -266,6 +314,7 @@ impl Field {
             filing,
             hud,
             hulls,
+            slot_hulls,
             race,
             teams,
             report,
@@ -275,6 +324,9 @@ impl Field {
             heard: false,
             #[cfg(feature = "sound")]
             emitters,
+            choice: choice.clone(),
+            skill_scale,
+            scored: None,
             give: None,
         })
     }
@@ -373,7 +425,7 @@ impl Field {
         Ok(crate::fx::load(
             &mut disc.archives,
             disc.title,
-            (choice.mode, self.circuit_hull),
+            (choice.mode, &self.slot_hulls),
             &choice.track,
             &self.teams,
             self.race.core.player_slot(),
@@ -459,6 +511,7 @@ impl Field {
             pickup.weapon.get_or_insert(weapon);
         }
         self.race.tick(&inputs);
+        self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
@@ -478,6 +531,46 @@ impl Field {
             self.race.core.sim.drain_cues();
             self.race.core.sim.drain_mod_sounds();
         }
+    }
+
+    /// Scores a tournament's leg once, off the board taken on the finishing tick.
+    fn score_leg(&mut self) {
+        if self.scored.is_some() {
+            return;
+        }
+        let run = self
+            .choice
+            .cell
+            .as_ref()
+            .and_then(|c| c.tournament.as_ref());
+        if let (Some(run), Some(board)) = (run, self.race.core.results()) {
+            let mut progress = run.progress.clone();
+            progress.record_leg(board);
+            self.scored = Some(progress);
+        }
+    }
+
+    /// The tournament's standings with this leg in them; `None` outside a tournament and
+    /// before the finish.
+    #[must_use]
+    pub fn standings(&self) -> Option<&Progress> {
+        self.scored.as_ref()
+    }
+
+    /// The race of the leg after this one; `None` outside a tournament, before the finish and
+    /// on the last leg. The port deals it its luck ([`crate::luck::Dealer::again`]).
+    #[must_use]
+    pub fn next_leg(&self) -> Option<Choice> {
+        let mut progress = self.scored.clone()?;
+        if !progress.advance() {
+            return None;
+        }
+        let mut choice = self.choice.clone();
+        choice.track = progress.current_track()?.to_string();
+        let run = choice.cell.as_mut()?.tournament.as_mut()?;
+        run.progress = progress;
+        run.skill_scale = self.skill_scale;
+        Some(choice)
     }
 
     /// A sphere that holds the shadow of the craft in `slot` wherever the road under it is, for

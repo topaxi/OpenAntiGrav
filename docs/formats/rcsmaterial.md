@@ -2101,7 +2101,8 @@ our lit path adds as light (which of them our renderer draws down that path was 
 `uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
 `tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
 `and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
-read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
+read for the two two-pair signs and the two Tech De Ra rock materials ("Tech De Ra's rock is a
+vertex-weighted blend"; the lane is a weight or a tint there, not a light); the rest were not. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
 colour" below.
 
 **2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
@@ -5747,17 +5748,44 @@ whole frame sits 5 to 8 px off the original's, static buildings included. Shifti
 
 ### Other titles
 
-- **2048: checked, applies, not wired.** The HD circuits in the DLC packs ship
-  `nr_greyscale2colour` (Metropia, Sol 2, Tech De Ra) with the same two sampler hashes. It
-  ships no `nr_lcd_strips` material. Its Vita programs were not read.
+- **2048: ported.** See "2048's three laws" below. It ships no `nr_lcd_strips` material.
 - **Omega: checked, applies, not wired.** It ships `NR_greyscale2colour` (and `_1`, `_2`) and
   `NR_LCD_strips_alpha` with the same sampler hashes. Its compiled programs were not read.
-- **The second coordinate: checked, differs in the declaration.** The banner chunks of 2048's
-  Sol 2 and Omega's Sol 2 and Ubermall declare the same `float4` as HD (`0x875926de`, and
-  `0x1aefe524` for the LCD strips). Where HD puts the two named pairs on its two halves
-  (offsets 10 and 14), both put **both** names on the second half (offset 24 on the Vita, 20
-  on the PS4, with the `float4` at 20 and 16). Which halves their vertex programs read is
-  therefore not known from the declaration, and HD's split is not assumed for them.
+- **The second coordinate: ported for 2048, not checkable yet for Omega.** 2048's banner
+  chunks declare one `float4` (`0x875926de`, `cellUV_diffuseUV`). Its vertex programs pass
+  `.xy` to the cells and `.zw` to the art, HD's split, although both declared names sit on the
+  second half. Omega declares the same `float4`; its vertex programs are unread.
+
+### 2048's three laws (2026-12-26)
+
+The three DLC circuits that carry `nr_greyscale2colour` (Sol 2 and Metropia in `dlc1.psarc`,
+Tech De Ra in `dlc2.psarc`; none in the base archive) each compile their **own** fragment
+program. Read from the static-directional fragment programs (confidence 90):
+
+```text
+a   = mix(art^2, cells^2 * (art.r^2 + art.g^2 + art.b^2) * 0.333, w)
+lit = ambient + sun * sat(N.L), fogged
+```
+
+| Circuit | Fragment program | `w` | Specular, times `1 - cells^2` |
+|---|---|---|---|
+| Sol 2 | #42 (and local #3) | `dot(N, V)`, unclamped (HD's law) | `pow(sat(R.L), Constant1)` |
+| Metropia | #41 | `sat(2.998 * (1 - N.V))` | none |
+| Tech De Ra | #39 | `sat(2.998 * (1 - N.V))` | `pow(sat(R.L), 300)`, a literal |
+
+The loader reads the law off each file's own programs (`oag_rcs::gxp::cell_mix`), so no circuit
+name is in the code. `psp2_banner_art_ground_truth.rs` holds the three circuits to it. 2048's
+own circuits render pixel-identical before and after (Altima, Sol, Queen's Mall, three places
+each).
+
+Against the original's frames (Vita3K) at the same poses, mean absolute grey over the banner
+box after aligning the two cameras, raw and with a 2 px blur: Sol 2 lap 83 %, right banner
+14.6 to 7.9 and 12.4 to 2.0 (mean grey 116 to 104 against 104); middle banner 8.5 to 7.7 and
+5.1 to 2.9. Metropia lap 33 %: 21.7 to 16.3 and 17.7 to 11.8, mean grey 91 to 85 against
+**74**. **Open:** Metropia's white stripes read about 146 in the original and 240 in ours. The
+mix weight is near 1 across that banner, so the gap is in the cell tap or in the lighting of
+that program's variant, neither settled. No Tech De Ra banner changes at any of the six tour
+places, so it is held by the ground truth alone.
 
 ## The billboard cards keep the hologram's own pictures (2026-12-26)
 
@@ -5857,3 +5885,44 @@ re-ships the circuit: **checked, applies, not wired**. Their programs were not r
 
 Pinned by `hd_road_specular_ground_truth`.
 
+
+## Tech De Ra's rock is a vertex-weighted blend (2026-12-26)
+
+Both materials keep their data in `VertexColour1` (`0x7493d450`), a lane the generic path added as
+baked light (the first four-byte colour attribute). Read from the RSX blocks of the two
+`.rcsmaterial` files (`scripts/ps3-microcode.py`), matched by sampler set; disc-backed by
+`hd_rock_blend_ground_truth`. Confidence **85** for the laws (read, and the pictures agree);
+the block the engine resolves per slot was not traced live.
+
+**`tech_de_ra_rocks`** (slots 340, 343 to 355 on the forward circuit). Vertex blocks #3 and #5 move
+`VertexColour1.x` into an interpolator. The permutation follows the chunk's declaration
+(`Features::chunk_word`): the lightmapped chunks take `IleLightmap` (fragment `0x3230`), which
+does not read `0x1aaf7631`; slot 343 has no lightmap and takes `IleVertex` (fragment `0x9170`,
+vertex `0x8e70`), which reads `0x1aaf7631` as its baked light, through the prelit power and scale
+(`0x002c73e8`, `0x8670f0be`), with its fourth byte as the sun mask. With `w = VertexColour1.x`:
+
+```text
+n   = lerp((0.2195, 0.2195, 1), 2 tex(normal) - 1, w)
+d   = lerp(sand 0xc6f8b4a7 * tex(sand), rock 0x35c6685c * tex(rock), w)
+out = fog(d * light + w normal.a 0x2eb5fc2a (N.H)^0x2a2dc10b sun) / 2
+```
+
+`light` is the lightmap (`IleLightmap`) or the baked vertex light plus the masked sun `N.L`
+(`IleVertex`); neither adds the constant ambient. Samplers:
+`0xc7aab177` sand, `0x6884eb63` rock, `0x0cddca48` normal. The disc's values: sand tint 0.70586,
+rock tint 0.88542, specular 2.0, exponent 30.
+
+**`tech_de_ra_rock_floor`** (slots 22, 338, 339): picture * `0xaf3f1e2e` * `VertexColour1.rgb`,
+baked light from `0x1aaf7631`, no specular. Each slot authors its own tint.
+
+**Result** on four places of the HD comparison tour, mean grey difference against the original:
+lap 67 % 27.6 to 14.0, Reverse 83 % 21.6 to 11.4, Reverse 33 % 20.4 to 9.9, lap 33 % 12.9 to 5.8.
+The white blocks came from the generic path's full-gloss specular on the sand picture, the pale
+rock from the weight added as light, and the missing red from the rock picture never being drawn.
+
+**2048: checked, applies, not wired.** The Fury pack's Tech De Ra ships `tech_de_ra_rock_floor`
+(Vita, GXP) declaring `VertexColour1`, `Colour1`, `Colour_Mult` and `constantAmbientColour`, the
+same shape; it has no `tech_de_ra_rocks`. **Omega: checked, applies, not wired.** It ships
+`Tech_De_Ra_Rocks` (PS4, with `RockTexture`, `DirtTexture`, `RockMult`, `DirtMult`) and
+`Tech_De_Ra_Rock_Floor` (and `DC_Rocks`). Both titles load through `mesh::rcs::psp2`, which this
+law does not touch; how they draw these two materials today was not checked.

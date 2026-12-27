@@ -31,6 +31,7 @@ pub mod benchmark;
 pub mod boot;
 pub mod campaign;
 pub mod capture;
+pub mod class_names;
 pub mod clip;
 pub mod cursor;
 pub mod custom_tracks;
@@ -55,6 +56,7 @@ pub mod notice;
 pub mod pause;
 pub mod pending_race;
 pub mod photo;
+pub mod shared_games;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod skin_template;
 pub mod touch_controls;

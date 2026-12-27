@@ -284,3 +284,51 @@ fn the_original_ai_bytes_round_trip_when_a_point_carries_them() {
     let loaded = from_parts(&p.manifest, &p.glb).expect("reads");
     assert_eq!(loaded.track, track);
 }
+
+/// `track.air_seconds` comes back to the bit, is written only when set, and is refused by name
+/// outside its bounds on both sides.
+#[test]
+fn the_time_in_the_air_round_trips_and_is_bounded() {
+    let plain = parts();
+    assert!(
+        !plain.manifest.contains("air_seconds"),
+        "{}",
+        plain.manifest
+    );
+    let track = Track {
+        air_seconds: Some(6.3),
+        ..fixture::oval()
+    };
+    let p = to_parts(&track, "oval.glb").expect("writable");
+    let read = |manifest: &str| from_parts(manifest, &p.glb);
+    let back = read(&p.manifest).expect("reads");
+    assert_eq!(back.track, track);
+    assert!(back.unread.is_empty(), "{:?}", back.unread);
+
+    let line = p
+        .manifest
+        .lines()
+        .find(|line| line.starts_with("air_seconds"))
+        .expect("the key");
+    let with = |value: &str| p.manifest.replace(line, &format!("air_seconds = {value}"));
+    for (value, seconds) in [("1", 1.0), ("60", 60.0), ("6.3", 6.3)] {
+        let track = read(&with(value)).expect(value).track;
+        assert_eq!(track.air_seconds, Some(seconds), "{value}");
+    }
+    for value in ["0", "0.5", "61", "-4", "nan", "inf"] {
+        let refused = read(&with(value)).unwrap_err();
+        assert!(
+            matches!(&refused, Error::Manifest(m) if m.contains("track.air_seconds") && m.contains("1 to 60")),
+            "{value}: {refused}"
+        );
+    }
+    for seconds in [0.0, 61.0, f32::NAN] {
+        let bad = Track {
+            air_seconds: Some(seconds),
+            ..fixture::oval()
+        };
+        assert!(
+            matches!(to_parts(&bad, "x.glb"), Err(Error::Unwritable(m)) if m.contains("track.air_seconds"))
+        );
+    }
+}

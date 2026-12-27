@@ -470,7 +470,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     let snow = snow_entry != 0u && program_in(row_scale.z, 4u, 4u);
     var snow_mask = 0.0;
     var rock = vec4<f32>(0.0);
-    if snow {
+    // **Tech de Ra's rock** (mode 61, `oag_mesh::mesh::rcs::rock_blend`): `VertexColour1.x`, in
+    // the second pair, mixes the sand's flat tilted normal with the normal map (third binding) and
+    // the sand with the rock (fifth). The floor (`row_scale.x` set) only tints.
+    let rocks = snow_entry != 0u && program_in(row_scale.z, 61u, 61u);
+    var rock_weight = 0.0;
+    var rock_gloss = 0.0;
+    if rocks && row_scale.x < 0.5 {
+        rock_weight = in.lightmap_texcoord.z;
+        rock = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
+        let map = material_sample(MATERIAL_PAD_MASK, in.texcoord);
+        rock_gloss = map.a * rock_weight;
+        // `(0.2195, 0.2195, 1)` as a raw map texel.
+        let flat_normal = vec4<f32>(0.60976, 0.60976, 1.0, 0.0);
+        n_hull = hull_normal(mix(flat_normal, map, rock_weight), n, in.tangent);
+        n_lit = n_hull;
+    } else if snow {
         let rock_uv = in.texcoord * row_scale.x;
         snow_mask = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).x;
         rock = material_sample(MATERIAL_FIFTH_MAP, rock_uv);
@@ -1956,18 +1971,49 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 snow_mask,
             );
         }
+        // **Tech de Ra's rock**: the sand and the rock times their tints, mixed by the weight,
+        // with the specular `VertexColour1.x normal.a` in the entry's colour; the floor's picture
+        // times its constant and the vertex's colour, with no specular.
+        if rocks && row_scale.x < 0.5 {
+            albedo_linear = mix(
+                albedo_linear * row_tint.rgb,
+                decode(rock.rgb) * emissive_tint(snow_entry + 1u).rgb,
+                rock_weight,
+            );
+            specular_exponent = row_tint.w;
+            specular_mask = rock_gloss;
+            specular_tint = emissive_tint(snow_entry + 2u).rgb;
+        } else if rocks {
+            albedo_linear *= row_tint.rgb
+                * vec3<f32>(in.lightmap_texcoord.zw, in.lightmap_texcoord.x);
+            specular_mask = 0.0;
+        }
         // **HD's curved banners** (`mesh::rcs::banner_art`), from the vertex's own normal and the
         // eye. Greyscale: the art goes grey and patterned toward the eye (`mix` unsaturated, as the
         // program's `MAD` is) and the highlight is `1 - cells`. LCD: the art is glinted by its
         // noise at a coordinate shifted by the facing term, `lit = g * (light * art + 1)`.
         // The noise is decoded like every colour unit read live: **chosen, not measured**.
         var lcd_glow = vec3<f32>(0.0);
+        var banner_gloss = vec3<f32>(0.0);
+        // 2048's (`row_scale.w` 1 or 2) take the cells from the third binding at the second
+        // coordinate pair. 2 weighs them toward grazing angles by the program's own literals,
+        // and `row_scale.x` is its sun Phong power, 0 where it declares no specular.
         if greyscale_art && zone_program == 0.0 {
-            let cells = decode(material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb);
+            let vita = row_scale.w > 0.5;
+            var tap = material_sample(MATERIAL_LIGHTMAP, in.lightmap_texcoord.xy).rgb;
+            if vita {
+                tap = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw).rgb;
+            }
+            let cells = decode(tap);
             let grey = cells * ((albedo_linear.r + albedo_linear.g + albedo_linear.b) * 0.333008);
-            albedo_linear = mix(albedo_linear, grey, dot(n, to_eye));
-            specular_mask = 1.0;
+            let facing = dot(n, to_eye);
+            let grazing = clamp(2.998047 - 2.998047 * facing, 0.0, 1.0);
+            albedo_linear = mix(albedo_linear, grey, select(facing, grazing, row_scale.w > 1.5));
+            specular_mask = select(1.0, 0.0, vita);
             specular_tint = vec3<f32>(1.0) - cells;
+            if vita && row_scale.x > 0.0 {
+                banner_gloss = vec3<f32>(1.0) - cells;
+            }
         }
         if lcd_art && zone_program == 0.0 {
             let facing = dot(n, to_eye);
@@ -2044,6 +2090,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 specular = scene.light.sun_specular.rgb * (pow(facing, row_scale.x) * mask * rig_on * in.lit_light.x)
                     * highlight;
             }
+        }
+
+        // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
+        // reflected about the normal.
+        if any(banner_gloss > vec3<f32>(0.0)) {
+            let lobe = clamp(dot(reflect(-to_eye, n), scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb * banner_gloss
+                * (pow(lobe, row_scale.x) * mask * rig_on * in.lit_light.x);
         }
 
         if omega_snow_on {

@@ -82,7 +82,10 @@ impl Candidate {
     /// unlocked from here.
     #[must_use]
     pub fn is_selectable(&self) -> bool {
-        matches!(self.state, State::Playable(_) | State::NeedsIndex { .. })
+        matches!(
+            self.state,
+            State::Playable(_) | State::NeedsIndex { .. } | State::Refused(package::Refusal::Gone)
+        )
     }
 
     /// The title's name, or the reason it has none.
@@ -258,6 +261,26 @@ impl Chooser {
     pub fn with_art_pixels(mut self, pixels: f32) -> Self {
         self.art_pixels = pixels;
         self
+    }
+
+    /// Takes the row whose source is `source` off the list.
+    pub fn remove_row(&mut self, source: &str) {
+        let Some(at) = self.rows.iter().position(|r| r.source == source) else {
+            return;
+        };
+        self.rows.remove(at);
+        if self.cursor > at || self.cursor >= self.rows.len() {
+            self.cursor = self.cursor.saturating_sub(1);
+        }
+        if let Some(row) = self.rows.get(self.cursor)
+            && !row.is_selectable()
+        {
+            self.cursor = self
+                .rows
+                .iter()
+                .position(Candidate::is_selectable)
+                .unwrap_or(0);
+        }
     }
 
     /// Offers a button under the games, labelled by the string `id`, for the caller to
@@ -608,7 +631,11 @@ impl Chooser {
             }
             page.text([page::LEFT, y], 1.0, colour, &self.row_title(row));
             page.text([TITLE_COLUMN, y], 1.0, colour, &row.provenance());
-            page.text([NAME_COLUMN, y], 1.0, colour, &row.name);
+            let name = match self.shared_label(row) {
+                Some(label) => format!("{}  {label}", row.name),
+                None => row.name.clone(),
+            };
+            page.text([NAME_COLUMN, y], 1.0, colour, &name);
             depth::push(
                 &mut layers,
                 start..page.drawn(),
