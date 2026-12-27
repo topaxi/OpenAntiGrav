@@ -288,8 +288,9 @@ rung: HD's 35 on all three, Fury's 52 on Easy and Medium and 50 on Hard
 curve and takes the parser's `1, 2, 3`.
 
 The widest move, HD `grid7_4_2` at Hard (Moa Therma, Phantom, `2.0` to `9.5`),
-three seeds each way, finish in seconds after the green light; the player's craft
-is on autopilot:
+three seeds each way, in a raceplay harness rather than off the map (the scale
+forced to `2.0` and `9.5`, level 2, default laps, the player's craft on
+autopilot), finish in seconds after the green light:
 
 | Seed | Autopilot, before / after | Finishing opponents, before | Finishing opponents, after |
 | --- | --- | --- | --- |
@@ -297,7 +298,7 @@ is on autopilot:
 | 2 | 108.6 / 108.4 | 116.4 to 118.2 (5 of 7) | 111.4 to 113.8 (5 of 7) |
 | 3 | 108.7 / 109.0 | 116.7 to 119.1 (5 of 7) | 111.4 to 113.4 (7 of 7) |
 
-The nearest opponent moves from 8.1 to 8.7 s behind to 2.4 to 4.4 s behind. The
+The nearest opponent moves from 7.8 to 8.4 s behind to 2.4 to 4.4 s behind. The
 opponents that did not finish had no shield left.
 
 Alongside them sit `AIPackSwapping1..3`, one per skill level, with

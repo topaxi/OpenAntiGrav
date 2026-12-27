@@ -176,6 +176,9 @@ No clamp: a `t` outside `1..3` extrapolates. This is Pulse's cell branch
 
 What `DAT_8153fc90 + 0xc0` is was not read.
 
+**Omega: ported.** It mounts no add-on campaign; its HD and Fury cells reach the curve
+through the campaign screen ([ai.md](../../../gameplay/ai.md), the campaign skill section).
+
 ## The event tuning
 
 `Ai_SetEventTuning` (`0x8119853c`), called at the end of `Ai_Construct`. Under an HD
