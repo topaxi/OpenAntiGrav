@@ -14,16 +14,21 @@ use oag_weapons::projectile::{MAX_PROJECTILES, WeaponHit};
 use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
+use super::flash::{blown_kind, flash_for};
 use super::leach::Leeches;
 use super::plasma::PlasmaBlasts;
 use super::repulsor::Repulsors;
 use super::sparks::{HIT_SPARK_SEVERITY, Sparks, spark_severity};
 use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
 use crate::contact_gates::Fired;
+use crate::craft_edges::{CraftEdges, Edges};
 use crate::handles::EffectHandles;
 use crate::leach_pulses::{LeachPulse, POOL as LEACH_POOL};
+use crate::quake_road::nearest_flash;
 use crate::quake_road::wave_sections;
 use crate::{Race, STAGE_SEED, SimRace};
+use oag_fx::flash::{self, ScreenFlash};
+use oag_title::destroyed::BlastAt;
 
 /// What [`Race::set_weapon_effects`] arms: everything a port's weapon effects play from.
 #[derive(Debug)]
@@ -52,6 +57,13 @@ pub(crate) struct PortWeaponFx {
     leeches: Leeches,
     quake: [Option<psys::Playing>; 2],
     pub(super) shields: [ShipShield; MAX_SHIPS],
+    /// The full-screen wash, `None` on a source that draws none (`Race::set_screen_flash`).
+    screen_flash: Option<ScreenFlash>,
+    /// The port camera's eye, which a flash's falloff is measured from.
+    flash_eye: Vec3,
+    craft_edges: CraftEdges,
+    /// Where each craft was wrecked, for the big blast a moment later.
+    wrecked_at: [Option<Vec3>; MAX_SHIPS],
 }
 
 impl Default for PortWeaponFx {
@@ -86,6 +98,10 @@ impl Default for PortWeaponFx {
             leeches: Leeches::default(),
             quake: [None; 2],
             shields: std::array::from_fn(|_| ShipShield::default()),
+            screen_flash: None,
+            flash_eye: Vec3::ZERO,
+            craft_edges: CraftEdges::default(),
+            wrecked_at: [None; MAX_SHIPS],
         }
     }
 }
@@ -186,6 +202,9 @@ impl PortWeaponFx {
                 return;
             }
         }
+        if let Some(kind) = flash_for(kind, struck.is_some()) {
+            self.flash(kind, at);
+        }
         let carried = craft_blast_velocity(core, self.facts, trigger, struck);
         self.weapon_stage().0.play_blast(trigger, at, carried);
     }
@@ -216,21 +235,28 @@ impl PortWeaponFx {
         let rides = core.sim.quake_hit.rides_wave();
         let wave = core.sim.world.quake;
         let sections = wave.map_or([None; 2], |wave| wave_sections(core, &wave, rides));
+        let mut flashes = [None; 2];
         for (front, section) in sections.into_iter().enumerate() {
             match section {
                 Some(section) => {
-                    super::quake::ride_front(
+                    let (left, right, _) = section;
+                    flashes[front] = super::quake::ride_front(
                         &mut self.stage,
                         &self.handles,
                         &mut self.quake[front],
                         section,
-                    );
+                    )
+                    .then_some(((left + right) * 0.5, left));
                 }
                 None if wave.is_none() || front > 0 => {
                     super::quake::release_front(&mut self.stage, &mut self.quake[front]);
                 }
                 None => {}
             }
+        }
+        // One flash a tick, the nearer front's, at the span's first edge point.
+        if let Some(at) = nearest_flash(flashes, core.ship().physics.body.position) {
+            self.flash(flash::QUAKE, at);
         }
     }
 
@@ -338,8 +364,67 @@ impl PortWeaponFx {
     #[inline(never)]
     pub(crate) fn advance_repulsors(&mut self, core: &SimRace) {
         if self.armed {
-            self.repulsors.advance(core, &mut self.stage, &self.handles);
+            let spawned = self.repulsors.advance(core, &mut self.stage, &self.handles);
+            for firer in spawned.into_iter().flatten() {
+                self.flash(flash::REPULSER, firer);
+            }
         }
+    }
+
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    fn flash(&mut self, kind: flash::Kind, at: Vec3) {
+        if let Some(screen) = &mut self.screen_flash {
+            screen.start(kind, at);
+        }
+    }
+
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    /// `Ship_SetState` case 3 and `Ship_UpdateRespawn` start kind 6 for the local player only.
+    pub(crate) fn flash_player_reset(&mut self, core: &SimRace, slot: usize) {
+        if slot == core.player_slot() {
+            self.flash(flash::RESET, Vec3::ZERO);
+        }
+    }
+
+    /// The washes a craft's destruction starts, once a tick after the destroyed-craft pass.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn advance_destroyed(&mut self, core: &SimRace) {
+        if !self.armed {
+            return;
+        }
+        let player = core.player_slot();
+        for slot in 0..usize::from(core.sim.world.ship_count) {
+            let position = core.sim.world.ships[slot].physics.body.position;
+            let Edges {
+                out_of_race,
+                blew_up,
+                ..
+            } = self.craft_edges.step(&core.sim, slot);
+            if out_of_race {
+                self.flash(flash::BLAST, position);
+                if core.sim.destroyed.blast_at == BlastAt::DwellEnd {
+                    self.wrecked_at[slot] = Some(position);
+                }
+            }
+            if blew_up && let Some(at) = self.wrecked_at[slot].take() {
+                self.flash(blown_kind(slot, player), at);
+            }
+        }
+    }
+
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn advance_screen_flash(&mut self, dt: f32) {
+        if let Some(screen) = &mut self.screen_flash {
+            screen.advance(dt, self.flash_eye);
+        }
+    }
+
+    pub(super) fn flash_colour(&self) -> Option<[f32; 4]> {
+        self.screen_flash.as_ref().and_then(ScreenFlash::colour)
     }
 
     pub(crate) fn advance_shields(&mut self, core: &SimRace) {
@@ -423,6 +508,25 @@ impl Race {
             .bomb_blast_pulse
             .is_some_and(|blast| blast.shockwave_fades);
         fx.hd_bomb_blast = title.weapon_models.bomb_blast_hd.is_some();
+    }
+
+    /// Arms the screen washes where `title`'s own source draws them: every kind on the PSP
+    /// disc's measured draws, the Quake's alone where only that one is measured.
+    pub fn set_screen_flash(&mut self, title: &oag_title::Title, platform: oag_disc::Platform) {
+        self.fx.weapons.screen_flash = if title.looks.measured_draws.applies(platform) {
+            Some(ScreenFlash::default())
+        } else {
+            title
+                .effects
+                .quake_look
+                .flash
+                .then(|| ScreenFlash::only(flash::QUAKE))
+        };
+    }
+
+    /// The port camera's eye, which a flash's falloff is measured from.
+    pub fn set_effect_camera_eye(&mut self, eye: Vec3) {
+        self.fx.weapons.flash_eye = eye;
     }
 
     /// The port camera's back axis in world space, which a title's Bomb rays face.

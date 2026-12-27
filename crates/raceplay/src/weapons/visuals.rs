@@ -9,11 +9,10 @@
 
 #[cfg(feature = "view")]
 mod cannon;
-mod flash;
 mod hooks;
 mod quake;
+pub(crate) use crate::weapon_fx::flash::flash_for;
 pub(crate) use cannon::{CannonAssets, CannonDraw};
-pub(crate) use flash::flash_for;
 #[cfg(feature = "view")]
 pub(crate) use quake::{QuakeFx, ridden_view};
 

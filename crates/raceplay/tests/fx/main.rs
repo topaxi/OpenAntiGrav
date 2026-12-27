@@ -304,6 +304,7 @@ fn armed(options: &Options) -> Race {
             .on(disc.archives.layout.platform);
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
         set_anchors(&mut disc, &mut race, &teams);
+        race.set_screen_flash(disc.title, disc.archives.layout.platform);
     }
     race
 }
@@ -403,6 +404,17 @@ const BLAST_DIGEST: &str = "23a53144de601966a3aa1592194686216d915a0c29b29a265bc2
 
 /// Every explosion, wall burst and Bomb smoke ring effect this tick claimed, and every Bomb
 /// blast model pose, fed to `digest`.
+/// Whether this picture has a screen wash. A port feeds it the eye; the desktop's own camera is it.
+fn washed(race: &mut Race) -> bool {
+    #[cfg(not(feature = "view"))]
+    {
+        let player = race.core.player_slot();
+        let eye = race.core.sim.world.ships[player].physics.body.position;
+        race.set_effect_camera_eye(eye);
+    }
+    race.screen_flash_colour().is_some()
+}
+
 fn feed_blasts(
     race: &Race,
     claims: &mut u64,
@@ -464,10 +476,13 @@ fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
     let mut digest = Sha256::new();
     let mut seen = std::collections::BTreeMap::new();
     let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut washes = 0;
     for _ in 0..WEAPON_TICKS {
         race.tick(&PlayerInputs::none());
+        washes += usize::from(washed(&mut race));
         feed_blasts(&race, &mut claims, &mut digest, &mut seen);
     }
+    assert!(washes > 0, "no detonation or wreck washed the screen");
     for kind in [
         "WO_ROCKET_EXPLO",
         "WO_ROCKET_EXPLO_TRACK",
@@ -1101,6 +1116,7 @@ fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
     let mut digest = Sha256::new();
     let mut rings = 0;
     let mut instances = 0;
+    let mut washes = 0;
     for tick in 0..1800 {
         let press = tick % 600 == 500;
         if press {
@@ -1110,6 +1126,7 @@ fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
         held.buttons
             .begin_frame(if press { Button::Square.bit() } else { 0 });
         race.tick(&PlayerInputs::single(held));
+        washes += usize::from(washed(&mut race));
         for (matrix, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
             rings += 1;
             for value in matrix.to_cols_array().into_iter().chain([alpha, age]) {
@@ -1135,6 +1152,7 @@ fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
         rings > 0 && instances > 0,
         "{rings} rings, {instances} instances"
     );
+    assert!(washes > 0, "no wave washed the screen");
     let digest: String = digest
         .finalize()
         .iter()

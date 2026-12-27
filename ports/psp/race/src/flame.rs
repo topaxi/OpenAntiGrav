@@ -353,6 +353,7 @@ impl Flame {
                 race.set_collision_sparks(art.spark.clone(), locators);
                 if weapons {
                     race.set_weapon_effects(disc.title, &art.library, INSTANCES);
+                    race.set_screen_flash(disc.title, disc.archives.layout.platform);
                     let anchors: Vec<_> = (0..teams.len())
                         .map(|slot| {
                             entry(disc.title, slot)
@@ -455,5 +456,57 @@ impl Flame {
                 }
             }
         }
+        if let Some(colour) = race.screen_flash_colour() {
+            // SAFETY: inside the frame.
+            unsafe { wash(colour, weight) };
+        }
+    }
+}
+
+/// `colour` over the whole screen, added by its alpha, as `ScreenFlash` draws it.
+///
+/// # Safety
+///
+/// Inside a frame.
+unsafe fn wash(rgba: [f32; 4], weight: &mut Weight) {
+    #[repr(C)]
+    struct Corner {
+        colour: u32,
+        at: [i16; 3],
+    }
+    let colour = colour(rgba);
+    weight.draws += 1;
+    weight.vertices += 2;
+    // SAFETY: the block comes from the open list, which outlives the draw.
+    unsafe {
+        let block = sys::sceGuGetMemory((2 * size_of::<Corner>()) as i32).cast::<Corner>();
+        block.write(Corner {
+            colour,
+            at: [0, 0, 0],
+        });
+        block.add(1).write(Corner {
+            colour,
+            at: [480, 272, 0],
+        });
+        sys::sceGuDisable(GuState::DepthTest);
+        sys::sceGuDisable(GuState::AlphaTest);
+        sys::sceGuDisable(GuState::Texture2D);
+        sys::sceGuEnable(GuState::Blend);
+        sys::sceGuBlendFunc(
+            BlendOp::Add,
+            BlendFactor::SrcAlpha,
+            BlendFactor::Fix,
+            0,
+            0xff_ffff,
+        );
+        sys::sceGuDrawArray(
+            GuPrimitive::Sprites,
+            VertexType::COLOR_8888 | VertexType::VERTEX_16BIT | VertexType::TRANSFORM_2D,
+            2,
+            core::ptr::null(),
+            block.cast_const().cast(),
+        );
+        sys::sceGuEnable(GuState::Texture2D);
+        sys::sceGuEnable(GuState::DepthTest);
     }
 }

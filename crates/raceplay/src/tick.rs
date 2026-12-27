@@ -593,8 +593,7 @@ impl Race {
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.advance_craft_fx(&launch_grades, &roll_payouts);
-            self.fx.weapons.advance_shields(&self.core);
+            self.advance_port_craft_fx(&launch_grades, &roll_payouts);
         }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads
@@ -822,5 +821,21 @@ impl Race {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(all(feature = "fx", not(feature = "view")))]
+impl crate::Race {
+    /// The per-craft effects a port steps after the particles, and the screen wash.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
+    fn advance_port_craft_fx(
+        &mut self,
+        launch_grades: &[oag_physics::launch::Grade; MAX_SHIPS],
+        roll_payouts: &[f32; MAX_SHIPS],
+    ) {
+        self.advance_craft_fx(launch_grades, roll_payouts);
+        self.fx.weapons.advance_shields(&self.core);
+        self.fx.weapons.advance_screen_flash(self.core.sim.dt);
     }
 }

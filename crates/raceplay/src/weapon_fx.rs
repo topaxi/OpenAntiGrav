@@ -20,6 +20,7 @@ pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
 mod flares;
+pub(crate) mod flash;
 mod glow;
 pub(crate) mod leach;
 pub mod plasma;
@@ -239,5 +240,14 @@ impl Race {
             .chain(&leeches.energy)
             .copied()
             .collect()
+    }
+
+    /// The screen wash this picture, if one runs: rgba, added over the picture.
+    #[must_use]
+    pub fn screen_flash_colour(&self) -> Option<[f32; 4]> {
+        #[cfg(feature = "view")]
+        return self.view.screen_flash.as_ref().and_then(|f| f.colour());
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.flash_colour();
     }
 }

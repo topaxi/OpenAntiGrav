@@ -419,12 +419,13 @@ impl Session {
     /// the tick places.
     fn tell_effects(&mut self) {
         let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
-        let (view, _, _) =
+        let (view, _, eye) =
             self.views
                 .of(ship, &self.camera, self.look_back, &self.field.lens);
         let back = glam::Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let hidden = !self.views.draws_own_ship(self.look_back);
         self.field.race.set_effect_camera_back(back);
+        self.field.race.set_effect_camera_eye(eye);
         self.field.race.set_own_hull_hidden(hidden);
     }
 
