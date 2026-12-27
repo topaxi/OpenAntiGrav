@@ -57,6 +57,8 @@ pub mod own_circuits;
 pub mod pause;
 pub mod pending_race;
 pub mod photo;
+mod save_icon;
+pub mod save_report;
 pub mod shared_games;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod skin_template;

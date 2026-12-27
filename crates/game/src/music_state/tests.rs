@@ -65,3 +65,25 @@ fn the_shipped_example_reads() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/music-state.toml");
     assert_eq!(load_from(&path, "Wipeout Pulse"), Some(place(3, 45)));
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_save_notice_hears_of_a_music_place_that_could_not_be_written() {
+    use oag_ui::save_notice::{Source, Sources};
+
+    let dir = oag_testdata::scratch::dir("music-notice");
+    let blocked = dir.join("blocked.toml");
+    std::fs::create_dir(&blocked).expect("a directory in the way");
+    let state = oag_sound::RaceMusicState {
+        index: 1,
+        second: 2,
+        tracks: 3,
+        track_seconds: 180.0,
+    };
+    write_in_background(blocked, "pulse".to_string(), state);
+    finish_background_saves();
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE.with(Source::Music))
+    );
+}

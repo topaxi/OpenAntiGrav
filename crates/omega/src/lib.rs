@@ -467,6 +467,14 @@ pub const TITLE: &Title = &Title {
     // (`model_unlocks`) only.
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: oag_title::save_icon::SaveArt::Picture("Data/fe/NewImages/ICON_SAVE.gnf"),
+        menu: oag_title::save_icon::Spot { top: 8, right: 8 },
+        race: oag_title::save_icon::Spot::under(76),
+        pulse: oag_title::save_icon::Pulse::VITA,
+        ps2: None,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Omega,
         definition_entry: None,

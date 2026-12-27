@@ -253,3 +253,45 @@ fn a_pinned_ticker_plays_only_its_item() {
     });
     assert!(ticker_tips(Some(&layout), &strings, &store, 9).is_empty());
 }
+
+/// Overtaken writers leave nothing pending, and a write that fails is reported until one lands.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_save_notice_hears_of_every_writer_and_no_more() {
+    use oag_ui::save_notice::{Source, Sources};
+
+    let dir = oag_testdata::scratch::dir("records-notice");
+    let file = dir.join("records.toml");
+    let store = Store::default();
+    for _ in 0..4 {
+        save_in_background_to(file.clone(), &store);
+    }
+    finish_background_saves();
+    // The join is of the newest writer; an overtaken one may still be on its way out.
+    let started = std::time::Instant::now();
+    while crate::save_report::snapshot() != (Sources::NONE, Sources::NONE) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "a writer still counts as writing"
+        );
+        std::thread::yield_now();
+    }
+
+    // A directory where the file goes cannot be written.
+    let blocked = dir.join("blocked.toml");
+    std::fs::create_dir(&blocked).expect("a directory in the way");
+    save_in_background_to(blocked.clone(), &store);
+    finish_background_saves();
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE.with(Source::Records))
+    );
+
+    std::fs::remove_dir(&blocked).expect("out of the way");
+    save_in_background_to(blocked, &store);
+    finish_background_saves();
+    assert_eq!(
+        crate::save_report::snapshot(),
+        (Sources::NONE, Sources::NONE)
+    );
+}

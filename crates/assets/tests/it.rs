@@ -13,6 +13,7 @@ mod hd_psarc_ground_truth;
 mod movie_access_units_ground_truth;
 mod omega_psarc_ground_truth;
 mod pmf_ground_truth;
+mod program_picture_ground_truth;
 mod ps2_font_ground_truth;
 mod ps2_image_ground_truth;
 mod psarc_script_ground_truth;
