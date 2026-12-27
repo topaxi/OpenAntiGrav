@@ -3,8 +3,13 @@
 //! behaviour change.
 
 impl super::super::Scene {
-    /// Samples both animation mechanisms of every piece of scenery off the one
-    /// clock and uploads them.
+    /// Samples both animation mechanisms of every piece of scenery off the world clock and
+    /// uploads them.
+    ///
+    /// The circuit's material tables are the exception on a capture: HD samples every material
+    /// curve of the circuit, and binds its programs' `time`, at the frame context's clock
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`, "The circuit's material curves"),
+    /// which a pair imposes. In a race the two are one.
     pub(super) fn write_scenery_anims(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
@@ -12,8 +17,13 @@ impl super::super::Scene {
         race: &crate::Race,
     ) {
         let started = |start| race.channel_started(start);
+        self.track.write_anims(
+            queue,
+            super::super::scene_blocks::flame_seconds(race.flame_seconds(), seconds),
+        );
+        self.track
+            .write_node_anims_started(queue, seconds, &started);
         for drawable in [
-            Some(&self.track),
             self.sky.as_ref(),
             self.collision.as_ref(),
             self.pads.as_ref(),

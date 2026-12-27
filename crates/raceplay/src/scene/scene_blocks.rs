@@ -300,6 +300,11 @@ impl Scene {
         }
     }
 
+    /// The clock the circuit's material tables were last written at.
+    pub(crate) fn track_material_clock_for_tests(&self) -> Option<f32> {
+        self.track.material_clock_for_tests()
+    }
+
     /// The kind of scene block slot 0's engine flare reads.
     pub(crate) fn flare_scene_kind_for_tests(&self) -> Option<SceneKind> {
         self.flares

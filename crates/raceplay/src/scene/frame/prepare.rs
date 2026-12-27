@@ -109,14 +109,9 @@ impl Scene {
             light: light.for_track(),
             // `time`, engine parameter slot 0 on the original: the same `seconds` the
             // texture and node animation ride, so `--anim-seconds` pins all three at once and a
-            // race runs all three off the tick. The second lane is the frame-context clock the
-            // magstrip wave reads, which a capture imposes (`scene_blocks::flame_seconds`).
-            time: [
-                seconds,
-                super::super::scene_blocks::flame_seconds(race.flame_seconds(), seconds),
-                seconds,
-                seconds,
-            ],
+            // race runs all three off the tick. On HD it is the frame-context clock, which a
+            // capture imposes (`scene_blocks::flame_seconds`).
+            time: [super::super::scene_blocks::flame_seconds(race.flame_seconds(), seconds); 4],
             // The Zone stage's own shader parameters, or all-zero (and so the
             // identity on every albedo) outside a Zone race. Per frame for the
             // same reason the fog and rig above are: the stage is a runtime

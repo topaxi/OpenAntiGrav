@@ -397,3 +397,28 @@ the line, with the counter still 0.
   own zero is read above, so the start tick no longer depends on it.
 - The first `3` against the capture ("The circuit's own board" above).
 - The phase jump table at `*(TOC-0x6c00)`.
+
+## The circuit's material curves
+
+**2026-12-27, `hd-obvious`.** A circuit material's own Edge curve (Anulpha Pass's chevrons and centre
+lanes: `offset = fract(t / 3)`) does **not** run on a node's animation time. `Scene_CullAndSortViewChunks`
+(`0x0040aba0`, [visibility.md](visibility.md)) ends in a loop over the circuit model's material table
+(`+0x2c` count, `+0x30` array) that calls `AnimCurve_EvaluateChannels` (`bl` at `0x0040aff8`) for every
+record with a curve (`record+0x20 -> +0xc`), all at one clock:
+
+```text
+dVar55 = *(float *)(**(TOC - 0x501c) + 0xc4)
+```
+
+The function's descriptor (`EBOOT.elf` file offset `0x87cad8`) gives TOC `0x008bd3c4`, so the slot is
+`0x008b83a8`, which holds `0x00936fd4`: `Render_FrameContextPtr_q`, whose `+0xc4` is the boot clock the
+circuit programs' `time` and the engine flame read ([engine-flare.md](engine-flare.md), "The flame's clock
+at a pair's grab"). The evaluator then takes `fmodf` by the clip's duration. **Confidence 92**: the code
+above, and two capture sessions agree with it. With the curves on that clock all twelve Anulpha tour
+places keep or improve their rmse; the gap between the frame clock and the scenery clock modulo 3 s is
+0.44 s in one session and 2.68 s in the other, so one constant could not have matched both.
+
+On `anulpha-pass-reverse/lap-17` a pin of `flame_clock_s - 0.05` to `- 0.075` s fits the band's edge better
+than the usual `- 0.025` (rmse 0.086 and 0.085 against 0.094). The loop runs after the view's chunk
+submission, so a curve's value may reach the picture a frame later than `time`; that order was not
+followed through the SPU jobs and the pin is unchanged. No race shows the difference.
