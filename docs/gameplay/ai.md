@@ -267,6 +267,19 @@ finding). Measured on the real disc, same seed, opponents alone on the
 circuit: `16_Track`'s `grid0_2_1` best-laps 51.3s at Easy and 43.0s at
 Hard - `crates/raceplay/tests/campaign_skill_scale_ground_truth.rs`.
 
+A reversed circuit's cell takes the curve off `stats_reversed.xml`, as
+`TrackStats_Load` opens it
+([race-campaign.md](../ghidra/functions/psp-pulse-usa/race-campaign.md)). On the
+shipped cells the two files differ (2026-12-27, the same test): all 53 reversed
+skill cells of Pulse PSP USA and EU, 39 of 49 on PS2 EU, and 16 of 20 on HD/Fury
+and on Omega resolve another scale on at least one rung. No disc here holds a
+Pulse PS2 USA image.
+Omega: ported (the same campaign-screen read, counted above). 2048: checked,
+the same files differ, not wired: all 12 reversed circuits of its `DLC1`
+package ship a `stats_reversed.xml` whose curve differs from the forward one,
+but a downloadable tier cell launched off the map opens no campaign screen, so
+nothing has read the stats and the cell's skill is not applied.
+
 Alongside them sit `AIPackSwapping1..3`, one per skill level, with
 `numAIPositionSwaps`, `numIntermediatePositions` and `intermediateOffsetSize`.
 The reading is that opponents hold assigned slots in a pack and are shuffled

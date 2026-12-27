@@ -192,3 +192,91 @@ fn a_cell_raced_at_hard_drives_its_ai_faster_than_at_easy() {
         describe(easy_lap),
     );
 }
+
+/// How one source's reversed circuit cells resolve: how many there are, how many resolve another
+/// number from `stats_reversed.xml` than from the forward `stats.xml`, on any rung, and how many
+/// ship no `stats_reversed.xml` while the forward one reads.
+fn reversed_cells(
+    source: &str,
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    grid_entry: Option<&str>,
+) -> (usize, usize, usize) {
+    use oag_tables::race_campaign::Difficulty;
+    let names: Vec<&str> = std::iter::once(title.plugin_definition)
+        .chain(title.track_plugin_definition)
+        .collect();
+    let documents = oag_raceplay::catalogue::documents(archives, &names);
+    let tracks = oag_raceplay::catalogue::all_tracks(&documents);
+    let grids = oag_raceplay::campaign::read_grids(
+        archives,
+        grid_entry
+            .or(title.campaign.definition_entry)
+            .expect("the title names its grids"),
+        title.campaign.grid_archive,
+    )
+    .expect("the grids read");
+    let (mut reversed, mut differ, mut unshipped) = (0, 0, 0);
+    for cell in grids.iter().flat_map(|grid| &grid.cells) {
+        let Some(track) = cell
+            .track
+            .as_ref()
+            .and_then(|id| tracks.iter().find(|t| &t.id == id))
+            .filter(|t| t.reversed)
+        else {
+            continue;
+        };
+        let entry = track.entry_name();
+        let forward = format!(r"{}\track.vex", track.location);
+        let own = oag_raceplay::circuit_stats(source, archives, title, &entry);
+        let other = oag_raceplay::circuit_stats(source, archives, title, &forward);
+        let scales = |stats: Option<&oag_tables::track_stats::TrackStats>| {
+            [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard]
+                .map(|rung| oag_tables::track_stats::resolve_skill_scale(cell, rung, stats))
+        };
+        if scales(None)[1].is_none() {
+            continue;
+        }
+        reversed += 1;
+        unshipped += usize::from(own.is_none() && other.is_some());
+        differ += usize::from(scales(own.as_ref()) != scales(other.as_ref()));
+    }
+    println!(
+        "{source}: {reversed} reversed cells with a skill, {differ} resolve another scale from \
+         stats_reversed.xml, {unshipped} have none"
+    );
+    (reversed, differ, unshipped)
+}
+
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn reversed_cells_resolve_their_own_circuits_stats() {
+    // Reversed cells with a skill, those whose scale differs on the forward file, those with no
+    // reversed file of their own.
+    for (name, want) in [
+        ("pulse-psp-usa.chd", (53, 53, 0)),
+        ("pulse-psp-eu.chd", (53, 53, 0)),
+        ("pulse-ps2-eu.chd", (49, 39, 0)),
+    ] {
+        let Some(path) = oag_testdata::image(name) else {
+            continue;
+        };
+        let source = path.display().to_string();
+        let mut archives = oag_pulse::open(&source).expect("open as Pulse");
+        let got = reversed_cells(&source, &mut archives, oag_pulse::TITLE, None);
+        assert_eq!(got, want, "{name}");
+    }
+    if let Some(path) = oag_testdata::image("hdfury-ps3-eu-dec.iso") {
+        let source = path.display().to_string();
+        let mut archives = oag_hd::open(&source).expect("open as HD");
+        let got = reversed_cells(&source, &mut archives, oag_hd::TITLE, None);
+        assert_eq!(got, (20, 16, 0), "hd");
+    }
+    if let Some(path) = oag_testdata::exact("data/extracted/ps4") {
+        let source = path.display().to_string();
+        let mut archives = oag_omega::open(&source).expect("open as Omega");
+        let grids = Some(oag_omega::campaign::DEFINITION_ENTRY);
+        let got = reversed_cells(&source, &mut archives, oag_omega::TITLE, grids);
+        assert_eq!(got, (20, 16, 0), "omega");
+    }
+}

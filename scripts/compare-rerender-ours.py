@@ -19,6 +19,9 @@ already list and the page is rebuilt.
 
 Pairs render `--jobs` at a time (default 3, each its own `oag-game` process); results print in pair order, with one
 status line on a terminal naming the pairs still running.
+
+`--regressions` adds, per title, the best places and every place worse than the picture it replaced, and exits 2 when
+one is worse by more than 1.0 mean grey (`docs/tools/compare-page.md`, "What got worse").
 """
 
 import argparse
@@ -366,9 +369,43 @@ def missing_meta(d):
     return sorted(set(missing))
 
 
+#: `--regressions`: a place worse by more than this is listed, and by more than the second fails the run.
+LISTED, FAILING = 0.05, 1.0
+#: The best places named per title.
+BEST = 4
+
+
+def regressions(pairs, root):
+    """`(lines, worst)`: per title (a tour's is `tours/<title>`), how many places moved either way, the `BEST` best and
+    every one worse by more than `LISTED` mean grey, each against the picture it replaced (`previous_ours`); `worst` is
+    the largest rise, 0.0 where none rose."""
+    titles = {}
+    for pj in pairs:
+        rec = json.loads(pj.read_text())
+        old = ((rec.get("previous_ours") or {}).get("overlap") or {}).get("mean_grey")
+        new = (rec.get("overlap") or {}).get("mean_grey")
+        if old is None or new is None:
+            continue
+        place = pj.parent.relative_to(root).parts
+        title = "/".join(place[:2]) if place[0] == "tours" else place[0]
+        titles.setdefault(title, []).append((new - old, old, new, "/".join(place)))
+    lines, worst = [], 0.0
+    for title, rows in sorted(titles.items()):
+        rows.sort()
+        worse = [r for r in rows if r[0] > LISTED]
+        lines.append("%s: %d place(s), mean grey %.1f -> %.1f, %d better, %d worse by more than %.2f" % (
+            title, len(rows), sum(r[1] for r in rows), sum(r[2] for r in rows),
+            sum(r[0] < -LISTED for r in rows), len(worse), LISTED))
+        lines += ["  best  %+.2f %.1f -> %.1f %s" % r for r in rows[:BEST] if r[0] < -LISTED]
+        lines += [paint("  worse %+.2f %.1f -> %.1f %s" % r, RED) for r in worse]
+        worst = max(worst, rows[-1][0])
+    return lines, worst
+
+
 def render_all(pairs, root, jobs):
     """Renders `pairs` `jobs` at a time and prints each result in pair order as soon as every earlier one is in; on a
-    terminal one status line below the rows names what is still running. Returns how many were not re-rendered."""
+    terminal one status line below the rows names what is still running. Returns how many were not re-rendered, and the
+    pairs that were."""
     live = sys.stdout.isatty()
     names = [str(pj.parent.relative_to(root)) for pj in pairs]
     results, running, cond = {}, set(), threading.Condition()
@@ -386,7 +423,7 @@ def render_all(pairs, root, jobs):
             results[i] = result
             cond.notify()
 
-    bad, printed = 0, 0
+    bad, printed, done = 0, 0, []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for i in range(len(pairs)):
             pool.submit(work, i)
@@ -398,6 +435,8 @@ def render_all(pairs, root, jobs):
                 while printed in results:
                     result = results[printed]
                     bad += not result.startswith(("ok", "skipped: refused"))
+                    if result.startswith("ok"):
+                        done.append(pairs[printed])
                     if not result.startswith(("ok", "skipped")):
                         result = paint(result, RED)
                     print("%-55s %s" % (names[printed], result))
@@ -410,7 +449,7 @@ def render_all(pairs, root, jobs):
                 sys.stdout.flush()
                 if printed < len(pairs) and printed not in results:
                     cond.wait()
-    return bad
+    return bad, done
 
 
 def main():
@@ -421,6 +460,9 @@ def main():
     ap.add_argument("--no-page", action="store_true", help="leave the manifests and the page alone")
     ap.add_argument("--jobs", type=int, default=3, choices=range(1, 5), metavar="N",
                     help="pairs rendered at once, 1-4 (default 3)")
+    ap.add_argument("--regressions", action="store_true",
+                    help="list each title's best places and every one worse than the picture it replaced; exit 2 when "
+                         "one is worse by more than %.1f mean grey" % FAILING)
     args = ap.parse_args()
     if not args.no_page:
         missing = missing_meta(args.dir)
@@ -431,7 +473,7 @@ def main():
     if not args.no_build:
         subprocess.run(["cargo", "build", "-p", "oag-game"], cwd=ROOT, check=True)
     pairs = [pj for pj in sorted(args.dir.rglob("pair.json")) if not args.only or args.only in str(pj.parent)]
-    bad = render_all(pairs, args.dir, args.jobs)
+    bad, done = render_all(pairs, args.dir, args.jobs)
     if not args.no_page:
         rewrite_manifests(args.dir)
         subprocess.run([sys.executable, str(HERE / "compare-page.py"), str(args.dir), "--out", str(ROOT / "data/compare")], check=True)
@@ -440,7 +482,12 @@ def main():
         paint("%d same" % TALLY["same"], DIM)))
     for line in summary():
         print(line)
-    sys.exit(1 if bad else 0)
+    worst = 0.0
+    if args.regressions:
+        lines, worst = regressions(done, args.dir)
+        for line in lines:
+            print(line)
+    sys.exit(1 if bad else 2 if worst > FAILING else 0)
 
 
 if __name__ == "__main__":

@@ -527,7 +527,7 @@ pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};
-pub use load::{authored_length, circuit_stats};
+pub use load::{authored_length, circuit_stats, stats_entry};
 #[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]

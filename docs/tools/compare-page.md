@@ -526,6 +526,14 @@ under `NO_COLOR` or a pipe (`FORCE_COLOR=1` forces it). It does not re-run
 the pair scripts' checks on ours (pose read back from our trace, settings read back): a change that moves our pose
 shows up only in the picture and the scores.
 
+### What got worse (2026-12-27)
+
+`just compare-rerender-ours --regressions [--only <substring>] [DIR]` closes the run with a list per title (a tour's is
+`tours/<title>`): how many places moved either way by more than 0.05 mean grey, the four best, and every place worse by
+more than 0.05 than the picture it replaced (`previous_ours`, so the comparison is against what was on disk before this
+run; a second run compares with the first). It exits 2 when one place is worse by more than 1.0, and 1 as usual when a
+pair did not render. `--no-build` and `--no-page` combine with it; `compare-publish` does not pass it.
+
 ### The Safe Area Setting a pair's original ran at (2026-10-27, `pair-safe-area`)
 
 HD draws its HUD and front end at the player's `Safe Area Setting` ([hd-hud](../formats/hd-hud.md), "The whole HUD is drawn
@@ -3072,6 +3080,11 @@ checked against the release's own digest), extracted under `data/tools/rpcs3-205
 line the emulator logged and the AppImage's sha256. On it the published Talon's grid reproduces: mean luminance of the
 original 0.377 against 0.381, pair RMSE without HUD 0.025 against 0.027 (one boot; confidence 70).
 
+- **Pairs are written to `<work>/staging` first** (`data/scratch/<lane>/tour/staging`, 2026-12-27), and a circuit moves into
+  `--tours` only once every place of it is a pair (a `--places` retake: only once all the named ones are), its folder
+  swapped whole, with the paths in its `pair.json` rewritten. A tour that dies half way leaves the tours as they were; the
+  next run takes what is missing from both and moves the circuit (`scripts/tour_places.py`, `commit`). So a circuit with a
+  place that is always refused (below) never moves by itself: its pairs stay in staging.
 - **`OAG_COMPARE_PLATFORM` must be set at boot.** The video settings are written into the private config when RPCS3
   starts: without it the emulator's own overlays are on and a "hold START to resume" popup is in the frame.
 - **A cold boot per layout** (a restored save state paints garbage on the glass). `OAG_HD_MENU_WAIT` holds the walk's first
