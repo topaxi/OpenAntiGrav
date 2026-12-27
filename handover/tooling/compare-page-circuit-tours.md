@@ -44,7 +44,9 @@ further round the lap, such as 2048's flat water, shows up in play first.
   Zone craft have none.
 - Omega: no tool that moves the craft was found.
 - Pure, seen in the set, not fixed: water caustics on Vineta K's tunnel glass and walls that the original does not draw (33 and
-  67 %). The road at Sebenco Climb 33 % is about 5 % lighter in ours at the left and centre and equal at the right
+  67 %). The hairlines on Sol 2's road are `handover/rendering/psp-batches-clamp-their-textures.md`. Sol 2's engine glow is a
+  flicker phase: over the 72 pairs ours is larger in 36 and smaller in 36, with bright pixels 14,154 to the original's 14,493.
+  The road at Sebenco Climb 33 % is about 5 % lighter in ours at the left and centre and equal at the right
   (before and after the shadow and reflection work); bloom and the reflection pass do not move it. Next: compare the
   road prim's texture level (`TEXLEVEL` `0x180002`, slope mode, bias 1.5) with the level ours samples there.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
