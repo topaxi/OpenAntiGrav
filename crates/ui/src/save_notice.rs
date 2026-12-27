@@ -5,7 +5,7 @@
 //! and which failed, once a tick at 60 Hz, draws the title's picture at [`icon_rect`] with its
 //! pulse's alpha, and words the failure with [`failed_text`].
 
-use oag_title::save_icon::Spot;
+use oag_title::save_icon::{Pulse, SaveIcon, Spot};
 use oag_title::save_words::SaveWords;
 
 use crate::frontend::{Align, Draw};
@@ -168,6 +168,70 @@ impl SaveNotice {
     #[must_use]
     pub fn notice(&self) -> Option<Notice> {
         self.notice
+    }
+}
+
+/// Which failure the menus are asking about, so that one question is up at a time.
+#[derive(Debug, Clone, Default)]
+pub struct Asking {
+    asked: Option<Source>,
+}
+
+impl Asking {
+    /// The source to ask about now, if any. `showing` is the source of the save prompt on
+    /// screen and `free` whether the menus can take a prompt. A prompt that went away without an
+    /// answer leaves its failure, which is asked again once the menus are free.
+    pub fn ask(
+        &mut self,
+        failed: Sources,
+        showing: Option<Source>,
+        free: bool,
+    ) -> Option<Source> {
+        if let Some(asked) = self.asked {
+            if showing != Some(asked) {
+                self.asked = None;
+            }
+            return None;
+        }
+        let source = failed.first().filter(|_| free)?;
+        self.asked = Some(source);
+        Some(source)
+    }
+
+    /// The source the prompt on screen asks about, whose line is not drawn under it.
+    #[must_use]
+    pub fn asked(&self) -> Option<Source> {
+        self.asked
+    }
+
+    /// The prompt was answered.
+    pub fn answered(&mut self) {
+        self.asked = None;
+    }
+}
+
+/// Where the icon stands and how opaque it is `ticks` after it came up, on the title's own
+/// `icon`, over a race or a menu. Without a title, 2048's.
+#[must_use]
+pub fn icon_look(icon: Option<SaveIcon>, racing: bool, ticks: u32) -> (Spot, f32) {
+    let spot = match icon {
+        Some(icon) if racing => icon.race,
+        Some(icon) => icon.menu,
+        None => Spot::CORNER,
+    };
+    (spot, icon.map_or(Pulse::VITA, |icon| icon.pulse).alpha(ticks))
+}
+
+/// Where a failure's line stands: at the top of a race, else in the right-hand corner above any
+/// of the `footer` boxes that reaches it.
+#[must_use]
+pub fn failed_place(racing: bool, text: &str, grid: (f32, f32), footer: &[[f32; 4]]) -> Place {
+    if racing {
+        Place::Top
+    } else {
+        Place::Corner {
+            bottom: corner_above(text, grid, footer),
+        }
     }
 }
 

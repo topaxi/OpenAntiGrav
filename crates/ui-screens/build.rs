@@ -23,6 +23,7 @@ fn main() {
         "src/shell/launcher/route/unbounded.txt",
         "../hud/src/svg/raster.rs",
         "../../assets/ui/launcher-disc.svg",
+        "../../assets/ui/save/icon.svg",
     ] {
         println!("cargo::rerun-if-changed={path}");
     }
@@ -49,8 +50,20 @@ fn main() {
     }
     table.push_str("];\n");
     let out = std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR");
-    std::fs::write(std::path::Path::new(&out).join("launcher_icons.rs"), table)
-        .expect("writes the table");
+    let out = std::path::Path::new(&out);
+    std::fs::write(out.join("launcher_icons.rs"), table).expect("writes the table");
+    std::fs::write(out.join("save_icon.rs"), save_icon()).expect("writes the icon");
+}
+
+/// The save notice's own drawing, at the size the originals' stick is.
+fn save_icon() -> String {
+    const SIDE: u32 = 64;
+    let svg = include_str!("../../assets/ui/save/icon.svg");
+    let tree = raster::tree(svg.as_bytes()).expect("our own icon parses");
+    let rgba = raster::raster(&tree, SIDE, SIDE).expect("a size");
+    format!(
+        "const OWN_SIDE: u32 = {SIDE};\nstatic OWN_RGBA: &[u8] = &{rgba:?};\n"
+    )
 }
 
 /// `coverage` as pairs of a length and the value it repeats: nearly all of it is solid or clear.
