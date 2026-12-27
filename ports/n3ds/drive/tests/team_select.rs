@@ -75,6 +75,10 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
             craft.entry,
             format!(r"Data\Ships\{}\ship_FE.vex", desktop[2])
         );
+        assert_eq!(
+            craft.pack,
+            format!("fe-{}-ship_fe", desktop[2].to_ascii_lowercase())
+        );
         assert!(
             craft.race_entry.is_some(),
             "no race hull to seat the flaps on"
