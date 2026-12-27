@@ -150,16 +150,6 @@ fn a_disc_circuits_spline_lies_on_its_outline_the_way_round_it_is_built() {
             .iter()
             .map(|&(flip, swap)| miss(&disc, &line, flip, swap))
             .collect();
-        let course = oag_race::course::Course::from_track(&ai, None).expect("a ring");
-        println!(
-            "{n:02}: forks {} primary {:.0} scores {:?}",
-            course.routes().len(),
-            course.length(),
-            scores
-                .iter()
-                .map(|s| (s * 1000.0).round())
-                .collect::<Vec<_>>()
-        );
         let best = scores.iter().copied().fold(f32::MAX, f32::min);
         assert_eq!(
             scores[0], best,
@@ -170,27 +160,6 @@ fn a_disc_circuits_spline_lies_on_its_outline_the_way_round_it_is_built() {
             "{base}: the outline is off: {}",
             scores[0]
         );
-        let routes: Vec<(f32, u16)> = course
-            .routes()
-            .iter()
-            .map(|r| (r.length, r.pre_fork))
-            .collect();
-        let authored = oag_raceplay::authored_length(
-            &image.display().to_string(),
-            &mut archives,
-            oag_pulse::TITLE,
-            &format!(r"{base}\track.vex"),
-        );
-        if !routes.is_empty() {
-            println!(
-                "{n:02}: authored {authored:?} routes {routes:?} distance at fork {:?}",
-                course
-                    .routes()
-                    .iter()
-                    .map(|r| (r.split, r.merge))
-                    .collect::<Vec<_>>()
-            );
-        }
         seen += 1;
     }
     assert!(seen >= 10, "only {seen} circuits read");
