@@ -24,6 +24,8 @@ pub(crate) struct Press {
     pub again: bool,
     /// An audio row was changed on the pause pages: the sound is mixed again.
     pub mix: Option<Volumes>,
+    /// The SCREEN SIZE row, where a row of the pause pages changed.
+    pub screen: Option<Option<u8>>,
 }
 
 pub(crate) struct Pausing<'a> {
@@ -216,6 +218,9 @@ impl<'a> Pausing<'a> {
             press.confirmed = down.contains(CtrlButtons::CROSS);
             let asked = front.pause_update(pause, &mut self.input, start);
             press.mix = asked.changed.then(|| front.options().audio);
+            press.screen = asked
+                .changed
+                .then(|| front.options().graphics.hud_safe_area);
             if asked.restart {
                 self.flow.choose(flow::Pause::Restart)
             } else if asked.quit {

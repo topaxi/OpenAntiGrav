@@ -79,7 +79,8 @@ fn front_menu(
     menu.seed("language", &Value::Text(language.into()));
     let power = settings.power().short();
     menu.seed("power.mode", &Value::Text(power.into()));
-    settings.options.seed(&mut menu);
+    n3ds_drive::menu::supply_screen(&mut menu, offer.title());
+    settings.options.seed(&mut menu, offer.title());
     menu.settle();
     menu
 }
@@ -452,7 +453,7 @@ impl Front {
             .title()
             .pause_menu
             .and_then(|table| self.pause_screens.for_mode(table, mode));
-        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now);
+        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now, self.offer.title());
         if taken {
             self.keep_view_row();
         }
@@ -984,6 +985,9 @@ impl Front {
             return;
         };
         let none = Substitution::none();
+        let space = self.skin.space();
+        let scale = self.settings.options.screen_scale(self.offer.title());
+        let list = oag_hud::safe_area::inset_list(list, scale, space);
         let faces = Faces {
             atlas: rows,
             face_atlas: self.atlases[BODY].as_ref(),
@@ -994,7 +998,7 @@ impl Front {
             hud: HudStretch::default(),
         };
         self.screen.clear();
-        self.screen.set(list, &faces, 0);
+        self.screen.set(&list, &faces, 0);
         let sheet = self.campaign.as_ref().map_or(&self.sheet, |campaign| {
             campaign
                 .team

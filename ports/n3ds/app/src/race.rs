@@ -495,6 +495,7 @@ fn held_languages(shell: &Shell) -> Vec<oag_ui::menu::Choice> {
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
     options.apply(&mut session.field.race.core.sim);
+    session.field.set_screen_size(options.graphics.hud_safe_area);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }
@@ -1043,6 +1044,7 @@ fn run(
                         &mut options,
                         &mut view_pick,
                         session.views.picked(),
+                        shell.title,
                     );
                     if taken && !testing {
                         picks::keep(&last_pick, &options);
@@ -1072,6 +1074,9 @@ fn run(
             );
             if asked.changed {
                 audio.set_mix(&options.audio);
+                if let Some(Loaded { session, .. }) = &mut race {
+                    session.field.set_screen_size(options.graphics.hud_safe_area);
+                }
                 let mix = &options.audio;
                 link.line(&format!(
                     "mix: music {} sfx {} speech {} order {}",
@@ -1415,7 +1420,7 @@ fn run(
                 _ => None,
             };
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-                pages.lay(shell, list);
+                pages.lay(shell, list, options.screen_scale(offer.title()));
             }
             frame = meter::Frame {
                 whole: frame.whole,
@@ -1547,7 +1552,7 @@ fn run(
             );
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-            pages.lay(shell, list);
+            pages.lay(shell, list, options.screen_scale(offer.title()));
         }
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;

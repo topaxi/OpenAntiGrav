@@ -104,5 +104,15 @@ pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
     frame.into_placed(&placement)
 }
 
+/// `list` with every widget moved in by `scale` ([`inset`]), for a host that draws a page's list
+/// itself. Borrowed back as it was at `1.0`.
+#[must_use]
+pub fn inset_list(list: &[Draw], scale: f32, space: Space) -> std::borrow::Cow<'_, [Draw]> {
+    match placement(space, scale) {
+        Some(at) => list.iter().filter_map(|draw| inset(draw, &at, space)).collect(),
+        None => list.into(),
+    }
+}
+
 #[cfg(test)]
 mod tests;

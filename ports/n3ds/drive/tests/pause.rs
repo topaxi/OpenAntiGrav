@@ -32,7 +32,7 @@ fn open_on(
 ) -> (Pause, bool) {
     let menu = pause_menu(support, &pause_words(), oag_pulse::TITLE, "single_race")
         .expect("the pause page");
-    Pause::open(menu, options, view, now)
+    Pause::open(menu, options, view, now, oag_pulse::TITLE)
 }
 
 struct Host {

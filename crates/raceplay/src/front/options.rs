@@ -28,11 +28,15 @@ pub struct Options {
     pub graphics: Graphics,
 }
 
-/// The CAMERA VIEW row, the one graphics row a console has a choice on.
+/// The graphics rows a console has a choice on.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Graphics {
     #[serde(default)]
     pub camera_view: CameraView,
+    /// The SCREEN SIZE row's percent; `None` until the row is changed, and the title's own
+    /// default is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_safe_area: Option<u8>,
 }
 
 /// The AUDIO page's rows, the volumes in percent. No master volume: a console has its own
@@ -97,8 +101,15 @@ fn pilot_assist() -> String {
 }
 
 impl Options {
-    /// Puts what is kept on the rows that show it.
-    pub fn seed(&self, menu: &mut Menu) {
+    /// The scale `title`'s HUD and menu pages are drawn at about the centre of the screen
+    /// (`oag_title::HudArt::safe_area_scale`).
+    #[must_use]
+    pub fn screen_scale(&self, title: &oag_title::Title) -> f32 {
+        title.hud_art.safe_area_scale(self.graphics.hud_safe_area)
+    }
+
+    /// Puts what is kept on the rows that show it, in a menu of `title`.
+    pub fn seed(&self, menu: &mut Menu, title: &oag_title::Title) {
         for (setting, value) in [
             ("audio.music_volume", self.audio.music_volume.to_string()),
             ("audio.music_order", self.audio.music_order.clone()),
@@ -109,6 +120,13 @@ impl Options {
             (
                 "graphics.camera_view",
                 self.graphics.camera_view.to_string(),
+            ),
+            (
+                "graphics.hud_safe_area",
+                title
+                    .hud_art
+                    .safe_area_percent(self.graphics.hud_safe_area)
+                    .to_string(),
             ),
         ] {
             menu.seed(setting, &Value::Text(value));
@@ -128,6 +146,11 @@ impl Options {
             "controls.scheme" => self.controls.scheme = value.into(),
             "controls.pilot_assist" => self.controls.pilot_assist = value.into(),
             "language" => self.language = Some(value.into()),
+            "graphics.hud_safe_area" => {
+                if let Ok(percent) = value.parse() {
+                    self.graphics.hud_safe_area = Some(percent);
+                }
+            }
             "graphics.camera_view" => {
                 if let Ok(view) = value.parse() {
                     self.graphics.camera_view = view;
@@ -204,6 +227,7 @@ mod tests {
         assert!(!options.change("race.class", "FLASH"));
         assert!(options.change("language", "German"));
         assert!(options.change("graphics.camera_view", "far"));
+        assert!(options.change("graphics.hud_safe_area", "96"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
@@ -212,6 +236,7 @@ mod tests {
         assert_eq!(read.audio.sfx_volume, 25);
         assert_eq!(read.audio.speech_volume, 50);
         assert_eq!(read.audio.music_order, "random");
+        assert_eq!(read.graphics.hud_safe_area, Some(96));
     }
 
     #[test]

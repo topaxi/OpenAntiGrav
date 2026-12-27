@@ -197,6 +197,8 @@ pub struct Field {
     hulls: Vec<Option<Occluder>>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
+    /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
+    screen_scale: f32,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
     /// the player's own best once [`Self::chase`] has run.
     pub(crate) record: Option<oag_hud::RecordTarget>,
@@ -313,6 +315,7 @@ impl Field {
             stats,
             filing,
             hud,
+            screen_scale: 1.0,
             hulls,
             slot_hulls,
             race,
@@ -372,7 +375,16 @@ impl Field {
         };
         let mut frame = oag_hud::draw_list(&cx, &self.readout());
         self.append_start_word(&mut frame, &cx);
-        Some(frame)
+        Some(oag_hud::safe_area::safe_area_frame(
+            frame,
+            self.screen_scale,
+            hud.space.size,
+        ))
+    }
+
+    /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
+    pub fn set_screen_size(&mut self, percent: Option<u8>) {
+        self.screen_scale = self.hud.art.safe_area_scale(percent);
     }
 
     /// The start's word widget (`ReadyText`, `GoText`), put in the HUD's frame as the

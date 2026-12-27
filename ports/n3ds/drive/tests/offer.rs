@@ -358,3 +358,29 @@ fn a_reworded_front_end_is_the_one_loaded_again() {
         assert!(reworded.len() >= 2, "{name}: {reworded:?}");
     }
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_screen_size_percent_draws_the_hud_in_toward_the_middle() {
+    let (image, offer) = offer_of("pulse-psp-eu.chd");
+    let mut field = races(&image, &offer);
+    let furthest = |field: &Field| {
+        let frame = field.hud_frame().expect("a HUD");
+        let [wide, high] = field.hud.space.size.into();
+        frame
+            .sprites
+            .iter()
+            .map(|sprite| match sprite {
+                oag_ui::frontend::Draw::Sprite { rect, .. } => {
+                    (rect[0] + rect[2] / 2.0 - wide / 2.0).abs()
+                        + (rect[1] + rect[3] / 2.0 - high / 2.0).abs()
+                }
+                _ => 0.0,
+            })
+            .fold(0.0, f32::max)
+    };
+    let full = furthest(&field);
+    field.set_screen_size(Some(80));
+    let inset = furthest(&field);
+    assert!((inset - full * 0.8).abs() < 0.5, "{full} {inset}");
+}

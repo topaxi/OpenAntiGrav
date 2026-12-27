@@ -44,6 +44,11 @@ pub const MODES: [oag_race::Mode; 6] = [
 /// What this console serves of the shared menu.
 pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
+/// Gives the SCREEN SIZE row `title`'s own percentages.
+pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title) {
+    menu.supply(ValueSource::SafeAreas, &oag_ui::menu::safe_area_choices(title));
+}
+
 /// The shared menu as a host that serves `support` shows it, on `title`.
 ///
 /// # Errors
@@ -307,7 +312,8 @@ impl Front {
         licences::expand(&mut definition);
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
-        Options::default().seed(&mut menu);
+        supply_screen(&mut menu, offer.title());
+        Options::default().seed(&mut menu, offer.title());
         menu.settle();
         let skin = Skin::new(
             offer
@@ -341,7 +347,7 @@ impl Front {
     /// The menu with the OPTIONS rows on what the host has kept.
     #[must_use]
     pub fn with_options(mut self, options: Options) -> Self {
-        options.seed(&mut self.menu);
+        options.seed(&mut self.menu, self.title);
         self.menu.settle();
         self.options = options;
         self

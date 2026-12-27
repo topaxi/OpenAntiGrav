@@ -8,6 +8,7 @@ serves action:quit_race
 serves action:restart_race
 serves page:audio
 serves page:controls
+serves page:display
 serves page:extras
 serves page:graphics
 serves page:licences
@@ -22,6 +23,7 @@ serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.scheme
 serves setting:graphics.camera_view
+serves setting:graphics.hud_safe_area
 serves setting:language
 serves setting:licences.row
 serves setting:race.class
@@ -55,7 +57,6 @@ lacks action:rename_pilot no pilot editor
 lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
 lacks binding buttons cannot be remapped yet
-lacks page:display fixed hardware: no display or graphics settings
 lacks page:graphics_advanced fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
 lacks page:mods no mods are loaded
@@ -109,7 +110,6 @@ lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.fov not ported yet
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
-lacks setting:graphics.hud_safe_area not ported yet
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.model_detail not ported yet
 lacks setting:graphics.motion_blur fixed hardware: no display or graphics settings
