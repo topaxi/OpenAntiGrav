@@ -566,15 +566,7 @@ impl Race {
     /// section under its camera").
     #[must_use]
     pub fn flyby_camera_section(&self) -> Option<u8> {
-        if !self.view.in_intro() {
-            return None;
-        }
-        let (_, sample, _) = self
-            .core
-            .sim
-            .spline
-            .nearest(self.view.camera_position(&self.core))?;
-        Some(sample.section_id)
+        self.grid_flight_section(self.view.camera_position(&self.core))
     }
 }
 

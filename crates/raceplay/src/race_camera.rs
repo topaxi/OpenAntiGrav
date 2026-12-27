@@ -477,10 +477,30 @@ impl Race {
         self.rig().look_back[slot] && !self.core.sim.world.race[slot].finished
     }
 
-    /// Whether the player's own hull is drawn.
+    /// Whether the player's own hull is drawn. The flight over the grid shows it.
     #[must_use]
     pub fn draws_own_ship(&self) -> bool {
-        !self.looking_back() && self.rig().picked().draws_own_ship()
+        self.flying_grid() || (!self.looking_back() && self.rig().picked().draws_own_ship())
+    }
+
+    /// Whether the flight over the grid is on screen.
+    #[must_use]
+    pub fn flying_grid(&self) -> bool {
+        self.rig()
+            .intro
+            .as_ref()
+            .is_some_and(crate::intro_camera::IntroCamera::playing)
+    }
+
+    /// The one section a camera over the grid draws by, the camera at `eye`; `None` when it is
+    /// not flying.
+    #[must_use]
+    pub fn grid_flight_section(&self, eye: oag_core::math::Vec3) -> Option<u8> {
+        if !self.flying_grid() {
+            return None;
+        }
+        let (_, sample, _) = self.core.sim.spline.nearest(eye)?;
+        Some(sample.section_id)
     }
 
     /// The camera this tick leaves, on a window `aspect` wide, the player's field of view

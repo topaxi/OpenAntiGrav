@@ -144,7 +144,12 @@ impl World {
                 })
                 .map_or(u64::MAX, |point| point.visible)
         };
-        let in_sight = visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position);
+        // A camera over the grid draws by where it is, not by the craft.
+        let in_sight = if session.field.race.flying_grid() {
+            visible_from(eye_at)
+        } else {
+            visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position)
+        };
         let circuit = (0..self.circuit.draws.len())
             .filter(|&i| {
                 let draw = &self.circuit.draws[i];

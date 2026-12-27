@@ -762,8 +762,16 @@ impl Picture {
         // path's masks.
         let in_sight = if from_disc {
             let sim = &session.field.race.core.sim;
-            let sections = sim.visibility_sections(session.slot, eye);
-            self.disc.in_sight(sections, &(projection * view))
+            let projected = projection * view;
+            match session.field.race.grid_flight_section(eye) {
+                Some(section) => self.disc.in_sight_of(section, &projected),
+                None => {
+                    let sections = sim.visibility_sections(session.slot, eye);
+                    self.disc.in_sight(sections, &projected)
+                }
+            }
+        } else if session.field.race.flying_grid() {
+            self.sight.from(eye)
         } else {
             self.sight.from(eye) | self.sight.from(ship_state.body.position)
         };

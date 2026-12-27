@@ -339,6 +339,15 @@ impl Circuit {
         })
     }
 
+    /// The same for a camera over the grid, which draws by its own section alone.
+    pub fn in_sight_of(&self, section: u8, view_projection: &Mat4) -> u64 {
+        self.sets.as_ref().map_or(EVERYWHERE, |sets| {
+            (sets.exact(section))
+                .within_view(sets.pvs(), view_projection)
+                .mask()
+        })
+    }
+
     /// Places the textures, and the animated nodes of what is in a section of `in_sight`, at
     /// `seconds`. A caller that then holds the time still has to place [`EVERYWHERE`] first.
     pub fn animate(&mut self, seconds: f32, in_sight: u64) {

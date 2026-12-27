@@ -119,6 +119,11 @@ fn a_consoles_race_flies_over_the_grid_and_cross_skips_it() {
         flying.eye
     );
     assert!(field.hud_frame().is_none(), "the HUD drew over the flight");
+    assert!(
+        field.race.grid_flight_section(flying.eye).is_some(),
+        "the flight's camera draws by no section"
+    );
+    assert!(field.race.draws_own_ship(), "the grid without its craft");
 
     let mut cross = InputSnapshot::EMPTY;
     cross.buttons.inject_press(n3ds_drive::Button::Cross);
