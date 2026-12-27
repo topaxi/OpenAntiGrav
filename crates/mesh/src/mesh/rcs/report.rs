@@ -362,6 +362,11 @@ pub struct Report {
     pub layered_ground_bound: usize,
     /// And those whose program or pictures did not read.
     pub layered_ground_unread: usize,
+    /// `lambert_spec_mult` family slots given their own specular colour, sky reflection and
+    /// emissive - see `super::spec_mult`.
+    pub spec_mult_bound: usize,
+    /// And those whose program or pictures did not read.
+    pub spec_mult_unread: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
     /// or the glow table or third binding was full or taken.
     pub cap_scroll_unread: usize,
@@ -812,6 +817,9 @@ impl Report {
         } + &match self.layered_ground_unread {
             0 => String::new(),
             n => format!(", {n} cloud or grass slot(s) NOT DRAWN by their own law"),
+        } + &match self.spec_mult_unread {
+            0 => String::new(),
+            n => format!(", {n} specular-colour slot(s) drawn at full gloss"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
