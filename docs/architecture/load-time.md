@@ -3295,7 +3295,6 @@ renders 1920x1080 inside the 3840x2160 window):
 | Talon's Junction 3840x2160 | 5.08 | 10.14 | 11.37 |
 
 The `frame-log` reports a per-second mean frame time, not a p50.
-||||||| 5ed67b08a3
 
 ### A circuit-only program compiles out of the other pipelines
 
