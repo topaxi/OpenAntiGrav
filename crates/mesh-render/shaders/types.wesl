@@ -41,7 +41,7 @@ struct Uniforms {
     // rainy one, `0.0..=1.0`. Written for the sky alone; `0.0` is the identity and
     // skips the branch.
     sky_grey: f32,
-    // Pulse's point and spot lights for a hull, `mesh_render::HullPointLights`:
+    // Pulse's point and spot lights for a hull, `oag_mesh::hull_points::HullPointLights`:
     // per slot the unit vector towards the light, `.w` its colour bytes packed
     // `r | g << 8 | b << 16` as an integer-valued float, `0.0` for none.
     hull_point: array<vec4<f32>, 2>,
@@ -129,7 +129,7 @@ struct Light {
     specular_scale: f32,
     prelit_power: vec3<f32>,
     prelit_bias: f32,
-    // Pulse's GE light list for a hull - `mesh_render::HullLights`. `.w` of
+    // Pulse's GE light list for a hull - `oag_mesh::hull_lights::HullLights`. `.w` of
     // the ambient is the switch, `.w` of each direction that light's enable.
     hull_ambient: vec4<f32>,
     hull_direction: array<vec4<f32>, 4>,

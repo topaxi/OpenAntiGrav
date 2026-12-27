@@ -105,7 +105,7 @@ impl RaceSim {
 
 impl Race {
     /// The word a craft's hull-light scale is written to the model uniform as -
-    /// `oag_mesh_render::mesh_render::pack_hull_scale` of the ambient and directional
+    /// `oag_mesh::hull_lights::pack_hull_scale` of the ambient and directional
     /// bytes the spline blends under the craft (`Craft_ApplyHullLightScale`,
     /// `docs/ghidra/functions/psp-pulse-usa/scene-light.md`), or `0.0` (the
     /// default `255`) for a craft the course has not located yet or a circuit
@@ -126,7 +126,7 @@ impl Race {
                 } else {
                     ambient
                 };
-                oag_mesh_render::mesh_render::pack_hull_scale(ambient, directional)
+                oag_mesh::hull_lights::pack_hull_scale(ambient, directional)
             })
     }
 
@@ -150,7 +150,7 @@ impl Race {
 
     /// The point and spot lights Pulse's GE list gives a craft's hull in the slots its
     /// directionals leave, for the craft where it is drawn: two unit-vector-plus-packed-colour
-    /// slots, all zero for none. `oag_mesh_render::mesh_render::HullPointLights::at`, with the third
+    /// slots, all zero for none. `oag_mesh::hull_points::HullPointLights::at`, with the third
     /// and fourth spline scale bytes the craft sits under (`255` where the course has not
     /// located it).
     ///
@@ -165,8 +165,7 @@ impl Race {
         &self,
         slot: usize,
         seconds: f32,
-    ) -> [oag_mesh_render::mesh_render::HullPoint; oag_mesh_render::mesh_render::HULL_POINT_SLOTS]
-    {
+    ) -> [oag_mesh::hull_points::HullPoint; oag_mesh::hull_points::HULL_POINT_SLOTS] {
         if self.view.hull_points.is_empty() {
             return Default::default();
         }
@@ -179,7 +178,7 @@ impl Race {
 
     /// The colour a craft's hull extra pass is drawn in, `0..=1`: white for every title but
     /// Pulse, and on Pulse the light the craft stands in -
-    /// `oag_mesh_render::mesh_render::HullPassColour::at` under the craft's spline scale bytes
+    /// `oag_mesh::hull_lights::HullPassColour::at` under the craft's spline scale bytes
     /// (`255` where the course has not located it) with its point and spot lights' share.
     /// `seconds` is the scenery clock, as for [`Self::ship_hull_points`].
     ///

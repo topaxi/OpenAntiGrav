@@ -33,7 +33,7 @@ pub(super) struct Uniforms {
     /// Bomb's fireball ([`oag_mesh::mesh::slots::BOMB_FIRE`]). `0.0` for every
     /// other draw.
     model_colour: f32,
-    /// Pulse's hull light scales, packed by [`crate::mesh_render::pack_hull_scale`];
+    /// Pulse's hull light scales, packed by [`oag_mesh::hull_lights::pack_hull_scale`];
     /// `0.0` for every draw but a craft's hull, which the shader reads as the
     /// default `255`.
     hull_scale: f32,
@@ -46,10 +46,10 @@ pub(super) struct Uniforms {
     /// `grade-sky`: the sky's mix toward a grey, rainy colour, `0.0` (the identity) for
     /// every other draw. See `shaders/types.wesl`.
     sky_grey: f32,
-    /// Pulse's point and spot lights for a hull, [`crate::mesh_render::HullPointLights::at`]:
+    /// Pulse's point and spot lights for a hull, [`oag_mesh::hull_points::HullPointLights::at`]:
     /// per slot the unit vector towards the light and, in `w`, its colour bytes packed
     /// `r | g << 8 | b << 16` as an integer-valued float, `0.0` for none.
-    hull_point: [[f32; 4]; super::HULL_POINT_SLOTS],
+    hull_point: [[f32; 4]; oag_mesh::hull_points::HULL_POINT_SLOTS],
     /// The previous simulation tick's `view_projection * model`,
     /// premultiplied: what the velocity target measures screen motion
     /// against. See `mesh.wesl`'s own mirror for why this is one matrix
@@ -85,7 +85,7 @@ fn matrices(model: &Model, aspect: f32, orbit: Orbit) -> Uniforms {
         env_layer: 0.0,
         env_tint: [0.0; 2],
         sky_grey: 0.0,
-        hull_point: [[0.0; 4]; super::HULL_POINT_SLOTS],
+        hull_point: [[0.0; 4]; oag_mesh::hull_points::HULL_POINT_SLOTS],
         // The viewer has no previous tick; previous equals current, which is
         // zero velocity. Its pipelines are built `Velocity::None` and never
         // read this, but a zeroed matrix would still be the wrong value to
@@ -173,7 +173,7 @@ pub fn write_uniforms_raw(
         env_layer: 0.0,
         env_tint: [0.0; 2],
         sky_grey: 0.0,
-        hull_point: [[0.0; 4]; super::HULL_POINT_SLOTS],
+        hull_point: [[0.0; 4]; oag_mesh::hull_points::HULL_POINT_SLOTS],
         prev_mvp: mvp.to_cols_array_2d(),
     };
     queue.write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));

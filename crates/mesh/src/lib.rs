@@ -15,6 +15,8 @@ pub mod camera;
 pub mod card;
 pub mod craft_shadow;
 pub mod gantry;
+pub mod hull_lights;
+pub mod hull_points;
 pub mod locators;
 pub mod mesh;
 pub mod orbit;

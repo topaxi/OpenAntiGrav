@@ -249,8 +249,8 @@ pub struct ViewSetup {
     pub spu_vertex_lights: bool,
     /// The circuit's `wopoint`/`wospot` lights and how many hull light slots its
     /// directionals leave them - Pulse's hull lights only, empty everywhere else.
-    /// See [`mesh_render::HullPointLights`] and [`Race::ship_hull_points`].
-    pub hull_points: mesh_render::HullPointLights,
+    /// See [`oag_mesh::hull_points::HullPointLights`] and [`Race::ship_hull_points`].
+    pub hull_points: oag_mesh::hull_points::HullPointLights,
     /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`) rather
     /// than scaled by the spline's ambient byte (`FUN_001dd260`,
     /// `docs/ghidra/functions/ps2-pulse-eu/hull-lights.md`).
@@ -514,7 +514,7 @@ impl ViewSetup {
             nozzle_axes: Vec::new(),
             engine_lights: Vec::new(),
             spu_vertex_lights: true,
-            hull_points: oag_mesh_render::mesh_render::HullPointLights::none(),
+            hull_points: oag_mesh::hull_points::HullPointLights::none(),
             hull_ambient_fixed: false,
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),

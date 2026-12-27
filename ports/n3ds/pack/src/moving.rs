@@ -82,7 +82,7 @@ pub struct Card {
 }
 
 /// The circuit's own lights as the craft are drawn under them
-/// (`oag_mesh_render::mesh_render::HullLights`), at the bare colour bytes: a light that is
+/// (`oag_mesh::hull_lights::HullLights`), at the bare colour bytes: a light that is
 /// not there is black.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rig {

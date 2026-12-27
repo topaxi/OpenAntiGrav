@@ -51,8 +51,8 @@ pub struct HullPointLights {
     lights: Vec<PlacedLight>,
     slots: usize,
     /// The ambient and directional terms of the extra pass's colour
-    /// ([`super::HullPassColour`]), `None` where the pass is drawn white.
-    pub pass: Option<super::HullPassColour>,
+    /// ([`crate::hull_lights::HullPassColour`]), `None` where the pass is drawn white.
+    pub pass: Option<crate::hull_lights::HullPassColour>,
 }
 
 impl HullPointLights {
@@ -166,7 +166,7 @@ impl HullPointLights {
     }
 
     /// What the chosen lights add to the colour the builder returns
-    /// ([`super::HullPassColour::at`]'s `points`): each one's colour times its
+    /// ([`crate::hull_lights::HullPassColour::at`]'s `points`): each one's colour times its
     /// strength times 255 times its scale byte, unclamped. The scale is not
     /// shifted down here as it is for the light's own colour byte, so a light
     /// that reaches the craft at all saturates the channels it has.
