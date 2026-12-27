@@ -31,6 +31,9 @@ const LIST_QUADS: usize = 384;
 pub struct Blasts {
     hemisphere: Option<disc::Circuit>,
     shockwave: Option<disc::Circuit>,
+    /// The Plasma's halo and two hemispheres, in the order `Race::plasma_blast_draws` places
+    /// them.
+    plasma: [Option<disc::Circuit>; 3],
 }
 
 impl Blasts {
@@ -43,9 +46,16 @@ impl Blasts {
         let named_entry = title.weapon_models.bomb_blast_pulse;
         let mut named = |entry: Option<&str>| model(archives, entry?, report);
         let hemisphere = named(named_entry.map(|entries| entries.hemisphere));
+        let shockwave = named(named_entry.map(|entries| entries.shockwave));
+        let plasma = title.weapon_models.plasma_blast_pulse;
         Self {
             hemisphere,
-            shockwave: named(named_entry.map(|entries| entries.shockwave)),
+            shockwave,
+            plasma: [
+                named(plasma.map(|entries| entries.halo)),
+                named(plasma.map(|entries| entries.hemisphere2)),
+                named(plasma.map(|entries| entries.hemisphere1)),
+            ],
         }
     }
 
@@ -54,18 +64,31 @@ impl Blasts {
         &mut self,
         screen: &mut gu::Gpu,
         race: &Race,
-        eye: Vec3,
+        camera: Mat4,
         cone: &ViewCone,
         weight: &mut Weight,
     ) {
+        let eye = camera.w_axis.truncate();
+        // A model scaled to nothing is one its blast hides.
+        let shown = |model: &disc::Circuit, place: Mat4| {
+            let stretch = [place.x_axis, place.y_axis, place.z_axis]
+                .map(|axis| axis.truncate().length())
+                .into_iter()
+                .fold(0.0, f32::max);
+            stretch > 0.0 && cone.sees(place.w_axis.truncate(), model.reach() * stretch)
+        };
+        for draw in race.plasma_blast_draws(camera).iter().flatten() {
+            for ((model, place), tint) in self.plasma.iter_mut().zip(draw.matrices).zip(draw.tints)
+            {
+                if let Some(model) = model
+                    && shown(model, place)
+                {
+                    model.animate(draw.clock, disc::EVERYWHERE);
+                    model.draw_tinted(screen, place, [tint, tint, tint, 1.0], weight);
+                }
+            }
+        }
         for draw in race.bomb_blast_draws_seen_from(eye).iter().flatten() {
-            let shown = |model: &disc::Circuit, place: Mat4| {
-                let stretch = [place.x_axis, place.y_axis, place.z_axis]
-                    .map(|axis| axis.truncate().length())
-                    .into_iter()
-                    .fold(0.0, f32::max);
-                cone.sees(place.w_axis.truncate(), model.reach() * stretch)
-            };
             if draw.hemisphere_visible
                 && let Some(model) = &mut self.hemisphere
                 && shown(model, draw.hemisphere_matrix)
@@ -263,7 +286,13 @@ impl Effects {
         let forward = -Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
         let cone = ViewCone::new(camera.eye, right, up, forward, camera.tan);
         if let Some(blasts) = &mut self.blasts {
-            blasts.draw(screen, race, camera.eye, &cone, weight);
+            let world = Mat4::from_cols(
+                right.extend(0.0),
+                up.extend(0.0),
+                (-forward).extend(0.0),
+                camera.eye.extend(1.0),
+            );
+            blasts.draw(screen, race, world, &cone, weight);
         }
         if let Some(shields) = &mut self.shields {
             shields.draw(screen, race, &cone, weight);
