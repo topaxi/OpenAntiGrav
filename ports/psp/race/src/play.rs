@@ -168,6 +168,8 @@ pub(crate) fn menu(report: &mut Report) {
 fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
+    // The chip draws one picture while the next is laid out.
+    screen.deferred = true;
     screen.flush();
     let mut input = Input::default();
     let mut held = pad().buttons;
@@ -204,6 +206,10 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
             music::play_menu(front.options().audio.music_volume);
         }
         present(&mut screen, front);
+        if front.opening() {
+            // The load that follows draws nothing, so this picture must be up first.
+            screen.drain();
+        }
     };
     if picked.is_some() {
         // The load takes seconds and draws nothing: the page stays up with this on it.
@@ -218,8 +224,7 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
-    screen.end_frame();
-    screen.show(true);
+    screen.submit_paced(1);
 }
 
 /// The largest free block a race started again needs to keep its pictures: a circuit's file,

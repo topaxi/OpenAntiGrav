@@ -171,6 +171,14 @@ fn show_waiting() {
     }
 }
 
+/// Waits for the GE to finish what it was handed, so that memory it reads may be let go.
+/// Outside an open list only.
+#[allow(dead_code)] // the race program's menu
+pub fn idle() {
+    // SAFETY: waits on the GE's queue, which may be empty.
+    unsafe { sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait) };
+}
+
 /// The screen's blanks so far.
 pub fn blanks() -> u32 {
     // SAFETY: reads a counter.

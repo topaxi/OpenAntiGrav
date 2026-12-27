@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use std::format;
 use std::string::String;
 
+use crate::gu;
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::{self, Power};
 use crate::records::Keeper;
@@ -155,6 +156,19 @@ pub struct Front {
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
+}
+
+// The GE may still be drawing from the pages a `Front` or its campaign owns, one list behind.
+impl Drop for Front {
+    fn drop(&mut self) {
+        gu::idle();
+    }
+}
+
+impl Drop for CampaignPages {
+    fn drop(&mut self) {
+        gu::idle();
+    }
 }
 
 impl Front {
@@ -410,6 +424,11 @@ impl Front {
     pub fn say_loading(&mut self) {
         let word = self.strings.get("OAG_LOADING_GENERIC").unwrap_or("LOADING");
         self.say(word.into());
+    }
+
+    /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
+    pub fn opening(&self) -> bool {
+        self.opening
     }
 
     /// A line drawn over the page until the next press.
