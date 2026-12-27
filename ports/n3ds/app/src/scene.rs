@@ -34,6 +34,16 @@ pub struct Scene {
 
 impl Scene {
     pub fn load(circuit: &pack::Pack<'_>) -> Result<Self, &'static str> {
+        Self::load_into(circuit, true)
+    }
+
+    /// [`Scene::load`] with every texture in linear memory: filling video memory needs the
+    /// GPU idle ([`gpu::Gpu::loading`]), which a load between presses does not give.
+    pub fn load_linear(circuit: &pack::Pack<'_>) -> Result<Self, &'static str> {
+        Self::load_into(circuit, false)
+    }
+
+    fn load_into(circuit: &pack::Pack<'_>, vram: bool) -> Result<Self, &'static str> {
         let linear = circuit
             .pica
             .textures
@@ -44,7 +54,7 @@ impl Scene {
             .pica
             .textures
             .iter()
-            .map(|source| gpu::Texture::new(source, true))
+            .map(|source| vram.then(|| gpu::Texture::new(source, true)).flatten())
             .collect();
         let (mut vertices, mut indices) = (Vec::new(), Vec::new());
         let mut placed = Vec::new();

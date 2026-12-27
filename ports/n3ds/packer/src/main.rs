@@ -203,6 +203,12 @@ fn main() -> Result<()> {
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         model
     };
+    // `--seat <race hull>`: a front-end hull's flaps, carried through the race hull's hinges.
+    if let Some(race) = std::env::args().skip_while(|a| a != "--seat").nth(1) {
+        let race_model = mesh::build(&race, &mesh::read_blob(&spec, &race)?)?;
+        let sides = model.seat_flaps_on(&race_model);
+        println!("{sides} airbrake flap(s) seated");
+    }
     // `--far`: a craft as its coarse tier, with the authored switch beside it in a `.lod`
     // file (position, then distance). Draws under no `LodGroup` are in both.
     let far = std::env::args().any(|a| a == "--far");

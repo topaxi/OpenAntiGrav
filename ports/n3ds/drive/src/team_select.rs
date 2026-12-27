@@ -48,6 +48,15 @@ pub struct Opening<'a> {
     pub selected: &'a str,
 }
 
+/// The file name a port's converted front-end hull goes by, from its disc entry.
+#[must_use]
+pub fn hull_pack(entry: &str) -> String {
+    let lower = entry.to_ascii_lowercase();
+    let short = lower.strip_prefix(r"data\ships\").unwrap_or(&lower);
+    let short = short.strip_suffix(".vex").unwrap_or(short);
+    format!("fe-{}", short.replace('\\', "-"))
+}
+
 pub struct TeamSelect {
     picker: Picker,
     layout: Layout,
@@ -67,6 +76,8 @@ struct CraftSource {
 /// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
 /// screen's own camera and pose.
 pub struct Craft {
+    /// The name of the model a port converts this hull to ([`hull_pack`]).
+    pub pack: String,
     pub entry: String,
     pub race_entry: Option<String>,
     pub view_projection: Mat4,
@@ -189,7 +200,7 @@ impl TeamSelect {
         self.picker.help_open()
     }
 
-    /// The selected team's turning ship, `None` where its screen authors no `<Mode3D>`.
+    /// The selected team's turning ship, [`Self::craft_of`].
     ///
     /// # Errors
     ///
@@ -200,10 +211,25 @@ impl TeamSelect {
         strings: &StringTable,
         space: Space,
     ) -> Result<Option<Craft>, String> {
+        match self.selected() {
+            Some(team) => self.craft_of(team, archives, strings, space),
+            None => Ok(None),
+        }
+    }
+
+    /// `team`'s turning ship, `None` where its screen authors no `<Mode3D>`.
+    ///
+    /// # Errors
+    ///
+    /// The team's `screen.xml` does not read.
+    pub fn craft_of(
+        &self,
+        team: &str,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+        space: Space,
+    ) -> Result<Option<Craft>, String> {
         let source = &self.craft;
-        let Some(team) = self.selected() else {
-            return Ok(None);
-        };
         let Some((_, location)) = source.locations.iter().find(|(id, _)| id == team) else {
             return Ok(None);
         };
@@ -233,8 +259,10 @@ impl TeamSelect {
         };
         let hull =
             oag_raceplay::ship_select::hull::race_hull_entry(source.title, team, source.mode);
+        let entry = oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode);
         Ok(Some(Craft {
-            entry: oag_raceplay::ship_select::hull::ship_entry(source.title, location, source.mode),
+            pack: hull_pack(&entry),
+            entry,
             race_entry: hull.map(|hull| hull.entry),
             view_projection,
             place,

@@ -71,6 +71,7 @@ mod music;
 mod picks;
 mod records;
 mod scene;
+mod ship;
 mod shadow;
 mod sound;
 mod variant;
@@ -385,7 +386,15 @@ impl World {
         );
     }
 
-    fn draw(&mut self, screen: &mut gpu::Gpu, session: &Session, seen: &Seen, slider: f32) {
+    /// `ship` is `Team Selection`'s, drawn over its page in place of the race behind it.
+    fn draw(
+        &mut self,
+        screen: &mut gpu::Gpu,
+        session: &Session,
+        seen: &Seen,
+        slider: f32,
+        ship: Option<&mut ship::Ship>,
+    ) {
         let (view, fov, eye_at) = session.view();
         let world = &session.field.race.core.sim.world;
         let eyes: &[(usize, f32)] = if slider > 0.0 {
@@ -393,6 +402,17 @@ impl World {
         } else {
             &[(0, 0.0)]
         };
+        if let (Some(ship), true) = (ship, self.page_up) {
+            let rows = camera::eye_rows_at(view, 0.0, slider, fov);
+            for &(eye, _) in eyes {
+                screen.eye(eye, SKY, rows);
+                if let Some(pages) = &mut self.pages {
+                    pages.draw(screen);
+                }
+                ship.draw(screen);
+            }
+            return;
+        }
         let (mut solid, mut blended): (Vec<usize>, Vec<usize>) = seen
             .circuit
             .iter()
@@ -1258,7 +1278,11 @@ fn run(
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                     };
-                    let (asked, lines) = screens.update(&mut menu_input, &host, &mut world.pages);
+                    let (asked, mut lines) =
+                        screens.update(&mut menu_input, &host, &mut world.pages);
+                    if matches!(asked, Asked::Stay) {
+                        lines.extend(screens.turn_ship(&host, &mut screen));
+                    }
                     for line in lines {
                         link.line(&line);
                     }
@@ -1274,6 +1298,8 @@ fn run(
             if !matches!(outcome, Asked::Stay | Asked::Browsed(_))
                 && let Some(screens) = campaign.take()
             {
+                // The screens go with their ship, which the last picture may still read.
+                screen.settle();
                 for line in screens.close(&mut keeper, &mut world.pages) {
                     link.line(&line);
                 }
@@ -1778,7 +1804,8 @@ fn run(
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
-        world.draw(&mut screen, &session, &seen, slider);
+        let ship = campaign.as_mut().and_then(campaign::Screens::ship);
+        world.draw(&mut screen, &session, &seen, slider, ship);
         let (processing, drawing, _) = screen.end_frame(true);
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
