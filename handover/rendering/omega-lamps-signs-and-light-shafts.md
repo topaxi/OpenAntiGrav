@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [omega]
-updated: 2026-12-26
+updated: 2026-12-27
 summary: "Omega: lamps, sign glow and lettering still short of the original after the lighting pass"
 size: M (30)
 difficulty: medium (30)
@@ -27,7 +27,7 @@ difficulty: medium (30)
   (`modesto-heights`, box `(1100, 300, 1920, 520)`). Material not identified.
 - **Sebenco Climb's lettering** is dim blue where the original has a lit yellow "e" (`sebenco-climb`, box
   `(0, 0, 760, 260)`). Material not identified.
-- **`diffuse_emissive_rt`, `fc06_lambert_emissive_scaler`, `fc06_lambert_emmissive_alpha_rt`** have no vertex-lit pixel
+- **`diffuse_emissive_rt`, `fc06_lambert_emissive_scaler`** have no vertex-lit pixel
   program and keep their earlier shading; their own programs are unread.
 - **The fog-only pictures outside the race circuits** (weapon glows, front-end flyers, Zone video screens) are wired from
   their constant lists and not compared with a picture.

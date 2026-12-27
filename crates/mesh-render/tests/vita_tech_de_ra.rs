@@ -54,6 +54,8 @@ fn tints(entry: &str, parsed: &psp2::Model, model: &Model) -> usize {
             "fc06_lambert_simple_coltint",
             "lambert_coltint",
             "diffuse_colourtint",
+            "uvanim_diffuse_emissive_coltint",
+            "uvanim_diffuse_emissive_coltint_bloom",
         ]
         .contains(&stem(material).as_str())
             || !parsed.submeshes.iter().any(|s| s.material == Some(index))
@@ -62,7 +64,11 @@ fn tints(entry: &str, parsed: &psp2::Model, model: &Model) -> usize {
         }
         let tint = material
             .param(name_hash("ColourTint"))
+            .or_else(|| material.param(name_hash("Diffusecolourtint")))
             .expect("a tinted family authors its tint");
+        if tint.iter().take(3).all(|&c| c == 1.0) {
+            continue;
+        }
         let picture = material
             .diffuse_texture()
             .expect("a tinted family names its picture")

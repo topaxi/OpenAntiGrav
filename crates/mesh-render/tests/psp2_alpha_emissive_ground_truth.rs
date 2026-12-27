@@ -145,6 +145,11 @@ fn a_material_that_authors_no_glowtinrt_adds_no_colour() {
 
 /// Omega's Metropia, built from the base archives; `None` where the disc is not extracted.
 fn omega_metropia() -> Option<(Vec<u8>, Model, psp2::Report)> {
+    omega("Data/environments/02_metropia/track.final.rcsmodel")
+}
+
+/// An Omega circuit, built from the base archives; `None` where the disc is not extracted.
+fn omega(track: &str) -> Option<(Vec<u8>, Model, psp2::Report)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("data/extracted/ps4/omega-eu/uroot");
@@ -162,16 +167,36 @@ fn omega_metropia() -> Option<(Vec<u8>, Model, psp2::Report)> {
         .collect();
     let blob = archives
         .iter_mut()
-        .find_map(|a| {
-            a.read_path("Data/environments/02_metropia/track.final.rcsmodel")
-                .ok()
-        })
-        .expect("Metropia's model is in a base archive");
-    let (model, report) = psp2::build("metropia", &blob, None, &mut |p| {
+        .find_map(|a| a.read_path(track).ok())
+        .expect("the circuit's model is in a base archive");
+    let (model, report) = psp2::build("circuit", &blob, None, &mut |p| {
         archives.iter_mut().find_map(|a| a.read_path(p).ok())
     })
     .expect("builds");
     Some((blob, model, report))
+}
+
+/// Omega's Queens Mall lights the rims of its track slots with `fc06_lambert_emmissive_alpha_rt`:
+/// every submesh that names it takes one unlit row of `Tint * Bloom` (`gcn_dump`, `@0x4124` of the
+/// material's file; `docs/formats/omega-status.md`, "The glowing edges").
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_queens_mall_lights_the_rims_of_its_track_slots() {
+    let Some((_, model, report)) = omega("Data/environments2048/mall/track.final.rcsmodel") else {
+        return;
+    };
+    let rows = oag_mesh_render::mesh_render::encode::rows(&model.materials);
+    let edges: Vec<usize> = (0..rows.len())
+        .filter(|&i| rows[i].program == [Program::VitaTintedEmissive.lane(), 2.0])
+        .collect();
+    assert_eq!(edges.len(), 1, "{}", report.describe());
+    let bloom = 30.444_965_f32;
+    let want = [0.175_152_39 * bloom, bloom, 0.957_580_5 * bloom];
+    assert_eq!(rows[edges[0]].tint, want);
+    let users: Vec<_> = first_vertices(&model)
+        .filter(|v| slots::material_index(v.slots) as usize == edges[0] + 1)
+        .collect();
+    assert!(users.len() >= 4, "{} draws", users.len());
 }
 
 /// Omega re-ships the families: its GCN pixel programs of the same materials multiply the

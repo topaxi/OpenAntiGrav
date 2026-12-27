@@ -21,7 +21,7 @@ mod add_on_pads;
 mod advert_views;
 mod autopilot;
 mod between_ticks;
-mod bindless;
+pub(crate) mod bindless;
 mod blast_push;
 mod bloom_switch;
 mod camera;

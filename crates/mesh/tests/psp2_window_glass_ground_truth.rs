@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::Reflection;
+use oag_mesh::mesh::material::{Lighting, Reflection};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{Model, ModelTexture};
 
@@ -68,6 +68,46 @@ fn windows(model: &Model) -> Vec<(&ModelTexture, Option<&ModelTexture>)> {
         .collect()
 }
 
+/// Whether a vertex's entry is a window with a lit-pane glow.
+fn is_window(model: &Model, bits: u32) -> bool {
+    let entry = (bits >> oag_mesh::mesh::slots::MATERIAL_SHIFT) as usize & 0xffff;
+    entry
+        .checked_sub(1)
+        .and_then(|at| model.materials.get(at))
+        .is_some_and(|m| matches!(m.reflection, Reflection::Window { glow: true, .. }))
+}
+
+/// Metropia's shop signs name no picture: each is its `Colour` uniform, unlit
+/// (`docs/formats/rcsmaterial.md`, "2048's signs without a picture").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn metropias_signs_draw_their_colour_unlit() {
+    let Some(mut archive) = open() else {
+        return;
+    };
+    let blob = archive.read_path(TRACK).expect("ships");
+    let (model, _) =
+        psp2::build(TRACK, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    let mut colours = std::collections::BTreeSet::new();
+    for draw in model.draws.iter().filter(|d| !d.range.is_empty()) {
+        let Some(picture) = draw.texture.and_then(|at| model.textures[at].as_deref()) else {
+            continue;
+        };
+        if picture.label != "constant diffuse 02ab9f07" {
+            continue;
+        }
+        let texels = picture.to_rgba().expect("rgba");
+        colours.insert([texels[0], texels[1], texels[2]]);
+        let look = usize::from(draw.look.index).checked_sub(1).expect("a look");
+        assert_eq!(model.looks[look].lighting, Lighting::UNLIT);
+    }
+    assert!(
+        colours.contains(&[255, 0, 0]),
+        "the red letters: {colours:?}"
+    );
+    assert!(colours.len() > 5, "{colours:?}");
+}
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn metropias_windows_draw_their_picture_with_a_mask_and_a_baked_sky() {
@@ -90,6 +130,16 @@ fn metropias_windows_draw_their_picture_with_a_mask_and_a_baked_sky() {
         ),
         "no draw shows wes_windows_d over its strip mask"
     );
+    // The programs weigh the sky by one minus the picture's alpha; an opaque draw's coverage is the
+    // picture's red otherwise, which reflects the sky off the walls between the panes too.
+    let mut panes = 0;
+    for v in &model.vertices {
+        if is_window(&model, v.slots) {
+            assert_eq!((v.slots >> 3) & 3, 3, "a pane reads its picture's alpha");
+            panes += 1;
+        }
+    }
+    assert!(panes > 300, "{panes}");
     let map = model.sky_reflection.as_deref().expect("skyParaboloid.gxt");
     assert_eq!(map.len(), 512 * 256 * 4);
     assert!(map.iter().step_by(4).any(|&r| r > 200), "a dim map");
@@ -182,4 +232,59 @@ fn a_window_reads_its_picture_at_the_packed_inputs_first_pair() {
         }
         assert!(seen > 300, "{circuit}: {seen}");
     }
+}
+
+/// Tech De Ra's grandstands are glazed with `glasstest`: every pane binds its glass, its second
+/// picture and its facing ramp, reads the sky, and takes the second picture at the packed input's
+/// second pair.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn tech_de_ras_grandstand_glass_reflects_the_sky_in_its_own_colour() {
+    let Some(mut archive) = open_package("vita/PCSF00007/dlc2/PSP2/dlc2.psarc") else {
+        return;
+    };
+    let entry = "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel";
+    let blob = archive.read_path(entry).expect("ships");
+    let (model, report) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    assert_eq!(report.windows_unread, 0, "{}", report.describe());
+    assert!(model.sky_reflection.is_some(), "the sky map is loaded");
+    let mut colours = Vec::new();
+    for draw in &model.transparent_draws {
+        let Some(&first) = model.indices.get(draw.range.start as usize) else {
+            continue;
+        };
+        let v = &model.vertices[first as usize];
+        let entry = (v.slots >> oag_mesh::mesh::slots::MATERIAL_SHIFT) as usize & 0xffff;
+        let Some(row) = entry.checked_sub(1) else {
+            continue;
+        };
+        let is_stand = matches!(
+            model.materials[row].reflection,
+            Reflection::FresnelWindow { weight, mode } if weight == 1.0 && mode == [0.0, 4.0]
+        );
+        if !is_stand {
+            continue;
+        }
+        let at = draw.texture.expect("a picture");
+        let label = |t: &Option<std::sync::Arc<ModelTexture>>| {
+            t.as_ref().expect("bound").label.to_ascii_lowercase()
+        };
+        assert!(label(&model.textures[at]).contains("glass"));
+        assert!(label(&model.pad_masks[at]).contains("bwgradient"));
+        assert!(label(&model.wave_maps[at]).contains("glass_fratio"));
+        assert_ne!(
+            v.slots & oag_mesh::mesh::slots::DEFAULT,
+            0,
+            "the alpha lane"
+        );
+        let oag_mesh::mesh::material::Surface::Constants { tint, .. } =
+            model.materials[row + 1].surface
+        else {
+            panic!("the reflection's colour follows");
+        };
+        colours.push(tint);
+    }
+    let orange = colours.iter().filter(|c| c[0] > 4.0 * c[2]).count();
+    assert_eq!((colours.len(), orange), (16, 8), "{colours:?}");
 }

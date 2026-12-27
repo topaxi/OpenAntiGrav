@@ -474,6 +474,9 @@ pub enum Surface {
     },
     /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
     VitaTintedEmissive { tint: [f32; 3], per_vertex: bool },
+    /// Omega's `fc06_lambert_emmissive_alpha_rt`: the unlit picture times its own alpha times
+    /// `tint`, black where the alpha is (`mesh::rcs::psp2::vita_slots`).
+    AlphaGlow { tint: [f32; 3] },
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
     VertexBlend,
     /// 2048's and Omega's tarmac and decal-lerp programs (`mesh::rcs::psp2::tarmac`): whether an
@@ -578,6 +581,12 @@ pub enum PhongPicture {
     SelfGlow,
     /// [`Self::Glow`], read at `(stretch u + rate time, v)`.
     ScrolledGlow { stretch: f32, rate: f32 },
+    /// Not bound: the gloss is the diffuse alpha, and the normal map's alpha is the surface's
+    /// coverage.
+    NormalAlphaCovers,
+    /// The view's mirror image, `E(R.xy / 2 + 1/2)^2 D.a`, added after the light; the gloss is the
+    /// diffuse alpha.
+    Mirror,
 }
 
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.

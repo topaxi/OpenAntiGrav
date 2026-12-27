@@ -4377,6 +4377,9 @@ program samples `Texture1` and the instance carries `0x7611a2d8`, the shape HD's
 sRGB-decoding binding against a raw multiply) is the renderer's, not HD's, but no 2048 frame was compared, so it is
 **checked, applies, not wired**.
 
+**2048's `glasstest` is wired with its reflection and ramp** (2026-12-27, [2048-material-params.md](2048-material-params.md), "The
+grandstands' glass"). What follows predates that reading.
+
 **2048 and Omega, `glasstest` and `cf_vex_billboard`:** **not checkable here** - neither title's materials were opened for these two names this lane, and their
 programs are declared-interface only (no PSSL/GXP decoder), so "same program" cannot be read; the family names appear in neither `omega-status.md` nor
 `2048-material-params.md`. Open: a name census of both packages' material lists.
@@ -5452,7 +5455,7 @@ without the glow mask.
 **Cross-title.** HD: **ported already** (`skin::DIFFUSE_PARAMETER` holds `metallic`, `dc_metallic`, `diffuse_spec_constant`; `hd/the-amphiseum` is
 4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: `diffuse_spec_constant` is **ported**
 ("2048's constant diffuse families" below: `dlc2.psarc` ships it; a first census read `data.psarc`, `dlc1`, `data1` and `data2`
-only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
+only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow` (wired since, "2048's signs without a picture"): **checked, applies, not wired** (the loader gate is `ps4`; the
 2048 program is unread and its store is gamma-2, so the encode would differ).
 
 ## 2048's constant diffuse families: the white start-grid bars (2026-12-13)
@@ -5491,6 +5494,32 @@ On Ubermall the arch over the start gantry, black before, now draws the original
 above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
 `fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
 and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
+
+## 2048's signs without a picture (2026-12-27, `2048-obvious`)
+
+Metropia's red shop letters, its giant blue-white start sign and the ship lights around them drew cream. Their material names no
+picture and no lightmap, only a colour, and ours left it unbound: the white texel under the scene's light.
+`vita-usse.py disasm <package>:<file> <n>` of each family that names no picture and authors a colour, over the 26 circuits' models
+(confidence 92, instruction words; every colour permutation of the unlit three is the same three instructions):
+
+| File | Colour | Drawn on | `rgb`, before the fog |
+| --- | --- | --- | --- |
+| `fc01_colour_emissive` | `Colour` (`0x02ab9f07`) | Metropia, Moa Therma, Amphiseum, Unity Square | `C` |
+| `cf_constantcolourglow` | `Constant1` | Vineta K | `C` (alpha 1) |
+| `dc_constantglow` | `ColourConstant` | Ubermall | `C` |
+| `fc05_simplecolouremissive` | `Constant1` | `cathedral`, `bridge`, `tower`, `mall`, Sol | `light * C + C` |
+| `dc_metallic_noref` | `DiffuseColour` | Moa Therma | `light * C + SpecularColour * sunSpecular * max(0, R.L)^SpecularPower` |
+
+`C` is used unsquared, as on `fc05_colour_lambert` above.
+
+**Wired:** `psp2::flat_constant` binds `sqrt(C)` for all five and draws the first three unlit; `psp2::emissive_add` adds
+`fc05_simplecolouremissive`'s second `C`. **Not wired:** `dc_metallic_noref`'s specular; `fc05_colour_phong` (Altima, 190 triangles)
+and Tech De Ra's `temp_glass` name no picture either and were not read.
+
+`psp2_window_glass_ground_truth::metropias_signs_draw_their_colour_unlit` pins the red letters.
+
+**Omega: checked, applies, not wired.** Its 2048 circuits ship `fc05_SimpleColourEmissive` and `fc05_Colour_lambert`; the GCN programs
+are unread. **HD: checked, differs:** its `cf_constantcolourglow` and `dc_constantglow` are drawn by `mesh::rcs::skin`'s own table.
 
 ## 2048's `sign_emissive_glow`: the gantry and hoarding quad reads its picture alone (2026-12-13)
 
@@ -5810,10 +5839,19 @@ and the frame matches the original).
   of the difference in those boxes is the HUD panel and the two captures' camera.
 - `hd_card_hologram_ground_truth.rs` holds it.
 - The HD census ran every HD circuit in both directions and the four Zone circuits: only the two
-  Tech De Ra layouts have such a quad. 2048 and Omega: checked, differs. Their reader
-  (`mesh::rcs::psp2::holo_billboard`) sets the same look, but no card is bound into a slot with
-  it on any circuit that loads (2048's 35, Omega's 37; Omega's Zone_3 did not load for this
-  census), so nothing of theirs changes.
+  Tech De Ra layouts have such a quad.
+- **2048 (2026-12-27): ported.** Tech De Ra's advert boards were black. The test above asked
+  `Model::looks` at the texture slot's number, which is a slot's own look on HD only: 2048 lists
+  each look once and its draws name them, and `mesh_render::encode::lower` folds them into the
+  vertices before a card is bound. `drawable::holo_card::shows_a_hologram` reads the draw's
+  vertices, so it holds on both. Four of 2048's Tech De Ra card slots are holograms (33, 50, 130,
+  157: `scanlinebillboard`, `_alphaboost` and `_desaturate`); an earlier census said none, by the
+  same wrong index. At the tour's lap 50 % place the board draws `Piranha_LANDSCAPE.vex`'s yellow
+  card with its scanlines as the original does (confidence 92); which second of the card's loop
+  is on screen is not matched. Its Talon's Junction places do not change by a pixel.
+- **Omega (2026-12-27): checked, differs.** The same board at the same pose and the pairs of
+  Tech De Ra and Talon's Junction draw bit-identically before and after: its boards were lit
+  already.
 - The lettering sits where the original's does: at the lap 17 % pose, with the original's HUD
   safe area, the two signs' letters agree within about a pixel. The card's brightness follows
   the scenery clock (`--world-clock-offset`) and its lettering does not move with it. Ours reads

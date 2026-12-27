@@ -34,10 +34,12 @@ use oag_ui::screen::{EntryClock, Fill, Image, Screen, Screens, Text};
 
 mod body;
 pub mod borrow;
+pub mod card;
 pub mod credit;
 pub mod hd;
 pub mod help;
 mod listing;
+mod own;
 pub mod pointer;
 mod selector;
 pub mod slideshow;
@@ -201,6 +203,8 @@ pub struct Picker {
     entries: Vec<Entry>,
     /// The hint widget of each entry that cannot be confirmed ([`Self::with_refused`]).
     refused: Vec<Option<&'static str>>,
+    /// Why each appended entry cannot be confirmed, one line, by entry index ([`Self::append`]).
+    reasons: Vec<Option<String>>,
     index: usize,
     variant: usize,
     seconds: f32,
@@ -302,6 +306,9 @@ impl Picker {
     /// The selected entry's footer description, `None` where it has none.
     #[must_use]
     pub fn description(&self) -> Option<&str> {
+        if let Some(reason) = self.unavailable() {
+            return Some(reason);
+        }
         self.descriptions
             .get(self.index)
             .map(String::as_str)
@@ -344,6 +351,7 @@ impl Picker {
             kind,
             entries,
             refused: Vec::new(),
+            reasons: Vec::new(),
             index,
             variant: 0,
             seconds: 0.0,
@@ -704,7 +712,7 @@ impl Picker {
     /// Reports a confirm of the selected entry, or nothing where the entry is refused: the
     /// original's press does nothing there, with no sound.
     fn confirm(&self, out: &mut Vec<Event>) {
-        if self.refusal().is_none() {
+        if self.refusal().is_none() && self.unavailable().is_none() {
             out.push(Event::Confirmed);
         }
     }

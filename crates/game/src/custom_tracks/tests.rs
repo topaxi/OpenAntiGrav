@@ -13,6 +13,7 @@ fn listing(title: &str, problem: Option<&str>) -> Listing {
         host: None,
         titles: Vec::new(),
         kind: Kind::Workshop,
+        previews: Vec::new(),
         tags: Vec::new(),
         problem: problem.map(str::to_string),
     }

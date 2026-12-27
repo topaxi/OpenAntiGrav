@@ -16,6 +16,7 @@ mod loading;
 mod motion;
 mod pad_rules;
 mod pad_sets;
+mod preview;
 mod props;
 mod schema;
 

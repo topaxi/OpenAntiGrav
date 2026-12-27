@@ -170,6 +170,43 @@ impl Slideshow {
         }
     }
 
+    /// Shortens the chain to at most `cards` stills on screen at once, for a source that has
+    /// fewer pictures than the file stacks: the states that show more are left out, and the
+    /// deepest one kept goes on to the next state down the file's own chain. A state shows
+    /// `n` stills over `2n - 1` images, each still after the first on a shadow card. No card
+    /// at all leaves the chain's first state with nothing to show.
+    pub fn limit_cards(&mut self, cards: usize) {
+        if cards == 0 {
+            for state in &mut self.states {
+                state.images.clear();
+                state.goto = None;
+            }
+        }
+        let most = 2 * cards.max(1) - 1;
+        let gotos: Vec<Option<String>> = (self.states.iter())
+            .map(|state| {
+                let shown = state.images.len();
+                let mut next = state.goto.clone()?;
+                for _ in 0..self.states.len() {
+                    let target = self.states.iter().find(|s| s.name == next)?;
+                    // A kept state is followed; past the deepest kept one, go down.
+                    if target.images.len() <= most && (shown < most || target.images.len() < shown)
+                    {
+                        return Some(next);
+                    }
+                    next = target.goto.clone()?;
+                }
+                None
+            })
+            .collect();
+        for (state, goto) in self.states.iter_mut().zip(gotos) {
+            state.goto = goto;
+        }
+        let (path, cycle_from) = chain(&self.states, self.path[0]);
+        self.path = path;
+        self.cycle_from = cycle_from;
+    }
+
     /// The `<Mode3D>` model of the state `Info{seat}`, where the file authors one.
     #[must_use]
     pub fn seat_model(&self, seat: usize) -> Option<&Model> {

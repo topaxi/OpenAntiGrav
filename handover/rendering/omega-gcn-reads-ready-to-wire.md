@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega]
-updated: 2026-11-04
+updated: 2026-12-27
 summary: "Omega 1.07 composite: vignette, ColorScale, tint and bloom wired; open: bloom's m_Alpha mask, LowResAdditive, tint and ColorScale triggers"
 difficulty: medium (40)
 ---
@@ -29,9 +29,15 @@ difficulty: medium (40)
    `Vignette.*` keys as the vignette and the tint (0 at rest) outside it, between the curve and the scanout encode
    (`oag_post::omega_tonemap::law::Composite`; evidence [tonemap.md](../../docs/ghidra/functions/ps4-omega-eu/tonemap.md),
    "The composite's constants"). **DONE 2026-11-04 (`omega-bloom-read`)**: the bloom chain, read and drawn ("The bloom chain"). **Left open:**
-   the bright pass's mask (per-material `m_Alpha`, recipe on that page; `AlphaScale` runs to 6, so a lit material blooms too little until it lands),
+   the bright pass's mask (per-material `m_Alpha`, recipe on that page; `AlphaScale` runs to 6, so a lit material blooms too little until it lands;
+   a clean test case is Queens Mall's rims, `Bloom * T.a` about 9, [omega-status.md](../../docs/formats/omega-status.md), "The glowing edges"),
    `LowResAdditive`, what selects the Zone and detonator `.envsettings` bloom blocks, what triggers `ScreenTint` above zero (the `s^5` flash writers)
    and the `ColorScale` fade ([colorscale.md](../../docs/ghidra/functions/ps4-omega-eu/colorscale.md)).
+
+4. **Two 2048 laws Omega also ships, unread.** `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` (Sol's run-off deck, dark on
+   Omega) and `fc16_effects_cg_reflection` (the balloon's mirror picture), both in `data00.psarc` under
+   `Data/environments2048/`. The Vita laws are in `docs/formats/2048-material-params.md` ("The run-off strip covers by its
+   normal map", "The balloon mirrors its own picture"); read Omega's programs before wiring.
 
 ## Later
 
