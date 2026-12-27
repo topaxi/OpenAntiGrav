@@ -148,12 +148,13 @@ drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its defa
 | --- | ---: | ---: | --- | --- |
 | Pure, 72 places | 3.790 | 3.594 | `mandrashee/lap-33`, rmse 0.044 to 0.034 | none worse |
 | Pulse PSP, 192 places | 2.686 | 2.597 | `the-amphiseum-white/lap-50`, rmse 0.046 to 0.026 | `orcus-white/lap-50`, rmse +0.0013 |
+| Pulse PS2, 192 places | 6.132 | 6.093 | `moa-therma-white/lap-33`, rmse 0.093 to 0.088 | `orcus-white/lap-50`, rmse +0.0003 |
 
 Against Pure's old default, no craft shadow at all, no place is worse either (rmse +0.0001 at most).
 
-Cost of the new default on Pure, a race of 8 craft, 3,000 frames, four alternating pairs on a loaded machine: CPU
-about 0.24 ms a frame at the median (0.52 to 0.75 in the quietest pair), all of it in recording the frame, where
-the hulls are cast; GPU unchanged. Pulse, which cast its hulls before, does not change.
+Cost of the new default on Pure, a whole race of 8 craft (6,199 frames), two alternating pairs on a loaded machine:
+CPU 0.49 to 0.82 ms a frame at the median and 1.2 to 1.7 at the 99th percentile, in recording the frame, where the
+hulls are cast; GPU unchanged. Pulse, which cast its hulls before, does not change.
 
 **Open:** the original of `orcus-white/lap-50` shows no craft shadow where ours draws one, before and after.
 
